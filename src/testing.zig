@@ -45,6 +45,10 @@ pub const Watchdog = struct {
 
 /// The allocator of the next `initAll`, from `initAllocator`.
 var next_gpa: ?std.mem.Allocator = null;
+/// True: the next Harness starts in the look Ember, the default of an
+/// app. The tests of the colors and pictures of the modern look leave it
+/// false.
+pub var next_ember: bool = false;
 
 pub const Harness = struct {
     it: ztcl.Interp,
@@ -176,6 +180,13 @@ pub const Harness = struct {
         h.head.fake_native = fake_native;
         errdefer h.head.deinit();
         h.app = try App.init(h.gpa, &h.it, .{
+            // The tests check the colors and pictures of the modern look;
+            // a test of Ember sets its theme.
+            .ember = take: {
+                const e = next_ember;
+                next_ember = false;
+                break :take e;
+            },
             .render_mode = h.render_mode,
             .dark = h.dark,
             .animations = h.animations,

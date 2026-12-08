@@ -42,6 +42,9 @@ pub const Options = struct {
     font_loader: ?font_mod.Fonts.Loader = null,
     /// The result of `winfo name .`.
     app_name: []const u8 = "ztk",
+    /// The first look: Ember, else the modern look with the sheet of the
+    /// platform. The tests of the modern colors turn it off.
+    ember: bool = true,
     platform: Platform,
     /// Where the trace of a background error goes. Null means stderr.
     err_output: ?ztcl.Output = null,
@@ -488,6 +491,7 @@ pub const App = struct {
         if (app.it.findCommand("trace")) |c| {
             if (c.impl == .native) app.trace_native = c.impl.native;
         }
+        app.ember_look = opts.ember;
         try cmds.register(app);
         {
             const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
@@ -500,8 +504,15 @@ pub const App = struct {
             }
         }
         _ = try app.styles.add(.base, "base", @embedFile("themes/base.css"));
+        // The default look is Ember: the modern sheet with the sheet of
+        // Ember over it. `ztk::style theme modern` gives the sheet of the
+        // platform in its place.
         app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
-        app.platform_sheet = try app.addPlatformSheet();
+        if (app.ember_look) {
+            app.ember_sheet = try app.styles.add(.platform, "ember", @embedFile("themes/ember.css"));
+        } else {
+            app.platform_sheet = try app.addPlatformSheet();
+        }
     }
 
     /// The platform sheet of the modern theme: the native look of the

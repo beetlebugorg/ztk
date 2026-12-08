@@ -1,4 +1,4 @@
-# Each ttk widget of ztk in the modern theme, with a style of the script.
+# Each ttk widget of ztk in the default theme (Ember), with a style of the script.
 # examples/themes-classic.tcl is the same window in the classic theme.
 # It runs in ztk and in wish 8.6.
 set ztk [llength [info commands ::ztk::style]]

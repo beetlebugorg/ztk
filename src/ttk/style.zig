@@ -222,7 +222,8 @@ pub fn setup(app: *App) !void {
     // `clam` and `alt` come before `default` in the list, as in `wish`.
     d.themes.items[0].parent = 2;
     d.themes.items[1].parent = 2;
-    d.current = 2;
+    // The first theme follows the look of App.init: ember, or default.
+    d.current = if (app.ember_look) d.find("ember").? else 2;
     const it = app.it;
     for (seeds) |row| {
         const t = d.find(row[0]).?;
