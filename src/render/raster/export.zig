@@ -19,6 +19,10 @@ export fn ztk_raster_render(
     images: [*]const u8,
     images_len: usize,
     page_size: usize,
+    mesh_pts: [*]const [2]f32,
+    mesh_pts_len: usize,
+    mesh_idx: [*]const u32,
+    mesh_idx_len: usize,
     pixels: [*]u8,
     width: u32,
     height: u32,
@@ -28,6 +32,8 @@ export fn ztk_raster_render(
         .glyphs = glyphs[0..glyphs_len],
         .images = images[0..images_len],
         .size = page_size,
+        .mesh_pts = mesh_pts[0..mesh_pts_len],
+        .mesh_idx = mesh_idx[0..mesh_idx_len],
     }, .{ .width = width, .height = height, .pixels = pixels[0 .. @as(usize, width) * height * 4] }, region.*);
 }
 
