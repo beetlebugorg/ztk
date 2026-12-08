@@ -1,0 +1,1 @@
+- **Fixed:** the folder tab of the Ember guide and the site (`Label.tab`) joins the line of its panel with no break and no stray hook at its left corner: its flare is 4 px, the width of the ring around it.
