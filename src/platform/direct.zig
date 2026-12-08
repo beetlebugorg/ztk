@@ -278,7 +278,8 @@ pub const Direct = struct {
         d.gpu = null;
     }
 
-    /// Draws the whole scene on the GPU and reads it into `d.image`.
+    /// Draws the scene on the GPU and reads into `d.image` the pixels that
+    /// changed: the target keeps what it holds, so only the damage draws.
     fn drawGpu(d: *Direct, v: *vulkan.Vulkan, s: *const Scene) !void {
         if (d.gpu_target) |t| if (t.width != s.width or t.height != s.height) {
             v.destroyTarget(t);
@@ -287,7 +288,7 @@ pub const Direct = struct {
         if (d.gpu_target == null) d.gpu_target = try v.createOffscreen(s.width, s.height);
         v.setTarget(d.gpu_target.?);
         try v.draw(s, &d.atlas);
-        try v.readPixels(d.gpu_target.?, &d.image.?);
+        try v.readDamage(d.gpu_target.?, &d.image.?);
     }
 
     pub fn deinit(d: *Direct) void {
@@ -538,6 +539,18 @@ pub const Direct = struct {
                 d.stopGpu(e);
                 damage = .{};
                 damage.add(whole);
+            }
+            // The image keeps the pointer of the last frame where the GPU
+            // drew nothing: its box comes back from the target.
+            const old = d.ptr_drawn;
+            if (on_gpu and d.gpu_target != null and old[0] >= 0 and (old[0] != px or old[1] != d.ptr_y.load(.monotonic))) {
+                const box: renderer.Rect = .{ old[0], old[1], old[0] + pointer_box, old[1] + pointer_box };
+                d.gpu.?.readBoxes(d.gpu_target.?, &d.image.?, &.{box}) catch |e| d.stopGpu(e);
+                if (d.gpu == null) {
+                    on_gpu = false;
+                    damage = .{};
+                    damage.add(whole);
+                }
             }
         };
         if (!on_gpu) {
