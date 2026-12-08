@@ -90,5 +90,6 @@ assets {
     zig-out/fm/ztk-search.tcl assets
     zig-out/fm/play          play
     zig-out/fm/apps          apps
+    zig-out/fm/guide         design/guide
     docs/site/api.json       ""
 }

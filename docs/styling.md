@@ -118,6 +118,8 @@ ztk::class .delete add danger                  ;# red: it cannot be undone
 
 Ember has warm paper behind white controls, a 1 px line in the color of the text, a shade under each control, and a folder tab on each panel. The accent, ember, marks focus, checks, and the selection. The default button of a view is green, and a button with the class `danger` is red. Dark mode keeps the roles and lifts each color. The style guide of `tools/guide/` makes the theme (`src/themes/ember.css`), the pictures, and the checks from one spec, `tools/guide/spec.tcl`.
 
+[Design: Ember](design.md) has the full guide of Ember: each widget in each state, its sizes, its rules, and the design tokens.
+
 `-relief` in each theme:
 
 - `classic` draws the six reliefs as Tk on X11 does. `raised` and `sunken` have a light side and a dark side, both shades of the background. `groove` and `ridge` are two lines in those shades. `solid` is one black line. `flat` has no border.

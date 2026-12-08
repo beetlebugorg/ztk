@@ -1,0 +1,1 @@
+- The site has a page Design: Ember (design/) with the Ember guide, its PDFs, and its tokens, built at each build of the site; the menu, the styling page, and the home page link to it. The live widgets of the site run the web build of 1.0.0-beta.14.
