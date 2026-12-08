@@ -52,7 +52,7 @@ test "canvas: options and the messages of wish" {
         .{ ".c configure -scrollregion", "-scrollregion scrollRegion ScrollRegion {} {}" },
         .{ ".c configure -xscrollincrement", "-xscrollincrement xScrollIncrement ScrollIncrement 0 0" },
         .{ ".c cget -state", "normal" },
-        .{ "llength [.c configure]", "29" },
+        .{ "llength [.c configure]", "30" },
     });
     try expectErrors(&h, &.{
         .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview" },
@@ -1916,4 +1916,186 @@ test "canvas: a photo wider than the image page is image quads of its tiles, wit
     }
     try t.expect(images >= 3 and images < 9);
     try t.expectEqual(@as(usize, 0), red_boxes);
+}
+
+// ---- The zoom of the view (ztk#1265) ----
+
+/// The items of the zoom tests at the scale K: shapes, a stroke whose
+/// width is in canvas units, a ramp, a text whose font is K times as large,
+/// and a photo shown at K times its size by the zoom only.
+fn zoomItems(h: *Harness, k: u32, photo: bool) !void {
+    var buf: [2048]u8 = undefined;
+    const script = try std.fmt.bufPrint(&buf,
+        \\.c paint create g -type linear -from {{0 0}} -to {{1 0}} -stops {{0 #ff0000 1 #0000ff}}
+        \\.c create rectangle {d} {d} {d} {d} -fill #3366cc -outline {{}}
+        \\.c create oval {d} {d} {d} {d} -fill #cc6633 -outline {{}}
+        \\.c create polygon {d} {d} {d} {d} {d} {d} -fill #66aa66 -outline {{}}
+        \\.c create line {d} {d} {d} {d} -width {d} -fill #222222
+        \\.c create rectangle {d} {d} {d} {d} -fills {{{{paint g}}}} -outline {{}}
+        \\.c create text {d} {d} -anchor nw -text Zoom -font {{Helvetica -{d}}} -fill black
+        \\
+    , .{
+        // The rectangle, the oval, and the polygon.
+        10 * k,  10 * k,  60 * k,  40 * k,
+        70 * k,  10 * k,  110 * k, 50 * k,
+        10 * k,  90 * k,  60 * k,  60 * k,
+        110 * k, 90 * k,
+            // The line and its width.
+         20 * k,  110 * k,
+        120 * k, 130 * k, 3 * k,
+            // The ramp, and the text with its size.
+          130 * k,
+        60 * k,  180 * k, 100 * k, 140 * k,
+        110 * k, 12 * k,
+    });
+    _ = try h.eval(script);
+    if (photo) {
+        _ = try h.eval("image create photo zp -width 8 -height 8; zp put #cc3333 -to 0 0 4 4; zp put #3333cc -to 4 4 8 8");
+        _ = try h.eval(".c create image 150 10 -anchor nw -image zp");
+    }
+}
+
+/// The count of the pixels of two images that differ by more than D in a
+/// channel.
+fn differ(a: []const u8, b: []const u8, d: u8) usize {
+    var n: usize = 0;
+    var i: usize = 0;
+    while (i + 3 < a.len) : (i += 4) {
+        for (0..3) |c| {
+            if (@abs(@as(i16, a[i + c]) - b[i + c]) > d) {
+                n += 1;
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+test "canvas: a zoom of 2 draws what the items at twice their size draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -background white; pack .c -fill both -expand 1");
+    try zoomItems(&h, 2, false);
+    _ = try h.eval("update");
+    const big = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(big);
+    _ = try h.eval(".c delete all; .c paint delete g");
+    try zoomItems(&h, 1, false);
+    _ = try h.eval(".c configure -zoom 2; update");
+    const zoomed = h.head.image(h.win).?;
+    try t.expectEqual(big.len, zoomed.pixels.len);
+    // The edges of the shapes are the same; the glyphs of a run laid out
+    // at the device size may sit apart by a pixel.
+    const n = differ(big, zoomed.pixels, 24);
+    if (n > 20) {
+        std.debug.print("zoom 2: {d} pixels differ\n", .{n});
+        return error.TestExpectedEqual;
+    }
+}
+
+test "canvas: a photo at a zoom of 2 draws at twice its size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -background white -zoom 2; pack .c -fill both -expand 1");
+    _ = try h.eval("image create photo zp -width 8 -height 8; zp put #ff0000 -to 0 0 8 8; .c create image 10 10 -anchor nw -image zp; update");
+    // 16 by 16 red pixels.
+    try t.expectApproxEqAbs(@as(f32, 256), redArea(&h), 1);
+}
+
+test "canvas: -zoom keeps the point at the top-left corner, and the view counts in canvas units" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -scrollregion {0 0 1000 1000} -xscrollincrement 1; pack .c; update");
+    _ = try h.eval(".c xview scroll 100 units; update");
+    try t.expectEqualStrings("100.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("0.1 0.5", try h.eval(".c xview"));
+    _ = try h.eval(".c configure -zoom 2; update");
+    try t.expectEqualStrings("2", try h.eval(".c cget -zoom"));
+    try t.expectEqualStrings("100.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("150.0", try h.eval(".c canvasx 100"));
+    try t.expectEqualStrings("0.1 0.3", try h.eval(".c xview"));
+    // A drag of the scan moves by window pixels.
+    _ = try h.eval(".c scan mark 0 0; .c scan dragto -10 0 1; update");
+    try t.expectEqualStrings("105.0", try h.eval(".c canvasx 0"));
+    // A bad zoom keeps the last one.
+    try t.expectError(error.TclError, h.eval(".c configure -zoom 0"));
+    try t.expectEqualStrings("2", try h.eval(".c cget -zoom"));
+    try t.expectError(error.TclError, h.eval(".c configure -zoom 100"));
+}
+
+test "canvas: view zoom keeps the canvas point under the window point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0; pack .c; update");
+    try t.expectEqualStrings("1.0", try h.eval(".c view zoom"));
+    try t.expectEqualStrings("2.0", try h.eval(".c view zoom 2 100 100"));
+    try t.expectEqualStrings("100.0 100.0", try h.eval(".c view map 100 100"));
+    try t.expectEqualStrings("0.0 0.0", try h.eval(".c view unmap 50 50"));
+    try t.expectEqualStrings("50.0 50.0 250.0 200.0", try h.eval(".c view box"));
+    _ = try h.eval(".c view box 0 0 100 50");
+    try t.expectEqualStrings("4.0", try h.eval(".c view zoom"));
+    try t.expectEqualStrings("0.0 -12.5 100.0 62.5", try h.eval(".c view box"));
+    _ = try h.eval(".c view center 500 500");
+    try t.expectEqualStrings("500.0 500.0", try h.eval(".c view map 200 150"));
+    // An item under the pointer at the zoom.
+    _ = try h.eval(".c view zoom 0.25; .c view center 0 0; .c create rectangle 0 0 40 40 -fill red -tags r; set hit {}; .c bind r <Button-1> {set hit yes}; update");
+    _ = try h.eval("event generate .c <Motion> -x 202 -y 152; event generate .c <Button-1> -x 202 -y 152; update");
+    try t.expectEqualStrings("yes", try h.eval("set hit"));
+}
+
+test "canvas: while the zoom moves the retained paint draws scaled, near a paint at the zoom, and at rest it paints again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -background #f4f0e8 -scrollregion {0 0 2000 2000} -xscrollincrement 1; pack .c -fill both -expand 1");
+    var script: std.ArrayListUnmanaged(u8) = .empty;
+    defer script.deinit(t.allocator);
+    for (0..30) |i| {
+        const x = 100 + (i % 6) * 60;
+        const y = 100 + (i / 6) * 50;
+        try script.print(t.allocator, ".c create rectangle {d} {d} {d} {d} -fill #{x:0>2}88cc -outline #223344 -width 2\n", .{ x, y, x + 40, y + 30, (i * 23) % 256 });
+        try script.print(t.allocator, ".c create text {d} {d} -anchor nw -text {{n{d}}} -fill #112233\n", .{ x + 4, y + 8, i });
+    }
+    _ = try h.eval(script.items);
+    const w = h.app.find(".c").?;
+    const cv = @import("../canvas/canvas.zig");
+    const d = cv.dataOf(w);
+    // Two paints of the same content: the second keeps its quads.
+    _ = try h.eval("update; .c xview scroll 20 units; update");
+    try t.expect(d.retained.valid);
+    for ([_]f64{ 1.06, 1.06, 1.06, 1.0 / 1.06, 1.06 }) |f| {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c view zoom {d} 200 150", .{f}));
+        // Still moving, however long the frame takes.
+        d.zoom_us = std.math.maxInt(i64) / 2;
+        const scaled_before = d.retained.scaled;
+        _ = try h.eval("update");
+        try t.expectEqual(scaled_before + 1, d.retained.scaled);
+        const fast = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(fast);
+        // At rest: the items paint at the zoom.
+        d.zoom_us = -(1 << 60);
+        const paints_before = d.retained.paints;
+        cv.scrolled(w);
+        _ = try h.eval("update");
+        try t.expectEqual(paints_before + 1, d.retained.paints);
+        const full = h.head.image(h.win).?;
+        // The edges of the scaled paint are soft by up to a pixel, and a
+        // text at the zoom has the same pixels.
+        const n = differ(full.pixels, fast, 48);
+        if (n > 50) {
+            std.debug.print("zoom by {d}: {d} pixels differ\n", .{ f, n });
+            return error.TestExpectedEqual;
+        }
+    }
+    // Past the largest scale of a level, the items paint at the zoom.
+    _ = try h.eval(".c view zoom 1.6 200 150");
+    d.zoom_us = std.math.maxInt(i64) / 2;
+    const paints_before = d.retained.paints;
+    _ = try h.eval("update");
+    try t.expectEqual(paints_before + 1, d.retained.paints);
 }

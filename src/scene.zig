@@ -1127,6 +1127,15 @@ pub const Builder = struct {
         try b.textAt(atlas, run, ox, baseline, color);
     }
 
+    /// A run at (x, baseline) in device pixels, with no offset or scale
+    /// of the builder: for a run laid out at a size of its own, as the
+    /// text of a canvas at a zoom.
+    pub fn textDevice(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: f32, baseline: f32, color: geom.Color) !void {
+        if (b.failed) return error.NestingTooDeep;
+        b.unrecorded();
+        try b.textAt(atlas, run, x, baseline, color);
+    }
+
     /// The turn of `textTurned` for a direction of the base line on the
     /// screen (y down), in steps of `Atlas.turn_steps`.
     pub fn turnOf(dx: f64, dy: f64) u16 {

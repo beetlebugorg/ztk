@@ -486,6 +486,26 @@ command canvas {
         } 4
         error {canvas .yscrollincrement2 -yscrollincrement x} {bad screen distance "x"} {TK VALUE PIXELS}
     }
+    option -zoom {
+        since 1.0.0-beta.15
+        value NUMBER
+        type number
+        default 1
+        dbname zoom
+        dbclass Zoom
+        summary {The scale from canvas units to logical pixels.}
+        description {
+            At a zoom of 2, an item of 10 canvas units is 20 pixels in the window, and its strokes are twice as wide. A change keeps the canvas point at the top-left corner of the window. `xview`, `yview`, the scroll region, and the scroll commands count in canvas units: the window shows a part of the region of its width divided by the zoom. `canvasx` and `canvasy` divide by the zoom. `%x` and `%y` of an event stay window pixels; `bbox` and `coords` stay canvas units. From 1/64 to 64. `PATHNAME view zoom` multiplies the zoom around a point.
+
+            While the zoom changes, the canvas draws the shapes of its last paint scaled, and paints the items at the new zoom when the zoom rests for 150 ms.
+        }
+        see {{canvas view} {canvas canvasx}}
+        example {
+            canvas .zoom -zoom 2
+            .zoom canvasx 100
+        } 50.0
+        error {canvas .zoom2 -zoom 0} {bad zoom "0.0": must be from 0.015625 to 64} {NONE}
+    }
 
     subcommand addtag {
         synopsis {PATHNAME addtag TAG SEARCH ?ARG ...?}
@@ -548,7 +568,7 @@ command canvas {
         synopsis {PATHNAME canvasx SCREENX ?GRID?}
         summary {Changes an x of the window to an x of the canvas.}
         description {
-            Gives the x coordinate of the canvas at the x SCREENX of the window, with the scroll of the view. With GRID, rounds the result to a multiple of GRID.
+            Gives the x coordinate of the canvas at the x SCREENX of the window, with the scroll and the `-zoom` of the view. With GRID, rounds the result to a multiple of GRID.
         }
         returns {A number.}
         see {{canvas canvasy}}
@@ -564,7 +584,7 @@ command canvas {
         synopsis {PATHNAME canvasy SCREENY ?GRID?}
         summary {Changes a y of the window to a y of the canvas.}
         description {
-            Gives the y coordinate of the canvas at the y SCREENY of the window, with the scroll of the view. With GRID, rounds the result to a multiple of GRID.
+            Gives the y coordinate of the canvas at the y SCREENY of the window, with the scroll and the `-zoom` of the view. With GRID, rounds the result to a multiple of GRID.
         }
         returns {A number.}
         see {{canvas canvasx}}
@@ -1230,6 +1250,35 @@ command canvas {
         error {canvas .ty2; .ty2 type} {wrong # args: should be ".ty2 type tag"} {NONE}
     }
 
+    subcommand view {
+        since 1.0.0-beta.15
+        synopsis {PATHNAME view zoom ?FACTOR ?X Y??}
+        synopsis {PATHNAME view box ?X0 Y0 X1 Y1?}
+        synopsis {PATHNAME view center X Y}
+        synopsis {PATHNAME view map X Y}
+        synopsis {PATHNAME view unmap X Y}
+        summary {Zooms the view, and maps between the window and the canvas.}
+        description {
+            Window points are in logical pixels from the top-left corner of the window, as `%x` and `%y` of an event. Canvas points are in canvas units.
+
+            - `zoom`: gives `-zoom`. With FACTOR, multiplies it, and the canvas point under the window point X Y stays under it (the top-left corner with no point). A pinch or the wheel calls it for each step.
+            - `box`: gives the part of the canvas in the window. With a box, sets the zoom that shows all of it and puts its center at the center of the window.
+            - `center`: puts the canvas point X Y at the center of the window.
+            - `map`: the canvas point of the window point X Y. `unmap`: the window point of the canvas point X Y.
+
+            With a `-scrollregion`, the view stays inside the region.
+        }
+        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
+        see {{canvas -zoom} {canvas canvasx} {canvas xview}}
+        example {
+            canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
+            .vw view zoom 2 100 100
+            .vw view map 100 100
+        } {100.0 100.0}
+        error {canvas .vw2; .vw2 view zoom 0} {bad zoom factor "0": must be above 0} {NONE}
+        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, or unmap} {NONE}
+    }
+
     subcommand xview {
         synopsis {PATHNAME xview}
         synopsis {PATHNAME xview moveto FRACTION}
@@ -1301,7 +1350,7 @@ command canvas {
         example {
             canvas .cf2
             llength [.cf2 configure]
-        } 29
+        } 30
         error {canvas .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {canvas .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

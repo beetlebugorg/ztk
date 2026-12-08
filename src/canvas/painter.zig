@@ -372,7 +372,8 @@ pub const Painter = struct {
     /// of the pattern is one pixel of the canvas.
     fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
         var m = mask;
-        const s: f32 = @floatCast(p.xf.s);
+        // A window point is in logical pixels, which the zoom does not scale.
+        const s: f32 = p.b.scale;
         m.ox = if (m.window) m.ox * s else p.xf.x(m.ox);
         m.oy = if (m.window) m.oy * s else p.xf.y(m.oy);
         m.window = false;
@@ -744,9 +745,15 @@ pub const Painter = struct {
         } else try strokeInto(p.gpa, sh, pts, wd, cap, join, closed);
     }
 
-    /// The device points of the coordinates. A stroke of an odd width moves by half a pixel, so it covers whole pixels as in Tk.
+    /// The zoom of the view: canvas units to logical pixels.
+    fn zoom(p: *const Painter) f64 {
+        return p.xf.s / p.b.scale;
+    }
+
+    /// The device points of the coordinates. A stroke of an odd width
+    /// moves by half a logical pixel, so it covers whole pixels as in Tk.
     fn points(p: *Painter, c: []const f64, half: bool, out: *std.ArrayListUnmanaged(path.Pt)) !void {
-        const off: f64 = if (half) 0.5 else 0;
+        const off: f64 = if (half) 0.5 / p.zoom() else 0;
         var i: usize = 0;
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
@@ -1033,7 +1040,8 @@ pub const Painter = struct {
             else => {},
         };
         const s = p.xf.s;
-        const odd = @mod(@round(@max(col.width, 1)), 2) == 1;
+        // Odd in window pixels: the width at the zoom.
+        const odd = @mod(@round(@max(col.width, 1) * p.zoom()), 2) == 1;
         switch (it.type) {
             .rectangle, .oval => {
                 if (c.len < 4) return;
@@ -1147,7 +1155,7 @@ pub const Painter = struct {
                     var sm: std.ArrayListUnmanaged([2]f64) = .empty;
                     defer sm.deinit(p.gpa);
                     try items.smoothPoints(p.gpa, &sm, cs, it.style.attr.spline_steps, it.style.attr.smooth == .raw, it.type == .polygon);
-                    const half: f64 = if (it.type == .line and odd) 0.5 else 0;
+                    const half: f64 = if (it.type == .line and odd) 0.5 / p.zoom() else 0;
                     for (sm.items) |q| try pts.append(p.gpa, .{ .x = p.xf.x(q[0] + half), .y = p.xf.y(q[1] + half) });
                 } else try p.points(cs, it.type == .line and odd, &pts);
                 if (it.type == .polygon) {
@@ -1511,7 +1519,13 @@ pub const Painter = struct {
             p.b.pushClip(.{ .x = -100000, .y = -100000, .w = 200000, .h = 200000 });
             p.b.clip = p.xf.clip;
             const glyphs_at = p.b.scene.quads.items.len;
-            try p.b.text(&app.atlas, run, bx, by, color);
+            if (scale == p.b.scale) {
+                try p.b.text(&app.atlas, run, bx, by, color);
+            } else {
+                // At a zoom the run is laid out at the device size, and
+                // it goes on whole device pixels.
+                try p.b.textDevice(&app.atlas, run, @round(p.xf.x(lx)), @round(p.xf.y(base)), color);
+            }
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
             if (it.style.attr.underline >= 0) {

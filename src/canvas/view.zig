@@ -32,28 +32,41 @@ pub fn measure(w: *Widget) geom.Size {
 }
 
 /// The size of the window: the geometry after the first layout, else the requested size.
-fn winSize(w: *Widget) [2]f64 {
+pub fn winSize(w: *Widget) [2]f64 {
     if (w.mapped or w.geom.w > 1) return .{ @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) };
     const m = measure(w);
     return .{ @floatFromInt(m.w), @floatFromInt(m.h) };
 }
 
-/// Gives the views the sizes of the region and of the window.
+/// The zoom of the view (`-zoom`): window pixels for each canvas unit.
+pub fn zoom(w: *Widget) f64 {
+    return dataOf(w).zoom;
+}
+
+/// The inset of the window in canvas units at the zoom.
+fn insetUnits(w: *Widget) f64 {
+    return @as(f64, @floatFromInt(inset(w))) / zoom(w);
+}
+
+/// Gives the views the sizes of the region and of the window, in canvas
+/// units: the window shows its size divided by the zoom.
 pub fn syncViews(w: *Widget) void {
     const d = dataOf(w);
     const r = d.region orelse return;
     const s = winSize(w);
     const i: f64 = @floatFromInt(inset(w));
-    d.vx.setSize(r[2] - r[0], s[0] - 2 * i);
-    d.vy.setSize(r[3] - r[1], s[1] - 2 * i);
+    const z = zoom(w);
+    d.vx.setSize(r[2] - r[0], (s[0] - 2 * i) / z);
+    d.vy.setSize(r[3] - r[1], (s[1] - 2 * i) / z);
 }
 
-/// The canvas point at the top-left corner of the window: the target of the view.
+/// The canvas point at the top-left corner of the window: the target of
+/// the view. A window point x is the canvas point origin + x / zoom.
 pub fn origin(w: *Widget) [2]f64 {
     const d = dataOf(w);
     const r = d.region orelse return .{ d.free_x, d.free_y };
     syncViews(w);
-    const i: f64 = @floatFromInt(inset(w));
+    const i = insetUnits(w);
     return .{ r[0] - i + d.vx.pos, r[1] - i + d.vy.pos };
 }
 
@@ -61,8 +74,22 @@ pub fn origin(w: *Widget) [2]f64 {
 pub fn shownOrigin(w: *Widget) [2]f64 {
     const d = dataOf(w);
     const r = d.region orelse return .{ d.free_x, d.free_y };
-    const i: f64 = @floatFromInt(inset(w));
+    const i = insetUnits(w);
     return .{ r[0] - i + d.vx.shown(w), r[1] - i + d.vy.shown(w) };
+}
+
+/// The canvas point of a window point.
+pub fn toCanvas(w: *Widget, x: f64, y: f64) [2]f64 {
+    const o = origin(w);
+    const z = zoom(w);
+    return .{ o[0] + x / z, o[1] + y / z };
+}
+
+/// The window point of a canvas point.
+pub fn toWindow(w: *Widget, x: f64, y: f64) [2]f64 {
+    const o = origin(w);
+    const z = zoom(w);
+    return .{ (x - o[0]) * z, (y - o[1]) * z };
 }
 
 // ---- Scrolling ----
@@ -70,10 +97,10 @@ pub fn shownOrigin(w: *Widget) [2]f64 {
 fn steps(w: *Widget, y: bool) scroll.Steps {
     const s = winSize(w);
     const i: f64 = @floatFromInt(inset(w));
-    const vis = s[if (y) 1 else 0] - 2 * i;
+    const vis = (s[if (y) 1 else 0] - 2 * i) / zoom(w);
     const inc: f64 = @floatFromInt(if (y) optInt(w, "-yscrollincrement") else optInt(w, "-xscrollincrement"));
     const unit = if (inc > 0) inc else @max(vis / 10, 1);
-    return .{ .unit = unit, .page = @max(vis * 0.9, 1) };
+    return .{ .unit = unit, .page = @max(vis * 0.9, 1), .pixel = 1 / zoom(w) };
 }
 
 /// Rounds an offset of a view so that the left edge of the window is on a multiple of the increment.
@@ -150,7 +177,7 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     const d = dataOf(w);
     if (d.region) |r| {
         syncViews(w);
-        const i: f64 = @floatFromInt(inset(w));
+        const i = insetUnits(w);
         d.vx.jump(snap(w, false, x - r[0] + i));
         d.vy.jump(snap(w, true, y - r[1] + i));
     } else {
@@ -159,4 +186,22 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     }
     reportViews(w, true);
     scrolled(w);
+}
+
+// ---- Zoom ----
+
+/// Sets the zoom to Z, kept to the limits of `-zoom`. The canvas point
+/// under the window point AT stays under it: with no point, the top-left
+/// corner of the window. `cget -zoom` gives the new zoom.
+pub fn setZoom(w: *Widget, z_in: f64, at: ?[2]f64) !void {
+    const canvas = @import("canvas.zig");
+    const d = dataOf(w);
+    const z = std.math.clamp(z_in, canvas.min_zoom, canvas.max_zoom);
+    const p = at orelse .{ 0, 0 };
+    const c = toCanvas(w, p[0], p[1]);
+    try canvas.setZoomText(w, @import("../options.zig").index(w, "-zoom"), z);
+    // The new origin keeps C at P.
+    if (z != d.zoom) canvas.zoomMoved(w);
+    d.zoom = z;
+    setOrigin(w, c[0] - p[0] / z, c[1] - p[1] / z, true);
 }
