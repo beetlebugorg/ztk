@@ -72,6 +72,7 @@ pub fn classOf(comptime command: []const u8) *const Class {
         .{ "ttk::menubutton", &@import("../widgets/menubutton.zig").ttk_class },
         .{ "ttk::treeview", &@import("../ttk/treeview.zig").class },
         .{ "ztk::terminal", &@import("../term/widget.zig").class },
+        .{ "ztk::badge", &@import("../widgets/badge.zig").class },
     };
     inline for (list) |e| {
         if (comptime std.mem.eql(u8, e[0], command)) return e[1];

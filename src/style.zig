@@ -479,6 +479,12 @@ pub const StyleSet = struct {
             try out.appendSlice(buf, cl);
             try out.append(buf, 0);
         }
+        // The class that an option gives, such as the tone of a badge.
+        if (w.class.option_class) |f| {
+            try out.append(buf, 2);
+            try out.appendSlice(buf, f(w));
+            try out.append(buf, 0);
+        }
         try out.append(buf, 1);
     }
 

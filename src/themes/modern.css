@@ -6,6 +6,10 @@
   --accent: #2563eb;
   --warning: #f59e0b;
   --danger: #ef4444;
+  /* The fill and the text of a danger badge: 4.5:1 or more. */
+  --badge-danger: #b91c1c;
+  --badge-danger-fg: #ffffff;
+  --badge-warning-fg: #1d1d1f;
   --accent-fg: #ffffff;
   --border: #c7c7cc;
   --field-bg: #ffffff;
@@ -40,6 +44,9 @@
     --accent: #4c8dff;
     --warning: #fbbf24;
     --danger: #f87171;
+    --badge-danger: #f87171;
+    --badge-danger-fg: #1d1d1f;
+    --badge-warning-fg: #0b1220;
     --accent-fg: #0b1220;
     --border: #48484a;
     --field-bg: #2a2a2c;
@@ -343,6 +350,32 @@ TLabel.dialog-detail {
 Frame.dialog-swatch {
   border: 1px solid var(--border);
   border-radius: 4px;
+}
+
+/* ztk::badge: a short fact, in a pill. -tone sets the class. */
+Badge {
+  color: var(--fg);
+  background-color: var(--chrome);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+Badge.accent {
+  color: var(--accent-fg);
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+Badge.warning {
+  color: var(--badge-warning-fg);
+  background-color: var(--warning);
+  border-color: var(--warning);
+}
+Badge.danger {
+  color: var(--badge-danger-fg);
+  background-color: var(--badge-danger);
+  border-color: var(--badge-danger);
 }
 
 Label.toast {

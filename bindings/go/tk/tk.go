@@ -107,6 +107,8 @@ type (
 	TreeviewOptions       = ztk.TreeviewOptions
 	Terminal              = ztk.Terminal
 	TerminalOptions       = ztk.TerminalOptions
+	Badge                 = ztk.Badge
+	BadgeOptions          = ztk.BadgeOptions
 )
 
 // The functions and the errors.

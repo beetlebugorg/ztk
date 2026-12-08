@@ -122,6 +122,7 @@ docs/commands/style.md commands/style/ ztk::style
 docs/commands/class.md commands/class/ ztk::class
 docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
 docs/commands/toast.md commands/toast/ ztk::toast
+docs/commands/badge.md commands/badge/ ztk::badge
 docs/commands/terminal.md commands/terminal/ ztk::terminal
 docs/commands/dnd.md commands/dnd/ ztk::dnd
 docs/commands/tkdnd/drop_target.md commands/tkdnd/drop_target/ tkdnd::drop_target

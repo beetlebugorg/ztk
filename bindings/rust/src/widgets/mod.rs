@@ -39,6 +39,7 @@ mod ttk_panedwindow;
 mod ttk_menubutton;
 mod treeview;
 mod terminal;
+mod badge;
 
 pub use frame::*;
 pub use label::*;
@@ -77,3 +78,4 @@ pub use ttk_panedwindow::*;
 pub use ttk_menubutton::*;
 pub use treeview::*;
 pub use terminal::*;
+pub use badge::*;

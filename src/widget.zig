@@ -189,6 +189,7 @@ pub const Widget = struct {
     /// `Switch.TCheckbutton` has the class `switch`.
     pub fn hasClass(w: *const Widget, cls: []const u8) bool {
         for (w.classes.items) |c| if (std.mem.eql(u8, c, cls)) return true;
+        if (w.class.option_class) |f| if (std.mem.eql(u8, f(w), cls)) return true;
         const st = w.ttkStyle();
         const end = std.mem.lastIndexOfScalar(u8, st, '.') orelse return false;
         var parts = std.mem.splitScalar(u8, st[0..end], '.');
@@ -323,6 +324,9 @@ pub const Class = struct {
     /// A second type that the selectors of the class match: the classic
     /// class of a `ttk` class (`Button` for `TButton`).
     css_base: []const u8 = "",
+    /// A style class that comes from an option, such as the `-tone` of a
+    /// badge: a selector `Badge.warning` matches it. Null for no class.
+    option_class: ?*const fn (w: *const Widget) []const u8 = null,
     /// The value of `-text` while a `-textvariable` supplies it, or null.
     variable_text: ?*const fn (w: *const Widget) ?[]const u8 = null,
     /// Runs one time after the options of the create command, also when it has none.
