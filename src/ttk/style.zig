@@ -487,9 +487,13 @@ pub fn rebuild(app: *App) !void {
 
 /// The word of `list` that `word` names, or a unique prefix of it.
 pub fn pick(it: *ztcl.Interp, word: []const u8, list: []const []const u8, what: []const u8) ztcl.Error!usize {
+    // The full word first, with a check of the length: a call gives it
+    // most of the time, and it wins over the words that it starts.
+    for (list, 0..) |w, i| {
+        if (w.len == word.len and std.mem.eql(u8, w, word)) return i;
+    }
     var found: ?usize = null;
     for (list, 0..) |w, i| {
-        if (std.mem.eql(u8, w, word)) return i;
         if (word.len > 0 and std.mem.startsWith(u8, w, word)) {
             if (found != null) {
                 found = null;

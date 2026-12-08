@@ -173,6 +173,48 @@ pub const Ui = struct {
         _ = app.it.callWords(words) catch |e| return refused(e);
     }
 
+    /// Runs the widget command of the widget of `h` with `words`, whose
+    /// first word is its path, and gives the text of its result, valid
+    /// until the next call. The widget comes from the handle, so the call
+    /// looks up no command, as the getters and setters of the ABI do: a
+    /// proc that took the name of the path does not run. With a trace of
+    /// execution on, the call goes through Tcl, so the trace sees it.
+    pub fn runWidgetText(ui: *Ui, h: u64, words: []const Value) Error![]const u8 {
+        const it = ui.app.it;
+        const w = try ui.widget(h);
+        // A trace of the command or of each command sees the call only
+        // through Tcl; so does a command that a script deleted.
+        const cmd = (w.handle orelse return ui.runText(words)).command orelse return ui.runText(words);
+        if (it.exec_hooks.items.len != 0 or cmd.traces != null) return ui.runText(words);
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        const r = callWidget(w, it, words) catch |e| return refused(e);
+        return it.str(r) catch |e| refused(e);
+    }
+
+    /// `runWidgetText` with no result.
+    pub fn runWidget(ui: *Ui, h: u64, words: []const Value) Error!void {
+        _ = try ui.runWidgetText(h, words);
+    }
+
+    /// `widget.runOn` with the count of one compute unit and the frame of
+    /// a host, as `callWords`, `Interp.call`, and `hostNative` of ztcl do
+    /// for a native command (src/interp.zig of ztcl).
+    noinline fn callWidget(w: *widget_mod.Widget, it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
+        if (it.compute_limit == 0) try it.limitOut();
+        it.compute_limit -= 1;
+        if (it.nest != 0) return widget_mod.runOn(w, it, words, null);
+        it.native_base = @frameAddress();
+        it.heap.scopes += 1;
+        it.nest += 1;
+        defer {
+            it.nest -= 1;
+            it.heap.scopes -= 1;
+        }
+        return widget_mod.runOn(w, it, words, null);
+    }
+
     /// Runs the Tk command of `words` and gives the text of its result,
     /// valid until the next call.
     pub fn runText(ui: *Ui, words: []const Value) Error![]const u8 {

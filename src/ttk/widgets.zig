@@ -349,6 +349,9 @@ fn Subs(comptime base: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const V
                 return try options.cget(w, it, argv[2]);
             }
             const f = base orelse return null;
+            // The words of a full name go on as they are; a start of a name
+            // gets the full name in a copy.
+            if (name.len == (try it.str(argv[1])).len) return try f(w, it, argv);
             const copy = try it.alloc().dupe(Value, argv);
             copy[1] = .{ .str = name };
             return try f(w, it, copy);

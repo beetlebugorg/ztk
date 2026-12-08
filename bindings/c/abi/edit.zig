@@ -24,7 +24,7 @@ fn entry_getRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "get" });
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_entry_insert(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8) c_int {
@@ -38,7 +38,7 @@ fn entry_insertRun(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8) z
     try out.add(.{ .str = "insert" });
     try out.add(.{ .str = std.mem.span(index) });
     try out.add(.{ .str = std.mem.span(text) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_entry_delete(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) c_int {
@@ -52,7 +52,7 @@ fn entry_deleteRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     try out.add(.{ .str = "delete" });
     try out.add(.{ .str = std.mem.span(first) });
     try out.add(.{ .str = std.mem.span(last) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_entry_icursor(ui: *Ui, w: u64, index: [*:0]const u8) c_int {
@@ -65,7 +65,7 @@ fn entry_icursorRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "icursor" });
     try out.add(.{ .str = std.mem.span(index) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_entry_select(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) c_int {
@@ -80,7 +80,7 @@ fn entry_selectRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     try out.add(.{ .str = "range" });
     try out.add(.{ .str = std.mem.span(first) });
     try out.add(.{ .str = std.mem.span(last) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_entry_select_clear(ui: *Ui, w: u64) c_int {
@@ -93,5 +93,5 @@ fn entry_select_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
     try out.add(.{ .str = "clear" });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }

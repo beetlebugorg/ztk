@@ -82,6 +82,10 @@ pub const Life = enum { alive, destroying, dead };
 /// The `ctx` of a widget command. See the top of this file.
 pub const Handle = struct {
     widget: ?*Widget,
+    /// The command of the widget, or null once a script deleted it. The
+    /// C ABI reads its traces, so that a call from the handle needs no
+    /// lookup of the command (abi.zig `runWidgetText`).
+    command: ?*ztcl.interp.Command = null,
     /// The next handle of the App, for `App.deinit`.
     next: ?*Handle,
 };
@@ -470,6 +474,13 @@ pub fn widgetCommand(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.int
         const name = try it.str(argv[0]);
         return options.failCode(it, "TCL LOOKUP COMMAND", name, "invalid command name \"{s}\"", .{name});
     };
+    return runOn(w, it, argv, cmd);
+}
+
+/// Runs the widget command of `w` with the words `argv`, whose first word
+/// is the path: `widgetCommand` after the lookup of the widget. The C ABI
+/// calls it with the widget of a handle, with no lookup of the command.
+pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = w.app;
     app.enter();
     defer app.leave();
@@ -612,7 +623,10 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     app.handles = handle;
     errdefer handle.widget = null;
     w.handle = handle;
-    app.it.findCommand(owned).?.ctx = handle;
+    const command = app.it.findCommand(owned).?;
+    command.ctx = handle;
+    command.on_delete = commandGone;
+    handle.command = command;
     try options.initSlots(w, app.it);
     errdefer options.freeSlots(w);
     if (class.init) |f| f(w) catch |e| {
@@ -700,6 +714,12 @@ fn finish(w: *Widget) void {
     app.dead.len += 1;
 }
 
+/// The delete of the widget command by a script: the handle forgets it.
+fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
+    const h: *Handle = @ptrCast(@alignCast(c.ctx orelse return));
+    h.command = null;
+}
+
 /// Ends the command of the widget. The handle gets null at once. The key
 /// of the path goes at once. A key from `rename` or `namespace import` goes
 /// at the outermost `App.leave`, so a delete of a tree walks the table one time.
@@ -710,6 +730,7 @@ fn removeCommand(w: *Widget) void {
     const it = app.it;
     const h = w.handle orelse return;
     h.widget = null;
+    h.command = null;
     w.handle = null;
     if (it.commands.get(w.path)) |c| {
         if (c.ctx == @as(?*anyopaque, h)) {
