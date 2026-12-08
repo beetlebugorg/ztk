@@ -108,6 +108,9 @@ func (w Widget) DebugWhy() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_why_result, 2, uint64(h))
+	}
 	r := C.ztk_go_debug_why(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -125,6 +128,9 @@ func (w Widget) DebugWhyOption(option string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_why_option_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_debug_why_option(u.abi(), h, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -138,6 +144,9 @@ func (w Widget) DebugExplain() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_explain_result, 2, uint64(h))
 	}
 	r := C.ztk_go_debug_explain(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -156,6 +165,9 @@ func (w Widget) DebugExplainOption(option string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_explain_option_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_debug_explain_option(u.abi(), h, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -169,6 +181,9 @@ func (w Widget) DebugGeometry() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_geometry_result, 2, uint64(h))
 	}
 	r := C.ztk_go_debug_geometry(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -184,6 +199,9 @@ func (w Widget) DebugStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_style_result, 2, uint64(h))
+	}
 	r := C.ztk_go_debug_style(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -197,6 +215,9 @@ func (w Widget) DebugTree() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_tree_result, 2, uint64(h))
 	}
 	r := C.ztk_go_debug_tree(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -278,6 +299,9 @@ func (u *App) DebugTraceClear() error {
 // DebugTraceStatus the state of the trace, as a dict (ztk::debug trace status).
 func (u *App) DebugTraceStatus() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_trace_status_result, 2)
+	}
 	r := C.ztk_go_debug_trace_status(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -294,6 +318,9 @@ func (u *App) DebugTraceRecords(o TraceFilter) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_trace_records_result, 2, uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_debug_trace_records(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -304,6 +331,9 @@ func (u *App) DebugTraceRecords(o TraceFilter) (string, error) {
 // DebugRan what ran for the last event of the trace, as lines (ztk::debug ran).
 func (u *App) DebugRan() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_ran_result, 2)
+	}
 	r := C.ztk_go_debug_ran(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -334,6 +364,9 @@ func (u *App) DebugDiff(name string, o DiffArgs) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_diff_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_debug_diff(u.abi(), nameC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -347,6 +380,9 @@ func (u *App) DebugChanges(name string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_changes_result, 2, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_debug_changes(u.abi(), nameC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -370,6 +406,9 @@ func (u *App) DebugForget(name string) error {
 // DebugMarks the names of the marks, as a Tcl list (ztk::debug marks).
 func (u *App) DebugMarks() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_debug_marks_result, 2)
+	}
 	r := C.ztk_go_debug_marks(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err

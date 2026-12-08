@@ -861,3 +861,58 @@ func TestDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPrepared(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	e, err := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := u.Prepare(func() {
+		e.EntryInsert("end", "ab")
+		e.EntryGet()
+		e.WinfoIsmapped()
+		u.FontMeasure("TkDefaultFont", "abc")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	// Prepare runs no call.
+	if s, _ := e.EntryGet(); s != "" {
+		t.Fatalf("Prepare ran a call: %q", s)
+	}
+	if p.Calls() != 4 || p.Results() != 3 {
+		t.Fatalf("calls %d, results %d", p.Calls(), p.Results())
+	}
+	if err := p.Run(); err != nil {
+		t.Fatal(err)
+	}
+	w, _ := u.FontMeasure("TkDefaultFont", "abc")
+	if p.String(0) != "ab" || p.Bool(1) || p.Int(2) != w {
+		t.Fatalf("results %q %v %d, want ab false %d", p.String(0), p.Bool(1), p.Int(2), w)
+	}
+	// A new text for the insert: argument 2 after the handle and the index.
+	p.SetString(0, 2, "cd")
+	if err := p.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if p.String(0) != "abcd" {
+		t.Fatalf("after SetString: %q", p.String(0))
+	}
+	// A bad index stops the list with the error of Tk.
+	p.SetString(0, 1, "nowhere")
+	if err := p.Run(); !errors.Is(err, ErrRefused) {
+		t.Fatalf("bad index: %v", err)
+	}
+	// No Prepare in a Batch.
+	u.Batch(func() {
+		if _, err := u.Prepare(func() {}); err != ErrNested {
+			t.Fatalf("nested: %v", err)
+		}
+	})
+}

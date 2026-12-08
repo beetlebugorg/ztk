@@ -610,6 +610,30 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             if (comptime hasOpts(c)) try w.writeAll(", uint64(uintptr(unsafe.Pointer(c)))");
             try w.writeAll(")\n    }\n");
         }
+        // While a Prepared records (batch.go), a call with a result goes
+        // in its list with a slot for the result.
+        if (comptime @import("batch.zig").resultOp(c)) {
+            const zero: []const u8 = switch (c.Result) {
+                []const u8 => "\"\"",
+                bool => "false",
+                else => "0",
+            };
+            try w.print("    if u.prep != nil {{\n        return {s}, u.queueResult(op_{s}_result, {d}", .{ zero, c.name, comptime @import("batch.zig").slotWords(@import("batch.zig").resOf(c)) });
+            if (onWidget(c)) try w.writeAll(", uint64(h)");
+            if (c.index) try w.writeAll(", uint64(int64(index))");
+            inline for (comptime posNames(c)) |n| {
+                switch (comptime kindOf(@FieldType(c.Options, n))) {
+                    .string => try w.print(", uint64(uintptr(unsafe.Pointer({s}C)))", .{n}),
+                    .int => try w.print(", uint64(int64({s}))", .{n}),
+                    .float => try w.print(", floatWord({s})", .{n}),
+                    .boolean => try w.print(", boolWord({s})", .{n}),
+                    .widget => try w.print(", uint64({s}H)", .{n}),
+                    else => unreachable,
+                }
+            }
+            if (comptime hasOpts(c)) try w.writeAll(", uint64(uintptr(unsafe.Pointer(c)))");
+            try w.writeAll(")\n    }\n");
+        }
         // A call with a result goes through a C wrapper that gives the
         // result by value, as the getters of go.zig do.
         if (c.Result != void) try cWrap(w, c);

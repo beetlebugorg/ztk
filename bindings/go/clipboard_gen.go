@@ -53,6 +53,9 @@ func (w Widget) ClipboardGet() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_clipboard_get_result, 2, uint64(h))
+	}
 	r := C.ztk_go_clipboard_get(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err

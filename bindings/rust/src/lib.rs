@@ -14,6 +14,9 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod abi_gen;
+mod batch;
+#[doc(hidden)]
+pub mod batch_gen;
 mod calls;
 mod enums;
 mod listbox;
@@ -22,6 +25,7 @@ mod text;
 mod widgets;
 pub use listbox::Index;
 pub use abi_gen::Code;
+pub use batch::{ops, Arg, Prepared, Res};
 pub use calls::*;
 pub use enums::*;
 pub use widgets::*;

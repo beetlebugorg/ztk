@@ -69,6 +69,9 @@ func (u *App) DndRead(file string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	fileC := u.sc.str(file)
+	if u.prep != nil {
+		return "", u.queueResult(op_dnd_read_result, 2, uint64(uintptr(unsafe.Pointer(fileC))))
+	}
 	r := C.ztk_go_dnd_read(u.abi(), fileC)
 	if err = u.check(r.rc); err != nil {
 		return "", err

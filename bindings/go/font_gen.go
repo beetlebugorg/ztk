@@ -67,6 +67,9 @@ func (u *App) FontCreate(name string, o FontSpec) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_font_create_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_font_create(u.abi(), nameC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -111,6 +114,9 @@ func (u *App) FontMeasure(font string, text string) (int, error) {
 	defer u.sc.pop(m)
 	fontC := u.sc.str(font)
 	textC := u.sc.str(text)
+	if u.prep != nil {
+		return 0, u.queueResult(op_font_measure_result, 1, uint64(uintptr(unsafe.Pointer(fontC))), uint64(uintptr(unsafe.Pointer(textC))))
+	}
 	r := C.ztk_go_font_measure(u.abi(), fontC, textC)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -119,6 +125,9 @@ func (u *App) FontMeasure(font string, text string) (int, error) {
 // FontFamilies the font families of the system, as a Tcl list (font families).
 func (u *App) FontFamilies() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_font_families_result, 2)
+	}
 	r := C.ztk_go_font_families(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -133,6 +142,9 @@ func (u *App) FontActual(font string, option string) (string, error) {
 	defer u.sc.pop(m)
 	fontC := u.sc.str(font)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return "", u.queueResult(op_font_actual_result, 2, uint64(uintptr(unsafe.Pointer(fontC))), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_font_actual(u.abi(), fontC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -147,6 +159,9 @@ func (u *App) FontMetrics(font string, option string) (int, error) {
 	defer u.sc.pop(m)
 	fontC := u.sc.str(font)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return 0, u.queueResult(op_font_metrics_result, 1, uint64(uintptr(unsafe.Pointer(fontC))), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_font_metrics(u.abi(), fontC, optionC)
 	err = u.check(r.rc)
 	return int(r.v), err

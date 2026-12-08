@@ -31,6 +31,9 @@ func (w Widget) WinfoWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_width_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_width(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -42,6 +45,9 @@ func (w Widget) WinfoHeight() (int, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
+	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_height_result, 1, uint64(h))
 	}
 	r := C.ztk_go_winfo_height(u.abi(), h)
 	err = u.check(r.rc)
@@ -55,6 +61,9 @@ func (w Widget) WinfoX() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_x_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_x(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -66,6 +75,9 @@ func (w Widget) WinfoY() (int, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
+	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_y_result, 1, uint64(h))
 	}
 	r := C.ztk_go_winfo_y(u.abi(), h)
 	err = u.check(r.rc)
@@ -79,6 +91,9 @@ func (w Widget) WinfoRootx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_rootx_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_rootx(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -90,6 +105,9 @@ func (w Widget) WinfoRooty() (int, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
+	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_rooty_result, 1, uint64(h))
 	}
 	r := C.ztk_go_winfo_rooty(u.abi(), h)
 	err = u.check(r.rc)
@@ -103,6 +121,9 @@ func (w Widget) WinfoReqwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_reqwidth_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_reqwidth(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -114,6 +135,9 @@ func (w Widget) WinfoReqheight() (int, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
+	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_winfo_reqheight_result, 1, uint64(h))
 	}
 	r := C.ztk_go_winfo_reqheight(u.abi(), h)
 	err = u.check(r.rc)
@@ -127,6 +151,9 @@ func (w Widget) WinfoIsmapped() (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if u.prep != nil {
+		return false, u.queueResult(op_winfo_ismapped_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_ismapped(u.abi(), h)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -139,6 +166,9 @@ func (w Widget) WinfoViewable() (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if u.prep != nil {
+		return false, u.queueResult(op_winfo_viewable_result, 1, uint64(h))
+	}
 	r := C.ztk_go_winfo_viewable(u.abi(), h)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -150,6 +180,9 @@ func (w Widget) WinfoClass() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_winfo_class_result, 2, uint64(h))
 	}
 	r := C.ztk_go_winfo_class(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -164,6 +197,9 @@ func (w Widget) WinfoManager() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_winfo_manager_result, 2, uint64(h))
 	}
 	r := C.ztk_go_winfo_manager(u.abi(), h)
 	if err = u.check(r.rc); err != nil {

@@ -132,6 +132,8 @@ type App struct {
 	bat    *batch
 	batch  batch
 	batErr error
+	// prep is the Prepared that Prepare records (batch.go).
+	prep *Prepared
 	// The buffers of Eval, kept from call to call. Tk runs on one thread,
 	// and C makes the words into Tcl objects before the command runs, so
 	// an Eval in a callback of an Eval can take them.

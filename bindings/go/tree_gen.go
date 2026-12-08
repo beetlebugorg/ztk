@@ -56,6 +56,9 @@ func (w Widget) TreeviewInsert(parent string, index string, o TreeItem) (string,
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_insert_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(parentC))), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_treeview_insert(u.abi(), h, parentC, indexC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -90,6 +93,9 @@ func (w Widget) TreeviewChildren(item string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_children_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	r := C.ztk_go_treeview_children(u.abi(), h, itemC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -122,6 +128,9 @@ func (w Widget) TreeviewSelection() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_selection_result, 2, uint64(h))
 	}
 	r := C.ztk_go_treeview_selection(u.abi(), h)
 	if err = u.check(r.rc); err != nil {

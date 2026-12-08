@@ -21,6 +21,9 @@ import "unsafe"
 // TkAppname the name of the app (tk appname).
 func (u *App) TkAppname() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_tk_appname_result, 2)
+	}
 	r := C.ztk_go_tk_appname(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -34,6 +37,9 @@ func (u *App) TkSetAppname(name string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_tk_set_appname_result, 2, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_tk_set_appname(u.abi(), nameC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -44,6 +50,9 @@ func (u *App) TkSetAppname(name string) (string, error) {
 // TkScaling the pixels of a point on the screen, as a decimal number (tk scaling).
 func (u *App) TkScaling() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_tk_scaling_result, 2)
+	}
 	r := C.ztk_go_tk_scaling(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -64,6 +73,9 @@ func (u *App) TkSetScaling(factor float64) error {
 // TkWindowingsystem the window system: aqua, win32, or x11 (tk windowingsystem).
 func (u *App) TkWindowingsystem() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_tk_windowingsystem_result, 2)
+	}
 	r := C.ztk_go_tk_windowingsystem(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err

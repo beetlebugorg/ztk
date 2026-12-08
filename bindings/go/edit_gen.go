@@ -22,6 +22,9 @@ func (w Widget) EntryGet() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_entry_get_result, 2, uint64(h))
+	}
 	r := C.ztk_go_entry_get(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err

@@ -166,6 +166,7 @@ var (
 	PlatformOs         = ztk.PlatformOs
 	PlatformForm       = ztk.PlatformForm
 	Batch              = ztk.Batch
+	Prepare            = ztk.Prepare
 	Close              = ztk.Close
 	Eval               = ztk.Eval
 	Run                = ztk.Run

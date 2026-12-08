@@ -130,6 +130,9 @@ func (u *App) TrayDestroy(name string) error {
 // TrayNames the names of the tray icons, as a Tcl list (ztk::tray names).
 func (u *App) TrayNames() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_tray_names_result, 2)
+	}
 	r := C.ztk_go_tray_names(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err

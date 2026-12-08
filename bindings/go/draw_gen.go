@@ -87,6 +87,9 @@ func (u *App) DrawCreate(name string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_draw_create_result, 2, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_draw_create(u.abi(), nameC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -159,6 +162,9 @@ func (u *App) DrawDelete(name string) error {
 // DrawNames the names of the pictures, as a Tcl list (ztk::draw names).
 func (u *App) DrawNames() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_draw_names_result, 2)
+	}
 	r := C.ztk_go_draw_names(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err

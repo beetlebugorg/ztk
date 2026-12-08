@@ -43,6 +43,9 @@ func (o ProgressValue) c(u *App) (*C.ztk_progress_value_options, error) {
 // ClockGet the time of the animation clock in milliseconds (ztk::clock get).
 func (u *App) ClockGet() (int, error) {
 	var err error
+	if u.prep != nil {
+		return 0, u.queueResult(op_clock_get_result, 1)
+	}
 	r := C.ztk_go_clock_get(u.abi())
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -65,6 +68,9 @@ func (w Widget) Snapshot() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_snapshot_result, 2, uint64(h))
+	}
 	r := C.ztk_go_snapshot(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -78,6 +84,9 @@ func (w Widget) WidgetTree() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_widget_tree_result, 2, uint64(h))
 	}
 	r := C.ztk_go_widget_tree(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -112,6 +121,9 @@ func (u *App) RecentClear() error {
 // TaskbarProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
 func (u *App) TaskbarProgress() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_taskbar_progress_result, 2)
+	}
 	r := C.ztk_go_taskbar_progress(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -139,6 +151,9 @@ func (u *App) TaskbarSetProgress(value string, o ProgressValue) error {
 // TaskbarBadge the count of the badge on the button of the app (ztk::taskbar badge).
 func (u *App) TaskbarBadge() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_taskbar_badge_result, 2)
+	}
 	r := C.ztk_go_taskbar_badge(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -196,6 +211,9 @@ func (u *App) HotkeyRemove(name string) error {
 // HotkeyNames the names of the global shortcuts, oldest first, as a Tcl list (ztk::hotkey names).
 func (u *App) HotkeyNames() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_hotkey_names_result, 2)
+	}
 	r := C.ztk_go_hotkey_names(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -209,6 +227,9 @@ func (u *App) LimitCompute(limit int, script string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	scriptC := u.sc.str(script)
+	if u.prep != nil {
+		return "", u.queueResult(op_limit_compute_result, 2, uint64(int64(limit)), uint64(uintptr(unsafe.Pointer(scriptC))))
+	}
 	r := C.ztk_go_limit_compute(u.abi(), C.int64_t(limit), scriptC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -222,6 +243,9 @@ func (u *App) LimitMemory(limit int, script string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	scriptC := u.sc.str(script)
+	if u.prep != nil {
+		return "", u.queueResult(op_limit_memory_result, 2, uint64(int64(limit)), uint64(uintptr(unsafe.Pointer(scriptC))))
+	}
 	r := C.ztk_go_limit_memory(u.abi(), C.int64_t(limit), scriptC)
 	if err = u.check(r.rc); err != nil {
 		return "", err

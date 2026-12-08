@@ -70,6 +70,9 @@ func (u *App) SceneCreate(pathname string, o SceneOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_scene_create_result, 2, uint64(uintptr(unsafe.Pointer(pathnameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_scene_create(u.abi(), pathnameC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -125,6 +128,9 @@ func (w Widget) SceneAnimate(script string, o SceneAnimate) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_scene_animate_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(scriptC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_scene_animate(u.abi(), h, scriptC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -151,6 +157,9 @@ func (w Widget) SceneInfo() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_scene_info_result, 2, uint64(h))
 	}
 	r := C.ztk_go_scene_info(u.abi(), h)
 	if err = u.check(r.rc); err != nil {

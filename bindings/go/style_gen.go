@@ -29,6 +29,9 @@ func (u *App) StyleAdd(css string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	cssC := u.sc.str(css)
+	if u.prep != nil {
+		return "", u.queueResult(op_style_add_result, 2, uint64(uintptr(unsafe.Pointer(cssC))))
+	}
 	r := C.ztk_go_style_add(u.abi(), cssC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -42,6 +45,9 @@ func (u *App) StyleLoad(file string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	fileC := u.sc.str(file)
+	if u.prep != nil {
+		return "", u.queueResult(op_style_load_result, 2, uint64(uintptr(unsafe.Pointer(fileC))))
+	}
 	r := C.ztk_go_style_load(u.abi(), fileC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -68,6 +74,9 @@ func (u *App) StyleDiagnostics(id string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	idC := u.sc.str(id)
+	if u.prep != nil {
+		return "", u.queueResult(op_style_diagnostics_result, 2, uint64(uintptr(unsafe.Pointer(idC))))
+	}
 	r := C.ztk_go_style_diagnostics(u.abi(), idC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -78,6 +87,9 @@ func (u *App) StyleDiagnostics(id string) (string, error) {
 // StyleTheme the look of the app: modern or classic (ztk::style theme).
 func (u *App) StyleTheme() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_style_theme_result, 2)
+	}
 	r := C.ztk_go_style_theme(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -101,6 +113,9 @@ func (u *App) StyleSetTheme(name string) error {
 // StyleScheme the color scheme in use: light or dark (ztk::style scheme).
 func (u *App) StyleScheme() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_style_scheme_result, 2)
+	}
 	r := C.ztk_go_style_scheme(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -124,6 +139,9 @@ func (u *App) StyleSetScheme(name string) error {
 // StyleCursors the default cursors: web or tk (ztk::style cursors).
 func (u *App) StyleCursors() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_style_cursors_result, 2)
+	}
 	r := C.ztk_go_style_cursors(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -147,6 +165,9 @@ func (u *App) StyleSetCursors(name string) error {
 // StyleSystem the settings of the system that the styles follow, as a Tcl dict: scheme, contrast, transparency, motion, and text-scale (ztk::style system).
 func (u *App) StyleSystem() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_style_system_result, 2)
+	}
 	r := C.ztk_go_style_system(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -160,6 +181,9 @@ func (w Widget) Classes() (string, error) {
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_classes_result, 2, uint64(h))
 	}
 	r := C.ztk_go_classes(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
@@ -238,6 +262,9 @@ func (u *App) TtkStyleLookup(style string, option string) (string, error) {
 	defer u.sc.pop(m)
 	styleC := u.sc.str(style)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return "", u.queueResult(op_ttk_style_lookup_result, 2, uint64(uintptr(unsafe.Pointer(styleC))), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_ttk_style_lookup(u.abi(), styleC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
