@@ -11,7 +11,7 @@ layout(location = 0) in vec4 a_rect;
 layout(location = 1) in vec4 a_clip;
 layout(location = 2) in vec4 a_fill;
 layout(location = 3) in float a_opacity;
-layout(location = 4) in uint a_node;
+layout(location = 4) in uint a_shape; // the shape, and the node in the high 16 bits (quad.vert)
 
 struct Node {
     vec4 t;
@@ -30,6 +30,7 @@ layout(push_constant) uniform Push {
 layout(location = 0) flat out vec4 f_color;
 
 void main() {
+    uint a_node = a_shape >> 16u;
     vec4 rect_in = a_rect;
     vec4 clip_in = a_clip;
     if (a_node != 0u) {

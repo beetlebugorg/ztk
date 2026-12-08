@@ -43,6 +43,14 @@ const pipelineOf = batch_mod.Batch.pipelineOf;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
+/// The offset of the 32-bit word of a quad with the shape in the low 16
+/// bits and the node in the high 16: a u32 attribute needs an offset
+/// that is a multiple of 4, which the u16 `node` alone does not have.
+const shape_word: u32 = blk: {
+    std.debug.assert(@offsetOf(Quad, "shape") % 4 == 0);
+    std.debug.assert(@offsetOf(Quad, "node") == @offsetOf(Quad, "shape") + 2);
+    break :blk @offsetOf(Quad, "shape");
+};
 const Node = scene_mod.Node;
 const Image = renderer_mod.Image;
 
@@ -1138,7 +1146,7 @@ pub const Vulkan = struct {
             .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "clip") },
             .{ .location = 2, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill") },
             .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32_SFLOAT, .offset = @offsetOf(Quad, "params") + 12 },
-            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = shape_word },
         };
         vi.vertexAttributeDescriptionCount = 5;
         vi.pVertexAttributeDescriptions = &sattrs;
@@ -1155,7 +1163,7 @@ pub const Vulkan = struct {
             .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill2") },
             .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "uv") },
             .{ .location = 5, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "params") },
-            .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+            .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = shape_word },
         };
         vi.vertexAttributeDescriptionCount = 7;
         vi.pVertexAttributeDescriptions = &gattrs;
@@ -1173,7 +1181,7 @@ pub const Vulkan = struct {
             .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "border_color") },
             .{ .location = 5, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "uv") },
             .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "params") },
-            .{ .location = 7, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+            .{ .location = 7, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = shape_word },
         };
         vi.vertexAttributeDescriptionCount = 8;
         vi.pVertexAttributeDescriptions = &rattrs;
