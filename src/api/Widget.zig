@@ -1458,3 +1458,473 @@ pub fn panedwindowProxyCoord(w: Widget) Error![]const u8 {
 pub fn panedwindowSashCoord(w: Widget, index: i32) Error![]const u8 {
     return w.run(calls.panedwindow_sash_coord, types.SashIndex{ .index = index });
 }
+
+/// Sets the limits of the aspect ratio of the window (wm aspect).
+pub fn wmAspect(w: Widget, minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32) Error!void {
+    return w.run(calls.wm_aspect, types.Aspect{ .minnumer = minnumer, .mindenom = mindenom, .maxnumer = maxnumer, .maxdenom = maxdenom });
+}
+
+/// The attributes of the window and their values, as a list (wm attributes).
+pub fn wmAttributes(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_attributes, .{});
+}
+
+/// The name of the host of the window for the window manager (wm client).
+pub fn wmClient(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_client, .{});
+}
+
+/// The windows with their own color maps, as a list (wm colormapwindows).
+pub fn wmColormapwindows(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_colormapwindows, .{});
+}
+
+/// The command that started the app, for the window manager (wm command).
+pub fn wmCommand(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_command, .{});
+}
+
+/// Sets the focus model of the window: active or passive (wm focusmodel).
+pub fn wmFocusmodel(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_focusmodel, types.Word{ .value = value });
+}
+
+/// Makes a toplevel window a widget in its parent again (wm forget).
+pub fn wmForget(w: Widget) Error!void {
+    return w.run(calls.wm_forget, .{});
+}
+
+/// The id of the outer frame of the window (wm frame).
+pub fn wmFrame(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_frame, .{});
+}
+
+/// Makes the window resize in steps of a grid (wm grid).
+pub fn wmGrid(w: Widget, basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32) Error!void {
+    return w.run(calls.wm_grid, types.WmGrid{ .basewidth = basewidth, .baseheight = baseheight, .widthinc = widthinc, .heightinc = heightinc });
+}
+
+/// Puts the window in the group of the leader window (wm group).
+pub fn wmGroup(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_group, types.Other{ .other = other });
+}
+
+/// Sets the bitmap of the icon of the window (wm iconbitmap).
+pub fn wmIconbitmap(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_iconbitmap, types.Word{ .value = value });
+}
+
+/// Sets the mask bitmap of the icon of the window (wm iconmask).
+pub fn wmIconmask(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_iconmask, types.Word{ .value = value });
+}
+
+/// Sets the name of the icon of the window (wm iconname).
+pub fn wmIconname(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_iconname, types.Word{ .value = value });
+}
+
+/// Sets a photo image as the icon of the window (wm iconphoto).
+pub fn wmIconphoto(w: Widget, image: []const u8) Error!void {
+    return w.run(calls.wm_iconphoto, types.ImageName{ .image = image });
+}
+
+/// Sets the place of the icon of the window (wm iconposition).
+pub fn wmIconposition(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.wm_iconposition, types.Xy{ .x = x, .y = y });
+}
+
+/// Uses a window as the icon of the window (wm iconwindow).
+pub fn wmIconwindow(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_iconwindow, types.Other{ .other = other });
+}
+
+/// Makes a frame widget a toplevel window (wm manage).
+pub fn wmManage(w: Widget) Error!void {
+    return w.run(calls.wm_manage, .{});
+}
+
+/// Sets the largest size of the window (wm maxsize).
+pub fn wmMaxsize(w: Widget, width: i32, height: i32) Error!void {
+    return w.run(calls.wm_maxsize, types.Size{ .width = width, .height = height });
+}
+
+/// Sets the smallest size of the window (wm minsize).
+pub fn wmMinsize(w: Widget, width: i32, height: i32) Error!void {
+    return w.run(calls.wm_minsize, types.Size{ .width = width, .height = height });
+}
+
+/// Removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
+pub fn wmOverrideredirect(w: Widget, flag: i32) Error!void {
+    return w.run(calls.wm_overrideredirect, types.Flag{ .flag = flag });
+}
+
+/// Sets the source of the place of the window: program or user (wm positionfrom).
+pub fn wmPositionfrom(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_positionfrom, types.Word{ .value = value });
+}
+
+/// Calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol).
+pub fn wmProtocol(w: Widget, name: []const u8, cmd: types.Callback(types.Press)) Error!void {
+    return w.run(calls.wm_protocol, types.Protocol{ .name = name, .command = cmd });
+}
+
+/// Sets if the user can change the width and the height of the window (wm resizable).
+pub fn wmResizable(w: Widget, width: i32, height: i32) Error!void {
+    return w.run(calls.wm_resizable, types.Resizable{ .width = width, .height = height });
+}
+
+/// Sets the source of the size of the window: program or user (wm sizefrom).
+pub fn wmSizefrom(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_sizefrom, types.Word{ .value = value });
+}
+
+/// The toplevel windows from the bottom to the top, as a list (wm stackorder).
+pub fn wmStackorder(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_stackorder, .{});
+}
+
+/// Makes the window a transient window of a container window, such as a dialog (wm transient).
+pub fn wmTransient(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_transient, types.Other{ .other = other });
+}
+
+/// The count of the cells of the color map of the widget (winfo cells).
+pub fn winfoCells(w: Widget) Error!i64 {
+    return w.run(calls.winfo_cells, .{});
+}
+
+/// The children of the widget, as a list (winfo children).
+pub fn winfoChildren(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_children, .{});
+}
+
+/// True when the color map of the widget is full (winfo colormapfull).
+pub fn winfoColormapfull(w: Widget) Error!bool {
+    return w.run(calls.winfo_colormapfull, .{});
+}
+
+/// The bits of each pixel of the widget (winfo depth).
+pub fn winfoDepth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_depth, .{});
+}
+
+/// True when the widget exists (winfo exists).
+pub fn winfoExists(w: Widget) Error!bool {
+    return w.run(calls.winfo_exists, .{});
+}
+
+/// The pixels of a distance, such as 2c, as a decimal number (winfo fpixels).
+pub fn winfoFpixels(w: Widget, distance: []const u8) Error!f64 {
+    return w.run(calls.winfo_fpixels, types.Distance{ .distance = distance });
+}
+
+/// The size and the place of the widget, such as 200x100+10+20 (winfo geometry).
+pub fn winfoGeometry(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_geometry, .{});
+}
+
+/// The id of the window of the widget (winfo id).
+pub fn winfoId(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_id, .{});
+}
+
+/// The last part of the path of the widget (winfo name).
+pub fn winfoName(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_name, .{});
+}
+
+/// The path of the parent of the widget (winfo parent).
+pub fn winfoParent(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_parent, .{});
+}
+
+/// The pixels of a distance, such as 2c, rounded (winfo pixels).
+pub fn winfoPixels(w: Widget, distance: []const u8) Error!i64 {
+    return w.run(calls.winfo_pixels, types.Distance{ .distance = distance });
+}
+
+/// The x of the pointer on the screen (winfo pointerx).
+pub fn winfoPointerx(w: Widget) Error!i64 {
+    return w.run(calls.winfo_pointerx, .{});
+}
+
+/// The x and the y of the pointer on the screen, as a list (winfo pointerxy).
+pub fn winfoPointerxy(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_pointerxy, .{});
+}
+
+/// The y of the pointer on the screen (winfo pointery).
+pub fn winfoPointery(w: Widget) Error!i64 {
+    return w.run(calls.winfo_pointery, .{});
+}
+
+/// The red, the green, and the blue of a color, from 0 to 65535, as a list (winfo rgb).
+pub fn winfoRgb(w: Widget, color: []const u8) Error![]const u8 {
+    return w.run(calls.winfo_rgb, types.Color{ .color = color });
+}
+
+/// The name of the screen of the widget (winfo screen).
+pub fn winfoScreen(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_screen, .{});
+}
+
+/// The count of the cells of the default color map of the screen (winfo screencells).
+pub fn winfoScreencells(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screencells, .{});
+}
+
+/// The bits of each pixel of the screen (winfo screendepth).
+pub fn winfoScreendepth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screendepth, .{});
+}
+
+/// The height of the screen, in pixels (winfo screenheight).
+pub fn winfoScreenheight(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screenheight, .{});
+}
+
+/// The height of the screen, in millimeters (winfo screenmmheight).
+pub fn winfoScreenmmheight(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screenmmheight, .{});
+}
+
+/// The width of the screen, in millimeters (winfo screenmmwidth).
+pub fn winfoScreenmmwidth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screenmmwidth, .{});
+}
+
+/// The class of the default visual of the screen, such as truecolor (winfo screenvisual).
+pub fn winfoScreenvisual(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_screenvisual, .{});
+}
+
+/// The width of the screen, in pixels (winfo screenwidth).
+pub fn winfoScreenwidth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_screenwidth, .{});
+}
+
+/// The name and the version of the display server (winfo server).
+pub fn winfoServer(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_server, .{});
+}
+
+/// The path of the toplevel of the widget (winfo toplevel).
+pub fn winfoToplevel(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_toplevel, .{});
+}
+
+/// The class of the visual of the widget, such as truecolor (winfo visual).
+pub fn winfoVisual(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_visual, .{});
+}
+
+/// The id of the visual of the widget (winfo visualid).
+pub fn winfoVisualid(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_visualid, .{});
+}
+
+/// The visuals of the screen, as a list (winfo visualsavailable).
+pub fn winfoVisualsavailable(w: Widget) Error![]const u8 {
+    return w.run(calls.winfo_visualsavailable, .{});
+}
+
+/// The height of the virtual root window (winfo vrootheight).
+pub fn winfoVrootheight(w: Widget) Error!i64 {
+    return w.run(calls.winfo_vrootheight, .{});
+}
+
+/// The width of the virtual root window (winfo vrootwidth).
+pub fn winfoVrootwidth(w: Widget) Error!i64 {
+    return w.run(calls.winfo_vrootwidth, .{});
+}
+
+/// The x of the virtual root window (winfo vrootx).
+pub fn winfoVrootx(w: Widget) Error!i64 {
+    return w.run(calls.winfo_vrootx, .{});
+}
+
+/// The y of the virtual root window (winfo vrooty).
+pub fn winfoVrooty(w: Widget) Error!i64 {
+    return w.run(calls.winfo_vrooty, .{});
+}
+
+/// Takes the widget out of the grid, and keeps its grid options for a later grid (grid remove).
+pub fn gridRemove(w: Widget) Error!void {
+    return w.run(calls.grid_remove, .{});
+}
+
+/// The grid options of the widget, as a list (grid info).
+pub fn gridInfo(w: Widget) Error![]const u8 {
+    return w.run(calls.grid_info, .{});
+}
+
+/// The widgets in the grid of this container, as a list (grid slaves).
+pub fn gridSlaves(w: Widget) Error![]const u8 {
+    return w.run(calls.grid_slaves, .{});
+}
+
+/// The widgets in the grid of this container, as a list (grid content).
+pub fn gridContent(w: Widget) Error![]const u8 {
+    return w.run(calls.grid_content, .{});
+}
+
+/// The count of the columns and the rows of the grid of this container, as a list (grid size).
+pub fn gridSize(w: Widget) Error![]const u8 {
+    return w.run(calls.grid_size, .{});
+}
+
+/// The box of the grid of this container, as a list x y width height (grid bbox).
+pub fn gridBbox(w: Widget) Error![]const u8 {
+    return w.run(calls.grid_bbox, .{});
+}
+
+/// The column and the row of the grid at the point x y, as a list (grid location).
+pub fn gridLocation(w: Widget, x: i32, y: i32) Error![]const u8 {
+    return w.run(calls.grid_location, types.Xy{ .x = x, .y = y });
+}
+
+/// Sets the place of the grid in a container that is too large, such as nw or center (grid anchor).
+pub fn gridAnchor(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.grid_anchor, types.Word{ .value = value });
+}
+
+/// Sets if the grid sets the size of this container (grid propagate).
+pub fn gridPropagate(w: Widget, flag: i32) Error!void {
+    return w.run(calls.grid_propagate, types.Flag{ .flag = flag });
+}
+
+/// The pack options of the widget, as a list (pack info).
+pub fn packInfo(w: Widget) Error![]const u8 {
+    return w.run(calls.pack_info, .{});
+}
+
+/// Sets if pack sets the size of this container (pack propagate).
+pub fn packPropagate(w: Widget, flag: i32) Error!void {
+    return w.run(calls.pack_propagate, types.Flag{ .flag = flag });
+}
+
+/// The packed widgets of this container, in order, as a list (pack slaves).
+pub fn packSlaves(w: Widget) Error![]const u8 {
+    return w.run(calls.pack_slaves, .{});
+}
+
+/// The packed widgets of this container, in order, as a list (pack content).
+pub fn packContent(w: Widget) Error![]const u8 {
+    return w.run(calls.pack_content, .{});
+}
+
+/// Packs a widget at the end of this container, in the old form of pack (pack append).
+pub fn packAppend(w: Widget, other: Widget) Error!void {
+    return w.run(calls.pack_append, types.Other{ .other = other });
+}
+
+/// Packs the widget before another widget, in the old form of pack (pack before).
+pub fn packBefore(w: Widget, other: Widget) Error!void {
+    return w.run(calls.pack_before, types.Other{ .other = other });
+}
+
+/// Packs the widget after another widget, in the old form of pack (pack after).
+pub fn packAfter(w: Widget, other: Widget) Error!void {
+    return w.run(calls.pack_after, types.Other{ .other = other });
+}
+
+/// Takes the widget out of the packing of its container, in the old form of pack (pack unpack).
+pub fn packUnpack(w: Widget) Error!void {
+    return w.run(calls.pack_unpack, .{});
+}
+
+/// The place options of the widget, as a list (place info).
+pub fn placeInfo(w: Widget) Error![]const u8 {
+    return w.run(calls.place_info, .{});
+}
+
+/// The placed widgets of this container, as a list (place slaves).
+pub fn placeSlaves(w: Widget) Error![]const u8 {
+    return w.run(calls.place_slaves, .{});
+}
+
+/// The placed widgets of this container, as a list (place content).
+pub fn placeContent(w: Widget) Error![]const u8 {
+    return w.run(calls.place_content, .{});
+}
+
+/// The accessible role of the widget (tk accessible role).
+pub fn tkAccessibleRole(w: Widget) Error![]const u8 {
+    return w.run(calls.tk_accessible_role, .{});
+}
+
+/// The insets of the safe area of the window, as a list (tk insets).
+pub fn tkInsets(w: Widget) Error![]const u8 {
+    return w.run(calls.tk_insets, .{});
+}
+
+/// Makes the window busy: it takes no input of the mouse or the keys (tk busy).
+pub fn tkBusy(w: Widget, o: types.Busy) Error!void {
+    return w.run(calls.tk_busy, o);
+}
+
+/// Sets the place of the text cursor of the window for the input methods (tk caret).
+pub fn tkCaret(w: Widget, o: types.Caret) Error!void {
+    return w.run(calls.tk_caret, o);
+}
+
+/// Shows the font chooser of the system (tk fontchooser show).
+pub fn tkFontchooserShow(w: Widget) Error!void {
+    return w.run(calls.tk_fontchooser_show, .{});
+}
+
+/// The grab of the widget: none, local, or global (grab status).
+pub fn grabStatus(w: Widget) Error![]const u8 {
+    return w.run(calls.grab_status, .{});
+}
+
+/// Gives the script that makes the PRIMARY selection when the widget owns it (selection handle).
+pub fn selectionHandle(w: Widget, script: []const u8) Error!void {
+    return w.run(calls.selection_handle, types.Script{ .script = script });
+}
+
+/// Destroys the widget and its children (destroy).
+pub fn destroyWidget(w: Widget) Error!void {
+    return w.run(calls.destroy_widget, .{});
+}
+
+/// Sets the accessible name and the description of the widget (ztk::accessible).
+pub fn accessibleName(w: Widget, o: types.Accessible) Error!void {
+    return w.run(calls.accessible_name, o);
+}
+
+/// Shows the definition of a word at x y of the window (ztk::mac::lookup).
+pub fn macLookup(w: Widget, text: []const u8, x: i32, y: i32) Error!void {
+    return w.run(calls.mac_lookup, types.Lookup{ .text = text, .x = x, .y = y });
+}
+
+/// Sets the tab mode and the tab group of the window (ztk::mac::tabbing).
+pub fn macTabbing(w: Widget, o: types.Tabbing) Error!void {
+    return w.run(calls.mac_tabbing, o);
+}
+
+/// Sets the look of the title bar of the window (ztk::mac::titlebar).
+pub fn macTitlebar(w: Widget, o: types.MacTitlebar) Error!void {
+    return w.run(calls.mac_titlebar, o);
+}
+
+/// Makes the widget a target of drops of the kinds of data (tkdnd::drop_target register).
+pub fn dropTargetRegister(w: Widget, kinds: []const u8) Error!void {
+    return w.run(calls.drop_target_register, types.DropTypes{ .kinds = kinds });
+}
+
+/// Stops the drops on the widget (tkdnd::drop_target unregister).
+pub fn dropTargetUnregister(w: Widget) Error!void {
+    return w.run(calls.drop_target_unregister, .{});
+}
+
+/// Sets the backdrop of the window, such as mica or acrylic (ztk::win::backdrop).
+pub fn winBackdrop(w: Widget, kind: []const u8) Error!void {
+    return w.run(calls.win_backdrop, types.Backdrop{ .kind = kind });
+}
+
+/// Sets the buttons of the thumbnail bar of the window, as a list (ztk::win::thumbbar).
+pub fn winThumbbar(w: Widget, list: []const u8) Error!void {
+    return w.run(calls.win_thumbbar, types.ListArg{ .list = list });
+}

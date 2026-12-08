@@ -907,3 +907,328 @@ pub fn ttkStyleLayout(ui: *Ui, style: []const u8) Error![]const u8 {
 pub fn ttkStyleElementNames(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.ttk_style_element_names, .{});
 }
+
+/// The id of the atom of a name (winfo atom).
+pub fn winfoAtom(ui: *Ui, value: []const u8) Error!i64 {
+    return ui.runCall(calls.winfo_atom, types.Word{ .value = value });
+}
+
+/// The name of the atom of an id (winfo atomname).
+pub fn winfoAtomname(ui: *Ui, value: []const u8) Error![]const u8 {
+    return ui.runCall(calls.winfo_atomname, types.Word{ .value = value });
+}
+
+/// The widget at a point of the screen, or an empty text (winfo containing).
+pub fn winfoContaining(ui: *Ui, rootx: i32, rooty: i32) Error![]const u8 {
+    return ui.runCall(calls.winfo_containing, types.RootXy{ .rootx = rootx, .rooty = rooty });
+}
+
+/// The names of the apps of the display, as a list (winfo interps).
+pub fn winfoInterps(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.winfo_interps, .{});
+}
+
+/// The path of the widget with a window id (winfo pathname).
+pub fn winfoPathname(ui: *Ui, value: []const u8) Error![]const u8 {
+    return ui.runCall(calls.winfo_pathname, types.Word{ .value = value });
+}
+
+/// The folder of the data of the app (tk appdata).
+pub fn tkAppdata(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_appdata, .{});
+}
+
+/// True when the screen is a touch screen (tk touchscreen).
+pub fn tkTouchscreen(ui: *Ui) Error!bool {
+    return ui.runCall(calls.tk_touchscreen, .{});
+}
+
+/// The milliseconds since the last input of the user (tk inactive).
+pub fn tkInactive(ui: *Ui) Error!i64 {
+    return ui.runCall(calls.tk_inactive, .{});
+}
+
+/// True when the app uses the input methods of the system (tk useinputmethods).
+pub fn tkUseinputmethods(ui: *Ui) Error!bool {
+    return ui.runCall(calls.tk_useinputmethods, .{});
+}
+
+/// The kinds of the images, such as photo, as a list (image types).
+pub fn imageTypes(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.image_types, .{});
+}
+
+/// True when a widget shows the image (image inuse).
+pub fn imageInuse(ui: *Ui, image: []const u8) Error!bool {
+    return ui.runCall(calls.image_inuse, types.ImageName{ .image = image });
+}
+
+/// Loads the fonts of a file, such as a TTF file (font load).
+pub fn fontLoad(ui: *Ui, o: types.FontLoad) Error!void {
+    return ui.runCall(calls.font_load, o);
+}
+
+/// The names of the named fonts, as a list (font names).
+pub fn fontNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.font_names, .{});
+}
+
+/// Makes an event sequence fire a virtual event (event add).
+pub fn eventAdd(ui: *Ui, name: []const u8, sequence: []const u8) Error!void {
+    return ui.runCall(calls.event_add, types.Virtual{ .name = name, .sequence = sequence });
+}
+
+/// Removes each sequence of a virtual event (event delete).
+pub fn eventDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.event_delete, types.VirtualName{ .name = name });
+}
+
+/// The virtual events, as a list (event info).
+pub fn eventInfo(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.event_info, .{});
+}
+
+/// The windows with a grab, as a list (grab current).
+pub fn grabCurrent(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.grab_current, .{});
+}
+
+/// Adds the options of a file to the option database (option readfile).
+pub fn optionReadfile(ui: *Ui, file: []const u8) Error!void {
+    return ui.runCall(calls.option_readfile, types.FileArg{ .file = file });
+}
+
+/// The widget that owns the PRIMARY selection, or an empty text (selection own).
+pub fn selectionOwn(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.selection_own, .{});
+}
+
+/// The facts of a picture: its size and its parts, as a dict (ztk::draw info).
+pub fn drawInfo(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.draw_info, types.Name{ .name = name });
+}
+
+/// The game controllers, as a list (ztk::game pad list).
+pub fn gamePadList(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.game_pad_list, .{});
+}
+
+/// Shows a native alert of iOS with a title, a message, and buttons (ztk::ios::alert).
+pub fn iosAlert(ui: *Ui, o: types.NativeAlert) Error![]const u8 {
+    return ui.runCall(calls.ios_alert, o);
+}
+
+/// Shows a screen or a stack as the root of the app (ztk::ios::app root).
+pub fn iosAppRoot(ui: *Ui, object: []const u8) Error!void {
+    return ui.runCall(calls.ios_app_root, types.ObjectArg{ .object = object });
+}
+
+/// Makes a native button of iOS, and gives its object (ztk::ios::Button new).
+pub fn iosButtonNew(ui: *Ui, o: types.NativeButton) Error![]const u8 {
+    return ui.runCall(calls.ios_button_new, o);
+}
+
+/// Makes a native date picker of iOS, and gives its object (ztk::ios::DatePicker new).
+pub fn iosDatepickerNew(ui: *Ui, o: types.NativeDatePicker) Error![]const u8 {
+    return ui.runCall(calls.ios_datepicker_new, o);
+}
+
+/// Makes a native image view of iOS, and gives its object (ztk::ios::Image new).
+pub fn iosImageNew(ui: *Ui, o: types.NativeImage) Error![]const u8 {
+    return ui.runCall(calls.ios_image_new, o);
+}
+
+/// Makes a native label of iOS, and gives its object (ztk::ios::Label new).
+pub fn iosLabelNew(ui: *Ui, o: types.NativeLabel) Error![]const u8 {
+    return ui.runCall(calls.ios_label_new, o);
+}
+
+/// Makes a native list screen of iOS, and gives its object (ztk::ios::ListScreen new).
+pub fn iosListscreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
+    return ui.runCall(calls.ios_listscreen_new, o);
+}
+
+/// Makes a native navigation stack of iOS with a root screen, and gives its object (ztk::ios::NavigationStack new).
+pub fn iosNavigationstackNew(ui: *Ui, object: []const u8) Error![]const u8 {
+    return ui.runCall(calls.ios_navigationstack_new, types.ObjectArg{ .object = object });
+}
+
+/// Shows the photo picker of iOS (ztk::ios::photos).
+pub fn iosPhotos(ui: *Ui, o: types.NativePhotos) Error!void {
+    return ui.runCall(calls.ios_photos, o);
+}
+
+/// Makes a native picker of iOS, and gives its object (ztk::ios::Picker new).
+pub fn iosPickerNew(ui: *Ui, o: types.NativeChoice) Error![]const u8 {
+    return ui.runCall(calls.ios_picker_new, o);
+}
+
+/// Makes a native screen of iOS, and gives its object (ztk::ios::Screen new).
+pub fn iosScreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
+    return ui.runCall(calls.ios_screen_new, o);
+}
+
+/// Makes a native segmented control of iOS, and gives its object (ztk::ios::Segmented new).
+pub fn iosSegmentedNew(ui: *Ui, o: types.NativeChoice) Error![]const u8 {
+    return ui.runCall(calls.ios_segmented_new, o);
+}
+
+/// Makes a native stack of iOS, and gives its object (ztk::ios::Stack new).
+pub fn iosStackNew(ui: *Ui, o: types.NativeStack) Error![]const u8 {
+    return ui.runCall(calls.ios_stack_new, o);
+}
+
+/// Makes a native switch of iOS, and gives its object (ztk::ios::Switch new).
+pub fn iosSwitchNew(ui: *Ui, o: types.NativeSwitch) Error![]const u8 {
+    return ui.runCall(calls.ios_switch_new, o);
+}
+
+/// Makes a native tab screen of iOS, and gives its object (ztk::ios::TabScreen new).
+pub fn iosTabscreenNew(ui: *Ui, o: types.NativeTabs) Error![]const u8 {
+    return ui.runCall(calls.ios_tabscreen_new, o);
+}
+
+/// Makes a native text field of iOS, and gives its object (ztk::ios::TextField new).
+pub fn iosTextfieldNew(ui: *Ui, o: types.NativeTextField) Error![]const u8 {
+    return ui.runCall(calls.ios_textfield_new, o);
+}
+
+/// Makes a native text view of iOS, and gives its object (ztk::ios::TextView new).
+pub fn iosTextviewNew(ui: *Ui, o: types.NativeTextView) Error![]const u8 {
+    return ui.runCall(calls.ios_textview_new, o);
+}
+
+/// Shows a native alert of Android with a title, a message, and buttons (ztk::android::alert).
+pub fn androidAlert(ui: *Ui, o: types.NativeAlert) Error![]const u8 {
+    return ui.runCall(calls.android_alert, o);
+}
+
+/// Shows a screen or a stack as the root of the app (ztk::android::app root).
+pub fn androidAppRoot(ui: *Ui, object: []const u8) Error!void {
+    return ui.runCall(calls.android_app_root, types.ObjectArg{ .object = object });
+}
+
+/// Makes a native button of Android, and gives its object (ztk::android::Button new).
+pub fn androidButtonNew(ui: *Ui, o: types.NativeButton) Error![]const u8 {
+    return ui.runCall(calls.android_button_new, o);
+}
+
+/// Makes a native date picker of Android, and gives its object (ztk::android::DatePicker new).
+pub fn androidDatepickerNew(ui: *Ui, o: types.NativeDatePicker) Error![]const u8 {
+    return ui.runCall(calls.android_datepicker_new, o);
+}
+
+/// Makes a native image view of Android, and gives its object (ztk::android::Image new).
+pub fn androidImageNew(ui: *Ui, o: types.NativeImage) Error![]const u8 {
+    return ui.runCall(calls.android_image_new, o);
+}
+
+/// Makes a native label of Android, and gives its object (ztk::android::Label new).
+pub fn androidLabelNew(ui: *Ui, o: types.NativeLabel) Error![]const u8 {
+    return ui.runCall(calls.android_label_new, o);
+}
+
+/// Makes a native list screen of Android, and gives its object (ztk::android::ListScreen new).
+pub fn androidListscreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
+    return ui.runCall(calls.android_listscreen_new, o);
+}
+
+/// Makes a native navigation stack of Android with a root screen, and gives its object (ztk::android::NavigationStack new).
+pub fn androidNavigationstackNew(ui: *Ui, object: []const u8) Error![]const u8 {
+    return ui.runCall(calls.android_navigationstack_new, types.ObjectArg{ .object = object });
+}
+
+/// Shows the photo picker of Android (ztk::android::photos).
+pub fn androidPhotos(ui: *Ui, o: types.NativePhotos) Error!void {
+    return ui.runCall(calls.android_photos, o);
+}
+
+/// Makes a native picker of Android, and gives its object (ztk::android::Picker new).
+pub fn androidPickerNew(ui: *Ui, o: types.NativeChoice) Error![]const u8 {
+    return ui.runCall(calls.android_picker_new, o);
+}
+
+/// Makes a native screen of Android, and gives its object (ztk::android::Screen new).
+pub fn androidScreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
+    return ui.runCall(calls.android_screen_new, o);
+}
+
+/// Makes a native segmented control of Android, and gives its object (ztk::android::Segmented new).
+pub fn androidSegmentedNew(ui: *Ui, o: types.NativeChoice) Error![]const u8 {
+    return ui.runCall(calls.android_segmented_new, o);
+}
+
+/// Makes a native stack of Android, and gives its object (ztk::android::Stack new).
+pub fn androidStackNew(ui: *Ui, o: types.NativeStack) Error![]const u8 {
+    return ui.runCall(calls.android_stack_new, o);
+}
+
+/// Makes a native switch of Android, and gives its object (ztk::android::Switch new).
+pub fn androidSwitchNew(ui: *Ui, o: types.NativeSwitch) Error![]const u8 {
+    return ui.runCall(calls.android_switch_new, o);
+}
+
+/// Makes a native tab screen of Android, and gives its object (ztk::android::TabScreen new).
+pub fn androidTabscreenNew(ui: *Ui, o: types.NativeTabs) Error![]const u8 {
+    return ui.runCall(calls.android_tabscreen_new, o);
+}
+
+/// Makes a native text field of Android, and gives its object (ztk::android::TextField new).
+pub fn androidTextfieldNew(ui: *Ui, o: types.NativeTextField) Error![]const u8 {
+    return ui.runCall(calls.android_textfield_new, o);
+}
+
+/// Makes a native text view of Android, and gives its object (ztk::android::TextView new).
+pub fn androidTextviewNew(ui: *Ui, o: types.NativeTextView) Error![]const u8 {
+    return ui.runCall(calls.android_textview_new, o);
+}
+
+/// Makes a native screen of iOS that shows the Tk widgets, and gives its object (ztk::ios::TkScreen new).
+pub fn iosTkscreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
+    return ui.runCall(calls.ios_tkscreen_new, o);
+}
+
+/// Uses a menu as the menu of the icon of the app in the Dock (ztk::mac::dockmenu).
+pub fn macDockmenu(ui: *Ui, menu: Widget) Error!void {
+    return ui.runCall(calls.mac_dockmenu, types.MenuArg{ .menu = menu });
+}
+
+/// Shows the share sheet of the system with a text, a URL, or a file (ztk::share::sheet show).
+pub fn shareSheetShow(ui: *Ui, o: types.ShareSheet) Error!void {
+    return ui.runCall(calls.share_sheet_show, o);
+}
+
+/// The object of the wasm module for an item of a canvas (ztk::wasm::item).
+pub fn wasmItem(ui: *Ui, canvas: Widget, id: []const u8) Error![]const u8 {
+    return ui.runCall(calls.wasm_item, types.CanvasRef{ .canvas = canvas, .id = id });
+}
+
+/// Runs a wasm app from a file (ztk::wasm::run).
+pub fn wasmRun(ui: *Ui, file: []const u8) Error!void {
+    return ui.runCall(calls.wasm_run, types.FileArg{ .file = file });
+}
+
+/// The view of the wasm app with the id (ztk::wasm::view).
+pub fn wasmView(ui: *Ui, id: []const u8) Error![]const u8 {
+    return ui.runCall(calls.wasm_view, types.Id{ .id = id });
+}
+
+/// The widget of the wasm app with the id (ztk::wasm::widget).
+pub fn wasmWidget(ui: *Ui, id: []const u8) Error![]const u8 {
+    return ui.runCall(calls.wasm_widget, types.Id{ .id = id });
+}
+
+/// Makes the app open the files of an extension (ztk::win::fileassoc add).
+pub fn winFileassocAdd(ui: *Ui, o: types.FileAssoc) Error!void {
+    return ui.runCall(calls.win_fileassoc_add, o);
+}
+
+/// Removes the entry of the app for an extension (ztk::win::fileassoc remove).
+pub fn winFileassocRemove(ui: *Ui, extension: []const u8) Error!void {
+    return ui.runCall(calls.win_fileassoc_remove, types.Extension{ .extension = extension });
+}
+
+/// Sets the tasks of the jump list of the app, as a list (ztk::win::jumplist).
+pub fn winJumplist(ui: *Ui, list: []const u8) Error!void {
+    return ui.runCall(calls.win_jumplist, types.ListArg{ .list = list });
+}

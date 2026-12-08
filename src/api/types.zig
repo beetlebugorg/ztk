@@ -832,3 +832,93 @@ pub const MenuInsert = struct { index: []const u8, kind: []const u8, label: ?[]c
 pub const PaneOption = struct { pane: []const u8, option: []const u8 };
 /// A pane of a panedwindow, an option, and its value.
 pub const PaneSet = struct { pane: []const u8, option: []const u8, value: []const u8 };
+
+/// The limits of the aspect ratio of a window: min and max as fractions.
+pub const Aspect = struct { minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32 };
+/// A width and a height.
+pub const Size = struct { width: i32, height: i32 };
+/// A width and a height, each 1 for on or 0 for off.
+pub const Resizable = struct { width: i32, height: i32 };
+/// A boolean argument: 1 for on, 0 for off.
+pub const Flag = struct { flag: i32 };
+/// A word argument, such as a name, a model, or a source.
+pub const Word = struct { value: []const u8 };
+/// A widget argument.
+pub const Other = struct { other: Widget };
+/// The name of a protocol of the window manager and its command.
+pub const Protocol = struct { name: []const u8, command: Callback(Press) };
+/// The base size and the steps of the grid of a window.
+pub const WmGrid = struct { basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32 };
+/// A distance of the screen, such as 2c or 10p.
+pub const Distance = struct { distance: []const u8 };
+/// A color, such as red or #ff0000.
+pub const Color = struct { color: []const u8 };
+/// A point of the screen.
+pub const RootXy = struct { rootx: i32, rooty: i32 };
+/// A cell of a grid: a column and a row.
+pub const Cell = struct { column: i32, row: i32 };
+/// A virtual event and an event sequence.
+pub const Virtual = struct { name: []const u8, sequence: []const u8 };
+/// A virtual event, such as <<Paste>>.
+pub const VirtualName = struct { name: []const u8 };
+/// A file and the family name for its fonts.
+pub const FontLoad = struct { file: []const u8, family: ?[]const u8 = null };
+/// The name of an image.
+pub const ImageName = struct { image: []const u8 };
+/// The options of the busy cursor of a window.
+pub const Busy = struct { cursor: ?[]const u8 = null };
+/// The place of the text cursor of a window, for input methods.
+pub const Caret = struct { x: ?i32 = null, y: ?i32 = null, height: ?i32 = null };
+
+/// The options of a native alert: its title, its message, its style, and its buttons as a list.
+pub const NativeAlert = struct { title: ?[]const u8 = null, message: ?[]const u8 = null, style: ?[]const u8 = null, buttons: ?[]const u8 = null };
+/// An object of the native views, such as a screen.
+pub const ObjectArg = struct { object: []const u8 };
+/// The options of a native button.
+pub const NativeButton = struct { text: ?[]const u8 = null, style: ?[]const u8 = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native date picker.
+pub const NativeDatePicker = struct { date: ?[]const u8 = null, mode: ?[]const u8 = null, style: ?[]const u8 = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native image view.
+pub const NativeImage = struct { image: ?[]const u8 = null, fit: ?[]const u8 = null, height: ?i32 = null, hidden: ?bool = null };
+/// The options of a native label.
+pub const NativeLabel = struct { text: ?[]const u8 = null, color: ?[]const u8 = null, font: ?[]const u8 = null, lines: ?i32 = null, hidden: ?bool = null };
+/// The options of a native screen: its title and its style.
+pub const NativeScreen = struct { title: ?[]const u8 = null, style: ?[]const u8 = null };
+/// The options of the photo picker of the system.
+pub const NativePhotos = struct { limit: ?i32 = null, filter: ?[]const u8 = null, format: ?[]const u8 = null };
+/// The options of a native picker or a segmented control: the items as a list and the selected index.
+pub const NativeChoice = struct { items: ?[]const u8 = null, selected: ?i32 = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native stack.
+pub const NativeStack = struct { axis: ?[]const u8 = null, alignment: ?[]const u8 = null, spacing: ?i32 = null, hidden: ?bool = null };
+/// The options of a native switch.
+pub const NativeSwitch = struct { on: ?bool = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native tab screen.
+pub const NativeTabs = struct { selected: ?i32 = null };
+/// The options of a native text field.
+pub const NativeTextField = struct { text: ?[]const u8 = null, placeholder: ?[]const u8 = null, keyboard: ?[]const u8 = null, secure: ?bool = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native text view.
+pub const NativeTextView = struct { text: ?[]const u8 = null, font: ?[]const u8 = null, editable: ?bool = null, hidden: ?bool = null };
+/// The accessible name and description of a widget.
+pub const Accessible = struct { name: ?[]const u8 = null, description: ?[]const u8 = null };
+/// A menu widget.
+pub const MenuArg = struct { menu: Widget };
+/// A word to look up and its point in the window.
+pub const Lookup = struct { text: []const u8, x: i32, y: i32 };
+/// The tab mode and the tab group of a window.
+pub const Tabbing = struct { mode: ?[]const u8 = null, group: ?[]const u8 = null };
+/// The look of the title bar of a window of macOS.
+pub const MacTitlebar = struct { style: ?[]const u8 = null, transparent: ?bool = null, fullsize: ?bool = null, title: ?bool = null };
+/// The things to share: a text, a URL, or a file.
+pub const ShareSheet = struct { text: ?[]const u8 = null, url: ?[]const u8 = null, file: ?[]const u8 = null, parent: ?Widget = null };
+/// The kinds of the data of a drop, as a list, such as DND_Files.
+pub const DropTypes = struct { kinds: []const u8 };
+/// An item of a canvas.
+pub const CanvasRef = struct { canvas: Widget, id: []const u8 };
+/// A file extension and its program entry.
+pub const FileAssoc = struct { extension: []const u8, name: ?[]const u8 = null, args: ?[]const u8 = null, icon: ?[]const u8 = null, iconindex: ?i32 = null };
+/// A file extension, such as .txt.
+pub const Extension = struct { extension: []const u8 };
+/// A list of items, such as the tasks of a jump list.
+pub const ListArg = struct { list: []const u8 };
+/// The kind of a backdrop of a window, such as mica or acrylic.
+pub const Backdrop = struct { kind: []const u8 };

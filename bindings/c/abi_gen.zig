@@ -185,5 +185,12 @@ comptime {
     _ = @import("abi/listbox_items.zig");
     _ = @import("abi/menu_entries.zig");
     _ = @import("abi/panedwindow_panes.zig");
+    _ = @import("abi/wm_more.zig");
+    _ = @import("abi/winfo_more.zig");
+    _ = @import("abi/geometry_info.zig");
+    _ = @import("abi/tk_more.zig");
+    _ = @import("abi/commands_more.zig");
+    _ = @import("abi/native_views.zig");
+    _ = @import("abi/platform_more.zig");
     _ = @import("abi/batch.zig");
 }
