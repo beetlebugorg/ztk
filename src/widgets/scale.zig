@@ -492,18 +492,25 @@ fn paintScale(w: *Widget, b: *scene.Builder) anyerror!void {
     const slider = paint.partStyle(w, "slider", &d.slider).style;
     const fill = app.styles.compute(w, "fill", &w.style, app.env);
     const value_st = app.styles.compute(w, "value", &w.style, app.env);
-    const th: i32 = @max(num.pxRound(@as(f64, w.style.font.size) * 0.3), 2);
+    // The thickness of the trough of a progressbar (ttk/range.zig,
+    // `thickness`), so a slider and a progressbar match (Q263).
+    const th: i32 = @max(num.pxRound(@as(f64, w.style.font.size) * 0.45), 4);
     const pos = posOf(w, g, shownValue(w));
     const at_fill = b.scene.quads.items.len;
     var at_slider = at_fill;
+    // The trough spans the full travel of the slider, edge to edge, so
+    // it starts at the content edge as a progressbar does (Q263). The
+    // center of the slider moves half a slider inside each end, and the
+    // fill runs from the start of the trough to that center.
+    const half = @divTrunc(g.knob, 2);
     if (hz) {
-        try paint.styledBox(b, .{ .x = g.x0, .y = g.y0 - @divTrunc(th, 2), .w = g.len, .h = th }, &trough);
+        try paint.styledBox(b, .{ .x = g.x0 - half, .y = g.y0 - @divTrunc(th, 2), .w = g.len + g.knob, .h = th }, &trough);
         at_slider = b.scene.quads.items.len;
-        if (pos > 0) try paint.styledBox(b, .{ .x = g.x0, .y = g.y0 - @divTrunc(th, 2), .w = pos, .h = th }, &fill);
+        try paint.styledBox(b, .{ .x = g.x0 - half, .y = g.y0 - @divTrunc(th, 2), .w = pos + half, .h = th }, &fill);
     } else {
-        try paint.styledBox(b, .{ .x = g.x0 - @divTrunc(th, 2), .y = g.y0, .w = th, .h = g.len }, &trough);
+        try paint.styledBox(b, .{ .x = g.x0 - @divTrunc(th, 2), .y = g.y0 - half, .w = th, .h = g.len + g.knob }, &trough);
         at_slider = b.scene.quads.items.len;
-        if (pos > 0) try paint.styledBox(b, .{ .x = g.x0 - @divTrunc(th, 2), .y = g.y0, .w = th, .h = pos }, &fill);
+        try paint.styledBox(b, .{ .x = g.x0 - @divTrunc(th, 2), .y = g.y0 - half, .w = th, .h = pos + half }, &fill);
     }
     // A drag: the render thread stretches the fill and moves the slider with the
     // pointer, so the slider follows it while the UI thread is busy.

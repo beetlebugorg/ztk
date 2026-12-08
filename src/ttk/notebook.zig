@@ -519,7 +519,13 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         // segment of macOS sits inside the track.
         const m = ts.flex.margin;
         const r: geom.Rect = .{ .x = cell.x + m.left, .y = cell.y + m.top, .w = @max(cell.w - m.left - m.right, 1), .h = @max(cell.h - m.top - m.bottom, 1) };
-        try paint.styledBox(b, r, ts);
+        // A tab on the left edge of the page joins that edge in one
+        // straight line, with no flare out past it (Q263).
+        if (ts.flare > 0 and r.x <= clientRect(w).x) {
+            var flush = ts.*;
+            flush.flare_no_left = true;
+            try paint.styledBox(b, r, &flush);
+        } else try paint.styledBox(b, r, ts);
         const ins = paint.insets(ts);
         try paint.label(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center);
     }

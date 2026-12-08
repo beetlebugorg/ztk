@@ -179,6 +179,9 @@ pub const Style = struct {
     /// line of the box turns into the line of the surface (a folder tab).
     flare: f32 = 0,
     flare_off: f32 = -1,
+    /// Set by a painter, not by a sheet: no flare at the bottom left
+    /// corner, for a tab that stands on the left edge of its page.
+    flare_no_left: bool = false,
     min_width: i32 = 0,
     min_height: i32 = 0,
     transition: Transition = .{},

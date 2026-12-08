@@ -225,3 +225,18 @@ TSeparator { background-color: var(--rule); }
 TSizegrip { color: var(--muted); }
 Canvas { background-color: var(--field); border-color: var(--line); }
 Toplevel { background-color: var(--bg); }
+
+/* One inset for each card (Q263): a widget adds no outer inset of its
+   own, and the container pads. The label of a labelframe starts at the
+   edge of its frame; a notebook, its row of tabs, and a check or radio
+   button start at the content edge of their container. */
+Labelframe::label, TLabelframe::label { padding-left: 0; padding-right: 0; }
+TNotebook { padding: 0; }
+TNotebook::tabs { padding: 0; }
+TCheckbutton, TRadiobutton { padding-left: 0; background-color: transparent; }
+
+/* The slider starts its trough at the content edge, as a progressbar.
+   The first tab stands on the left edge of the page, so that corner of
+   the page is square. */
+Scale, TScale { padding-left: 0; padding-right: 0; }
+TNotebook::client { border-radius: 0 3px 3px 3px; }
