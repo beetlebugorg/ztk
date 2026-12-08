@@ -18,6 +18,9 @@
 //!   and the Zig functions of libztk: bindings/c/abi_gen.zig and
 //!   bindings/c/abi/KIND.zig.
 //!
+//! - langs.zig: bindings/langs.json, the names of each widget and option
+//!   in each language, for the language switch of the command reference.
+//!
 //! Each file starts with the line `common.marker`. At the end api-gen
 //! removes the files with that line that it did not write, such as the
 //! file of a kind that is gone. CI runs it and checks that bindings/ has
@@ -51,6 +54,7 @@ pub fn main(init: std.process.Init) !void {
     try @import("c.zig").write(&g);
     try @import("calls.zig").write(&g);
     try @import("batch.zig").write(&g);
+    try @import("langs.zig").write(&g);
 
     const root = try cwd.createDirPathOpen(io, args[1], .{});
     try @import("godefault.zig").write(&g, io, root);

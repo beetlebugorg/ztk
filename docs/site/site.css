@@ -744,6 +744,11 @@ details.more > :not(summary) { margin-left: 14px; margin-right: 14px; }
 .tabs > input:focus-visible + label { box-shadow: 0 0 0 3px var(--accent-soft); border-radius: 6px; }
 .tabs > .tab { order: 2; display: none; width: 100%; min-width: 0; border-top: 1px solid var(--line); padding-top: 4px; }
 .tabs > input:checked + label + .tab { display: block; }
+/* The language switch of a page of the reference (z::langs): the tabs sit
+   close over the synopsis and the table of options. */
+.tabs.ref-langs { margin: 8px 0 16px; }
+.tabs.ref-langs > .tab > pre.ref-syn { margin-top: 8px; }
+.ref-lang td:first-child code { white-space: nowrap; }
 
 /* The stage of a build replay (assets/stage.js): four panels of fixed
    size. A step changes their content, and only the steps and the code
