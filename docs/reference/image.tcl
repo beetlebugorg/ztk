@@ -1,4 +1,4 @@
-# The reference of the command image, its two image types, and the
+# The reference of the command image, its three image types, and the
 # command of an image. The format is the format of ztcl
 # (docs/dev/reference-format.md in the ztcl repository).
 
@@ -12,10 +12,11 @@ command image {
     description {
         An image is a picture that a widget can show, such as in the `-image` option of a [`button`](cmd:button) or a [`label`](cmd:label). `image create` makes an image and a command with the name of the image. The subcommands of that command read and change the image.
 
-        ztk has two types of image:
+        ztk has three types of image:
 
         - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `copy`, `data`, `get`, `put`, `read`, and `write`.
         - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
+        - `icon`: a vector picture of SVG path data, drawn in the color of the text of the widget that shows it. Its command has `cget` and `configure`.
 
         A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. The images of an app bundle (`ztk bundle --target wasm`) are the exception: the page decodes them before the script starts, up to 64 MiB of pixels in all, so they load in each call and in each browser. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
 
@@ -27,6 +28,7 @@ command image {
     difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
     difference {The `-foreground` of a bitmap is an empty string by default. Tk 8.6.16 gives `#000000`. A bitmap file that does not open gives the message of `open`, `couldn't open "FILE"`. Tk 8.6.16 gives `couldn't read bitmap file "FILE"`.}
     difference {`-density` and the SVG options of `-format` are part of ztk. Tk 8.6.16 has no `-density` and no SVG format.}
+    difference {The type `icon` is part of ztk. Tk 8.6.16 has no vector image.}
     difference {A subcommand needs its full name: `image c` is an error. Tk 8.6.16 accepts a unique short form.}
     difference {The errors have the `-errorcode` `NONE`, except some wrong counts of arguments. Tk 8.6.16 gives codes such as `TK LOOKUP IMAGE` and `TK IMAGE PHOTO BAD_OPTION`.}
     see {{image create} {image put} {image get} button label}
@@ -46,11 +48,14 @@ command image {
     subcommand create {
         synopsis {image create photo ?NAME? ?-option VALUE ...?}
         synopsis {image create bitmap ?NAME? ?-option VALUE ...?}
-        summary {Makes a photo image or a bitmap image and its command.}
+        synopsis {image create icon ?NAME? ?-option VALUE ...?}
+        summary {Makes a photo, a bitmap, or an icon image and its command.}
         description {
             Makes an image of the type with the options, and a command with the name NAME. With no NAME, the name is `image1`, `image2`, and so on. An image with the name of an image that exists replaces it.
 
             A photo with no `-data`, `-file`, `-width`, or `-height` is empty, 0 by 0 pixels, until `put` or `read` fills it. A photo has the options `-data`, `-file`, `-format`, `-width`, `-height`, `-density`, `-gamma`, and `-palette`. A bitmap has `-data`, `-file`, `-foreground`, `-background`, `-maskdata`, and `-maskfile`.
+
+            An icon has `-data`, `-size`, `-stroke`, `-viewbox`, and `-foreground`. It is a template, as an icon of macOS: a label, a button, a check or radio button, a row of a `ttk::treeview`, or an image of a text widget draws its path in the color of its own text. So one icon follows the light and the dark scheme, a disabled widget, and the color of a hover. It is sharp at each scale of the screen, as the triangles of the path are made for the scale. Its pixels are clear, so a command that reads pixels, such as `wm iconphoto`, sees a clear image of its size, and a canvas draws an icon as clear pixels: use an item `picture` of [`ztk::draw`](cmd:ztk::draw) there. A menu entry does not draw images yet.
         }
         returns {The name of the image.}
         see {{image delete} {image configure}}
@@ -68,11 +73,13 @@ command image {
         option -data {
             value DATA
             type string
-            summary {The data of the image: for a photo, base64 text or the bytes of a file; for a bitmap, the text of an XBM file.}
+            summary {The data of the image: for a photo, base64 text or the bytes of a file; for a bitmap, the text of an XBM file; for an icon, SVG path data.}
             description {
                 A photo decodes the base64 text, or the bytes as a binary string, as in Tk 8.6. The format comes from the first bytes. `cget -data` gives the text of the option.
 
                 A bitmap reads the text of an XBM file: the `#define` lines of the width and the height, and the bytes of the bits. A set bit has the foreground color.
+
+                An icon reads the text of the attribute `d` of an SVG path, in the units of `-viewbox`: the commands `M L H V C S Q T A Z` and their relative forms. The path of most icon sets fits: copy the `d` of each path, and join several paths with a space.
             }
             example {
                 set png iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==
@@ -85,6 +92,11 @@ command image {
             } {3 2}
             error {image create photo bad -data notanimage} {couldn't recognize image data} NONE
             error {image create bitmap bad2 -data junk} {format error in bitmap data} NONE
+            example {
+                image create icon back -data "M19 12H5M12 19l-7-7 7-7" -stroke 2
+                list [image type back] [image width back]
+            } {icon 16}
+            error {image create icon bad3 -data "M x"} {bad path data "M x"} NONE
         }
         option -file {
             value FILENAME
@@ -196,15 +208,54 @@ command image {
         option -foreground {
             value COLOR
             type color
-            summary {The color of the set bits of a bitmap.}
+            summary {The color of the set bits of a bitmap, or of an icon.}
             description {
-                The default is an empty string, and the set bits are black.
+                The default is an empty string. The set bits of a bitmap are then black, and an icon has the color of the text of the widget that draws it. An icon with a color keeps it in each widget and each scheme, as a mark of a state.
             }
             example {
                 image create bitmap fg -foreground red
                 fg cget -foreground
             } red
             error {image create bitmap fg2 -foreground} {value for "-foreground" missing} NONE
+        }
+        option -size {
+            value PIXELS
+            type integer
+            summary {The width and the height of an icon, in logical pixels.}
+            description {
+                From 1 to 1024. The default is 16. The path of `-viewbox` is scaled to this size, so one path gives an icon of each size.
+            }
+            example {
+                image create icon big -data "M4 4h16v16H4z" -size 24
+                image width big
+            } 24
+            error {image create icon big2 -size 0} {bad size "0": must be 1 to 1024} NONE
+        }
+        option -stroke {
+            value WIDTH
+            type number
+            summary {The width of the line of an icon, in units of the viewbox, or 0 for a fill.}
+            description {
+                With 0, the default, the path of the icon is filled, a ring inside an odd count of other rings being a hole. With a width, the path is stroked with round caps and round joins, as the outline icons of most sets are: 2 for a set on a grid of 24. The width grows with `-size`.
+            }
+            example {
+                image create icon line -data "M4 12h16" -stroke 2
+                line cget -stroke
+            } 2.0
+            error {image create icon line2 -stroke -1} {bad stroke "-1": must be 0 or more} NONE
+        }
+        option -viewbox {
+            value {X Y WIDTH HEIGHT}
+            type list
+            summary {The rect of the path units that fills an icon.}
+            description {
+                The default is `0 0 24 24`. An icon of a set on another grid, such as 16 or 20 units, gives that grid here. The larger side fills `-size`.
+            }
+            example {
+                image create icon small -data "M2 8h12" -stroke 1.5 -viewbox {0 0 16 16}
+                small cget -viewbox
+            } {0.0 0.0 16.0 16.0}
+            error {image create icon vb -viewbox {0 0 24}} {bad viewbox "0 0 24": must be x y width height} NONE
         }
         option -background {
             value COLOR
@@ -299,11 +350,11 @@ command image {
 
     subcommand type {
         synopsis {image type NAME}
-        summary {Gives the type of an image: `photo` or `bitmap`.}
+        summary {Gives the type of an image: `photo`, `bitmap`, or `icon`.}
         description {
             Gives the type of `image create` for the image.
         }
-        returns {`photo` or `bitmap`.}
+        returns {`photo`, `bitmap`, or `icon`.}
         see {{image types}}
         example {
             image create bitmap b
@@ -318,9 +369,9 @@ command image {
         description {
             Gives the types of `image create`.
         }
-        returns {The list `bitmap photo`.}
+        returns {The list `bitmap icon photo`.}
         see {{image create}}
-        example {image types} {bitmap photo}
+        example {image types} {bitmap icon photo}
         error {image types x} {wrong # args: should be "image types"} {TCL WRONGARGS}
     }
 
@@ -518,7 +569,7 @@ command image {
 
     subcommand cget {
         synopsis {IMAGENAME cget OPTION}
-        summary {A command of a photo or a bitmap: gives the value of an option.}
+        summary {A command of a photo, a bitmap, or an icon: gives the value of an option.}
         description {
             Gives the value of an option of `image create` for the type of the image.
         }
@@ -538,9 +589,9 @@ command image {
 
     subcommand configure {
         synopsis {IMAGENAME configure ?OPTION? ?VALUE OPTION VALUE ...?}
-        summary {A command of a photo or a bitmap: gives or sets the options of the image.}
+        summary {A command of a photo, a bitmap, or an icon: gives or sets the options of the image.}
         description {
-            With one OPTION, gives its entry: the option, two empty strings, the default, and the value. With pairs of options and values, sets them, and a widget that shows the image draws again. With no option, a bitmap gives an entry for each option.
+            With one OPTION, gives its entry: the option, two empty strings, the default, and the value. With pairs of options and values, sets them, and a widget that shows the image draws again. With no option, a bitmap and an icon give an entry for each option.
         }
         returns {An entry, a list of entries, or an empty string.}
         difference {A photo with no option gives an empty string. Tk 8.6.16 gives an entry for each option.}

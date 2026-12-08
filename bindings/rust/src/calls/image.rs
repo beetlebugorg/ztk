@@ -45,6 +45,44 @@ impl Photo {
     }
 }
 
+/// An icon image and its path (`image create icon`): SVG path data that
+/// a widget draws in the color of its own text.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct Icon {
+    pub data: Option<String>,
+    pub size: Option<i32>,
+    pub stroke: Option<f64>,
+    pub viewbox: Option<String>,
+    pub foreground: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CIcon {
+    data: *const c_char,
+    set_size: bool,
+    size: i64,
+    set_stroke: bool,
+    stroke: f64,
+    viewbox: *const c_char,
+    foreground: *const c_char,
+}
+
+impl Icon {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CIcon> {
+        let _ = u;
+        Ok(CIcon {
+            data: keep.opt(&self.data),
+            set_size: self.size.is_some(),
+            size: self.size.map_or(0, i64::from),
+            set_stroke: self.stroke.is_some(),
+            stroke: self.stroke.unwrap_or(0.0),
+            viewbox: keep.opt(&self.viewbox),
+            foreground: keep.opt(&self.foreground),
+        })
+    }
+}
+
 impl Ztk {
     /// Makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo).
     pub fn image_create_photo(&self, name: &str, o: Photo) -> Result<String> {
@@ -55,6 +93,18 @@ impl Ztk {
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
         check(u, unsafe { ztk_image_create_photo(u, name, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Makes an icon image from SVG path data, which a widget draws in the color of its own text, and gives its name (image create icon).
+    pub fn image_create_icon(&self, name: &str, o: Icon) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_image_create_icon(u, name, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -109,6 +159,7 @@ impl Ztk {
 
 extern "C" {
     fn ztk_image_create_photo(ui: *mut ZtkUi, name: *const c_char, o: *const CPhoto, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_image_create_icon(ui: *mut ZtkUi, name: *const c_char, o: *const CIcon, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_image_delete(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_image_width(ui: *mut ZtkUi, name: *const c_char, out: *mut i64) -> c_int;
     fn ztk_image_height(ui: *mut ZtkUi, name: *const c_char, out: *mut i64) -> c_int;

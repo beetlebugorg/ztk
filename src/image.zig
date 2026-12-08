@@ -14,6 +14,7 @@ const png = @import("base/png.zig");
 const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
 const App = @import("app.zig").App;
+const icon_mod = @import("icon.zig");
 const Value = ztcl.Value;
 
 pub const Photo = struct {
@@ -34,6 +35,9 @@ pub const Photo = struct {
     serial: u32 = 0,
     /// A bitmap image keeps its options, and its pixels are made from them.
     bitmap: ?*Bitmap = null,
+    /// An icon image (`icon.zig`): a picture of a path, drawn in the
+    /// color of the widget. Its pixels are clear.
+    icon: ?*icon_mod.Icon = null,
     /// The pixels in one logical pixel along each side (`-density`, a ztk
     /// option): 2 for an image made for a Retina screen. A widget lays
     /// the image out at its logical size and draws its pixels 1:1 on a
@@ -41,6 +45,11 @@ pub const Photo = struct {
     density: u8 = 1,
 
     /// The width in logical pixels.
+    /// Whether the image is a photo: not a bitmap and not an icon.
+    pub fn isPhoto(p: *const Photo) bool {
+        return p.bitmap == null and p.icon == null;
+    }
+
     pub fn logicalWidth(p: *const Photo) u32 {
         return (p.width + p.density - 1) / p.density;
     }
@@ -56,6 +65,10 @@ pub const Photo = struct {
         if (p.bitmap) |b| {
             for (&b.opts) |o| gpa.free(o);
             gpa.destroy(b);
+        }
+        if (p.icon) |ic| {
+            ic.deinit(gpa);
+            gpa.destroy(ic);
         }
         gpa.free(p.name);
         pix.free(p.pixels);
@@ -320,7 +333,7 @@ fn key(name: []const u8) []const u8 {
     return std.mem.trimStart(u8, name, ":");
 }
 
-fn changed(app: *App, p: *Photo) void {
+pub fn changed(app: *App, p: *Photo) void {
     p.version +%= 1;
     app.images.generation +%= 1;
     // Each toplevel paints again, so each widget that shows the image draws it.
@@ -747,7 +760,7 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     if (argv.len < 3) return it.fail("wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"", .{name});
     const src_name = try it.str(argv[2]);
     const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
-    if (src.bitmap != null) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    if (!src.isPhoto()) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
     var from: [4]i64 = undefined;
     var nfrom: usize = 0;
     var to: [4]i64 = undefined;
@@ -937,7 +950,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len < 3) return it.wrongArgs("image create type ?name? ?-option value ...?");
         const ty = try it.str(argv[2]);
         const is_bitmap = std.mem.eql(u8, ty, "bitmap");
-        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap) return it.fail("image type \"{s}\" doesn't exist", .{ty});
+        const is_icon = std.mem.eql(u8, ty, "icon");
+        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon) return it.fail("image type \"{s}\" doesn't exist", .{ty});
         var rest = argv[3..];
         var name: []const u8 = undefined;
         var buf: [32]u8 = undefined;
@@ -968,13 +982,17 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         p.* = .{ .name = try gpa.dupe(u8, name), .serial = reg.serials };
         if (is_bitmap) p.bitmap = try gpa.create(Bitmap);
         if (is_bitmap) p.bitmap.?.* = .{};
-        (if (is_bitmap) configureBitmap(app, it, p, rest) else configurePhoto(app, it, p, rest)) catch |e| {
+        if (is_icon) {
+            p.icon = try gpa.create(icon_mod.Icon);
+            p.icon.?.* = .{};
+        }
+        (if (is_bitmap) configureBitmap(app, it, p, rest) else if (is_icon) icon_mod.configure(app, it, p, rest) else configurePhoto(app, it, p, rest)) catch |e| {
             p.deinit(gpa, pixelGpa(app));
             gpa.destroy(p);
             return e;
         };
         try reg.list.append(gpa, p);
-        try it.register(key(p.name), if (is_bitmap) cmdBitmap else cmdPhoto);
+        try it.register(key(p.name), if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
         return .{ .str = try a.dupe(u8, name) };
     }
     if (std.mem.eql(u8, sub, "delete")) {
@@ -1000,7 +1018,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     if (std.mem.eql(u8, sub, "types")) {
         if (argv.len != 2) return it.wrongArgs("image types");
-        return .{ .str = "bitmap photo" };
+        return .{ .str = "bitmap icon photo" };
     }
     const one = [_][]const u8{ "width", "height", "type", "inuse" };
     for (one) |o| if (std.mem.eql(u8, sub, o)) {
@@ -1010,7 +1028,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };
         if (o[0] == 'h') return .{ .int = p.logicalHeight() };
-        if (o[0] == 't') return .{ .str = if (p.bitmap != null) "bitmap" else "photo" };
+        if (o[0] == 't') return .{ .str = if (p.bitmap != null) "bitmap" else if (p.icon != null) "icon" else "photo" };
         return .{ .int = 0 };
     };
     return it.fail("bad option \"{s}\": must be create, delete, height, inuse, names, type, types, or width", .{sub});

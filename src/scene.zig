@@ -393,6 +393,9 @@ pub const Builder = struct {
     /// quad outside the clip stays, so each set has the same quads in the
     /// same order. The clip of each quad still hides it.
     cull: bool = true,
+    /// The color of each fill and stroke of a picture, in place of its
+    /// own (`pictureTinted`).
+    tint: ?[4]f32 = null,
     /// The window shows materials under holes (`hole`): set by the app
     /// for a backend with materials.
     materials: bool = false,
@@ -727,7 +730,22 @@ pub const Builder = struct {
         const cmd = pic.cmds.items[i];
         const mesh = try pic.meshOf(b.gpa, i, m.unit() * b.scale);
         const hw: f64 = if (cmd.op == .stroke) cmd.stroke.width_px * 0.5 else 0;
-        try b.pictureMesh(mesh, m, cmd.paint.color, cmd.paint.opacity * opacity, hw);
+        try b.pictureMesh(mesh, m, b.tint orelse cmd.paint.color, cmd.paint.opacity * opacity, hw);
+    }
+
+    /// A picture with each fill and stroke in `color`: an icon in the
+    /// color of the text of its widget (`icon.zig`).
+    pub fn pictureTinted(b: *Builder, pic: *draw.Picture, m: draw.Mat, color: [4]f32, opacity: f32) !void {
+        if (b.failed) return error.NestingTooDeep;
+        b.unrecorded();
+        const rec = b.hold();
+        defer b.record = rec;
+        const clip = b.clip;
+        defer b.clip = clip;
+        const tint = b.tint;
+        defer b.tint = tint;
+        b.tint = color;
+        try b.replay(pic, m, opacity, null, 0);
     }
 
     /// One quad of the kind mesh for `mesh` with the transform `m`. `hw`

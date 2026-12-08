@@ -290,7 +290,7 @@ fn wrongArgs(it: *ztcl.Interp, sub: []const u8) ztcl.Error {
 fn photo(it: *ztcl.Interp, v: Value) ztcl.Error!*image.Photo {
     const name = try it.str(v);
     const p = App.of(it).images.find(name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{name});
-    if (p.bitmap != null) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{name});
+    if (!p.isPhoto()) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{name});
     return p;
 }
 

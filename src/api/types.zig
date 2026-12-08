@@ -309,6 +309,22 @@ pub const Photo = struct {
     height: ?i64 = null,
 };
 
+/// An icon image and its path (`image create icon`): SVG path data that
+/// a widget draws in the color of its own text.
+pub const Icon = struct {
+    name: []const u8,
+    /// The text of the attribute d of an SVG path, in viewbox units.
+    data: []const u8,
+    /// The width and the height in logical pixels (16).
+    size: ?i64 = null,
+    /// The width of the line in viewbox units, or 0 for a fill (0).
+    stroke: ?f64 = null,
+    /// "X Y WIDTH HEIGHT" of the path units that fill the icon (0 0 24 24).
+    viewbox: ?[]const u8 = null,
+    /// A fixed color; empty for the color of the text of the widget.
+    foreground: ?[]const u8 = null,
+};
+
 /// An entry of the option database, such as "*Button.background" and
 /// "gray90" (`option add`).
 pub const OptionAdd = struct { pattern: []const u8, value: []const u8 };
