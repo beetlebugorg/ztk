@@ -29,6 +29,8 @@
 #   zig-out/web has ztk.wasm;
 # - ztk-search.tcl: docs/site/search-ext.tcl with the lists of
 #   the widgets with a small picture and of the commands with samples;
+# - guide/: the Ember guide as HTML, its PDFs, and its tokens
+#   (tools/guide/run.tcl), for the page design/;
 # - sizes.txt: the width and the height of each PNG file of
 #   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
 #   with PATH from the top of the checkout.
@@ -227,6 +229,28 @@ if {[file isfile zig-out/web/ztk.wasm]} {
 } else {
     puts "site-prepare: no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
 }
+
+# The Ember guide (tools/guide/run.tcl): the guide as HTML, its letter
+# and poster PDFs, and the tokens, for the page design/ of the site. The
+# guide needs a ztcl program (ZTCL, or ztcl on the PATH) and a Chromium
+# (CHROME, or chromium or google-chrome on the PATH). With no ztcl
+# program it keeps the guide of an earlier run, and with none it fails.
+set guide [file join $out guide]
+set ztclProg [expr {[info exists ::env(ZTCL)] ? $::env(ZTCL) : [lindex [auto_execok ztcl] 0]}]
+set chromeProg [expr {[info exists ::env(CHROME)] ? $::env(CHROME) : [lindex [concat [auto_execok chromium] [auto_execok google-chrome]] 0]}]
+if {$ztclProg ne "" && $chromeProg ne ""} {
+    if {[catch {exec $ztclProg --allow file,channels,exec,clock,package,env --tclsh tools/guide/run.tcl $ztk $chromeProg 2>@1} text]} {
+        fail "tools/guide/run.tcl failed:\n$text"
+    }
+} elseif {![file isfile tools/guide/out/guide-letter.html]} {
+    fail "the Ember guide needs a ztcl program (ZTCL) and a Chromium (CHROME)"
+}
+file delete -force $guide
+file mkdir $guide
+foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
+    file copy [file join tools guide out $f] $guide
+}
+puts "site-prepare: the Ember guide in guide/"
 
 # The extension of the search panel (docs/site/search-ext.tcl) with its
 # lists in front: the widgets with a picture with their default options

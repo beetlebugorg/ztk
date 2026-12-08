@@ -17,6 +17,8 @@ on:
       - "SECURITY.md"
       - "docs/**"
       - "tools/site-prepare.tcl"
+      - "tools/guide/**"
+      - "src/themes/ember.css"
       - "tools/site-check.tcl"
       - "tools/samples.tcl"
       - "tools/refdoc.tcl"
@@ -30,8 +32,8 @@ on:
 
 env:
   # The releases that build the site. Move them with each release.
-  ZTK_VERSION: 1.0.0-beta.13
-  ZTCL_VERSION: 1.0.0-beta.13
+  ZTK_VERSION: 1.0.0-beta.14
+  ZTCL_VERSION: 1.0.0-beta.14
 permissions:
   contents: read
 
@@ -80,9 +82,12 @@ jobs:
           key: pictures-${{ env.ZTK_VERSION }}-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl') }}
           restore-keys: pictures-
       # The files that the plugin of the site reads (zig-out/fm).
+      # The Ember guide of the page design/ runs in ztcl (tools/guide/run.tcl).
+      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@f2f164fcd5f0c21dadafad574871624cbfb4d395
       - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site-prepare.tcl zig-out/fm
         env:
           ZTK_PICTURE_PRUNE: "1"
+          CHROME: /usr/bin/google-chrome
       # The model of the ranking by meaning of the search, by the hash of
       # its inputs (.fm-cache/ of Flight Manual): a build with the same
       # text does not train it again.
