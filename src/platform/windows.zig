@@ -72,6 +72,7 @@ const windrop = @import("windrop.zig");
 const windialog = @import("windialog.zig");
 const winbox = @import("winbox.zig");
 const winstate = @import("winstate.zig");
+const wincaption = @import("wincaption.zig");
 const winspell = @import("winspell.zig");
 const winjump = @import("winjump.zig");
 const winuia = @import("winuia.zig");
@@ -152,6 +153,16 @@ const WinRec = struct {
     icons: winicon.Pair = .{},
     /// The buttons that are down, bit 0 for button 1.
     buttons: u8 = 0,
+    /// The bar of `ztk::titlebar` in the place of the caption, while the
+    /// window has one (`wincaption.zig`).
+    caption: ?wincaption.Caption = null,
+
+    /// True when the client area has the place of the caption. A window
+    /// with a menu bar keeps its caption: the menu bar is part of the
+    /// frame, under the caption.
+    fn noCaption(r: *const WinRec) bool {
+        return r.caption != null and r.bar == null;
+    }
 };
 
 pub const Win32 = struct {
@@ -309,6 +320,7 @@ pub const Win32 = struct {
         .reducedMotion = vReducedMotion,
         .winBackdrop = vWinBackdrop,
         .setMaterials = vSetMaterials,
+        .titlebarArea = vTitlebarArea,
         .hasMaterials = vHasMaterials,
         .setWindowDark = vSetWindowDark,
         .setIcon = vSetIcon,
@@ -348,14 +360,17 @@ pub const Win32 = struct {
     }
 
     /// The outer size of a window with a client area of `size` logical pixels.
-    fn outerSize(hwnd: w32.HWND, size: geom.Size, scale: f32) [2]c_int {
+    /// The size of the window for a client area of `size`. With no
+    /// caption (`ztk::titlebar`) the client area starts at the top of the
+    /// window.
+    fn outerSize(hwnd: w32.HWND, size: geom.Size, scale: f32, no_caption: bool) [2]c_int {
         var r: w32.RECT = .{
             .right = @intFromFloat(@round(@as(f32, @floatFromInt(size.w)) * scale)),
             .bottom = @intFromFloat(@round(@as(f32, @floatFromInt(size.h)) * scale)),
         };
         const has_menu: w32.BOOL = if (w32.GetMenu(hwnd) != null) 1 else 0;
         _ = w32.AdjustWindowRectExForDpi(&r, w32.WS_OVERLAPPEDWINDOW, has_menu, 0, w32.GetDpiForWindow(hwnd));
-        return .{ r.right - r.left, r.bottom - r.top };
+        return .{ r.right - r.left, if (no_caption) r.bottom else r.bottom - r.top };
     }
 
     fn vCreateWindow(ptr: *anyopaque, opts: plat.WindowOptions) anyerror!*Window {
@@ -400,7 +415,7 @@ pub const Win32 = struct {
             } else |_| store.deinit();
         }
         _ = w32.SetWindowLongPtrW(hwnd, w32.GWLP_USERDATA, @bitCast(@intFromPtr(rec)));
-        const outer = outerSize(hwnd, opts.size, scale);
+        const outer = outerSize(hwnd, opts.size, scale, false);
         _ = w32.SetWindowPos(hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
         if (b.opts.visible) _ = w32.ShowWindow(hwnd, w32.SW_SHOW);
         return w;
@@ -436,6 +451,7 @@ pub const Win32 = struct {
         if (b.access != null) winuia.disconnect(rec.hwnd);
         rec.thumbs.deinit();
         rec.icons.deinit();
+        if (rec.caption) |*c| c.deinit(b.gpa);
         b.gpa.destroy(rec);
         b.gpa.destroy(w);
     }
@@ -473,7 +489,7 @@ pub const Win32 = struct {
     fn vRequestSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {
         const b = self(ptr);
         const rec = b.recOf(w) orelse return;
-        const outer = outerSize(rec.hwnd, size, w.scale);
+        const outer = outerSize(rec.hwnd, size, w.scale, rec.noCaption());
         // The window procedure gives the `resize` event from WM_SIZE.
         _ = w32.SetWindowPos(rec.hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
     }
@@ -673,7 +689,7 @@ pub const Win32 = struct {
         rec.bar = bar;
         rec.bar_id = if (bar != null) id else 0;
         _ = w32.DrawMenuBar(rec.hwnd);
-        const outer = outerSize(rec.hwnd, keep, rec.win.scale);
+        const outer = outerSize(rec.hwnd, keep, rec.win.scale, rec.noCaption());
         _ = w32.SetWindowPos(rec.hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
     }
 
@@ -970,6 +986,40 @@ pub const Win32 = struct {
         if (std.meta.eql(want, r.material_backdrop)) return;
         _ = winstate.setBackdrop(r.hwnd, want orelse .auto);
         r.material_backdrop = want;
+    }
+
+    /// `ztk::titlebar`: the client area replaces the caption,
+    /// and the bar has the height of the title bar of the system or the
+    /// height that its widgets ask for, the larger. The buttons of the
+    /// caption keep their room at the right, where the core leaves the
+    /// frame clear. A negative height gives the caption back.
+    fn vTitlebarArea(ptr: *anyopaque, w: *Window, area: plat.TitlebarArea) plat.TitlebarSlots {
+        const b = self(ptr);
+        const r = b.recOf(w) orelse return .{};
+        const comp = r.surface.composition;
+        if (area.height < 0) {
+            if (r.caption) |*c| {
+                c.deinit(b.gpa);
+                r.caption = null;
+                wincaption.frameChanged(r.hwnd, comp, 0);
+            }
+            return .{};
+        }
+        const sys = @as(f32, @floatFromInt(wincaption.systemHeight(r.hwnd))) / w.scale;
+        const h = @max(sys, area.height);
+        const first = r.caption == null;
+        if (first) r.caption = .{ .height = h };
+        const c = &r.caption.?;
+        const changed = h != c.height;
+        c.height = h;
+        c.holes.clearRetainingCapacity();
+        c.holes.appendSlice(b.gpa, area.holes) catch {};
+        // A window with a menu bar keeps its caption, and the bar is a row
+        // at the top of the client area.
+        if (r.bar != null) return .{};
+        if (first or (changed and !comp)) wincaption.frameChanged(r.hwnd, comp, @intFromFloat(@ceil(h * w.scale)));
+        c.right = wincaption.buttonsWidth(r.hwnd, w.scale);
+        return .{ .height = h, .right = c.right, .clear = true };
     }
 
     fn vWinBackdrop(ptr: *anyopaque, w: *Window, kind: plat.Backdrop) bool {
@@ -1400,6 +1450,25 @@ pub const Win32 = struct {
         const w = rec.win;
         if (msg == wintray.callback_msg) return b.trayMessage(rec, wp, lp);
         if (windark.handle(rec.hwnd, rec.dark, msg, wp, lp)) |r| return r;
+        if (rec.noCaption()) {
+            // DWM first, for the buttons of the caption (wincaption.zig).
+            var res: w32.LRESULT = 0;
+            if (wincaption.dwmFirst(rec.hwnd, msg, wp, lp, &res)) return res;
+            if (msg == wincaption.WM_NCCALCSIZE and wp != 0) return wincaption.calcSize(rec.hwnd, wp, lp);
+            if (msg == wincaption.WM_NCHITTEST) return wincaption.hitTest(rec.hwnd, &rec.caption.?, w.scale, lp);
+            if (msg == wincaption.WM_NCLBUTTONDOWN and wincaption.press(rec.hwnd, &rec.caption.?, @intCast(wp))) return 0;
+            if (rec.caption.?.press != 0) {
+                if (msg == w32.WM_LBUTTONUP) {
+                    wincaption.release(rec.hwnd, &rec.caption.?);
+                    return 0;
+                }
+                if (msg == wincaption.WM_CAPTURECHANGED) rec.caption.?.press = 0;
+            }
+            // The buttons of DWM change their bounds when the window first
+            // shows: a resize makes the core ask for the room again.
+            if (msg == wincaption.WM_WINDOWPOSCHANGED and wincaption.buttonsWidth(rec.hwnd, w.scale) != rec.caption.?.right)
+                b.push(.{ .resize = .{ .window = w, .size = w.size } });
+        }
         if (msg == b.taskbar.button_created and msg != 0) {
             b.taskbar.apply(rec.hwnd, rec.taskbar);
             // A new button, also after Explorer starts again, gets the

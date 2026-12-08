@@ -522,6 +522,10 @@ pub const TitlebarSlots = struct {
     height: f32 = 0,
     left: f32 = 0,
     right: f32 = 0,
+    /// The parts of the system show under the content, as the buttons of
+    /// the caption that DWM draws on Windows: the core leaves their room
+    /// at the left and the right of the bar clear.
+    clear: bool = false,
 };
 
 /// The orientations of the screen that a phone can keep.

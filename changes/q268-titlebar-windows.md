@@ -1,0 +1,1 @@
+- `ztk::titlebar` works on Windows: the client area replaces the caption, the widgets go in the bar, and the buttons minimize, maximize, and close of the system stay at the right, with the snap layouts of Windows 11 over maximize. A press on the bar outside the widgets moves the window, a double click maximizes it, and a right click opens the menu of the window.
