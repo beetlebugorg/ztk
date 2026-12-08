@@ -1340,6 +1340,8 @@ pub const App = struct {
         const same_quads = std.mem.eql(u8, std.mem.sliceAsBytes(quads), std.mem.sliceAsBytes(painted));
         if (same_quads and std.mem.eql(u8, std.mem.sliceAsBytes(pts), std.mem.sliceAsBytes(s.mesh_pts.items[p0..])) and std.mem.eql(u32, idx, s.mesh_idx.items[n0..])) return;
         app.record_mismatches += 1;
+        // The web build has no stderr: it counts the mismatch only.
+        if (comptime @import("builtin").target.cpu.arch.isWasm()) return;
         var at: usize = 0;
         while (at < @min(quads.len, painted.len) and std.mem.eql(u8, std.mem.asBytes(&quads[at]), std.mem.asBytes(&painted[at]))) at += 1;
         std.debug.print("ztk: record check: {s} ({s}): the replay differs from the paint at quad {d} ({d} replayed, {d} painted)\n", .{ w.path, w.class.command, at, quads.len, painted.len });
