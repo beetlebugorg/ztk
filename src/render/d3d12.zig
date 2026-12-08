@@ -32,6 +32,7 @@ const std = @import("std");
 const api = @import("d3d12_api.zig");
 const scene_mod = @import("../scene.zig");
 const renderer_mod = @import("renderer.zig");
+const batch_mod = @import("batch.zig");
 const host = @import("../sys/host.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
@@ -84,6 +85,9 @@ pub const Target = struct {
     comp: ?dcomp.Comp = null,
     buffers: [2]*api.Resource = undefined,
     rtvs: [2]api.CPU_DESCRIPTOR_HANDLE = undefined,
+    /// What an offscreen texture holds, for the damage of the next draw.
+    /// A swapchain draws in full.
+    history: renderer_mod.History = .{},
 };
 
 const Buffer = struct {
@@ -108,6 +112,19 @@ pub const D3D12 = struct {
     pipeline_hole: *api.PipelineState,
     /// The triangles of the mesh quads.
     pipeline_mesh: *api.PipelineState,
+    /// The cheap pipelines, solid, gradient, and ramp, of `Batch.pipelineOf`
+    /// 1 to 3. Null when their shaders did not compile: every quad then
+    /// draws with `pipeline`.
+    fast: [3]?*api.PipelineState = .{ null, null, null },
+    /// The quads that a draw keeps (`Batch.build`).
+    batch: batch_mod.Batch,
+    /// Whether a draw takes the shortcuts: it leaves out hidden quads,
+    /// splits boxes for the cheap pipelines, and draws only the damage of
+    /// an offscreen target. The tests draw both ways.
+    shortcuts: bool = true,
+    /// The boxes of the last draw to an offscreen target, or null when it
+    /// drew all.
+    damage: ?renderer_mod.Damage = null,
     instances: Buffer = .{},
     mesh: Buffer = .{},
     mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
@@ -160,6 +177,7 @@ pub const D3D12 = struct {
             .pipeline = undefined,
             .pipeline_hole = undefined,
             .pipeline_mesh = undefined,
+            .batch = .init(gpa),
         };
         v.device = v.openDevice(opts.warp) orelse return error.NoD3D12;
         errdefer api.release(v.device);
@@ -168,6 +186,7 @@ pub const D3D12 = struct {
         try v.createPipeline();
         errdefer {
             api.release(v.pipeline_mesh);
+            for (v.fast) |p| if (p) |x| api.release(x);
             api.release(v.pipeline_hole);
             api.release(v.pipeline);
             api.release(v.root);
@@ -192,6 +211,8 @@ pub const D3D12 = struct {
         v.destroyBuffer(&v.images);
         v.destroyBuffer(&v.readback);
         api.release(v.pipeline_mesh);
+        v.batch.deinit();
+        for (v.fast) |p| if (p) |x| api.release(x);
         api.release(v.pipeline_hole);
         api.release(v.pipeline);
         api.release(v.root);
@@ -355,6 +376,31 @@ pub const D3D12 = struct {
         var mesh: ?*anyopaque = null;
         try check(call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ &desc, &api.IID_ID3D12PipelineState, &mesh }));
         v.pipeline_mesh = @ptrCast(mesh.?);
+        desc.BlendState.RenderTarget[0].SrcBlend = api.BLEND_ONE;
+        desc.BlendState.RenderTarget[0].SrcBlendAlpha = api.BLEND_ONE;
+        v.createFast(&desc);
+    }
+
+    /// Makes the cheap pipelines with the blend of DESC. A shader that does
+    /// not compile leaves them all null.
+    fn createFast(v: *D3D12, desc: *api.GRAPHICS_PIPELINE_STATE_DESC) void {
+        const vs = v.compile(shader_source, "quad.hlsl", "vs_fast", "vs_5_0") catch return;
+        defer api.release(vs);
+        const names = [3][*:0]const u8{ "ps_solid", "ps_grad", "ps_ramp" };
+        var made: [3]?*api.PipelineState = .{ null, null, null };
+        for (names, 0..) |name, i| {
+            const ps = v.compile(shader_source, "quad.hlsl", name, "ps_5_0") catch break;
+            defer api.release(ps);
+            desc.VS = bytecode(vs);
+            desc.PS = bytecode(ps);
+            var pso: ?*anyopaque = null;
+            if (call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ desc, &api.IID_ID3D12PipelineState, &pso }) < 0) break;
+            made[i] = @ptrCast(pso.?);
+        } else {
+            v.fast = made;
+            return;
+        }
+        for (made) |m| if (m) |p| api.release(p);
     }
 
     fn createResource(v: *D3D12, heap: i32, desc: *const api.RESOURCE_DESC, state: u32) !*api.Resource {
@@ -495,6 +541,7 @@ pub const D3D12 = struct {
                 cc.deinit();
             }
         } else api.release(t.texture);
+        t.history.deinit(v.gpa);
         api.release(t.rtv_heap);
         v.gpa.destroy(t);
     }
@@ -545,7 +592,12 @@ pub const D3D12 = struct {
         seen.* = generation;
     }
 
-    /// Draws a scene to the current target.
+    /// Draws a scene to the current target. An offscreen target keeps what
+    /// it holds (`Target.history`): a scene that differs from it in a few
+    /// places keeps the texture and draws only the damage. Each box of it
+    /// gets the clear color and every quad over it, with a scissor, so it
+    /// has the bytes of a full draw. `damage` has the boxes of the last
+    /// draw, or null when it drew all.
     pub fn draw(v: *D3D12, scene_in: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
         // The shader reads no node table yet: apply the nodes on the CPU.
@@ -553,7 +605,20 @@ pub const D3D12 = struct {
         defer flat_quads.deinit(std.heap.page_allocator);
         const flat = try scene_in.flattened(std.heap.page_allocator, &flat_quads);
         const scene = &flat;
-        const n = scene.quads.items.len;
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        var dmg: renderer_mod.Damage = .{};
+        const whole = t.swap != null or !v.shortcuts or t.history.damage(scene, key, &dmg) or
+            renderer_mod.History.mostly(&dmg, t.width, t.height);
+        t.history.forget();
+        v.damage = if (whole) null else dmg;
+        if (!whole and dmg.n == 0) {
+            try t.history.remember(v.gpa, scene, key);
+            return;
+        }
+        const fast = v.fast[0] != null;
+        try v.batch.build(scene, .{ .shortcuts = v.shortcuts, .damage = if (whole) null else &dmg, .split = fast });
+        const quads = v.batch.kept.items;
+        const n = quads.len;
         const need = n * @sizeOf(Quad);
         if (need > v.instances.size) {
             var size = v.instances.size;
@@ -561,18 +626,35 @@ pub const D3D12 = struct {
             v.destroyBuffer(&v.instances);
             try v.createBuffer(&v.instances, size, api.HEAP_TYPE_UPLOAD);
         }
-        if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(scene.quads.items));
-        try v.syncMeshes(scene);
+        if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(quads));
+        try v.syncMeshes(scene, quads);
         v.syncAtlas(atlas);
         if (t.swap) |sc| {
             const i = call(u32, sc, slot.swap_current_index, .{});
             t.texture = t.buffers[i];
             t.rtv = t.rtvs[i];
         }
+        // The boxes of the damage cut to the target, or the whole target.
+        var boxes: [renderer_mod.Damage.capacity]api.RECT = undefined;
+        var nb: usize = 0;
+        if (whole) {
+            boxes[0] = .{ .right = @intCast(t.width), .bottom = @intCast(t.height) };
+            nb = 1;
+        } else for (dmg.items()) |r| {
+            const x0 = @max(r[0], 0);
+            const y0 = @max(r[1], 0);
+            const x1 = @min(r[2], @as(i32, @intCast(t.width)));
+            const y1 = @min(r[3], @as(i32, @intCast(t.height)));
+            if (x1 <= x0 or y1 <= y0) continue;
+            boxes[nb] = .{ .left = x0, .top = y0, .right = x1, .bottom = y1 };
+            nb += 1;
+        }
         try v.begin();
         v.barrier(t.texture, t.rest, api.RESOURCE_STATE_RENDER_TARGET);
         call(void, v.list, slot.list_set_render_targets, .{ @as(u32, 1), &t.rtv, @as(api.BOOL, 0), @as(?*const anyopaque, null) });
-        call(void, v.list, slot.list_clear_rtv, .{ t.rtv, &scene.clear, @as(u32, 0), @as(?*const anyopaque, null) });
+        if (whole) {
+            call(void, v.list, slot.list_clear_rtv, .{ t.rtv, &scene.clear, @as(u32, 0), @as(?*const anyopaque, null) });
+        } else call(void, v.list, slot.list_clear_rtv, .{ t.rtv, &scene.clear, @as(u32, @intCast(nb)), @as(?*const anyopaque, &boxes) });
         if (n > 0) {
             call(void, v.list, slot.list_set_root_signature, .{v.root});
             const size = [2]f32{ @floatFromInt(t.width), @floatFromInt(t.height) };
@@ -582,44 +664,58 @@ pub const D3D12 = struct {
             call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 3), gpuAddress(&v.images) });
             const vp: api.VIEWPORT = .{ .Width = @floatFromInt(t.width), .Height = @floatFromInt(t.height) };
             call(void, v.list, slot.list_set_viewports, .{ @as(u32, 1), &vp });
-            const sc: api.RECT = .{ .right = @intCast(t.width), .bottom = @intCast(t.height) };
-            call(void, v.list, slot.list_set_scissors, .{ @as(u32, 1), &sc });
             call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
-            // One draw for each run of quads of one pipeline: a hole erases
-            // with its own blend, and a mesh quad has its own triangles.
-            const quads = scene.quads.items;
-            const hole_kind: u32 = @backingInt(Kind.hole);
-            const mesh_kind: u32 = @backingInt(Kind.mesh);
-            var mesh_at: usize = 0;
-            var start: usize = 0;
-            while (start < n) {
-                if (quads[start].kind == mesh_kind) {
-                    v.drawMesh(v.mesh_runs.items[mesh_at]);
-                    mesh_at += 1;
-                    start += 1;
-                    continue;
-                }
-                const is_hole = quads[start].kind == hole_kind;
-                var end = start + 1;
-                while (end < n and quads[end].kind != mesh_kind and (quads[end].kind == hole_kind) == is_hole) end += 1;
-                if (is_hole) call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline_hole});
-                const base: u32 = @intCast(start);
-                call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &base, @as(u32, 2) });
-                call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, @intCast(end - start)), @as(u32, 0), @as(u32, 0) });
-                if (is_hole) call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline});
-                start = end;
+            for (boxes[0..nb]) |*box| {
+                call(void, v.list, slot.list_set_scissors, .{ @as(u32, 1), box });
+                v.drawRuns(quads, fast);
             }
         }
         v.barrier(t.texture, api.RESOURCE_STATE_RENDER_TARGET, t.rest);
         try v.submitAndWait();
+        if (t.swap == null) try t.history.remember(v.gpa, scene, key);
     }
 
-    /// Makes the vertices of the mesh quads of `scene` and copies them to
-    /// the mesh buffer, with the run of each mesh quad in `mesh_runs`.
-    fn syncMeshes(v: *D3D12, scene: *const Scene) !void {
+    /// One draw for each run of QUADS of one pipeline: a hole erases with
+    /// its own blend, a mesh quad has its own triangles, and with FAST the
+    /// cheap pipelines draw the quads of `Batch.pipelineOf`.
+    fn drawRuns(v: *D3D12, quads: []const Quad, fast: bool) void {
+        var mesh_at: usize = 0;
+        var start: usize = 0;
+        while (start < quads.len) {
+            const pso = v.psoOf(&quads[start], fast);
+            var end = start + 1;
+            while (end < quads.len and v.psoOf(&quads[end], fast) == pso) end += 1;
+            if (pso == v.pipeline_mesh) {
+                for (start..end) |_| {
+                    v.drawMesh(v.mesh_runs.items[mesh_at]);
+                    mesh_at += 1;
+                }
+                start = end;
+                continue;
+            }
+            call(void, v.list, slot.list_set_pipeline_state, .{pso});
+            const base: u32 = @intCast(start);
+            call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &base, @as(u32, 2) });
+            call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, @intCast(end - start)), @as(u32, 0), @as(u32, 0) });
+            start = end;
+        }
+    }
+
+    fn psoOf(v: *const D3D12, q: *const Quad, fast: bool) *api.PipelineState {
+        if (q.kind == @backingInt(Kind.hole)) return v.pipeline_hole;
+        if (q.kind == @backingInt(Kind.mesh)) return v.pipeline_mesh;
+        if (!fast) return v.pipeline;
+        const k = batch_mod.Batch.pipelineOf(q);
+        return if (k == 0) v.pipeline else v.fast[k - 1].?;
+    }
+
+    /// Makes the vertices of the mesh quads of QUADS, the kept quads of
+    /// `scene`, and copies them to the mesh buffer, with the run of each
+    /// mesh quad in `mesh_runs`.
+    fn syncMeshes(v: *D3D12, scene: *const Scene, quads: []const Quad) !void {
         v.mesh_verts.clearRetainingCapacity();
         v.mesh_runs.clearRetainingCapacity();
-        for (scene.quads.items) |*q| {
+        for (quads) |*q| {
             if (q.kind != @backingInt(Kind.mesh)) continue;
             const first = v.mesh_verts.items.len;
             try meshgpu.append(v.gpa, scene, q, &v.mesh_verts);

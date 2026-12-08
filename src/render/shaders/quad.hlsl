@@ -274,3 +274,41 @@ float4 ps_main(VOut i) : SV_Target {
     }
     return o;
 }
+
+// The cheap pipelines (`Batch.pipelineOf`): each pixel of a quad of these
+// has full coverage, so the vertex shader covers the rectangle cut to the
+// clip, with no padding, and the pixel shaders are those of ps_main for a
+// coverage of 1, written the same way.
+VOut vs_fast(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
+    Quad q = quads[base + iid];
+    float2 lo = max(q.rect.xy, q.clip.xy);
+    float2 hi = min(q.rect.xy + q.rect.zw, q.clip.xy + q.clip.zw);
+    hi = max(hi, lo);
+    float2 corner = float2(float(vid & 1u), float(vid >> 1));
+    float2 p = lerp(lo, hi, corner);
+    float2 ndc = p / target * 2.0 - 1.0;
+    VOut o;
+    o.pos = float4(ndc.x, -ndc.y, 0.0, 1.0);
+    o.index = base + iid;
+    return o;
+}
+
+float4 ps_solid(VOut i) : SV_Target {
+    Quad q = quads[i.index];
+    float fa = q.fill.a * 1.0 * q.params.w;
+    return float4(q.fill.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
+}
+
+float4 ps_grad(VOut i) : SV_Target {
+    Quad q = quads[i.index];
+    float4 col = (all(q.fill == q.fill2) && !(q.uv.w > 0.0)) ? q.fill : boxColor(q, i.pos.xy);
+    float fa = col.a * 1.0 * q.params.w;
+    return float4(col.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
+}
+
+float4 ps_ramp(VOut i) : SV_Target {
+    Quad q = quads[i.index];
+    float4 col = rampColor(q, rampT(q, i.pos.xy));
+    float a = col.a * 1.0 * q.params.w;
+    return float4(col.rgb * a, a);
+}
