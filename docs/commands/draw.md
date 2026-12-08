@@ -1,6 +1,6 @@
 # `ztk::draw`
 
-Makes named pictures of the drawing API: fills and strokes of paths. A canvas item of the type `picture` shows a picture at a point.
+Makes named pictures of the drawing API: fills and strokes of paths, rects, texts, images, states, and other pictures. A canvas item of the type `picture` shows a picture at a point.
 
 A picture keeps the triangles of each path after the first frame. A move, a scroll, or a `-transform` of an item makes no new triangles, and the GPU draws them. Use a picture for a symbol that shows many times, a chart, or a shape that a canvas polygon cannot give: curves, holes, round joins, and dashes in pixels.
 
@@ -10,6 +10,12 @@ A picture keeps the triangles of each path after the first frame. A move, a scro
 ztk::draw create NAME
 ztk::draw fill NAME PATHDATA ?-color COLOR? ?-opacity N?
 ztk::draw stroke NAME PATHDATA ?-color COLOR? ?-width N? ?-cap CAP? ?-join JOIN? ?-miterlimit N? ?-dash LIST? ?-opacity N?
+ztk::draw rect NAME X Y WIDTH HEIGHT ?-color COLOR? ?-radius RADII? ?-smooth BOOL? ?-borderwidth N? ?-bordercolor COLOR? ?-opacity N?
+ztk::draw text NAME X Y TEXT ?-font FONT? ?-color COLOR? ?-opacity N?
+ztk::draw image NAME PHOTO X Y WIDTH HEIGHT ?-opacity N? ?-nearest BOOL?
+ztk::draw push NAME ?-transform MATRIX? ?-clip RECT? ?-opacity N?
+ztk::draw pop NAME
+ztk::draw picture NAME OTHER ?-transform MATRIX?
 ztk::draw clear NAME
 ztk::draw delete NAME
 ztk::draw names
@@ -32,10 +38,27 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `-join JOIN` | `miter`, `round`, `bevel` | `miter` | The corners. A miter longer than `-miterlimit` times the width is a bevel. |
 | `-miterlimit N` | 1 or more | 4 | The limit of a miter. |
 | `-dash LIST` | pixels | | Lengths on and off. |
-| `clear NAME` | subcommand | | Removes each fill and stroke of the picture. |
+| `rect NAME X Y WIDTH HEIGHT` | subcommand | | Adds a box. The renderers draw it as one quad, as the box of a widget. |
+| `-radius RADII` | units | 0 | One radius, or four: top-left, top-right, bottom-right, and bottom-left. |
+| `-smooth BOOL` | boolean | 0 | Smooth corners (superellipses), as `corner-shape: squircle`. |
+| `-borderwidth N` | units | 0 | The width of the border, inside the box. |
+| `-bordercolor COLOR` | color | black | The color of the border. |
+| `text NAME X Y TEXT` | subcommand | | Adds a line of text with the left end of its base line at X Y. The picture shapes it at each scale. |
+| `-font FONT` | font | `TkDefaultFont` | A font of Tk: a named font or a description such as `{Helvetica 12 bold}`. |
+| `image NAME PHOTO X Y WIDTH HEIGHT` | subcommand | | Adds the photo image PHOTO stretched to the rect. A name with no photo, or a photo larger than the image page of the renderer, is left out. |
+| `-nearest BOOL` | boolean | 0 | The nearest pixel of the photo for each pixel, so each pixel of the photo is a sharp block. With 0 the filter is bilinear. |
+| `push NAME` | subcommand | | Starts a state for the next commands, until its `pop`. States nest. |
+| `-transform MATRIX` | 6 numbers | `1 0 0 1 0 0` | `a b c d e f`, as the `-transform` of a canvas item. It applies inside the transform of the push. |
+| `-clip RECT` | `X Y WIDTH HEIGHT` | | Clips the next commands to the rect, in the units at the push, before its transform. A turned clip clips to the box around it. |
+| `-opacity N` (push) | 0 to 1 | 1 | Multiplies the opacity of each next command. Each command blends alone, so overlapping commands show through each other. |
+| `pop NAME` | subcommand | | Ends the last state. A pop with no push is ignored. |
+| `picture NAME OTHER` | subcommand | | Draws the picture OTHER, by its name at each frame, inside the picture. OTHER keeps its own triangles, so a symbol makes them once. A picture inside pictures stops at 8 levels. |
+| `clear NAME` | subcommand | | Removes each command of the picture. |
 | `delete NAME` | subcommand | | Removes the picture. An item that shows it draws nothing. |
 | `names` | subcommand | | The names of the pictures, in the order of their creation. |
-| `info NAME` | subcommand | | A dict: `commands`, the count of fills and strokes, and `bbox`, the box in the units of the picture. |
+| `info NAME` | subcommand | | A dict: `commands`, the count of commands, and `bbox`, the box in the units of the picture: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip. |
+
+A rect, a text, and an image stay quads while the transform keeps the axes. Under a turn a rect is triangles with round corners, and a text or an image is left out. A text needs the same scale on both axes.
 
 The point 0 0 of the picture is at the point X Y of the item. The `-transform` of the item applies after that move, as for each other item and as in SVG: a turn about the item's own point is the matrix of the turn with that point in its last two numbers.
 
@@ -52,6 +75,9 @@ The point 0 0 of the picture is at the point X Y of the item. The `-transform` o
 | `bad path data "TEXT"` | PATHDATA is not path data of SVG. |
 | `bad option "OPTION": must be ...` | An option that the subcommand does not take. |
 | `bad cap "CAP"`, `bad join "JOIN"` | A value that is not in the list. |
+| `bad radius "TEXT": must be 1 or 4 numbers` | `-radius` with another count. |
+| `bad transform "TEXT": must be a list of 6 numbers` | `-transform` that is not 6 numbers. |
+| `bad clip "TEXT": must be a list of 4 numbers` | `-clip` that is not 4 numbers. |
 
 ## Platforms
 
@@ -67,10 +93,19 @@ ztk::draw stroke star $d -color #303030 -width 2 -join round
 canvas .c -width 300 -height 120 -bg white
 pack .c
 foreach x {60 150 240} { .c create picture $x 60 -picture star }
+
+# A badge: a box with a border, a label, and the star at half its size.
+ztk::draw create badge
+ztk::draw rect badge 0 0 120 36 -color #fff8e0 -radius 8 -borderwidth 2 -bordercolor #e0a020
+ztk::draw push badge -transform {0.4 0 0 0.4 18 18}
+ztk::draw picture badge star
+ztk::draw pop badge
+ztk::draw text badge 40 23 "Gold" -font {Helvetica 12 bold}
+.c create picture 90 80 -picture badge
 ```
 
 ## See also
 
-- The Zig API, the C ABI, Go, and Rust have the same calls: `drawCreate`, `drawFill`, `drawStroke`, `drawClear`, `drawDelete`, and `drawNames` (`ztk_draw_create` in C, `DrawCreate` in Go, `draw_create` in Rust). In Zig, `ui.picture(name)` gives the `Picture` itself, and `ui.pictureChanged()` paints each canvas again.
+- The Zig API, the C ABI, Go, and Rust have the same calls: `drawCreate`, `drawFill`, `drawStroke`, `drawRect`, `drawText`, `drawImage`, `drawPush`, `drawPop`, `drawPicture`, `drawClear`, `drawDelete`, and `drawNames` (`ztk_draw_rect` in C, `DrawRect` in Go, `draw_rect` in Rust). In Zig, `ui.picture(name)` gives the `Picture` itself, with `rect`, `text`, `image`, `push`, `pop`, and `picture` (by pointer or by name), and `ui.pictureChanged()` paints each canvas again.
 
 - [`canvas`](../widgets/canvas.md): the item type `picture`, and the item `path` for one path with the options of an item.

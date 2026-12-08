@@ -1,0 +1,1 @@
+- `ztk::draw` gets the subcommands `rect`, `text`, `image`, `push`, `pop`, and `picture`, and the C ABI, Go, and Rust get the calls `draw_rect`, `draw_text`, `draw_image`, `draw_push`, `draw_pop`, and `draw_picture`.

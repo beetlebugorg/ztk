@@ -678,7 +678,41 @@ pub fn drawStroke(ui: *Ui, opts: types.DrawStroke) Error!void {
     return ui.runCall(calls.draw_stroke, opts);
 }
 
-/// Removes each fill and stroke of a picture (`ztk::draw clear`).
+/// Adds a rect with radii, smooth corners, and a border to a picture
+/// (`ztk::draw rect`).
+pub fn drawRect(ui: *Ui, opts: types.DrawRect) Error!void {
+    return ui.runCall(calls.draw_rect, opts);
+}
+
+/// Adds a line of text in a font of Tk to a picture, with the left end
+/// of its base line at the point (`ztk::draw text`).
+pub fn drawText(ui: *Ui, opts: types.DrawText) Error!void {
+    return ui.runCall(calls.draw_text, opts);
+}
+
+/// Adds a photo stretched to a rect to a picture (`ztk::draw image`).
+pub fn drawImage(ui: *Ui, opts: types.DrawImage) Error!void {
+    return ui.runCall(calls.draw_image, opts);
+}
+
+/// Starts a transform, a clip, and an opacity for the next commands of
+/// a picture, until the pop (`ztk::draw push`).
+pub fn drawPush(ui: *Ui, opts: types.DrawPush) Error!void {
+    return ui.runCall(calls.draw_push, opts);
+}
+
+/// Ends the last push of a picture (`ztk::draw pop`).
+pub fn drawPop(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.draw_pop, types.Name{ .name = name });
+}
+
+/// Draws another picture by its name inside a picture, with a transform
+/// (`ztk::draw picture`).
+pub fn drawPicture(ui: *Ui, opts: types.DrawPicture) Error!void {
+    return ui.runCall(calls.draw_picture, opts);
+}
+
+/// Removes each command of a picture (`ztk::draw clear`).
 pub fn drawClear(ui: *Ui, name: []const u8) Error!void {
     return ui.runCall(calls.draw_clear, types.Name{ .name = name });
 }
