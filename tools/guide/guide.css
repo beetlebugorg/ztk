@@ -1,0 +1,115 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+:root { --r: 3px; --rf: 4px; }
+@font-face { font-family: "Plex"; src: url(fonts/ibm-plex-sans-latin-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: "Plex"; src: url(fonts/ibm-plex-sans-latin-600-normal.woff2); font-weight: 600; }
+@font-face { font-family: "Plex"; src: url(fonts/ibm-plex-sans-latin-700-normal.woff2); font-weight: 700; }
+@font-face { font-family: "Mono"; src: url(fonts/JetBrainsMono-Regular.ttf); }
+:root { --sans: "Plex", system-ui, sans-serif; --mono: "Mono", ui-monospace, monospace; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #fff; color: var(--fg); font: 400 9.5pt/1.45 var(--sans); }
+code { font: 8.5pt var(--mono); }
+h1 { font: 700 26pt/1.1 var(--sans); margin: 4px 0 8px; letter-spacing: -0.01em; }
+h4 { font: 600 8pt/1.2 var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 16px 0 8px; }
+p { margin: 0 0 8px; }
+.lead { font-size: 10.5pt; max-width: 62ch; }
+.note, .meta { color: var(--muted); font-size: 8.5pt; }
+ul { margin: 0; padding-left: 16px; } li { margin: 0 0 4px; }
+section, header { break-inside: avoid; margin: 0 0 24px; }
+.tabhead { display: flex; align-items: flex-end; gap: 12px; margin-left: 24px; position: relative; z-index: 1; }
+/* The folder tab of ember.css: Label.tab and the selected notebook tab. */
+.tab { display: inline-block; color: var(--fg); font: 700 13px/1 var(--sans); padding: 4px 12px; border: 1px solid transparent; border-bottom: 0; }
+.cmd { color: var(--muted); padding-bottom: 8px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 0 0 4px var(--ring); padding: 16px 24px; }
+.hero { display: flex; gap: 16px; margin: 12px 0; } .hero img { border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 8.5pt; }
+th { text-align: left; font: 600 7.5pt var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 8px 4px 0; }
+td { border-bottom: 1px solid var(--rule); padding: 4px 8px 4px 0; vertical-align: middle; }
+.sw { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 3px; vertical-align: -2px; margin-right: 8px; }
+td.ok { color: #2f6b3a; font-weight: 600; } td.bad { color: var(--danger); font-weight: 700; }
+.scales { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.sp, .rd, .ln { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.sp .bar { display: inline-block; height: 10px; background: var(--accent); }
+.rd .box { display: inline-block; width: 28px; height: 20px; border: 1px solid var(--line); background: var(--field); }
+.ln .line { display: inline-block; width: 40px; }
+.ty { margin: 0 0 4px; } .ty code { color: var(--muted); margin-left: 8px; }
+.shades { display: flex; gap: 24px; flex-wrap: wrap; } .shades figure { margin: 0; max-width: 300px; } .shades .cut { margin-bottom: 8px; }
+figcaption { font-size: 8pt; color: var(--muted); }
+svg.anat { display: block; margin: 0 0 8px; }
+.anat .edge { fill: none; stroke: var(--rule); }
+.anat .call polyline { fill: none; stroke: #8d8f93; stroke-width: 1; }
+.anat .call circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.anat .call text { font: 11px var(--mono); fill: var(--fg); }
+.anat .call .tok { fill: var(--accent); }
+.anat .dim line { stroke: #2b6cb0; stroke-width: 1.2; }
+.cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; }
+.states { display: flex; flex-wrap: wrap; gap: 8px; }
+.states figure { margin: 0; } .states img { display: block; border: 1px solid var(--rule); border-radius: 6px; }
+.states figcaption { font: 7.5pt var(--mono); text-align: center; }
+.darkrow .states img { border-color: #2a2b2f; }
+.rules td:first-child { width: 40px; text-transform: uppercase; font-size: 7.5pt; } .rules td:nth-child(2) { width: 80px; }
+/* Letter: one column, a section per widget. */
+@page { size: letter; margin: 0.5in; }
+/* Poster: 24 by 36 in, everything at once. */
+
+.cols2 { display: block; }
+table.colors { font-size: 7.5pt; } table.colors td { padding: 4px 8px 4px 0; }
+section.widget { break-inside: avoid; } table.colors td:nth-child(4) { white-space: nowrap; }
+
+.anatomy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; } .anatomy > div { flex: 1 1 180px; }
+.anat .ptr { stroke: var(--accent); stroke-width: 1.4; }
+.anat .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+.anat .mark circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.anat .mark text { font: 700 14px var(--sans); fill: var(--accent-fg); }
+ol.key { list-style: none; margin: 0; padding: 0; font-size: 8.5pt; }
+ol.key li { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; white-space: nowrap; }
+ol.key .num { display: inline-block; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font: 700 8pt/16px var(--sans); text-align: center; }
+ol.key .tok { color: var(--accent); }
+
+.anat .pad { fill: rgba(43,108,176,0.16); }
+.anat .content { fill: none; stroke: #2b6cb0; stroke-width: 1; stroke-dasharray: 4 3; }
+.anat .ink { fill: none; stroke: #2f6b3a; stroke-width: 1; stroke-dasharray: 2 2; }
+.legend { font-size: 7.5pt; color: var(--muted); margin-top: 8px; }
+.lg { display: inline-block; width: 14px; height: 9px; vertical-align: -1px; margin: 0 4px 0 12px; }
+.lg.pad { background: rgba(43,108,176,0.16); margin-left: 0; } .lg.content { border: 1px dashed #2b6cb0; } .lg.ink { border: 1px dashed #2f6b3a; }
+
+/* Room for the 4 px ring of each panel: print clips at the page box. */
+header.cover, main { padding: 8px 8px 0; }
+section, header.cover { padding-top: 8px; }
+section, header.cover { padding-bottom: 8px; }
+body.letter table.colors td { padding: 0 8px 0 0; } body.letter table.colors { font-size: 7.2pt; }
+/* The frame (ring, panel, tab) is one SVG path from frame.js; the boxes
+   only give the layout and hold the text. */
+section, header.cover { position: relative; }
+svg.frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; z-index: 0; pointer-events: none; }
+svg.frame .ring { fill: var(--ring); }
+svg.frame .pfill { fill: var(--surface); }
+svg.frame .ringline { fill: none; stroke: var(--ring); stroke-linejoin: round; }
+svg.frame .pline { fill: none; stroke: var(--line); }
+svg.frame .tfill { fill: var(--accent); }
+svg.frame .tline { fill: none; stroke: var(--line); stroke-width: 1; }
+.panel { position: relative; z-index: 1; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.tab { position: relative; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.tabhead { margin-top: 4px; }
+svg.frame .tshade { fill: none; stroke: var(--shade-accent); stroke-opacity: 0.146; }
+svg.frame .bar { fill: var(--accent); }
+/* Every picture of a widget is drawn at one scale: states at 0.6 css px
+   for each logical px, anatomy at 1.5. No picture shrinks to fit a box. */
+ol.key { columns: 1; }
+body.letter header.cover { break-after: page; }
+table.pal td:nth-child(-n+3) { white-space: nowrap; }
+.cut { display: block; overflow: hidden; }
+.cut img { display: block; max-width: none; border: 0; border-radius: 0; }
+.states .pair { display: inline-flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.states .lt { background: #ffffff; } .states .dk { background: #17181b; }
+.states { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+h4 .sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
+ol.toc { columns: 4; column-gap: 24px; margin: 0 0 16px; padding-left: 24px; font-size: 9pt; } ol.toc li { margin: 0 0 4px; }
+
+/* The wall poster: each widget card has the width of the widest widget
+   page of the letter guide, and every picture keeps its one scale. The
+   page grows to the content: frame.js measures it and sets @page. */
+body.poster { font-size: 10pt; width: 5608px; }
+body.poster .fgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; align-items: start; }
+body.poster .wgrid { display: grid; grid-template-columns: repeat(8, 680px); gap: 0 24px; align-items: start; }
+body.poster ol.toc { columns: 8; }

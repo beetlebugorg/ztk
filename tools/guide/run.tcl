@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Makes the whole Ember guide in out/: ember.css, the pictures, the rules,
+# the letter and poster PDFs, and the JSON. It stops at the first fail.
+# Run: ztcl --allow file,channels,exec,clock,package,env --tclsh run.tcl ZTK [CHROMIUM]
+# ZTK is a ztk program. CHROMIUM (default chromium) prints the PDFs.
+set dir [file dirname [file normalize [info script]]]
+set ztk [file normalize [lindex $argv 0]]
+set chrome [expr {[llength $argv] > 1 ? [lindex $argv 1] : "chromium"}]
+set ztcl [info nameofexecutable]
+set out [file join $dir out]
+file mkdir $out
+proc step {name args} {
+    puts "guide: $name"
+    exec {*}$args >@ stdout 2>@ stderr
+}
+step theme $ztcl --allow file,channels --tclsh [file join $dir theme.tcl]
+# The commands of Tcl, so that the coverage rule finds only widgets.
+set f [open [file join $out tcl-commands.txt] w]
+puts $f [join [lsort [info commands]] \n]; close $f
+set env(ZTK_POPUPS) 0
+step pictures $ztk --headless --scale 3 [file join $dir shots.tcl] $out
+foreach v {light dark} { step "cover $v" $ztk --headless --scale 3 [file join $dir hero.tcl] $dir $v }
+step rules $ztcl --allow file,channels --tclsh [file join $dir check.tcl]
+step pdf $ztcl --allow file,channels,exec,clock,package --tclsh [file join $dir build.tcl] $out $chrome
+step json $ztcl --allow file,channels --tclsh [file join $dir export.tcl]
+puts "guide: done, $out"
