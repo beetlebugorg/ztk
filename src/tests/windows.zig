@@ -1554,3 +1554,70 @@ test "windows: the spell check of Windows finds a misspelled word and suggests" 
     p.spellCheck("en-US", text, &out);
     try t.expectEqual(@as(usize, 0), out.items.len);
 }
+
+/// The `lParam` of a point of the screen, with signed coordinates.
+fn lparamScreen(x: c_int, y: c_int) w32.LPARAM {
+    const ux: u32 = @as(u16, @bitCast(@as(i16, @intCast(x))));
+    const uy: u32 = @as(u16, @bitCast(@as(i16, @intCast(y))));
+    return @intCast((uy << 16) | ux);
+}
+
+fn evalInt(it: *ztcl.Interp, script: []const u8) !c_int {
+    const v = try it.eval(script);
+    return std.fmt.parseInt(c_int, try it.str(v), 10);
+}
+
+test "windows: ztk::titlebar replaces the caption, and a press on the bar outside its widgets moves the window" {
+    if (!enabled()) return;
+    const cap = @import("../platform/wincaption.zig");
+    const b = be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu }) catch |e| {
+        tst.note("SKIP: no Win32 backend ({s})", .{@errorName(e)});
+        return;
+    };
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = try App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .threaded, .animations = false });
+    defer app.deinit();
+    _ = try it.eval("wm geometry . 400x300; set tb [ztk::titlebar .]; ttk::button $tb.b -text New; pack $tb.b -side left -padx 8; label .l -text Body; pack .l; update");
+    app.render.flush();
+    const hwnd = b.hwndOf(app.window.?).?;
+    const scale = app.window.?.scale;
+    // The client area starts at the top of the window.
+    var wr: w32.RECT = .{};
+    _ = w32.GetWindowRect(hwnd, &wr);
+    var origin: w32.POINT = .{ .x = wr.left, .y = wr.top };
+    _ = w32.ScreenToClient(hwnd, &origin);
+    try t.expectEqual(@as(c_int, 0), origin.y);
+    // The bar is the top row, less the room of the buttons of the caption.
+    const bar_h = try evalInt(&it, "winfo height $tb");
+    try t.expect(@as(f32, @floatFromInt(bar_h)) * scale >= @as(f32, @floatFromInt(cap.systemHeight(hwnd))) - 1);
+    try t.expectEqual(try evalInt(&it, "winfo width ."), try evalInt(&it, "winfo width $tb") + @as(c_int, @intFromFloat(@ceil(cap.buttonsWidth(hwnd, scale)))));
+    try t.expect(try evalInt(&it, "winfo y .l") >= bar_h);
+    // A point of the client area, in logical pixels, on the screen.
+    const Hit = struct {
+        fn at(h: w32.HWND, wr0: w32.RECT, o: w32.POINT, s: f32, x: c_int, y: c_int) w32.LRESULT {
+            const sx = wr0.left - o.x + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(x)) * s)));
+            const sy = wr0.top - o.y + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(y)) * s)));
+            return w32.SendMessageW(h, cap.WM_NCHITTEST, 0, lparamScreen(sx, sy));
+        }
+    };
+    const bx = try evalInt(&it, "expr {[winfo x $tb] + [winfo x $tb.b] + [winfo width $tb.b] / 2}");
+    const by = try evalInt(&it, "expr {[winfo y $tb.b] + [winfo height $tb.b] / 2}");
+    try t.expectEqual(w32.HTCLIENT, Hit.at(hwnd, wr, origin, scale, bx, by));
+    try t.expectEqual(cap.HTCAPTION, Hit.at(hwnd, wr, origin, scale, bx + 80, by));
+    try t.expectEqual(w32.HTCLIENT, Hit.at(hwnd, wr, origin, scale, bx, bar_h + 20));
+    try t.expectEqual(cap.HTTOP, Hit.at(hwnd, wr, origin, scale, bx + 80, 0));
+    // A taller widget makes the bar taller.
+    _ = try it.eval("$tb.b configure -padding 20; update");
+    try t.expect(try evalInt(&it, "winfo height $tb") > bar_h);
+    // destroy gives the caption back.
+    _ = try it.eval("destroy $tb; update");
+    _ = w32.GetWindowRect(hwnd, &wr);
+    origin = .{ .x = wr.left, .y = wr.top };
+    _ = w32.ScreenToClient(hwnd, &origin);
+    try t.expect(origin.y < 0);
+    // The caption of the system is back above the client area.
+    try t.expectEqual(cap.HTCAPTION, w32.SendMessageW(hwnd, cap.WM_NCHITTEST, 0, lparamScreen(@divTrunc(wr.left + wr.right, 2), wr.top - @divTrunc(origin.y, 2))));
+}

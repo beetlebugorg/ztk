@@ -1520,6 +1520,7 @@ pub const App = struct {
             app.anim_more = false;
             try app.paintNode(top, &b);
             try @import("titlebar.zig").paintBar(app, top, &b);
+            try @import("titlebar_content.zig").paintSlots(top, &b);
             try @import("widgets/menudraw.zig").paintBar(app, top, &b);
             try @import("ttk/combobox.zig").paintPopdown(app, top, &b);
             try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
@@ -1731,6 +1732,7 @@ pub const App = struct {
                 top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
                 // The backend sends a resize when the drawn frame changes.
                 @import("titlebar.zig").sync(app, top);
+                @import("titlebar_content.zig").resized(app, top);
             },
             .close => app.closeTop(top),
             .frame => |fr| {

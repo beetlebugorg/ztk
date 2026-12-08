@@ -16,9 +16,9 @@ ztk::titlebar WINDOW
 
 The command makes a frame of the class `Titlebar` in the title bar of `WINDOW`, at the first call, and gives its path. `pack`, `grid`, `place`, and [`ztk::flex`](flex.md) work in it as in any frame. The content of the window goes up under the title bar, and the other content of `WINDOW` goes below the frame.
 
-The parts of the system keep their place: on macOS the window buttons stay at the left, and the frame starts after them. The frame has the height of the title bar of the system, or the height that its content asks for, the larger. In a taller bar the window buttons go to the middle of its height.
+The parts of the system keep their place: on macOS the window buttons stay at the left, and the frame starts after them. On Windows the buttons minimize, maximize, and close stay at the right, and the frame ends before them. The frame has the height of the title bar of the system, or the height that its content asks for, the larger. In a taller bar the window buttons go to the middle of its height.
 
-A press on the empty part of the bar, where no child of the frame is, moves the window. A double click there does what the setting "Double-click a window's title bar to" of macOS says: zoom, minimize, or nothing. A press on a child goes to the child.
+A press on the empty part of the bar, where no child of the frame is, moves the window. A double click there does what the setting "Double-click a window's title bar to" of macOS says: zoom, minimize, or nothing. On Windows a double click there maximizes or restores the window, and a right click opens the menu of the window. A press on a child goes to the child.
 
 `destroy` of the frame gives the title bar back to the system. `winfo manager` of the frame is `titlebar`.
 
@@ -39,7 +39,7 @@ The path of the frame, such as `.titlebar`, or `.top.titlebar` for a toplevel `.
 
 | Platform | Works |
 |---|---|
-| Windows | Not yet |
+| Windows | Yes. The client area replaces the caption, as in a custom frame of DWM, and the frame starts at the left edge. The buttons of the caption are the ones of the system, with their hover, and the snap layouts of Windows 11 open over maximize. The top edge of the window still resizes it. A window with a menu bar (`-menu`) keeps its caption, and the frame is a row at the top of the client area. |
 | macOS | Yes |
 | Linux, Wayland | Yes, when ztk draws the title bar (client-side decorations, as on GNOME and weston). The frame takes the row of that bar, up to the buttons minimize, maximize, and close at the right, and the bar shows no title. With a title bar of the compositor the command gives the error `ZTK TITLEBAR UNAVAILABLE`. |
 | Linux, X11 | Not yet |

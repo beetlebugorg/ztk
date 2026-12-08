@@ -134,6 +134,19 @@ fn area(app: *App, top: *Widget, win: *plat.Window, a: plat.TitlebarArea) plat.T
     return app.platform.titlebarArea(win, a);
 }
 
+/// Clears the room of the parts of the system in the row of the bar, when
+/// the backend draws them under the content (`TitlebarSlots.clear`), so
+/// the buttons of the caption of Windows show there.
+pub fn paintSlots(top: *Widget, b: anytype) !void {
+    const st = &top.app.wmOf(top).content;
+    if (st.bar == null or !st.slots.clear) return;
+    const h = height(top);
+    const left: i32 = @intFromFloat(@ceil(st.slots.left));
+    const right: i32 = @intFromFloat(@ceil(st.slots.right));
+    if (left > 0) try b.hole(.{ .x = 0, .y = 0, .w = left, .h = h }, .{ 0, 0, 0, 0 }, .titlebar);
+    if (right > 0) try b.hole(.{ .x = top.geom.w - right, .y = 0, .w = right, .h = h }, .{ 0, 0, 0, 0 }, .titlebar);
+}
+
 /// The boxes of the mapped children of the bar, in the window.
 pub fn holes(bar: *Widget, out: []geom.Rect) []geom.Rect {
     var n: usize = 0;
@@ -167,6 +180,14 @@ pub fn sync(app: *App, top: *Widget) void {
     if (std.meta.eql(slots, st.slots)) return;
     st.slots = slots;
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// After a resize of the window: the next `sync` asks the backend for the
+/// room of the bar again, as the parts of the system can change with the
+/// window, such as the buttons of the caption of Windows when it first
+/// shows.
+pub fn resized(app: *App, top: *Widget) void {
+    app.wmOf(top).content.sent = 0;
 }
 
 /// `ztk::titlebar window`: the bar of the toplevel, made at the first call.
