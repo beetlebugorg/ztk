@@ -1,0 +1,1 @@
+- **Fixed:** the loop removes the message hook of the threads once each other thread is idle in `thread::wait`. Before, a thread that was busy once kept the hook set, and each later message of a thread woke the backend.
