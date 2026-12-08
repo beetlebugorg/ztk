@@ -1,0 +1,1 @@
+- **One sample in each widget preview, then its states and its colors.** The sheet of a widget shows one sample, the row of its states, and a row of its colors, such as the green Primary and the red Danger of ttk::button. The pane of the search shows that sheet and no other picture.
