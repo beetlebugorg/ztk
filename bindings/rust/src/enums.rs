@@ -386,6 +386,62 @@ impl EditState {
 
 /// A value of the option of the same name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawCap {
+    Butt,
+    Round,
+    Square,
+}
+
+impl DrawCap {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            DrawCap::Butt => "butt",
+            DrawCap::Round => "round",
+            DrawCap::Square => "square",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            DrawCap::Butt => 0,
+            DrawCap::Round => 1,
+            DrawCap::Square => 2,
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawJoin {
+    Miter,
+    Round,
+    Bevel,
+}
+
+impl DrawJoin {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            DrawJoin::Miter => "miter",
+            DrawJoin::Round => "round",
+            DrawJoin::Bevel => "bevel",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            DrawJoin::Miter => 0,
+            DrawJoin::Round => 1,
+            DrawJoin::Bevel => 2,
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SelectMode {
     Browse,
     Single,

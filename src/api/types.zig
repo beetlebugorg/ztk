@@ -204,6 +204,34 @@ pub const FontSpec = struct {
     underline: ?bool = null,
     overstrike: ?bool = null,
 };
+/// The fill of a path of a picture of `ztk::draw`: the name of the
+/// picture, the path data of SVG, and its paint.
+pub const DrawFill = struct {
+    name: []const u8,
+    d: []const u8,
+    /// A color of Tk or "#rrggbbaa"; black when it is not given.
+    color: ?[]const u8 = null,
+    /// From 0 to 1.
+    opacity: ?f64 = null,
+};
+/// The ends of an open subpath of a stroke of `ztk::draw`.
+pub const DrawCap = enum { butt, round, square };
+/// The corners of a stroke of `ztk::draw`.
+pub const DrawJoin = enum { miter, round, bevel };
+/// The stroke of a path of a picture of `ztk::draw`.
+pub const DrawStroke = struct {
+    name: []const u8,
+    d: []const u8,
+    color: ?[]const u8 = null,
+    /// The width of the line in pixels.
+    width: ?f64 = null,
+    cap: ?DrawCap = null,
+    join: ?DrawJoin = null,
+    miterlimit: ?f64 = null,
+    /// The lengths on and off in pixels, as a Tcl list, such as "8 4".
+    dash: ?[]const u8 = null,
+    opacity: ?f64 = null,
+};
 /// A font and a text to measure (`font measure`).
 pub const FontText = struct { font: []const u8, text: []const u8 };
 /// A font and an option of it, such as "-size" or "-ascent".

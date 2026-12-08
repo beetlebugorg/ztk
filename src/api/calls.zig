@@ -349,6 +349,14 @@ pub const progressbar_step = Call(.{ .name = "progressbar_step", .head = &.{ "$w
 // panedwindow
 pub const pane_add = Call(.{ .name = "pane_add", .head = &.{ "$w", "add" }, .Options = t.Child, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow (add)." });
 
+// draw
+pub const draw_create = Call(.{ .name = "draw_create", .head = &.{ "ztk::draw", "create" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create)." });
+pub const draw_fill = Call(.{ .name = "draw_fill", .head = &.{ "ztk::draw", "fill" }, .Options = t.DrawFill, .positional = 2, .target = .ui, .doc = "Adds the fill of a path, in the path data of SVG, to a picture (ztk::draw fill)." });
+pub const draw_stroke = Call(.{ .name = "draw_stroke", .head = &.{ "ztk::draw", "stroke" }, .Options = t.DrawStroke, .positional = 2, .target = .ui, .doc = "Adds the stroke of a path, in the path data of SVG, to a picture (ztk::draw stroke)." });
+pub const draw_clear = Call(.{ .name = "draw_clear", .head = &.{ "ztk::draw", "clear" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes each fill and stroke of a picture (ztk::draw clear)." });
+pub const draw_delete = Call(.{ .name = "draw_delete", .head = &.{ "ztk::draw", "delete" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes a picture (ztk::draw delete)." });
+pub const draw_names = Call(.{ .name = "draw_names", .head = &.{ "ztk::draw", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the pictures, as a Tcl list (ztk::draw names)." });
+
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
     Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release, bindtags_get, bindtags_set }),
@@ -378,6 +386,7 @@ pub const groups = .{
     Group("debug", "The questions of ztk::debug about a widget: why, explain, geometry, style, and tree; the trace of the events; and the marks of the window.", .{ debug_why, debug_why_option, debug_explain, debug_explain_option, debug_geometry, debug_style, debug_tree, debug_click, debug_sources_on, debug_sources_off, debug_trace_start, debug_trace_stop, debug_trace_clear, debug_trace_status, debug_trace_records, debug_ran, debug_mark, debug_diff, debug_changes, debug_forget, debug_marks }),
     Group("game", "The loop of a game, its actions and axes, its generator of numbers, its view, and its saves.", .{ game_action, game_axis, game_axis_value, game_pressed, game_held, game_released, game_loop, game_draw, game_stop, game_pause, game_resume, game_step, game_time, game_info, game_pointers, game_random, game_random_int, game_seed, game_view, game_save, game_load }),
     Group("scene", "A canvas with a backdrop that draws once, and the animations of its items.", .{ scene_create, scene_backdrop, scene_paint, scene_animate, scene_stop, scene_info }),
+    Group("draw", "Pictures of the drawing API: fills and strokes of SVG paths, which a canvas item of the type picture shows.", .{ draw_create, draw_fill, draw_stroke, draw_clear, draw_delete, draw_names }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

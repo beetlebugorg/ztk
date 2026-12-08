@@ -418,6 +418,80 @@ func editStateOf(i int) EditState {
 	return ""
 }
 
+// DrawCap is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type DrawCap string
+
+// The values of DrawCap.
+const (
+	DrawCapButt   DrawCap = "butt"
+	DrawCapRound  DrawCap = "round"
+	DrawCapSquare DrawCap = "square"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v DrawCap) index() (int, bool) {
+	switch v {
+	case DrawCapButt:
+		return 0, true
+	case DrawCapRound:
+		return 1, true
+	case DrawCapSquare:
+		return 2, true
+	}
+	return 0, false
+}
+
+func drawCapOf(i int) DrawCap {
+	switch i {
+	case 0:
+		return DrawCapButt
+	case 1:
+		return DrawCapRound
+	case 2:
+		return DrawCapSquare
+	}
+	return ""
+}
+
+// DrawJoin is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type DrawJoin string
+
+// The values of DrawJoin.
+const (
+	DrawJoinMiter DrawJoin = "miter"
+	DrawJoinRound DrawJoin = "round"
+	DrawJoinBevel DrawJoin = "bevel"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v DrawJoin) index() (int, bool) {
+	switch v {
+	case DrawJoinMiter:
+		return 0, true
+	case DrawJoinRound:
+		return 1, true
+	case DrawJoinBevel:
+		return 2, true
+	}
+	return 0, false
+}
+
+func drawJoinOf(i int) DrawJoin {
+	switch i {
+	case 0:
+		return DrawJoinMiter
+	case 1:
+		return DrawJoinRound
+	case 2:
+		return DrawJoinBevel
+	}
+	return ""
+}
+
 // SelectMode is a value of the option of the same name. The empty value keeps
 // the option as it is.
 type SelectMode string

@@ -165,8 +165,12 @@ extern "C" {
 #define ZTK_OP_SCENE_BACKDROP 147
 #define ZTK_OP_SCENE_PAINT 148
 #define ZTK_OP_SCENE_STOP 149
-#define ZTK_OP_BELL 150
-#define ZTK_OP_TOOLTIP 151
+#define ZTK_OP_DRAW_FILL 150
+#define ZTK_OP_DRAW_STROKE 151
+#define ZTK_OP_DRAW_CLEAR 152
+#define ZTK_OP_DRAW_DELETE 153
+#define ZTK_OP_BELL 154
+#define ZTK_OP_TOOLTIP 155
 
 int ztk_batch(ztk_ui *ui, const uint64_t *list, size_t len, size_t *done);
 

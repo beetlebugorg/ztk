@@ -31,6 +31,8 @@ type (
 	Justify               = ztk.Justify
 	Orient                = ztk.Orient
 	EditState             = ztk.EditState
+	DrawCap               = ztk.DrawCap
+	DrawJoin              = ztk.DrawJoin
 	SelectMode            = ztk.SelectMode
 	Wrap                  = ztk.Wrap
 	Frame                 = ztk.Frame
@@ -159,6 +161,12 @@ const (
 	OrientVertical     = ztk.OrientVertical
 	EditStateNormal    = ztk.EditStateNormal
 	EditStateDisabled  = ztk.EditStateDisabled
+	DrawCapButt        = ztk.DrawCapButt
+	DrawCapRound       = ztk.DrawCapRound
+	DrawCapSquare      = ztk.DrawCapSquare
+	DrawJoinMiter      = ztk.DrawJoinMiter
+	DrawJoinRound      = ztk.DrawJoinRound
+	DrawJoinBevel      = ztk.DrawJoinBevel
 	SelectModeBrowse   = ztk.SelectModeBrowse
 	SelectModeSingle   = ztk.SelectModeSingle
 	SelectModeMultiple = ztk.SelectModeMultiple

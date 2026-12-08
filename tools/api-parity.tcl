@@ -107,7 +107,7 @@ set covers {
     taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
     trayCreate ztk::tray dndDrag ztk::dnd
-    debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene
+    debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene drawCreate ztk::draw
 }
 set zigcmds {}
 foreach {fn cmd} $covers {

@@ -170,6 +170,7 @@ comptime {
     _ = @import("abi/debug.zig");
     _ = @import("abi/game.zig");
     _ = @import("abi/scene.zig");
+    _ = @import("abi/draw.zig");
     _ = @import("abi/app.zig");
     _ = @import("abi/batch.zig");
 }

@@ -1,0 +1,1 @@
+- The pictures of `ztk::draw` have calls in the Zig API, the C ABI (`ztk/draw.h`), Go, and Rust: create, fill, stroke, clear, delete, and names. In Zig, `Ui.picture` gives the picture itself, and `ztk.draw` gives the drawing API: paths, pictures, paints, strokes, and transforms.

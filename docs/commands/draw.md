@@ -71,4 +71,6 @@ foreach x {60 150 240} { .c create picture $x 60 -picture star }
 
 ## See also
 
+- The Zig API, the C ABI, Go, and Rust have the same calls: `drawCreate`, `drawFill`, `drawStroke`, `drawClear`, `drawDelete`, and `drawNames` (`ztk_draw_create` in C, `DrawCreate` in Go, `draw_create` in Rust). In Zig, `ui.picture(name)` gives the `Picture` itself, and `ui.pictureChanged()` paints each canvas again.
+
 - [`canvas`](../widgets/canvas.md): the item type `picture`, and the item `path` for one path with the options of an item.

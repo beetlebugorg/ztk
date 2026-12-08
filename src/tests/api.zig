@@ -1053,3 +1053,36 @@ test "api: ztk::debug, game, and scene" {
     try sky.scenePaint(.{ .color = "#ffd27a", .x0 = 1, .y0 = 1, .x1 = 5, .y1 = 5 });
     try t.expect(std.mem.indexOf(u8, try sky.sceneInfo(), "items") != null);
 }
+
+test "api: the pictures of ztk::draw, native and through the calls" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const gpa = ui.app.gpa;
+    // Native: a path and a picture of the drawing API, with no Tcl.
+    const pic = try ui.picture("tri");
+    var p: api.Ui.Draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.moveTo(gpa, 0, 0);
+    try p.lineTo(gpa, 20, 0);
+    try p.lineTo(gpa, 10, 16);
+    try p.close(gpa);
+    try pic.fill(gpa, &p, .{ .color = .{ 1, 0, 0, 1 } });
+    ui.pictureChanged();
+    // The calls, as the C, Go, and Rust bindings make them.
+    try t.expectEqualStrings("sq", try ui.drawCreate("sq"));
+    try ui.drawFill(.{ .name = "sq", .d = "M 0 0 h 10 v 10 h -10 Z", .color = "#00ff00", .opacity = 0.5 });
+    try ui.drawStroke(.{ .name = "sq", .d = "M 0 12 h 10", .color = "black", .width = 2, .cap = .round, .join = .bevel, .dash = "3 2" });
+    try t.expectEqualStrings("tri sq", try ui.drawNames());
+    try t.expectEqualStrings("2", try ui.it.str(try ui.it.eval("dict get [ztk::draw info sq] commands")));
+    // A canvas item shows the native picture.
+    _ = try ui.it.eval("canvas .dc -width 60 -height 40; pack .dc; .dc create picture 10 10 -picture tri -tags t");
+    try ui.update();
+    try t.expectEqualStrings("10 10 30 26", try ui.it.str(try ui.it.eval(".dc bbox t")));
+    try ui.drawClear("sq");
+    try ui.drawDelete("sq");
+    try t.expect(ui.deletePicture("tri"));
+    try t.expect(!ui.deletePicture("tri"));
+    try t.expectEqualStrings("", try ui.drawNames());
+}
+
