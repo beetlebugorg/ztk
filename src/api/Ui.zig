@@ -222,14 +222,20 @@ pub fn styleDiagnostics(ui: *Ui, id: []const u8) Error![]const u8 {
     return ui.runCall(calls.style_diagnostics, types.Id{ .id = id });
 }
 
-/// The look of the app: "modern" or "classic" (`ztk::style theme`).
+/// The look of the app: a name of `styleThemes`, such as "ember",
+/// "modern", or "classic" (`ztk::style theme`).
 pub fn styleTheme(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.style_theme, .{});
 }
 
-/// Sets the look of the app: "modern" or "classic".
+/// Sets the look of the app to a name of `styleThemes`.
 pub fn styleSetTheme(ui: *Ui, name: []const u8) Error!void {
     return ui.runCall(calls.style_set_theme, types.Name{ .name = name });
+}
+
+/// The name of each theme, as a Tcl list, Ember first (`ztk::style themes`).
+pub fn styleThemes(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_themes, .{});
 }
 
 /// The color scheme in use: "light" or "dark" (`ztk::style scheme`).

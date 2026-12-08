@@ -186,7 +186,13 @@ test "ttk: theme use classic and back" {
     _ = try h.eval("ztk::style theme modern; update");
     try t.expectEqualStrings("default", try h.eval("ttk::style theme use"));
     try t.expect(std.meta.eql(modern_bg, k.style.background));
-    try t.expectEqualStrings("bad theme \"x\": must be classic, ember, or modern", try h.evalError("ztk::style theme x"));
+    try t.expectEqualStrings("bad theme \"x\": must be ember, modern, or classic", try h.evalError("ztk::style theme x"));
+    try t.expectEqualStrings("ember modern classic", try h.eval("ztk::style themes"));
+    // A url ztk:NAME names a font file of the themes; an unknown name is a diagnostic.
+    const id = try h.eval("ztk::style add {@font-face { font-family: X; src: url(ztk:none.ttf) }}");
+    var cmd: [64]u8 = undefined;
+    const diags = try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{id}));
+    try t.expect(std.mem.indexOf(u8, diags, "no font file \"ztk:none.ttf\" in ztk") != null);
 }
 
 test "ttk: theme ember: white buttons, a green default button, a red danger button" {

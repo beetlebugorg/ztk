@@ -401,7 +401,7 @@ test "style: selected text has a contrast of 4.5 on the selection" {
         h.dark = dark;
         try h.initFull(null, look, null);
         defer h.deinit();
-        if (classic) try h.app.setLook(true, false);
+        if (classic) try h.app.setLook(true, null);
         _ = try h.eval("entry .e; spinbox .s; text .t; listbox .l; ttk::entry .te; ttk::combobox .tc; ttk::treeview .tv");
         for (paths) |p| {
             const w = h.app.find(p).?;

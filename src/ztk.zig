@@ -98,6 +98,7 @@ pub const linux_fonts = if (@import("builtin").os.tag == .linux) @import("platfo
 pub const shape = @import("text/shape.zig");
 pub const atlas = @import("text/atlas.zig");
 pub const style = @import("style.zig");
+pub const themes = @import("themes/themes.zig");
 pub const select = @import("css/select.zig");
 pub const widget = @import("widget.zig");
 /// The base of the native C ABI of libztk (`ztk_*`).

@@ -18,6 +18,7 @@ const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
 const css_parse = @import("css/parse.zig");
+const themes = @import("themes/themes.zig");
 const css_value = @import("css/value.zig");
 const select = @import("css/select.zig");
 const font_mod = @import("text/font.zig");
@@ -2044,6 +2045,11 @@ fn loadFontFaces(app: *@import("app.zig").App, id: u32, dir: []const u8) ztcl.Er
     for (faces) |ff| {
         var why: []const u8 = "";
         const loaded = for (ff.srcs) |src| {
+            if (std.mem.startsWith(u8, src, "ztk:")) {
+                if (try loadBuiltinFont(app, ff, src)) break true;
+                why = try std.fmt.allocPrint(a, "no font file \"{s}\" in ztk", .{src});
+                continue;
+            }
             const root = app.style_root orelse {
                 why = "font files are not allowed";
                 break false;
@@ -2070,6 +2076,38 @@ fn loadFontFaces(app: *@import("app.zig").App, id: u32, dir: []const u8) ztcl.Er
     }
     app.styles.generation +%= 1;
     app.requestFrame();
+}
+
+/// Reads the font file of a url `ztk:NAME` of the rule `ff`: a font file
+/// that ships with ztk for the themes (`themes.fonts`). False when ztk
+/// has no such file.
+fn loadBuiltinFont(app: *@import("app.zig").App, ff: css_parse.FontFace, src: []const u8) error{OutOfMemory}!bool {
+    const bytes = themes.font(src) orelse return false;
+    const data = try app.gpa.dupe(u8, bytes);
+    _ = app.fonts.addFile(data, ff.family, ff.weight, ff.italic) catch |e| {
+        if (e == error.OutOfMemory) return error.OutOfMemory;
+        return false;
+    };
+    if (ff.pixel) app.fonts.markPixel(ff.family);
+    return true;
+}
+
+/// Reads the font files of the `@font-face` rules of the theme sheet
+/// `id`, each a url `ztk:NAME`. A family that the fonts have already
+/// stays as it is, so a second use of a theme reads no file again.
+pub fn loadBuiltinFonts(app: *@import("app.zig").App, id: u32) error{OutOfMemory}!void {
+    const faces = app.styles.fontFaces(id);
+    if (faces.len == 0) return;
+    for (faces) |ff| {
+        const have = for (app.fonts.app_faces.items) |af| {
+            if (std.ascii.eqlIgnoreCase(af.family, ff.family)) break true;
+        } else false;
+        if (have) continue;
+        for (ff.srcs) |src| {
+            if (try loadBuiltinFont(app, ff, src)) break;
+        }
+    }
+    app.styles.generation +%= 1;
 }
 
 /// The name of a style sheet relative to the style folder `root`, for
@@ -2149,15 +2187,26 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.value.wrapList(a, items);
     }
     if (std.mem.eql(u8, sub, "theme")) {
-        // `ztk::style theme ?modern|classic|ember?`: the look. It selects the `ttk` theme `default`, `classic`, or `ember`.
+        // `ztk::style theme ?NAME?`: the look. `modern` selects the `ttk`
+        // theme `default`; `classic` and each theme of `themes.list`
+        // select the `ttk` theme of the same name.
         if (argv.len > 3) return it.wrongArgs("ztk::style theme ?name?");
         if (argv.len == 3) {
             const name = try it.str(argv[2]);
-            const ttk_name = if (std.mem.eql(u8, name, "modern")) "default" else if (std.mem.eql(u8, name, "classic")) "classic" else if (std.mem.eql(u8, name, "ember")) "ember" else return it.fail("bad theme \"{s}\": must be classic, ember, or modern", .{name});
+            if (!themes.valid(name)) return it.fail("bad theme \"{s}\": must be {s}", .{ name, themes.choices });
+            const ttk_name = if (std.mem.eql(u8, name, "modern")) "default" else name;
             _ = try @import("ttk/style.zig").useTheme(app, ttk_name);
             return ztcl.Value.empty;
         }
-        return stringResult(it, if (app.classic_look) "classic" else if (app.ember_look) "ember" else "modern");
+        return stringResult(it, if (app.classic_look) "classic" else if (app.skin) |k| themes.list[k].name else "modern");
+    }
+    if (std.mem.eql(u8, sub, "themes")) {
+        // `ztk::style themes`: the name of each theme, Ember first.
+        if (argv.len != 2) return it.wrongArgs("ztk::style themes");
+        var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
+        var words = std.mem.splitScalar(u8, themes.names, ' ');
+        while (words.next()) |w| try items.append(a, .{ .str = w });
+        return ztcl.value.wrapList(a, items.items);
     }
     // The color scheme, for the colors of canvas items.
     if (std.mem.eql(u8, sub, "cursors")) {
@@ -2208,7 +2257,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         for (pairs, 0..) |p, i| out[i] = .{ .str = try a.dupe(u8, p) };
         return ztcl.value.newList(a, &out);
     }
-    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, or theme", .{sub});
+    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
