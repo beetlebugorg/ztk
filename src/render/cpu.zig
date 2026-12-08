@@ -5,7 +5,8 @@
 //! color has an alpha under 1 (a popup surface): then the image has
 //! premultiplied alpha, and each blend also sets the alpha byte to
 //! a + dst * (1 - a). A pixel outside
-//! the clip of a quad gets no color. A pixel in the solid core of a box
+//! the clip of a quad gets no color. A scene with nodes (`Scene.nodes`) is
+//! flattened first: each quad moves by the translation of its node. A pixel in the solid core of a box
 //! (farther from each edge than the largest radius and border) skips the
 //! distance math.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -22,6 +23,14 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 /// with no glyphs. The pixel loops are in the module raster
 /// (render/raster/raster.zig).
 pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    if (scene.hasNodes()) {
+        // The loops read a flat list: apply the nodes first.
+        const gpa = std.heap.page_allocator;
+        var scratch: scene_mod.Scene.Flat = .{};
+        defer scratch.deinit(gpa);
+        const flat = scene.flattened(gpa, &scratch) catch return;
+        return renderRegion(&flat, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+    }
     renderRegion(scene, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
 }
 

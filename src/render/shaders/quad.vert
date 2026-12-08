@@ -4,7 +4,8 @@
 // A box grows by one pixel for the anti-aliasing, a shadow by its blur
 // plus one pixel, and a glyph has its exact rectangle. The quad is cut to
 // its clip rectangle, which saves fragments. The fragment shader tests the
-// clip again.
+// clip again. A quad of a node other than 0 moves by the translation of
+// the node, and the clip of the node cuts its clip.
 #version 450
 
 layout(location = 0) in vec4 a_rect;
@@ -17,7 +18,17 @@ layout(location = 6) in vec4 a_border_color;
 layout(location = 7) in vec4 a_uv;
 layout(location = 8) in vec4 a_params;
 layout(location = 9) in uint a_kind;
+// The corner shape in the low 16 bits and the node in the high 16 (Quad.shape, Quad.node).
 layout(location = 10) in uint a_shape;
+
+struct Node {
+    vec4 t;
+    vec4 clip;
+};
+
+layout(std430, set = 0, binding = 2) readonly buffer Nodes {
+    Node nodes[];
+};
 
 layout(push_constant) uniform Push {
     vec2 target;
@@ -37,13 +48,24 @@ layout(location = 9) flat out uint f_kind;
 layout(location = 10) flat out uint f_shape;
 
 void main() {
+    vec4 rect_in = a_rect;
+    vec4 clip_in = a_clip;
+    uint node = a_shape >> 16u;
+    if (node != 0u) {
+        Node n = nodes[node];
+        rect_in.xy += n.t.xy;
+        vec2 c0 = max(clip_in.xy + n.t.xy, n.clip.xy);
+        vec2 c1 = min(clip_in.xy + clip_in.zw + n.t.xy, n.clip.xy + n.clip.zw);
+        clip_in = vec4(c0, max(c1 - c0, vec2(0.0)));
+    }
+
     float pad = 0.0;
     if (a_kind == 0u) pad = 1.0;
     if (a_kind == 1u) pad = max(a_params.z, 1.0) + 1.0;
-    vec2 lo = a_rect.xy - pad;
-    vec2 hi = a_rect.xy + a_rect.zw + pad;
-    lo = max(lo, a_clip.xy);
-    hi = min(hi, a_clip.xy + a_clip.zw);
+    vec2 lo = rect_in.xy - pad;
+    vec2 hi = rect_in.xy + rect_in.zw + pad;
+    lo = max(lo, clip_in.xy);
+    hi = min(hi, clip_in.xy + clip_in.zw);
     hi = max(hi, lo);
     vec2 corner = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
     vec2 pos = mix(lo, hi, corner);
@@ -54,8 +76,8 @@ void main() {
     else if (pc.rot == 2u) ndc = -ndc;
     else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
     gl_Position = vec4(ndc, 0.0, 1.0);
-    f_rect = a_rect;
-    f_clip = a_clip;
+    f_rect = rect_in;
+    f_clip = clip_in;
     f_radii = a_radii;
     f_border = a_border;
     f_fill = a_fill;

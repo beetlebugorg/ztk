@@ -40,6 +40,7 @@ const renderer_mod = @import("renderer.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
+const Node = scene_mod.Node;
 const Image = renderer_mod.Image;
 
 pub const c = @import("vulkan_c");
@@ -360,6 +361,8 @@ pub const Vulkan = struct {
     image_staging: Buffer = .{},
     image_generation: ?u32 = null,
     instances: Buffer = .{},
+    /// The node table of the scene (`Scene.nodes`), a storage buffer at binding 2.
+    nodes: Buffer = .{},
     readback: Buffer = .{},
     target: ?*Target = null,
     name_buf: [256]u8 = undefined,
@@ -416,6 +419,7 @@ pub const Vulkan = struct {
             if (v.mesh_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.mesh_pipeline, null);
             if (v.mesh_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_vert_module, null);
             if (v.mesh_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_frag_module, null);
+            v.destroyBuffer(&v.nodes);
             v.destroyBuffer(&v.readback);
             v.destroyBuffer(&v.atlas_staging);
             v.destroyBuffer(&v.image_staging);
@@ -877,22 +881,26 @@ pub const Vulkan = struct {
 
         // The descriptor set of the atlas: the coverage page at binding 0
         // and the image page at binding 1.
-        var bindings: [2]c.VkDescriptorSetLayoutBinding = .{ std.mem.zeroes(c.VkDescriptorSetLayoutBinding), std.mem.zeroes(c.VkDescriptorSetLayoutBinding) };
+        // The node table is binding 2, read by the vertex shader.
+        var bindings: [3]c.VkDescriptorSetLayoutBinding = @splat(std.mem.zeroes(c.VkDescriptorSetLayoutBinding));
         for (&bindings, 0..) |*binding, k| {
             binding.binding = @intCast(k);
-            binding.descriptorType = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+            binding.descriptorType = if (k < 2) c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE else c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             binding.descriptorCount = 1;
-            binding.stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT;
+            binding.stageFlags = if (k < 2) c.VK_SHADER_STAGE_FRAGMENT_BIT else c.VK_SHADER_STAGE_VERTEX_BIT;
         }
         var li = zero(c.VkDescriptorSetLayoutCreateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-        li.bindingCount = 2;
+        li.bindingCount = 3;
         li.pBindings = &bindings;
         try check(v.dfn.vkCreateDescriptorSetLayout.?(v.device, &li, null, &v.set_layout));
-        const psize = c.VkDescriptorPoolSize{ .type = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = 2 };
+        const psizes = [2]c.VkDescriptorPoolSize{
+            .{ .type = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = 2 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = 1 },
+        };
         var dpi = zero(c.VkDescriptorPoolCreateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
         dpi.maxSets = 1;
-        dpi.poolSizeCount = 1;
-        dpi.pPoolSizes = &psize;
+        dpi.poolSizeCount = 2;
+        dpi.pPoolSizes = &psizes;
         try check(v.dfn.vkCreateDescriptorPool.?(v.device, &dpi, null, &v.desc_pool));
         var dai = zero(c.VkDescriptorSetAllocateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
         dai.descriptorPool = v.desc_pool;
@@ -1020,6 +1028,22 @@ pub const Vulkan = struct {
         ia.topology = c.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.mesh_pipeline));
         try v.createBuffer(&v.mesh_buf, 4096 * @sizeOf(meshgpu.Vert), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        try v.createNodes(64 * @sizeOf(Node));
+    }
+
+    /// Makes the node table buffer with room for SIZE bytes and points
+    /// binding 2 at it. The caller waits for the device when a draw can use the old buffer.
+    fn createNodes(v: *Vulkan, size: u64) !void {
+        v.destroyBuffer(&v.nodes);
+        try v.createBuffer(&v.nodes, size, c.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        const info = c.VkDescriptorBufferInfo{ .buffer = v.nodes.buf, .offset = 0, .range = size };
+        var wr = zero(c.VkWriteDescriptorSet, c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
+        wr.dstSet = v.desc_set;
+        wr.dstBinding = 2;
+        wr.descriptorCount = 1;
+        wr.descriptorType = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        wr.pBufferInfo = &info;
+        v.dfn.vkUpdateDescriptorSets.?(v.device, 1, &wr, 0, null);
     }
 
     // ---- Targets ----
@@ -1293,6 +1317,15 @@ pub const Vulkan = struct {
             try v.createBuffer(&v.instances, size, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         }
         if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(scene.quads.items));
+        // The node table: the quads of node 0 read no entry, so a scene with no nodes uploads none.
+        const nn = scene.nodes.items.len;
+        if (nn * @sizeOf(Node) > v.nodes.size) {
+            var size = v.nodes.size;
+            while (size < nn * @sizeOf(Node)) size *= 2;
+            _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+            try v.createNodes(size);
+        }
+        if (nn > 0) @memcpy(v.nodes.mapped.?[0 .. nn * @sizeOf(Node)], std.mem.sliceAsBytes(scene.nodes.items));
         try v.begin();
         v.syncAtlas(atlas);
         var clear = c.VkClearValue{ .color = .{ .float32 = scene.clear } };

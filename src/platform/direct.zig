@@ -493,7 +493,10 @@ pub const Direct = struct {
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
         const d: *Direct = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try d.atlas.applyPatch(p);
-        const s = &frame.scene;
+        var flat_quads: Scene.Flat = .{};
+        defer flat_quads.deinit(d.gpa);
+        const flat = try frame.scene.flattened(d.gpa, &flat_quads);
+        const s = &flat;
         const need = @as(usize, s.width) * s.height * 4;
         const px = d.ptr_x.load(.monotonic);
         // Only the damage draws again: the quads that changed since the last

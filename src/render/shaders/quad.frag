@@ -54,7 +54,7 @@ float clamp01(float x) {
 float cornerLen(float mx, float my, uint shape) {
     // A smooth corner (corner-shape: smooth) is a superellipse of
     // degree 4 in place of the circle.
-    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
+    if ((shape & 0xffffu) == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
     return sqrt(mx * mx + my * my);
 }
 

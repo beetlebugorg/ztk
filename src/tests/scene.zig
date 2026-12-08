@@ -15,6 +15,7 @@ const Scene = scene_mod.Scene;
 const Builder = scene_mod.Builder;
 const Quad = scene_mod.Quad;
 const draw = @import("../draw/draw.zig");
+const meshgpu = @import("../render/meshgpu.zig");
 const t = std.testing;
 
 fn c(rgb: u24, a: u8) geom.Color {
@@ -407,6 +408,146 @@ test "scene: expectGolden fails on a changed pixel and writes the extra files" {
         const path = try std.fmt.bufPrint(&buf, "{s}/tests/golden/box-plain{s}", .{ build_options.repo_root, suffix });
         try std.Io.Dir.cwd().deleteFile(t.io, path);
     }
+}
+
+/// A scene of 200 by 120 pixels with a root box and a group of boxes
+/// that moves by (DX, DY): in a node, or, with `by_hand`, with the
+/// origin and the clip of the builder.
+pub fn buildMoved(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand: bool) !void {
+    s.reset(200, 120);
+    var b = Builder.init(gpa, s, 1);
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255), .fill2 = c(0xccddee, 255) });
+    const view: geom.Rect = .{ .x = 20, .y = 15, .w = 150, .h = 90 };
+    if (by_hand) {
+        b.pushClip(view);
+        b.pushOffset(dx, dy);
+    } else {
+        _ = try b.pushNode(@floatFromInt(dx), @floatFromInt(dy), .{ 20, 15, 150, 90 });
+    }
+    try b.shadow(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ 6, 6, 6, 6 }, .{ .dy = 3, .blur = 8, .color = c(0x000000, 100) });
+    try b.box(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .radii = .{ 6, 6, 6, 6 }, .border = .{ 2, 2, 2, 2 }, .border_color = c(0x112244, 255) });
+    try b.box(.{ .x = 110, .y = 60, .w = 50, .h = 50 }, .{ .fill = c(0xcc6633, 200), .radii = .{ 25, 25, 25, 25 } });
+    b.pushClip(.{ .x = 60, .y = 50, .w = 70, .h = 40 });
+    try b.box(.{ .x = 50, .y = 45, .w = 90, .h = 30 }, .{ .fill = c(0x339966, 255) });
+    b.popClip();
+    if (by_hand) {
+        b.popOffset();
+        b.popClip();
+    } else b.popNode();
+    try b.box(.{ .x = 0, .y = 110, .w = 200, .h = 10 }, .{ .fill = c(0x222222, 255) });
+}
+
+test "scene: a node that moves draws what the same quads moved by hand draw" {
+    const gpa = t.allocator;
+    const shifts = [_][2]i32{ .{ 0, 0 }, .{ 13, -7 }, .{ -40, 25 }, .{ 100, 100 }, .{ -300, 5 } };
+    for (shifts) |sh| {
+        var a: Scene = .{};
+        defer a.deinit(gpa);
+        var b: Scene = .{};
+        defer b.deinit(gpa);
+        try buildMoved(gpa, &a, sh[0], sh[1], false);
+        try buildMoved(gpa, &b, sh[0], sh[1], true);
+        try t.expect(a.hasNodes());
+        var ia = try newImage(gpa, 200, 120);
+        defer gpa.free(ia.pixels);
+        var ib = try newImage(gpa, 200, 120);
+        defer gpa.free(ib.pixels);
+        cpu.render(&a, null, &ia);
+        cpu.render(&b, null, &ib);
+        try t.expectEqualSlices(u8, ib.pixels, ia.pixels);
+    }
+}
+
+/// The fills of `buildDraw` 0 on white, in a node at (DX, DY).
+fn buildMeshNode(gpa: std.mem.Allocator, s: *Scene, dx: f32, dy: f32) !void {
+    s.reset(260, 180);
+    var b = Builder.init(gpa, s, 1);
+    try b.box(.{ .x = 0, .y = 0, .w = 260, .h = 180 }, .{ .fill = c(0xffffff, 255) });
+    _ = try b.pushNode(dx, dy, scene_mod.no_clip);
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.ellipse(gpa, 70, 60, 45, 30);
+    try pic.fill(gpa, &p, .{ .color = rgba(0x3366cc, 1) });
+    p.segs.clearRetainingCapacity();
+    try p.ellipse(gpa, 110, 70, 30, 30);
+    try pic.fill(gpa, &p, .{ .color = rgba(0xcc6633, 0.5) });
+    try b.picture(&pic, .identity);
+    b.popNode();
+}
+
+test "scene: a mesh in a node that moves draws as it does at its place" {
+    const gpa = t.allocator;
+    const shifts = [_][2]i32{ .{ 13, -7 }, .{ -20, 31 }, .{ 60, 50 } };
+    var a: Scene = .{};
+    defer a.deinit(gpa);
+    try buildMeshNode(gpa, &a, 0, 0);
+    var ia = try newImage(gpa, 260, 180);
+    defer gpa.free(ia.pixels);
+    cpu.render(&a, null, &ia);
+    for (shifts) |sh| {
+        var b: Scene = .{};
+        defer b.deinit(gpa);
+        try buildMeshNode(gpa, &b, @floatFromInt(sh[0]), @floatFromInt(sh[1]));
+        try t.expect(b.hasNodes());
+        var ib = try newImage(gpa, 260, 180);
+        defer gpa.free(ib.pixels);
+        cpu.render(&b, null, &ib);
+        // Each pixel of the moved image that has a source in the first
+        // differs by at most 1 level: a point plus a whole pixel rounds
+        // as a float32.
+        var worst: u8 = 0;
+        for (0..180) |y| for (0..260) |x| {
+            const sx = @as(i32, @intCast(x)) - sh[0];
+            const sy = @as(i32, @intCast(y)) - sh[1];
+            if (sx < 0 or sy < 0 or sx >= 260 or sy >= 180) continue;
+            const pa = px(ia, @intCast(sx), @intCast(sy));
+            const pb = px(ib, @intCast(x), @intCast(y));
+            for (pa, pb) |u, v| worst = @max(worst, if (u > v) u - v else v - u);
+        };
+        try t.expect(worst <= 1);
+    }
+    // The vertices for a GPU move with the node too.
+    var b: Scene = .{};
+    defer b.deinit(gpa);
+    try buildMeshNode(gpa, &b, 13, -7);
+    var va: std.ArrayList(meshgpu.Vert) = .empty;
+    defer va.deinit(gpa);
+    var vb: std.ArrayList(meshgpu.Vert) = .empty;
+    defer vb.deinit(gpa);
+    for (a.quads.items, b.quads.items) |*qa, *qb| {
+        if (qa.kind != @backingInt(scene_mod.Kind.mesh)) continue;
+        try meshgpu.append(gpa, &a, qa, &va);
+        try meshgpu.append(gpa, &b, qb, &vb);
+    }
+    try t.expect(va.items.len > 0);
+    try t.expectEqual(va.items.len, vb.items.len);
+    for (va.items, vb.items) |u, v| {
+        try t.expectApproxEqAbs(u.pos[0] + 13, v.pos[0], 1e-3);
+        try t.expectApproxEqAbs(u.pos[1] - 7, v.pos[1], 1e-3);
+    }
+}
+
+test "scene: the frame of a cpu back image with a moved node has the damage of the move" {
+    const gpa = t.allocator;
+    var back: @import("../render/cpuframe.zig").Back = .{};
+    defer back.deinit(gpa);
+    var a: Scene = .{};
+    defer a.deinit(gpa);
+    try buildMoved(gpa, &a, 0, 0, false);
+    _ = try back.draw(gpa, &a, null, &.{});
+    // Only the node moves: the quads stay as they are.
+    a.nodes.items[1].tx = 30;
+    const drawn = try back.draw(gpa, &a, null, &.{});
+    try t.expect(drawn.damage.n > 0);
+    var want: Scene = .{};
+    defer want.deinit(gpa);
+    try buildMoved(gpa, &want, 30, 0, true);
+    var img = try newImage(gpa, 200, 120);
+    defer gpa.free(img.pixels);
+    cpu.render(&want, null, &img);
+    try t.expectEqualSlices(u8, img.pixels, back.image.?.pixels);
 }
 
 test "cpu: headless draw gives an image" {

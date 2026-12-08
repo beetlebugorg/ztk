@@ -2864,6 +2864,7 @@ pub const Wayland = struct {
     fn sceneHash(scene: *const Scene, atlas: *const Atlas) u64 {
         var h = std.hash.Wyhash.init(0);
         h.update(std.mem.sliceAsBytes(scene.quads.items));
+        h.update(std.mem.sliceAsBytes(scene.nodes.items));
         h.update(std.mem.asBytes(&scene.clear));
         h.update(std.mem.asBytes(&[4]u32{ scene.width, scene.height, atlas.generation, atlas.images.generation }));
         return h.final();

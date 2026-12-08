@@ -31,6 +31,8 @@ pub const Back = struct {
     image: ?Image = null,
     /// The quads and the clear color of the frame in `image`.
     quads: std.ArrayListUnmanaged(Quad) = .empty,
+    /// The quads of a scene with nodes, with the nodes applied.
+    flat: Scene.Flat = .{},
     clear: [4]f32 = .{ 0, 0, 0, 0 },
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
@@ -44,6 +46,7 @@ pub const Back = struct {
     pub fn deinit(b: *Back, gpa: std.mem.Allocator) void {
         b.drop(gpa);
         b.quads.deinit(gpa);
+        b.flat.deinit(gpa);
     }
 
     /// Frees the image, so the next frame draws each pixel.
@@ -54,7 +57,9 @@ pub const Back = struct {
 
     /// Draws the damage of SCENE into the back image. An empty damage
     /// means that the frame is equal to the last one: nothing changes.
-    pub fn draw(b: *Back, gpa: std.mem.Allocator, scene: *const Scene, atlas: ?*const anyopaque, patches: []const scene_mod.AtlasPatch) !Drawn {
+    pub fn draw(b: *Back, gpa: std.mem.Allocator, scene_in: *const Scene, atlas: ?*const anyopaque, patches: []const scene_mod.AtlasPatch) !Drawn {
+        // A node that moves changes the quads that the damage compares.
+        const scene = &(try scene_in.flattened(gpa, &b.flat));
         const width = scene.width;
         const height = scene.height;
         const same = if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
