@@ -16,7 +16,7 @@ ztk::titlebar WINDOW
 
 The command makes a frame of the class `Titlebar` in the title bar of `WINDOW`, at the first call, and gives its path. `pack`, `grid`, `place`, and [`ztk::flex`](flex.md) work in it as in any frame. The content of the window goes up under the title bar, and the other content of `WINDOW` goes below the frame.
 
-The parts of the system keep their place: on macOS the window buttons stay at the left, and the frame starts after them. On Windows the buttons minimize, maximize, and close stay at the right, and the frame ends before them. The frame has the height of the title bar of the system, or the height that its content asks for, the larger. In a taller bar the window buttons go to the middle of its height.
+The parts of the system keep their place: on macOS the window buttons stay at the left, and the frame starts after them. On Windows the buttons minimize, maximize, and close stay at the right, and the frame ends before them. The frame has the height of the title bar of the system, or the height that its content asks for, the larger. In a taller bar the window buttons of macOS go to the middle of its height; the buttons of the caption of Windows stay at its top, where the system draws them.
 
 A press on the empty part of the bar, where no child of the frame is, moves the window. A double click there does what the setting "Double-click a window's title bar to" of macOS says: zoom, minimize, or nothing. On Windows a double click there maximizes or restores the window, and a right click opens the menu of the window. A press on a child goes to the child.
 
@@ -67,15 +67,19 @@ pack .list -fill both -expand 1
 
 ## Samples
 
-Each picture is the window of the script under it, captured on macOS. The script is in `examples/titlebar/`.
+Each picture is the window of the script under it, captured on macOS, and on Windows 11 at a scale of 200%. The script is in `examples/titlebar/`.
 
 ### A toolbar
 
 Back and forward, a title, a search field, and a button share the row of the window buttons. The empty part of the bar still moves the window.
 
-| Light | Dark |
+| macOS, light | macOS, dark |
 |---|---|
 | ![A window Notes on macOS with buttons back and forward, the title Garden plan, a search field, and a button Share in its title bar, above the text of a note](../site/shots/macos-titlebar-toolbar-light.png) | ![The same window in the dark appearance](../site/shots/macos-titlebar-toolbar-dark.png) |
+
+| Windows, light | Windows, dark |
+|---|---|
+| ![The window Notes on Windows 11: buttons back and forward, the title Garden plan, a search field, and a button Share in its title bar, left of the buttons minimize, maximize, and close](../site/shots/windows-titlebar-toolbar-light.png) | ![The same window in the dark mode of Windows](../site/shots/windows-titlebar-toolbar-dark.png) |
 
 ```tcl
 wm title . Notes
@@ -97,11 +101,15 @@ pack .note -fill both -expand 1
 
 ### A taller bar
 
-The padding of a flex container makes the bar taller than the title bar of the system, and the window buttons go to the middle of its height. Two spacers that grow keep the switch of views in the middle.
+The padding of a flex container makes the bar taller than the title bar of the system, and the window buttons of macOS go to the middle of its height. On Windows the buttons of the caption stay at the top. Two spacers that grow keep the switch of views in the middle.
 
-| Light | Dark |
+| macOS, light | macOS, dark |
 |---|---|
 | ![A window Photos on macOS with a tall title bar: the window buttons in its middle, the title Library, a switch Days, Months, Years, and a button Import, above a grid of colored tiles](../site/shots/macos-titlebar-tall-light.png) | ![The same window in the dark appearance](../site/shots/macos-titlebar-tall-dark.png) |
+
+| Windows, light | Windows, dark |
+|---|---|
+| ![The window Photos on Windows 11 with a tall title bar: the title Library, a switch Days, Months, Years, and a button Import, with the buttons minimize, maximize, and close at its top right](../site/shots/windows-titlebar-tall-light.png) | ![The same window in the dark mode of Windows](../site/shots/windows-titlebar-tall-dark.png) |
 
 ```tcl
 wm title . Photos

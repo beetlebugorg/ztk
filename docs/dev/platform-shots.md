@@ -105,6 +105,7 @@ The pages of `docs/platforms/macos/` name these pictures. Run the script of the 
 | `macos-tabs-light.png` | features.md, Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
 | `macos-titlebar-light.png` | commands/titlebar.md | The window of `examples/titlebar.tcl` with the widgets in its title bar. |
 | `macos-titlebar-toolbar-light.png`, `macos-titlebar-tall-light.png` | commands/titlebar.md, Samples | The windows of `examples/titlebar/toolbar.tcl` and `tall.tcl`. `tools/titlebar-shots.tcl` takes them, light and dark. |
+| `windows-titlebar-toolbar-light.png`, `windows-titlebar-tall-light.png` | commands/titlebar.md, Samples | The windows of `examples/titlebar/toolbar.tcl` and `tall.tcl` on Windows 11 at a scale of 200%, with the frame. `tools/windows/titlebar-shots.ps1` captures them, light and dark. |
 | `macos-titlebar-sidebar-light.png` | commands/mac/titlebar.md, Sample | The window of `examples/titlebar/sidebar.tcl`, from `tools/titlebar-shots.tcl`. |
 
 ## The other pictures of Windows
