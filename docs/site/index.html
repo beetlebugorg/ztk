@@ -50,13 +50,11 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
       <p class="facts">1.0.0-beta.14 · BSD-2-Clause · Zig 0.17</p>
     </div>
-    <figure class="hero-code">
-      <figcaption>hello.tcl</figcaption>
-<pre><code>ttk::label .l -text "Ready."
-ttk::button .b -text "Say hello" \
-    -command {.l configure -text "Hello, ztk"}
-pack .l .b -padx 16 -pady 8</code></pre>
-      <p class="hero-run"><code>ztk hello.tcl</code> · the same file runs on macOS, Windows, Linux, iOS, Android, and the web.</p>
+    <figure class="hero-dialog">
+      <a href="design/" title="Design: the Ember guide"><picture>
+        <source srcset="design/guide/hero-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="design/guide/hero-light.png" width="427" height="453" alt="A settings window drawn by ztk: a name field, an email field with the focus, two check boxes, three radio buttons, a badge, and the buttons Cancel and Save.">
+      </picture></a>
     </figure>
   </div>
   <div class="wrap one">
