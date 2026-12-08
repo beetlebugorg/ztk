@@ -511,7 +511,7 @@ fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
     return ztcl.value.newList(a, &items);
 }
 
-const Opts = struct {
+pub const Opts = struct {
     after: ?*Widget = null,
     before: ?*Widget = null,
     in: ?*Widget = null,
@@ -588,64 +588,77 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
     }
     const o = try parseOpts(it, app, args[n..]);
-    const gpa = app.gpa;
     // The place in the list: after or before a packed widget, or at the end.
     var anchor_widget: ?*Widget = o.after orelse o.before;
     var after = o.after != null;
-    for (words) |wd| {
-        const w = app.find(try it.str(wd)).?;
-        const container = o.in orelse if (anchor_widget) |aw| entryOf(aw).?.in else if (entryOf(w)) |e| (if (e.managed and w.manager == &manager) e.in else w.parent.?) else w.parent.?;
-        if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
-        if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
-        var up: ?*Widget = container;
-        while (up) |x| {
-            if (x == w) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
-            up = if (x.manager == &manager) entryOf(x).?.in else null;
-        }
-        // The old manager lets go first, so a container that it leaves empty can change its manager.
-        if (w.manager) |m| if (m != &manager) m.forget(w);
-        const cont = try ensureContainer(container);
-        const e = entryOf(w) orelse blk: {
-            const ne = try gpa.create(Entry);
-            ne.* = .{ .in = container };
-            w.pack_data = ne;
-            break :blk ne;
-        };
-        if (e.managed) {
-            if (containerOf(e.in)) |c| unlink(c, w);
-            e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-            e.managed = false;
-        }
-        e.old_style = false;
-        if (o.side) |v| e.side = v;
-        if (o.anchor) |v| e.anchor = v;
-        if (o.expand) |v| e.expand = v;
-        if (o.fill) |v| e.fill = v;
-        if (o.ipadx) |v| e.ipadx = v;
-        if (o.ipady) |v| e.ipady = v;
-        if (o.padx) |v| e.padx = v;
-        if (o.pady) |v| e.pady = v;
-        e.in = container;
-        var pos: usize = cont.list.items.len;
-        if (anchor_widget) |aw| {
-            for (cont.list.items, 0..) |x, k| if (x == aw) {
-                pos = if (after) k + 1 else k;
-                break;
-            };
-        }
-        try cont.list.insert(gpa, pos, w);
-        e.managed = true;
-        w.manager = &manager;
-        w.forgotten = false;
-        w.dirty.layout = true;
-        // With -after or -before, the next window of the same command
-        // goes after this one. With neither, each window goes at the end
-        // of the list of its own parent, as the manual page says.
-        if (o.after != null or o.before != null) {
-            anchor_widget = w;
-            after = true;
-        }
-        container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-    }
+    for (words) |wd| try placeWidget(it, app, app.find(try it.str(wd)).?, o, &anchor_widget, &after);
     return Value.empty;
+}
+
+/// Packs `w` with the options `o`: `pack configure` for one window.
+/// `anchor_widget` and `after` give its place in the list, and move to `w`
+/// for the next window of the same command.
+fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: *?*Widget, after: *bool) ztcl.Error!void {
+    const gpa = app.gpa;
+    const container = o.in orelse if (anchor_widget.*) |aw| entryOf(aw).?.in else if (entryOf(w)) |e| (if (e.managed and w.manager == &manager) e.in else w.parent.?) else w.parent.?;
+    if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
+    if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
+    var up: ?*Widget = container;
+    while (up) |x| {
+        if (x == w) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
+        up = if (x.manager == &manager) entryOf(x).?.in else null;
+    }
+    // The old manager lets go first, so a container that it leaves empty can change its manager.
+    if (w.manager) |m| if (m != &manager) m.forget(w);
+    const cont = try ensureContainer(container);
+    const e = entryOf(w) orelse blk: {
+        const ne = try gpa.create(Entry);
+        ne.* = .{ .in = container };
+        w.pack_data = ne;
+        break :blk ne;
+    };
+    if (e.managed) {
+        if (containerOf(e.in)) |c| unlink(c, w);
+        e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+        e.managed = false;
+    }
+    e.old_style = false;
+    if (o.side) |v| e.side = v;
+    if (o.anchor) |v| e.anchor = v;
+    if (o.expand) |v| e.expand = v;
+    if (o.fill) |v| e.fill = v;
+    if (o.ipadx) |v| e.ipadx = v;
+    if (o.ipady) |v| e.ipady = v;
+    if (o.padx) |v| e.padx = v;
+    if (o.pady) |v| e.pady = v;
+    e.in = container;
+    var pos: usize = cont.list.items.len;
+    if (anchor_widget.*) |aw| {
+        for (cont.list.items, 0..) |x, k| if (x == aw) {
+            pos = if (after.*) k + 1 else k;
+            break;
+        };
+    }
+    try cont.list.insert(gpa, pos, w);
+    e.managed = true;
+    w.manager = &manager;
+    w.forgotten = false;
+    w.dirty.layout = true;
+    // With -after or -before, the next window of the same command
+    // goes after this one. With neither, each window goes at the end
+    // of the list of its own parent, as the manual page says.
+    if (o.after != null or o.before != null) {
+        anchor_widget.* = w;
+        after.* = true;
+    }
+    container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// `pack configure $w` with options that are parsed already: the typed
+/// path of the C ABI (src/abi_fast.zig).
+pub fn packWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts) ztcl.Error!void {
+    if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
+    var anchor_widget: ?*Widget = o.after orelse o.before;
+    var after = o.after != null;
+    try placeWidget(it, app, w, o, &anchor_widget, &after);
 }

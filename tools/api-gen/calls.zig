@@ -413,6 +413,7 @@ fn glue(w: *Writer, comptime G: type) !void {
         if (comptime onWidget(c) and @hasDecl(common.abi_fast, c.name)) {
             try w.print("    if (try ztk.abi.fast.{s}(ui, w", .{c.name});
             inline for (comptime posNames(c)) |n| try w.print(", {s}", .{n});
+            if (comptime hasOpts(c)) try w.writeAll(", o");
             try w.writeAll(if (c.Result == void) ")) return;\n" else ")) |r| return r;\n");
         }
         try w.writeAll("    var out: Words = .{};\n");

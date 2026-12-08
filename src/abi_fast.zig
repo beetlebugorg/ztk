@@ -21,6 +21,9 @@
 const std = @import("std");
 const abi = @import("abi.zig");
 const entry = @import("widgets/entry.zig");
+const pack_mod = @import("pack.zig");
+const options = @import("options.zig");
+const api_types = @import("api/types.zig");
 
 const Ui = abi.Ui;
 const Error = abi.Error;
@@ -103,4 +106,62 @@ pub fn entry_select_clear(ui: *Ui, h: u64) Error!bool {
     entry.dataOf(w).edit.clearSelection();
     entry.changed(w);
     return true;
+}
+
+/// `pack configure $w` with the options of the call, a
+/// `ztk_pack_options`. The words of Tcl run for `-in`, `-before`, and
+/// `-after`, for a value that the path of Tcl refuses (an enum out of
+/// range or a negative pad, with its message), and when the `pack` command
+/// is not the one of ztk or has a trace.
+pub fn pack(ui: *Ui, h: u64, o: anytype) Error!bool {
+    if (o.in_ != 0 or o.before != 0 or o.after != 0) return false;
+    const app = ui.app;
+    const it = app.it;
+    const cmd = it.findCommand("pack") orelse return false;
+    if (cmd.traces != null or it.exec_hooks.items.len != 0) return false;
+    switch (cmd.impl) {
+        .native => |f| if (f != &pack_mod.command) return false,
+        else => return false,
+    }
+    var p: pack_mod.Opts = .{};
+    if (o.set_side) p.side = switch (std.enums.fromInt(api_types.Side, o.side) orelse return false) {
+        inline else => |t| @field(pack_mod.Side, @tagName(t)),
+    };
+    if (o.set_fill) p.fill = switch (std.enums.fromInt(api_types.Fill, o.fill) orelse return false) {
+        .none => .{},
+        .x => .{ .x = true },
+        .y => .{ .y = true },
+        .both => .{ .x = true, .y = true },
+    };
+    if (o.set_expand) p.expand = o.expand;
+    if (o.set_anchor) p.anchor = switch (std.enums.fromInt(api_types.Anchor, o.anchor) orelse return false) {
+        inline else => |t| @field(options.Anchor, @tagName(t)),
+    };
+    if (o.set_padx or o.set_padx_right) {
+        const a = pixels(app, o.padx) orelse return false;
+        p.padx = .{ a, if (o.set_padx_right) pixels(app, o.padx_right) orelse return false else a };
+    }
+    if (o.set_pady or o.set_pady_bottom) {
+        const a = pixels(app, o.pady) orelse return false;
+        p.pady = .{ a, if (o.set_pady_bottom) pixels(app, o.pady_bottom) orelse return false else a };
+    }
+    if (o.set_ipadx) p.ipadx = pixels(app, o.ipadx) orelse return false;
+    if (o.set_ipady) p.ipady = pixels(app, o.ipady) orelse return false;
+    const w = try ui.widget(h);
+    // One compute unit for the call, as `pack` through Tcl.
+    if (it.compute_limit == 0) it.limitOut() catch |e| return abi.refused(e);
+    it.compute_limit -= 1;
+    app.enter();
+    defer app.leave();
+    pack_mod.packWidget(it, app, w, p) catch |e| return abi.refused(e);
+    return true;
+}
+
+/// A pad of a call in pixels, as `-padx` of Tcl gives it from the word of
+/// the integer, or null for a value that Tcl refuses.
+fn pixels(app: anytype, v: i64) ?i32 {
+    var buf: [24]u8 = undefined;
+    const text = std.fmt.bufPrint(&buf, "{d}", .{v}) catch return null;
+    const px = options.parsePixels(text, app.scaling) orelse return null;
+    return if (px < 0) null else px;
 }

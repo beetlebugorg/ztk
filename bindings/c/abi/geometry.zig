@@ -160,6 +160,7 @@ export fn ztk_pack(ui: *Ui, w: u64, o: *const ztk_pack_options) c_int {
 }
 
 fn packRun(ui: *Ui, w: u64, o: *const ztk_pack_options) ztk.abi.Error!void {
+    if (try ztk.abi.fast.pack(ui, w, o)) return;
     var out: Words = .{};
     try out.add(.{ .str = "pack" });
     try out.add(.{ .str = "configure" });
