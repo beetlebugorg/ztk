@@ -354,3 +354,60 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     try t.expect(count * 1000 <= s.width * s.height);
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
+
+/// Opaque boxes with round corners, borders, fractional and whole edges,
+/// clips, a moved node, and boxes that hide others: what `cull` splits and
+/// leaves out.
+fn buildShortcutScene(gpa: std.mem.Allocator, s: *Scene, variant: usize) !void {
+    s.reset(400, 300);
+    // At 1.25 the edges of most boxes fall between pixels.
+    var b = scene_mod.Builder.init(gpa, s, 1.25);
+    const fv: f32 = @floatFromInt(variant);
+    const iv: i32 = @intCast(variant);
+    // A full background, then boxes that the later big box hides.
+    try b.box(.{ .x = 0, .y = 0, .w = 320, .h = 240 }, .{ .fill = .{ .r = 30, .g = 58, .b = 138 } });
+    try b.box(.{ .x = 40, .y = 40, .w = 30, .h = 20 }, .{ .fill = .{ .r = 200, .g = 0, .b = 0 }, .radii = .{ 4, 4, 4, 4 } });
+    try b.box(.{ .x = 15, .y = 13, .w = 141 + iv, .h = 91 }, .{ .fill = .{ .r = 240, .g = 240, .b = 230 }, .radii = .{ 12, 3, 20, 0 }, .border = .{ 2, 3, 1, 4 }, .border_color = .{ .r = 10, .g = 10, .b = 10 } });
+    try b.box(.{ .x = 170, .y = 20, .w = 130, .h = 100 }, .{ .fill = .{ .r = 6, .g = 105, .b = 76 }, .radii = .{ 16, 16, 16, 16 } });
+    // A translucent rounded box: not split.
+    try b.box(.{ .x = 200, .y = 60, .w = 90, .h = 90 }, .{ .fill = .{ .r = 255, .g = 255, .b = 255, .a = 120 }, .radii = .{ 10, 10, 10, 10 } });
+    b.pushClip(.{ .x = 30, .y = 130, .w = 120, .h = 70 });
+    try b.box(.{ .x = 10, .y = 120, .w = 180, .h = 110 }, .{ .fill = .{ .r = 180, .g = 120, .b = 20 }, .radii = .{ 25, 25, 25, 25 }, .border = .{ 3, 3, 3, 3 }, .border_color = .{ .r = 90, .g = 30, .b = 0 } });
+    b.popClip();
+    _ = try b.pushNode(3 + fv * 2, -5, .{ 160, 130, 150, 100 });
+    try b.box(.{ .x = 165, .y = 140, .w = 120, .h = 90 }, .{ .fill = .{ .r = 90, .g = 20, .b = 140 }, .radii = .{ 6, 6, 6, 6 }, .opacity = 1 });
+    // Hidden inside the node by the next box.
+    try b.box(.{ .x = 180, .y = 150, .w = 20, .h = 20 }, .{ .fill = .{ .r = 0, .g = 200, .b = 0 } });
+    try b.box(.{ .x = 170, .y = 145, .w = 100, .h = 70 }, .{ .fill = .{ .r = 250, .g = 200, .b = 0 } });
+    b.popNode();
+    // The big box that hides the two small ones at the top left.
+    try b.box(.{ .x = 30, .y = 30, .w = 60, .h = 40 }, .{ .fill = .{ .r = 0, .g = 0, .b = 0 } });
+}
+
+test "vulkan: hidden quads left out and split boxes draw the same bytes" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    for (0..4) |variant| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try buildShortcutScene(t.allocator, &s, variant);
+        const target = try v.createOffscreen(400, 300);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var on = try newImage(400, 300);
+        defer t.allocator.free(on.pixels);
+        var off = try newImage(400, 300);
+        defer t.allocator.free(off.pixels);
+        v.shortcuts = false;
+        try v.draw(&s, &atlas);
+        try v.readPixels(target, &off);
+        v.shortcuts = true;
+        try v.draw(&s, &atlas);
+        try t.expect(v.stats.culled > 0 or v.kept.items.len > s.quads.items.len);
+        try v.readPixels(target, &on);
+        try t.expectEqualSlices(u8, off.pixels, on.pixels);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
