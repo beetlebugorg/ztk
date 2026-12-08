@@ -83,7 +83,7 @@ proc theme::tabs {} {
     # radius flare - ring, into the top of the ring of the panel (ring +
     # line above the bottom of the tab).
     set ring [dict get $::spec::lines ring-panel]
-    set flare [expr {[dict get $::spec::radius flare] - $ring}]px
+    set flare [expr {max([dict get $::spec::radius flare] - $ring, 0)}]px
     set below [expr {$ring + [dict get $::spec::lines line]}]px
     rule Frame.tabw "background-color: var(--ring)" "border-radius: [rd l] [rd l] 0 0" "corner-flare: $flare $below"
     rule Radiobutton.segmented "padding: [sp 1] [sp 3]" "border-width: [ln line]" "border-radius: 0"
@@ -102,6 +102,13 @@ proc theme::groups {} {
     # A menu: a panel that floats. Its ring sets it off; it has no blur.
     rule Menu "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 1]" "box-shadow: 0 0 0 [ln ring-panel] var(--ring)"
     rule "Menu::item, Menu::item-active" "padding: [sp 1] [sp 3]" "border-radius: [rd s]"
+    # The list of a combobox is a menu: the corners of the field, and the
+    # line, the padding, and the ring of a menu. On a phone it is a sheet
+    # on the bottom edge, round at the top only.
+    variable css
+    append css "/* The list of a combobox as a menu: the same corners as the field. */\n"
+    rule TCombobox::sheet "border-radius: [rd m] [rd m] 0 0"
+    rule TCombobox::popdown "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 1]" "box-shadow: 0 0 0 [ln ring-panel] var(--ring)"
     # No border width: a canvas has the size of its -width and -height,
     # as in Tk. A canvas with -borderwidth gets the line color.
     rule Canvas "border-color: var(--line)" "border-radius: [rd m]"
@@ -141,6 +148,41 @@ proc theme::widgets {} {
     }
 }
 
+# One inset for each card (Q263), and the start of a slider and of the
+# page of a notebook at the content edge.
+proc theme::cards {} {
+    variable css
+    append css "\n/* One inset for each card (Q263): a widget adds no outer inset of its
+   own, and the container pads. The label of a labelframe starts at the
+   edge of its frame; a notebook, its row of tabs, and a check or radio
+   button start at the content edge of their container. */\n"
+    rule "Labelframe::label, TLabelframe::label" "padding-left: 0" "padding-right: 0"
+    rule TNotebook "padding: 0"
+    rule TNotebook::tabs "padding: 0"
+    rule "TCheckbutton, TRadiobutton" "padding-left: 0" "background-color: transparent"
+    append css "\n/* The slider starts its trough at the content edge, as a progressbar.
+   The first tab stands on the left edge of the page, so that corner of
+   the page is square. */\n"
+    rule "Scale, TScale" "padding-left: 0" "padding-right: 0"
+    rule TNotebook::client "border-radius: 0 [rd m] [rd m] [rd m]"
+}
+
+# A touch screen: each control and each row of a list is at least the
+# height of spec::touch.
+proc theme::touch {} {
+    variable css
+    set h $::spec::touch
+    append css "\n/* A touch screen (docs/dev/mobile-widgets.md): each control and each row
+   of a list is at least $h high, the smallest target of a finger in the
+   Human Interface Guidelines of Apple. A desktop keeps its sizes. */
+@media (pointer: coarse) {
+  Button, TButton, Menubutton, TMenubutton,
+  Entry, TEntry, Spinbox, TSpinbox, TCombobox,
+  Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { min-height: ${h}px; }
+  Listbox::item, Treeview::item, TCombobox::item { min-height: ${h}px; }
+}\n"
+}
+
 proc theme::text {} {
     variable css ""
     root
@@ -150,12 +192,17 @@ proc theme::text {} {
     lists
     sample
     widgets
+    cards
+    touch
     return $css
 }
 
-set f [open [file join [file dirname [info script]] .. .. src themes ember.css] w]
-puts -nonewline $f [theme::text]
-close $f
+# check.tcl sets theme_no_write to read the texts with no write.
+if {![info exists ::theme_no_write]} {
+    set f [open [file join [file dirname [info script]] .. .. src themes ember.css] w]
+    puts -nonewline $f [theme::text]
+    close $f
+}
 
 # The palette of the docs sites (spec::site): a role of the palette gives
 # its color, and a raw color stays. The three blocks follow the scheme
@@ -206,6 +253,8 @@ proc theme::siteFrames {} {
     return $css
 }
 
-set f [open [file join [file dirname [info script]] .. .. docs site ember.css] w]
-puts -nonewline $f [theme::site]
-close $f
+if {![info exists ::theme_no_write]} {
+    set f [open [file join [file dirname [info script]] .. .. docs site ember.css] w]
+    puts -nonewline $f [theme::site]
+    close $f
+}
