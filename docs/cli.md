@@ -49,7 +49,7 @@ usage: ztk [flags] script.tcl [arguments]
   --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
   --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
   --dark                   the dark color scheme
-  --theme NAME             the look: modern, classic, or ember
+  --theme NAME             the look: ember (the default), modern, or classic
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
   --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
   --root DIR               the folder of the file commands (default: the paths of the host)
