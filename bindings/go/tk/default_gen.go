@@ -46,6 +46,7 @@ var (
 	NewTtkMenubutton   = ztk.NewTtkMenubutton
 	NewTreeview        = ztk.NewTreeview
 	NewTerminal        = ztk.NewTerminal
+	NewBadge           = ztk.NewBadge
 	NewMessageBox      = ztk.NewMessageBox
 	NewChooseColor     = ztk.NewChooseColor
 	GetOpenFile        = ztk.GetOpenFile

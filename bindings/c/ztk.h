@@ -43,6 +43,7 @@
 #include "ztk/ttk_menubutton.h"
 #include "ztk/treeview.h"
 #include "ztk/terminal.h"
+#include "ztk/badge.h"
 #include "ztk/geometry.h"
 #include "ztk/event.h"
 #include "ztk/wm.h"

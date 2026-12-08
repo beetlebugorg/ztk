@@ -191,6 +191,11 @@ func NewTerminal(parent Widget, o TerminalOptions) (Terminal, error) {
 	return Default().Terminal(parent, o)
 }
 
+// NewBadge makes a badge in parent (ztk_badge_create).
+func NewBadge(parent Widget, o BadgeOptions) (Badge, error) {
+	return Default().Badge(parent, o)
+}
+
 // NewMessageBox shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
 func NewMessageBox(o MessageBox) (string, error) {
 	return Default().MessageBox(o)

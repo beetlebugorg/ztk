@@ -196,6 +196,7 @@ pub const TtkPanedwindow = api.TtkPanedwindow;
 pub const TtkMenubutton = api.TtkMenubutton;
 pub const Treeview = api.Treeview;
 pub const Terminal = api.Terminal;
+pub const Badge = api.Badge;
 pub const kinds = api.kinds;
 pub const testproject = @import("testproject.zig");
 pub const observedata = @import("observedata.zig");
@@ -260,6 +261,7 @@ test {
     _ = @import("tests/materials.zig");
     _ = @import("tests/inset_shadow.zig");
     _ = @import("tests/corner_flare.zig");
+    _ = @import("tests/badge.zig");
     _ = @import("tests/tray.zig");
     _ = @import("tests/dnd.zig");
     _ = @import("tests/aqua_look.zig");

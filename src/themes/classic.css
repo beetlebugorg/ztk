@@ -285,6 +285,26 @@ Frame.banner {
   padding: 4px 8px;
 }
 
+/* ztk::badge in the colors of wish: a raised gray box, with the
+   tone in its fill. */
+Badge {
+  color: #000000;
+  background-color: #d9d9d9;
+  border: 1px solid #000000;
+  padding: 1px 6px;
+}
+Badge.accent {
+  color: #ffffff;
+  background-color: #000080;
+}
+Badge.warning {
+  background-color: #ffd700;
+}
+Badge.danger {
+  color: #ffffff;
+  background-color: #b22222;
+}
+
 Label.toast {
   color: var(--bg);
   background-color: var(--fg);

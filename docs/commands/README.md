@@ -12,6 +12,7 @@ This command places widgets in a container, beside the geometry managers `pack`,
 
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
 
+- [`ztk::badge`](badge.md): makes a badge: a short label in a pill that states a fact, with a tone of neutral, accent, warning, or danger.
 - [`ztk::has`](has.md): gives 1 when the program has a platform feature on this backend, and 0 when it does not.
 - [`ztk::platform`](platform.md): gives the name of the backend, such as `wayland`, `windows`, `macos`, or `web`.
 - [`ztk::limit`](limit.md): runs one script with a lower compute limit, a lower memory limit, or both.
