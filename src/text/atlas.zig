@@ -1,10 +1,13 @@
 //! The glyph atlas: one page of 1024 by 1024 coverage bytes. A shelf
 //! packer puts the glyph images in rows with one texel of space between
 //! images. The key of an image is the font, the glyph, and the
-//! quarter-pixel x offset. A full page starts again empty one time and
-//! sets `restarted`: the glyphs that a frame drew before it point to
-//! places that new glyphs take, so the frame paints again (ztk#779). A
-//! frame that fills the page again gives `error.AtlasFull`. The
+//! quarter-pixel x offset. A full page starts again empty one time in a
+//! paint and sets `restarted`: the glyphs that a frame drew before it
+//! point to places that new glyphs take, so the frame paints again
+//! (ztk#779). A paint (`beginPaint`, `paintAgain`) that fills the page
+//! again gives `error.AtlasFull`, as the frame needs more than a page. A
+//! restart of the image page does not count: the glyph page can still
+//! start again in that paint, and the paint has one try more. The
 //! `generation` counts up at each change of the page, so a GPU renderer
 //! knows when to upload it again.
 //!
@@ -57,6 +60,12 @@ pub const Atlas = struct {
     /// Set when the page started again empty; the painter clears it
     /// before a frame and paints the frame again when it is set after.
     restarted: bool = false,
+    /// Set when the glyph page started again in the current paint
+    /// (`beginPaint`): a second fill of the page in the paint is
+    /// `error.AtlasFull`.
+    glyph_restarted: bool = false,
+    /// The tries of the current paint (`paintAgain`).
+    tries: u8 = 0,
     /// Counts the glyphs that a frame left out because the page was full.
     /// The web build gives it to its tests (`ztk_glyphs_dropped`).
     dropped: u32 = 0,
@@ -183,9 +192,10 @@ pub const Atlas = struct {
             if (a.shelf_y + bm.height + 1 > page_size) {
                 // Glyphs of sizes and scales that are no longer in use
                 // fill the page, for example after a full screen.
-                if (a.restarted or a.shelf_y == 1) return error.AtlasFull;
+                if (a.glyph_restarted or a.shelf_y == 1) return error.AtlasFull;
                 a.empty();
                 a.restarted = true;
+                a.glyph_restarted = true;
             }
             var y: u32 = 0;
             while (y < bm.height) : (y += 1) {
@@ -269,6 +279,29 @@ pub const Atlas = struct {
             @memcpy(a.pixels[dst..][0..p.w], p.bytes[y * p.w ..][0..p.w]);
         }
         a.generation += 1;
+    }
+
+    /// The most tries of a paint: each page starts again at most one time
+    /// in a paint, the glyph page by its guard and the image page when
+    /// the paint fits, and the last try draws on the pages as they are.
+    pub const max_tries = 3;
+
+    /// Starts the paint of a frame or a popup: no page started again yet.
+    pub fn beginPaint(a: *Atlas) void {
+        a.restarted = false;
+        a.glyph_restarted = false;
+        a.tries = 0;
+    }
+
+    /// After a try of a paint: true when a page started again in the try,
+    /// so the quads of the try before the restart point to places that
+    /// other images took, and the paint must run again. False at
+    /// `max_tries`.
+    pub fn paintAgain(a: *Atlas) bool {
+        if (!a.restarted) return false;
+        a.restarted = false;
+        a.tries += 1;
+        return a.tries < max_tries;
     }
 
     /// Counts the restarts of both pages (`restarts`).
@@ -439,4 +472,64 @@ test "atlas: an image goes in the image page with a border of its edge" {
     try std.testing.expectEqualSlices(u8, px[4..8], at(copy.imagePage(), 2, 1));
     // An image larger than the page has no place.
     try std.testing.expect((try a.image(8, Atlas.page_size, 1, &.{})) == null);
+}
+
+/// Puts a square glyph of `n` texels under key `glyph` of a font that the
+/// test does not read.
+fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
+    const font: *const Font = @ptrFromInt(0x1000);
+    return a.put(.{ .font = font, .glyph = glyph, .sub = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+}
+
+test "atlas: a restart of the image page lets the glyph page start again in the paint" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    const bytes = try gpa.alloc(u8, 100 * 100);
+    defer gpa.free(bytes);
+    @memset(bytes, 0xff);
+    // Ten rows of ten glyphs of 100 texels fill the glyph page.
+    var g: u16 = 0;
+    while (g < 100) : (g += 1) _ = try putSquare(&a, g, 100, bytes);
+    try std.testing.expectEqual(@as(u32, 0), a.restarts);
+    // A frame: two large images start the image page again, then a new
+    // glyph finds the glyph page full.
+    a.beginPaint();
+    const rgba = try gpa.alloc(u8, 1000 * 1000 * 4);
+    defer gpa.free(rgba);
+    @memset(rgba, 0x80);
+    _ = try a.image(1, 1000, 1000, rgba);
+    _ = try a.image(2, 1000, 1000, rgba);
+    try std.testing.expect(a.restarted);
+    // The glyph page starts again: the glyph is in the frame.
+    const ag = try putSquare(&a, 100, 100, bytes);
+    try std.testing.expectEqual(@as(f32, 100), ag.w);
+    try std.testing.expectEqual(@as(u32, 1), a.restarts);
+    // The frame paints again; a second fill of the glyph page in the
+    // same paint is a frame larger than the page.
+    try std.testing.expect(a.paintAgain());
+    g = 101;
+    var full = false;
+    while (g < 300) : (g += 1) {
+        _ = putSquare(&a, g, 100, bytes) catch |e| {
+            try std.testing.expectEqual(error.AtlasFull, e);
+            full = true;
+            break;
+        };
+    }
+    try std.testing.expect(full);
+    try std.testing.expectEqual(@as(u32, 1), a.restarts);
+}
+
+test "atlas: a paint runs at most max_tries times" {
+    var a = Atlas.init(std.testing.allocator);
+    defer a.deinit();
+    a.beginPaint();
+    try std.testing.expect(!a.paintAgain());
+    var n: u32 = 1;
+    while (true) : (n += 1) {
+        a.restarted = true;
+        if (!a.paintAgain()) break;
+    }
+    try std.testing.expectEqual(@as(u32, Atlas.max_tries), n);
 }

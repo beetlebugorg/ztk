@@ -1,0 +1,1 @@
+A frame in which the image page of the atlas starts again no longer leaves glyphs out: the glyph page can still start again in that frame, and the frame paints again. Before, the letters that the frame painted last, often those of the menu bar, could be missing until a later frame (Q318).

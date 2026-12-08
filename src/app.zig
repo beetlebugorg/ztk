@@ -1602,9 +1602,8 @@ pub const App = struct {
         defer app.anim_frame = null;
         // A glyph page that starts again in the frame moves the glyphs
         // that the frame drew before, so the frame paints again (ztk#779).
-        app.atlas.restarted = false;
-        var tries: u32 = 0;
-        while (true) : (tries += 1) {
+        app.atlas.beginPaint();
+        while (true) {
             fr.reset(app.gpa);
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
             fr.scene.clear = colorF(top.style.background);
@@ -1626,7 +1625,7 @@ pub const App = struct {
             try @import("grab.zig").paintTip(app, top, &b);
             try @import("dnd.zig").paintDrag(app, top, &b);
             try app.paintSplash(now, dw, dh, &b);
-            if (!app.atlas.restarted or tries > 0) break;
+            if (!app.atlas.paintAgain()) break;
         }
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;

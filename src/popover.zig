@@ -83,7 +83,7 @@ pub fn active(app: *App) bool {
 }
 
 fn slot(app: *App, kind: Kind) *?Pop {
-    return &app.popovers.items[@intFromEnum(kind)];
+    return &app.popovers.items[@backingInt(kind)];
 }
 
 fn destroy(app: *App, p: *Pop) void {
@@ -170,9 +170,8 @@ fn paintPop(app: *App, p: *Pop) !void {
         app.anim_frame = saved_frame;
         app.anim_more = saved_more or app.anim_more;
     }
-    app.atlas.restarted = false;
-    var tries: u32 = 0;
-    while (true) : (tries += 1) {
+    app.atlas.beginPaint();
+    while (true) {
         fr.reset(app.gpa);
         fr.scene.reset(dw, dh);
         fr.scene.clear = .{ 0, 0, 0, 0 };
@@ -180,7 +179,7 @@ fn paintPop(app: *App, p: *Pop) !void {
         b.pushOffset(-win.pos.x, -win.pos.y);
         try p.spec.paint(app, &b);
         b.popOffset();
-        if (!app.atlas.restarted or tries > 0) break;
+        if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
     p.render.submit();
