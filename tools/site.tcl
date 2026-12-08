@@ -92,7 +92,7 @@ if {![file isfile [file join $fm main.tcl]]} { fail "no main.tcl in $fm" }
 
 # The files of zig-out/fm.
 if {!$keep || ![file isfile [file join $root zig-out fm sizes.txt]]} {
-    puts [run $runner --headless --allow interp,exec,file,channels,event,package,clock \
+    puts [run $runner --headless --allow interp,exec,file,channels,event,package,clock,env \
         [file join $root tools site-prepare.tcl] [file join $root zig-out fm]]
 }
 
