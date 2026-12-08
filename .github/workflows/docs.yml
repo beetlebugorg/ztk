@@ -2,7 +2,7 @@ name: Docs
 
 # Builds the docs site and deploys it to GitHub Pages. The run compiles
 # nothing: it uses the ztk program and web files of the release
-# ZTK_VERSION, ztcl.mjs of the npm package of ztcl at ZTCL_VERSION, and
+# ZTK_VERSION, the ztcl program and ztcl.mjs of the release ZTCL_VERSION, and
 # the Flight Manual action at its release, which runs the release binary.
 # The site documents the release.
 on:
@@ -43,12 +43,15 @@ concurrency:
 
 jobs:
   build:
+    name: Build the site
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check out ztk
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # tools/pictures.py makes the pictures of the docs.
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       # The ztk program and its web files from the release, checked
@@ -57,12 +60,13 @@ jobs:
       # zig-out/web: the files of web/ and examples/ of the repository,
       # ztk.wasm, ztk.js, webgpu.js, and the fonts of the release, and
       # ztcl.mjs of the npm package of ztcl.
-      - id: ztk
+      - name: Get ztk ${{ env.ZTK_VERSION }}
+        id: ztk
         uses: ./.github/actions/setup-ztk
         with:
           version: ${{ env.ZTK_VERSION }}
           web: ${{ runner.temp }}/ztk-web
-      - name: The site files of ztk ${{ steps.ztk.outputs.version }}
+      - name: Put the web build of ztk ${{ steps.ztk.outputs.version }} in place
         run: |
           d="$RUNNER_TEMP/ztk"
           mkdir -p "$d" zig-out/release/bin zig-out/bin zig-out/web/examples
@@ -76,40 +80,58 @@ jobs:
       # The pictures of tools/pictures.py. The key of each picture in the
       # folder is the hash of the ztk program and of its inputs, so an old
       # cache is safe: a picture with a new key is made again.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the pictures of the docs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ztk-pictures
           key: pictures-${{ env.ZTK_VERSION }}-${{ hashFiles('tools/pictures.py', 'tools/game-shots.tcl', 'examples/**', 'docs/**', 'tests/top/fixture.jsonl') }}
           restore-keys: pictures-
       # The files that the plugin of the site reads (zig-out/fm).
       # The Ember guide of the page design/ runs in ztcl (tools/guide/run.tcl).
-      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@f2f164fcd5f0c21dadafad574871624cbfb4d395
-      - run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock,env tools/site-prepare.tcl zig-out/fm
+      # The ztcl program of the release, checked against SHA256SUMS.
+      - name: Get ztcl ${{ env.ZTCL_VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/ztcl"
+          mkdir -p "$d"
+          cd "$d"
+          gh release download "v$ZTCL_VERSION" -R beetlebugorg/ztcl -p "ztcl-$ZTCL_VERSION-x86_64-linux-musl.tar.gz" -p SHA256SUMS
+          sha256sum --ignore-missing -c SHA256SUMS
+          tar -xzf "ztcl-$ZTCL_VERSION-x86_64-linux-musl.tar.gz"
+          echo "$d/ztcl-$ZTCL_VERSION-x86_64-linux-musl" >> "$GITHUB_PATH"
+      - name: Make the pictures, the samples, and the Ember guide
+        run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock,env tools/site-prepare.tcl zig-out/fm
         env:
           ZTK_PICTURE_PRUNE: "1"
           CHROME: /usr/bin/google-chrome
       # The model of the ranking by meaning of the search, by the hash of
       # its inputs (.fm-cache/ of Flight Manual): a build with the same
       # text does not train it again.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the search model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .fm-cache
           key: fm-cache-${{ github.sha }}
           restore-keys: fm-cache-
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.5
+      - name: Build the site with Flight Manual
+        uses: beetlebugorg/flight-manual@v1.0.0-alpha.5
         with:
           site: docs/site/fm
           out: site
           args: -root ${{ github.workspace }}
-      - run: zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl site
+      - name: Check the site
+        run: zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl site
       - name: Add the 404 page of the lamplighter
         run: cp "$GITHUB_WORKSPACE/.github/pages-404.html" "$GITHUB_WORKSPACE/site/404.html"
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
           include-hidden-files: true
 
   deploy:
+    name: Deploy the site
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -119,5 +141,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
+      - name: Deploy the site to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
