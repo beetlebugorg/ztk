@@ -6,6 +6,24 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_int ztk_go_message_get_anchor(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_message_get_anchor(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_message_get_aspect(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_aspect(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_message_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_message_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_message_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_message_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_message_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_message_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_message_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_message_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_message_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_message_get_justify(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_message_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_message_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_pady(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_message_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_message_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_message_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_message_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_message_get_text(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_message_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_message_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -151,9 +169,9 @@ func (x Message) GetAnchor() (Anchor, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_message_get_anchor(u.abi(), a, &out))
-	return anchorOf(int(out)), err
+	r := C.ztk_go_message_get_anchor(u.abi(), a)
+	err = u.check(r.rc)
+	return anchorOf(int(r.v)), err
 }
 
 // GetAspect gives the option aspect (ztk_message_get_aspect).
@@ -163,9 +181,9 @@ func (x Message) GetAspect() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_aspect(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_aspect(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetBackground gives the option background (ztk_message_get_background).
@@ -175,12 +193,11 @@ func (x Message) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_message_get_borderwidth).
@@ -190,9 +207,9 @@ func (x Message) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_message_get_cursor).
@@ -202,12 +219,11 @@ func (x Message) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFont gives the option font (ztk_message_get_font).
@@ -217,12 +233,11 @@ func (x Message) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_message_get_foreground).
@@ -232,12 +247,11 @@ func (x Message) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_message_get_highlightbackground).
@@ -247,12 +261,11 @@ func (x Message) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_message_get_highlightcolor).
@@ -262,12 +275,11 @@ func (x Message) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_message_get_highlightthickness).
@@ -277,9 +289,9 @@ func (x Message) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetJustify gives the option justify (ztk_message_get_justify).
@@ -289,9 +301,9 @@ func (x Message) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_message_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_message_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetPadx gives the option padx (ztk_message_get_padx).
@@ -301,9 +313,9 @@ func (x Message) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_message_get_pady).
@@ -313,9 +325,9 @@ func (x Message) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_message_get_relief).
@@ -325,9 +337,9 @@ func (x Message) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_message_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_message_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_message_get_takefocus).
@@ -337,12 +349,11 @@ func (x Message) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetText gives the option text (ztk_message_get_text).
@@ -352,12 +363,11 @@ func (x Message) GetText() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_message_get_text(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_message_get_text(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_message_get_width).
@@ -367,7 +377,7 @@ func (x Message) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_message_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_message_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

@@ -429,6 +429,39 @@ pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!
     return failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
+/// One slot of the cache of option lookups of an App (`App.opt_cache`).
+pub const OptSlot = struct {
+    specs: usize = 0,
+    name: usize = 0,
+    /// The spec with the name, and the real spec of a synonym.
+    found: u32 = 0,
+    real: u32 = 0,
+};
+
+pub const opt_cache_len = 256;
+
+/// `resolve(find(...))` for an option of `w`, through a direct-mapped
+/// cache of the App, as objc_msgSend finds a method by the address of its
+/// selector. The slot comes from the addresses of the spec table and of
+/// the name: the generated C ABI and a compiled script pass the same name
+/// each time. A hit needs the same addresses and the same text of the
+/// name in the spec, so an address that now holds other text only misses.
+/// Only a full name goes in the cache; a prefix takes the full lookup.
+pub fn findFor(w: *Widget, it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
+    const specs = w.class.specs;
+    const sp = @intFromPtr(specs.ptr);
+    const np = @intFromPtr(name.ptr);
+    const slot = &w.app.opt_cache[((sp ^ (np *% 0x9E3779B97F4A7C15)) >> 7) % opt_cache_len];
+    if (slot.specs == sp and slot.name == np) {
+        const s = specs[slot.found].name;
+        if (s.len == name.len and std.mem.eql(u8, s, name)) return slot.real;
+    }
+    const found = try find(it, specs, name);
+    const real = try resolve(it, specs, found);
+    if (specs[found].name.len == name.len) slot.* = .{ .specs = sp, .name = np, .found = @intCast(found), .real = @intCast(real) };
+    return real;
+}
+
 /// The index that a synonym points to. A real option returns itself.
 fn resolve(it: *ztcl.Interp, specs: []const Spec, i: usize) ztcl.Error!usize {
     if (specs[i].type != .synonym) return i;
@@ -506,7 +539,7 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
 /// `path cget option`
 pub fn cget(w: *Widget, it: *ztcl.Interp, name: ztcl.Value) ztcl.Error!ztcl.Value {
     const specs = w.class.specs;
-    const i = try resolve(it, specs, try find(it, specs, try it.str(name)));
+    const i = try findFor(w, it, try it.str(name));
     const text = try textOf(w, it, i);
     if (!w.class.ttk and textClass(w.class.tk_class)) return .{ .str = try it.alloc().dupe(u8, text) };
     return typed(it, specs[i].type, text) orelse .{ .str = try it.alloc().dupe(u8, text) };
@@ -572,7 +605,7 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
-        const i = try resolve(it, specs, try find(it, specs, name));
+        const i = try findFor(w, it, name);
         if (k + 1 >= pairs.len) return failCode(it, "TK VALUE_MISSING", null, "value for \"{s}\" missing", .{name});
         if (specs[i].create_only and !creating) {
             if (w.class.ttk) return it.fail("attempt to change read-only option", .{});

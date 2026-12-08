@@ -6,6 +6,12 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_ttk_scrollbar_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_scrollbar_get_orient(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_scrollbar_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_scrollbar_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_scrollbar_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_scrollbar_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_scrollbar_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_scrollbar_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_scrollbar_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_scrollbar_get_class(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -93,12 +99,11 @@ func (x TtkScrollbar) GetOrient() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_scrollbar_get_orient(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_scrollbar_get_orient(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_ttk_scrollbar_get_takefocus).
@@ -108,12 +113,11 @@ func (x TtkScrollbar) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_scrollbar_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_scrollbar_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_ttk_scrollbar_get_cursor).
@@ -123,12 +127,11 @@ func (x TtkScrollbar) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_scrollbar_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_scrollbar_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_ttk_scrollbar_get_style).
@@ -138,12 +141,11 @@ func (x TtkScrollbar) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_scrollbar_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_scrollbar_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_ttk_scrollbar_get_class).
@@ -153,10 +155,9 @@ func (x TtkScrollbar) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_scrollbar_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_scrollbar_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

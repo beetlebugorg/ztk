@@ -399,7 +399,14 @@ fn glue(w: *Writer, comptime G: type) !void {
             bool => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *bool) c_int {{\n    out.* = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             else => unreachable,
         }
-        try w.print("\nfn {s}Run(ui: *Ui{s}) ztk.abi.Error!{s} {{\n    var out: Words = .{{}};\n", .{ c.name, p, comptime zigResult(c.Result) });
+        try w.print("\nfn {s}Run(ui: *Ui{s}) ztk.abi.Error!{s} {{\n", .{ c.name, p, comptime zigResult(c.Result) });
+        // A precompiled path (src/abi_fast.zig) runs first when it has one.
+        if (comptime onWidget(c) and @hasDecl(common.abi_fast, c.name)) {
+            try w.print("    if (try ztk.abi.fast.{s}(ui, w", .{c.name});
+            inline for (comptime posNames(c)) |n| try w.print(", {s}", .{n});
+            try w.writeAll(if (c.Result == void) ")) return;\n" else ")) |r| return r;\n");
+        }
+        try w.writeAll("    var out: Words = .{};\n");
         comptime var has_w = !onWidget(c);
         inline for (c.head) |hw| {
             if (comptime std.mem.eql(u8, hw, "$w")) {
@@ -567,14 +574,11 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             }
         }
         if (comptime hasOpts(c)) try w.print("    c, free, err := o.c(u)\n    if err != nil {{\n        {s}\n    }}\n    defer free()\n", .{ret});
-        try w.writeAll(switch (c.Result) {
-            void => "    err = ",
-            []const u8 => "    var out *C.char\n    var n C.size_t\n    if err = ",
-            i64 => "    var out C.int64_t\n    err = ",
-            bool => "    var out C.bool\n    err = ",
-            else => unreachable,
-        });
-        try w.print("u.check(C.ztk_{s}(u.abi()", .{c.name});
+        // A call with a result goes through a C wrapper that gives the
+        // result by value, as the getters of go.zig do.
+        if (c.Result != void) try cWrap(w, c);
+        try w.writeAll(if (c.Result == void) "    err = " else "    r := ");
+        if (c.Result == void) try w.print("u.check(C.ztk_{s}(u.abi()", .{c.name}) else try w.print("C.ztk_go_{s}(u.abi()", .{c.name});
         if (onWidget(c)) try w.writeAll(", h");
         if (c.index) try w.writeAll(", C.int64_t(index)");
         inline for (comptime posNames(c)) |n| {
@@ -590,9 +594,9 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
         if (comptime hasOpts(c)) try w.writeAll(", &c");
         try w.writeAll(switch (c.Result) {
             void => "))\n    return err\n}\n",
-            []const u8 => ", &out, &n)); err != nil {\n        return \"\", err\n    }\n    return C.GoStringN(out, C.int(n)), nil\n}\n",
-            i64 => ", &out))\n    return int(out), err\n}\n",
-            bool => ", &out))\n    return bool(out), err\n}\n",
+            []const u8 => ")\n    if err = u.check(r.rc); err != nil {\n        return \"\", err\n    }\n    return C.GoStringN(r.p, C.int(r.n)), nil\n}\n",
+            i64 => ")\n    err = u.check(r.rc)\n    return int(r.v), err\n}\n",
+            bool => ")\n    err = u.check(r.rc)\n    return bool(r.v), err\n}\n",
             else => unreachable,
         });
     }
@@ -774,4 +778,40 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         i64, bool => ", &mut out) })?;\n        Ok(out)\n    }\n",
         else => unreachable,
     });
+}
+
+/// The line `//cwrap` of the C wrapper of the call `c`, which has a
+/// result: it takes the arguments of `ztk_NAME` but the result, and gives
+/// the result and the code by value (bindings/go/ztkgo.h).
+fn cWrap(w: *Writer, comptime c: type) !void {
+    const R = switch (c.Result) {
+        []const u8 => "str",
+        i64 => "i64",
+        bool => "bool",
+        else => unreachable,
+    };
+    try w.print("//cwrap static ztk_go_{s} ztk_go_{s}(ztk_ui *ui", .{ R, c.name });
+    if (onWidget(c)) try w.writeAll(", ztk_widget w");
+    if (c.index) try w.writeAll(", int64_t index");
+    inline for (comptime posNames(c)) |n| {
+        const FT = @FieldType(c.Options, n);
+        switch (comptime kindOf(FT)) {
+            .string => try w.print(", const char *{s}", .{n}),
+            .int => try w.print(", int64_t {s}", .{n}),
+            .float => try w.print(", double {s}", .{n}),
+            .widget => try w.print(", ztk_widget {s}", .{n}),
+            .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
+            else => unreachable,
+        }
+    }
+    if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
+    try w.print(") {{ ztk_go_{s} r; r.rc = ztk_{s}(ui", .{ R, c.name });
+    if (onWidget(c)) try w.writeAll(", w");
+    if (c.index) try w.writeAll(", index");
+    inline for (comptime posNames(c)) |n| {
+        try w.print(", {s}", .{n});
+        if (comptime kindOf(@FieldType(c.Options, n)) == .callback) try w.print(", {s}_data", .{n});
+    }
+    if (comptime hasOpts(c)) try w.writeAll(", opts");
+    try w.writeAll(if (c.Result == []const u8) ", &r.p, &r.n); return r; }\n" else ", &r.v); return r; }\n");
 }

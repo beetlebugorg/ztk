@@ -6,6 +6,24 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_bool ztk_go_ttk_entry_get_exportselection(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_ttk_entry_get_exportselection(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_ttk_entry_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_ttk_entry_get_justify(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_show(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_show(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_validate(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_validate(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_ttk_entry_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_entry_get_width(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_placeholder(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_placeholder(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_placeholderforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_placeholderforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_ttk_entry_get_spellcheck(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_ttk_entry_get_spellcheck(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_entry_get_spelllanguage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_entry_get_spelllanguage(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -158,9 +176,9 @@ func (x TtkEntry) GetExportselection() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_ttk_entry_get_exportselection(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_ttk_entry_get_exportselection(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetFont gives the option font (ztk_ttk_entry_get_font).
@@ -170,12 +188,11 @@ func (x TtkEntry) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetJustify gives the option justify (ztk_ttk_entry_get_justify).
@@ -185,9 +202,9 @@ func (x TtkEntry) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_ttk_entry_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_ttk_entry_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetShow gives the option show (ztk_ttk_entry_get_show).
@@ -197,12 +214,11 @@ func (x TtkEntry) GetShow() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_show(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_show(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_ttk_entry_get_state).
@@ -212,12 +228,11 @@ func (x TtkEntry) GetState() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_state(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_state(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetValidate gives the option validate (ztk_ttk_entry_get_validate).
@@ -227,12 +242,11 @@ func (x TtkEntry) GetValidate() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_validate(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_validate(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_ttk_entry_get_width).
@@ -242,9 +256,9 @@ func (x TtkEntry) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_ttk_entry_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_ttk_entry_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetForeground gives the option foreground (ztk_ttk_entry_get_foreground).
@@ -254,12 +268,11 @@ func (x TtkEntry) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_ttk_entry_get_background).
@@ -269,12 +282,11 @@ func (x TtkEntry) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_ttk_entry_get_takefocus).
@@ -284,12 +296,11 @@ func (x TtkEntry) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_ttk_entry_get_cursor).
@@ -299,12 +310,11 @@ func (x TtkEntry) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_ttk_entry_get_style).
@@ -314,12 +324,11 @@ func (x TtkEntry) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_ttk_entry_get_class).
@@ -329,12 +338,11 @@ func (x TtkEntry) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholder gives the option placeholder (ztk_ttk_entry_get_placeholder).
@@ -344,12 +352,11 @@ func (x TtkEntry) GetPlaceholder() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_placeholder(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_placeholder(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholderforeground gives the option placeholderforeground (ztk_ttk_entry_get_placeholderforeground).
@@ -359,12 +366,11 @@ func (x TtkEntry) GetPlaceholderforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_placeholderforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_placeholderforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSpellcheck gives the option spellcheck (ztk_ttk_entry_get_spellcheck).
@@ -374,9 +380,9 @@ func (x TtkEntry) GetSpellcheck() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_ttk_entry_get_spellcheck(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_ttk_entry_get_spellcheck(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetSpelllanguage gives the option spelllanguage (ztk_ttk_entry_get_spelllanguage).
@@ -386,10 +392,9 @@ func (x TtkEntry) GetSpelllanguage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_entry_get_spelllanguage(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_entry_get_spelllanguage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

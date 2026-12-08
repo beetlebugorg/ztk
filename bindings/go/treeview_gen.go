@@ -6,6 +6,20 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_treeview_get_columns(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_columns(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_displaycolumns(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_displaycolumns(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_show(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_show(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_selectmode(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_selectmode(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_treeview_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_treeview_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_treeview_get_padding(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_padding(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_xscrollcommand(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_xscrollcommand(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_yscrollcommand(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_yscrollcommand(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_emptytext(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_emptytext(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -122,12 +136,11 @@ func (x Treeview) GetColumns() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_columns(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_columns(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisplaycolumns gives the option displaycolumns (ztk_treeview_get_displaycolumns).
@@ -137,12 +150,11 @@ func (x Treeview) GetDisplaycolumns() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_displaycolumns(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_displaycolumns(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetShow gives the option show (ztk_treeview_get_show).
@@ -152,12 +164,11 @@ func (x Treeview) GetShow() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_show(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_show(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectmode gives the option selectmode (ztk_treeview_get_selectmode).
@@ -167,12 +178,11 @@ func (x Treeview) GetSelectmode() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_selectmode(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_selectmode(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_treeview_get_height).
@@ -182,9 +192,9 @@ func (x Treeview) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_treeview_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_treeview_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPadding gives the option padding (ztk_treeview_get_padding).
@@ -194,12 +204,11 @@ func (x Treeview) GetPadding() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_padding(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_padding(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetXscrollcommand gives the option xscrollcommand (ztk_treeview_get_xscrollcommand).
@@ -209,12 +218,11 @@ func (x Treeview) GetXscrollcommand() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_xscrollcommand(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_xscrollcommand(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetYscrollcommand gives the option yscrollcommand (ztk_treeview_get_yscrollcommand).
@@ -224,12 +232,11 @@ func (x Treeview) GetYscrollcommand() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_yscrollcommand(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_yscrollcommand(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_treeview_get_takefocus).
@@ -239,12 +246,11 @@ func (x Treeview) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_treeview_get_cursor).
@@ -254,12 +260,11 @@ func (x Treeview) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_treeview_get_style).
@@ -269,12 +274,11 @@ func (x Treeview) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_treeview_get_class).
@@ -284,12 +288,11 @@ func (x Treeview) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetEmptytext gives the option emptytext (ztk_treeview_get_emptytext).
@@ -299,10 +302,9 @@ func (x Treeview) GetEmptytext() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_treeview_get_emptytext(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_get_emptytext(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

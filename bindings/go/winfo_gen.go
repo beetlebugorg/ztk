@@ -8,6 +8,19 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_winfo_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_width(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_height(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_x(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_x(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_y(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_y(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_rootx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_rootx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_rooty(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_rooty(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_reqwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_reqwidth(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_winfo_reqheight(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_winfo_reqheight(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_winfo_ismapped(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_winfo_ismapped(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_winfo_viewable(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_winfo_viewable(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_winfo_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_winfo_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_winfo_manager(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_winfo_manager(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -18,9 +31,9 @@ func (w Widget) WinfoWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_width(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_width(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoHeight the height of the widget on the screen, in pixels (winfo height).
@@ -30,9 +43,9 @@ func (w Widget) WinfoHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_height(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_height(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoX the x of the widget in its parent (winfo x).
@@ -42,9 +55,9 @@ func (w Widget) WinfoX() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_x(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_x(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoY the y of the widget in its parent (winfo y).
@@ -54,9 +67,9 @@ func (w Widget) WinfoY() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_y(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_y(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoRootx the x of the widget on the screen (winfo rootx).
@@ -66,9 +79,9 @@ func (w Widget) WinfoRootx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_rootx(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_rootx(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoRooty the y of the widget on the screen (winfo rooty).
@@ -78,9 +91,9 @@ func (w Widget) WinfoRooty() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_rooty(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_rooty(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoReqwidth the width that the widget asks for (winfo reqwidth).
@@ -90,9 +103,9 @@ func (w Widget) WinfoReqwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_reqwidth(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_reqwidth(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoReqheight the height that the widget asks for (winfo reqheight).
@@ -102,9 +115,9 @@ func (w Widget) WinfoReqheight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_winfo_reqheight(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_winfo_reqheight(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // WinfoIsmapped true when the widget is on the screen (winfo ismapped).
@@ -114,9 +127,9 @@ func (w Widget) WinfoIsmapped() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_winfo_ismapped(u.abi(), h, &out))
-	return bool(out), err
+	r := C.ztk_go_winfo_ismapped(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // WinfoViewable true when the widget and each of its parents are on the screen (winfo viewable).
@@ -126,9 +139,9 @@ func (w Widget) WinfoViewable() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_winfo_viewable(u.abi(), h, &out))
-	return bool(out), err
+	r := C.ztk_go_winfo_viewable(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // WinfoClass the class of the widget, such as Button (winfo class).
@@ -138,12 +151,11 @@ func (w Widget) WinfoClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_winfo_class(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_winfo_class(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // WinfoManager the geometry manager of the widget: pack, grid, place, or empty (winfo manager).
@@ -153,10 +165,9 @@ func (w Widget) WinfoManager() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_winfo_manager(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_winfo_manager(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

@@ -21,6 +21,7 @@ export fn ztk_entry_get(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_i
 }
 
 fn entry_getRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    if (try ztk.abi.fast.entry_get(ui, w)) |r| return r;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "get" });
@@ -33,6 +34,7 @@ export fn ztk_entry_insert(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]con
 }
 
 fn entry_insertRun(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_insert(ui, w, index, text)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "insert" });
@@ -47,6 +49,7 @@ export fn ztk_entry_delete(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]con
 }
 
 fn entry_deleteRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_delete(ui, w, first, last)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });

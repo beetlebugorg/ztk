@@ -8,6 +8,9 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_canvas_create_item(ztk_ui *ui, ztk_widget w, const char *kind, const char *coords, const ztk_canvas_item_options *opts) { ztk_go_str r; r.rc = ztk_canvas_create_item(ui, w, kind, coords, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_itemcget(ztk_ui *ui, ztk_widget w, const char *item, const char *option) { ztk_go_str r; r.rc = ztk_canvas_itemcget(ui, w, item, option, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -61,12 +64,11 @@ func (w Widget) CanvasCreateItem(kind string, coords string, o CanvasItem) (stri
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_canvas_create_item(u.abi(), h, kindC, coordsC, &c, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_create_item(u.abi(), h, kindC, coordsC, &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // CanvasCoords sets the coordinates of an item of a canvas, as a Tcl list (coords).
@@ -105,12 +107,11 @@ func (w Widget) CanvasItemcget(item string, option string) (string, error) {
 	}
 	itemC := cstr(item)
 	optionC := cstr(option)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_canvas_itemcget(u.abi(), h, itemC, optionC, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_itemcget(u.abi(), h, itemC, optionC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // CanvasMove moves the items of an id or a tag of a canvas by dx and dy (move).

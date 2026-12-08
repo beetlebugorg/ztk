@@ -6,6 +6,48 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_f64 ztk_go_spinbox_get_from(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_spinbox_get_from(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_spinbox_get_to(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_spinbox_get_to(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_spinbox_get_increment(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_spinbox_get_increment(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_spinbox_get_wrap(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_spinbox_get_wrap(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_width(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_spinbox_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_state(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_spinbox_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_justify(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_buttonbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_buttonbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_buttoncursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_buttoncursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_spinbox_get_buttondownrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_buttondownrelief(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_spinbox_get_buttonuprelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_buttonuprelief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_disabledbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_disabledbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_spinbox_get_exportselection(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_spinbox_get_exportselection(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_format(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_format(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_insertbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_insertbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_insertborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertborderwidth(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertofftime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertontime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_spinbox_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_readonlybackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_readonlybackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_repeatdelay(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_repeatdelay(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_repeatinterval(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_repeatinterval(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_selectbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_spinbox_get_selectborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_selectborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_selectforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_selectforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_validate(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_validate(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_values(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_values(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_placeholder(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_placeholder(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_spinbox_get_placeholderforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_placeholderforeground(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -278,9 +320,9 @@ func (x Spinbox) GetFrom() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_spinbox_get_from(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_spinbox_get_from(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetTo gives the option to (ztk_spinbox_get_to).
@@ -290,9 +332,9 @@ func (x Spinbox) GetTo() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_spinbox_get_to(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_spinbox_get_to(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // The step of an arrow.
@@ -304,9 +346,9 @@ func (x Spinbox) GetIncrement() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_spinbox_get_increment(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_spinbox_get_increment(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // True: an arrow past `to` goes to `from`, and back.
@@ -318,9 +360,9 @@ func (x Spinbox) GetWrap() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_spinbox_get_wrap(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_spinbox_get_wrap(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // The width in characters.
@@ -332,9 +374,9 @@ func (x Spinbox) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetState gives the option state (ztk_spinbox_get_state).
@@ -344,9 +386,9 @@ func (x Spinbox) GetState() (EntryState, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_spinbox_get_state(u.abi(), a, &out))
-	return entryStateOf(int(out)), err
+	r := C.ztk_go_spinbox_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return entryStateOf(int(r.v)), err
 }
 
 // GetJustify gives the option justify (ztk_spinbox_get_justify).
@@ -356,9 +398,9 @@ func (x Spinbox) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_spinbox_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_spinbox_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetActivebackground gives the option activebackground (ztk_spinbox_get_activebackground).
@@ -368,12 +410,11 @@ func (x Spinbox) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_spinbox_get_background).
@@ -383,12 +424,11 @@ func (x Spinbox) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_spinbox_get_borderwidth).
@@ -398,9 +438,9 @@ func (x Spinbox) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetButtonbackground gives the option buttonbackground (ztk_spinbox_get_buttonbackground).
@@ -410,12 +450,11 @@ func (x Spinbox) GetButtonbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_buttonbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_buttonbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetButtoncursor gives the option buttoncursor (ztk_spinbox_get_buttoncursor).
@@ -425,12 +464,11 @@ func (x Spinbox) GetButtoncursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_buttoncursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_buttoncursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetButtondownrelief gives the option buttondownrelief (ztk_spinbox_get_buttondownrelief).
@@ -440,9 +478,9 @@ func (x Spinbox) GetButtondownrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_spinbox_get_buttondownrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_spinbox_get_buttondownrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetButtonuprelief gives the option buttonuprelief (ztk_spinbox_get_buttonuprelief).
@@ -452,9 +490,9 @@ func (x Spinbox) GetButtonuprelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_spinbox_get_buttonuprelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_spinbox_get_buttonuprelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetCursor gives the option cursor (ztk_spinbox_get_cursor).
@@ -464,12 +502,11 @@ func (x Spinbox) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledbackground gives the option disabledbackground (ztk_spinbox_get_disabledbackground).
@@ -479,12 +516,11 @@ func (x Spinbox) GetDisabledbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_disabledbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_disabledbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_spinbox_get_disabledforeground).
@@ -494,12 +530,11 @@ func (x Spinbox) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetExportselection gives the option exportselection (ztk_spinbox_get_exportselection).
@@ -509,9 +544,9 @@ func (x Spinbox) GetExportselection() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_spinbox_get_exportselection(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_spinbox_get_exportselection(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetFont gives the option font (ztk_spinbox_get_font).
@@ -521,12 +556,11 @@ func (x Spinbox) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_spinbox_get_foreground).
@@ -536,12 +570,11 @@ func (x Spinbox) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFormat gives the option format (ztk_spinbox_get_format).
@@ -551,12 +584,11 @@ func (x Spinbox) GetFormat() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_format(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_format(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_spinbox_get_highlightbackground).
@@ -566,12 +598,11 @@ func (x Spinbox) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_spinbox_get_highlightcolor).
@@ -581,12 +612,11 @@ func (x Spinbox) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_spinbox_get_highlightthickness).
@@ -596,9 +626,9 @@ func (x Spinbox) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertbackground gives the option insertbackground (ztk_spinbox_get_insertbackground).
@@ -608,12 +638,11 @@ func (x Spinbox) GetInsertbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_insertbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_insertbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetInsertborderwidth gives the option insertborderwidth (ztk_spinbox_get_insertborderwidth).
@@ -623,9 +652,9 @@ func (x Spinbox) GetInsertborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_insertborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_insertborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertofftime gives the option insertofftime (ztk_spinbox_get_insertofftime).
@@ -635,9 +664,9 @@ func (x Spinbox) GetInsertofftime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_insertofftime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_insertofftime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertontime gives the option insertontime (ztk_spinbox_get_insertontime).
@@ -647,9 +676,9 @@ func (x Spinbox) GetInsertontime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_insertontime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_insertontime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertwidth gives the option insertwidth (ztk_spinbox_get_insertwidth).
@@ -659,9 +688,9 @@ func (x Spinbox) GetInsertwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_insertwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_insertwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_spinbox_get_relief).
@@ -671,9 +700,9 @@ func (x Spinbox) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_spinbox_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_spinbox_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetReadonlybackground gives the option readonlybackground (ztk_spinbox_get_readonlybackground).
@@ -683,12 +712,11 @@ func (x Spinbox) GetReadonlybackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_readonlybackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_readonlybackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRepeatdelay gives the option repeatdelay (ztk_spinbox_get_repeatdelay).
@@ -698,9 +726,9 @@ func (x Spinbox) GetRepeatdelay() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_repeatdelay(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_repeatdelay(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRepeatinterval gives the option repeatinterval (ztk_spinbox_get_repeatinterval).
@@ -710,9 +738,9 @@ func (x Spinbox) GetRepeatinterval() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_repeatinterval(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_repeatinterval(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectbackground gives the option selectbackground (ztk_spinbox_get_selectbackground).
@@ -722,12 +750,11 @@ func (x Spinbox) GetSelectbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_selectbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_selectbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectborderwidth gives the option selectborderwidth (ztk_spinbox_get_selectborderwidth).
@@ -737,9 +764,9 @@ func (x Spinbox) GetSelectborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_spinbox_get_selectborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_spinbox_get_selectborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectforeground gives the option selectforeground (ztk_spinbox_get_selectforeground).
@@ -749,12 +776,11 @@ func (x Spinbox) GetSelectforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_selectforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_selectforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_spinbox_get_takefocus).
@@ -764,12 +790,11 @@ func (x Spinbox) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetValidate gives the option validate (ztk_spinbox_get_validate).
@@ -779,12 +804,11 @@ func (x Spinbox) GetValidate() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_validate(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_validate(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetValues gives the option values (ztk_spinbox_get_values).
@@ -794,12 +818,11 @@ func (x Spinbox) GetValues() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_values(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_values(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholder gives the option placeholder (ztk_spinbox_get_placeholder).
@@ -809,12 +832,11 @@ func (x Spinbox) GetPlaceholder() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_placeholder(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_placeholder(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholderforeground gives the option placeholderforeground (ztk_spinbox_get_placeholderforeground).
@@ -824,10 +846,9 @@ func (x Spinbox) GetPlaceholderforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_spinbox_get_placeholderforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_spinbox_get_placeholderforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

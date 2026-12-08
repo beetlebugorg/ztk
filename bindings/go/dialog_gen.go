@@ -8,6 +8,12 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_message_box(ztk_ui *ui, const ztk_message_box_options *opts) { ztk_go_str r; r.rc = ztk_message_box(ui, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_choose_color(ztk_ui *ui, const ztk_choose_color_options *opts) { ztk_go_str r; r.rc = ztk_choose_color(ui, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_get_open_file(ztk_ui *ui, const ztk_file_dialog_options *opts) { ztk_go_str r; r.rc = ztk_get_open_file(ui, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_get_save_file(ztk_ui *ui, const ztk_file_dialog_options *opts) { ztk_go_str r; r.rc = ztk_get_save_file(ui, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_choose_directory(ztk_ui *ui, const ztk_choose_directory_options *opts) { ztk_go_str r; r.rc = ztk_choose_directory(ui, opts, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -168,12 +174,11 @@ func (u *App) MessageBox(o MessageBox) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_message_box(u.abi(), &c, &out, &n)); err != nil {
+	r := C.ztk_go_message_box(u.abi(), &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // ChooseColor shows the color chooser and gives the color, such as #ff8000, or an empty text when the user cancels (tk_chooseColor).
@@ -184,12 +189,11 @@ func (u *App) ChooseColor(o ChooseColor) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_choose_color(u.abi(), &c, &out, &n)); err != nil {
+	r := C.ztk_go_choose_color(u.abi(), &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetOpenFile shows the file chooser to open a file and gives its path, or an empty text when the user cancels (tk_getOpenFile).
@@ -200,12 +204,11 @@ func (u *App) GetOpenFile(o FileDialog) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_get_open_file(u.abi(), &c, &out, &n)); err != nil {
+	r := C.ztk_go_get_open_file(u.abi(), &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSaveFile shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile).
@@ -216,12 +219,11 @@ func (u *App) GetSaveFile(o FileDialog) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_get_save_file(u.abi(), &c, &out, &n)); err != nil {
+	r := C.ztk_go_get_save_file(u.abi(), &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // ChooseDirectory shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory).
@@ -232,10 +234,9 @@ func (u *App) ChooseDirectory(o ChooseDirectory) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_choose_directory(u.abi(), &c, &out, &n)); err != nil {
+	r := C.ztk_go_choose_directory(u.abi(), &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

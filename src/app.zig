@@ -130,6 +130,8 @@ pub const App = struct {
     handles: ?*widget.Handle = null,
     /// True when a handle lost its widget and `leave` has keys to remove.
     keys_pending: bool = false,
+    /// The cache of option lookups (`options.findFor`).
+    opt_cache: [@import("options.zig").opt_cache_len]@import("options.zig").OptSlot = @splat(.{}),
     /// The function of the command `trace` at the start. A compact needs it.
     trace_native: ?ztcl.interp.NativeFn = null,
     /// Widgets in the state `dead`. `leave` frees them.

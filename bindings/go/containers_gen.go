@@ -8,6 +8,8 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_combobox_current(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_combobox_current(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -33,9 +35,9 @@ func (w Widget) ComboboxCurrent() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_combobox_current(u.abi(), h, &out))
-	return int(out), err
+	r := C.ztk_go_combobox_current(u.abi(), h)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // ComboboxSetCurrent sets the value of a combobox to the value at an index of its values (current).

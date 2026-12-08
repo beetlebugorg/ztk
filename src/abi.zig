@@ -38,11 +38,18 @@ pub const Value = ztcl.Value;
 /// error goes at the end, so the numbers of a release stay.
 pub const codes = [_][]const u8{ "Destroyed", "NoWidget", "NotANotebook", "CannotManage", "NotAPage", "PageDisabled", "OutOfMemory", "BadArgument", "Refused" };
 
+/// A handle of the ABI: the command handle of the widget, which the App
+/// keeps until its end and which has no widget after the destroy, and a
+/// copy of the path with a 0 at the end, for `ztk_widget_path`. With the
+/// handle, a call finds its widget with one lookup of an integer and no
+/// lookup of the path.
+pub const Entry = struct { handle: ?*widget_mod.Handle, path: [:0]u8 };
+
 pub const Ui = struct {
     app: *App,
     gpa: std.mem.Allocator,
-    /// The path of each handle that this Ui gave.
-    paths: std.AutoHashMapUnmanaged(u64, []u8) = .empty,
+    /// The widget and the path of each handle that this Ui gave.
+    paths: std.AutoHashMapUnmanaged(u64, Entry) = .empty,
     /// The message of the last error, with a 0 at the end.
     err: [256]u8 = @splat(0),
     /// The callbacks, freed with the Ui.
@@ -127,7 +134,7 @@ pub const Ui = struct {
 
     pub fn deinit(ui: *Ui) void {
         var it = ui.paths.valueIterator();
-        while (it.next()) |p| ui.gpa.free(p.*);
+        while (it.next()) |p| ui.gpa.free(p.path);
         ui.paths.deinit(ui.gpa);
         for (ui.holds.items) |h| {
             // The interp goes after the Ui: no delete of a command frees h.
@@ -193,6 +200,20 @@ pub const Ui = struct {
         return it.str(r) catch |e| refused(e);
     }
 
+    /// The widget of `h` for a precompiled path (abi_fast.zig), with the
+    /// one compute unit of the call spent, or null when the call must go
+    /// through Tcl: a trace of the command or of each command, or a
+    /// command that a script deleted.
+    pub fn fastWidget(ui: *Ui, h: u64) Error!?*Widget {
+        const w = try ui.widget(h);
+        const it = ui.app.it;
+        const cmd = (w.handle orelse return null).command orelse return null;
+        if (it.exec_hooks.items.len != 0 or cmd.traces != null) return null;
+        if (it.compute_limit == 0) it.limitOut() catch |e| return refused(e);
+        it.compute_limit -= 1;
+        return w;
+    }
+
     /// `runWidgetText` with no result.
     pub fn runWidget(ui: *Ui, h: u64, words: []const Value) Error!void {
         _ = try ui.runWidgetText(h, words);
@@ -230,8 +251,9 @@ pub const Ui = struct {
     pub fn cget(ui: *Ui, h: u64, name: []const u8) Error![]const u8 {
         const w = try ui.widget(h);
         const it = ui.app.it;
-        const r = options.cget(w, it, .{ .str = name }) catch |e| return refused(e);
-        return it.str(r) catch |e| refused(e);
+        // The text of the option as it is, with no value of Tcl between.
+        const i = options.findFor(w, it, name) catch |e| return refused(e);
+        return options.textOf(w, it, i) catch |e| refused(e);
     }
 
     /// Destroys the widget of `h` and its children.
@@ -352,17 +374,20 @@ pub const Ui = struct {
     pub fn handleOf(ui: *Ui, w: *Widget) error{OutOfMemory}!u64 {
         const h = w.serial + 1;
         const e = try ui.paths.getOrPut(ui.gpa, h);
-        if (!e.found_existing) e.value_ptr.* = ui.gpa.dupe(u8, w.path) catch |err| {
-            ui.paths.removeByPtr(e.key_ptr);
-            return err;
+        if (!e.found_existing) e.value_ptr.* = .{
+            .handle = w.handle,
+            .path = ui.gpa.dupeSentinel(u8, w.path, 0) catch |err| {
+                ui.paths.removeByPtr(e.key_ptr);
+                return err;
+            },
         };
         return h;
     }
 
     /// The widget of a handle.
     pub fn widget(ui: *Ui, h: u64) error{Destroyed}!*Widget {
-        const path = ui.paths.get(h) orelse return error.Destroyed;
-        const w = ui.app.find(path) orelse return error.Destroyed;
+        const e = ui.paths.get(h) orelse return error.Destroyed;
+        const w = if (e.handle) |hd| hd.widget orelse return error.Destroyed else ui.app.find(e.path) orelse return error.Destroyed;
         return if (w.serial + 1 == h) w else error.Destroyed;
     }
 
@@ -377,9 +402,12 @@ pub const Ui = struct {
     }
 };
 
+/// The precompiled paths of the calls (abi_fast.zig).
+pub const fast = @import("abi_fast.zig");
+
 pub const Error = error{ Destroyed, NoWidget, BadArgument, Refused, OutOfMemory };
 
-fn refused(e: ztcl.Error) Error {
+pub fn refused(e: ztcl.Error) Error {
     return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
 }
 

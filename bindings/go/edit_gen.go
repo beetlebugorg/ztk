@@ -8,6 +8,8 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_entry_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -18,12 +20,11 @@ func (w Widget) EntryGet() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_entry_get(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // EntryInsert inserts text at an index of an entry, such as end or insert (insert).

@@ -6,6 +6,24 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_scrollbar_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_scrollbar_get_activerelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scrollbar_get_activerelief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scrollbar_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scrollbar_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_elementborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_elementborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scrollbar_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scrollbar_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_scrollbar_get_jump(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_scrollbar_get_jump(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scrollbar_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_orient(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_scrollbar_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scrollbar_get_relief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_repeatdelay(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_repeatdelay(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_repeatinterval(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_repeatinterval(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scrollbar_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scrollbar_get_troughcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scrollbar_get_troughcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scrollbar_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scrollbar_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -151,12 +169,11 @@ func (x Scrollbar) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActiverelief gives the option activerelief (ztk_scrollbar_get_activerelief).
@@ -166,9 +183,9 @@ func (x Scrollbar) GetActiverelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scrollbar_get_activerelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_scrollbar_get_activerelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetBackground gives the option background (ztk_scrollbar_get_background).
@@ -178,12 +195,11 @@ func (x Scrollbar) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_scrollbar_get_borderwidth).
@@ -193,9 +209,9 @@ func (x Scrollbar) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_scrollbar_get_cursor).
@@ -205,12 +221,11 @@ func (x Scrollbar) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetElementborderwidth gives the option elementborderwidth (ztk_scrollbar_get_elementborderwidth).
@@ -220,9 +235,9 @@ func (x Scrollbar) GetElementborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_elementborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_elementborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_scrollbar_get_highlightbackground).
@@ -232,12 +247,11 @@ func (x Scrollbar) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_scrollbar_get_highlightcolor).
@@ -247,12 +261,11 @@ func (x Scrollbar) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_scrollbar_get_highlightthickness).
@@ -262,9 +275,9 @@ func (x Scrollbar) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetJump gives the option jump (ztk_scrollbar_get_jump).
@@ -274,9 +287,9 @@ func (x Scrollbar) GetJump() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_scrollbar_get_jump(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_scrollbar_get_jump(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetOrient gives the option orient (ztk_scrollbar_get_orient).
@@ -286,12 +299,11 @@ func (x Scrollbar) GetOrient() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_orient(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_orient(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_scrollbar_get_relief).
@@ -301,9 +313,9 @@ func (x Scrollbar) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scrollbar_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_scrollbar_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetRepeatdelay gives the option repeatdelay (ztk_scrollbar_get_repeatdelay).
@@ -313,9 +325,9 @@ func (x Scrollbar) GetRepeatdelay() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_repeatdelay(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_repeatdelay(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRepeatinterval gives the option repeatinterval (ztk_scrollbar_get_repeatinterval).
@@ -325,9 +337,9 @@ func (x Scrollbar) GetRepeatinterval() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_repeatinterval(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_repeatinterval(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_scrollbar_get_takefocus).
@@ -337,12 +349,11 @@ func (x Scrollbar) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTroughcolor gives the option troughcolor (ztk_scrollbar_get_troughcolor).
@@ -352,12 +363,11 @@ func (x Scrollbar) GetTroughcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scrollbar_get_troughcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scrollbar_get_troughcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_scrollbar_get_width).
@@ -367,7 +377,7 @@ func (x Scrollbar) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scrollbar_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scrollbar_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

@@ -6,6 +6,11 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_sizegrip_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_sizegrip_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_sizegrip_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_sizegrip_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_sizegrip_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_sizegrip_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_sizegrip_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_sizegrip_get_class(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -86,12 +91,11 @@ func (x Sizegrip) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_sizegrip_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_sizegrip_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_sizegrip_get_cursor).
@@ -101,12 +105,11 @@ func (x Sizegrip) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_sizegrip_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_sizegrip_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_sizegrip_get_style).
@@ -116,12 +119,11 @@ func (x Sizegrip) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_sizegrip_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_sizegrip_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_sizegrip_get_class).
@@ -131,10 +133,9 @@ func (x Sizegrip) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_sizegrip_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_sizegrip_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

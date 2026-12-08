@@ -6,6 +6,19 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_ttk_radiobutton_get_value(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_value(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_text(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_ttk_radiobutton_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_radiobutton_get_underline(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_width(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_image(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_image(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_compound(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_compound(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_padding(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_padding(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_radiobutton_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_radiobutton_get_class(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -130,12 +143,11 @@ func (x TtkRadiobutton) GetValue() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_value(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_value(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_ttk_radiobutton_get_takefocus).
@@ -145,12 +157,11 @@ func (x TtkRadiobutton) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetText gives the option text (ztk_ttk_radiobutton_get_text).
@@ -160,12 +171,11 @@ func (x TtkRadiobutton) GetText() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_text(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_text(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetUnderline gives the option underline (ztk_ttk_radiobutton_get_underline).
@@ -175,9 +185,9 @@ func (x TtkRadiobutton) GetUnderline() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_ttk_radiobutton_get_underline(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_ttk_radiobutton_get_underline(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetWidth gives the option width (ztk_ttk_radiobutton_get_width).
@@ -187,12 +197,11 @@ func (x TtkRadiobutton) GetWidth() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_width(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_width(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetImage gives the option image (ztk_ttk_radiobutton_get_image).
@@ -202,12 +211,11 @@ func (x TtkRadiobutton) GetImage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_image(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_image(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCompound gives the option compound (ztk_ttk_radiobutton_get_compound).
@@ -217,12 +225,11 @@ func (x TtkRadiobutton) GetCompound() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_compound(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_compound(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPadding gives the option padding (ztk_ttk_radiobutton_get_padding).
@@ -232,12 +239,11 @@ func (x TtkRadiobutton) GetPadding() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_padding(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_padding(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_ttk_radiobutton_get_state).
@@ -247,12 +253,11 @@ func (x TtkRadiobutton) GetState() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_state(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_state(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_ttk_radiobutton_get_cursor).
@@ -262,12 +267,11 @@ func (x TtkRadiobutton) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_ttk_radiobutton_get_style).
@@ -277,12 +281,11 @@ func (x TtkRadiobutton) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_ttk_radiobutton_get_class).
@@ -292,10 +295,9 @@ func (x TtkRadiobutton) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_radiobutton_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_radiobutton_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

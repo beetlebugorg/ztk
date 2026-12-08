@@ -6,6 +6,26 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_toplevel_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_menu(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_menu(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_toplevel_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_toplevel_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_screen(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_screen(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_use(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_use(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_colormap(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_colormap(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_toplevel_get_container(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_toplevel_get_container(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_toplevel_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_toplevel_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_toplevel_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_toplevel_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_pady(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toplevel_get_visual(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_visual(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_toplevel_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -153,9 +173,9 @@ func (x Toplevel) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetClass gives the option class_ (ztk_toplevel_get_class).
@@ -165,12 +185,11 @@ func (x Toplevel) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetMenu gives the option menu (ztk_toplevel_get_menu).
@@ -180,12 +199,11 @@ func (x Toplevel) GetMenu() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_menu(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_menu(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_toplevel_get_relief).
@@ -195,9 +213,9 @@ func (x Toplevel) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_toplevel_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_toplevel_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetScreen gives the option screen (ztk_toplevel_get_screen).
@@ -207,12 +225,11 @@ func (x Toplevel) GetScreen() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_screen(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_screen(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetUse gives the option use_ (ztk_toplevel_get_use).
@@ -222,12 +239,11 @@ func (x Toplevel) GetUse() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_use(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_use(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_toplevel_get_background).
@@ -237,12 +253,11 @@ func (x Toplevel) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetColormap gives the option colormap (ztk_toplevel_get_colormap).
@@ -252,12 +267,11 @@ func (x Toplevel) GetColormap() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_colormap(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_colormap(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetContainer gives the option container (ztk_toplevel_get_container).
@@ -267,9 +281,9 @@ func (x Toplevel) GetContainer() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_toplevel_get_container(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_toplevel_get_container(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_toplevel_get_cursor).
@@ -279,12 +293,11 @@ func (x Toplevel) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_toplevel_get_height).
@@ -294,9 +307,9 @@ func (x Toplevel) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_toplevel_get_highlightbackground).
@@ -306,12 +319,11 @@ func (x Toplevel) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_toplevel_get_highlightcolor).
@@ -321,12 +333,11 @@ func (x Toplevel) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_toplevel_get_highlightthickness).
@@ -336,9 +347,9 @@ func (x Toplevel) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPadx gives the option padx (ztk_toplevel_get_padx).
@@ -348,9 +359,9 @@ func (x Toplevel) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_toplevel_get_pady).
@@ -360,9 +371,9 @@ func (x Toplevel) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_toplevel_get_takefocus).
@@ -372,12 +383,11 @@ func (x Toplevel) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetVisual gives the option visual (ztk_toplevel_get_visual).
@@ -387,12 +397,11 @@ func (x Toplevel) GetVisual() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_toplevel_get_visual(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_toplevel_get_visual(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_toplevel_get_width).
@@ -402,7 +411,7 @@ func (x Toplevel) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_toplevel_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_toplevel_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

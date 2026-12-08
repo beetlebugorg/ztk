@@ -650,3 +650,40 @@ test "api: the C ABI runs a widget command from the handle, as Tcl would" {
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "rename {s} {{}}", .{e2.path}));
     try t.expectError(error.Refused, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
 }
+
+test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
+    const abi = @import("../abi.zig");
+    const fast = abi.fast;
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    var buf: [160]u8 = undefined;
+    // A ttk entry and a classic entry, each with the same edits through
+    // the fast path and through Tcl.
+    inline for (.{ "ttk::entry", "entry" }) |cls| {
+        _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} .f1; {s} .t1", .{ cls, cls }));
+        const h = try c.handle(".f1");
+        try t.expect(try fast.entry_insert(&c, h, "end", "hello world"));
+        try t.expect(try fast.entry_delete(&c, h, "5", "end"));
+        try t.expect(try fast.entry_insert(&c, h, "0", ">"));
+        _ = try ui.it.eval(".t1 insert end {hello world}; .t1 delete 5 end; .t1 insert 0 >");
+        try t.expectEqualStrings(try ui.it.str(try ui.it.eval(".t1 get")), (try fast.entry_get(&c, h)).?);
+        // A bad index is the error of Tcl.
+        try t.expectError(error.Refused, fast.entry_insert(&c, h, "nowhere", "x"));
+        // A disabled entry takes no edit, as through Tcl.
+        _ = try ui.it.eval(if (comptime std.mem.eql(u8, cls, "entry")) ".f1 configure -state disabled" else ".f1 state disabled");
+        try t.expect(try fast.entry_insert(&c, h, "end", "!"));
+        try t.expectEqualStrings(">hello", (try fast.entry_get(&c, h)).?);
+        // One compute unit, as a call through Tcl.
+        const before = ui.it.compute_limit;
+        _ = try fast.entry_get(&c, h);
+        try t.expectEqual(before - 1, ui.it.compute_limit);
+        _ = try ui.it.eval("destroy .f1 .t1");
+    }
+    // Another class, or a trace on the command: the path of Tcl.
+    _ = try ui.it.eval("label .l; entry .e; proc saw args {}; trace add execution .e enter saw");
+    try t.expect((try fast.entry_get(&c, try c.handle(".l"))) == null);
+    try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
+}

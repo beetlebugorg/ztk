@@ -6,6 +6,17 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_progressbar_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_orient(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_progressbar_get_length(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_progressbar_get_length(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_progressbar_get_mode(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_mode(ui, w, &r.p, &r.n); return r; }
+static ztk_go_f64 ztk_go_progressbar_get_maximum(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_progressbar_get_maximum(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_progressbar_get_value(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_progressbar_get_value(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_progressbar_get_phase(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_progressbar_get_phase(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_progressbar_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_progressbar_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_progressbar_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_progressbar_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_progressbar_get_class(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -118,12 +129,11 @@ func (x Progressbar) GetOrient() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_orient(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_orient(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetLength gives the option length (ztk_progressbar_get_length).
@@ -133,9 +143,9 @@ func (x Progressbar) GetLength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_progressbar_get_length(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_progressbar_get_length(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetMode gives the option mode (ztk_progressbar_get_mode).
@@ -145,12 +155,11 @@ func (x Progressbar) GetMode() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_mode(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_mode(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetMaximum gives the option maximum (ztk_progressbar_get_maximum).
@@ -160,9 +169,9 @@ func (x Progressbar) GetMaximum() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_progressbar_get_maximum(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_progressbar_get_maximum(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetValue gives the option value (ztk_progressbar_get_value).
@@ -172,9 +181,9 @@ func (x Progressbar) GetValue() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_progressbar_get_value(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_progressbar_get_value(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetPhase gives the option phase (ztk_progressbar_get_phase).
@@ -184,9 +193,9 @@ func (x Progressbar) GetPhase() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_progressbar_get_phase(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_progressbar_get_phase(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_progressbar_get_takefocus).
@@ -196,12 +205,11 @@ func (x Progressbar) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_progressbar_get_cursor).
@@ -211,12 +219,11 @@ func (x Progressbar) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_progressbar_get_style).
@@ -226,12 +233,11 @@ func (x Progressbar) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_progressbar_get_class).
@@ -241,10 +247,9 @@ func (x Progressbar) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_progressbar_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_progressbar_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

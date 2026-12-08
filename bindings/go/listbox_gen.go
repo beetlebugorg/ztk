@@ -6,6 +6,30 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_listbox_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_height(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_listbox_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_width(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_listbox_get_selectmode(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_selectmode(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_listbox_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_state(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_activestyle(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_activestyle(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_listbox_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_listbox_get_exportselection(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_listbox_get_exportselection(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_listbox_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_listbox_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_justify(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_listbox_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_selectbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_listbox_get_selectborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_selectborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_selectforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_selectforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_listbox_get_setgrid(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_listbox_get_setgrid(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_emptytext(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_emptytext(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -189,9 +213,9 @@ func (x Listbox) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_listbox_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_listbox_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // The width in characters.
@@ -203,9 +227,9 @@ func (x Listbox) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_listbox_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_listbox_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectmode gives the option selectmode (ztk_listbox_get_selectmode).
@@ -215,9 +239,9 @@ func (x Listbox) GetSelectmode() (SelectMode, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_listbox_get_selectmode(u.abi(), a, &out))
-	return selectModeOf(int(out)), err
+	r := C.ztk_go_listbox_get_selectmode(u.abi(), a)
+	err = u.check(r.rc)
+	return selectModeOf(int(r.v)), err
 }
 
 // GetState gives the option state (ztk_listbox_get_state).
@@ -227,9 +251,9 @@ func (x Listbox) GetState() (EditState, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_listbox_get_state(u.abi(), a, &out))
-	return editStateOf(int(out)), err
+	r := C.ztk_go_listbox_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return editStateOf(int(r.v)), err
 }
 
 // GetActivestyle gives the option activestyle (ztk_listbox_get_activestyle).
@@ -239,12 +263,11 @@ func (x Listbox) GetActivestyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_activestyle(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_activestyle(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_listbox_get_background).
@@ -254,12 +277,11 @@ func (x Listbox) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_listbox_get_borderwidth).
@@ -269,9 +291,9 @@ func (x Listbox) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_listbox_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_listbox_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_listbox_get_cursor).
@@ -281,12 +303,11 @@ func (x Listbox) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_listbox_get_disabledforeground).
@@ -296,12 +317,11 @@ func (x Listbox) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetExportselection gives the option exportselection (ztk_listbox_get_exportselection).
@@ -311,9 +331,9 @@ func (x Listbox) GetExportselection() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_listbox_get_exportselection(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_listbox_get_exportselection(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetFont gives the option font (ztk_listbox_get_font).
@@ -323,12 +343,11 @@ func (x Listbox) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_listbox_get_foreground).
@@ -338,12 +357,11 @@ func (x Listbox) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_listbox_get_highlightbackground).
@@ -353,12 +371,11 @@ func (x Listbox) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_listbox_get_highlightcolor).
@@ -368,12 +385,11 @@ func (x Listbox) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_listbox_get_highlightthickness).
@@ -383,9 +399,9 @@ func (x Listbox) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_listbox_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_listbox_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetJustify gives the option justify (ztk_listbox_get_justify).
@@ -395,9 +411,9 @@ func (x Listbox) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_listbox_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_listbox_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetRelief gives the option relief (ztk_listbox_get_relief).
@@ -407,9 +423,9 @@ func (x Listbox) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_listbox_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_listbox_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSelectbackground gives the option selectbackground (ztk_listbox_get_selectbackground).
@@ -419,12 +435,11 @@ func (x Listbox) GetSelectbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_selectbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_selectbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectborderwidth gives the option selectborderwidth (ztk_listbox_get_selectborderwidth).
@@ -434,9 +449,9 @@ func (x Listbox) GetSelectborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_listbox_get_selectborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_listbox_get_selectborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectforeground gives the option selectforeground (ztk_listbox_get_selectforeground).
@@ -446,12 +461,11 @@ func (x Listbox) GetSelectforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_selectforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_selectforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSetgrid gives the option setgrid (ztk_listbox_get_setgrid).
@@ -461,9 +475,9 @@ func (x Listbox) GetSetgrid() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_listbox_get_setgrid(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_listbox_get_setgrid(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_listbox_get_takefocus).
@@ -473,12 +487,11 @@ func (x Listbox) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetEmptytext gives the option emptytext (ztk_listbox_get_emptytext).
@@ -488,10 +501,9 @@ func (x Listbox) GetEmptytext() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_listbox_get_emptytext(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_listbox_get_emptytext(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
