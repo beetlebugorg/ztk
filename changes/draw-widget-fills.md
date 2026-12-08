@@ -1,0 +1,1 @@
+- Each solid fill of a widget shape (arrows, check marks, tabs, menu marks) and of a canvas item, and each canvas stroke with no stipple, is now a mesh of the drawing API. The GPU renderers draw it as triangles, with no span quads of the CPU fill. Stipples, gradients, and patterns keep the span fill for now.

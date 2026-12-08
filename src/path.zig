@@ -13,6 +13,8 @@
 const std = @import("std");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
+const draw = @import("draw/draw.zig");
+const pathdata = @import("draw/pathdata.zig");
 
 pub const Pt = struct { x: f32, y: f32 };
 
@@ -67,6 +69,29 @@ pub const Shape = struct {
         if (round) for (pts) |p| try s.ellipse(gpa, p.x, p.y, h, h);
     }
 };
+
+/// Appends the triangles of the shape to `mesh` (the drawing API,
+/// docs/dev/drawing-api.md, step 6). A shape of the rule `union` fills
+/// each contour by itself: the triangles of two contours can overlap, and
+/// the renderers count the coverage of a pixel to 1 at most. The rules
+/// `nonzero` and `evenodd` fill the contours together by the even-odd
+/// depth of each ring (`draw.fillRings`).
+pub fn mesh(gpa: std.mem.Allocator, s: *const Shape, out: *draw.Mesh) !void {
+    var pts: std.ArrayListUnmanaged(pathdata.P) = .empty;
+    defer pts.deinit(gpa);
+    try pts.ensureTotalCapacity(gpa, s.pts.items.len);
+    for (s.pts.items) |p| pts.appendAssumeCapacity(.{ p.x, p.y });
+    var rings: std.ArrayListUnmanaged([]const pathdata.P) = .empty;
+    defer rings.deinit(gpa);
+    var start: u32 = 0;
+    for (s.ends.items) |end| {
+        if (end - start >= 3) try rings.append(gpa, pts.items[start..end]);
+        start = end;
+    }
+    if (s.rule == .@"union") {
+        for (rings.items) |r| try draw.fillRings(gpa, &.{r}, out);
+    } else try draw.fillRings(gpa, rings.items, out);
+}
 
 /// True when a point is inside the shape: inside one of its contours
 /// with the nonzero rule. The shape is the union of its contours, so the

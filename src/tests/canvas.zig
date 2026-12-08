@@ -9,6 +9,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const ztcl = @import("ztcl");
+const scene = @import("../scene.zig");
 const t = std.testing;
 
 fn expectAll(h: *Harness, cases: []const [2][]const u8) !void {
@@ -650,13 +651,28 @@ fn hasFill(h: *Harness, rgb: [3]f32) bool {
 fn redQuads(h: *Harness) struct { n: usize, area: f32 } {
     var n: usize = 0;
     var area: f32 = 0;
-    for (h.app.lastScene().quads.items) |q| {
+    const sc = h.app.lastScene();
+    for (sc.quads.items) |q| {
         if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) {
             n += 1;
-            area += q.rect[2] * q.rect[3] * q.fill[3];
+            area += q.fill[3] * if (q.kind == @backingInt(scene.Kind.mesh)) meshArea(sc, q) else q.rect[2] * q.rect[3];
         }
     }
     return .{ .n = n, .area = area };
+}
+
+/// The area of the triangles of a mesh quad, in device pixels.
+fn meshArea(sc: anytype, q: scene.Quad) f32 {
+    var sum: f32 = 0;
+    const idx = sc.mesh_idx.items[q.mesh[0]..][0..q.mesh[1]];
+    var i: usize = 0;
+    while (i + 2 < idx.len) : (i += 3) {
+        const a = sc.mesh_pts.items[idx[i]];
+        const b = sc.mesh_pts.items[idx[i + 1]];
+        const c = sc.mesh_pts.items[idx[i + 2]];
+        sum += @abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+    }
+    return sum;
 }
 
 /// The glyph quads of the last scene, and the sum of their areas.

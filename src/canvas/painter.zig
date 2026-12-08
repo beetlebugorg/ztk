@@ -20,6 +20,7 @@ const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
 const pathdata = @import("../draw/pathdata.zig");
+const draw = @import("../draw/draw.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
@@ -267,6 +268,32 @@ pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, 
     }
 }
 
+/// Appends the triangles of the stroke of `pts` (device pixels) to `mesh`.
+/// A projecting cap is a square cap. The miter limit is 10, about the
+/// angle of 11 degrees at which X11 and Tk draw a bevel.
+pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool, mesh: *draw.Mesh) !void {
+    var line: std.ArrayListUnmanaged(draw.strokes.Point) = .empty;
+    defer line.deinit(gpa);
+    try line.ensureTotalCapacity(gpa, pts.len);
+    for (pts) |q| line.appendAssumeCapacity(.{ .x = q.x, .y = q.y });
+    const parts = [_][]const draw.strokes.Point{line.items};
+    try draw.strokes.stroke(gpa, &parts, 1, .{
+        .width_px = wd,
+        .cap = switch (cap) {
+            .butt => .butt,
+            .projecting => .square,
+            .round => .round,
+        },
+        .join = switch (join) {
+            .bevel => .bevel,
+            .miter => .miter,
+            .round => .round,
+        },
+        .miter_limit = 10,
+        .closed = closed,
+    }, &mesh.verts, &mesh.indices);
+}
+
 fn normal(a: path.Pt, b: path.Pt, h: f32) path.Pt {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -352,6 +379,7 @@ pub const Painter = struct {
     }
 
     fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+        if (mask == null) return p.meshFill(s, colorF(c));
         const m = if (mask) |x| p.deviceMask(x) else null;
         try path.fillMasked(p.gpa, &p.b.scene.quads, s, p.xf.clip, colorF(c), 1, m);
     }
@@ -400,6 +428,28 @@ pub const Painter = struct {
         const c = col.outline orelse return;
         if (pts.len < 2) return;
         const wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
+        // A stroke with no stipple is one mesh of the drawing API
+        // (docs/dev/drawing-api.md, step 6): the triangles of the stroke
+        // code, with the dash pieces of the item.
+        if (col.outline_mask == null) {
+            var mesh: draw.Mesh = .{};
+            defer mesh.deinit(p.gpa);
+            if (col.dash.n >= 2) {
+                var pieces: std.ArrayListUnmanaged([]path.Pt) = .empty;
+                defer {
+                    for (pieces.items) |x| p.gpa.free(x);
+                    pieces.deinit(p.gpa);
+                }
+                var all: std.ArrayListUnmanaged(path.Pt) = .empty;
+                defer all.deinit(p.gpa);
+                try all.appendSlice(p.gpa, pts);
+                if (closed) try all.append(p.gpa, pts[0]);
+                try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+                for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, false, &mesh);
+            } else try strokeMesh(p.gpa, pts, wd, cap, join, closed, &mesh);
+            try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
+            return;
+        }
         var s: path.Shape = .{};
         defer s.deinit(p.gpa);
         if (col.dash.n >= 2) {
@@ -523,7 +573,15 @@ pub const Painter = struct {
         const c = (if (name.len > 0) geom.Color.parseTkAlpha(name) else null) orelse item_color orelse return;
         var cf = colorF(c);
         cf[3] *= op;
-        try path.fill(p.gpa, &p.b.scene.quads, sh, p.xf.clip, cf, 1);
+        try p.meshFill(sh, cf);
+    }
+
+    /// A fill with one color as a mesh of the drawing API.
+    fn meshFill(p: *Painter, s: *const path.Shape, c: [4]f32) !void {
+        var m: draw.Mesh = .{};
+        defer m.deinit(p.gpa);
+        try path.mesh(p.gpa, s, &m);
+        try p.b.meshDevice(&m, c, 1, 0, p.xf.clip);
     }
 
     /// The stroke of a polyline into `sh`, with the dashes of `col`.
@@ -566,6 +624,13 @@ pub const Painter = struct {
         const at = quads.items.len;
         try p.itemPaint(it);
         const gpa = p.w.app.gpa;
+        // A mesh quad points into the points of this scene, so the cache
+        // keeps no paint with a mesh. A mesh costs in proportion to its
+        // points, not to its area, so it needs no cache of its spans.
+        for (quads.items[at..]) |q| if (q.kind == @backingInt(scene.Kind.mesh)) {
+            it.freeShape(gpa);
+            return;
+        };
         it.setShape(gpa, key, quads.items[at..]);
     }
 
