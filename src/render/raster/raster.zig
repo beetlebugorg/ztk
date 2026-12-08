@@ -785,7 +785,7 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     const idx = pages.mesh_idx[first..][0..count];
     const pts = pages.mesh_pts;
     const stride: usize = @as(usize, img.width) * 4;
-    const flat = sameColor(q);
+    const flat = q.shape == @backingInt(MeshPaint.solid) and sameColor(q);
     var cells: [mesh_cols + 2]f32 = undefined;
     var x0 = b[0];
     while (x0 < b[2]) : (x0 += mesh_cols) {
@@ -821,11 +821,69 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
                 if (cov < 1.0 / 512.0) continue;
                 const x: i32 = x0 + @as(i32, @intCast(i));
                 const px = @as(f32, @floatFromInt(x)) + 0.5;
-                const col = if (flat) q.fill else boxColor(q, px, fy + 0.5);
+                const col = if (flat) q.fill else meshColor(q, pages, px, fy + 0.5);
                 blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(col), col[3] * cov * q.params[3]);
             }
         }
     }
+}
+
+/// The paint of a mesh quad, in `Quad.shape` (docs/dev/drawing-api.md,
+/// step 6): a solid color or a gradient of two colors (`boxColor`), a
+/// ramp, or a tile. A mesh fills with no stroke width, so the fields of a
+/// box that a mesh does not read hold the paint:
+///
+/// - ramp: `radii` a, b, c, d and `border` e, f, shape, spread of the
+///   ramp (the `fill` and `fill2` of a ramp quad), `border_color` its
+///   geometry, `uv[1]` and `uv[2]` the row in the image page of
+///   `mesh_ramp_texels` texels, and a focus in `params[0]`, `params[1]`
+///   when `uv[3]` is 1. `uv[0]` keeps the hash of the mesh.
+/// - tile: `radii` and `border[0..2]` the matrix from a device point to
+///   a texel of the tile, which repeats, and `border_color` the place of
+///   the tile in the image page: x, y, w, h.
+///
+/// The color of the paint is multiplied by `fill`: white for a gradient
+/// or a pattern, the color of the item for a stipple tile.
+pub const MeshPaint = enum(u16) { solid = 0, ramp = 1, tile = 2 };
+
+/// The texels of the row of a ramp mesh.
+pub const mesh_ramp_texels = 256;
+
+/// The color of a mesh quad at the device point (px, py), with straight
+/// alpha.
+pub fn meshColor(q: *const Quad, pages: Pages, px: f32, py: f32) [4]f32 {
+    const c = switch (q.shape) {
+        @backingInt(MeshPaint.ramp) => blk: {
+            if (pages.images.len == 0) break :blk [4]f32{ 0, 0, 0, 0 };
+            var r = q.*;
+            r.fill = q.radii;
+            r.fill2 = q.border;
+            r.uv = .{ q.uv[1], q.uv[2], mesh_ramp_texels, 1 };
+            r.params = .{ q.params[0], q.params[1], q.uv[3], q.params[3] };
+            break :blk rampColor(&r, pages, rampT(&r, px, py));
+        },
+        @backingInt(MeshPaint.tile) => tileColor(q, pages, px, py),
+        else => return boxColor(q, px, py),
+    };
+    return .{ c[0] * q.fill[0], c[1] * q.fill[1], c[2] * q.fill[2], c[3] * q.fill[3] };
+}
+
+/// The texel of the tile of a mesh quad at a device point: nearest, and
+/// repeated.
+fn tileColor(q: *const Quad, pages: Pages, px: f32, py: f32) [4]f32 {
+    const t = q.border_color;
+    if (pages.images.len == 0 or !(t[2] >= 1) or !(t[3] >= 1)) return .{ 0, 0, 0, 0 };
+    const u = q.radii[0] * px + q.radii[2] * py + q.border[0];
+    const v = q.radii[1] * px + q.radii[3] * py + q.border[1];
+    if (!std.math.isFinite(u) or !std.math.isFinite(v)) return .{ 0, 0, 0, 0 };
+    const iu: usize = @intFromFloat(@mod(@floor(u), t[2]));
+    const iv: usize = @intFromFloat(@mod(@floor(v), t[3]));
+    const x = @as(usize, @intFromFloat(t[0])) + iu;
+    const y = @as(usize, @intFromFloat(t[1])) + iv;
+    const o = (y * pages.size + x) * 4;
+    if (o + 4 > pages.images.len) return .{ 0, 0, 0, 0 };
+    const p = pages.images[o..][0..4];
+    return .{ @as(f32, @floatFromInt(p[0])) / 255, @as(f32, @floatFromInt(p[1])) / 255, @as(f32, @floatFromInt(p[2])) / 255, @as(f32, @floatFromInt(p[3])) / 255 };
 }
 
 fn meshPos(p: [6]f32) [2]f32 {

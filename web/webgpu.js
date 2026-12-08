@@ -28,7 +28,7 @@
 
 const QUAD_BYTES = 160;
 // The bytes of a vertex of a mesh (src/render/meshgpu.zig, Vert).
-const MESH_BYTES = 64;
+const MESH_BYTES = 72;
 const ATLAS = 1024;
 
 const WGSL = /* wgsl */ `
@@ -74,17 +74,20 @@ fn toP3(c: vec4f) -> vec4f {
 struct MIn {
   @location(0) pos: vec2f, @location(1) off: vec2f, @location(2) ext: vec2f,
   @location(3) hw: f32, @location(4) cov: f32, @location(5) color: vec4f, @location(6) clip: vec4f,
+  @location(7) quad: u32, @location(8) paint: u32,
 };
 struct MV {
   @builtin(position) pos: vec4f,
   @location(0) off: vec2f, @location(1) ext: vec2f, @location(2) @interpolate(flat) hw: f32,
   @location(3) cov: f32, @location(4) @interpolate(flat) color: vec4f, @location(5) @interpolate(flat) clip: vec4f,
+  @location(6) @interpolate(flat) quad: u32, @location(7) @interpolate(flat) paint: u32,
 };
 @vertex fn mvs(m: MIn) -> MV {
   var v: MV;
   let ndc = m.pos / u.size * 2.0 - 1.0;
   v.pos = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
   v.off = m.off; v.ext = m.ext; v.hw = m.hw; v.cov = m.cov; v.clip = m.clip;
+  v.quad = m.quad; v.paint = m.paint;
   v.color = m.color;
   if (u.p3 != 0u && m.color.a > 0.0) {
     let c = toP3(vec4f(m.color.rgb / m.color.a, m.color.a));
@@ -100,7 +103,38 @@ struct MV {
     cov = min(clamp(v.hw + 0.5 - length(v.off), 0.0, 1.0), clamp(v.hw + 0.5 - length(v.ext), 0.0, 1.0));
   }
   if (cov <= 0.0) { discard; }
-  return v.color * cov;
+  if (v.paint == 0u) { return v.color * cov; }
+  // A mesh with a paint (MeshPaint of src/render/raster/raster.zig): the
+  // quads are flat, so the paint needs no move of a node.
+  let q = quads[v.quad];
+  var col: vec4f;
+  if (v.paint == 1u) {
+    // The fields of a ramp quad from those of the mesh.
+    var r = q;
+    r.fill = q.radii;
+    r.fill2 = q.border;
+    r.uv = vec4f(q.uv.y, q.uv.z, 256.0, 1.0);
+    r.params = vec4f(q.params.x, q.params.y, q.uv.w, q.params.w);
+    col = rampColor(r, rampT(r, p));
+  } else {
+    col = tileColor(q, p);
+  }
+  col *= q.fill;
+  if (u.p3 != 0u) { col = toP3(col); }
+  let a = col.a * q.params.w;
+  return vec4f(col.rgb * a, a) * cov;
+}
+
+// The texel of the tile of a mesh at p: nearest, and repeated (tileColor
+// of src/render/raster/raster.zig).
+fn tileColor(q: Quad, p: vec2f) -> vec4f {
+  let t = q.border_color;
+  if (!(t.z >= 1.0) || !(t.w >= 1.0)) { return vec4f(0.0); }
+  let uu = q.radii.x * p.x + q.radii.z * p.y + q.border.x;
+  let vv = q.radii.y * p.x + q.radii.w * p.y + q.border.y;
+  let iu = floor(uu) - floor(floor(uu) / t.z) * t.z;
+  let iv = floor(vv) - floor(floor(vv) / t.w) * t.w;
+  return textureLoad(images, vec2i(i32(t.x + iu), i32(t.y + iv)), 0);
 }
 
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
@@ -385,6 +419,8 @@ export async function createWebGPU(canvas, ex, options = {}) {
         { shaderLocation: 4, offset: 28, format: "float32" },
         { shaderLocation: 5, offset: 32, format: "float32x4" },
         { shaderLocation: 6, offset: 48, format: "float32x4" },
+        { shaderLocation: 7, offset: 64, format: "uint32" },
+        { shaderLocation: 8, offset: 68, format: "uint32" },
       ] }] },
       fragment: { module, entryPoint: "mfs", targets: [{ format, blend }] },
       primitive: { topology: "triangle-list" },
@@ -457,6 +493,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
       quadCap = Math.max(256, 2 ** Math.ceil(Math.log2(n)));
       quadBuf = device.createBuffer({ size: quadCap * QUAD_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       bindGroup = null;
+      meshBindGroup = null;
     }
     if (!quadBuf) {
       quadCap = 256;
@@ -494,7 +531,12 @@ export async function createWebGPU(canvas, ex, options = {}) {
         meshBuf = device.createBuffer({ size: meshCap * MESH_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       }
       if (count > 0) device.queue.writeBuffer(meshBuf, 0, ex.memory.buffer, ex.ztk_mesh_verts(), count * MESH_BYTES);
-      meshBindGroup ??= device.createBindGroup({ layout: meshPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uniforms } }] });
+      // The quads and the image page: a mesh with a paint reads both.
+      meshBindGroup ??= device.createBindGroup({ layout: meshPipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: uniforms } },
+        { binding: 1, resource: { buffer: quadBuf } },
+        { binding: 3, resource: imageTex.createView() },
+      ] });
     }
     if (n > 0 && runs === 0) {
       pass.setPipeline(pipeline);

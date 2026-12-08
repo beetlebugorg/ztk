@@ -205,7 +205,7 @@ const QUAD_BYTES = 160;
 // The meshes of the drawing API (src/render/meshgpu.zig, Vert): pos, off,
 // ext, hw, cov, color, clip. The wasm makes the vertices; these shaders
 // follow src/render/shaders/mesh.vert and mesh.frag.
-const MESH_BYTES = 64;
+const MESH_BYTES = 72;
 const MESH_VS = `#version 300 es
 layout(location=0) in vec2 a_pos;
 layout(location=1) in vec2 a_off;
@@ -221,11 +221,78 @@ void main() {
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
   f_off = a_off; f_ext = a_ext; f_hw = a_hw; f_cov = a_cov; f_color = a_color; f_clip = a_clip;
 }`;
+// A mesh with a paint (MeshPaint of src/render/raster/raster.zig) has the
+// fields of its quad in the uniforms u_q*, set for each mesh: u_paint 1
+// for a ramp, 2 for a tile, 0 for a color. The quads are flat, so the
+// paint needs no move of a node.
 const MESH_FS = `#version 300 es
 precision highp float;
 uniform vec2 u_target;
+uniform sampler2D u_images;
+uniform int u_paint;
+uniform vec4 u_qradii; uniform vec4 u_qborder; uniform vec4 u_qgeo; uniform vec4 u_quv; uniform vec4 u_qparams; uniform vec4 u_qfill;
 in vec2 f_off; in vec2 f_ext; flat in float f_hw; in float f_cov; flat in vec4 f_color; flat in vec4 f_clip;
 out vec4 o;
+float rampT(vec2 p) {
+  float x = u_qradii.x * p.x + u_qradii.z * p.y + u_qborder.x;
+  float y = u_qradii.y * p.x + u_qradii.w * p.y + u_qborder.y;
+  vec4 g = u_qgeo;
+  float raw;
+  int shape = int(max(u_qborder.z, 0.0));
+  if (shape == 0) {
+    float dx = g.z - g.x;
+    float dy = g.w - g.y;
+    float l2 = dx * dx + dy * dy;
+    raw = l2 == 0.0 ? 0.0 : ((x - g.x) * dx + (y - g.y) * dy) / l2;
+  } else if (shape == 1) {
+    if (!(g.z > 0.0)) {
+      raw = 1.0;
+    } else if (!(u_quv.w > 0.0)) {
+      raw = sqrt((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y)) / g.z;
+    } else {
+      float qx = x - u_qparams.x;
+      float qy = y - u_qparams.y;
+      float fx = u_qparams.x - g.x;
+      float fy = u_qparams.y - g.y;
+      float a = qx * qx + qy * qy;
+      if (a == 0.0) {
+        raw = 0.0;
+      } else {
+        float b = 2.0 * (fx * qx + fy * qy);
+        float c = fx * fx + fy * fy - g.z * g.z;
+        float disc = b * b - 4.0 * a * c;
+        float s = disc < 0.0 ? -1.0 : (-b + sqrt(disc)) / (2.0 * a);
+        raw = s <= 0.0 ? 1.0 : 1.0 / s;
+      }
+    }
+  } else {
+    float ang = atan(y - g.y, x - g.x) * (180.0 / 3.14159265358979) - g.z;
+    raw = mod(ang, 360.0) / 360.0;
+  }
+  if (isnan(raw) || isinf(raw)) return 0.0;
+  int spread = int(max(u_qborder.w, 0.0));
+  if (spread == 0) return clamp(raw, 0.0, 1.0);
+  if (spread == 1) return raw - floor(raw);
+  float m = mod(raw, 2.0);
+  return m > 1.0 ? 2.0 - m : m;
+}
+vec4 rampColor(float t) {
+  float pos = t * 255.0;
+  float i0 = floor(pos);
+  float f = pos - i0;
+  float i1 = min(i0 + 1.0, 255.0);
+  vec4 a = texelFetch(u_images, ivec2(int(u_quv.y + i0), int(u_quv.z)), 0);
+  vec4 b = texelFetch(u_images, ivec2(int(u_quv.y + i1), int(u_quv.z)), 0);
+  return a + (b - a) * f;
+}
+vec4 tileColor(vec2 p) {
+  vec4 t = u_qgeo;
+  if (!(t.z >= 1.0) || !(t.w >= 1.0)) return vec4(0.0);
+  float u = u_qradii.x * p.x + u_qradii.z * p.y + u_qborder.x;
+  float v = u_qradii.y * p.x + u_qradii.w * p.y + u_qborder.y;
+  if (isnan(u) || isinf(u) || isnan(v) || isinf(v)) return vec4(0.0);
+  return texelFetch(u_images, ivec2(int(t.x + mod(floor(u), t.z)), int(t.y + mod(floor(v), t.w))), 0);
+}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, u_target.y - gl_FragCoord.y);
   if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
@@ -233,7 +300,13 @@ void main() {
     ? min(clamp(f_hw + 0.5 - length(f_off), 0.0, 1.0), clamp(f_hw + 0.5 - length(f_ext), 0.0, 1.0))
     : clamp(f_cov, 0.0, 1.0);
   if (cov <= 0.0) discard;
-  o = f_color * cov;
+  if (u_paint == 0) {
+    o = f_color * cov;
+    return;
+  }
+  vec4 c = (u_paint == 1 ? rampColor(rampT(p)) : tileColor(p)) * u_qfill;
+  float a = c.a * u_qparams.w;
+  o = vec4(c.rgb * a, a) * cov;
 }`;
 const ATLAS = 1024;
 
@@ -373,6 +446,10 @@ function webgl2(canvas, ex, alpha = false) {
   // The mesh program and its vertex array (the meshes of the drawing API).
   const meshProg = link(MESH_VS, MESH_FS);
   const meshTarget = gl.getUniformLocation(meshProg, "u_target");
+  const meshU = {};
+  for (const k of ["u_paint", "u_qradii", "u_qborder", "u_qgeo", "u_quv", "u_qparams", "u_qfill", "u_images"]) meshU[k] = gl.getUniformLocation(meshProg, k);
+  gl.useProgram(meshProg);
+  gl.uniform1i(meshU.u_images, 1);
   const meshVao = gl.createVertexArray();
   gl.bindVertexArray(meshVao);
   const meshBuf = gl.createBuffer();
@@ -483,6 +560,20 @@ function webgl2(canvas, ex, alpha = false) {
             if (r[i * 3 + 2] > 0) {
               gl.useProgram(meshProg);
               gl.bindVertexArray(meshVao);
+              // The paint of the quad: the floats of Quad (QUAD_BYTES each)
+              // and its shape, the u32 at float 37.
+              const at = ex.ztk_quads() + r[i * 3] * QUAD_BYTES;
+              const qf = new Float32Array(ex.memory.buffer, at, QUAD_BYTES / 4);
+              const paint = new Uint32Array(ex.memory.buffer, at, QUAD_BYTES / 4)[37] & 0xffff;
+              gl.uniform1i(meshU.u_paint, paint);
+              if (paint !== 0) {
+                gl.uniform4fv(meshU.u_qradii, qf.subarray(8, 12));
+                gl.uniform4fv(meshU.u_qborder, qf.subarray(12, 16));
+                gl.uniform4fv(meshU.u_qfill, qf.subarray(16, 20));
+                gl.uniform4fv(meshU.u_qgeo, qf.subarray(24, 28));
+                gl.uniform4fv(meshU.u_quv, qf.subarray(28, 32));
+                gl.uniform4fv(meshU.u_qparams, qf.subarray(32, 36));
+              }
               gl.drawArrays(gl.TRIANGLES, r[i * 3 + 1], r[i * 3 + 2]);
             }
             start = r[i * 3] + 1;
