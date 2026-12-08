@@ -211,6 +211,23 @@ test "ttk: theme ember: white buttons, a green default button, a red danger butt
     try t.expect(std.meta.eql(modern_bg, b.style.background));
 }
 
+test "ttk: theme ember: a toast has its own box, and a banner has the colors of a warning" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style scheme light; ztk::style theme ember");
+    _ = try h.eval("label .t -text Saved; ztk::class .t add toast; frame .banner; label .banner.l -text Note; pack .banner.l; ztk::class .banner add banner; pack .t .banner; update");
+    const C = @import("../base/geom.zig").Color;
+    // The rule of Ember for a plain label (a clear fill) must not reach
+    // the box of a toast (Q316).
+    const toast = h.app.find(".t").?.style;
+    try t.expect(std.meta.eql(C{ .r = 0xf6, .g = 0xf5, .b = 0xf1, .a = 0xff }, toast.background));
+    try t.expect(std.meta.eql(C{ .r = 0x1c, .g = 0x1d, .b = 0x1f, .a = 0xff }, toast.color));
+    // The banner is --warn with the text of --warn-fg, not the blue of the modern sheet (Q317).
+    try t.expect(std.meta.eql(C{ .r = 0xf0, .g = 0xc2, .b = 0x4b, .a = 0xff }, h.app.find(".banner").?.style.background));
+    try t.expect(std.meta.eql(C{ .r = 0x1c, .g = 0x1d, .b = 0x1f, .a = 0xff }, h.app.find(".banner.l").?.style.color));
+}
+
 test "ttk: a hover moves through the transition of the theme" {
     var h: Harness = undefined;
     try h.initAnimated();

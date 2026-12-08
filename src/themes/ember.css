@@ -109,6 +109,9 @@ TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: 4px 12p
 TNotebook::tab-selected { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 3px; margin-bottom: -1px; }
 TNotebook::indicator { background-color: transparent; }
 Label, TLabel, Message, Labelframe, TLabelframe, TPanedwindow, Panedwindow { background-color: transparent; }
+Label.toast { background-color: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: 0 0 0 4px var(--ring); }
+Frame.banner { background-color: var(--warn); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: none; }
+Frame.banner > Label { color: var(--warn-fg); }
 Labelframe, TLabelframe { border: 1px solid var(--line); border-radius: 3px; padding: 12px; }
 Labelframe::label, TLabelframe::label { font-weight: 700; font-size: 13px; padding: 0 4px 8px 4px; }
 Menubutton, TMenubutton { padding: 4px 24px 4px 12px; }

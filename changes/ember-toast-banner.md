@@ -1,0 +1,1 @@
+- **Fixed:** in the Ember look, a `ztk::toast` draws its box again: the clear fill of a plain label no longer reaches it. It is a panel with a line and a ring, as a menu. A frame with the class `banner` has the colors of a warning (`--warn`) in place of the blue of the modern look.
