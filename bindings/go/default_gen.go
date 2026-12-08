@@ -346,6 +346,11 @@ func ImageCreatePhoto(name string, o Photo) (string, error) {
 	return Default().ImageCreatePhoto(name, o)
 }
 
+// ImageCreateIcon makes an icon image from SVG path data, which a widget draws in the color of its own text, and gives its name (image create icon).
+func ImageCreateIcon(name string, o Icon) (string, error) {
+	return Default().ImageCreateIcon(name, o)
+}
+
 // ImageDelete deletes an image (image delete).
 func ImageDelete(name string) error {
 	return Default().ImageDelete(name)

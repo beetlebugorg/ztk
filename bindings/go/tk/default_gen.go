@@ -77,6 +77,7 @@ var (
 	FontActual                = ztk.FontActual
 	FontMetrics               = ztk.FontMetrics
 	ImageCreatePhoto          = ztk.ImageCreatePhoto
+	ImageCreateIcon           = ztk.ImageCreateIcon
 	ImageDelete               = ztk.ImageDelete
 	ImageWidth                = ztk.ImageWidth
 	ImageHeight               = ztk.ImageHeight

@@ -10,6 +10,7 @@ package ztk
 #include "ztk.h"
 #include "ztkgo.h"
 static ztk_go_str ztk_go_image_create_photo(ztk_ui *ui, const char *name, const ztk_photo_options *opts) { ztk_go_str r; r.rc = ztk_image_create_photo(ui, name, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_image_create_icon(ztk_ui *ui, const char *name, const ztk_icon_options *opts) { ztk_go_str r; r.rc = ztk_image_create_icon(ui, name, opts, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_image_width(ztk_ui *ui, const char *name) { ztk_go_i64 r; r.rc = ztk_image_width(ui, name, &r.v); return r; }
 static ztk_go_i64 ztk_go_image_height(ztk_ui *ui, const char *name) { ztk_go_i64 r; r.rc = ztk_image_height(ui, name, &r.v); return r; }
 static ztk_go_str ztk_go_image_type(ztk_ui *ui, const char *name) { ztk_go_str r; r.rc = ztk_image_type(ui, name, &r.p, &r.n); return r; }
@@ -53,6 +54,40 @@ func (o Photo) c(u *App) (*C.ztk_photo_options, error) {
 	return c, nil
 }
 
+// An icon image and its path (`image create icon`): SVG path data that
+// a widget draws in the color of its own text.
+// A nil field keeps its value.
+type Icon struct {
+	Data       *string
+	Size       *int
+	Stroke     *float64
+	Viewbox    *string
+	Foreground *string
+}
+
+func (o Icon) c(u *App) (*C.ztk_icon_options, error) {
+	c := (*C.ztk_icon_options)(u.sc.alloc(C.sizeof_ztk_icon_options))
+	ps := &u.sc
+	if o.Data != nil {
+		c.data = ps.str(*o.Data)
+	}
+	if o.Size != nil {
+		c.set_size = true
+		c.size = C.int64_t(*o.Size)
+	}
+	if o.Stroke != nil {
+		c.set_stroke = true
+		c.stroke = C.double(*o.Stroke)
+	}
+	if o.Viewbox != nil {
+		c.viewbox = ps.str(*o.Viewbox)
+	}
+	if o.Foreground != nil {
+		c.foreground = ps.str(*o.Foreground)
+	}
+	return c, nil
+}
+
 // ImageCreatePhoto makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo).
 func (u *App) ImageCreatePhoto(name string, o Photo) (string, error) {
 	var err error
@@ -67,6 +102,26 @@ func (u *App) ImageCreatePhoto(name string, o Photo) (string, error) {
 		return "", u.queueResult(op_image_create_photo_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
 	}
 	r := C.ztk_go_image_create_photo(u.abi(), nameC, c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// ImageCreateIcon makes an icon image from SVG path data, which a widget draws in the color of its own text, and gives its name (image create icon).
+func (u *App) ImageCreateIcon(name string, o Icon) (string, error) {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_image_create_icon_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_image_create_icon(u.abi(), nameC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}

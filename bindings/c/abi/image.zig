@@ -31,6 +31,24 @@ pub fn photoPairs(ui: *Ui, o: *const ztk_photo_options, ws: *Words) ztk.abi.Erro
     if (o.set_height) try ws.pair("-height", .{ .int = o.height });
 }
 
+pub const ztk_icon_options = extern struct {
+    data: ?[*:0]const u8 = null,
+    set_size: bool = false,
+    size: i64 = 0,
+    set_stroke: bool = false,
+    stroke: f64 = 0,
+    viewbox: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+};
+
+pub fn iconPairs(ui: *Ui, o: *const ztk_icon_options, ws: *Words) ztk.abi.Error!void {
+    if (o.data) |s| try ws.pair("-data", try words.own(ui, s));
+    if (o.set_size) try ws.pair("-size", .{ .int = o.size });
+    if (o.set_stroke) try ws.pair("-stroke", .{ .double = o.stroke });
+    if (o.viewbox) |s| try ws.pair("-viewbox", try words.own(ui, s));
+    if (o.foreground) |s| try ws.pair("-foreground", try words.own(ui, s));
+}
+
 export fn ztk_image_create_photo(ui: *Ui, name: [*:0]const u8, o: *const ztk_photo_options, out: *[*]const u8, out_len: *usize) c_int {
     const r = image_create_photoRun(ui, name, o) catch |e| return ui.fail(e);
     out.* = r.ptr;
@@ -45,6 +63,23 @@ fn image_create_photoRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_photo_optio
     try out.add(.{ .str = "photo" });
     try out.add(try words.own(ui, name));
     try photoPairs(ui, o, &out);
+    return ui.runText(out.items());
+}
+
+export fn ztk_image_create_icon(ui: *Ui, name: [*:0]const u8, o: *const ztk_icon_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = image_create_iconRun(ui, name, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn image_create_iconRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_icon_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "image" });
+    try out.add(.{ .str = "create" });
+    try out.add(.{ .str = "icon" });
+    try out.add(try words.own(ui, name));
+    try iconPairs(ui, o, &out);
     return ui.runText(out.items());
 }
 

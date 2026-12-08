@@ -330,7 +330,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
         },
         else => {},
     }
-    if (photo) |ph| try drawPhoto(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity);
+    if (photo) |ph| try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     if (cs.show_text) try paint.label(w, b, txt_at, shown_text.text, st, .center, justify);
 }
 
@@ -365,6 +365,14 @@ fn anchored(r: geom.Rect, size: geom.Size, anchor: options.Anchor) geom.Rect {
         else => r.y + @divTrunc(dy, 2),
     };
     return .{ .x = x, .y = y, .w = size.w, .h = size.h };
+}
+
+/// Draws an image at its size in logical pixels: an icon in its own
+/// color or in `color`, the color of the text of the widget, and a photo
+/// or a bitmap in its pixels.
+pub fn drawImage(b: *scene.Builder, atlas: *Atlas, ph: *const image_mod.Photo, x: i32, y: i32, opacity: f32, color: geom.Color) !void {
+    if (ph.icon != null) return @import("../icon.zig").paint(b, ph, x, y, color, opacity);
+    return drawPhoto(b, atlas, ph, x, y, opacity);
 }
 
 /// Draws a photo at its size in logical pixels. The pixels go in the

@@ -23,9 +23,25 @@ typedef struct {
     int64_t height;
 } ztk_photo_options;
 
+/* An icon image and its path (`image create icon`): SVG path data that
+ * a widget draws in the color of its own text. */
+typedef struct {
+    const char *data;
+    bool set_size;
+    int64_t size;
+    bool set_stroke;
+    double stroke;
+    const char *viewbox;
+    const char *foreground;
+} ztk_icon_options;
+
 /* Makes a photo image from a file or from data, which the option image of a
  * widget can name, and gives its name (image create photo). */
 int ztk_image_create_photo(ztk_ui *ui, const char *name, const ztk_photo_options *opts, const char **out, size_t *out_len);
+
+/* Makes an icon image from SVG path data, which a widget draws in the color
+ * of its own text, and gives its name (image create icon). */
+int ztk_image_create_icon(ztk_ui *ui, const char *name, const ztk_icon_options *opts, const char **out, size_t *out_len);
 
 /* Deletes an image (image delete). */
 int ztk_image_delete(ztk_ui *ui, const char *name);

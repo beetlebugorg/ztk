@@ -517,7 +517,7 @@ const first = struct {
     pub fn Tk_FindPhoto(sh: *Shadow, name: [*:0]const u8) callconv(.c) ?*anyopaque {
         const app = appOf(sh.it) orelse return null;
         const p = app.images.find(std.mem.span(name)) orelse return null;
-        if (p.bitmap != null) return null;
+        if (!p.isPhoto()) return null;
         return @ptrCast(p);
     }
 
