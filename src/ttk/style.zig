@@ -43,6 +43,7 @@ const Theme = struct {
     name: []u8,
     parent: ?usize,
     classic: bool,
+    ember: bool = false,
     conf: std.ArrayListUnmanaged(Setting) = .empty,
     map: std.ArrayListUnmanaged(Setting) = .empty,
     layouts: std.ArrayListUnmanaged(Layout) = .empty,
@@ -85,6 +86,12 @@ pub const Data = struct {
     fn find(d: *const Data, name: []const u8) ?usize {
         for (d.themes.items, 0..) |t, i| if (std.mem.eql(u8, t.name, name)) return i;
         return null;
+    }
+
+    /// True when the current theme has the look of Ember.
+    pub fn ember(d: *const Data) bool {
+        if (d.themes.items.len == 0) return false;
+        return d.themes.items[d.current].ember;
     }
 
     /// True when the current theme has the classic look.
@@ -205,12 +212,12 @@ fn data(app: *App) *Data {
 pub fn setup(app: *App) !void {
     const d = data(app);
     const gpa = app.gpa;
-    const names = [_][]const u8{ "clam", "alt", "default", "classic" };
+    const names = [_][]const u8{ "clam", "alt", "default", "classic", "ember" };
     for (names) |n| {
         const parent: ?usize = if (std.mem.eql(u8, n, "default")) null else d.find("default");
         const owned = try gpa.dupe(u8, n);
         errdefer gpa.free(owned);
-        try d.themes.append(gpa, .{ .name = owned, .parent = parent, .classic = std.mem.eql(u8, n, "classic") });
+        try d.themes.append(gpa, .{ .name = owned, .parent = parent, .classic = std.mem.eql(u8, n, "classic"), .ember = std.mem.eql(u8, n, "ember") });
     }
     // `clam` and `alt` come before `default` in the list, as in `wish`.
     d.themes.items[0].parent = 2;
@@ -480,7 +487,7 @@ pub fn rebuild(app: *App) !void {
     if (d.sheet != 0) app.styles.remove(d.sheet);
     d.sheet = 0;
     if (text.len > 0) d.sheet = try app.styles.add(.ttk, "ttk", text);
-    try app.setLook(d.classic());
+    try app.setLook(d.classic(), d.ember());
 }
 
 // ---- the command ----
@@ -733,7 +740,7 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
-            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .classic = d.themes.items[parent].classic });
+            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .classic = d.themes.items[parent].classic, .ember = d.themes.items[parent].ember });
             if (script) |s| return settings(app, it, d.themes.items.len - 1, s);
             return Value.empty;
         },

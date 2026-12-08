@@ -149,6 +149,34 @@ proc theme::text {} {
     return $css
 }
 
-set f [open [file join [file dirname [info script]] ember.css] w]
+set f [open [file join [file dirname [info script]] .. .. src themes ember.css] w]
 puts -nonewline $f [theme::text]
+close $f
+
+# The palette of the docs sites (spec::site): a role of the palette gives
+# its color, and a raw color stays. The three blocks follow the scheme
+# rules of site.css: the system scheme, and the choice of the reader.
+proc theme::siteVars {scheme} {
+    set pal [dict get $::spec::palette $scheme]
+    set out ""
+    dict for {var v} [dict get $::spec::site $scheme] {
+        if {[dict exists $pal $v]} { set v [dict get $pal $v] }
+        append out "  --$var: $v;\n"
+    }
+    return $out
+}
+
+proc theme::site {} {
+    set css "/* SPDX-License-Identifier: BSD-2-Clause\n * The docs sites of ztcl and ztk in Ember. tools/guide/theme.tcl of ztk\n * writes it from tools/guide/spec.tcl. Do not edit. */\n"
+    append css ":root {\n[siteVars light]}\n"
+    append css "@media (prefers-color-scheme: dark) {\n  :root:not(\[data-theme=\"light\"\]) {\n[siteVars dark]  }\n}\n"
+    append css ":root\[data-theme=\"dark\"\] {\n[siteVars dark]}\n"
+    # The main action of a page is green, as the default button of a view.
+    append css ".btn.primary { background: var(--safe); color: var(--safe-ink); }\n"
+    append css ".btn.primary:hover { background: var(--safe-strong); color: var(--safe-ink); }\n"
+    return $css
+}
+
+set f [open [file join [file dirname [info script]] .. .. docs site ember.css] w]
+puts -nonewline $f [theme::site]
 close $f

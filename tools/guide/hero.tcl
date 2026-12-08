@@ -15,7 +15,7 @@ proc hero::cls {w args} {
 proc hero::setup {} {
     # A picture shows a state, not a move: no transitions, no fades.
     ztk::animate reduce 1
-    set f [open [file join $::dir ember.css]]
+    set f [open [file join $::dir .. .. src themes ember.css]]
     ztk::style add [read $f]
     close $f
     . configure -padx 20 -pady 20

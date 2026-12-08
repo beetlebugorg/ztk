@@ -26,6 +26,7 @@ namespace eval check {
         tabs     "One tab: Label.tab, the selected tab of a notebook, and the tab of the guide have the same fill, line, corner, padding, and weight."
         layout   "Each padding, margin, and gap of the guide is 0 or a step of the space scale."
         covers   "Each widget command of ztk has a page in the guide."
+        site     "On the docs sites, each text color has 4.5:1 against each background it is on, light and dark."
         align    "Single-line controls in one column share the left edge, the right edge, and the height; fields share the inset of their text. Measured on the real widgets."
     }
     namespace eval rule {}
@@ -42,7 +43,7 @@ proc check::readFile {name} {
 
 # The body of the rules of ember.css, without :root, where the raw colors live.
 proc check::css {} {
-    regsub -all {:root \{[^\}]*\}} [readFile ember.css] {} body
+    regsub -all {:root \{[^\}]*\}} [readFile ../../src/themes/ember.css] {} body
     return $body
 }
 
@@ -203,6 +204,33 @@ proc check::rule::contrast {body} {
     return $bad
 }
 
+# The color of a variable of the sites: a role gives the palette color.
+proc check::siteColor {scheme var} {
+    set v [dict get $::spec::site $scheme $var]
+    set pal [dict get $::spec::palette $scheme]
+    if {[dict exists $pal $v]} { return [dict get $pal $v] }
+    return $v
+}
+
+proc check::rule::site {body} {
+    set bad {}
+    set pairs {
+        {text bg} {text surface} {text bg-soft} {text code-bg} {text-2 bg} {text-2 surface}
+        {text-3 bg} {text-3 surface} {text-3 code-bg} {sib bg}
+        {accent bg} {accent surface} {accent-ink accent} {safe-ink safe} {safe-ink safe-strong}
+        {ink-bar-text ink-bar} {warn bg} {warn warn-soft}
+        {tok-kw code-bg} {tok-str code-bg} {tok-var code-bg} {tok-com code-bg} {tok-num code-bg}
+    }
+    foreach s {light dark} {
+        foreach p $pairs {
+            lassign $p a b
+            set r [::check::ratio [::check::siteColor $s $a] [::check::siteColor $s $b]]
+            if {$r < 4.5} { lappend bad [format "site --%s on --%s, %s: %.2f < 4.5" $a $b $s $r] }
+        }
+    }
+    return $bad
+}
+
 proc check::rule::shades {body} {
     set ok [lmap k {rest press field} { lrange [dict get $::spec::shades $k] 0 3 }]
     set bad {}
@@ -302,7 +330,7 @@ proc check::rule::drawn {body} {
 
 # The declarations of the folder tab in ember.css and guide.css.
 proc check::rule::tabs {body} {
-    set css [::check::readFile ember.css]
+    set css [::check::readFile ../../src/themes/ember.css]
     set gcss [::check::readFile guide.css]
     set bad {}
     set lt [::check::block $css Label.tab]

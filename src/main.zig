@@ -68,6 +68,7 @@ const usage =
     \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
     \\  --dark                   the dark color scheme
+    \\  --theme NAME             the look: modern, classic, or ember
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
@@ -632,6 +633,7 @@ fn mainHost(init: std.process.Init) !void {
     // The address of --observe=ADDRESS, empty for the default, or null.
     var observe_flag: ?[]const u8 = null;
     var dark = false;
+    var theme: ?[]const u8 = null;
     var windowing: ?[]const u8 = null;
     // The file commands and the file channels (open, read, puts to a file)
     // are on by default (decision of the user,
@@ -821,6 +823,13 @@ fn mainHost(init: std.process.Init) !void {
             ztcl.limitflags.parse(&thread_limits, a, args[i]) catch fail(err, "ztk: {s} needs a number: \"{s}\"\n", .{ a, args[i] });
         } else if (std.mem.eql(u8, a, "--dark")) {
             dark = true;
+        } else if (std.mem.eql(u8, a, "--theme")) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            const v: []const u8 = args[i];
+            if (!std.mem.eql(u8, v, "modern") and !std.mem.eql(u8, v, "classic") and !std.mem.eql(u8, v, "ember"))
+                fail(err, "ztk: bad theme \"{s}\": must be classic, ember, or modern\n", .{v});
+            theme = v;
         } else if (std.mem.eql(u8, a, "--windowingsystem")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
@@ -1243,6 +1252,10 @@ fn mainHost(init: std.process.Init) !void {
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
+    if (theme) |name| {
+        var tbuf: [32]u8 = undefined;
+        _ = it.eval(try std.fmt.bufPrint(&tbuf, "ztk::style theme {s}", .{name})) catch {};
+    }
     if (screenshot) |file| {
         shot_file = file;
         shot_app = app;

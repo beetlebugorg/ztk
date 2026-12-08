@@ -31,7 +31,7 @@ proc shots::setup {} {
         Frame.sheet { background-color: var(--surface); }
         Frame.sheet Checkbutton, Frame.sheet Radiobutton, Frame.sheet Label, Frame.sheet TFrame, Frame.sheet Frame { background-color: transparent; }
     }
-    ztk::style add [readFile [file join $::dir ember.css]]
+    ztk::style add [readFile [file join $::dir .. .. src themes ember.css]]
 }
 
 # The box of the ink inside a widget, in logical px: each pixel that is far

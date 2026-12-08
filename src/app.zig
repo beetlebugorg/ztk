@@ -161,6 +161,9 @@ pub const App = struct {
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
+    /// The Ember look: the modern sheets with the sheet of Ember over them.
+    ember_look: bool = false,
+    ember_sheet: u32 = 0,
     env: style_mod.Env = .{},
     /// The state of `ztk::debug`.
     dbg: @import("debug.zig").State = .{},
@@ -553,19 +556,28 @@ pub const App = struct {
         app.contrast_sheet = app.styles.add(.platform, "system-contrast", w.buffered()) catch 0;
     }
 
-    /// Changes the theme sheets to the classic look or the modern look.
-    pub fn setLook(app: *App, classic: bool) !void {
-        if (classic == app.classic_look) return;
+    /// Changes the theme sheets to the classic look, the modern look, or
+    /// Ember. Ember is the same on each platform: its sheet takes the
+    /// place of the sheet of the platform, over the modern sheet.
+    pub fn setLook(app: *App, classic: bool, ember: bool) !void {
+        if (classic == app.classic_look and ember == app.ember_look) return;
         if (app.theme_sheet != 0) app.styles.remove(app.theme_sheet);
         if (app.platform_sheet != 0) app.styles.remove(app.platform_sheet);
+        if (app.ember_sheet != 0) app.styles.remove(app.ember_sheet);
         app.theme_sheet = 0;
         app.platform_sheet = 0;
+        app.ember_sheet = 0;
         app.classic_look = classic;
+        app.ember_look = ember and !classic;
         if (classic) {
             app.theme_sheet = try app.styles.add(.theme, "classic", @embedFile("themes/classic.css"));
         } else {
             app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
-            app.platform_sheet = try app.addPlatformSheet();
+            if (app.ember_look) {
+                app.ember_sheet = try app.styles.add(.platform, "ember", @embedFile("themes/ember.css"));
+            } else {
+                app.platform_sheet = try app.addPlatformSheet();
+            }
         }
     }
 

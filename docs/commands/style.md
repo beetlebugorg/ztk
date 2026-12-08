@@ -9,7 +9,7 @@ ztk::style add CSS
 ztk::style load FILE
 ztk::style remove ID
 ztk::style diagnostics ID
-ztk::style theme ?modern|classic?
+ztk::style theme ?modern|classic|ember?
 ztk::style cursors ?web|tk?
 ztk::style scheme ?light|dark|system?
 ztk::style system
@@ -23,14 +23,14 @@ ztk::style system
 | `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`, or a path in that folder, such as `[file join [file dirname [info script]] app.css]`. In a bundled app, also on the web, a path under `//zipfs:/app/` is a file of the app. |
 | `remove ID` | subcommand | | Removes the stylesheet `ID`. |
 | `diagnostics ID` | subcommand | | Gives the problems of stylesheet `ID`: the parts that the parser dropped, and each declaration whose value has no effect, such as `color: nocolor`. |
-| `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern` or `classic`, the same as `ttk::style theme use default` or `classic`. With no name, gives the current look. |
+| `theme ?NAME?` | subcommand | `modern` | Sets the look to `modern`, `classic`, or `ember`, the same as `ttk::style theme use default`, `classic`, or `ember`. Ember is the look of [Ember](../styling.md#ember): warm paper, white controls, a green default button, and a red `danger` class. It looks the same on each platform. With no name, gives the current look. |
 | `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
 | `scheme ?NAME?` | subcommand | `system` | Sets the color scheme to `light` or `dark`, the same as a change of the system: the styles, the title bars, and `<<SchemeChanged>>` follow it. The scheme stays at a later change of the system. `system` follows the scheme of the system again; a backend that has not given a scheme keeps the scheme in use. With no name, gives the scheme in use: `light` or `dark`. |
 | `system` | subcommand | | Gives the settings of the system that the styles follow, as a dict: `scheme` (`light` or `dark`), `contrast` (`more` or `no-preference`), `transparency` and `motion` (`reduce` or `no-preference`), and `text-scale`, the size of text of the system as a factor. The words are the values of the media features of CSS. |
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern` or `classic`. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives `modern`, `classic`, or `ember`. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
 
 ## Errors
 
@@ -40,7 +40,7 @@ ztk::style system
 | `file "FILE" is outside the style folder` | `FILE` is empty, is an absolute path outside the folder, has `..`, or leaves the folder. |
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
-| `bad theme "X": must be classic or modern` | An unknown theme. |
+| `bad theme "X": must be classic, ember, or modern` | An unknown theme. |
 | `bad cursors "X": must be tk or web` | An unknown setting of `cursors`. |
 | `bad scheme "X": must be dark, light, or system` | An unknown setting of `scheme`. |
 | `wrong # args: should be "ztk::style scheme ?light\|dark\|system?"` | `scheme` with more than one word. |

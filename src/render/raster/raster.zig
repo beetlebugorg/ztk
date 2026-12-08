@@ -428,20 +428,66 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     }
 }
 
+/// The pixels of `rect` where the distance of `roundedDistance` is at
+/// most `-m` for each pixel center: x0, y0, x1, y1, empty when x1 <= x0.
+/// Inside the rect, past each corner circle, the distance is the
+/// distance to the nearest edge, so a margin of the largest radius and
+/// `m` keeps each pixel of the span there.
+fn deepSpan(rect: [4]f32, radii: [4]f32, m: f32) [4]i32 {
+    const r = @max(@max(radii[0], radii[1]), @max(radii[2], radii[3]));
+    const e = @max(r, m) + 1;
+    const big: f32 = 1 << 20;
+    const x0 = std.math.clamp(@ceil(rect[0] + e - 0.5), -big, big);
+    const y0 = std.math.clamp(@ceil(rect[1] + e - 0.5), -big, big);
+    const x1 = std.math.clamp(@floor(rect[0] + rect[2] - e - 0.5) + 1, -big, big);
+    const y1 = std.math.clamp(@floor(rect[1] + rect[3] - e - 0.5) + 1, -big, big);
+    return .{ @intFromFloat(x0), @intFromFloat(y0), @intFromFloat(x1), @intFromFloat(y1) };
+}
+
+/// Draws a shadow quad. Deep inside the box of an outer shadow the
+/// coverage is exactly 1, and deep inside the hole of an inset shadow it
+/// is exactly 0: the smooth step clamps there. Those spans skip the
+/// distance of each pixel, with the same bytes as the full loop.
 fn drawShadow(comptime alpha: bool, q: *const Quad, img: Image) void {
-    const pad = @max(q.params[2], 1) + 1;
+    drawShadowWith(alpha, true, q, img);
+}
+
+/// The same shadow with the spans (`fast`) or with the coverage of each
+/// pixel. A test compares the two, byte for byte.
+pub fn drawShadowWith(comptime alpha: bool, comptime fast: bool, q: *const Quad, img: Image) void {
+    const blur = @max(q.params[2], 1);
+    // An inset shadow has a mask of exactly 0 at each pixel center half a
+    // pixel or more outside its rect, so its bounds need no blur pad.
+    const pad = if (fast and q.params[0] > 0.5 and q.params[0] <= 1.5) 1 else blur + 1;
     const b = bounds(q, pad, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
     const stride: usize = @as(usize, img.width) * 4;
+    const kind = q.params[0];
+    // The span of one coverage: 1 for an outer shadow, 0 for an inset one.
+    const deep: ?[4]i32 = if (!fast or kind > 1.5) null else if (kind > 0.5) deepSpan(q.uv, q.fill2, blur) else deepSpan(q.rect, q.radii, blur);
+    const full_a = q.fill[3] * q.params[3];
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const py = @as(f32, @floatFromInt(y)) + 0.5;
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+        var s0 = b[2];
+        var s1 = b[2];
+        if (deep) |d| if (y >= d[1] and y < d[3] and d[2] > d[0]) {
+            s0 = std.math.clamp(d[0], b[0], b[2]);
+            s1 = std.math.clamp(d[2], s0, b[2]);
+        };
         var x = b[0];
+        while (x < s0) : (x += 1) {
+            const px = @as(f32, @floatFromInt(x)) + 0.5;
+            blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(q.fill), q.fill[3] * shadowCoverage(q, px, py) * q.params[3]);
+        }
+        if (kind <= 0.5) {
+            while (x < s1) : (x += 1) blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(q.fill), full_a);
+        }
+        x = s1;
         while (x < b[2]) : (x += 1) {
             const px = @as(f32, @floatFromInt(x)) + 0.5;
-            const cov = shadowCoverage(q, px, py);
-            blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
+            blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(q.fill), q.fill[3] * shadowCoverage(q, px, py) * q.params[3]);
         }
     }
 }
