@@ -33,10 +33,12 @@
 //! `appearance` event, and so do the notifications of Reduce motion and
 //! Reduce transparency, which change no trait.
 //!
-//! The soft keyboard: the view adopts `UIKeyInput`. `textInput` makes the
-//! view the first responder, which shows the keyboard, or resigns it.
-//! `insertText:` gives a `commit` event, or the key Return for a new
-//! line, and `deleteBackward` gives the key BackSpace. The frame of the
+//! The soft keyboard: the view adopts `UITextInput` (textinput.zig), so
+//! swipe typing, autocorrect, and input methods work. `textInput` makes
+//! the view the first responder, which shows the keyboard, or resigns it.
+//! `textContext` gives the keyboard the text around the insert cursor.
+//! Its edits become `commit`, `preedit`, `delete_surrounding`, and
+//! `cursor_move` events; a new line is the key Return. The frame of the
 //! keyboard (`UIKeyboardWillChangeFrameNotification`) gives the
 //! `keyboard` part of the `insets` events: the height of the keyboard
 //! over the view. The text of a `commit` lives until the next `poll`.
@@ -82,6 +84,8 @@ const clipboard = @import("clipboard.zig");
 const dialogs = @import("dialogs.zig");
 const scroll = @import("scroll.zig");
 const share = @import("share.zig");
+const textinput = @import("textinput.zig");
+const textdoc = @import("../textdoc.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -178,6 +182,9 @@ pub const Win = struct {
     /// The height of the soft keyboard over the view, in logical pixels.
     keyboard: i32 = 0,
     last_keyboard: i32 = 0,
+    /// The document of `UITextInput`: the text of the focused widget for
+    /// the keyboard (textinput.zig).
+    text: textinput.State,
     /// The factor of `wm attributes -zoom`, and the scale of the screen.
     zoom: f32 = 1,
     screen_scale: f32 = 1,
@@ -324,6 +331,7 @@ pub const UIKit = struct {
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
+        .textContext = vTextContext,
         .native = vNative,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
@@ -490,6 +498,7 @@ pub const UIKit = struct {
             .renderer = renderer,
             .atlas = Atlas.init(a.gpa),
             .screen_scale = scale,
+            .text = textinput.State.init(a.gpa),
         };
         w.window.impl = w;
         objc.setData(view, w);
@@ -540,6 +549,7 @@ pub const UIKit = struct {
         if (w.renderer) |m| m.deinit();
         if (w.image) |im| a.gpa.free(im.pixels);
         w.atlas.deinit();
+        w.text.deinit();
         a.gpa.destroy(w);
         for (a.wins.items, 0..) |x, k| if (x == w) {
             _ = a.wins.swapRemove(k);
@@ -869,9 +879,11 @@ pub const UIKit = struct {
 
     /// The text of `ZTK_TEST_TEXT`, a hook of the tests: the parts between
     /// `|` go to the view, one every 200 ms, through the methods of
-    /// `UIKeyInput` that the soft keyboard calls. `<BS>` is
-    /// `deleteBackward`, `<NL>` is a new line, and another part is the text
-    /// of `insertText:`.
+    /// `UITextInput` that the soft keyboard calls. `<BS>` is
+    /// `deleteBackward`, `<NL>` is a new line, `<MARK:T>` is the marked
+    /// text T of an input method, `<UNMARK>` ends it, `<REPLACE:A:B:T>`
+    /// replaces the UTF-16 units A to B of the document with T, as
+    /// autocorrect does, and another part is the text of `insertText:`.
     var test_text: ?[]const u8 = null;
 
     fn onTestText(view: Id, _: Sel) callconv(.c) void {
@@ -884,6 +896,28 @@ pub const UIKit = struct {
         defer pool.pop();
         if (std.mem.eql(u8, part, "<BS>")) {
             objc.send(view, "deleteBackward", .{});
+        } else if (std.mem.startsWith(u8, part, "<MARK:") and std.mem.endsWith(u8, part, ">")) {
+            const text = objc.nsString(part[6 .. part.len - 1]);
+            defer objc.release(text);
+            const n = objc.call(fn (Id, Sel) callconv(.c) usize, text, "length", .{});
+            objc.call(fn (Id, Sel, Id, textinput.NSRange) callconv(.c) void, view, "setMarkedText:selectedRange:", .{ text, textinput.NSRange{ .location = n, .length = 0 } });
+        } else if (std.mem.eql(u8, part, "<UNMARK>")) {
+            objc.send(view, "unmarkText", .{});
+        } else if (std.mem.startsWith(u8, part, "<REPLACE:") and std.mem.endsWith(u8, part, ">")) {
+            // <REPLACE:START:END:TEXT>, as autocorrect does: a range of
+            // positions from the start of the document.
+            var it = std.mem.splitScalar(u8, part[9 .. part.len - 1], ':');
+            const a = std.fmt.parseInt(isize, it.next() orelse "0", 10) catch 0;
+            const b = std.fmt.parseInt(isize, it.next() orelse "0", 10) catch 0;
+            const text = objc.nsString(it.rest());
+            defer objc.release(text);
+            const begin = objc.call(fn (Id, Sel) callconv(.c) Id, view, "beginningOfDocument", .{});
+            const pa = objc.call(fn (Id, Sel, Id, isize) callconv(.c) ?Id, view, "positionFromPosition:offset:", .{ begin, a });
+            const pb = objc.call(fn (Id, Sel, Id, isize) callconv(.c) ?Id, view, "positionFromPosition:offset:", .{ begin, b });
+            if (pa != null and pb != null) {
+                const r = objc.call(fn (Id, Sel, Id, Id) callconv(.c) ?Id, view, "textRangeFromPosition:toPosition:", .{ pa.?, pb.? });
+                if (r) |rr| objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, view, "replaceRange:withText:", .{ rr, text });
+            }
         } else {
             const text = objc.nsString(if (std.mem.eql(u8, part, "<NL>")) "\n" else part);
             objc.call(fn (Id, Sel, Id) callconv(.c) void, view, "insertText:", .{text});
@@ -944,10 +978,7 @@ pub const UIKit = struct {
         b.method("ztkKeyboard:", @ptrCast(&onKeyboard), "v@:@");
         b.method("ztkA11ySettings:", @ptrCast(&onTraits), "v@:@");
         b.method("canBecomeFirstResponder", @ptrCast(&onYes), "B@:");
-        b.method("hasText", @ptrCast(&onYes), "B@:");
-        b.method("insertText:", @ptrCast(&onInsertText), "v@:@");
-        b.method("deleteBackward", @ptrCast(&onDeleteBackward), "v@:");
-        _ = b.protocol("UIKeyInput");
+        textinput.install(b, TextGlue);
         return b.finish();
     }
 
@@ -979,18 +1010,16 @@ pub const UIKit = struct {
 
     // ---- The soft keyboard ----
 
-    fn vTextInput(_: *anyopaque, win: *Window, on: bool, _: geom.Rect) void {
+    fn vTextInput(_: *anyopaque, win: *Window, on: bool, rect: geom.Rect) void {
         const w = winOf(win);
+        // The box of the widget in points of the view, for the keyboard.
+        const z: f64 = w.zoom;
+        w.text.rect = .{ .x = @as(f64, @floatFromInt(rect.x)) * z, .y = @as(f64, @floatFromInt(rect.y)) * z, .w = @as(f64, @floatFromInt(rect.w)) * z, .h = @as(f64, @floatFromInt(rect.h)) * z };
         _ = objc.call(fn (Id, Sel) callconv(.c) bool, w.view, if (on) "becomeFirstResponder" else "resignFirstResponder", .{});
     }
 
     fn onYes(_: Id, _: Sel) callconv(.c) bool {
         return true;
-    }
-
-    fn onInsertText(view: Id, _: Sel, text: Id) callconv(.c) void {
-        const w = dataOf(view) orelse return;
-        insertText(w, objc.utf8(text));
     }
 
     /// An `open` event with a copy of the text, which lives as the text of
@@ -1004,22 +1033,44 @@ pub const UIKit = struct {
         a.push(.{ .open = .{ .text = copy, .file = file } });
     }
 
-    /// A new line is the key Return, for the bindings of an entry; other
-    /// text is a `commit`.
-    fn insertText(w: *Win, text: []const u8) void {
-        const a = w.owner;
-        if (std.mem.eql(u8, text, "\n")) return keyTap(w, 0xff0d, "\r");
-        const copy = a.gpa.dupe(u8, text) catch return;
-        a.texts.append(a.gpa, copy) catch {
-            a.gpa.free(copy);
-            return;
-        };
-        a.push(.{ .commit = .{ .window = &w.window, .text = copy } });
-    }
+    /// The backend side of `textinput.zig`.
+    const TextGlue = struct {
+        pub fn stateOf(view: Id) ?*textinput.State {
+            const w = dataOf(view) orelse return null;
+            return &w.text;
+        }
 
-    fn onDeleteBackward(view: Id, _: Sel) callconv(.c) void {
-        const w = dataOf(view) orelse return;
-        keyTap(w, 0xff08, "\x08");
+        pub fn newline(view: Id) void {
+            const w = dataOf(view) orelse return;
+            keyTap(w, 0xff0d, "\r");
+        }
+
+        /// The actions of an edit of the keyboard as events. A text lives
+        /// until the next `poll`.
+        pub fn emit(view: Id, actions: []const textdoc.Action) void {
+            const w = dataOf(view) orelse return;
+            const a = w.owner;
+            for (actions) |act| switch (act) {
+                .commit => |t| if (keep(a, t)) |c| a.push(.{ .commit = .{ .window = &w.window, .text = c } }),
+                .preedit => |p| if (keep(a, p.text)) |c| a.push(.{ .preedit = .{ .window = &w.window, .text = c, .caret = p.caret } }),
+                .delete => |n| a.push(.{ .delete_surrounding = .{ .window = &w.window, .before = n, .after = 0 } }),
+                .move => |n| a.push(.{ .cursor_move = .{ .window = &w.window, .offset = n } }),
+            };
+        }
+
+        fn keep(a: *UIKit, t: []const u8) ?[]const u8 {
+            const copy = a.gpa.dupe(u8, t) catch return null;
+            a.texts.append(a.gpa, copy) catch {
+                a.gpa.free(copy);
+                return null;
+            };
+            return copy;
+        }
+    };
+
+    fn vTextContext(_: *anyopaque, win: *Window, before: []const u8, after: []const u8) void {
+        const w = winOf(win);
+        w.text.setContext(w.view, before, after);
     }
 
     /// A press and a release of a key with its keysym and text.

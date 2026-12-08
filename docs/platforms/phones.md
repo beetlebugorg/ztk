@@ -285,5 +285,5 @@ On a touch screen, the host sets the orientation of the game with `-orientation`
 
 - A finger gives no button 2. Button 3 comes only from a long press ([A long press](#a-long-press)).
 - ztk has no zoom of its own for a pinch: a script zooms with the pinch events ([Two fingers](#two-fingers)).
-- The composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard do not go to the widget.
+- On Android, the composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard do not go to the widget. On iOS they do: the keyboard reads the text around the insert cursor of the widget, and edits it with the keys BackSpace, Left, and Right and with typed text, so the bindings of the widget run.
 - Native APIs of the phone, such as the location and the sensors, are not available yet.
