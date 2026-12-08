@@ -216,7 +216,7 @@ proc check::rule::site {body} {
     set bad {}
     set pairs {
         {text bg} {text surface} {text bg-soft} {text code-bg} {text-2 bg} {text-2 surface}
-        {text-3 bg} {text-3 surface} {text-3 code-bg} {sib bg}
+        {text-3 bg} {text-3 surface} {text-3 code-bg} {text-3 bg-deep} {sib bg}
         {accent bg} {accent surface} {accent-ink accent} {safe-ink safe} {safe-ink safe-strong}
         {ink-bar-text ink-bar} {warn bg} {warn warn-soft}
         {tok-kw code-bg} {tok-str code-bg} {tok-var code-bg} {tok-com code-bg} {tok-num code-bg}

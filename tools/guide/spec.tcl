@@ -22,7 +22,7 @@ set spec::site {
     }
     dark {
         bg bg bg-soft field bg-deep off-line surface surface code-bg field
-        text fg text-2 #c9cac6 text-3 muted sib muted
+        text fg text-2 #c9cac6 text-3 #a9aaa6 sib muted
         line rule line-strong off-line
         accent accent accent-strong #f7c39c accent-soft ring accent-ink accent-fg
         ink-bar field ink-bar-text fg bar-muted off-fg
