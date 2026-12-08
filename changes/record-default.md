@@ -1,0 +1,1 @@
+- The widgets paint through their pictures by default: a widget with no change replays the commands of its last paint. A hover over a button of the gallery paints in about a twelfth of the time. `ZTK_RECORD=0` paints each widget each frame, and `ZTK_RECORD_CHECK=1` compares each replay with a paint. The benchmark is `bench/widget-hover.tcl`.

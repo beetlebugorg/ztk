@@ -57,9 +57,10 @@ pub const Options = struct {
     io: ?std.Io = null,
     /// False: each transition has the duration 0. `ZTK_NO_ANIMATION=1` sets it in the program.
     animations: bool = true,
-    /// The paint of the widgets through pictures (`ZTK_RECORD=1`,
-    /// `ZTK_RECORD_CHECK=1`; docs/dev/widget-recording.md).
-    record: record_mod.Mode = .off,
+    /// The paint of the widgets through pictures, on unless
+    /// `ZTK_RECORD=0`; `ZTK_RECORD_CHECK=1` checks each replay
+    /// (docs/dev/widget-recording.md).
+    record: record_mod.Mode = .on,
     /// The time of the process start on the system clock, for the time to the first frame.
     start_us: i64 = 0,
     /// The arena size of the interpreter that triggers a compact.
@@ -266,7 +267,7 @@ pub const App = struct {
     /// The moves of parts in the paint of one widget, for `paintOwn`.
     part_move: PartMove = .none,
     /// The paint of the widgets through their pictures (`paintRecorded`).
-    record: record_mod.Mode = .off,
+    record: record_mod.Mode = .on,
     /// The mesh of a replay of a `mesh` command.
     record_scratch: @import("draw/draw.zig").Mesh = .{},
     /// The replays of pictures, and the replays that the check found

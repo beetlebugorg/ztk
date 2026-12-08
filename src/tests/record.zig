@@ -48,6 +48,7 @@ test "record: a frame through the pictures has the quads of a frame with none" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    h.app.record = .off;
     _ = try h.eval(ui);
     _ = try h.eval(".f.b3 configure -text Other; update");
     const plain = try t.allocator.dupe(u8, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
