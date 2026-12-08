@@ -22,8 +22,7 @@ struct Quad {
     float4 uv;
     float4 params;
     uint kind;
-    uint shape;
-    uint2 pad;
+    uint3 pad;
 };
 
 cbuffer Push : register(b0) {
@@ -70,14 +69,7 @@ float clamp01(float x) {
 
 // roundedDistance: negative inside. The radii are top-left, top-right,
 // bottom-right, and bottom-left.
-float cornerLen(float mx, float my, uint shape) {
-    // A smooth corner (corner-shape: smooth) is a superellipse of
-    // degree 4 in place of the circle.
-    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
-    return sqrt(mx * mx + my * my);
-}
-
-float roundedDistance(float2 p, float4 rect, float4 radii, uint shape) {
+float roundedDistance(float2 p, float4 rect, float4 radii) {
     float hw = rect.z * 0.5;
     float hh = rect.w * 0.5;
     float cx = rect.x + hw;
@@ -91,12 +83,12 @@ float roundedDistance(float2 p, float4 rect, float4 radii, uint shape) {
     float qy = abs(dy) - hh + r;
     float mx = max(qx, 0.0);
     float my = max(qy, 0.0);
-    return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
+    return min(max(qx, qy), 0.0) + sqrt(mx * mx + my * my) - r;
 }
 
 // boxCoverage: x is the fill coverage, y is the border coverage.
 float2 boxCoverage(Quad q, float2 p) {
-    float outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
+    float outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
     float bt = q.border[0];
     float br = q.border[1];
     float bb = q.border[2];
@@ -109,7 +101,7 @@ float2 boxCoverage(Quad q, float2 p) {
         max(q.radii[1] - max(bt, br), 0.0),
         max(q.radii[2] - max(bb, br), 0.0),
         max(q.radii[3] - max(bb, bl), 0.0));
-    float inner = clamp01(0.5 - roundedDistance(p, inner_rect, inner_radii, q.shape));
+    float inner = clamp01(0.5 - roundedDistance(p, inner_rect, inner_radii));
     return float2(inner, max(outer - inner, 0.0));
 }
 
@@ -124,11 +116,11 @@ float shadowCoverage(Quad q, float2 p) {
         return clamp01(d - q.uv.z + 0.5) * in1;
     }
     if (q.params.x > 0.5) {
-        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
-        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2, q.shape) / blur);
+        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
+        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2) / blur);
         return mask * (1.0 - u * u * (3.0 - 2.0 * u));
     }
-    float d = roundedDistance(p, q.rect, q.radii, q.shape);
+    float d = roundedDistance(p, q.rect, q.radii);
     float t = clamp01(0.5 - d / blur);
     return t * t * (3.0 - 2.0 * t);
 }

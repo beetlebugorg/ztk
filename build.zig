@@ -279,9 +279,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 
 /// The backends of one build of the ztk module, and the Vulkan renderer.
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
-/// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
-/// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "8.6" };
+const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -319,7 +317,7 @@ fn rasterModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.b
 
 fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders, public: bool) Built {
     const ztcl = if (cfg.cext)
-        b.dependency("ztcl", .{ .target = target, .optimize = optimize, .drop = cfg.ztcl_drop, .cext = true, .@"tcl-api" = cfg.tcl_api }).module("ztcl")
+        b.dependency("ztcl", .{ .target = target, .optimize = optimize, .drop = cfg.ztcl_drop, .cext = true }).module("ztcl")
     else
         b.dependency("ztcl", .{ .target = target, .optimize = optimize, .drop = cfg.ztcl_drop }).module("ztcl");
     const is_linux = target.result.os.tag == .linux;
@@ -551,55 +549,21 @@ fn splitDrop(b: *std.Build, list: []const u8) Drop {
     return .{ .ztk = ztk_list.items, .ztcl = ztcl_list.items };
 }
 
-/// The libraries of a Tcl and Tk level of libztk (ztk#883): the names
-/// that `_tkinter` links, and the version macros of tk.h.
-const TkLevel = struct { tcl: []const u8, tk: []const u8, major: []const u8, minor: []const u8, serial: []const u8, patch: []const u8 };
-
-fn tkLevel(api: []const u8, os: std.Target.Os.Tag) ?TkLevel {
-    const win = os == .windows;
-    if (std.mem.eql(u8, api, "8.6")) return .{ .tcl = if (win) "tcl86t" else "tcl8.6", .tk = if (win) "tk86t" else "tk8.6", .major = "8", .minor = "6", .serial = "16", .patch = "8.6.16" };
-    if (std.mem.eql(u8, api, "9.0")) return .{ .tcl = if (win) "tcl90" else "tcl9.0", .tk = if (win) "tcl9tk90" else "tcl9tk9.0", .major = "9", .minor = "0", .serial = "4", .patch = "9.0.4" };
-    if (std.mem.eql(u8, api, "9.1")) return .{ .tcl = if (win) "tcl91" else "tcl9.1", .tk = if (win) "tcl9tk91" else "tcl9tk9.1", .major = "9", .minor = "1", .serial = "0", .patch = "9.1.0" };
-    return null;
-}
-
-/// tk.h of libztk with the version macros of the level `l`. The file in
-/// packaging/libztk/include has the macros of 8.6.
-fn tkHeader(b: *std.Build, l: TkLevel) std.Build.LazyPath {
-    var text: []const u8 = @embedFile("packaging/libztk/include/tk.h");
-    const lines = [_][2][]const u8{
-        .{ "#define TK_MAJOR_VERSION 8", b.fmt("#define TK_MAJOR_VERSION {s}", .{l.major}) },
-        .{ "#define TK_MINOR_VERSION 6", b.fmt("#define TK_MINOR_VERSION {s}", .{l.minor}) },
-        .{ "#define TK_RELEASE_SERIAL 16", b.fmt("#define TK_RELEASE_SERIAL {s}", .{l.serial}) },
-        .{ "#define TK_VERSION \"8.6\"", b.fmt("#define TK_VERSION \"{s}.{s}\"", .{ l.major, l.minor }) },
-        .{ "#define TK_PATCH_LEVEL \"8.6.16\"", b.fmt("#define TK_PATCH_LEVEL \"{s}\"", .{l.patch}) },
-    };
-    for (lines) |r| {
-        if (std.mem.count(u8, text, r[0]) != 1) @panic("packaging/libztk/include/tk.h: each version macro of 8.6 must be there once");
-        text = std.mem.replaceOwned(u8, b.allocator, text, r[0], r[1]) catch @panic("OOM");
-    }
-    return b.addWriteFiles().add("tk.h", text);
-}
-
 /// `zig build libztk` (ztk#223): libtcl8.6 with ztcl and ztk, and a small
 /// libtk8.6 with the Tk names, for Python's `_tkinter` and other programs
-/// that link Tk. `-Dtcl-api=9.0` or `9.1` builds the libraries of that
-/// level (ztk#883). `docs/python-tkinter.md` has the steps.
+/// that link Tk 8.6. `docs/python-tkinter.md` has the steps.
 fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
-    const step = b.step("libztk", "Build libztk: the Tcl and Tk libraries of -Dtcl-api (libtcl8.6 and libtk8.6, tcl86t.dll and tk86t.dll by default) for Python's tkinter");
+    const step = b.step("libztk", "Build libztk: libtk8.6 and libtcl8.6 (.so on Linux, .dylib on macOS, tk86t.dll and tcl86t.dll on Windows) for Python's tkinter");
     const os = target.result.os.tag;
     if (os != .linux and os != .macos and os != .windows) {
         step.dependOn(&b.addFail("libztk builds for Linux, macOS, and Windows only for now").step);
         return;
     }
-    const level = tkLevel(cfg.tcl_api, os) orelse {
-        step.dependOn(&b.addFail("-Dtcl-api must be 8.6, 9.0, or 9.1").step);
-        return;
-    };
     // lld links ELF and COFF; the linker of Zig links Mach-O.
     const lld = os != .macos;
-    const tcl_name = level.tcl;
-    const tk_name = level.tk;
+    // The names of the DLLs of Tcl and Tk 8.6 on Windows, as _tkinter.pyd imports them.
+    const tcl_name = if (os == .windows) "tcl86t" else "tcl8.6";
+    const tk_name = if (os == .windows) "tk86t" else "tk8.6";
     var lcfg = cfg;
     lcfg.cext = true;
     const m = addZtk(b, target, optimize, lcfg, shaders, false);
@@ -641,7 +605,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     step.dependOn(&b.addInstallArtifact(tk, .{}).step);
     // tk.h of the part of the Tk API that libztk has, beside the headers
     // of Tcl from the kit of ztcl.
-    step.dependOn(&b.addInstallFileWithDir(tkHeader(b, level), .header, "tk.h").step);
+    step.dependOn(&b.addInstallFileWithDir(b.path("packaging/libztk/include/tk.h"), .header, "tk.h").step);
 }
 
 /// `zig build bindings`: writes the widget code of the Go and Rust
@@ -685,9 +649,7 @@ pub fn build(b: *std.Build) void {
     // `-Dheif` compiles in libheif and libde265 (LGPL-3.0) for HEIC where
     // the system has no decoder: off by default (heifCodec).
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
-    // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
-    const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 8.6 (the default), 9.0, or 9.1") orelse "8.6";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api };
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),

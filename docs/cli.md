@@ -60,7 +60,7 @@ usage: ztk [flags] script.tcl [arguments]
   --thread-mem BYTES    the memory limit of one thread
   --threads-compute N   the compute limit of all threads
   --threads-mem BYTES   the memory limit of all threads
-  --tcl 8.6|9.0|9.1        the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
+  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
   --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
   --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
   version, --version       print the version, the Tcl release, the target, the build mode, and the commit
@@ -115,7 +115,7 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     pixels, put on white, compiled with actool of Xcode; an
                     Android app: a legacy icon and an adaptive one)
   --allow CAPS       the capabilities of the app, as for ztk --allow
-  --tcl 8.6|9.0|9.1  the Tcl and Tk release of the app (default: 9.1)
+  --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
   --threads N        the limit of threads of the app, as for ztk; each other
                     limit flag of threads of ztk --help goes to the app too
   --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray

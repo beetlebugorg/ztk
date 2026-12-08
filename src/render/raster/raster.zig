@@ -50,10 +50,7 @@ pub const Quad = extern struct {
     /// gradient direction x, y; shadow blur; opacity
     params: [4]f32,
     kind: u32,
-    /// The shape of the corners of a box: 0 round, 1 smooth (a
-    /// superellipse of degree 4; `corner-shape: smooth`).
-    shape: u32 = 0,
-    _pad: [2]u32 = .{ 0, 0 },
+    _pad: [3]u32 = .{ 0, 0, 0 },
 };
 
 /// The largest pixel value, as base/num.zig has it.
@@ -94,23 +91,6 @@ pub const Pages = struct {
 /// The distance from a point to a rounded rectangle. Negative inside.
 /// Each radius is limited to half of the smaller side.
 pub fn roundedDistance(px: f32, py: f32, rect: [4]f32, radii: [4]f32) f32 {
-    return shapedDistance(px, py, rect, radii, 0);
-}
-
-/// The length of the part of a point past the start of a corner: a
-/// circle for a round corner, a superellipse of degree 4 for a smooth
-/// one. Each renderer has the same function.
-fn cornerLen(mx: f32, my: f32, shape: u32) f32 {
-    if (shape == 1) {
-        const a = mx * mx;
-        const b = my * my;
-        return @sqrt(@sqrt(a * a + b * b));
-    }
-    return @sqrt(mx * mx + my * my);
-}
-
-/// `roundedDistance` with the corners of `shape` (Quad.shape).
-pub fn shapedDistance(px: f32, py: f32, rect: [4]f32, radii: [4]f32, shape: u32) f32 {
     const hw = rect[2] * 0.5;
     const hh = rect[3] * 0.5;
     const cx = rect[0] + hw;
@@ -124,7 +104,7 @@ pub fn shapedDistance(px: f32, py: f32, rect: [4]f32, radii: [4]f32, shape: u32)
     const qy = @abs(dy) - hh + r;
     const mx = @max(qx, 0);
     const my = @max(qy, 0);
-    return @min(@max(qx, qy), 0) + cornerLen(mx, my, shape) - r;
+    return @min(@max(qx, qy), 0) + @sqrt(mx * mx + my * my) - r;
 }
 
 fn clamp01(x: f32) f32 {
@@ -135,7 +115,7 @@ fn clamp01(x: f32) f32 {
 pub const Coverage = struct { fill: f32, border: f32 };
 
 pub fn boxCoverage(q: *const Quad, px: f32, py: f32) Coverage {
-    const outer = clamp01(0.5 - shapedDistance(px, py, q.rect, q.radii, q.shape));
+    const outer = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
     const bt = q.border[0];
     const br = q.border[1];
     const bb = q.border[2];
@@ -149,7 +129,7 @@ pub fn boxCoverage(q: *const Quad, px: f32, py: f32) Coverage {
         @max(q.radii[2] - @max(bb, br), 0),
         @max(q.radii[3] - @max(bb, bl), 0),
     };
-    const inner = clamp01(0.5 - shapedDistance(px, py, inner_rect, inner_radii, q.shape));
+    const inner = clamp01(0.5 - roundedDistance(px, py, inner_rect, inner_radii));
     return .{ .fill = inner, .border = @max(outer - inner, 0) };
 }
 
@@ -167,11 +147,11 @@ pub fn shadowCoverage(q: *const Quad, px: f32, py: f32) f32 {
         return in0 * in1;
     }
     if (q.params[0] > 0.5) {
-        const mask = clamp01(0.5 - shapedDistance(px, py, q.rect, q.radii, q.shape));
-        const t = clamp01(0.5 - shapedDistance(px, py, q.uv, q.fill2, q.shape) / blur);
+        const mask = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
+        const t = clamp01(0.5 - roundedDistance(px, py, q.uv, q.fill2) / blur);
         return mask * (1 - t * t * (3 - 2 * t));
     }
-    const d = shapedDistance(px, py, q.rect, q.radii, q.shape);
+    const d = roundedDistance(px, py, q.rect, q.radii);
     const t = clamp01(0.5 - d / blur);
     return t * t * (3 - 2 * t);
 }

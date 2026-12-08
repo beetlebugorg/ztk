@@ -168,21 +168,52 @@ pub fn ownVals(w: *Widget, item: *ItemT) ![]?[]u8 {
 }
 
 /// `attr`, parsed from the texts `from`, with each text that points into
-/// a text of `from` moved to the same place in the copy `to`.
+/// a text of `from` moved to the same place in the copy `to`. A field can
+/// also point at a default text outside `from`, so the search goes over
+/// the few texts that are set, not over each option of the item.
 fn rebase(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Attr {
+    var set: [64]u16 = undefined;
+    var k: usize = 0;
+    for (from, 0..) |v, i| {
+        if (v == null) continue;
+        if (k == set.len) return rebaseAll(attr, from, to);
+        set[k] = @intCast(i);
+        k += 1;
+    }
     var a = attr;
     inline for (@typeInfo(items.Attr).@"struct".field_names) |name| {
         if (@FieldType(items.Attr, name) == []const u8) {
             const v = @field(a, name);
             const p = @intFromPtr(v.ptr);
-            for (from, to) |old, new| {
+            if (v.len > 0) for (set[0..k]) |i| {
+                const o = from[i].?;
+                const start = @intFromPtr(o.ptr);
+                if (p >= start and p + v.len <= start + o.len) {
+                    @field(a, name) = to[i].?[p - start ..][0..v.len];
+                    break;
+                }
+            };
+        }
+    }
+    return a;
+}
+
+/// `rebase` over each option, for an item with more texts set than its
+/// list holds.
+fn rebaseAll(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Attr {
+    var a = attr;
+    inline for (@typeInfo(items.Attr).@"struct".field_names) |name| {
+        if (@FieldType(items.Attr, name) == []const u8) {
+            const v = @field(a, name);
+            const p = @intFromPtr(v.ptr);
+            if (v.len > 0) for (from, to) |old, new| {
                 const o = old orelse continue;
                 const start = @intFromPtr(o.ptr);
-                if (p >= start and p + v.len <= start + o.len and v.len > 0) {
+                if (p >= start and p + v.len <= start + o.len) {
                     @field(a, name) = new.?[p - start ..][0..v.len];
                     break;
                 }
-            }
+            };
         }
     }
     return a;

@@ -162,9 +162,6 @@ pub const Style = struct {
     relief: Relief = .solid,
     /// A negative number is a percentage: -50 means 50 %.
     radius: [4]f32 = .{ 0, 0, 0, 0 },
-    /// `corner-shape: squircle`: the corners are superellipses of degree
-    /// 4 (Quad.shape 1) with the same radius.
-    corner_smooth: bool = false,
     padding: geom.Insets = .{},
     font: font_mod.FontDesc = .{},
     opacity: f32 = 1,
@@ -1213,7 +1210,6 @@ const Ctx = struct {
                 .border_color => st.border_color = src.border_color,
                 .border_style => st.relief = src.relief,
                 .border_radius => st.radius = src.radius,
-                .corner_shape => st.corner_smooth = src.corner_smooth,
                 .padding => st.padding = src.padding,
                 .padding_top => st.padding.top = src.padding.top,
                 .padding_right => st.padding.right = src.padding.right,
@@ -1275,10 +1271,6 @@ const Ctx = struct {
                 if (reliefOf(v[0].ident)) |r| st.relief = r;
             },
             .border_radius => c.applyRadius(st, v),
-            .corner_shape => if (v.len == 1 and v[0] == .ident) {
-                if (std.ascii.eqlIgnoreCase(v[0].ident, "squircle")) st.corner_smooth = true;
-                if (std.ascii.eqlIgnoreCase(v[0].ident, "round")) st.corner_smooth = false;
-            },
             .padding => if (css_value.parseSides(v)) |sides| {
                 st.padding = .{
                     .top = c.px(sides[0], em),
