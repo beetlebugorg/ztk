@@ -1237,7 +1237,17 @@ pub const Painter = struct {
             }
             const ox: f64 = p.xf.x(lx);
             const oy: f64 = p.xf.y(base);
-            for (run.glyphs) |g| {
+            // Glyph quads of glyphs turned in the atlas, at the turned
+            // pens. A stipple, a font of the system, or a color glyph
+            // keeps the pixels of the level glyphs, turned one by one.
+            const turned = mask == null and blk: {
+                const o = t.to(ox, oy);
+                const saved = p.b.clip;
+                defer p.b.clip = saved;
+                p.b.clip = p.xf.clip;
+                break :blk try p.b.textTurned(&app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
+            };
+            if (!turned) for (run.glyphs) |g| {
                 var font = run.font;
                 var k = g.face;
                 while (k > 0) : (k -= 1) font = font.fallback orelse break;
@@ -1250,7 +1260,7 @@ pub const Painter = struct {
                 const ix = whole + @as(f64, @floatFromInt(bm.left));
                 const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
                 try p.turnedImage(t, bm, ix, iy, color, mask);
-            }
+            };
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {

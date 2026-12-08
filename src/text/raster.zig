@@ -120,14 +120,24 @@ fn mid(a: Pt, b: Pt) Pt {
 /// Makes the coverage image of an outline at a scale (device pixels for
 /// each font unit), moved right by `sub_x` of a pixel (0 to 0.75).
 pub fn rasterize(gpa: std.mem.Allocator, o: ttf.Outline, scale: f32, sub_x: f32) !Bitmap {
+    return rasterizeXf(gpa, o, .{ .a = scale, .d = -scale, .e = sub_x });
+}
+
+/// The transform of `rasterizeXf` from the units of a font (y up) to
+/// pixels (y down): x' = a x + c y + e, y' = b x + d y + f.
+pub const Xf = struct { a: f32, b: f32 = 0, c: f32 = 0, d: f32, e: f32 = 0, f: f32 = 0 };
+
+/// `rasterize` with a transform, such as a turn of the glyph about its
+/// origin, with an offset of less than a pixel in x and y.
+pub fn rasterizeXf(gpa: std.mem.Allocator, o: ttf.Outline, xf: Xf) !Bitmap {
     if (o.points.len == 0) return .{ .width = 0, .height = 0, .left = 0, .top = 0, .pixels = &.{} };
     var min_x: f32 = std.math.floatMax(f32);
     var min_y: f32 = std.math.floatMax(f32);
     var max_x: f32 = -std.math.floatMax(f32);
     var max_y: f32 = -std.math.floatMax(f32);
     for (o.points) |p| {
-        const x = p.x * scale + sub_x;
-        const y = -p.y * scale;
+        const x = xf.a * p.x + xf.c * p.y + xf.e;
+        const y = xf.b * p.x + xf.d * p.y + xf.f;
         min_x = @min(min_x, x);
         max_x = @max(max_x, x);
         min_y = @min(min_y, y);
@@ -158,8 +168,8 @@ pub fn rasterize(gpa: std.mem.Allocator, o: ttf.Outline, scale: f32, sub_x: f32)
         start = end + 1;
         if (pts.len < 2) continue;
         const tp = struct {
-            fn at(p: ttf.Point, scale_: f32, sx: f32, ox_: f32, oy_: f32) Pt {
-                return .{ .x = p.x * scale_ + sx - ox_, .y = -p.y * scale_ - oy_ };
+            fn at(p: ttf.Point, t: Xf, ox_: f32, oy_: f32) Pt {
+                return .{ .x = t.a * p.x + t.c * p.y + t.e - ox_, .y = t.b * p.x + t.d * p.y + t.f - oy_ };
             }
         }.at;
         // Find the start: an on-curve point, or the middle of two off-curve points.
@@ -168,13 +178,13 @@ pub fn rasterize(gpa: std.mem.Allocator, o: ttf.Outline, scale: f32, sub_x: f32)
         var have_on = false;
         for (pts, 0..) |p, i| if (p.on_curve) {
             first_idx = i;
-            first = tp(p, scale, sub_x, ox, oy);
+            first = tp(p, xf, ox, oy);
             have_on = true;
             break;
         };
         var first_off_start = false;
         if (!have_on) {
-            first = mid(tp(pts[0], scale, sub_x, ox, oy), tp(pts[pts.len - 1], scale, sub_x, ox, oy));
+            first = mid(tp(pts[0], xf, ox, oy), tp(pts[pts.len - 1], xf, ox, oy));
             first_off_start = true;
         }
         var cur = first;
@@ -184,7 +194,7 @@ pub fn rasterize(gpa: std.mem.Allocator, o: ttf.Outline, scale: f32, sub_x: f32)
         const count = if (first_off_start) n else n - 1;
         while (k < count) : (k += 1) {
             const idx = if (first_off_start) k else (first_idx + 1 + k) % n;
-            const p = tp(pts[idx], scale, sub_x, ox, oy);
+            const p = tp(pts[idx], xf, ox, oy);
             if (pts[idx].on_curve) {
                 if (pending) |c| {
                     flatten(&acc, cur, c, p);
