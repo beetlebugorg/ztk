@@ -85,6 +85,7 @@ The wheel has the package `ztk_tkinter` (`packaging/python`), the libraries of e
 |---|---|---|
 | python.org 3.13.17, Windows 11 x64 | `tcl86t.dll`, `tk86t.dll` (8.6.15) | Level 8.6, each test passes (2026-12-08). |
 | python.org 3.14.10, Windows 11 x64 | `tcl90.dll`, `tcl9tk90.dll`, `libtommath.dll` (9.0.4) | Level 9.0, each test passes (2026-12-08). |
+| `actions/setup-python` 3.13.17 and 3.14.10 on the runner `windows-latest` of GitHub Actions | `tcl86t.dll`, `tk86t.dll`; `tcl90.dll`, `tcl9tk90.dll`, `libtommath.dll` | Levels 8.6 and 9.0, each test passes (the job Test (Windows), 2026-12-08). |
 | The Microsoft Store Python | | Not run: the host has none. |
 
 ## What libztk has
