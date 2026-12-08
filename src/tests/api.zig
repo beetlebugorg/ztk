@@ -670,6 +670,18 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
         try t.expect(try fast.entry_insert(&c, h, "0", ">"));
         _ = try ui.it.eval(".t1 insert end {hello world}; .t1 delete 5 end; .t1 insert 0 >");
         try t.expectEqualStrings(try ui.it.str(try ui.it.eval(".t1 get")), (try fast.entry_get(&c, h)).?);
+        // The cursor and the selection, as through Tcl.
+        try t.expect(try fast.entry_icursor(&c, h, "2"));
+        try t.expect(try fast.entry_select(&c, h, "1", "end"));
+        _ = try ui.it.eval(".t1 icursor 2; .t1 selection range 1 end");
+        inline for (.{ "index insert", "index sel.first", "index sel.last" }) |q| {
+            const a = try ui.it.str(try ui.it.eval(".f1 " ++ q));
+            const b = try ui.it.str(try ui.it.eval(".t1 " ++ q));
+            try t.expectEqualStrings(b, a);
+        }
+        try t.expect(try fast.entry_select_clear(&c, h));
+        try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(".f1 selection present")));
+        try t.expectError(error.Refused, fast.entry_select(&c, h, "0", "nowhere"));
         // A bad index is the error of Tcl.
         try t.expectError(error.Refused, fast.entry_insert(&c, h, "nowhere", "x"));
         // A disabled entry takes no edit, as through Tcl.

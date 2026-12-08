@@ -72,7 +72,7 @@ A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of
 |---|---|---|---|
 | `ztk_entry_get` (`EntryGet`) | 6.5 ns | 48 ns | |
 | `ztk_label_get_text` (`GetText`) | 15 ns | 56 ns | |
-| `ztk_entry_icursor` (`EntryIcursor`) | 86 ns | 126 ns | 107 ns |
+| `ztk_entry_icursor` (`EntryIcursor`) | 24 ns | 59 ns | 38 ns |
 | `ztk_label_set` with two options (`Set`) | 90 ns | 160 ns | 126 ns |
 
 ## Not measured yet

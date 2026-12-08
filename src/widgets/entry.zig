@@ -757,7 +757,7 @@ fn armTimer(w: *Widget, d: *Data, from_us: ?i64) void {
 }
 
 /// Shows the caret and starts the on time again.
-fn restartCaret(w: *Widget) void {
+pub fn restartCaret(w: *Widget) void {
     const d = dataOf(w);
     d.see = true;
     d.caret_on = true;

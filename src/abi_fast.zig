@@ -60,3 +60,45 @@ pub fn entry_delete(ui: *Ui, h: u64, first: [*:0]const u8, last: [*:0]const u8) 
     entry.deleteChars(w, a, b);
     return true;
 }
+
+/// `$w icursor index` of an entry.
+pub fn entry_icursor(ui: *Ui, h: u64, index: [*:0]const u8) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!entry.isEntry(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    const at = entry.parseIndex(w, app.it, .{ .str = std.mem.span(index) }) catch |e| return abi.refused(e);
+    entry.dataOf(w).edit.caret = at;
+    entry.restartCaret(w);
+    return true;
+}
+
+/// `$w selection range first last` of an entry.
+pub fn entry_select(ui: *Ui, h: u64, first: [*:0]const u8, last: [*:0]const u8) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!entry.isEntry(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    // wish reads the end first, so a bad end is the error.
+    const b = entry.parseIndex(w, app.it, .{ .str = std.mem.span(last) }) catch |e| return abi.refused(e);
+    const a = entry.parseIndex(w, app.it, .{ .str = std.mem.span(first) }) catch |e| return abi.refused(e);
+    if (w.state.disabled) return true;
+    entry.dataOf(w).edit.select(a, b);
+    entry.changed(w);
+    return true;
+}
+
+/// `$w selection clear` of an entry.
+pub fn entry_select_clear(ui: *Ui, h: u64) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!entry.isEntry(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    if (w.state.disabled) return true;
+    entry.dataOf(w).edit.clearSelection();
+    entry.changed(w);
+    return true;
+}
