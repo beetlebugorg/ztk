@@ -357,6 +357,8 @@ pub const App = struct {
     tops: std.ArrayListUnmanaged(*Widget) = .empty,
     /// The images of `image create photo`.
     images: @import("image.zig").Registry = .{},
+    /// The pictures of `ztk::draw`, by name (src/drawcmd.zig).
+    pictures: std.StringArrayHashMapUnmanaged(*@import("draw/draw.zig").Picture) = .empty,
     /// The bitmaps of the `@file` names of canvas items.
     file_bitmaps: @import("canvas/bitmaps.zig").Store = .{},
 
@@ -670,6 +672,12 @@ pub const App = struct {
         anim.deinit(app);
         app.opt_anims.deinit(app.gpa);
         app.images.deinit(app.gpa);
+        for (app.pictures.keys(), app.pictures.values()) |k, v| {
+            v.deinit(app.gpa);
+            app.gpa.destroy(v);
+            app.gpa.free(k);
+        }
+        app.pictures.deinit(app.gpa);
         app.file_bitmaps.deinit(app.gpa);
         app.fonts.deinit();
         app.atlas.deinit();

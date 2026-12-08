@@ -143,6 +143,12 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
                 if (@import("pathitem.zig").bounds(fl.*)) |bb| extra = bb;
             }
         },
+        .picture => if (c.len >= 2) {
+            // The box of the picture in its units, at the point.
+            if (w.app.pictures.get(item.style.attr.picture)) |pic| if (pic.bounds(w.app.gpa)) |bb| {
+                extra = .{ bb[0] + c[0], bb[1] + c[1], bb[2] + c[0], bb[3] + c[1] };
+            };
+        },
         .image, .bitmap, .window => if (c.len >= 2) {
             const s = pixSize(w, item);
             const o = items.anchorPixel(item.style.attr.anchor, c[0], c[1], s[0], s[1]);
@@ -160,7 +166,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
     // The extent of an image or a window can change with no change of the item.
-    item.box_state = if (item.type == .image or item.type == .window) .stale else if (b != null) .some else .none;
+    item.box_state = if (item.type == .image or item.type == .window or item.type == .picture) .stale else if (b != null) .some else .none;
     return b;
 }
 

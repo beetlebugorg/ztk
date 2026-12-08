@@ -448,6 +448,7 @@ test {
     _ = @import("tests/snapshot.zig");
     _ = @import("tests/api.zig");
     _ = @import("tests/scenecmd.zig");
+    _ = @import("tests/drawcmd.zig");
     _ = @import("tests/grapheme.zig");
     _ = @import("tests/debug.zig");
     _ = @import("debugtrace.zig");

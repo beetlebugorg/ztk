@@ -244,6 +244,20 @@ pub const Picture = struct {
         try pic.cmds.append(gpa, .{ .path = p, .op = .stroke, .stroke = o, .paint = paint });
     }
 
+    /// The box of the picture in its units: x0, y0, x1, y1, from the
+    /// points of its paths, with half the width of each stroke as if one
+    /// unit is one pixel. Null for a picture with no points.
+    pub fn bounds(pic: *const Picture, gpa: Allocator) ?[4]f64 {
+        var b: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
+        for (pic.cmds.items) |c| {
+            var flat = pathdata.flatten(gpa, c.path.segs.items, 0.5) catch return null;
+            defer flat.deinit(gpa);
+            const h: f64 = if (c.op == .stroke) c.stroke.width_px / 2 else 0;
+            for (flat.all) |q| b = .{ @min(b[0], q[0] - h), @min(b[1], q[1] - h), @max(b[2], q[0] + h), @max(b[3], q[1] + h) };
+        }
+        return if (b[0] <= b[2] and b[1] <= b[3]) b else null;
+    }
+
     /// The mesh of command `i` at `ppu` pixels for each unit of the path.
     /// It makes the mesh again only when `ppu` is more than 2 times, or
     /// less than half, the `ppu` of the mesh that it has.

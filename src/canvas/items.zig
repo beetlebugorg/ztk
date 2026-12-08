@@ -12,9 +12,9 @@ const options = @import("../options.zig");
 const path = @import("../path.zig");
 
 /// The item types: the types of Tk, then the types of ztk (`path`).
-pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path };
+pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path, picture };
 
-pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path" };
+pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path", "picture" };
 
 /// The count of the item types of Tk, at the start of `type_names`.
 pub const tk_types = 9;
@@ -81,6 +81,7 @@ pub const Field = enum {
     active_background,
     disabled_background,
     window,
+    picture,
     win_width,
     win_height,
     stipple,
@@ -281,6 +282,13 @@ const window_opts = [_]Opt{
     o("-width", "0", .win_width),    o("-window", "", .window),
 };
 
+/// A picture item: a picture of `ztk::draw` at a point, with its
+/// transform (docs/commands/draw.md).
+const picture_opts = [_]Opt{
+    o("-picture", "", .picture), o("-state", "", .state),
+    o("-tags", "", .tags),
+} ++ ext_common;
+
 pub fn optsOf(t: Type) []const Opt {
     return switch (t) {
         .arc => &arc_opts,
@@ -292,6 +300,7 @@ pub fn optsOf(t: Type) []const Opt {
         .text => &text_opts,
         .window => &window_opts,
         .path => &path_opts,
+        .picture => &picture_opts,
     };
 }
 
@@ -354,6 +363,8 @@ pub const Attr = struct {
     active_background: ?geom.Color = null,
     disabled_background: ?geom.Color = null,
     window: []const u8 = "",
+    /// The name of the picture of a picture item (`ztk::draw`).
+    picture: []const u8 = "",
     win_width: f64 = 0,
     win_height: f64 = 0,
     /// The matrix of `-transform` (`xform.zig`), or null for none.
@@ -693,6 +704,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             if (text.len > 0) if (names.window(names.ctx, text)) |m| return m;
             a.window = text;
         },
+        .picture => a.picture = text,
     }
     return null;
 }
@@ -803,7 +815,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             return .{ fl(extra[0] - wd) - 1, fl(extra[1] - wd) - 1, cl(extra[2] + wd) + 1, cl(extra[3] + wd) + 1 };
         },
         // The size of these items comes from the caller: the text, the image, or the window.
-        .text, .image, .bitmap, .window => {
+        .text, .image, .bitmap, .window, .picture => {
             if (coords.len < 2 or extra[2] <= extra[0] or extra[3] <= extra[1]) return null;
             return .{ fl(extra[0]), fl(extra[1]), cl(extra[2]), cl(extra[3]) };
         },

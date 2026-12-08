@@ -1,0 +1,1 @@
+- New command `ztk::draw` and canvas item type `picture`: a script makes named pictures of fills and strokes of SVG path data, and a canvas item shows a picture at a point with its `-transform`. The picture keeps its triangles, so a move, a scroll, or a turn of an item makes no new triangles.

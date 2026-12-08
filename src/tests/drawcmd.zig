@@ -1,0 +1,65 @@
+//! Tests of `ztk::draw` and the canvas item `picture` on the headless
+//! backend: the pixels of a fill and a stroke, the box of an item, a
+//! change of a picture at the next frame, and the errors.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+fn pixel(h: *Harness, x: usize, y: usize) [3]u8 {
+    const img = h.head.image(h.win).?;
+    const c = h.app.find(".c").?;
+    const px = img.pixels[((@as(usize, @intCast(c.geom.y)) + y) * img.width + @as(usize, @intCast(c.geom.x)) + x) * 4 ..][0..3];
+    return px.*;
+}
+
+test "draw: a picture item shows the fill and the stroke of its picture" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::draw create sq
+        \\ztk::draw fill sq {M 0 0 h 40 v 40 h -40 Z M 10 10 v 20 h 20 v -20 Z} -color #ff0000
+        \\ztk::draw stroke sq {M 0 50 h 40} -color #0000ff -width 4
+        \\canvas .c -width 200 -height 100 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create picture 20 20 -picture sq -tags p
+        \\update
+    );
+    try t.expectEqualStrings("picture", try h.eval(".c type p"));
+    // The fill, its hole, and the stroke.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 25, 25));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 40, 40));
+    try t.expectEqual([3]u8{ 0, 0, 255 }, pixel(&h, 40, 70));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 100, 40));
+    // The box of the item is the box of the picture at its point, with
+    // half the width of the stroke on each side.
+    try t.expectEqualStrings("18 20 62 72", try h.eval(".c bbox p"));
+    // A move takes the picture with it.
+    _ = try h.eval(".c move p 100 0; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 125, 25));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 25, 25));
+    // A change of the picture shows at the next frame.
+    _ = try h.eval("ztk::draw clear sq; update");
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 125, 25));
+    try t.expectEqualStrings("", try h.eval(".c bbox p"));
+    _ = try h.eval("ztk::draw fill sq {M 0 0 h 10 v 10 h -10 Z} -color #00ff00; update");
+    try t.expectEqual([3]u8{ 0, 255, 0 }, pixel(&h, 125, 25));
+    // A deleted picture draws nothing.
+    _ = try h.eval("ztk::draw delete sq; update");
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 125, 25));
+}
+
+test "draw: the errors of ztk::draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::draw create a");
+    try t.expectEqualStrings("picture \"a\" already exists", try h.evalError("ztk::draw create a"));
+    try t.expectEqualStrings("picture \"b\" does not exist", try h.evalError("ztk::draw fill b {M 0 0 L 1 0 L 0 1 Z}"));
+    try t.expectEqualStrings("bad path data \"L 1 1\"", try h.evalError("ztk::draw fill a {L 1 1}"));
+    try t.expectEqualStrings("bad option \"-width\": must be -color or -opacity", try h.evalError("ztk::draw fill a {M 0 0 L 1 0 L 0 1 Z} -width 2"));
+    try t.expectEqualStrings("bad join \"x\": must be miter, round, or bevel", try h.evalError("ztk::draw stroke a {M 0 0 L 1 1} -join x"));
+    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, clear, delete, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("a", try h.eval("ztk::draw names"));
+}

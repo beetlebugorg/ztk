@@ -197,7 +197,7 @@ const no_extra: Extra = .{};
 
 pub fn hasExtra(t: items.Type) bool {
     return switch (t) {
-        .text, .image, .bitmap, .window, .path => true,
+        .text, .image, .bitmap, .window, .path, .picture => true,
         else => false,
     };
 }

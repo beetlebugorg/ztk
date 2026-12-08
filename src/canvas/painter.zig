@@ -576,6 +576,32 @@ pub const Painter = struct {
         try p.meshFill(sh, cf);
     }
 
+    /// A picture item: the meshes of its picture, from the units of the
+    /// picture at the point of the item, through the transform of the
+    /// item, to device pixels. The picture keeps its meshes, so a move or
+    /// a scroll makes no new triangles.
+    fn picture(p: *Painter, it: *ItemT) !void {
+        const c = it.coords();
+        if (c.len < 2) return;
+        const pic = p.w.app.pictures.get(it.style.attr.picture) orelse return;
+        const t = it.style.attr.transform orelse xform.identity;
+        const item_m: draw.Mat = .{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] };
+        const m = draw.Mat.scale(p.xf.s, p.xf.s).mul(draw.Mat.translate(p.xf.ox, p.xf.oy)).mul(item_m).mul(draw.Mat.translate(c[0], c[1]));
+        const b = p.b;
+        const off = b.off;
+        const scale = b.scale;
+        const clip = b.clip;
+        defer {
+            b.off = off;
+            b.scale = scale;
+            b.clip = clip;
+        }
+        b.off = .{};
+        b.scale = 1;
+        b.clip = p.xf.clip;
+        try b.picture(pic, m);
+    }
+
     /// A fill with one color as a mesh of the drawing API.
     fn meshFill(p: *Painter, s: *const path.Shape, c: [4]f32) !void {
         var m: draw.Mesh = .{};
@@ -827,6 +853,7 @@ pub const Painter = struct {
                 };
             },
             .text => try p.text(it, col),
+            .picture => try p.picture(it),
             .image => {
                 const name = imageName(w, it);
                 const ph = w.app.images.find(name) orelse return;
