@@ -105,6 +105,8 @@ set covers {
     selectionGet selection tkAppname tk tkwaitVariable tkwait
     clockGet ztk::clock snapshot ztk::snapshot widgetTree ztk::tree recentAdd ztk::recent
     taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
+    injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
+    trayCreate ztk::tray dndDrag ztk::dnd
 }
 set zigcmds {}
 foreach {fn cmd} $covers {

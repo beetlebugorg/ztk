@@ -5,6 +5,7 @@
 //! - `Press`: no words.
 //! - `Scroll`: two fractions, first and last.
 //! - `Data`: the last word (the status, the bytes, or the new menu).
+//! - `Action`: as `Data`, from the field `%a` (the action of a tray icon).
 //! - `Validate`: the script ends with the fields `%d %i %P %s %S %V`, so
 //!   the words are those six values. The result is a boolean of Tk.
 //! - `Event`: the script of `bind` ends with `%x %y %X %Y %b %K %A %D %w
@@ -20,6 +21,7 @@ const t = @import("types.zig");
 pub fn suffix(comptime E: type) []const u8 {
     return switch (E) {
         t.Validate => " %d %i %P %s %S %V",
+        t.Action => " %a",
         t.Event => " %x %y %X %Y %b %K %A %D %w %h %s %d",
         else => "",
     };
@@ -49,7 +51,7 @@ pub fn parse(comptime E: type, words: []const []const u8) ?E {
             e.first = std.fmt.parseFloat(f64, words[0]) catch return null;
             e.last = std.fmt.parseFloat(f64, words[1]) catch return null;
         },
-        t.Data => e.data = if (words.len > 0) words[words.len - 1] else "",
+        t.Data, t.Action => e.data = if (words.len > 0) words[words.len - 1] else "",
         t.Validate => {
             if (words.len < 6) return null;
             e.action = std.fmt.parseInt(i32, words[0], 10) catch -1;

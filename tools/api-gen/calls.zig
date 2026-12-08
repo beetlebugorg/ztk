@@ -545,6 +545,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
                     .event => "func(w Widget, e Event)",
                     .press => "func(w Widget)",
+                    .data => "func(w Widget, text string)",
                     else => @compileError("api-gen: no Go positional callback"),
                 }),
                 else => unreachable,

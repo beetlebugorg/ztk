@@ -114,6 +114,28 @@ extern fn ztk_taskbar_set_progress(ui: *Ui, *const anyopaque, *const anyopaque) 
 extern fn ztk_taskbar_set_badge(ui: *Ui, i64) c_int;
 extern fn ztk_taskbar_attention(ui: *Ui) c_int;
 extern fn ztk_hotkey_remove(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_inject_motion(ui: *Ui, u64, i64, i64, *const anyopaque) c_int;
+extern fn ztk_inject_press(ui: *Ui, u64, i64, i64, i64, *const anyopaque) c_int;
+extern fn ztk_inject_release(ui: *Ui, u64, i64, i64, i64, *const anyopaque) c_int;
+extern fn ztk_inject_wheel(ui: *Ui, u64, i64, i64, i64, *const anyopaque) c_int;
+extern fn ztk_inject_key(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_inject_text(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_inject_url(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_inject_file(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_photo_crop(ui: *Ui, *const anyopaque, *const anyopaque, i64, i64, i64, i64) c_int;
+extern fn ztk_photo_flip(ui: *Ui, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_photo_orient(ui: *Ui, *const anyopaque, *const anyopaque, i64) c_int;
+extern fn ztk_photo_resize(ui: *Ui, *const anyopaque, *const anyopaque, i64, i64, *const anyopaque) c_int;
+extern fn ztk_photo_rotate(ui: *Ui, *const anyopaque, *const anyopaque, i64, *const anyopaque) c_int;
+extern fn ztk_animate_cancel(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_animate_pause(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_animate_resume(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_flex_container(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_flex_item(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_flex_forget(ui: *Ui, u64) c_int;
+extern fn ztk_tray_configure(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_tray_destroy(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_dnd_drag(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_bell(ui: *Ui, u64) c_int;
 extern fn ztk_tooltip(ui: *Ui, u64, *const anyopaque) c_int;
 
@@ -661,11 +683,121 @@ export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int
                 break :r ztk_hotkey_remove(ui, @ptrFromInt(a[0]));
             },
             107 => r: {
+                if (a.len < 4) return ui.fail(error.BadArgument);
+                i += 5;
+                break :r ztk_inject_motion(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @ptrFromInt(a[3]));
+            },
+            108 => r: {
+                if (a.len < 5) return ui.fail(error.BadArgument);
+                i += 6;
+                break :r ztk_inject_press(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @ptrFromInt(a[4]));
+            },
+            109 => r: {
+                if (a.len < 5) return ui.fail(error.BadArgument);
+                i += 6;
+                break :r ztk_inject_release(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @ptrFromInt(a[4]));
+            },
+            110 => r: {
+                if (a.len < 5) return ui.fail(error.BadArgument);
+                i += 6;
+                break :r ztk_inject_wheel(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @ptrFromInt(a[4]));
+            },
+            111 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_inject_key(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            112 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_inject_text(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            113 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_inject_url(ui, a[0], @ptrFromInt(a[1]));
+            },
+            114 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_inject_file(ui, a[0], @ptrFromInt(a[1]));
+            },
+            115 => r: {
+                if (a.len < 6) return ui.fail(error.BadArgument);
+                i += 7;
+                break :r ztk_photo_crop(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]), @bitCast(a[5]));
+            },
+            116 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_photo_flip(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            117 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_photo_orient(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @bitCast(a[2]));
+            },
+            118 => r: {
+                if (a.len < 5) return ui.fail(error.BadArgument);
+                i += 6;
+                break :r ztk_photo_resize(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @bitCast(a[2]), @bitCast(a[3]), @ptrFromInt(a[4]));
+            },
+            119 => r: {
+                if (a.len < 4) return ui.fail(error.BadArgument);
+                i += 5;
+                break :r ztk_photo_rotate(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @bitCast(a[2]), @ptrFromInt(a[3]));
+            },
+            120 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_animate_cancel(ui, @ptrFromInt(a[0]));
+            },
+            121 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_animate_pause(ui, @ptrFromInt(a[0]));
+            },
+            122 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_animate_resume(ui, @ptrFromInt(a[0]));
+            },
+            123 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_flex_container(ui, a[0], @ptrFromInt(a[1]));
+            },
+            124 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_flex_item(ui, a[0], @ptrFromInt(a[1]));
+            },
+            125 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_flex_forget(ui, a[0]);
+            },
+            126 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_tray_configure(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+            },
+            127 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_tray_destroy(ui, @ptrFromInt(a[0]));
+            },
+            128 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_dnd_drag(ui, a[0], @ptrFromInt(a[1]));
+            },
+            129 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_bell(ui, a[0]);
             },
-            108 => r: {
+            130 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tooltip(ui, a[0], @ptrFromInt(a[1]));

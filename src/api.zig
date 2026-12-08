@@ -51,6 +51,7 @@ pub const EventGenerate = types.EventGenerate;
 pub const Event = types.Event;
 pub const Validate = types.Validate;
 pub const Data = types.Data;
+pub const Action = types.Action;
 pub const Scroll = types.Scroll;
 pub const A11y = types.A11y;
 pub const Side = types.Side;

@@ -251,6 +251,110 @@ pub const Hotkey = struct { sequence: []const u8, command: Callback(Press) };
 /// A limit and the script that runs under it (`ztk::limit`).
 pub const Limited = struct { limit: i64, script: []const u8 };
 
+/// A point of `ztk::inject`, and the modifiers that are down, such as
+/// "Shift Control".
+pub const PointerArgs = struct { x: i64, y: i64, state: ?[]const u8 = null };
+/// A mouse button and a point of `ztk::inject press` and `release`.
+pub const ButtonArgs = struct { button: i64, x: i64, y: i64, state: ?[]const u8 = null };
+/// A turn of the wheel at a point: 120 is one step up (`ztk::inject wheel`).
+pub const WheelArgs = struct { x: i64, y: i64, delta: i64, state: ?[]const u8 = null };
+/// A key symbol, such as "Return" or "a" (`ztk::inject key`).
+pub const KeyArgs = struct { keysym: []const u8, state: ?[]const u8 = null };
+/// Text that the keyboard types (`ztk::inject text`).
+pub const TypedText = struct { text: []const u8, state: ?[]const u8 = null };
+/// A URL that the system opens in the app (`ztk::inject url`).
+pub const UrlArg = struct { url: []const u8 };
+
+/// A rectangle of a photo into another photo (`ztk::photo crop`).
+pub const CropArgs = struct { src: []const u8, dst: []const u8, x1: i64, y1: i64, x2: i64, y2: i64 };
+/// A flip of a photo: horizontal or vertical (`ztk::photo flip`).
+pub const FlipArgs = struct { src: []const u8, dst: []const u8, axis: []const u8 };
+/// An EXIF orientation from 1 to 8 to undo (`ztk::photo orient`).
+pub const OrientArgs = struct { src: []const u8, dst: []const u8, orientation: i64 };
+/// A new size of a photo; 0 keeps the aspect (`ztk::photo resize`).
+pub const ResizeArgs = struct {
+    src: []const u8,
+    dst: []const u8,
+    width: i64,
+    height: i64,
+    /// smooth or nearest.
+    filter: ?[]const u8 = null,
+};
+/// A turn of a photo in degrees, anticlockwise (`ztk::photo rotate`).
+pub const RotateArgs = struct { src: []const u8, dst: []const u8, degrees: i64, background: ?[]const u8 = null };
+/// The bytes of a JPEG as base64 (`ztk::photo orientation`).
+pub const ImageData = struct { data: []const u8 };
+
+/// An animation of one option of a widget to a value, such as
+/// "-background" to "red" (`ztk::animate`).
+pub const AnimateArgs = struct {
+    option: []const u8,
+    value: []const u8,
+    duration: ?i64 = null,
+    /// linear, ease, ease-in, ease-out, ease-in-out, or a cubic-bezier.
+    easing: ?[]const u8 = null,
+    delay: ?i64 = null,
+    repeat: ?i64 = null,
+};
+
+/// The options of a flex container (`flex container`).
+pub const FlexBox = struct {
+    /// row, row-reverse, column, or column-reverse.
+    direction: ?[]const u8 = null,
+    /// nowrap, wrap, or wrap-reverse.
+    wrap: ?[]const u8 = null,
+    /// start, end, center, space-between, space-around, or space-evenly.
+    justify: ?[]const u8 = null,
+    /// start, end, center, or stretch.
+    align_: ?[]const u8 = null,
+    aligncontent: ?[]const u8 = null,
+    /// One or two screen distances.
+    gap: ?[]const u8 = null,
+    /// One to four screen distances.
+    padding: ?[]const u8 = null,
+};
+/// The options of an item of a flex container (`flex configure`).
+pub const FlexItem = struct {
+    grow: ?f64 = null,
+    shrink: ?f64 = null,
+    /// auto or a screen distance.
+    basis: ?[]const u8 = null,
+    /// auto, start, end, center, or stretch.
+    align_: ?[]const u8 = null,
+    order: ?i64 = null,
+    /// One to four screen distances.
+    margin: ?[]const u8 = null,
+};
+
+/// A new icon of the tray of the system (`ztk::tray create`).
+pub const TrayArgs = struct {
+    command: Callback(Action),
+    /// A photo image.
+    image: ?[]const u8 = null,
+    tooltip: ?[]const u8 = null,
+    menu: ?Widget = null,
+    /// macOS: the image in the colors of the menu bar.
+    template: ?bool = null,
+};
+/// The options of an icon of the tray (`ztk::tray configure`).
+pub const TrayOptions = struct {
+    name: []const u8,
+    image: ?[]const u8 = null,
+    tooltip: ?[]const u8 = null,
+    menu: ?Widget = null,
+    template: ?bool = null,
+};
+
+/// The data of a drag out of the app (`ztk::dnd drag`).
+pub const DragArgs = struct {
+    /// The paths of the files, as a Tcl list.
+    files: ?[]const u8 = null,
+    text: ?[]const u8 = null,
+    move_: ?bool = null,
+    /// A photo image that the pointer carries.
+    image: ?[]const u8 = null,
+};
+
 /// The place of `tk_popup` on the screen.
 pub const Popup = struct { x: i32, y: i32 };
 
@@ -308,6 +412,10 @@ pub const Bind = struct {
     sequence: []const u8,
     command: Callback(Event),
 };
+
+/// The action of a tray icon: click, double, or menu (the `%a` of the
+/// `-command` of `ztk::tray`).
+pub const Action = struct { widget: Widget, data: []const u8 };
 
 /// An event with text: the status of `exitcommand`, the bytes of
 /// `inputcommand`, or the path of the new menu of `tearoffcommand`.

@@ -355,6 +355,86 @@ pub fn limitMemory(ui: *Ui, limit: i64, script: []const u8) Error![]const u8 {
     return ui.runCall(calls.limit_memory, types.Limited{ .limit = limit, .script = script });
 }
 
+/// Copies a rectangle of a photo into another (`ztk::photo crop`).
+pub fn photoCrop(ui: *Ui, a: types.CropArgs) Error!void {
+    return ui.runCall(calls.photo_crop, a);
+}
+
+/// Flips a photo into another (`ztk::photo flip`).
+pub fn photoFlip(ui: *Ui, a: types.FlipArgs) Error!void {
+    return ui.runCall(calls.photo_flip, a);
+}
+
+/// Turns a photo upright from its EXIF orientation (`ztk::photo orient`).
+pub fn photoOrient(ui: *Ui, a: types.OrientArgs) Error!void {
+    return ui.runCall(calls.photo_orient, a);
+}
+
+/// The EXIF orientation of a JPEG as base64 (`ztk::photo orientation`).
+pub fn photoOrientation(ui: *Ui, data: []const u8) Error!i64 {
+    return ui.runCall(calls.photo_orientation, types.ImageData{ .data = data });
+}
+
+/// Scales a photo into another (`ztk::photo resize`).
+pub fn photoResize(ui: *Ui, a: types.ResizeArgs) Error!void {
+    return ui.runCall(calls.photo_resize, a);
+}
+
+/// Turns a photo into another (`ztk::photo rotate`).
+pub fn photoRotate(ui: *Ui, a: types.RotateArgs) Error!void {
+    return ui.runCall(calls.photo_rotate, a);
+}
+
+/// Stops an animation (`ztk::animate cancel`).
+pub fn animateCancel(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.animate_cancel, types.Id{ .id = id });
+}
+
+/// Pauses an animation (`ztk::animate pause`).
+pub fn animatePause(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.animate_pause, types.Id{ .id = id });
+}
+
+/// Runs a paused animation again (`ztk::animate resume`).
+pub fn animateResume(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.animate_resume, types.Id{ .id = id });
+}
+
+/// The ids of the running animations (`ztk::animate info`).
+pub fn animateInfo(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.animate_info, .{});
+}
+
+/// True when the system asks for less motion (`ztk::animate reduce`).
+pub fn animateReduce(ui: *Ui) Error!bool {
+    return ui.runCall(calls.animate_reduce, .{});
+}
+
+/// Makes a tray icon and gives its name (`ztk::tray create`).
+pub fn trayCreate(ui: *Ui, a: types.TrayArgs) Error![]const u8 {
+    return ui.runCall(calls.tray_create, a);
+}
+
+/// Changes a tray icon (`ztk::tray configure`).
+pub fn trayConfigure(ui: *Ui, o: types.TrayOptions) Error!void {
+    return ui.runCall(calls.tray_configure, o);
+}
+
+/// Removes a tray icon (`ztk::tray destroy`).
+pub fn trayDestroy(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.tray_destroy, types.Name{ .name = name });
+}
+
+/// The names of the tray icons (`ztk::tray names`).
+pub fn trayNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tray_names, .{});
+}
+
+/// The bytes of a dropped file as base64 (`ztk::dnd read`).
+pub fn dndRead(ui: *Ui, file: []const u8) Error![]const u8 {
+    return ui.runCall(calls.dnd_read, types.FileArg{ .file = file });
+}
+
 /// Makes a named font and gives its name (`font create`).
 pub fn fontCreate(ui: *Ui, spec: types.FontSpec) Error![]const u8 {
     return ui.runCall(calls.font_create, spec);

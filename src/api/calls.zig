@@ -189,6 +189,39 @@ pub const hotkey_names = Call(.{ .name = "hotkey_names", .head = &.{ "ztk::hotke
 pub const limit_compute = Call(.{ .name = "limit_compute", .head = &.{ "ztk::limit", "-compute" }, .Options = t.Limited, .positional = 2, .Result = []const u8, .target = .ui, .doc = "Runs a Tcl script with at most limit compute units, and gives its result (ztk::limit -compute)." });
 pub const limit_memory = Call(.{ .name = "limit_memory", .head = &.{ "ztk::limit", "-memory" }, .Options = t.Limited, .positional = 2, .Result = []const u8, .target = .ui, .doc = "Runs a Tcl script that can allocate at most limit bytes, and gives its result (ztk::limit -memory)." });
 
+// more ztk:: commands: input, photos, animations, flex, the tray, and
+// drag and drop
+
+pub const inject_motion = Call(.{ .name = "inject_motion", .head = &.{ "ztk::inject", "$w", "motion" }, .Options = t.PointerArgs, .positional = 2, .doc = "Moves the pointer to x y of the toplevel, as the system would (ztk::inject motion)." });
+pub const inject_press = Call(.{ .name = "inject_press", .head = &.{ "ztk::inject", "$w", "press" }, .Options = t.ButtonArgs, .positional = 3, .doc = "Presses a mouse button at x y of the toplevel (ztk::inject press)." });
+pub const inject_release = Call(.{ .name = "inject_release", .head = &.{ "ztk::inject", "$w", "release" }, .Options = t.ButtonArgs, .positional = 3, .doc = "Releases a mouse button at x y of the toplevel (ztk::inject release)." });
+pub const inject_wheel = Call(.{ .name = "inject_wheel", .head = &.{ "ztk::inject", "$w", "wheel" }, .Options = t.WheelArgs, .positional = 3, .doc = "Turns the wheel at x y: a delta of 120 is one step up (ztk::inject wheel)." });
+pub const inject_key = Call(.{ .name = "inject_key", .head = &.{ "ztk::inject", "$w", "key" }, .Options = t.KeyArgs, .positional = 1, .doc = "Presses and releases a key, such as Return (ztk::inject key)." });
+pub const inject_text = Call(.{ .name = "inject_text", .head = &.{ "ztk::inject", "$w", "text" }, .Options = t.TypedText, .positional = 1, .doc = "Types text, as an input method would (ztk::inject text)." });
+pub const inject_url = Call(.{ .name = "inject_url", .head = &.{ "ztk::inject", "$w", "url" }, .Options = t.UrlArg, .positional = 1, .doc = "Opens a URL in the app, as the system does for a link of its scheme (ztk::inject url)." });
+pub const inject_file = Call(.{ .name = "inject_file", .head = &.{ "ztk::inject", "$w", "file" }, .Options = t.FileArg, .positional = 1, .doc = "Opens a file in the app, as the system does for a document (ztk::inject file)." });
+pub const photo_crop = Call(.{ .name = "photo_crop", .head = &.{ "ztk::photo", "crop" }, .Options = t.CropArgs, .positional = 6, .target = .ui, .doc = "Copies the rectangle x1 y1 x2 y2 of the photo src into the photo dst (ztk::photo crop)." });
+pub const photo_flip = Call(.{ .name = "photo_flip", .head = &.{ "ztk::photo", "flip" }, .Options = t.FlipArgs, .positional = 3, .target = .ui, .doc = "Flips the photo src into dst: horizontal or vertical (ztk::photo flip)." });
+pub const photo_orient = Call(.{ .name = "photo_orient", .head = &.{ "ztk::photo", "orient" }, .Options = t.OrientArgs, .positional = 3, .target = .ui, .doc = "Turns the photo src into dst so that a picture with the EXIF orientation shows upright (ztk::photo orient)." });
+pub const photo_orientation = Call(.{ .name = "photo_orientation", .head = &.{ "ztk::photo", "orientation" }, .Options = t.ImageData, .positional = 1, .Result = i64, .target = .ui, .doc = "The EXIF orientation of a JPEG, from 1 to 8 (ztk::photo orientation)." });
+pub const photo_resize = Call(.{ .name = "photo_resize", .head = &.{ "ztk::photo", "resize" }, .Options = t.ResizeArgs, .positional = 4, .target = .ui, .doc = "Scales the photo src into dst; a width or a height of 0 keeps the aspect (ztk::photo resize)." });
+pub const photo_rotate = Call(.{ .name = "photo_rotate", .head = &.{ "ztk::photo", "rotate" }, .Options = t.RotateArgs, .positional = 3, .target = .ui, .doc = "Turns the photo src into dst by degrees, anticlockwise (ztk::photo rotate)." });
+pub const animate = Call(.{ .name = "animate", .head = &.{ "ztk::animate", "$w" }, .Options = t.AnimateArgs, .positional = 2, .Result = []const u8, .doc = "Moves an option of the widget, such as -background, to a value over a time, and gives the id of the animation (ztk::animate)." });
+pub const animate_cancel = Call(.{ .name = "animate_cancel", .head = &.{ "ztk::animate", "cancel" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Stops an animation where it is (ztk::animate cancel)." });
+pub const animate_pause = Call(.{ .name = "animate_pause", .head = &.{ "ztk::animate", "pause" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Pauses an animation (ztk::animate pause)." });
+pub const animate_resume = Call(.{ .name = "animate_resume", .head = &.{ "ztk::animate", "resume" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Runs a paused animation again (ztk::animate resume)." });
+pub const animate_info = Call(.{ .name = "animate_info", .head = &.{ "ztk::animate", "info" }, .Result = []const u8, .target = .ui, .doc = "The ids of the running animations, as a Tcl list (ztk::animate info)." });
+pub const animate_reduce = Call(.{ .name = "animate_reduce", .head = &.{ "ztk::animate", "reduce" }, .Result = bool, .target = .ui, .doc = "True when the animations are short, as the system setting to reduce motion asks (ztk::animate reduce)." });
+pub const flex_container = Call(.{ .name = "flex_container", .head = &.{ "flex", "container", "$w" }, .Options = t.FlexBox, .doc = "Makes the widget a flex container, and sets its direction, wrap, alignment, gap, and padding (flex container)." });
+pub const flex_item = Call(.{ .name = "flex_item", .head = &.{ "flex", "configure", "$w" }, .Options = t.FlexItem, .doc = "Puts the widget in the flex container of its parent, with its grow, shrink, basis, and alignment (flex configure)." });
+pub const flex_forget = Call(.{ .name = "flex_forget", .head = &.{ "flex", "forget", "$w" }, .doc = "Takes the widget out of its flex container (flex forget)." });
+pub const tray_create = Call(.{ .name = "tray_create", .head = &.{ "ztk::tray", "create", "-command" }, .Options = t.TrayArgs, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes an icon in the tray or the menu bar of the system, and gives its name. The command gets the action: click, double, or menu (ztk::tray create)." });
+pub const tray_configure = Call(.{ .name = "tray_configure", .head = &.{ "ztk::tray", "configure" }, .Options = t.TrayOptions, .positional = 1, .target = .ui, .doc = "Changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure)." });
+pub const tray_destroy = Call(.{ .name = "tray_destroy", .head = &.{ "ztk::tray", "destroy" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes a tray icon (ztk::tray destroy)." });
+pub const tray_names = Call(.{ .name = "tray_names", .head = &.{ "ztk::tray", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the tray icons, as a Tcl list (ztk::tray names)." });
+pub const dnd_drag = Call(.{ .name = "dnd_drag", .head = &.{ "ztk::dnd", "drag", "$w" }, .Options = t.DragArgs, .doc = "Starts a drag of files or text out of the window to another app (ztk::dnd drag)." });
+pub const dnd_read = Call(.{ .name = "dnd_read", .head = &.{ "ztk::dnd", "read" }, .Options = t.FileArg, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The bytes of a file that a drop gave, as base64, also in a sandbox of the system (ztk::dnd read)." });
+
 // app
 
 pub const bell = Call(.{ .name = "bell", .head = &.{ "bell", "-displayof", "$w" }, .doc = "Rings the bell of the display of the widget (bell)." });
@@ -285,6 +318,12 @@ pub const groups = .{
     Group("selection", "The selections of the display, such as PRIMARY.", .{ selection_get, selection_clear }),
     Group("tk", "The name of the app, the scale of the screen, the window system, and the waits of tkwait.", .{ tk_appname, tk_set_appname, tk_scaling, tk_set_scaling, tk_windowingsystem, tkwait_variable, tkwait_window, tkwait_visibility }),
     Group("system", "The ztk:: commands of the animation clock, the pictures of the widgets, the taskbar, the recent documents, the global shortcuts, and the limits of a script.", .{ clock_get, clock_set, snapshot, widget_tree, recent_add, recent_clear, taskbar_progress, taskbar_set_progress, taskbar_badge, taskbar_set_badge, taskbar_attention, hotkey_add, hotkey_remove, hotkey_names, limit_compute, limit_memory }),
+    Group("inject", "Input as the system gives it: the pointer, the buttons, the wheel, the keys, typed text, and the opening of a URL or a file.", .{ inject_motion, inject_press, inject_release, inject_wheel, inject_key, inject_text, inject_url, inject_file }),
+    Group("photo", "The changes of a photo image: crop, flip, orient, resize, and rotate.", .{ photo_crop, photo_flip, photo_orient, photo_orientation, photo_resize, photo_rotate }),
+    Group("animate", "The animations of the options of a widget.", .{ animate, animate_cancel, animate_pause, animate_resume, animate_info, animate_reduce }),
+    Group("flex", "The flex layout of CSS: a container and its items.", .{ flex_container, flex_item, flex_forget }),
+    Group("tray", "The icons of the tray or the menu bar of the system.", .{ tray_create, tray_configure, tray_destroy, tray_names }),
+    Group("dnd", "Drags out of the app, and the files of a drop.", .{ dnd_drag, dnd_read }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

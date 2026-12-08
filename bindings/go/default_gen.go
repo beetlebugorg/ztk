@@ -476,6 +476,86 @@ func LimitMemory(limit int, script string) (string, error) {
 	return Default().LimitMemory(limit, script)
 }
 
+// PhotoCrop copies the rectangle x1 y1 x2 y2 of the photo src into the photo dst (ztk::photo crop).
+func PhotoCrop(src string, dst string, x1 int, y1 int, x2 int, y2 int) error {
+	return Default().PhotoCrop(src, dst, x1, y1, x2, y2)
+}
+
+// PhotoFlip flips the photo src into dst: horizontal or vertical (ztk::photo flip).
+func PhotoFlip(src string, dst string, axis string) error {
+	return Default().PhotoFlip(src, dst, axis)
+}
+
+// PhotoOrient turns the photo src into dst so that a picture with the EXIF orientation shows upright (ztk::photo orient).
+func PhotoOrient(src string, dst string, orientation int) error {
+	return Default().PhotoOrient(src, dst, orientation)
+}
+
+// PhotoOrientation the EXIF orientation of a JPEG, from 1 to 8 (ztk::photo orientation).
+func PhotoOrientation(data string) (int, error) {
+	return Default().PhotoOrientation(data)
+}
+
+// PhotoResize scales the photo src into dst; a width or a height of 0 keeps the aspect (ztk::photo resize).
+func PhotoResize(src string, dst string, width int, height int, o ResizeArgs) error {
+	return Default().PhotoResize(src, dst, width, height, o)
+}
+
+// PhotoRotate turns the photo src into dst by degrees, anticlockwise (ztk::photo rotate).
+func PhotoRotate(src string, dst string, degrees int, o RotateArgs) error {
+	return Default().PhotoRotate(src, dst, degrees, o)
+}
+
+// AnimateCancel stops an animation where it is (ztk::animate cancel).
+func AnimateCancel(id string) error {
+	return Default().AnimateCancel(id)
+}
+
+// AnimatePause pauses an animation (ztk::animate pause).
+func AnimatePause(id string) error {
+	return Default().AnimatePause(id)
+}
+
+// AnimateResume runs a paused animation again (ztk::animate resume).
+func AnimateResume(id string) error {
+	return Default().AnimateResume(id)
+}
+
+// AnimateInfo the ids of the running animations, as a Tcl list (ztk::animate info).
+func AnimateInfo() (string, error) {
+	return Default().AnimateInfo()
+}
+
+// AnimateReduce true when the animations are short, as the system setting to reduce motion asks (ztk::animate reduce).
+func AnimateReduce() (bool, error) {
+	return Default().AnimateReduce()
+}
+
+// TrayCreate makes an icon in the tray or the menu bar of the system, and gives its name. The command gets the action: click, double, or menu (ztk::tray create).
+func TrayCreate(command func(w Widget, text string), o TrayArgs) (string, error) {
+	return Default().TrayCreate(command, o)
+}
+
+// TrayConfigure changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
+func TrayConfigure(name string, o TrayOptions) error {
+	return Default().TrayConfigure(name, o)
+}
+
+// TrayDestroy removes a tray icon (ztk::tray destroy).
+func TrayDestroy(name string) error {
+	return Default().TrayDestroy(name)
+}
+
+// TrayNames the names of the tray icons, as a Tcl list (ztk::tray names).
+func TrayNames() (string, error) {
+	return Default().TrayNames()
+}
+
+// DndRead the bytes of a file that a drop gave, as base64, also in a sandbox of the system (ztk::dnd read).
+func DndRead(file string) (string, error) {
+	return Default().DndRead(file)
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)

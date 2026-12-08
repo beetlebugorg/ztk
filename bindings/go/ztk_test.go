@@ -751,3 +751,37 @@ func TestSystemCalls(t *testing.T) {
 		t.Fatalf("a loop over the limit gave %v", err)
 	}
 }
+
+// The ztk:: calls of the photos, the animations, and the flex layout.
+func TestPhotoAnimateFlex(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	u.ImageCreatePhoto("dot", Photo{Data: Ptr(png)})
+	u.ImageCreatePhoto("big", Photo{})
+	if err := u.PhotoResize("dot", "big", 4, 3, ResizeArgs{}); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := u.ImageWidth("big"); w != 4 {
+		t.Fatalf("width %d", w)
+	}
+	l, _ := u.Label(u.Root(), LabelOptions{Text: Ptr("fade")})
+	id, err := l.Animate("-background", "red", AnimateArgs{Duration: Ptr(1000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := u.AnimateInfo(); !strings.Contains(info, id) {
+		t.Fatalf("info %q has no %q", info, id)
+	}
+	f, _ := u.Frame(u.Root(), FrameOptions{})
+	if err := f.FlexContainer(FlexBox{Gap: Ptr("8")}); err != nil {
+		t.Fatal(err)
+	}
+	item, _ := u.Label(f.Widget, LabelOptions{Text: Ptr("item")})
+	if err := item.FlexItem(FlexItem{Grow: Ptr(1.0)}); err != nil {
+		t.Fatal(err)
+	}
+}

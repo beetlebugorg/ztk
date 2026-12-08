@@ -343,6 +343,59 @@ pub fn wmDeiconify(w: Widget) Error!void {
 pub fn wmIconify(w: Widget) Error!void {
     return w.run(calls.wm_iconify, .{});
 }
+/// Moves the pointer to x y of the toplevel (`ztk::inject motion`).
+pub fn injectMotion(w: Widget, a: types.PointerArgs) Error!void {
+    return w.run(calls.inject_motion, a);
+}
+/// Presses a mouse button (`ztk::inject press`).
+pub fn injectPress(w: Widget, a: types.ButtonArgs) Error!void {
+    return w.run(calls.inject_press, a);
+}
+/// Releases a mouse button (`ztk::inject release`).
+pub fn injectRelease(w: Widget, a: types.ButtonArgs) Error!void {
+    return w.run(calls.inject_release, a);
+}
+/// Turns the wheel (`ztk::inject wheel`).
+pub fn injectWheel(w: Widget, a: types.WheelArgs) Error!void {
+    return w.run(calls.inject_wheel, a);
+}
+/// Presses and releases a key (`ztk::inject key`).
+pub fn injectKey(w: Widget, a: types.KeyArgs) Error!void {
+    return w.run(calls.inject_key, a);
+}
+/// Types text (`ztk::inject text`).
+pub fn injectText(w: Widget, a: types.TypedText) Error!void {
+    return w.run(calls.inject_text, a);
+}
+/// Opens a URL in the app (`ztk::inject url`).
+pub fn injectUrl(w: Widget, url: []const u8) Error!void {
+    return w.run(calls.inject_url, types.UrlArg{ .url = url });
+}
+/// Opens a file in the app (`ztk::inject file`).
+pub fn injectFile(w: Widget, file: []const u8) Error!void {
+    return w.run(calls.inject_file, types.FileArg{ .file = file });
+}
+/// Moves an option of the widget to a value over a time, and gives the
+/// id of the animation (`ztk::animate`).
+pub fn animate(w: Widget, a: types.AnimateArgs) Error![]const u8 {
+    return w.run(calls.animate, a);
+}
+/// Makes the widget a flex container (`flex container`).
+pub fn flexContainer(w: Widget, o: types.FlexBox) Error!void {
+    return w.run(calls.flex_container, o);
+}
+/// Puts the widget in the flex container of its parent (`flex configure`).
+pub fn flexItem(w: Widget, o: types.FlexItem) Error!void {
+    return w.run(calls.flex_item, o);
+}
+/// Takes the widget out of its flex container (`flex forget`).
+pub fn flexForget(w: Widget) Error!void {
+    return w.run(calls.flex_forget, .{});
+}
+/// Starts a drag out of the window (`ztk::dnd drag`).
+pub fn dndDrag(w: Widget, o: types.DragArgs) Error!void {
+    return w.run(calls.dnd_drag, o);
+}
 /// The PNG of the widget in the last frame of its toplevel, as base64
 /// (`ztk::snapshot`).
 pub fn snapshot(w: Widget) Error![]const u8 {

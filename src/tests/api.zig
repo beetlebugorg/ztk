@@ -778,3 +778,51 @@ test "api: ztk::clock, snapshot, tree, hotkey, and limit" {
     try t.expectEqualStrings("4", try ui.limitCompute(1000, "expr {2 + 2}"));
     try t.expectError(error.Refused, ui.limitCompute(50, "while 1 {}"));
 }
+
+test "api: ztk::inject, photo, animate, and flex" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    const a = ui.arena.allocator();
+    // inject: a click in the middle of a button runs its command.
+    const Count = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var count: Count = .{};
+    const b = try api.Button.create(&ui, root, .{ .text = "Go", .command = .from(&count, Count.press) });
+    try b.widget.pack(.{});
+    try ui.update();
+    const x = try b.widget.winfoX() + @divTrunc(try b.widget.winfoWidth(), 2);
+    const y = try b.widget.winfoY() + @divTrunc(try b.widget.winfoHeight(), 2);
+    try root.injectMotion(.{ .x = x, .y = y });
+    try root.injectPress(.{ .button = 1, .x = x, .y = y });
+    try root.injectRelease(.{ .button = 1, .x = x, .y = y });
+    try ui.update();
+    try t.expectEqual(@as(u32, 1), count.n);
+    // photo: a PNG of one pixel, scaled to 4 by 3.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    _ = try ui.imageCreatePhoto(.{ .name = "dot", .data = png });
+    _ = try ui.imageCreatePhoto(.{ .name = "big" });
+    try ui.photoResize(.{ .src = "dot", .dst = "big", .width = 4, .height = 3 });
+    try t.expectEqual(@as(i64, 4), try ui.imageWidth("big"));
+    try t.expectEqual(@as(i64, 3), try ui.imageHeight("big"));
+    try ui.photoRotate(.{ .src = "big", .dst = "big", .degrees = 90 });
+    try t.expectEqual(@as(i64, 3), try ui.imageWidth("big"));
+    // animate
+    const l = try api.Label.create(&ui, root, .{ .text = "fade" });
+    const id = try a.dupe(u8, try l.widget.animate(.{ .option = "-background", .value = "red", .duration = 1000 }));
+    try t.expect(std.mem.indexOf(u8, try ui.animateInfo(), id) != null);
+    try ui.animateCancel(id);
+    // flex
+    const f = try api.Frame.create(&ui, root, .{});
+    try f.widget.flexContainer(.{ .gap = "8", .direction = "column" });
+    const item = try api.Label.create(&ui, f.widget, .{ .text = "item" });
+    try item.widget.flexItem(.{ .grow = 1 });
+    const info = try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(a, "flex info {s}", .{item.widget.path})));
+    try t.expect(std.mem.indexOf(u8, info, "-grow 1") != null);
+    try item.widget.flexForget();
+}
