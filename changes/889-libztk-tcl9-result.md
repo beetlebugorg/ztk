@@ -1,0 +1,1 @@
+- **libztk links against the ztcl of Tcl 9** (#889): it called `Tcl_SetResult`, which Tcl 9 has only as a macro, and it passed the lengths of `Tcl_NewStringObj` and `Tcl_GetStringFromObj` as `int`, which are `Tcl_Size` at 9. It now sets its results with `Tcl_SetObjResult`, and its lengths have the size of the level.
