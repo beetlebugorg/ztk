@@ -133,7 +133,9 @@ set size m
 
 # A listbox with a scrollbar.
 ttk::frame $a.files
-listbox $a.files.list -height 4 -exportselection 0 \
+# A row of a list is 44 high on a touch screen, so a phone shows fewer.
+set rows [expr {$phone ? 2 : 4}]
+listbox $a.files.list -height $rows -exportselection 0 \
     -yscrollcommand [list $a.files.sb set]
 ttk::scrollbar $a.files.sb -orient vertical -command [list $a.files.list yview]
 $a.files.list insert end Apples Pears Plums Cherries Figs Grapes Lemons Limes
@@ -160,7 +162,7 @@ pack $b.tabs.general.l $b.tabs.general.auto -anchor w -pady {0 6}
 $b.tabs add $b.tabs.general -text General
 
 ttk::frame $b.tabs.tree -padding 4
-ttk::treeview $b.tabs.tree.t -columns size -height 4 \
+ttk::treeview $b.tabs.tree.t -columns size -height $rows \
     -yscrollcommand [list $b.tabs.tree.sb set]
 ttk::scrollbar $b.tabs.tree.sb -orient vertical -command [list $b.tabs.tree.t yview]
 $b.tabs.tree.t heading #0 -text Name
@@ -227,7 +229,7 @@ ttk::progressbar $b.level.bar -maximum 100 -variable level
 set level 60
 pack $b.level.scale $b.level.bar -fill x -pady 4
 
-text $b.notes -height 3 -width 20 -wrap word
+text $b.notes -height [expr {$phone ? 2 : 3}] -width 20 -wrap word
 $b.notes insert end "A text widget. Select this text, or type a note."
 $b.tabs.canvas.c configure -background [$b.notes cget -background]
 foreach w {tabs pick level notes} {

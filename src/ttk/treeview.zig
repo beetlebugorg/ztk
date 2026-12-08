@@ -394,7 +394,8 @@ fn headingStyle(w: *Widget) style_mod.Style {
 
 fn rowH(w: *Widget) i32 {
     const st = itemStyle(w);
-    return @max(paint.lineHeight(w.app, w.style.font) + st.padding.top + st.padding.bottom, 1);
+    // `min-height` of the part `item`: the rows of a touch screen.
+    return @max(paint.lineHeight(w.app, w.style.font) + st.padding.top + st.padding.bottom, st.min_height, 1);
 }
 
 fn headH(w: *Widget) i32 {

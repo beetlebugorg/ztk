@@ -22,7 +22,7 @@ The facts below come from the pages of `docs/platforms/` at this commit.
 | `ttk::scale` | 22 high |
 | `ttk::progressbar` | 14 high |
 | `ttk::scrollbar` | 13 wide |
-| a row of `listbox` | 17 high |
+| a row of `listbox` | 25 high |
 | a row of `ttk::treeview` | 25 high |
 
 So the widgets work by touch, but they keep the size and the popups of a desktop. That is the gap.
@@ -61,7 +61,7 @@ What changes with the form:
 | `menubutton`, `ttk::menubutton`, `tk_optionMenu` | A tap opens the menu as an action sheet from the bottom: the entries as rows of 50, the destructive entry in red, and Cancel. | A popover next to the button. | Yes | Big. |
 | `menu`, popup (`tk_popup`) | A context menu of a long press opens as the menu of the system shows it: a list of 44-high rows near the finger, with a blur behind it. A cascade opens in place, with a back row. | Same. | Yes | Big: desktop size, and cascades to the side, which a phone has no room for. |
 | `menu` as the menu bar (`. configure -menu`) | A phone has no menu bar. Its menus go into one button ⋯ in the top bar of the window, which opens them as an action sheet with a level for each cascade. | The menu bar shows as a row of buttons at the top, at touch size. | Yes | Big: the bar is a desktop bar today. |
-| `listbox` | Rows of 44, a tap selects, a drag scrolls with glide (as today), and a swipe does not select. With `-selectmode multiple`, each row has a check at its right. | Same. | Yes | Medium: 17-high rows. |
+| `listbox` | Rows of 44, a tap selects, a drag scrolls with glide (as today), and a swipe does not select. With `-selectmode multiple`, each row has a check at its right. | Same. | Yes | Medium: 25-high rows. |
 | `ttk::treeview` | Rows of 44, and the indicator of a folder has a hit box of 44. Columns that do not fit scroll sideways as a unit with the tree column fixed. | Same, with more columns in view. | Yes | Medium: 25-high rows. |
 | `text` | As an entry for the cursor, the selection handles, and the edit menu. A drag scrolls; a long press then a drag selects. | Same. | Yes | Medium: shares the work of the entry. |
 | `canvas` | No change: a game or a drawing reads the finger itself. A drag scrolls only with a `-scrollregion` and no binding of its own, as today. | Same. | Yes | None. |

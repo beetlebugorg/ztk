@@ -236,13 +236,21 @@ fn rowsChanged(w: *Widget) void {
 
 // ---- Geometry ----
 
+/// The top of the text in its row: after the padding and the select
+/// border, and in the middle of the room that `min-height` adds.
+fn textTop(w: *Widget, ist: style_mod.Style, sbw: i32) i32 {
+    const natural = paint.lineHeight(w.app, w.style.font) + ist.padding.top + ist.padding.bottom + 2 * sbw;
+    return ist.padding.top + sbw + @divTrunc(@max(rowH(w) - natural, 0), 2);
+}
+
 fn itemStyle(w: *Widget) style_mod.Style {
     return paint.partStyle(w, "item", &data(w).item_anim).style;
 }
 
 fn rowH(w: *Widget) i32 {
     const it = itemStyle(w);
-    return @max(paint.lineHeight(w.app, w.style.font) + it.padding.top + it.padding.bottom + 2 * @as(i32, @intCast(int(w, "-selectborderwidth"))), 1);
+    // `min-height` of the part `item`: the rows of a touch screen.
+    return @max(paint.lineHeight(w.app, w.style.font) + it.padding.top + it.padding.bottom + 2 * @as(i32, @intCast(int(w, "-selectborderwidth"))), it.min_height, 1);
 }
 
 fn content(w: *Widget) geom.Rect {
@@ -546,7 +554,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const tw = paint.textSize(w.app, d.items.items[@intCast(i)].text, w.style.font).w;
         const x = textX(w, c, ist, tw, num.pxRound(d.vx.pos));
         const sbw: i32 = @intCast(int(w, "-selectborderwidth"));
-        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + ist.padding.top + sbw, tw, paint.lineHeight(w.app, w.style.font) }) };
+        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + textTop(w, ist, sbw), tw, paint.lineHeight(w.app, w.style.font) }) };
     }
     if (std.mem.eql(u8, sub, "curselection")) {
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} curselection\"", .{w.path});
@@ -939,7 +947,7 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
         const tw = paint.textSize(app, item.text, w.style.font).w;
         const lh = paint.lineHeight(app, w.style.font);
         const tx = textX(w, c, ist, tw, xoff);
-        const ty = y + ist.padding.top + sbw;
+        const ty = y + textTop(w, ist, sbw);
         try paint.label(w, b, .{ .x = tx, .y = ty, .w = tw, .h = lh }, item.text, &ts, .w, .left);
         if (@as(i64, @intCast(k)) == d.active and w.state.focus) {
             const as = options.get(w, "-activestyle").value;

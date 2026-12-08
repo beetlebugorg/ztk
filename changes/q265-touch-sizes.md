@@ -1,0 +1,1 @@
+- **Touch sizes in Ember** (Q265). On a touch screen each button, entry, spinbox, combobox, menubutton, check button, and radio button is at least 44 high, and each row of a listbox, a treeview, and the list of a combobox is 44 high, with its text in the middle. A desktop keeps its sizes. A row of a listbox or a treeview takes `min-height` of its part `item`.
