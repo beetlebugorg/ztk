@@ -2,6 +2,7 @@
 //! and `winfo`. Only this file and the widget constructors call `register`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
+const menu_w = @import("widgets/menu.zig");
 const std = @import("std");
 const ztcl = @import("ztcl");
 const app_mod = @import("app.zig");
@@ -390,8 +391,14 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return .{ .int = v };
         },
         // A withdrawn or iconic toplevel is not mapped, as in Tk.
-        .ismapped => return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm.iconicNow(app, w)))) },
+        // A menu is on the screen while it is posted, as in Tk (its own
+        // window); a menu that is not posted is not.
+        .ismapped => {
+            if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
+            return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm.iconicNow(app, w)))) };
+        },
         .viewable => {
+            if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
             var x: ?*widget.Widget = w;
             while (x) |p| : (x = p.parent) {
                 if (!p.mapped) return .{ .int = 0 };
