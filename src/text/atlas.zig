@@ -86,6 +86,17 @@ pub const Atlas = struct {
         return uv;
     }
 
+    /// `image` for the part x, y, w, h of an RGBA image of `width` by
+    /// `height`, a tile of an image larger than the page. The border of
+    /// the part has the texels of the image around it, so a bilinear
+    /// sample at the edge of a tile reads the next tile.
+    pub fn imagePart(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
+        const before = a.images.restarts;
+        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, part);
+        if (a.images.restarts != before) a.restarted = true;
+        return uv;
+    }
+
     /// The place of the image `key` in the image page, or null when the
     /// page does not have it.
     pub fn imageAt(a: *const Atlas, key: u64) ?[4]f32 {
@@ -299,11 +310,17 @@ pub const ImagePage = struct {
     }
 
     fn put(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
+        return p.putPart(gpa, key, width, height, rgba, .{ 0, 0, width, height });
+    }
+
+    fn putPart(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
         if (p.map.get(key)) |uv| return uv;
-        // The image with its border of one texel on each side.
-        const w = width + 2;
-        const h = height + 2;
-        if (width == 0 or height == 0 or w > page_size or h > page_size or rgba.len < @as(usize, width) * height * 4) return null;
+        // The part with its border of one texel on each side, from the
+        // image around it or its own edge.
+        const w = part[2] + 2;
+        const h = part[3] + 2;
+        if (part[2] == 0 or part[3] == 0 or w > page_size or h > page_size or rgba.len < @as(usize, width) * height * 4) return null;
+        if (@as(u64, part[0]) + part[2] > width or @as(u64, part[1]) + part[3] > height) return null;
         try p.ensure(gpa);
         if (p.cursor_x + w > page_size) {
             p.shelf_y += p.shelf_h;
@@ -312,16 +329,16 @@ pub const ImagePage = struct {
         }
         if (p.shelf_y + h > page_size) {
             p.empty();
-            return p.put(gpa, key, width, height, rgba);
+            return p.putPart(gpa, key, width, height, rgba, part);
         }
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
         var y: u32 = 0;
         while (y < h) : (y += 1) {
-            const sy = std.math.clamp(@as(i64, y) - 1, 0, height - 1);
+            const sy = std.math.clamp(@as(i64, part[1]) + y - 1, 0, height - 1);
             var x: u32 = 0;
             while (x < w) : (x += 1) {
-                const sx = std.math.clamp(@as(i64, x) - 1, 0, width - 1);
+                const sx = std.math.clamp(@as(i64, part[0]) + x - 1, 0, width - 1);
                 const src: usize = @intCast((sy * width + sx) * 4);
                 const dst = ((y0 + y) * page_size + x0 + x) * 4;
                 @memcpy(p.pixels[dst..][0..4], rgba[src..][0..4]);
@@ -331,7 +348,7 @@ pub const ImagePage = struct {
         p.cursor_x += w;
         p.shelf_h = @max(p.shelf_h, h);
         p.generation += 1;
-        const uv: [4]f32 = .{ @floatFromInt(x0 + 1), @floatFromInt(y0 + 1), @floatFromInt(width), @floatFromInt(height) };
+        const uv: [4]f32 = .{ @floatFromInt(x0 + 1), @floatFromInt(y0 + 1), @floatFromInt(part[2]), @floatFromInt(part[3]) };
         try p.map.put(gpa, key, uv);
         return uv;
     }

@@ -256,10 +256,23 @@ pub const PictureRes = struct {
     /// The run of `str` in the font of Tk `font`, at `scale` device
     /// pixels for each logical pixel. It stays valid for the frame.
     text: *const fn (ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shape_mod.Run,
-    /// The place of the photo `name` in the image page of `atlas`.
-    image: *const fn (ctx: *anyopaque, name: []const u8) ?[4]f32,
+    /// The pixels of the photo `name`, for the image page of `atlas`.
+    image: *const fn (ctx: *anyopaque, name: []const u8) ?ImageSrc,
     picture: *const fn (ctx: *anyopaque, name: []const u8) ?*draw.Picture,
 };
+
+/// The RGBA pixels of an image for `Builder.imageTiles`. `key` names the
+/// image and its version in the image page; the pixels stay valid for the
+/// frame.
+pub const ImageSrc = struct { key: u64, width: u32, height: u32, rgba: []const u8 };
+
+/// The texels on each side of a tile of an image larger than the image
+/// page: 128 with its border, so a page holds 8 by 8 tiles.
+pub const tile_texels = 126;
+
+/// The most tiles of one image in one frame, half of a page, so the
+/// other images of the frame have room.
+pub const max_tiles = 32;
 
 pub const BoxStyle = struct {
     fill: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -399,7 +412,7 @@ pub const Builder = struct {
         b.node = open.node;
     }
 
-    fn deviceRect(b: *const Builder, r: geom.Rect) [4]f32 {
+    pub fn deviceRect(b: *const Builder, r: geom.Rect) [4]f32 {
         const x0 = @round(@as(f32, @floatFromInt(r.x + b.off.x)) * b.scale);
         const y0 = @round(@as(f32, @floatFromInt(r.y + b.off.y)) * b.scale);
         const x1 = @round(@as(f32, @floatFromInt(r.x + b.off.x + r.w)) * b.scale);
@@ -727,13 +740,85 @@ pub const Builder = struct {
         const rect = b.pictureBox(m, r);
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
-        const uv = rs.image(rs.ctx, name) orelse return;
-        if (uv[2] <= 0 or uv[3] <= 0) return;
+        const src = rs.image(rs.ctx, name) orelse return;
+        _ = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+    }
+
+    /// Adds an image stretched to `rect` in device pixels. An image that
+    /// the image page holds is one image quad. A larger image is tiles of
+    /// `tile_texels`, each an image quad with its own place in the page,
+    /// for the tiles in the clip only. False, with no quad, when the tiles
+    /// in the clip are more than `max_tiles` or the page cannot hold one.
+    pub fn imageTiles(b: *Builder, atlas: *atlas_mod.Atlas, src: ImageSrc, rect: [4]f32, opacity: f32, nearest: bool) !bool {
+        if (b.failed) return error.NestingTooDeep;
+        if (src.width == 0 or src.height == 0 or !(rect[2] > 0 and rect[3] > 0)) return true;
+        const vis = intersect(rect, b.clip);
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return true;
+        const page = atlas_mod.Atlas.page_size;
+        if (src.width + 2 <= page and src.height + 2 <= page) {
+            const uv = (try atlas.image(src.key, src.width, src.height, src.rgba)) orelse return false;
+            try b.scene.quads.append(b.gpa, b.imageQuad(rect, uv, opacity, nearest));
+            return true;
+        }
+        // The texels for each device pixel, and the tiles in the clip.
+        const sx = rect[2] / @as(f32, @floatFromInt(src.width));
+        const sy = rect[3] / @as(f32, @floatFromInt(src.height));
+        const nx = (src.width + tile_texels - 1) / tile_texels;
+        const ny = (src.height + tile_texels - 1) / tile_texels;
+        const area = if (b.cull) vis else rect;
+        const tx0 = tileOf((area[0] - rect[0]) / sx, nx);
+        const tx1 = @min(tileOf((area[0] + area[2] - rect[0]) / sx, nx) + 1, nx);
+        const ty0 = tileOf((area[1] - rect[1]) / sy, ny);
+        const ty1 = @min(tileOf((area[1] + area[3] - rect[1]) / sy, ny) + 1, ny);
+        if ((tx1 - tx0) * (ty1 - ty0) > max_tiles) return false;
+        var ty = ty0;
+        while (ty < ty1) : (ty += 1) {
+            var tx = tx0;
+            while (tx < tx1) : (tx += 1) {
+                const part = [4]u32{ tx * tile_texels, ty * tile_texels, @min(tile_texels, src.width - tx * tile_texels), @min(tile_texels, src.height - ty * tile_texels) };
+                const key = std.hash.Wyhash.hash(src.key, std.mem.asBytes(&[2]u32{ tx, ty }));
+                const uv = atlas.imageAt(key) orelse (try atlas.imagePart(key, src.width, src.height, src.rgba, part)) orelse return false;
+                // An edge between two tiles is at a whole device pixel, so
+                // each pixel is in one tile on each renderer. The place in
+                // the page moves with it: a pixel reads the texels of the
+                // whole image at its center.
+                const x0 = tileEdge(rect[0], rect[2], sx, part[0], src.width);
+                const x1 = tileEdge(rect[0], rect[2], sx, part[0] + part[2], src.width);
+                const y0 = tileEdge(rect[1], rect[3], sy, part[1], src.height);
+                const y1 = tileEdge(rect[1], rect[3], sy, part[1] + part[3], src.height);
+                if (!(x1 > x0 and y1 > y0)) continue;
+                const du = (x0 - rect[0]) / sx - @as(f32, @floatFromInt(part[0]));
+                const dv = (y0 - rect[1]) / sy - @as(f32, @floatFromInt(part[1]));
+                const tuv = [4]f32{ uv[0] + du, uv[1] + dv, (x1 - x0) / sx, (y1 - y0) / sy };
+                try b.scene.quads.append(b.gpa, b.imageQuad(.{ x0, y0, x1 - x0, y1 - y0 }, tuv, opacity, nearest));
+            }
+        }
+        return true;
+    }
+
+    /// The device position of the texel edge `texel` of an image at
+    /// `pos` with the size `size` and `scale` device pixels for each
+    /// texel: the edges of the image as they are, an edge inside it at
+    /// the nearest whole pixel.
+    fn tileEdge(pos: f32, size: f32, scale: f32, texel: u32, n: u32) f32 {
+        if (texel == 0) return pos;
+        if (texel >= n) return pos + size;
+        return @round(pos + @as(f32, @floatFromInt(texel)) * scale);
+    }
+
+    /// The tile of a texel position, 0 to n - 1.
+    fn tileOf(texel: f32, n: u32) u32 {
+        if (!(texel > 0)) return 0;
+        const k: u32 = @intFromFloat(@min(@floor(texel / tile_texels), @as(f32, @floatFromInt(n - 1))));
+        return k;
+    }
+
+    fn imageQuad(b: *Builder, rect: [4]f32, uv: [4]f32, opacity: f32, nearest: bool) Quad {
         var q = b.base(.image, rect);
         q.uv = uv;
-        q.params[0] = if (st.nearest) 1 else 0;
-        q.params[3] = st.opacity * opacity;
-        try b.scene.quads.append(b.gpa, q);
+        q.params[0] = if (nearest) 1 else 0;
+        q.params[3] = opacity;
+        return q;
     }
 
     /// Adds a mesh whose points are in device pixels already (the canvas

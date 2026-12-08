@@ -367,16 +367,16 @@ fn anchored(r: geom.Rect, size: geom.Size, anchor: options.Anchor) geom.Rect {
     return .{ .x = x, .y = y, .w = size.w, .h = size.h };
 }
 
-/// Draws a photo as one box for each run of equal pixels in a row.
 /// Draws a photo at its size in logical pixels. The pixels go in the
 /// image page of the atlas once for each version, and the photo is one
-/// image quad. A photo larger than the page is boxes of runs of pixels.
+/// image quad, or tiles of the page for a photo larger than the page
+/// (`scene.Builder.imageTiles`). Tiles that the page cannot hold in one
+/// frame leave the photo as boxes of runs of pixels.
 pub fn drawPhoto(b: *scene.Builder, atlas: *Atlas, ph: *const image_mod.Photo, x: i32, y: i32, opacity: f32) !void {
     if (ph.width == 0 or ph.height == 0) return;
     const key = (@as(u64, ph.serial) << 32) | ph.version;
-    if (try atlas.image(key, ph.width, ph.height, ph.pixels)) |uv| {
-        return b.image(.{ .x = x, .y = y, .w = @intCast(ph.logicalWidth()), .h = @intCast(ph.logicalHeight()) }, uv, opacity);
-    }
+    const r: geom.Rect = .{ .x = x, .y = y, .w = @intCast(ph.logicalWidth()), .h = @intCast(ph.logicalHeight()) };
+    if (try b.imageTiles(atlas, .{ .key = key, .width = ph.width, .height = ph.height, .rgba = ph.pixels }, b.deviceRect(r), opacity, false)) return;
     // One box for each logical pixel: a photo of a density above 1 gives
     // the first pixel of each block of pixels.
     const dn: u32 = ph.density;

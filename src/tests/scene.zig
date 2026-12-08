@@ -381,6 +381,8 @@ test "scene: golden draw-transform" {
 pub const DrawRes = struct {
     fonts: font_mod.Fonts,
     atlas: *atlas_mod.Atlas,
+    /// The pixels of the image "big" (`bigImage`), when a test sets them.
+    big: ?[]const u8 = null,
 
     pub fn init(atlas: *atlas_mod.Atlas) !DrawRes {
         return .{ .fonts = try font_mod.Fonts.init(t.allocator), .atlas = atlas };
@@ -400,19 +402,20 @@ pub const DrawRes = struct {
         return shape_mod.cached(&d.fonts, f, str) catch null;
     }
 
-    fn image(ctx: *anyopaque, name: []const u8) ?[4]f32 {
+    const checker = [16]u8{ 204, 51, 51, 255, 255, 255, 255, 255, 255, 255, 255, 255, 51, 102, 204, 255 };
+    const ramp = blk: {
+        var texels: [32]u8 = undefined;
+        for (0..2) |y| for (0..4) |x| {
+            texels[(y * 4 + x) * 4 ..][0..4].* = .{ @intCast(x * 80), @intCast(100 + y * 100), 150, 255 };
+        };
+        break :blk texels;
+    };
+
+    fn image(ctx: *anyopaque, name: []const u8) ?scene_mod.ImageSrc {
         const d: *DrawRes = @ptrCast(@alignCast(ctx));
-        if (std.mem.eql(u8, name, "checker")) {
-            const texels = [16]u8{ 204, 51, 51, 255, 255, 255, 255, 255, 255, 255, 255, 255, 51, 102, 204, 255 };
-            return d.atlas.image(0xd1, 2, 2, &texels) catch null;
-        }
-        if (std.mem.eql(u8, name, "ramp")) {
-            var texels: [32]u8 = undefined;
-            for (0..2) |y| for (0..4) |x| {
-                texels[(y * 4 + x) * 4 ..][0..4].* = .{ @intCast(x * 80), @intCast(100 + y * 100), 150, 255 };
-            };
-            return d.atlas.image(0xd2, 4, 2, &texels) catch null;
-        }
+        if (std.mem.eql(u8, name, "checker")) return .{ .key = 0xd1, .width = 2, .height = 2, .rgba = &checker };
+        if (std.mem.eql(u8, name, "ramp")) return .{ .key = 0xd2, .width = 4, .height = 2, .rgba = &ramp };
+        if (std.mem.eql(u8, name, "big")) if (d.big) |texels| return .{ .key = 0xd3, .width = big_w, .height = big_h, .rgba = texels };
         return null;
     }
 
@@ -420,6 +423,108 @@ pub const DrawRes = struct {
         return null;
     }
 };
+
+/// The size of the image "big", wider than the image page.
+pub const big_w = 1200;
+pub const big_h = 240;
+
+/// The texel of the image "big" at x, y: stripes and a grid, so a seam
+/// of two tiles shows.
+pub fn bigTexel(x: u32, y: u32) [4]u8 {
+    const grid = x % 50 == 0 or y % 40 == 0;
+    if (grid) return .{ 20, 20, 30, 255 };
+    return .{ @intCast((x * 7 + y * 3) % 256), @intCast((x / 4 + y) % 200 + 40), @intCast((y * 5 + x / 10) % 256), 255 };
+}
+
+/// The pixels of the image "big"; the caller frees them.
+pub fn bigImage(gpa: std.mem.Allocator) ![]u8 {
+    const texels = try gpa.alloc(u8, big_w * big_h * 4);
+    for (0..big_h) |y| for (0..big_w) |x| {
+        texels[(y * big_w + x) * 4 ..][0..4].* = bigTexel(@intCast(x), @intCast(y));
+    };
+    return texels;
+}
+
+/// The scene of the golden image-tiles: the image "big", 1200 by 240
+/// texels, larger than the image page, at its size with its middle in
+/// view, then the whole of it in a strip with the bilinear filter, and a
+/// part of it at twice its size with the nearest filter.
+pub fn buildImageTiles(gpa: std.mem.Allocator, s: *Scene, scale: f32, res: *const scene_mod.PictureRes) !void {
+    s.reset(@intFromFloat(240 * scale), @intFromFloat(160 * scale));
+    var b = Builder.init(gpa, s, scale);
+    try b.box(.{ .x = 0, .y = 0, .w = 240, .h = 160 }, .{ .fill = c(0xffffff, 255) });
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    try pic.push(gpa, .{ .clip = .{ 0, 0, 240, 60 } });
+    try pic.image(gpa, "big", .{ -600, -40, big_w, big_h }, .{});
+    try pic.pop(gpa);
+    try pic.image(gpa, "big", .{ 10, 66, 220, 44 }, .{});
+    try pic.push(gpa, .{ .clip = .{ 0, 116, 240, 44 } });
+    try pic.image(gpa, "big", .{ -2 * 110, 116 - 2 * 30, 2 * big_w, 2 * big_h }, .{ .nearest = true });
+    try pic.pop(gpa);
+    try b.pictureWith(&pic, .identity, res);
+}
+
+fn imageTilesGolden(scale: f32, suffix: []const u8) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try DrawRes.init(&atlas);
+    defer dr.deinit();
+    const big = try bigImage(t.allocator);
+    defer t.allocator.free(big);
+    dr.big = big;
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try buildImageTiles(t.allocator, &s, scale, &res);
+    var img = try newImage(t.allocator, s.width, s.height);
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    if (scale == 1) {
+        // The image at its size: each pixel is its texel, across the
+        // edges of the tiles.
+        var y: u32 = 0;
+        while (y < 60) : (y += 1) {
+            var x: u32 = 0;
+            while (x < 240) : (x += 1) try t.expectEqual(bigTexel(x + 600, y + 40), px(img, x, y));
+        }
+        // Tiles of 126 texels: 3 by 1 in view, 10 by 2 for the strip,
+        // and 2 by 1 at twice the size.
+        var quads: usize = 0;
+        for (s.quads.items) |q| {
+            if (q.kind == @backingInt(scene_mod.Kind.image)) quads += 1;
+        }
+        try t.expectEqual(@as(usize, 3 + 20 + 2), quads);
+    }
+    var nbuf: [64]u8 = undefined;
+    const name = try std.fmt.bufPrint(&nbuf, "image-tiles{s}", .{suffix});
+    try testing_h.expectGolden(name, img, .{});
+    try testing_h.expectScene(name, &s);
+}
+
+test "scene: golden image-tiles at scale 1 and 2" {
+    try imageTilesGolden(1, "");
+    try imageTilesGolden(2, "@2");
+}
+
+test "scene: an image larger than the page with more tiles in view than max_tiles is no quad" {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const tall = try t.allocator.alloc(u8, 1100 * 1100 * 4);
+    defer t.allocator.free(tall);
+    @memset(tall, 200);
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(1100, 1100);
+    var b = Builder.init(t.allocator, &s, 1);
+    const src: scene_mod.ImageSrc = .{ .key = 7, .width = 1100, .height = 1100, .rgba = tall };
+    try t.expect(!try b.imageTiles(&atlas, src, .{ 0, 0, 1100, 1100 }, 1, false));
+    try t.expectEqual(@as(usize, 0), s.quads.items.len);
+    // A corner of it in view is 4 tiles.
+    b.clip = .{ 0, 0, 200, 200 };
+    try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, 1100, 1100 }, 1, false));
+    try t.expectEqual(@as(usize, 4), s.quads.items.len);
+}
 
 /// The scene of the golden draw-commands: box rects with radii, smooth
 /// corners, and borders, a turned rect, a clip, an opacity, a picture
