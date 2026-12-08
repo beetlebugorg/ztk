@@ -562,7 +562,7 @@ class Demo {
     let h;
     try {
       // The output of puts goes to the console of the snippet.
-      const opts = { module, width: this.W, height: this.H, loop: false, renderer: this.renderer, log: (t) => this.say(t) };
+      const opts = { module, width: this.W, height: this.H, loop: false, renderer: this.renderer, log: (t) => this.say(t), onwake: () => this.tick() };
       if (params.get("livescale")) opts.scale = Number(params.get("livescale"));
       h = await m.start(canvas, opts);
     } catch (e) {
@@ -1132,6 +1132,8 @@ class Demo {
   // snippet is on the screen.
   tick() {
     if (this.raf || !this.visible || !this.h || this.paused || this.stopped) return;
+    clearTimeout(this.rest);
+    this.rest = 0;
     const loop = async (t) => {
       this.raf = 0;
       // A toy sets paused (assets/toys.js).
@@ -1157,7 +1159,13 @@ class Demo {
         this.show();
         if (this.xray || this.inspecting) this.overlay();
       }
-      this.raf = requestAnimationFrame(loop);
+      // The next frame: at the next display frame when one is due, after
+      // the time of the next timer, or none: the loop rests until a call
+      // into the module wakes it (onwake). An idle widget costs nothing.
+      const ms = this.h.exports.ztk_next_ms ? this.h.exports.ztk_next_ms() : 0;
+      // A ztk.js with no wakes (an older release) calls no onwake: draw each frame.
+      if (!this.h.wakes || ms === 0 || this.h.waiting || this.xray || this.inspecting) this.raf = requestAnimationFrame(loop);
+      else if (ms > 0) this.rest = setTimeout(() => { this.rest = 0; this.tick(); }, Math.max(1, ms - 8));
     };
     this.raf = requestAnimationFrame(loop);
   }
