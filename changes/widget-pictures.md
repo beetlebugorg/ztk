@@ -1,0 +1,2 @@
+- `ZTK_RECORD=1` paints each widget through its picture (docs/dev/widget-recording.md): a widget with no change replays the commands of its last paint. `ZTK_RECORD_CHECK=1` compares each replay with a paint. Off by default.
+- A change of a text through one peer (an embedded window, a tag) now repaints each peer.

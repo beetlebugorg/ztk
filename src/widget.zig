@@ -118,6 +118,12 @@ pub const Widget = struct {
     /// Counts up at each change of the content of the widget: each
     /// `invalidate` that is not a scroll (`Dirty.scroll`).
     content_serial: u32 = 0,
+    /// Counts up at each `invalidate`, a scroll too: the key of the
+    /// picture of the widget (`App.paintRecorded`).
+    paint_serial: u32 = 0,
+    /// The picture of the last paint of the widget, when the app paints
+    /// through pictures (`App.record`, docs/dev/widget-recording.md).
+    picture: ?*@import("record.zig").WidgetPicture = null,
     /// The state of the life of the widget. See the top of this file.
     life: Life = .alive,
     /// The `ctx` of the command of the widget.
@@ -269,6 +275,7 @@ pub const Widget = struct {
         if (w.app.dbg.trace.mask != 0) @import("debug.zig").dirty(w, d);
         w.dirty = w.dirty.merge(d);
         if (!d.scroll) w.content_serial +%= 1;
+        w.paint_serial +%= 1;
         // The App keeps a style flag, so a frame with no change can return at once.
         if (d.style) w.app.style_pending = true;
         if (d.measure) {
@@ -307,6 +314,13 @@ pub const Class = struct {
     /// Adds the quads of the widget. The origin of the builder is the
     /// top-left corner of the widget.
     paint: ?*const fn (w: *Widget, b: *scene.Builder) anyerror!void = null,
+    /// False for a class whose paint reads a state that `invalidate` does
+    /// not cover, such as the time: it paints each frame with no picture.
+    record: bool = true,
+    /// A part of the key of the picture of the widget for a paint that
+    /// reads a state of another widget, such as the places of its
+    /// neighbors: a new value paints the widget again.
+    paint_key: ?*const fn (w: *const Widget) u64 = null,
     /// Removes what the class holds in the interpreter and the loop: its
     /// variable traces and its timers. `destroy` calls it one time.
     teardown: ?*const fn (w: *Widget) void = null,
@@ -778,6 +792,10 @@ pub fn free(w: *Widget) void {
     w.children.deinit(gpa);
     w.placed.deinit(gpa);
     if (w.a11y) |t| t.destroy(gpa);
+    if (w.picture) |p| {
+        p.deinit(gpa);
+        gpa.destroy(p);
+    }
     gpa.free(w.path);
     gpa.destroy(w);
 }

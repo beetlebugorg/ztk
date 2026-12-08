@@ -462,6 +462,14 @@ pub fn disabled(w: *const Widget) bool {
 }
 
 fn repaint(w: *Widget) void {
+    // The peers share the text, the tags, and the embeds: a change through
+    // one of them changes the paint of each (the picture of each peer,
+    // docs/dev/widget-recording.md).
+    for (rawData(w).sh.peers.items) |p| if (p != w) repaintOne(p);
+    repaintOne(w);
+}
+
+fn repaintOne(w: *Widget) void {
     // The embedded windows move with an edit.
     const lay = rawData(w).embeds.items.len > 0 and textembed.windowCount(w) > 0;
     w.invalidate(.{ .style = false, .measure = false, .layout = lay, .paint = true });

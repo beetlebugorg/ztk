@@ -115,6 +115,7 @@ pub const check_class: widget.Class = .{
     .variable_text = label.variableText,
     .measure = measure,
     .paint = paintCheck,
+    .paint_key = segmentJoins,
     .subcommand = subcommand,
     .bad_option_list = "cget, configure, deselect, flash, invoke, select, or toggle",
 };
@@ -324,16 +325,9 @@ fn measure(w: *Widget) geom.Size {
 /// In a parent with the class segmented, the parent draws the track, and
 /// each segment keeps its own corners (the selected cell of the macOS look).
 fn segmentRadii(w: *const Widget, st: *const style_mod.Style) [4]f32 {
-    const parent = w.parent orelse return st.radius;
-    if (hasClass(parent, "segmented")) return st.radius;
-    var left_join = false;
-    var right_join = false;
-    for (parent.children.items) |c| {
-        if (c == w or !c.mapped or c.class != w.class or !hasClass(c, "segmented")) continue;
-        if (c.geom.y != w.geom.y) continue;
-        if (c.geom.x + c.geom.w == w.geom.x) left_join = true;
-        if (w.geom.x + w.geom.w == c.geom.x) right_join = true;
-    }
+    const joins = segmentJoins(w);
+    const left_join = joins & 1 != 0;
+    const right_join = joins & 2 != 0;
     var r = st.radius;
     if (left_join) {
         r[0] = 0;
@@ -344,6 +338,23 @@ fn segmentRadii(w: *const Widget, st: *const style_mod.Style) [4]f32 {
         r[2] = 0;
     }
     return r;
+}
+
+/// Bit 0: a segment of the same row ends at the left edge of `w`; bit
+/// 1: one starts at its right edge. A segment in a parent with the class
+/// segmented has no join.
+fn segmentJoins(w: *const Widget) u64 {
+    if (!hasClass(w, "segmented")) return 0;
+    const parent = w.parent orelse return 0;
+    if (hasClass(parent, "segmented")) return 0;
+    var joins: u64 = 0;
+    for (parent.children.items) |c| {
+        if (c == w or !c.mapped or c.class != w.class or !hasClass(c, "segmented")) continue;
+        if (c.geom.y != w.geom.y) continue;
+        if (c.geom.x + c.geom.w == w.geom.x) joins |= 1;
+        if (w.geom.x + w.geom.w == c.geom.x) joins |= 2;
+    }
+    return joins;
 }
 
 /// The image that the button shows. A classic button shows

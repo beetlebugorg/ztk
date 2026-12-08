@@ -21,6 +21,7 @@ const scene_mod = @import("scene.zig");
 const wm_mod = @import("wm.zig");
 const render_thread = @import("render/thread.zig");
 const anim = @import("anim.zig");
+const record_mod = @import("record.zig");
 const animate_mod = @import("animate.zig");
 const stats_mod = @import("stats.zig");
 const bind = @import("bind.zig");
@@ -56,6 +57,9 @@ pub const Options = struct {
     io: ?std.Io = null,
     /// False: each transition has the duration 0. `ZTK_NO_ANIMATION=1` sets it in the program.
     animations: bool = true,
+    /// The paint of the widgets through pictures (`ZTK_RECORD=1`,
+    /// `ZTK_RECORD_CHECK=1`; docs/dev/widget-recording.md).
+    record: record_mod.Mode = .off,
     /// The time of the process start on the system clock, for the time to the first frame.
     start_us: i64 = 0,
     /// The arena size of the interpreter that triggers a compact.
@@ -261,6 +265,14 @@ pub const App = struct {
     paint_override: ?struct { widget: *const Widget, style: *const style_mod.Style } = null,
     /// The moves of parts in the paint of one widget, for `paintOwn`.
     part_move: PartMove = .none,
+    /// The paint of the widgets through their pictures (`paintRecorded`).
+    record: record_mod.Mode = .off,
+    /// The mesh of a replay of a `mesh` command.
+    record_scratch: @import("draw/draw.zig").Mesh = .{},
+    /// The replays of pictures, and the replays that the check found
+    /// different from a paint (`ZTK_RECORD_CHECK=1`).
+    record_replays: u64 = 0,
+    record_mismatches: u32 = 0,
     /// True while `paintOwn` paints the parts at the end of their moves.
     part_end: bool = false,
     /// The drag of a scrollbar thumb, for the view that it scrolls.
@@ -392,7 +404,7 @@ pub const App = struct {
         errdefer gpa.free(an);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .animations = opts.animations, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
         app.env.dark = opts.dark;
         app.env.coarse = opts.platform.touch;
         // With no --dark, the scheme follows the system when the backend gives it.
@@ -620,6 +632,7 @@ pub const App = struct {
 
     pub fn deinit(app: *App) void {
         app.closing = true;
+        app.record_scratch.deinit(app.gpa);
         if (app.splash) |*sp| sp.deinit(app.gpa);
         app.splash = null;
         // A thread that sends after this point wakes no freed app.
@@ -1238,7 +1251,7 @@ pub const App = struct {
         // The move of a part: paint once, and when one part moves, paint its end too.
         const first = b.scene.quads.items.len;
         app.part_move = .none;
-        try f(w, b);
+        if (app.record != .off and w.class.record) try app.paintRecorded(w, b, f) else try f(w, b);
         const pm = app.part_move;
         app.part_move = .none;
         if (pm != .one) return;
@@ -1255,6 +1268,84 @@ pub const App = struct {
         b.scene.quads.shrinkRetainingCapacity(first);
         const ok = try app.paintStops(w, b, f, 2, .{ .ctx = app, .set = Phase.set }, &.{ m.now, 1 }, m.anim);
         if (!ok) try f(w, b);
+    }
+
+    /// The paint of a widget with no animation through its picture: a
+    /// replay while its key is the same, else a paint that records a new
+    /// picture. A recording that a replay cannot make, or a paint that
+    /// moves a part, keeps no picture.
+    fn paintRecorded(app: *App, w: *widget.Widget, b: *scene_mod.Builder, f: PaintFn) !void {
+        const o = b.origin();
+        const key: record_mod.Key = .{
+            .serial = w.paint_serial,
+            .width = w.geom.w,
+            .height = w.geom.h,
+            .scale = b.scale,
+            .styles = app.styles.generation,
+            .epoch = app.atlas.epoch(),
+            .clip = .{ b.clip[0] - o[0], b.clip[1] - o[1], b.clip[2], b.clip[3] },
+            .cull = b.cull,
+            .class = if (w.class.paint_key) |k| k(w) else 0,
+        };
+        const pic = w.picture orelse blk: {
+            const p = try app.gpa.create(record_mod.WidgetPicture);
+            p.* = .{};
+            w.picture = p;
+            break :blk p;
+        };
+        if (pic.key) |k| if (k.eql(key)) {
+            app.record_replays += 1;
+            if (app.record == .check) return app.checkReplay(w, b, f, pic, key);
+            return pic.rec.replay(b, &app.atlas, &app.record_scratch);
+        };
+        return app.recordPaint(w, b, f, pic, key);
+    }
+
+    fn recordPaint(app: *App, w: *widget.Widget, b: *scene_mod.Builder, f: PaintFn, pic: *record_mod.WidgetPicture, key: record_mod.Key) !void {
+        pic.rec.clear();
+        pic.key = null;
+        const saved = b.record;
+        b.record = &pic.rec;
+        defer b.record = saved;
+        // A paint that asks for the next frame reads the clock (a spring,
+        // a spinner, a move): it keeps no picture.
+        const more = app.anim_more;
+        app.anim_more = false;
+        defer app.anim_more = app.anim_more or more;
+        try f(w, b);
+        if (!pic.rec.broken and app.part_move == .none and !app.anim_more) pic.key = key;
+    }
+
+    /// `ZTK_RECORD_CHECK=1`: the replay, then a paint in its place, and a
+    /// note on stderr when they differ. The paint stays in the scene.
+    fn checkReplay(app: *App, w: *widget.Widget, b: *scene_mod.Builder, f: PaintFn, pic: *record_mod.WidgetPicture, key: record_mod.Key) !void {
+        const s = b.scene;
+        const q0 = s.quads.items.len;
+        const p0 = s.mesh_pts.items.len;
+        const n0 = s.mesh_idx.items.len;
+        const d0 = s.backdrops.items.len;
+        try pic.rec.replay(b, &app.atlas, &app.record_scratch);
+        const quads = try app.gpa.dupe(scene_mod.Quad, s.quads.items[q0..]);
+        defer app.gpa.free(quads);
+        const pts = try app.gpa.dupe([6]f32, s.mesh_pts.items[p0..]);
+        defer app.gpa.free(pts);
+        const idx = try app.gpa.dupe(u32, s.mesh_idx.items[n0..]);
+        defer app.gpa.free(idx);
+        s.quads.shrinkRetainingCapacity(q0);
+        s.mesh_pts.shrinkRetainingCapacity(p0);
+        s.mesh_idx.shrinkRetainingCapacity(n0);
+        s.backdrops.shrinkRetainingCapacity(d0);
+        try app.recordPaint(w, b, f, pic, key);
+        const painted = s.quads.items[q0..];
+        const same_quads = std.mem.eql(u8, std.mem.sliceAsBytes(quads), std.mem.sliceAsBytes(painted));
+        if (same_quads and std.mem.eql(u8, std.mem.sliceAsBytes(pts), std.mem.sliceAsBytes(s.mesh_pts.items[p0..])) and std.mem.eql(u32, idx, s.mesh_idx.items[n0..])) return;
+        app.record_mismatches += 1;
+        var at: usize = 0;
+        while (at < @min(quads.len, painted.len) and std.mem.eql(u8, std.mem.asBytes(&quads[at]), std.mem.asBytes(&painted[at]))) at += 1;
+        std.debug.print("ztk: record check: {s} ({s}): the replay differs from the paint at quad {d} ({d} replayed, {d} painted)\n", .{ w.path, w.class.command, at, quads.len, painted.len });
+        if (at < quads.len and at < painted.len) std.debug.print("  replayed {any}\n  painted  {any}\n", .{ quads[at], painted[at] });
+        // A test with the check on fails at the frame, with its name.
+        if (@import("builtin").is_test) return error.RecordMismatch;
     }
 
     pub const PaintFn = *const fn (w: *widget.Widget, b: *scene_mod.Builder) anyerror!void;

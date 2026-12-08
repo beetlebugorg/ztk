@@ -1257,7 +1257,7 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     if (theme) |name| {
         var tbuf: [32]u8 = undefined;
@@ -1601,4 +1601,13 @@ fn withCapability(a: std.mem.Allocator, out: *std.ArrayList([]const u8), args: [
             try out.append(a, try std.fmt.allocPrint(a, "{s},{s}", .{ args[i], cap }));
         }
     }
+}
+
+/// `ZTK_RECORD_CHECK=1` checks each replay of a picture of a widget, and
+/// `ZTK_RECORD=1` paints the widgets through their pictures
+/// (docs/dev/widget-recording.md).
+fn recordMode(env: *const std.process.Environ.Map) ztk.record.Mode {
+    if (env.get("ZTK_RECORD_CHECK")) |v| if (std.mem.eql(u8, v, "1")) return .check;
+    if (env.get("ZTK_RECORD")) |v| if (std.mem.eql(u8, v, "1")) return .on;
+    return .off;
 }

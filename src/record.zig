@@ -161,3 +161,48 @@ pub const Recording = struct {
         return .{ rect[0] + @as(f32, @floatCast(d[0])), rect[1] + @as(f32, @floatCast(d[1])), rect[2], rect[3] };
     }
 };
+
+/// When a widget paints through its picture (docs/dev/widget-recording.md).
+pub const Mode = enum {
+    /// Each widget paints each frame.
+    off,
+    /// A widget replays its picture while its key is the same.
+    on,
+    /// As `on`, and each replay is compared with a paint, byte for byte.
+    check,
+};
+
+/// What the paint of a widget depends on, besides its own state: a
+/// picture with another key is painted again.
+pub const Key = struct {
+    /// `Widget.paint_serial`: each change of the widget, a scroll too.
+    serial: u32,
+    width: i32,
+    height: i32,
+    scale: f32,
+    /// `StyleSet.generation`: a new font or a change of a named font.
+    styles: u32,
+    /// `Atlas.epoch`: the places of the images in the page.
+    epoch: u32,
+    /// The clip at the start of the paint, from the device origin of the
+    /// widget: the clip of a mesh is in device pixels.
+    clip: [4]f32,
+    /// `Builder.cull`.
+    cull: bool,
+    /// `Class.paint_key`, or 0.
+    class: u64 = 0,
+
+    pub fn eql(a: Key, b: Key) bool {
+        return std.meta.eql(a, b);
+    }
+};
+
+/// The picture of a widget and the key of its paint.
+pub const WidgetPicture = struct {
+    rec: Recording = .{},
+    key: ?Key = null,
+
+    pub fn deinit(p: *WidgetPicture, gpa: Allocator) void {
+        p.rec.deinit(gpa);
+    }
+};

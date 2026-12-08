@@ -190,6 +190,7 @@ pub const Harness = struct {
             .render_mode = h.render_mode,
             .dark = h.dark,
             .animations = h.animations,
+            .record = recordMode(),
             .platform = h.head.platform(),
             .err_output = .{ .ctx = h, .write = errWrite },
             .style_root = style_root,
@@ -262,6 +263,15 @@ pub fn noteIf(failing: bool, comptime fmt: []const u8, args: anytype) void {
 pub fn skip(comptime fmt: []const u8, args: anytype) error{SkipZigTest} {
     note("SKIP: " ++ fmt, args);
     return error.SkipZigTest;
+}
+
+/// `ZTK_RECORD_CHECK=1` and `ZTK_RECORD=1` for the apps of the tests, as
+/// for the program (docs/dev/widget-recording.md).
+fn recordMode() @import("record.zig").Mode {
+    const env = std.testing.environ;
+    if (env.contains(std.testing.allocator, "ZTK_RECORD_CHECK") catch false) return .check;
+    if (env.contains(std.testing.allocator, "ZTK_RECORD") catch false) return .on;
+    return .off;
 }
 
 fn updating() bool {
