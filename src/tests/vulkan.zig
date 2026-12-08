@@ -484,6 +484,62 @@ test "vulkan: a draw of the damage alone gives the bytes of a full draw" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+/// A list in a node scrolled to (DX, DY), over a background of one color
+/// (or a gradient with GRADIENT_BG), with a bar over the node.
+fn buildScrollScene(gpa: std.mem.Allocator, s: *Scene, dx: f32, dy: f32, gradient_bg: bool) !void {
+    s.reset(300, 240);
+    var b = scene_mod.Builder.init(gpa, s, 1);
+    const bg: geom.Color = .{ .r = 240, .g = 236, .b = 228 };
+    const navy: geom.Color = .{ .r = 30, .g = 58, .b = 138 };
+    const gold: geom.Color = .{ .r = 192, .g = 160, .b = 32 };
+    if (gradient_bg) {
+        try b.box(.{ .x = 0, .y = 0, .w = 300, .h = 240 }, .{ .fill = navy, .fill2 = gold, .gradient_angle_deg = 160 });
+    } else try b.box(.{ .x = 0, .y = 0, .w = 300, .h = 240 }, .{ .fill = bg });
+    _ = try b.pushNode(dx, dy, .{ 20, 30, 250, 180 });
+    for (0..12) |i| {
+        const y: i32 = @intCast(30 + i * 40);
+        const fi: f32 = @floatFromInt(i);
+        try b.box(.{ .x = 25, .y = y, .w = 230, .h = 34 }, .{ .fill = .{ .r = @intFromFloat(40 + fi * 15), .g = 90, .b = 160 }, .fill2 = gold, .gradient_angle_deg = 90, .radii = .{ 8, 8, 8, 8 }, .border = .{ 1, 1, 1, 1 }, .border_color = navy });
+        try b.box(.{ .x = 35, .y = y + 6, .w = 80, .h = 20 }, .{ .fill = .{ .r = 255, .g = 255, .b = 255, .a = 90 }, .radii = .{ 10, 10, 10, 10 } });
+    }
+    b.popNode();
+    // A bar over the right edge of the list, which does not scroll.
+    try b.box(.{ .x = 260, .y = 40, .w = 8, .h = 60 }, .{ .fill = .{ .r = 0, .g = 0, .b = 0, .a = 120 }, .radii = .{ 4, 4, 4, 4 } });
+}
+
+test "vulkan: a scroll moves the pixels of the node and gives the bytes of a full draw" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const target = try v.createOffscreen(300, 240);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    var part = try newImage(300, 240);
+    defer t.allocator.free(part.pixels);
+    var full = try newImage(300, 240);
+    defer t.allocator.free(full.pixels);
+    // The positions of the list, one after the other.
+    const steps = [_][2]f32{ .{ 0, 0 }, .{ 0, -37 }, .{ 0, -60 }, .{ 0, -59 }, .{ 0, -20 }, .{ 4, -20 }, .{ 4, -80 } };
+    for ([_]bool{ false, true }) |gradient_bg| {
+        target.history.forget();
+        for (steps, 0..) |st, k| {
+            var s: Scene = .{};
+            defer s.deinit(t.allocator);
+            try buildScrollScene(t.allocator, &s, st[0], st[1], gradient_bg);
+            try v.draw(&s, &atlas);
+            // The pixels move only over a background of one color.
+            if (k > 0) try t.expectEqual(!gradient_bg, v.stats.moved);
+            if (k == 0) try v.readPixels(target, &part) else try v.readDamage(target, &part);
+            target.history.forget();
+            try v.draw(&s, &atlas);
+            try v.readPixels(target, &full);
+            try t.expectEqualSlices(u8, full.pixels, part.pixels);
+        }
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 /// Opaque boxes with round corners, borders, fractional and whole edges,
 /// clips, a moved node, and boxes that hide others: what `cull` splits and
 /// leaves out.

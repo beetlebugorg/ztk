@@ -328,6 +328,10 @@ pub fn changedRows(prev: Image, cur: Image, out: []RowRange) []RowRange {
 /// place changes.
 pub const History = struct {
     quads: std.ArrayListUnmanaged(scene.Quad) = .empty,
+    /// The quads and the nodes as the scene had them, before `flattened`:
+    /// a frame where only a node moved has the same quads.
+    raw: std.ArrayListUnmanaged(scene.Quad) = .empty,
+    nodes: std.ArrayListUnmanaged(scene.Node) = .empty,
     clear: [4]f32 = .{ 0, 0, 0, 0 },
     width: u32 = 0,
     height: u32 = 0,
@@ -336,7 +340,116 @@ pub const History = struct {
 
     pub fn deinit(h: *History, gpa: std.mem.Allocator) void {
         h.quads.deinit(gpa);
+        h.raw.deinit(gpa);
+        h.nodes.deinit(gpa);
         h.* = .{};
+    }
+
+    /// Records the quads and the nodes of S as it was sent, for `scrollOf`.
+    pub fn keepRaw(h: *History, gpa: std.mem.Allocator, s: *const scene.Scene) !void {
+        try h.raw.resize(gpa, s.quads.items.len);
+        @memcpy(h.raw.items, s.quads.items);
+        try h.nodes.resize(gpa, s.nodes.items.len);
+        @memcpy(h.nodes.items, s.nodes.items);
+    }
+
+    /// A frame that the target can make by a move of its pixels: one node
+    /// moved by whole pixels, and nothing else changed.
+    pub const Scroll = struct {
+        node: u32,
+        dx: i32,
+        dy: i32,
+        /// The pixels that move with the node: the clip of the node on the
+        /// target, x0, y0, x1, y1.
+        area: Rect,
+        /// What to draw after the move: the part of AREA that comes into
+        /// view, and the old and the new place of each quad above the
+        /// node in AREA, which did not move.
+        damage: Damage,
+    };
+
+    /// The move of the pixels that turns what the target holds into S, or
+    /// null. The quads of S must equal those that the target drew, and
+    /// only one node may move, by whole pixels, with its clip on whole
+    /// pixels. In its clip, each quad of another node under it must be one
+    /// color over the whole clip, so that it looks the same moved, and the
+    /// quads over it draw again. Any other case is null, and the caller
+    /// draws the damage.
+    pub fn scrollOf(h: *const History, s: *const scene.Scene, key: u64) ?Scroll {
+        if (!h.valid or h.width != s.width or h.height != s.height or h.key != key or
+            !std.mem.eql(f32, &h.clear, &s.clear)) return null;
+        if (h.raw.items.len != s.quads.items.len or h.nodes.items.len != s.nodes.items.len) return null;
+        if (!std.mem.eql(u8, std.mem.sliceAsBytes(h.raw.items), std.mem.sliceAsBytes(s.quads.items))) return null;
+        var moved: ?u32 = null;
+        for (h.nodes.items, s.nodes.items, 0..) |a, b, i| {
+            if (std.mem.eql(u8, std.mem.asBytes(&a), std.mem.asBytes(&b))) continue;
+            if (moved != null or !std.mem.eql(f32, &a.clip, &b.clip)) return null;
+            moved = @intCast(i);
+        }
+        const k = moved orelse return null;
+        const a = h.nodes.items[k];
+        const b = s.nodes.items[k];
+        const fdx = b.tx - a.tx;
+        const fdy = b.ty - a.ty;
+        if (fdx != @round(fdx) or fdy != @round(fdy) or @abs(fdx) > 1e6 or @abs(fdy) > 1e6) return null;
+        const dx: i32 = @intFromFloat(fdx);
+        const dy: i32 = @intFromFloat(fdy);
+        // The clip of the node on the target, on whole pixels.
+        const c = b.clip;
+        const cl: [4]f32 = .{ @max(c[0], 0), @max(c[1], 0), @min(c[0] + c[2], @as(f32, @floatFromInt(s.width))), @min(c[1] + c[3], @as(f32, @floatFromInt(s.height))) };
+        for (cl) |e| if (e != @round(e)) return null;
+        const area: Rect = .{ @intFromFloat(cl[0]), @intFromFloat(cl[1]), @intFromFloat(cl[2]), @intFromFloat(cl[3]) };
+        if (area[2] <= area[0] or area[3] <= area[1]) return null;
+        // The pixels that still show after the move, and those that come into view.
+        const kept: Rect = .{ @max(area[0], area[0] + dx), @max(area[1], area[1] + dy), @min(area[2], area[2] + dx), @min(area[3], area[3] + dy) };
+        var out: Scroll = .{ .node = k, .dx = dx, .dy = dy, .area = area, .damage = .{} };
+        if (kept[2] <= kept[0] or kept[3] <= kept[1]) return null;
+        out.damage.add(.{ area[0], area[1], area[2], kept[1] });
+        out.damage.add(.{ area[0], kept[3], area[2], area[3] });
+        out.damage.add(.{ area[0], kept[1], kept[0], kept[3] });
+        out.damage.add(.{ kept[2], kept[1], area[2], kept[3] });
+        // The quads of the node are one run; those before it are under it.
+        var first: ?usize = null;
+        var last: usize = 0;
+        for (s.quads.items, 0..) |q, i| if (q.node == k) {
+            if (first == null) first = i;
+            last = i;
+        };
+        const f = first orelse return null;
+        for (s.quads.items, 0..) |*q, i| {
+            if (q.node == k) {
+                if (i < f or i > last) return null;
+                continue;
+            }
+            const o = s.resolve(q.*);
+            const bd = raster.quadBounds(&o, s.width, s.height);
+            const in: Rect = .{ @max(bd[0], area[0]), @max(bd[1], area[1]), @min(bd[2], area[2]), @min(bd[3], area[3]) };
+            if (in[2] <= in[0] or in[3] <= in[1]) continue;
+            if (i < f) {
+                if (!uniformOver(&o, area)) return null;
+            } else if (i > last) {
+                out.damage.add(in);
+                // Where its pixels go with the move, in AREA.
+                out.damage.add(.{ @max(in[0] + dx, area[0]), @max(in[1] + dy, area[1]), @min(in[2] + dx, area[2]), @min(in[3] + dy, area[3]) });
+            } else return null;
+        }
+        return out;
+    }
+
+    /// True when the box Q gives each pixel of AREA the same color: one
+    /// color, no border, no window, and its square rectangle and clip hold AREA.
+    fn uniformOver(q: *const scene.Quad, area: Rect) bool {
+        if (q.kind != @backingInt(raster.Kind.box) or q.uv[3] > 0) return false;
+        if (!std.mem.eql(f32, &q.fill, &q.fill2)) return false;
+        for (q.border) |w| if (w != 0) return false;
+        for (q.radii) |r| if (r != 0) return false;
+        const x0: f32 = @floatFromInt(area[0]);
+        const y0: f32 = @floatFromInt(area[1]);
+        const x1: f32 = @floatFromInt(area[2]);
+        const y1: f32 = @floatFromInt(area[3]);
+        // A pixel center half a pixel inside the edge has full coverage.
+        if (q.rect[0] > x0 or q.rect[1] > y0 or q.rect[0] + q.rect[2] < x1 or q.rect[1] + q.rect[3] < y1) return false;
+        return q.clip[0] <= x0 and q.clip[1] <= y0 and q.clip[0] + q.clip[2] >= x1 and q.clip[1] + q.clip[3] >= y1;
     }
 
     /// The key of an atlas for `damage`: its epoch and the generation of its image page.
