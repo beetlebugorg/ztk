@@ -1108,20 +1108,15 @@ fn mainHost(init: std.process.Init) !void {
     ztcl.thread.setLimits(&it, thread_limits);
     // The page gives the web build a clock (ztk#1057), so the check has one.
     if (web_check_ms != null) allow_bits |= @backingInt(ztcl.interp.Capability.clock);
+    // The environment of the process, as in the ztcl program: the array
+    // env, and the environment and the PATH of each program of exec.
+    // The capability exec includes env (ztcl#1179).
+    it.host_env = try envPairs(arena, init.environ_map);
     try it.allow(allow_bits);
     if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.
         try ztk.webapp.register(&it, path, .replace);
-    }
-    // With the env capability, the global array env has the environment
-    // of the program, as in wish.
-    if (allow_bits & @backingInt(ztcl.interp.Capability.env) != 0) {
-        var envs = init.environ_map.iterator();
-        while (envs.next()) |e| {
-            const name = try std.fmt.allocPrint(arena, "env({s})", .{e.key_ptr.*});
-            it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
-        }
     }
     // msgcat starts in the locale of the environment, else of the settings of
     // the user, as in wish, also with no array env (ztk#1068).
@@ -1491,12 +1486,16 @@ fn mainHost(init: std.process.Init) !void {
 /// harness looks for `ztcl` on PATH.
 fn setupClaude(it: *ztcl.Interp, arena: std.mem.Allocator, env: *std.process.Environ.Map) !void {
     it.net = (try ztcl.sock.parsePolicy(arena, claude_net)).?;
-    if (@hasField(@TypeOf(it.exec_host), "env")) {
-        var list: std.ArrayList([:0]const u8) = .empty;
-        var iter = env.iterator();
-        while (iter.next()) |e| try list.append(arena, try std.fmt.allocPrintSentinel(arena, "{s}={s}", .{ e.key_ptr.*, e.value_ptr.* }, 0));
-        it.exec_host.env = list.items;
-    }
+    if (@hasField(@TypeOf(it.exec_host), "env")) it.exec_host.env = try envPairs(arena, env);
+}
+
+/// The variables of an environment as `NAME=value` strings, the form of
+/// `Interp.host_env` and `exec_host.env`.
+fn envPairs(arena: std.mem.Allocator, env: *const std.process.Environ.Map) ![]const [:0]const u8 {
+    var list: std.ArrayList([:0]const u8) = .empty;
+    var iter = env.iterator();
+    while (iter.next()) |e| try list.append(arena, try std.fmt.allocPrintSentinel(arena, "{s}={s}", .{ e.key_ptr.*, e.value_ptr.* }, 0));
+    return list.items;
 }
 
 /// A program of the GUI subsystem (`ztk bundle` for Windows) starts with

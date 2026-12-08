@@ -32,7 +32,7 @@ The `ztk` program turns on three capabilities of ztcl with no flag. `src/main.zi
 | `hotkey` | `ztk::hotkey`: global shortcuts of the desktop. This grant is of ztk, and ztcl has no such capability. | Off |
 | The other capabilities of ztcl | `socket`, `exec`, `env`, `thread`, `event`, `package`, and the others of the [table of ztcl](https://beetlebug.org/ztcl/security/#capabilities). | Off |
 
-`--allow a,b` turns on more capabilities, with the names of the `ztcl` runner and `hotkey`. These commands work with no capability:
+`--allow a,b` turns on more capabilities, with the names of the `ztcl` runner and `hotkey`. As in ztcl, `exec` includes `env`: a program of `exec` reads the environment anyway, so `--allow exec` also gives the array `env`, and `exec` and `auto_execok` search the `PATH` of the process. These commands work with no capability:
 
 - `after`, `update`, and the event loop of the window.
 - `interp create`. At its first call, the ztk library turns on the capability `interp` of ztcl. A child interpreter never has more capabilities than its parent, so a child gets no host access from it.
