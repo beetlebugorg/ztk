@@ -169,10 +169,10 @@ impl Widget {
     }
 
     /// Removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-    pub fn wm_overrideredirect(&self, flag: i32) -> Result<()> {
+    pub fn wm_overrideredirect(&self, flag: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_overrideredirect(u, h, i64::from(flag)) })
+        check(u, unsafe { ztk_wm_overrideredirect(u, h, flag) })
     }
 
     /// Sets the source of the place of the window: program or user (wm positionfrom).
@@ -195,10 +195,10 @@ impl Widget {
     }
 
     /// Sets if the user can change the width and the height of the window (wm resizable).
-    pub fn wm_resizable(&self, width: i32, height: i32) -> Result<()> {
+    pub fn wm_resizable(&self, width: bool, height: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_resizable(u, h, i64::from(width), i64::from(height)) })
+        check(u, unsafe { ztk_wm_resizable(u, h, width, height) })
     }
 
     /// Sets the source of the size of the window: program or user (wm sizefrom).
@@ -249,10 +249,10 @@ extern "C" {
     fn ztk_wm_manage(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_maxsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
     fn ztk_wm_minsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
-    fn ztk_wm_overrideredirect(ui: *mut ZtkUi, w: u64, flag: i64) -> c_int;
+    fn ztk_wm_overrideredirect(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
     fn ztk_wm_positionfrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
     fn ztk_wm_protocol(ui: *mut ZtkUi, w: u64, name: *const c_char, command: CCallback, command_data: *mut c_void) -> c_int;
-    fn ztk_wm_resizable(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
+    fn ztk_wm_resizable(ui: *mut ZtkUi, w: u64, width: bool, height: bool) -> c_int;
     fn ztk_wm_sizefrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
     fn ztk_wm_stackorder(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_wm_transient(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;

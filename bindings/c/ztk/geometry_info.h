@@ -42,13 +42,13 @@ int ztk_grid_location(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y, const char
 int ztk_grid_anchor(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Sets if the grid sets the size of this container (grid propagate). */
-int ztk_grid_propagate(ztk_ui *ui, ztk_widget w, int64_t flag);
+int ztk_grid_propagate(ztk_ui *ui, ztk_widget w, bool flag);
 
 /* The pack options of the widget, as a list (pack info). */
 int ztk_pack_info(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Sets if pack sets the size of this container (pack propagate). */
-int ztk_pack_propagate(ztk_ui *ui, ztk_widget w, int64_t flag);
+int ztk_pack_propagate(ztk_ui *ui, ztk_widget w, bool flag);
 
 /* The packed widgets of this container, in order, as a list (pack slaves). */
 int ztk_pack_slaves(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

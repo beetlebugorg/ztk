@@ -71,7 +71,7 @@ int ztk_wm_minsize(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
 
 /* Removes the frame of the window manager from the window, or puts it back
  * (wm overrideredirect). */
-int ztk_wm_overrideredirect(ztk_ui *ui, ztk_widget w, int64_t flag);
+int ztk_wm_overrideredirect(ztk_ui *ui, ztk_widget w, bool flag);
 
 /* Sets the source of the place of the window: program or user (wm
  * positionfrom). */
@@ -83,7 +83,7 @@ int ztk_wm_protocol(ztk_ui *ui, ztk_widget w, const char *name, ztk_callback com
 
 /* Sets if the user can change the width and the height of the window (wm
  * resizable). */
-int ztk_wm_resizable(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
+int ztk_wm_resizable(ztk_ui *ui, ztk_widget w, bool width, bool height);
 
 /* Sets the source of the size of the window: program or user (wm sizefrom). */
 int ztk_wm_sizefrom(ztk_ui *ui, ztk_widget w, const char *value);

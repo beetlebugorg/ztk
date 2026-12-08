@@ -132,17 +132,17 @@ fn grid_anchorRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_grid_propagate(ui: *Ui, w: u64, flag: i64) c_int {
+export fn ztk_grid_propagate(ui: *Ui, w: u64, flag: bool) c_int {
     grid_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn grid_propagateRun(ui: *Ui, w: u64, flag: i64) ztk.abi.Error!void {
+fn grid_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "propagate" });
     try out.add(try path(ui, w));
-    try out.add(.{ .int = flag });
+    try out.add(.{ .int = @intFromBool(flag) });
     try ui.run(out.items());
 }
 
@@ -161,17 +161,17 @@ fn pack_infoRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_pack_propagate(ui: *Ui, w: u64, flag: i64) c_int {
+export fn ztk_pack_propagate(ui: *Ui, w: u64, flag: bool) c_int {
     pack_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pack_propagateRun(ui: *Ui, w: u64, flag: i64) ztk.abi.Error!void {
+fn pack_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "pack" });
     try out.add(.{ .str = "propagate" });
     try out.add(try path(ui, w));
-    try out.add(.{ .int = flag });
+    try out.add(.{ .int = @intFromBool(flag) });
     try ui.run(out.items());
 }
 

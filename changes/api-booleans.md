@@ -1,0 +1,1 @@
+- **Booleans in the native API**: a call can take a boolean argument. `debug_set_sources(on)` replaces `debug_sources_on` and `debug_sources_off`, which stay for one release, marked deprecated. `wm_resizable`, `wm_overrideredirect`, `grid_propagate`, and `pack_propagate` take booleans in place of 0 and 1.

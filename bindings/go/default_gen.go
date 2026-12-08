@@ -648,12 +648,21 @@ func DndRead(file string) (string, error) {
 	return Default().DndRead(file)
 }
 
+// DebugSetSources starts or stops the record of the call that sets each option, for debug_why (ztk::debug sources).
+func DebugSetSources(flag bool) error {
+	return Default().DebugSetSources(flag)
+}
+
 // DebugSourcesOn records the call that sets each option, for debug_why (ztk::debug sources 1).
+//
+// Deprecated: use DebugSetSources.
 func DebugSourcesOn() error {
 	return Default().DebugSourcesOn()
 }
 
 // DebugSourcesOff stops the record of the calls that set the options (ztk::debug sources 0).
+//
+// Deprecated: use DebugSetSources.
 func DebugSourcesOff() error {
 	return Default().DebugSourcesOff()
 }

@@ -184,13 +184,21 @@ impl Widget {
 }
 
 impl Ztk {
+    /// Starts or stops the record of the call that sets each option, for debug_why (ztk::debug sources).
+    pub fn debug_set_sources(&self, flag: bool) -> Result<()> {
+        let u = ui_of(self.interp);
+        check(u, unsafe { ztk_debug_set_sources(u, flag) })
+    }
+
     /// Records the call that sets each option, for debug_why (ztk::debug sources 1).
+    #[deprecated(note = "use debug_set_sources")]
     pub fn debug_sources_on(&self) -> Result<()> {
         let u = ui_of(self.interp);
         check(u, unsafe { ztk_debug_sources_on(u) })
     }
 
     /// Stops the record of the calls that set the options (ztk::debug sources 0).
+    #[deprecated(note = "use debug_set_sources")]
     pub fn debug_sources_off(&self) -> Result<()> {
         let u = ui_of(self.interp);
         check(u, unsafe { ztk_debug_sources_off(u) })
@@ -303,6 +311,7 @@ extern "C" {
     fn ztk_debug_style(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_debug_tree(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_debug_click(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_debug_set_sources(ui: *mut ZtkUi, flag: bool) -> c_int;
     fn ztk_debug_sources_on(ui: *mut ZtkUi) -> c_int;
     fn ztk_debug_sources_off(ui: *mut ZtkUi) -> c_int;
     fn ztk_debug_trace_start(ui: *mut ZtkUi, o: *const CTraceStart) -> c_int;

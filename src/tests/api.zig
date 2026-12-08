@@ -1020,13 +1020,15 @@ test "api: ztk::debug, game, and scene" {
     const root = ui.root();
     const a = ui.arena.allocator();
     // debug
-    try ui.debugSourcesOn();
+    try ui.debugSetSources(true);
     const l = try api.Label.create(&ui, root, .{ .text = "why" });
     try l.widget.pack(.{});
     try ui.update();
     try t.expect(std.mem.indexOf(u8, try l.widget.debugWhyOption("-text"), "why") != null);
     try t.expect((try l.widget.debugGeometry()).len > 0);
     try t.expect(std.mem.indexOf(u8, try root.debugTree(), l.widget.path) != null);
+    try ui.debugSetSources(false);
+    try ui.debugSetSources(true);
     try ui.debugMark("m1");
     try t.expectEqualStrings("m1", try ui.debugMarks());
     try ui.debugForget("m1");
@@ -1190,14 +1192,17 @@ test "api: the wm, winfo, geometry, and command calls of calls.zig" {
 
     const top = (try api.Toplevel.create(&ui, ui.root(), .{})).widget;
     try top.wmMinsize(100, 80);
-    try top.wmResizable(0, 1);
+    try top.wmResizable(false, true);
+    var rbuf: [64]u8 = undefined;
+    try eq("0 1", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&rbuf, "wm resizable {s}", .{top.path}))));
     const f = (try api.Frame.create(&ui, top, .{})).widget;
     try t.expect(try f.winfoExists());
     try eq(top.path, try f.winfoParent());
     try eq(top.path, try f.winfoToplevel());
     try f.grid(.{});
     try eq(f.path, try top.gridSlaves());
-    try top.gridPropagate(0);
+    try top.gridPropagate(false);
+    try eq("0", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&rbuf, "grid propagate {s}", .{top.path}))));
     try f.gridRemove();
     try eq("", try top.gridSlaves());
     try ui.eventAdd("<<Go>>", "<Control-g>");

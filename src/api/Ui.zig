@@ -499,14 +499,20 @@ pub fn dndRead(ui: *Ui, file: []const u8) Error![]const u8 {
     return ui.runCall(calls.dnd_read, types.FileArg{ .file = file });
 }
 
-/// Records the call that sets each option (`ztk::debug sources 1`).
-pub fn debugSourcesOn(ui: *Ui) Error!void {
-    return ui.runCall(calls.debug_sources_on, .{});
+/// Starts or stops the record of the call that sets each option, for
+/// `debugWhy` (`ztk::debug sources`).
+pub fn debugSetSources(ui: *Ui, on: bool) Error!void {
+    return ui.runCall(calls.debug_set_sources, types.Flag{ .flag = on });
 }
 
-/// Stops the record of the calls that set the options (`ztk::debug sources 0`).
+/// Deprecated: `debugSetSources(true)`, for one release.
+pub fn debugSourcesOn(ui: *Ui) Error!void {
+    return ui.debugSetSources(true);
+}
+
+/// Deprecated: `debugSetSources(false)`, for one release.
 pub fn debugSourcesOff(ui: *Ui) Error!void {
-    return ui.runCall(calls.debug_sources_off, .{});
+    return ui.debugSetSources(false);
 }
 
 /// Starts a ring of records (`ztk::debug trace start`).
