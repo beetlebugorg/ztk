@@ -6,8 +6,9 @@
 //! `vkGetInstanceProcAddr`, and reads each other function from it and
 //! from `vkGetDeviceProcAddr` into two tables. Without the loader, `init`
 //! gives `error.NoVulkan`, and `reason` gives the cause. The code uses Vulkan 1.0 core only. A draw
-//! submits one command buffer and waits for the queue, so the CPU and the
-//! GPU never share a buffer. The instance buffer grows by a factor of two.
+//! submits one command buffer and waits for its fence, so the CPU and the
+//! GPU never share a buffer. An offscreen target is an image with optimal
+//! tiling in device-local memory, which the GPU stores tile by tile. The instance buffer grows by a factor of two.
 //! The atlas page is one R8 image that uploads again when the generation
 //! of the atlas changes. With validation on, a debug messenger counts the
 //! messages, and the tests expect zero. `createExported` makes a target
@@ -173,6 +174,10 @@ const DeviceFns = struct {
     vkResetCommandBuffer: c.PFN_vkResetCommandBuffer = null,
     vkQueueSubmit: c.PFN_vkQueueSubmit = null,
     vkQueueWaitIdle: c.PFN_vkQueueWaitIdle = null,
+    vkCreateFence: c.PFN_vkCreateFence = null,
+    vkDestroyFence: c.PFN_vkDestroyFence = null,
+    vkWaitForFences: c.PFN_vkWaitForFences = null,
+    vkResetFences: c.PFN_vkResetFences = null,
     vkDeviceWaitIdle: c.PFN_vkDeviceWaitIdle = null,
     vkCreateQueryPool: c.PFN_vkCreateQueryPool = null,
     vkDestroyQueryPool: c.PFN_vkDestroyQueryPool = null,
@@ -327,6 +332,8 @@ pub const Stats = struct {
     gpu_us: i64 = 0,
     /// The bytes of quads that the last frame copied.
     quad_bytes: u64 = 0,
+    /// The quads that `cull` left out of the last frame.
+    culled: usize = 0,
 };
 
 /// The push constants of both shaders: the size of the scene, and the
@@ -355,6 +362,8 @@ pub const Vulkan = struct {
     queue_family: u32 = 0,
     pool: c.VkCommandPool = null,
     cmd: c.VkCommandBuffer = null,
+    /// Signals the end of the command buffer of a frame. The CPU waits for it, not for the whole queue.
+    fence: c.VkFence = null,
     render_pass: c.VkRenderPass = null,
     set_layout: c.VkDescriptorSetLayout = null,
     desc_pool: c.VkDescriptorPool = null,
@@ -387,6 +396,13 @@ pub const Vulkan = struct {
     image_staging: Buffer = .{},
     image_generation: ?u32 = null,
     instances: Buffer = .{},
+    /// The quads of the last frame that `cull` kept, in paint order.
+    kept: std.ArrayListUnmanaged(Quad) = .empty,
+    /// Whether `cull` leaves out hidden quads and splits opaque boxes.
+    /// Off, `kept` is the scene as it is; the tests compare both.
+    shortcuts: bool = true,
+    /// The large opaque boxes of the last frame, for `cull`.
+    occluders: std.ArrayListUnmanaged(Occluder) = .empty,
     /// The node table of the scene (`Scene.nodes`), a storage buffer at binding 2.
     nodes: Buffer = .{},
     readback: Buffer = .{},
@@ -469,6 +485,8 @@ pub const Vulkan = struct {
             if (v.mesh_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.mesh_pipeline, null);
             if (v.mesh_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_vert_module, null);
             if (v.mesh_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_frag_module, null);
+            v.kept.deinit(v.gpa);
+            v.occluders.deinit(v.gpa);
             v.destroyBuffer(&v.nodes);
             v.destroyBuffer(&v.readback);
             v.destroyBuffer(&v.atlas_staging);
@@ -489,6 +507,7 @@ pub const Vulkan = struct {
             if (v.desc_pool != null) v.dfn.vkDestroyDescriptorPool.?(v.device, v.desc_pool, null);
             if (v.set_layout != null) v.dfn.vkDestroyDescriptorSetLayout.?(v.device, v.set_layout, null);
             if (v.render_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.render_pass, null);
+            if (v.fence != null) v.dfn.vkDestroyFence.?(v.device, v.fence, null);
             if (v.pool != null) v.dfn.vkDestroyCommandPool.?(v.device, v.pool, null);
             v.dfn.vkDestroyDevice.?(v.device, null);
             v.device = null;
@@ -895,6 +914,8 @@ pub const Vulkan = struct {
         ai.level = c.VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         ai.commandBufferCount = 1;
         try check(v.dfn.vkAllocateCommandBuffers.?(v.device, &ai, &v.cmd));
+        const fi = zero(c.VkFenceCreateInfo, c.VK_STRUCTURE_TYPE_FENCE_CREATE_INFO);
+        try check(v.dfn.vkCreateFence.?(v.device, &fi, null, &v.fence));
 
         // The render pass: clear, draw, and leave the image ready to copy.
         var att = std.mem.zeroes(c.VkAttachmentDescription);
@@ -1185,7 +1206,7 @@ pub const Vulkan = struct {
     /// has linear memory. Else the driver picks one of MODS through
     /// VK_EXT_image_drm_format_modifier, and `Target.modifier` has it.
     /// MODS comes from `exportModifiers`. A compositor reads the image
-    /// through `zwp_linux_dmabuf_v1`. A draw waits for the queue, so the
+    /// through `zwp_linux_dmabuf_v1`. A draw waits for its fence, so the
     /// image is complete when `draw` returns.
     pub fn createExported(v: *Vulkan, width: u32, height: u32, mods: []const u64) !*Target {
         if (!v.export_on) return error.NoExport;
@@ -1309,9 +1330,9 @@ pub const Vulkan = struct {
         si.commandBufferCount = 1;
         si.pCommandBuffers = &v.cmd;
         const t0 = host.nowUs();
-        try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, null));
+        try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, v.fence));
         const t1 = host.nowUs();
-        try check(v.dfn.vkQueueWaitIdle.?(v.queue));
+        try v.waitFence();
         v.stats.submit_us = t1 - t0;
         v.stats.wait_us = host.nowUs() - t1;
         v.stats.gpu_us = 0;
@@ -1321,6 +1342,12 @@ pub const Vulkan = struct {
                 v.stats.gpu_us = @intFromFloat(@as(f64, @floatFromInt(ts[1] -% ts[0])) * v.timestamp_period / 1000.0);
             }
         }
+    }
+
+    /// Waits for the fence of the last submit and resets it.
+    fn waitFence(v: *Vulkan) !void {
+        try check(v.dfn.vkWaitForFences.?(v.device, 1, &v.fence, c.VK_TRUE, std.math.maxInt(u64)));
+        try check(v.dfn.vkResetFences.?(v.device, 1, &v.fence));
     }
 
     fn begin(v: *Vulkan) !void {
@@ -1378,15 +1405,142 @@ pub const Vulkan = struct {
         return @reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
     }
 
+    /// The pixels a quad touches on the target, as x0, y0, x1, y1: the
+    /// rectangle with the padding of `quad.vert`, cut to the quad's clip,
+    /// moved by its node, and cut to the node's clip. Empty when x1 <= x0
+    /// or y1 <= y0.
+    fn reach(q: *const Quad, nodes: []const Node) [4]f32 {
+        const pad: f32 = switch (q.kind) {
+            // A box, and a mesh, whose edges blend half a pixel out (meshgpu.zig).
+            @backingInt(scene_mod.Kind.box), @backingInt(scene_mod.Kind.mesh) => 1,
+            @backingInt(scene_mod.Kind.shadow) => @max(q.params[2], 1) + 1,
+            else => 0,
+        };
+        return place(q, nodes, pad);
+    }
+
+    fn place(q: *const Quad, nodes: []const Node, pad: f32) [4]f32 {
+        var x0 = @max(q.rect[0] - pad, q.clip[0]);
+        var y0 = @max(q.rect[1] - pad, q.clip[1]);
+        var x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2]);
+        var y1 = @min(q.rect[1] + q.rect[3] + pad, q.clip[1] + q.clip[3]);
+        if (q.node != 0 and q.node < nodes.len) {
+            const nd = nodes[q.node];
+            x0 = @max(x0 + nd.tx, nd.clip[0]);
+            y0 = @max(y0 + nd.ty, nd.clip[1]);
+            x1 = @min(x1 + nd.tx, nd.clip[0] + nd.clip[2]);
+            y1 = @min(y1 + nd.ty, nd.clip[1] + nd.clip[3]);
+        }
+        return .{ x0, y0, x1, y1 };
+    }
+
+    /// A solid box with full alpha and opacity: every pixel of its
+    /// rectangle (cut to its clips) gets its color, whatever was below.
+    const Occluder = struct { index: usize, r: [4]f32 };
+
+    /// Area in pixels from which an opaque box counts as an occluder.
+    /// Small boxes hide little and would make the test longer.
+    const occluder_area: f32 = 128 * 128;
+
+    /// Fills `kept` with the quads of the scene that can change a pixel:
+    /// a quad that touches no pixel, or whose pixels all lie inside a
+    /// later opaque solid box, is left out. Blending a color of alpha 1
+    /// replaces the pixel, so the frame has the same bytes.
+    fn cull(v: *Vulkan, scene: *const Scene) !void {
+        const quads = scene.quads.items;
+        const nodes = scene.nodes.items;
+        v.kept.clearRetainingCapacity();
+        v.occluders.clearRetainingCapacity();
+        try v.kept.ensureTotalCapacity(v.gpa, quads.len);
+        if (!v.shortcuts) {
+            v.kept.appendSliceAssumeCapacity(quads);
+            v.stats.culled = 0;
+            return;
+        }
+        for (quads, 0..) |*q, i| {
+            if (!isSolid(q) or q.fill[3] * q.params[3] < 1) continue;
+            const r = place(q, nodes, 0);
+            if ((r[2] - r[0]) * (r[3] - r[1]) >= occluder_area and r[2] > r[0] and r[3] > r[1])
+                try v.occluders.append(v.gpa, .{ .index = i, .r = r });
+        }
+        const occ = v.occluders.items;
+        // The occluders after quad i are occ[first..].
+        var first: usize = 0;
+        for (quads, 0..) |*q, i| {
+            while (first < occ.len and occ[first].index <= i) first += 1;
+            const r = reach(q, nodes);
+            if (r[2] <= r[0] or r[3] <= r[1]) continue;
+            const hidden = for (occ[first..]) |o| {
+                if (o.r[0] <= r[0] and o.r[1] <= r[1] and o.r[2] >= r[2] and o.r[3] >= r[3]) break true;
+            } else false;
+            if (hidden) continue;
+            if (!try v.split(q)) try v.kept.append(v.gpa, q.*);
+        }
+        v.stats.culled = quads.len -| v.kept.items.len;
+    }
+
+    /// The smallest inside, in pixels, for which `split` pays.
+    const split_area: f32 = 32 * 32;
+
+    /// Draws an opaque box of one color with round corners or a border as
+    /// its inside and four strips around it. The inside is a solid box,
+    /// which the solid pipeline fills at a fraction of the cost of the main
+    /// shader. The strips are the box with its clip cut to them, so the
+    /// main shader draws only the edge. A pixel of the inside is at least
+    /// the largest radius plus the widest border plus a half from each
+    /// side, so the main shader would give it full coverage of the fill and
+    /// none of the border: the color with alpha 1, as the solid pipeline
+    /// gives. The strips and the inside meet at whole pixels and do not
+    /// overlap. False when the box does not qualify.
+    fn split(v: *Vulkan, q: *const Quad) !bool {
+        if (q.kind != 0 or q.uv[3] > 0) return false;
+        if (q.fill[3] * q.params[3] < 1) return false;
+        if (!@reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2))) return false;
+        if (isSolid(q)) return false;
+        const rad = @reduce(.Max, @as(@Vector(4, f32), q.radii));
+        const bw = @reduce(.Max, @as(@Vector(4, f32), q.border));
+        const inset = @ceil(@max(rad, 0) + @max(bw, 0));
+        const x0 = @ceil(q.rect[0]) + inset;
+        const y0 = @ceil(q.rect[1]) + inset;
+        const x1 = @floor(q.rect[0] + q.rect[2]) - inset;
+        const y1 = @floor(q.rect[1] + q.rect[3]) - inset;
+        if (x1 - x0 < 1 or y1 - y0 < 1 or (x1 - x0) * (y1 - y0) < split_area) return false;
+        const far: f32 = 1e9;
+        const strips = [4][4]f32{
+            .{ -far, -far, far, y0 }, // top, full width
+            .{ -far, y1, far, far }, // bottom, full width
+            .{ -far, y0, x0, y1 }, // left
+            .{ x1, y0, far, y1 }, // right
+        };
+        try v.kept.ensureUnusedCapacity(v.gpa, 5);
+        for (strips) |s| {
+            var e = q.*;
+            const cx0 = @max(q.clip[0], s[0]);
+            const cy0 = @max(q.clip[1], s[1]);
+            const cx1 = @min(q.clip[0] + q.clip[2], s[2]);
+            const cy1 = @min(q.clip[1] + q.clip[3], s[3]);
+            if (cx1 <= cx0 or cy1 <= cy0) continue;
+            e.clip = .{ cx0, cy0, cx1 - cx0, cy1 - cy0 };
+            v.kept.appendAssumeCapacity(e);
+        }
+        var in = q.*;
+        in.rect = .{ x0, y0, x1 - x0, y1 - y0 };
+        in.radii = .{ 0, 0, 0, 0 };
+        in.border = .{ 0, 0, 0, 0 };
+        v.kept.appendAssumeCapacity(in);
+        return true;
+    }
+
     /// Begins the command buffer and records the draw of a scene into a
     /// framebuffer of `extent` pixels, turned by `rot` quarter turns.
     fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32) !void {
         const r0 = host.nowUs();
-        const n = scene.quads.items.len;
-        // The vertices of the mesh quads, and where each one is.
+        try v.cull(scene);
+        const n = v.kept.items.len;
+        // The vertices of the mesh quads that the cull kept, and where each one is.
         v.mesh_verts.clearRetainingCapacity();
         v.mesh_runs.clearRetainingCapacity();
-        for (scene.quads.items, 0..) |*q, i| {
+        for (v.kept.items, 0..) |*q, i| {
             if (q.kind != @backingInt(scene_mod.Kind.mesh)) continue;
             const first = v.mesh_verts.items.len;
             try meshgpu.append(v.gpa, scene, q, &v.mesh_verts);
@@ -1409,7 +1563,7 @@ pub const Vulkan = struct {
             v.destroyBuffer(&v.instances);
             try v.createBuffer(&v.instances, size, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         }
-        if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(scene.quads.items));
+        if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(v.kept.items));
         // The node table: the quads of node 0 read no entry, so a scene with no nodes uploads none.
         const nn = scene.nodes.items.len;
         if (nn * @sizeOf(Node) > v.nodes.size) {
@@ -1455,7 +1609,7 @@ pub const Vulkan = struct {
             // In paint order: a mesh quad draws its triangles with the mesh
             // pipeline; a run of solid boxes draws with the solid pipeline,
             // and a run of other quads with the main one.
-            const quads = scene.quads.items;
+            const quads = v.kept.items;
             const mesh_kind: u32 = @backingInt(scene_mod.Kind.mesh);
             var mr: usize = 0;
             var i: usize = 0;
@@ -1643,7 +1797,7 @@ pub const Vulkan = struct {
 
     /// Draws a scene into the next image of the swapchain and presents it.
     /// It makes the swapchain first when it is stale or the scene has a new
-    /// size. It waits for the queue, as `draw` does.
+    /// size. It waits for the fence of the draw, as `draw` does.
     pub fn present(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         if (v.swap.surface == null) return error.NoSwapchain;
         var tries: u32 = 0;
@@ -1667,7 +1821,7 @@ pub const Vulkan = struct {
             si.pCommandBuffers = &v.cmd;
             si.signalSemaphoreCount = 1;
             si.pSignalSemaphores = &v.swap.done[index];
-            try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, null));
+            try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, v.fence));
             var pi = zero(c.VkPresentInfoKHR, c.VK_STRUCTURE_TYPE_PRESENT_INFO_KHR);
             pi.waitSemaphoreCount = 1;
             pi.pWaitSemaphores = &v.swap.done[index];
@@ -1675,7 +1829,8 @@ pub const Vulkan = struct {
             pi.pSwapchains = &v.swap.chain;
             pi.pImageIndices = &index;
             const pr = v.dfn.vkQueuePresentKHR.?(v.queue, &pi);
-            try check(v.dfn.vkQueueWaitIdle.?(v.queue));
+            // The fence waits for the draw. The present has no fence, and the next acquire waits for its image.
+            try v.waitFence();
             if (pr == c.VK_ERROR_OUT_OF_DATE_KHR) {
                 v.swap.stale = true;
             } else if (pr == c.VK_SUBOPTIMAL_KHR or ar == c.VK_SUBOPTIMAL_KHR) {
