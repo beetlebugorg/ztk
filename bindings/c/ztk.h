@@ -82,5 +82,10 @@
 #include "ztk/panes.h"
 #include "ztk/treeview_items.h"
 #include "ztk/ttk_style.h"
+#include "ztk/canvas_items.h"
+#include "ztk/text_widget.h"
+#include "ztk/listbox_items.h"
+#include "ztk/menu_entries.h"
+#include "ztk/panedwindow_panes.h"
 #include "ztk/batch.h"
 #endif

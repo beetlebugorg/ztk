@@ -1038,3 +1038,423 @@ pub fn treeviewXview(w: Widget) Error![]const u8 {
 pub fn treeviewYview(w: Widget) Error![]const u8 {
     return w.run(calls.treeview_yview, .{});
 }
+
+/// Adds a tag to the items of a search: withtag, above, or below an item (addtag).
+pub fn canvasAddtag(w: Widget, tagname: []const u8, search: []const u8, item: []const u8) Error!void {
+    return w.run(calls.canvas_addtag, types.AddTag{ .tagname = tagname, .search = search, .item = item });
+}
+
+/// The ids of the items of a search: withtag, above, or below an item (find).
+pub fn canvasFind(w: Widget, search: []const u8, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_find, types.Find{ .search = search, .item = item });
+}
+
+/// The box of the items, as a list x1 y1 x2 y2 (bbox).
+pub fn canvasBbox(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_bbox, types.Item{ .item = item });
+}
+
+/// Calls command on each event of the sequence on the items (bind).
+pub fn canvasBind(w: Widget, item: []const u8, sequence: []const u8, cmd: types.Callback(types.Event)) Error!void {
+    return w.run(calls.canvas_bind, types.ItemBind{ .item = item, .sequence = sequence, .command = cmd });
+}
+
+/// The x of the canvas at an x of the window (canvasx).
+pub fn canvasCanvasx(w: Widget, x: i32) Error!f64 {
+    return w.run(calls.canvas_canvasx, types.ScreenX{ .x = x });
+}
+
+/// The y of the canvas at a y of the window (canvasy).
+pub fn canvasCanvasy(w: Widget, y: i32) Error!f64 {
+    return w.run(calls.canvas_canvasy, types.ScreenY{ .y = y });
+}
+
+/// Deletes the characters or the coordinates of the items from first to last (dchars).
+pub fn canvasDchars(w: Widget, item: []const u8, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.canvas_dchars, types.ItemRange{ .item = item, .first = first, .last = last });
+}
+
+/// Removes a tag from the items (dtag).
+pub fn canvasDtag(w: Widget, item: []const u8, tagname: []const u8) Error!void {
+    return w.run(calls.canvas_dtag, types.ItemTag{ .item = item, .tagname = tagname });
+}
+
+/// The item with the keyboard focus of the canvas, or an empty text (focus).
+pub fn canvasFocus(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_focus, .{});
+}
+
+/// Gives the keyboard focus of the canvas to an item (focus).
+pub fn canvasSetFocus(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_set_focus, types.Item{ .item = item });
+}
+
+/// The tags of the first item, as a list (gettags).
+pub fn canvasGettags(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_gettags, types.Item{ .item = item });
+}
+
+/// Puts the insertion cursor of a text item before the character at the index (icursor).
+pub fn canvasIcursor(w: Widget, item: []const u8, index: []const u8) Error!void {
+    return w.run(calls.canvas_icursor, types.ItemIndex{ .item = item, .index = index });
+}
+
+/// The number of the character or the coordinate of an item at the index (index).
+pub fn canvasIndex(w: Widget, item: []const u8, index: []const u8) Error!i64 {
+    return w.run(calls.canvas_index, types.ItemIndex{ .item = item, .index = index });
+}
+
+/// Inserts text or coordinates in the items at the index (insert).
+pub fn canvasInsert(w: Widget, item: []const u8, index: []const u8, text: []const u8) Error!void {
+    return w.run(calls.canvas_insert, types.ItemInsert{ .item = item, .index = index, .text = text });
+}
+
+/// Puts the items below the other items (lower).
+pub fn canvasLower(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_lower, types.Item{ .item = item });
+}
+
+/// Moves the items so that the top left corner of their box is at x y (moveto).
+pub fn canvasMoveto(w: Widget, item: []const u8, x: f64, y: f64) Error!void {
+    return w.run(calls.canvas_moveto, types.ItemPoint{ .item = item, .x = x, .y = y });
+}
+
+/// Moves one coordinate of the items to x y (imove).
+pub fn canvasImove(w: Widget, item: []const u8, index: []const u8, x: f64, y: f64) Error!void {
+    return w.run(calls.canvas_imove, types.ItemIndexPoint{ .item = item, .index = index, .x = x, .y = y });
+}
+
+/// Replaces the characters or the coordinates of the items from first to last (rchars).
+pub fn canvasRchars(w: Widget, item: []const u8, first: []const u8, last: []const u8, text: []const u8) Error!void {
+    return w.run(calls.canvas_rchars, types.ItemReplace{ .item = item, .first = first, .last = last, .text = text });
+}
+
+/// Scales the coordinates of the items about x0 y0 (scale).
+pub fn canvasScale(w: Widget, item: []const u8, x0: f64, y0: f64, sx: f64, sy: f64) Error!void {
+    return w.run(calls.canvas_scale, types.ItemScale{ .item = item, .x0 = x0, .y0 = y0, .sx = sx, .sy = sy });
+}
+
+/// Turns the coordinates of the items about x y by an angle in degrees (rotate).
+pub fn canvasRotate(w: Widget, item: []const u8, x: f64, y: f64, angle: f64) Error!void {
+    return w.run(calls.canvas_rotate, types.ItemRotate{ .item = item, .x = x, .y = y, .angle = angle });
+}
+
+/// Marks the point of the pointer for a later scan dragto (scan mark).
+pub fn canvasScanMark(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.canvas_scan_mark, types.Xy{ .x = x, .y = y });
+}
+
+/// Moves the nearer end of the text selection to the index of the item (select adjust).
+pub fn canvasSelectAdjust(w: Widget, item: []const u8, index: []const u8) Error!void {
+    return w.run(calls.canvas_select_adjust, types.ItemIndex{ .item = item, .index = index });
+}
+
+/// Clears the text selection of the canvas (select clear).
+pub fn canvasSelectClear(w: Widget) Error!void {
+    return w.run(calls.canvas_select_clear, .{});
+}
+
+/// The kind of the first item, such as rectangle (type).
+pub fn canvasType(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_type, types.Item{ .item = item });
+}
+
+/// Copies the picture of the canvas into a photo image (image).
+pub fn canvasImage(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_image, types.Name{ .name = name });
+}
+
+/// The SVG path data of an item (path data).
+pub fn canvasPathData(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_data, types.Item{ .item = item });
+}
+
+/// Makes a named paint of the canvas (paint create).
+pub fn canvasPaintCreate(w: Widget, name: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_paint_create, types.Name{ .name = name });
+}
+
+/// The transform of an item, as a list of six numbers (transform).
+pub fn canvasTransform(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_transform, types.Item{ .item = item });
+}
+
+/// The zoom factor of the view of the canvas (view zoom).
+pub fn canvasViewZoom(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_view_zoom, .{});
+}
+
+/// The PostScript of the items that the canvas shows (postscript).
+pub fn canvasPostscript(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_postscript, .{});
+}
+
+/// The first and the last fraction of the width that the canvas shows (xview).
+pub fn canvasXview(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_xview, .{});
+}
+
+/// The first and the last fraction of the height that the canvas shows (yview).
+pub fn canvasYview(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_yview, .{});
+}
+
+/// The box of the character or the line at the index, as a list x y width height (bbox).
+pub fn textBbox(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.text_bbox, types.IndexArg{ .index = index });
+}
+
+/// True when the relation op of the two indexes is true (compare).
+pub fn textCompare(w: Widget, index1: []const u8, relation: []const u8, index2: []const u8) Error!bool {
+    return w.run(calls.text_compare, types.Compare{ .index1 = index1, .op = relation, .index2 = index2 });
+}
+
+/// The count of the characters from first to last (count).
+pub fn textCount(w: Widget, first: []const u8, last: []const u8) Error!i64 {
+    return w.run(calls.text_count, types.Range{ .first = first, .last = last });
+}
+
+/// True when the checks of the data structure of the text are on (debug).
+pub fn textDebug(w: Widget) Error!bool {
+    return w.run(calls.text_debug, .{});
+}
+
+/// Deletes the characters, the lines, or the entries from first to last (delete).
+pub fn textDelete(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.text_delete, types.Range{ .first = first, .last = last });
+}
+
+/// The box and the baseline of the line at the index, as a list (dlineinfo).
+pub fn textDlineinfo(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.text_dlineinfo, types.IndexArg{ .index = index });
+}
+
+/// The text, the marks, the tags, and the embedded windows from first to last, as a list (dump).
+pub fn textDump(w: Widget, first: []const u8, last: []const u8) Error![]const u8 {
+    return w.run(calls.text_dump, types.Range{ .first = first, .last = last });
+}
+
+/// True when the undo stack has a change to redo (edit canredo).
+pub fn textEditCanredo(w: Widget) Error!bool {
+    return w.run(calls.text_edit_canredo, .{});
+}
+
+/// Undoes the last change (edit undo).
+pub fn textEditUndo(w: Widget) Error!void {
+    return w.run(calls.text_edit_undo, .{});
+}
+
+/// Does again the last change that undo undid (edit redo).
+pub fn textEditRedo(w: Widget) Error!void {
+    return w.run(calls.text_edit_redo, .{});
+}
+
+/// The text or the items from first to last (get).
+pub fn textGet(w: Widget, first: []const u8, last: []const u8) Error![]const u8 {
+    return w.run(calls.text_get, types.Range{ .first = first, .last = last });
+}
+
+/// The value of an option of the embedded image at the index (image cget).
+pub fn textImageCget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.text_image_cget, types.IndexOption{ .index = index, .option = option });
+}
+
+/// The index in the form line.char, such as 1.0 (index).
+pub fn textIndex(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.text_index, types.IndexArg{ .index = index });
+}
+
+/// Inserts text or an item at the index (insert).
+pub fn textInsert(w: Widget, index: []const u8, text: []const u8) Error!void {
+    return w.run(calls.text_insert, types.InsertText{ .index = index, .text = text });
+}
+
+/// The side of a mark: left or right (mark gravity).
+pub fn textMarkGravity(w: Widget, mark: []const u8) Error![]const u8 {
+    return w.run(calls.text_mark_gravity, types.Mark{ .mark = mark });
+}
+
+/// Puts a mark at the index (mark set).
+pub fn textMarkSet(w: Widget, mark: []const u8, index: []const u8) Error!void {
+    return w.run(calls.text_mark_set, types.MarkSet{ .mark = mark, .index = index });
+}
+
+/// Makes a peer text widget at the path, with the same text (peer create).
+pub fn textPeerCreate(w: Widget, newpath: []const u8) Error!void {
+    return w.run(calls.text_peer_create, types.PathArg{ .newpath = newpath });
+}
+
+/// True when the line metrics are not up to date (pendingsync).
+pub fn textPendingsync(w: Widget) Error!bool {
+    return w.run(calls.text_pendingsync, .{});
+}
+
+/// Replaces the characters from first to last with the text (replace).
+pub fn textReplace(w: Widget, first: []const u8, last: []const u8, text: []const u8) Error!void {
+    return w.run(calls.text_replace, types.Replace{ .first = first, .last = last, .text = text });
+}
+
+/// Marks the point of the pointer for a later scan dragto (scan mark).
+pub fn textScanMark(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.text_scan_mark, types.Xy{ .x = x, .y = y });
+}
+
+/// The index of the first match of the pattern after the index, or an empty text (search).
+pub fn textSearch(w: Widget, pattern: []const u8, index: []const u8) Error![]const u8 {
+    return w.run(calls.text_search, types.Search{ .pattern = pattern, .index = index });
+}
+
+/// Scrolls the widget so that the index is in view (see).
+pub fn textSee(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.text_see, types.IndexArg{ .index = index });
+}
+
+/// Brings the line metrics up to date (sync).
+pub fn textSync(w: Widget) Error!void {
+    return w.run(calls.text_sync, .{});
+}
+
+/// Adds a tag to the characters from first to last (tag add).
+pub fn textTagAdd(w: Widget, tagname: []const u8, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.text_tag_add, types.TagRange{ .tagname = tagname, .first = first, .last = last });
+}
+
+/// The value of an option of the embedded window at the index (window cget).
+pub fn textWindowCget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.text_window_cget, types.IndexOption{ .index = index, .option = option });
+}
+
+/// The first and the last fraction of the width that the widget shows (xview).
+pub fn textXview(w: Widget) Error![]const u8 {
+    return w.run(calls.text_xview, .{});
+}
+
+/// The first and the last fraction of the height that the widget shows (yview).
+pub fn textYview(w: Widget) Error![]const u8 {
+    return w.run(calls.text_yview, .{});
+}
+
+/// Makes the item or the entry at the index the active one (activate).
+pub fn listboxActivate(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.listbox_activate, types.IndexArg{ .index = index });
+}
+
+/// The indexes of the selected items, as a list (curselection).
+pub fn listboxCurselection(w: Widget) Error![]const u8 {
+    return w.run(calls.listbox_curselection, .{});
+}
+
+/// The number of the item at the index, such as end or active (index).
+pub fn listboxIndex(w: Widget, index: []const u8) Error!i64 {
+    return w.run(calls.listbox_index, types.IndexArg{ .index = index });
+}
+
+/// The value of an option of the item at the index (itemcget).
+pub fn listboxItemcget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.listbox_itemcget, types.IndexOption{ .index = index, .option = option });
+}
+
+/// Sets an option of the item at the index, such as -background (itemconfigure).
+pub fn listboxItemconfigure(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.listbox_itemconfigure, types.IndexOptionValue{ .index = index, .option = option, .value = value });
+}
+
+/// The index of the item nearest to the y of the window (nearest).
+pub fn listboxNearest(w: Widget, y: i32) Error!i64 {
+    return w.run(calls.listbox_nearest, types.YArg{ .y = y });
+}
+
+/// Selects the items from first to last (selection set).
+pub fn listboxSelectionSet(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.listbox_selection_set, types.Range{ .first = first, .last = last });
+}
+
+/// The count of the items (size).
+pub fn listboxSize(w: Widget) Error!i64 {
+    return w.run(calls.listbox_size, .{});
+}
+
+/// Adds an entry of a kind to the end of a menu, such as command or separator (add).
+pub fn menuAdd(w: Widget, o: types.MenuEntry) Error!void {
+    return w.run(calls.menu_add, o);
+}
+
+/// Puts an entry of a kind in a menu at the index (insert).
+pub fn menuInsert(w: Widget, o: types.MenuInsert) Error!void {
+    return w.run(calls.menu_insert, o);
+}
+
+/// Makes a copy of the menu at the path (clone).
+pub fn menuClone(w: Widget, newpath: []const u8) Error!void {
+    return w.run(calls.menu_clone, types.PathArg{ .newpath = newpath });
+}
+
+/// The value of an option of the entry at the index (entrycget).
+pub fn menuEntrycget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.menu_entrycget, types.IndexOption{ .index = index, .option = option });
+}
+
+/// Sets an option of the entry at the index, such as -label (entryconfigure).
+pub fn menuEntryconfigure(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.menu_entryconfigure, types.IndexOptionValue{ .index = index, .option = option, .value = value });
+}
+
+/// The number of the entry at the index, or none (index).
+pub fn menuIndex(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.menu_index, types.IndexArg{ .index = index });
+}
+
+/// Runs the action of the entry at the index, as a click does (invoke).
+pub fn menuInvoke(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.menu_invoke, types.IndexArg{ .index = index });
+}
+
+/// Shows the menu at the point x y of the screen (post).
+pub fn menuPost(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.menu_post, types.Xy{ .x = x, .y = y });
+}
+
+/// Shows the submenu of the cascade entry at the index (postcascade).
+pub fn menuPostcascade(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.menu_postcascade, types.IndexArg{ .index = index });
+}
+
+/// The kind of the entry at the index, such as command (type).
+pub fn menuType(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.menu_type, types.IndexArg{ .index = index });
+}
+
+/// Hides the menu (unpost).
+pub fn menuUnpost(w: Widget) Error!void {
+    return w.run(calls.menu_unpost, .{});
+}
+
+/// The x of the entry at the index in the menu, in pixels (xposition).
+pub fn menuXposition(w: Widget, index: []const u8) Error!i64 {
+    return w.run(calls.menu_xposition, types.IndexArg{ .index = index });
+}
+
+/// The y of the entry at the index in the menu, in pixels (yposition).
+pub fn menuYposition(w: Widget, index: []const u8) Error!i64 {
+    return w.run(calls.menu_yposition, types.IndexArg{ .index = index });
+}
+
+/// The value of an option of a pane (panecget).
+pub fn panedwindowPanecget(w: Widget, pane: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.panedwindow_panecget, types.PaneOption{ .pane = pane, .option = option });
+}
+
+/// Sets an option of a pane, such as -minsize (paneconfigure).
+pub fn panedwindowPaneconfigure(w: Widget, pane: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.panedwindow_paneconfigure, types.PaneSet{ .pane = pane, .option = option, .value = value });
+}
+
+/// The point of the proxy of a sash, as a list x y (proxy coord).
+pub fn panedwindowProxyCoord(w: Widget) Error![]const u8 {
+    return w.run(calls.panedwindow_proxy_coord, .{});
+}
+
+/// The point of a sash, as a list x y (sash coord).
+pub fn panedwindowSashCoord(w: Widget, index: i32) Error![]const u8 {
+    return w.run(calls.panedwindow_sash_coord, types.SashIndex{ .index = index });
+}
