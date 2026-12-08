@@ -94,7 +94,7 @@ A `-background` of the script with no text color of the script keeps text that c
 ```tcl
 ztk::style theme classic      ;# or modern, ember, pixel, ...
 ttk::style theme use classic  ;# the same for the ttk names
-ztk::style themes             ;# ember modern classic pixel ...
+ztk::style themes             ;# ember modern classic pixel mono phosphor blueprint
 ztk::style scheme             ;# light or dark
 ztk::style scheme dark        ;# set it; system follows the system again
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
@@ -108,6 +108,9 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 | `classic` | The reliefs and the gray of Tk on X11, with square corners. |
 | `ember` | The default. The modern widgets in the design of Ember (below). It looks the same on each platform. |
 | `pixel` | The console games of the 1980s: the pixel font Press Start 2P, lines of 2 pixels, corners in steps of 2 pixels, hard shadows, and a palette of its own. The panels, the menus, and the dialogs are text boxes. A light and a dark scheme. |
+| `mono` | The desktops of the late 1980s in black and white: lines of 1 pixel, round buttons, square boxes with a hard shadow of 1 pixel, a thick ring on the default button, and a selection in reverse. The dark scheme is the reverse. |
+| `phosphor` | A green text terminal: green text on a black screen, the monospace font, square corners, and a selection in reverse video. No glow. The same in light and dark. |
+| `blueprint` | A technical drawing: ink on drafting paper in light, and white lines on blueprint blue in dark. Square corners, lines of 1 pixel, and the monospace font in the fields. |
 
 The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
 

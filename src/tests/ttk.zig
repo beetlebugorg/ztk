@@ -113,7 +113,7 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try h.init();
     defer h.deinit();
     try expectAll(&h, &.{
-        .{ "ttk::style theme names", "clam alt default classic ember pixel" },
+        .{ "ttk::style theme names", "clam alt default classic ember pixel mono phosphor blueprint" },
         .{ "ttk::style theme use", "default" },
         .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 4} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
@@ -186,8 +186,8 @@ test "ttk: theme use classic and back" {
     _ = try h.eval("ztk::style theme modern; update");
     try t.expectEqualStrings("default", try h.eval("ttk::style theme use"));
     try t.expect(std.meta.eql(modern_bg, k.style.background));
-    try t.expectEqualStrings("bad theme \"x\": must be ember, modern, classic, or pixel", try h.evalError("ztk::style theme x"));
-    try t.expectEqualStrings("ember modern classic pixel", try h.eval("ztk::style themes"));
+    try t.expectEqualStrings("bad theme \"x\": must be ember, modern, classic, pixel, mono, phosphor, or blueprint", try h.evalError("ztk::style theme x"));
+    try t.expectEqualStrings("ember modern classic pixel mono phosphor blueprint", try h.eval("ztk::style themes"));
     // A url ztk:NAME names a font file of the themes; an unknown name is a diagnostic.
     const id = try h.eval("ztk::style add {@font-face { font-family: X; src: url(ztk:none.ttf) }}");
     var cmd: [64]u8 = undefined;

@@ -42,7 +42,7 @@ ztk::style system
 | `file "FILE" is outside the style folder` | `FILE` is empty, is an absolute path outside the folder, has `..`, or leaves the folder. |
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
-| `bad theme "X": must be ember, modern, or classic` | An unknown theme. The message lists each name of `ztk::style themes`. |
+| `bad theme "X": must be ember, modern, classic, pixel, mono, phosphor, or blueprint` | An unknown theme. The message lists each name of `ztk::style themes`. |
 | `bad cursors "X": must be tk or web` | An unknown setting of `cursors`. |
 | `bad scheme "X": must be dark, light, or system` | An unknown setting of `scheme`. |
 | `wrong # args: should be "ztk::style scheme ?light\|dark\|system?"` | `scheme` with more than one word. |

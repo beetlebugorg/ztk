@@ -1,0 +1,1 @@
+- **The themes Mono, Phosphor, and Blueprint**: `ztk::style theme mono` is black and white in the style of the desktops of the late 1980s, `phosphor` is a green text terminal with no glow, and `blueprint` is ink on drafting paper in light and white lines on blueprint blue in dark. Each one is crisp: lines of 1 pixel, hard shadows, and no gradient.
