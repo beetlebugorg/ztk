@@ -73,11 +73,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             for (item.coords(), vals) |c, *s| s.* = .{ .str = try options.formatDouble(a, c) };
             return try ztcl.value.wrapList(a, vals);
         }
-        var cs: std.ArrayListUnmanaged(f64) = .empty;
-        try readCoords(w, it, args[1..], &cs);
-        try expectCoords(it, item.type, cs.items.len);
-        try setCoords(w, item, cs.items);
-        touch(w, item);
+        try coordsOf(w, it, item, args[1..]);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "itemconfigure")) {
@@ -146,15 +142,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             dx = try dist(w, it, args[1]);
             dy = try dist(w, it, args[2]);
         }
-        for (list) |item| {
-            // An item with a transform moves by its translation (ztk#1241).
-            if (item.style.attr.transform != null) {
-                try tcmd.pre(w, it, item, xform.translate(dx, dy));
-                continue;
-            }
-            moveItem(item, dx, dy);
-            touch(w, item);
-        }
+        try moveItems(w, it, list, dx, dy);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "scale")) {
@@ -395,6 +383,31 @@ fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const o = items.optsOf(item.type)[i];
     return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = o.default }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
+}
+
+/// `$w coords tagOrId x y ...` with the coordinates: sets the
+/// coordinates of `item`. The typed path of the C ABI calls it too
+/// (src/abi_fast.zig).
+pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value) ztcl.Error!void {
+    var cs: std.ArrayListUnmanaged(f64) = .empty;
+    try readCoords(w, it, words, &cs);
+    try expectCoords(it, item.type, cs.items.len);
+    try setCoords(w, item, cs.items);
+    touch(w, item);
+}
+
+/// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
+/// of the C ABI calls it too (src/abi_fast.zig).
+pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
+    for (list) |item| {
+        // An item with a transform moves by its translation (ztk#1241).
+        if (item.style.attr.transform != null) {
+            try tcmd.pre(w, it, item, xform.translate(dx, dy));
+            continue;
+        }
+        moveItem(item, dx, dy);
+        touch(w, item);
+    }
 }
 
 fn moveItem(item: *ItemT, dx: f64, dy: f64) void {
