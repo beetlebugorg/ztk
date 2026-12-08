@@ -3,8 +3,7 @@
 // the scene. gl_VertexIndex 0 to 3 gives the corners of a triangle strip.
 // A box grows by one pixel for the anti-aliasing, a shadow by its blur
 // plus one pixel, and a glyph has its exact rectangle. The quad is cut to
-// its clip rectangle, which saves fragments. The fragment shader tests the
-// clip again. A quad of a node other than 0 moves by the translation of
+// its clip rectangle, so the fragment shader has no clip test. A quad of a node other than 0 moves by the translation of
 // the node, and the clip of the node cuts its clip.
 #version 450
 
@@ -36,7 +35,6 @@ layout(push_constant) uniform Push {
 } pc;
 
 layout(location = 0) flat out vec4 f_rect;
-layout(location = 1) flat out vec4 f_clip;
 layout(location = 2) flat out vec4 f_radii;
 layout(location = 3) flat out vec4 f_border;
 layout(location = 4) flat out vec4 f_fill;
@@ -77,7 +75,6 @@ void main() {
     else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
     gl_Position = vec4(ndc, 0.0, 1.0);
     f_rect = rect_in;
-    f_clip = clip_in;
     f_radii = a_radii;
     f_border = a_border;
     f_fill = a_fill;

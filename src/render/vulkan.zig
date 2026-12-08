@@ -47,6 +47,7 @@ pub const c = @import("vulkan_c");
 
 pub const available = true;
 
+const host = @import("../sys/host.zig");
 const elfload = @import("../sys/elf/loader.zig");
 
 var reason_buf: [512]u8 = undefined;
@@ -104,6 +105,8 @@ const frag_spv = @embedFile("quad_frag_spv");
 const mesh_vert_spv = @embedFile("mesh_vert_spv");
 const mesh_frag_spv = @embedFile("mesh_frag_spv");
 const meshgpu = @import("meshgpu.zig");
+const solid_vert_spv = @embedFile("solid_vert_spv");
+const solid_frag_spv = @embedFile("solid_frag_spv");
 
 pub const Options = struct {
     /// The index of the physical device, or null for the default.
@@ -171,6 +174,11 @@ const DeviceFns = struct {
     vkQueueSubmit: c.PFN_vkQueueSubmit = null,
     vkQueueWaitIdle: c.PFN_vkQueueWaitIdle = null,
     vkDeviceWaitIdle: c.PFN_vkDeviceWaitIdle = null,
+    vkCreateQueryPool: c.PFN_vkCreateQueryPool = null,
+    vkDestroyQueryPool: c.PFN_vkDestroyQueryPool = null,
+    vkCmdResetQueryPool: c.PFN_vkCmdResetQueryPool = null,
+    vkCmdWriteTimestamp: c.PFN_vkCmdWriteTimestamp = null,
+    vkGetQueryPoolResults: c.PFN_vkGetQueryPoolResults = null,
     vkAllocateMemory: c.PFN_vkAllocateMemory = null,
     vkFreeMemory: c.PFN_vkFreeMemory = null,
     vkMapMemory: c.PFN_vkMapMemory = null,
@@ -307,6 +315,20 @@ const Buffer = struct {
 
 const atlas_size: u32 = Atlas.page_size;
 
+/// The times of the last frame in microseconds. `gpu_us` is from the
+/// timestamps of the queue and is 0 when the device has none.
+pub const Stats = struct {
+    /// The copy of the quads and the nodes to the mapped buffers.
+    upload_us: i64 = 0,
+    /// The commands, with the upload of the atlas.
+    record_us: i64 = 0,
+    submit_us: i64 = 0,
+    wait_us: i64 = 0,
+    gpu_us: i64 = 0,
+    /// The bytes of quads that the last frame copied.
+    quad_bytes: u64 = 0,
+};
+
 /// The push constants of both shaders: the size of the scene, and the
 /// quarter turns of the framebuffer (`quad.vert`, `quad.frag`).
 /// A mesh quad of a scene and its vertices in `mesh_buf`.
@@ -339,6 +361,10 @@ pub const Vulkan = struct {
     desc_set: c.VkDescriptorSet = null,
     pipe_layout: c.VkPipelineLayout = null,
     pipeline: c.VkPipeline = null,
+    /// The pipeline of the solid boxes (`isSolid`): one color is its only varying.
+    solid_pipeline: c.VkPipeline = null,
+    solid_vert_module: c.VkShaderModule = null,
+    solid_frag_module: c.VkShaderModule = null,
     vert_module: c.VkShaderModule = null,
     frag_module: c.VkShaderModule = null,
     /// The pipeline of the meshes of the drawing API: triangles of
@@ -379,6 +405,12 @@ pub const Vulkan = struct {
     /// image ready to present at the end.
     present_pass: c.VkRenderPass = null,
     swap: Swap = .{},
+    /// The times of the last `draw`.
+    stats: Stats = .{},
+    /// Two timestamp queries: the start and the end of a frame.
+    query_pool: c.VkQueryPool = null,
+    /// The nanoseconds of one tick of a timestamp.
+    timestamp_period: f32 = 0,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Vulkan {
         var lib = Lib.open(opts.library_name) catch return error.NoVulkan;
@@ -396,7 +428,24 @@ pub const Vulkan = struct {
         try v.pickDevice(opts);
         try v.createDevice(opts);
         try v.createSwapIndependent();
+        v.createQueries();
         return v;
+    }
+
+    /// Makes the timestamp queries when the queue has them. A frame times itself without them.
+    fn createQueries(v: *Vulkan) void {
+        if (v.dfn.vkCreateQueryPool == null or v.dfn.vkCmdWriteTimestamp == null) return;
+        var props: c.VkPhysicalDeviceProperties = undefined;
+        v.ifn.vkGetPhysicalDeviceProperties.?(v.phys, &props);
+        var qf: [16]c.VkQueueFamilyProperties = undefined;
+        var n: u32 = qf.len;
+        v.ifn.vkGetPhysicalDeviceQueueFamilyProperties.?(v.phys, &n, &qf);
+        if (v.queue_family >= n or qf[v.queue_family].timestampValidBits == 0) return;
+        var qi = zero(c.VkQueryPoolCreateInfo, c.VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO);
+        qi.queryType = c.VK_QUERY_TYPE_TIMESTAMP;
+        qi.queryCount = 2;
+        if (v.dfn.vkCreateQueryPool.?(v.device, &qi, null, &v.query_pool) != c.VK_SUCCESS) return;
+        v.timestamp_period = props.limits.timestampPeriod;
     }
 
     pub fn deinit(v: *Vulkan) void {
@@ -414,6 +463,7 @@ pub const Vulkan = struct {
             _ = v.dfn.vkDeviceWaitIdle.?(v.device);
             v.detach();
             if (v.present_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.present_pass, null);
+            if (v.query_pool != null) v.dfn.vkDestroyQueryPool.?(v.device, v.query_pool, null);
             v.destroyBuffer(&v.instances);
             v.destroyBuffer(&v.mesh_buf);
             if (v.mesh_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.mesh_pipeline, null);
@@ -430,6 +480,9 @@ pub const Vulkan = struct {
             if (v.atlas_image != null) v.dfn.vkDestroyImage.?(v.device, v.atlas_image, null);
             if (v.atlas_mem != null) v.dfn.vkFreeMemory.?(v.device, v.atlas_mem, null);
             if (v.pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.pipeline, null);
+            if (v.solid_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.solid_pipeline, null);
+            if (v.solid_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.solid_vert_module, null);
+            if (v.solid_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.solid_frag_module, null);
             if (v.pipe_layout != null) v.dfn.vkDestroyPipelineLayout.?(v.device, v.pipe_layout, null);
             if (v.vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.vert_module, null);
             if (v.frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.frag_module, null);
@@ -1002,6 +1055,21 @@ pub const Vulkan = struct {
         gp.renderPass = v.render_pass;
         gp.subpass = 0;
         try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.pipeline));
+        // The solid pipeline reads the rectangle, the clip, the fill, the opacity, and the node.
+        v.solid_vert_module = try v.shaderModule(solid_vert_spv);
+        v.solid_frag_module = try v.shaderModule(solid_frag_spv);
+        stages[0].module = v.solid_vert_module;
+        stages[1].module = v.solid_frag_module;
+        const sattrs = [5]c.VkVertexInputAttributeDescription{
+            .{ .location = 0, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "rect") },
+            .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "clip") },
+            .{ .location = 2, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill") },
+            .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32_SFLOAT, .offset = @offsetOf(Quad, "params") + 12 },
+            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+        };
+        vi.vertexAttributeDescriptionCount = 5;
+        vi.pVertexAttributeDescriptions = &sattrs;
+        try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.solid_pipeline));
         // The instance buffer starts with room for 1024 quads.
         try v.createBuffer(&v.instances, 1024 * @sizeOf(Quad), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
@@ -1240,8 +1308,19 @@ pub const Vulkan = struct {
         var si = zero(c.VkSubmitInfo, c.VK_STRUCTURE_TYPE_SUBMIT_INFO);
         si.commandBufferCount = 1;
         si.pCommandBuffers = &v.cmd;
+        const t0 = host.nowUs();
         try check(v.dfn.vkQueueSubmit.?(v.queue, 1, &si, null));
+        const t1 = host.nowUs();
         try check(v.dfn.vkQueueWaitIdle.?(v.queue));
+        v.stats.submit_us = t1 - t0;
+        v.stats.wait_us = host.nowUs() - t1;
+        v.stats.gpu_us = 0;
+        if (v.query_pool != null) {
+            var ts: [2]u64 = undefined;
+            if (v.dfn.vkGetQueryPoolResults.?(v.device, v.query_pool, 0, 2, @sizeOf(@TypeOf(ts)), &ts, 8, c.VK_QUERY_RESULT_64_BIT) == c.VK_SUCCESS) {
+                v.stats.gpu_us = @intFromFloat(@as(f64, @floatFromInt(ts[1] -% ts[0])) * v.timestamp_period / 1000.0);
+            }
+        }
     }
 
     fn begin(v: *Vulkan) !void {
@@ -1286,9 +1365,23 @@ pub const Vulkan = struct {
         try v.submitAndWait();
     }
 
+    /// True when the quad is a box with a whole-pixel rectangle, square corners, no border, and
+    /// one color. Its pixels inside the rectangle have full coverage and the pixels around it
+    /// have none, so the solid pipeline draws it with the same pixels as the main one. A node
+    /// moves the quad by whole pixels, so the rectangle stays whole.
+    fn isSolid(q: *const Quad) bool {
+        if (q.kind != 0 or q.uv[3] > 0) return false;
+        const z: @Vector(4, f32) = @splat(0);
+        const r: @Vector(4, f32) = q.rect;
+        if (@reduce(.Or, r != @round(r))) return false;
+        if (@reduce(.Or, @as(@Vector(4, f32), q.radii) != z) or @reduce(.Or, @as(@Vector(4, f32), q.border) != z)) return false;
+        return @reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
+    }
+
     /// Begins the command buffer and records the draw of a scene into a
     /// framebuffer of `extent` pixels, turned by `rot` quarter turns.
     fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32) !void {
+        const r0 = host.nowUs();
         const n = scene.quads.items.len;
         // The vertices of the mesh quads, and where each one is.
         v.mesh_verts.clearRetainingCapacity();
@@ -1326,7 +1419,14 @@ pub const Vulkan = struct {
             try v.createNodes(size);
         }
         if (nn > 0) @memcpy(v.nodes.mapped.?[0 .. nn * @sizeOf(Node)], std.mem.sliceAsBytes(scene.nodes.items));
+        const r1 = host.nowUs();
+        v.stats.upload_us = r1 - r0;
+        v.stats.quad_bytes = need;
         try v.begin();
+        if (v.query_pool != null) {
+            v.dfn.vkCmdResetQueryPool.?(v.cmd, v.query_pool, 0, 2);
+            v.dfn.vkCmdWriteTimestamp.?(v.cmd, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, v.query_pool, 0);
+        }
         v.syncAtlas(atlas);
         var clear = c.VkClearValue{ .color = .{ .float32 = scene.clear } };
         var rb = zero(c.VkRenderPassBeginInfo, c.VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
@@ -1337,7 +1437,6 @@ pub const Vulkan = struct {
         rb.pClearValues = &clear;
         v.dfn.vkCmdBeginRenderPass.?(v.cmd, &rb, c.VK_SUBPASS_CONTENTS_INLINE);
         if (n > 0) {
-            v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
             const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(extent.width), .height = @floatFromInt(extent.height), .minDepth = 0, .maxDepth = 1 };
             v.dfn.vkCmdSetViewport.?(v.cmd, 0, 1, &viewport);
             const sc = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
@@ -1353,28 +1452,37 @@ pub const Vulkan = struct {
                 .rot = rot,
             };
             v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
-            // The quads in runs between the mesh quads, in paint order.
-            var start: u32 = 0;
-            for (v.mesh_runs.items) |run| {
-                if (run.quad > start) {
-                    v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
-                    v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
-                    v.dfn.vkCmdDraw.?(v.cmd, 4, run.quad - start, 0, start);
+            // In paint order: a mesh quad draws its triangles with the mesh
+            // pipeline; a run of solid boxes draws with the solid pipeline,
+            // and a run of other quads with the main one.
+            const quads = scene.quads.items;
+            const mesh_kind: u32 = @backingInt(scene_mod.Kind.mesh);
+            var mr: usize = 0;
+            var i: usize = 0;
+            while (i < n) {
+                if (quads[i].kind == mesh_kind) {
+                    const run = v.mesh_runs.items[mr];
+                    mr += 1;
+                    if (run.count > 0) {
+                        v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.mesh_pipeline);
+                        v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.mesh_buf.buf, &offset);
+                        v.dfn.vkCmdDraw.?(v.cmd, run.count, 1, run.first, 0);
+                    }
+                    i += 1;
+                    continue;
                 }
-                if (run.count > 0) {
-                    v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.mesh_pipeline);
-                    v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.mesh_buf.buf, &offset);
-                    v.dfn.vkCmdDraw.?(v.cmd, run.count, 1, run.first, 0);
-                }
-                start = run.quad + 1;
-            }
-            if (n > start) {
-                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
+                const solid = isSolid(&quads[i]);
+                var j = i + 1;
+                while (j < n and quads[j].kind != mesh_kind and isSolid(&quads[j]) == solid) j += 1;
+                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, if (solid) v.solid_pipeline else v.pipeline);
                 v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
-                v.dfn.vkCmdDraw.?(v.cmd, 4, @as(u32, @intCast(n)) - start, 0, start);
+                v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(j - i), 0, @intCast(i));
+                i = j;
             }
         }
         v.dfn.vkCmdEndRenderPass.?(v.cmd);
+        if (v.query_pool != null) v.dfn.vkCmdWriteTimestamp.?(v.cmd, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, v.query_pool, 1);
+        v.stats.record_us = host.nowUs() - r1;
     }
 
     // ---- A swapchain of an Android window ----
