@@ -3,7 +3,9 @@
 # Checks that each page of the built site has the search field of the
 # header: an element with the id site-q. The check reads each HTML file
 # of the site. A redirect page (a meta refresh) is no page and has no
-# header. No other page is an exception.
+# header. The Ember guide (design/guide/) is a document for print, the
+# source of its PDFs, with no header of the site. No other page is an
+# exception.
 #
 # Use: zig-out/bin/ztk --headless --allow file,channels tests/site-field.tcl SITE
 # Exit status: 0 pass, 1 fail.
@@ -34,6 +36,7 @@ foreach f [lsort [pages $site]] {
     set text [read $c]
     close $c
     if {[string first {http-equiv="refresh"} $text] >= 0} continue
+    if {[string match design/guide/* [string range $f [string length $site/] end]]} continue
     incr count
     if {[string first {id="site-q"} $text] < 0} {
         lappend bad [string range $f [string length $site/] end]
