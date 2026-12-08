@@ -598,3 +598,19 @@ test "d3d12: a draw of the damage alone gives the bytes of a full draw" {
         try t.expectEqualSlices(u8, full.pixels, part.pixels);
     }
 }
+
+test "d3d12: meshes with a ramp or a tile paint are near the CPU renderer" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The edges as in the meshes of the drawing API; the paint inside
+    // reads the image page as the CPU does. Then the same in a node that
+    // moves: the paint moves with the mesh.
+    for ([_]bool{ false, true }) |moved| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, moved);
+        try compareWith(v, if (moved) "mesh-paint-node" else "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
+}

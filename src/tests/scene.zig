@@ -904,3 +904,107 @@ pub fn buildShortcutScene(gpa: std.mem.Allocator, s: *Scene, variant: usize) !vo
     // The big box that hides the two small ones at the top left.
     try b.box(.{ .x = 30, .y = 30, .w = 60, .h = 40 }, .{ .fill = .{ .r = 0, .g = 0, .b = 0 } });
 }
+
+/// A convex polygon of N corners around (cx, cy) as a fill mesh: a fan.
+fn polygonMesh(gpa: std.mem.Allocator, m: *draw.Mesh, cx: f32, cy: f32, rx: f32, ry: f32, n: usize) !void {
+    m.clear();
+    for (0..n) |k| {
+        const a = 2 * std.math.pi * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n)) + 0.3;
+        try m.verts.append(gpa, .{ .x = cx + rx * @cos(a), .y = cy + ry * @sin(a), .ox = 0, .oy = 0 });
+    }
+    for (1..n - 1) |k| try m.indices.appendSlice(gpa, &.{ 0, @intCast(k), @intCast(k + 1) });
+}
+
+/// The points where `buildMeshPaint` puts a mesh, each with a paint.
+pub const mesh_paint_centers = [_][2]usize{ .{ 50, 50 }, .{ 150, 50 }, .{ 250, 50 }, .{ 60, 150 }, .{ 200, 150 } };
+
+/// A scene of 300 by 200 of meshes with a paint (`MeshPaint` of the
+/// raster): a linear ramp with pad, a radial one with a focus and
+/// reflect, a conic one with repeat, a tile of 2 device pixels a texel,
+/// and a stipple, white texels times the color of the item. With `moved`,
+/// each quad is in a node moved by (7, -3), and the paint moves with it.
+pub fn buildMeshPaint(gpa: std.mem.Allocator, s: *Scene, atlas: anytype, moved: bool) !void {
+    const raster = @import("raster");
+    var ramp: [256 * 4]u8 = undefined;
+    for (0..256) |i| {
+        const u: u8 = @intCast(i);
+        ramp[i * 4 ..][0..4].* = if (i < 128) .{ 255 - 2 * u, 2 * u, 0, 255 } else .{ 0, 255 - 2 * (u - 128), 2 * (u - 128) + 1, 255 - (u - 128) };
+    }
+    const row = (try atlas.image(0x7a3b0002, 256, 1, &ramp)).?;
+    // A tile of 5 by 3 texels: a checker of two colors, one translucent.
+    var tile: [5 * 3 * 4]u8 = undefined;
+    for (0..15) |i| tile[i * 4 ..][0..4].* = if (i % 2 == 0) .{ 200, 30, 40, 255 } else .{ 20, 90, 220, 128 };
+    const place = (try atlas.image(0x7a3b0003, 5, 3, &tile)).?;
+    var bits: [3 * 3 * 4]u8 = undefined;
+    for (0..9) |i| @memset(bits[i * 4 ..][0..4], if (i % 4 == 0) 255 else 0);
+    const stip = (try atlas.image(0x7a3b0004, 3, 3, &bits)).?;
+    s.reset(300, 200);
+    s.clear = .{ 1, 1, 1, 1 };
+    var b = Builder.init(gpa, s, 1);
+    var m: draw.Mesh = .{};
+    defer m.deinit(gpa);
+    const clip: [4]f32 = .{ 0, 0, 300, 200 };
+    const Case = struct { shape: f32, spread: f32, geo: [4]f32, focus: ?[2]f32 };
+    const cases = [_]Case{
+        .{ .shape = 0, .spread = 0, .geo = .{ 0, 0, 1, 1 }, .focus = null },
+        .{ .shape = 1, .spread = 2, .geo = .{ 0.5, 0.5, 0.3, 0 }, .focus = .{ 0.35, 0.4 } },
+        .{ .shape = 2, .spread = 1, .geo = .{ 0.5, 0.5, 30, 0 }, .focus = null },
+    };
+    for (cases, 0..) |cs, k| {
+        const cx: f32 = @floatFromInt(mesh_paint_centers[k][0]);
+        const cy: f32 = @floatFromInt(mesh_paint_centers[k][1]);
+        try polygonMesh(gpa, &m, cx, cy, 44, 38, 7);
+        // Device to the unit box around the polygon.
+        try b.meshPaint(&m, .{
+            .kind = @backingInt(raster.MeshPaint.ramp),
+            .radii = .{ 1.0 / 88.0, 0, 0, 1.0 / 76.0 },
+            .border = .{ -(cx - 44) / 88, -(cy - 38) / 76, cs.shape, cs.spread },
+            .border_color = cs.geo,
+            .uv = .{ row[0], row[1], if (cs.focus != null) 1 else 0 },
+            .focus = cs.focus orelse .{ 0, 0 },
+        }, 0.9, clip);
+    }
+    try polygonMesh(gpa, &m, 60, 150, 50, 40, 9);
+    try b.meshPaint(&m, .{
+        .kind = @backingInt(raster.MeshPaint.tile),
+        .radii = .{ 0.5, 0, 0, 0.5 },
+        .border = .{ 0.25, 0.75, 0, 0 },
+        .border_color = .{ place[0], place[1], 5, 3 },
+    }, 1, clip);
+    try polygonMesh(gpa, &m, 200, 150, 60, 40, 5);
+    try b.meshPaint(&m, .{
+        .kind = @backingInt(raster.MeshPaint.tile),
+        .radii = .{ 1, 0, 0, 1 },
+        .border = .{ -0.5, -0.5, 0, 0 },
+        .border_color = .{ stip[0], stip[1], 3, 3 },
+        .color = .{ 0.1, 0.6, 0.2, 1 },
+    }, 0.8, clip);
+    try t.expectEqual(@as(usize, mesh_paint_centers.len), s.quads.items.len);
+    if (moved) {
+        try s.nodes.append(gpa, .{});
+        try s.nodes.append(gpa, .{ .tx = 7, .ty = -3 });
+        for (s.quads.items) |*q| q.node = 1;
+    }
+}
+
+test "scene: each mesh paint gives more than one color inside its mesh" {
+    const atlas_mod = @import("../text/atlas.zig");
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try buildMeshPaint(t.allocator, &s, &atlas, false);
+    var img: r.Image = .{ .width = 300, .height = 200, .pixels = try t.allocator.alloc(u8, 300 * 200 * 4) };
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    for (mesh_paint_centers) |ct| {
+        var colors: usize = 0;
+        var last: [3]u8 = .{ 255, 255, 255 };
+        for (ct[0] - 20..ct[0] + 20) |x| {
+            const pix = img.pixels[(ct[1] * 300 + x) * 4 ..][0..3].*;
+            if (!std.mem.eql(u8, &pix, &last)) colors += 1;
+            last = pix;
+        }
+        try t.expect(colors > 3);
+    }
+}
