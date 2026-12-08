@@ -1,0 +1,1 @@
+- **Fixed:** The ELF loader takes the page size from `AT_PAGESZ` at run time and no longer assumes 4 KiB. On a kernel with 16 KiB pages, such as Raspberry Pi 5, every `mmap` failed, so the static musl build could not load `libvulkan`.

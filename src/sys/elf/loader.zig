@@ -54,7 +54,13 @@ const is_arm = builtin.cpu.arch == .aarch64;
 
 pub const Error = error{ NotFound, BadElf, Unsupported, Unresolved, OutOfMemory, MapFailed };
 
-const page = 4096;
+/// The page size of the kernel, from AT_PAGESZ of the aux vector. The kernel
+/// has 4, 16, or 64 KiB pages, and mmap fails on a boundary of a smaller page.
+fn pageSize() usize {
+    const at_pagesz = 6;
+    const v: usize = std.c.getauxval(at_pagesz);
+    return if (v == 0) 4096 else v;
+}
 
 // ---- The structures and numbers of the gABI ----
 
@@ -414,10 +420,10 @@ fn mapFile(fd: c_int, path: [:0]const u8) Error!*Module {
     const phs = ph[0..eh.e_phnum];
     var lo: usize = std.math.maxInt(usize);
     var hi: usize = 0;
-    var max_align: usize = page;
+    var max_align: usize = pageSize();
     for (phs) |p| if (p.p_type == PT_LOAD) {
-        lo = @min(lo, std.mem.alignBackward(usize, p.p_vaddr, page));
-        hi = @max(hi, std.mem.alignForward(usize, p.p_vaddr + p.p_memsz, page));
+        lo = @min(lo, std.mem.alignBackward(usize, p.p_vaddr, pageSize()));
+        hi = @max(hi, std.mem.alignForward(usize, p.p_vaddr + p.p_memsz, pageSize()));
         if (p.p_align > max_align and p.p_align <= 1 << 21) max_align = p.p_align;
     };
     if (hi <= lo) {
@@ -442,8 +448,8 @@ fn mapFile(fd: c_int, path: [:0]const u8) Error!*Module {
     for (phs) |p| switch (p.p_type) {
         PT_LOAD => {
             const prot: std.c.PROT = .{ .READ = p.p_flags & PF_R != 0, .WRITE = p.p_flags & PF_W != 0, .EXEC = p.p_flags & PF_X != 0 };
-            const seg = base + std.mem.alignBackward(usize, p.p_vaddr, page);
-            const off = std.mem.alignBackward(usize, p.p_offset, page);
+            const seg = base + std.mem.alignBackward(usize, p.p_vaddr, pageSize());
+            const off = std.mem.alignBackward(usize, p.p_offset, pageSize());
             const file_end = base + p.p_vaddr + p.p_filesz;
             const mem_end = base + p.p_vaddr + p.p_memsz;
             if (p.p_filesz > 0) {
@@ -455,21 +461,21 @@ fn mapFile(fd: c_int, path: [:0]const u8) Error!*Module {
             }
             if (p.p_memsz > p.p_filesz) {
                 // Zero the rest of the last file page, then map zero pages.
-                const zero_page_end = @min(std.mem.alignForward(usize, file_end, page), mem_end);
+                const zero_page_end = @min(std.mem.alignForward(usize, file_end, pageSize()), mem_end);
                 if (p.p_filesz > 0 and zero_page_end > file_end) @memset(@as([*]u8, @ptrFromInt(file_end))[0 .. zero_page_end - file_end], 0);
-                const anon = if (p.p_filesz > 0) std.mem.alignForward(usize, file_end, page) else seg;
-                const anon_end = std.mem.alignForward(usize, mem_end, page);
+                const anon = if (p.p_filesz > 0) std.mem.alignForward(usize, file_end, pageSize()) else seg;
+                const anon_end = std.mem.alignForward(usize, mem_end, pageSize());
                 if (anon_end > anon) {
                     const r = std.c.mmap(@ptrFromInt(anon), anon_end - anon, prot, .{ .TYPE = .PRIVATE, .ANONYMOUS = true, .FIXED = true }, -1, 0);
                     if (r == std.c.MAP_FAILED) return error.MapFailed;
                 }
-                if (p.p_filesz > 0 and !prot.WRITE) _ = std.c.mprotect(@ptrFromInt(seg), std.mem.alignForward(usize, file_end, page) - seg, prot);
+                if (p.p_filesz > 0 and !prot.WRITE) _ = std.c.mprotect(@ptrFromInt(seg), std.mem.alignForward(usize, file_end, pageSize()) - seg, prot);
             }
             if (eh.e_phoff >= p.p_offset and eh.e_phoff + ph_len <= p.p_offset + p.p_filesz) phdr_addr = base + p.p_vaddr + (eh.e_phoff - p.p_offset);
         },
         PT_DYNAMIC => dynamic = base + p.p_vaddr,
         PT_TLS => tls = p,
-        PT_GNU_RELRO => relro = .{ base + std.mem.alignBackward(usize, p.p_vaddr, page), base + std.mem.alignBackward(usize, p.p_vaddr + p.p_memsz, page) },
+        PT_GNU_RELRO => relro = .{ base + std.mem.alignBackward(usize, p.p_vaddr, pageSize()), base + std.mem.alignBackward(usize, p.p_vaddr + p.p_memsz, pageSize()) },
         else => {},
     };
     const dyn_addr = dynamic orelse {
@@ -879,7 +885,7 @@ fn resolve(m: *const Module, si: u32) ?Found {
 /// addresses, and a flush of the instruction cache.
 fn makeStubs(list: []const Missing) Error!void {
     const size = if (is_arm) 32 else 24;
-    const len = std.mem.alignForward(usize, list.len * size, page);
+    const len = std.mem.alignForward(usize, list.len * size, pageSize());
     const mem = std.c.mmap(null, len, .{ .READ = true, .WRITE = true }, .{ .TYPE = .PRIVATE, .ANONYMOUS = true }, -1, 0);
     if (mem == std.c.MAP_FAILED) return error.MapFailed;
     const code: [*]u8 = @ptrCast(mem);
@@ -1404,5 +1410,5 @@ test "elf: __getauxval of the table gives the page size" {
     if (!supported) return error.SkipZigTest;
     const h = open("libztktls.so.1") catch return error.SkipZigTest;
     const f: *const fn () callconv(.c) c_ulong = @ptrCast(@alignCast(sym(h, "page_size") orelse return error.NoSymbol));
-    try t.expectEqual(@as(c_ulong, page), f());
+    try t.expectEqual(@as(c_ulong, pageSize()), f());
 }
