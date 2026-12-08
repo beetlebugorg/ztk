@@ -1602,11 +1602,11 @@ fn withCapability(a: std.mem.Allocator, out: *std.ArrayList([]const u8), args: [
     }
 }
 
-/// `ZTK_RECORD_CHECK=1` checks each replay of a picture of a widget, and
-/// `ZTK_RECORD=1` paints the widgets through their pictures
+/// The widgets paint through their pictures unless `ZTK_RECORD=0`, and
+/// `ZTK_RECORD_CHECK=1` checks each replay of a picture
 /// (docs/dev/widget-recording.md).
 fn recordMode(env: *const std.process.Environ.Map) ztk.record.Mode {
     if (env.get("ZTK_RECORD_CHECK")) |v| if (std.mem.eql(u8, v, "1")) return .check;
-    if (env.get("ZTK_RECORD")) |v| if (std.mem.eql(u8, v, "1")) return .on;
-    return .off;
+    if (env.get("ZTK_RECORD")) |v| if (std.mem.eql(u8, v, "0")) return .off;
+    return .on;
 }

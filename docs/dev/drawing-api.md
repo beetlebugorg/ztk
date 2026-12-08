@@ -122,7 +122,14 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
    | Stipple | 28.4 | 11.3 | 111 | 99 |
 
    A pan moves the retained quads and tessellates nothing, so its time is the draw. A zoom by `scale all` changes the coordinates of each item and tessellates each one again: its time is the paint of the whole canvas. A zoom of the view (ticket E1 of `docs/dev/canvas-scene.md`) is a transform of the retained meshes.
-7. The widget paint through `ztk.draw`. The goldens do not change. Part 1 is done: the commands `rect`, `text`, `image`, `push`, `pop`, and `picture` of `Picture`, their replay in `scene.Builder.pictureWith`, and the golden draw-commands. On Direct3D 12 (Intel Iris Xe and WARP, 2026-12-08), of 24,000 pixels, 230 differ by more than 2 levels and 2 by more than 32. Part 2 is the recording mode of `scene.Builder`: the paint of a widget fills a picture, and the frame replays it while the widget has no change. Its plan is [widget-recording.md](widget-recording.md).
+7. The widget paint through `ztk.draw`. The goldens do not change. Part 1 is done: the commands `rect`, `text`, `image`, `push`, `pop`, and `picture` of `Picture`, their replay in `scene.Builder.pictureWith`, and the golden draw-commands. On Direct3D 12 (Intel Iris Xe and WARP, 2026-12-08), of 24,000 pixels, 230 differ by more than 2 levels and 2 by more than 32. Part 2 is the recording mode of `scene.Builder`: the paint of a widget fills a picture, and the frame replays it while the widget has no change. Its plan is [widget-recording.md](widget-recording.md). Part 2 is done, on by default (`ZTK_RECORD=0` turns it off).
+
+   The benchmark is `bench/widget-hover.tcl`: `examples/gallery.tcl` in a window of 1000 by 1000, then 200 frames of a hover that comes onto the button Save and leaves it, or 200 frames of a scroll of the text of the gallery by one line. Windows 11 (Intel Core i7-1165G7), 2026-12-08, ReleaseFast, `ztk --headless` (the CPU renderer), the paint stage of `ZTK_FRAME_STATS=1`, the median of three runs, in ms:
+
+   | Frames | Paint each widget (`ZTK_RECORD=0`) | Pictures | p99, pictures |
+   |---|---|---|---|
+   | Hover over Save | 1.975 | 0.155 | 0.396 |
+   | Scroll of the text | 1.939 | 0.172 | 0.422 |
 8. The pictures of `ztk::scene` and the nodes of Q235. A node has a scale next to its move (`Node.s`, ztk#1734): a zoom of a picture moves the points of its triangles and makes none. The golden draw-zoom draws one picture at the scales 1, 0.5, and 2 of its node, the last cut by the clip of its node, and each GPU test compares it with the CPU. On Metal (Apple M-series Mac, 2026-12-08, `ZTK_GPU_STATS=1 zig build test -Dtest-filter=metal`), of 24,000 pixels draw-zoom has 642 more than 2 levels off, 4 more than 32, worst 38. The zoom of the view of a canvas follows `docs/dev/canvas-scene.md`.
 
 ## Performance targets
