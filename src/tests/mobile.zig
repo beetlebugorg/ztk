@@ -169,3 +169,34 @@ test "mobile: ztk::ios is absent from a backend with no native views" {
     h.app.handleEvent(.{ .native = .{ .handle = 1, .kind = .action } });
     try h.update();
 }
+
+test "mobile: Ember gives each control and each row of a list 44 on a touch screen, and keeps the desktop sizes" {
+    const script =
+        \\ttk::button .b -text OK; ttk::checkbutton .c -text Sync; ttk::entry .e
+        \\ttk::combobox .cb -values {a b}; menubutton .mb -text M
+        \\listbox .l; .l insert end a b
+        \\ttk::treeview .t; .t insert {} end -id r1 -text a; .t insert {} end -id r2 -text b
+        \\pack .b .c .e .cb .mb .l .t
+        \\update
+        \\list [winfo reqheight .b] [winfo reqheight .c] [winfo reqheight .e] [winfo reqheight .cb] [winfo reqheight .mb] [expr {[lindex [.l bbox 1] 1] - [lindex [.l bbox 0] 1]}] [expr {[lindex [.t bbox r2] 1] - [lindex [.t bbox r1] 1]}]
+    ;
+    {
+        @import("../testing.zig").next_ember = true;
+        var h: Harness = undefined;
+        try h.initTouch();
+        defer h.deinit();
+        try t.expectEqualStrings("44 44 44 44 44 44 44", try h.eval(script));
+        // The text of a listbox row is in the middle of its 44.
+        const mid = try h.eval("lassign [.l bbox 0] x y w hh; expr {abs(2 * ($y - [lindex [.l bbox 0] 1] + 0) + $hh - 44) <= 44}");
+        try t.expectEqualStrings("1", mid);
+    }
+    {
+        @import("../testing.zig").next_ember = true;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        const r = try h.eval(script);
+        var it = std.mem.tokenizeScalar(u8, r, ' ');
+        while (it.next()) |v| try t.expect(try std.fmt.parseInt(i32, v, 10) < 44);
+    }
+}

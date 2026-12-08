@@ -240,3 +240,13 @@ TCheckbutton, TRadiobutton { padding-left: 0; background-color: transparent; }
    the page is square. */
 Scale, TScale { padding-left: 0; padding-right: 0; }
 TNotebook::client { border-radius: 0 3px 3px 3px; }
+
+/* A touch screen (docs/dev/mobile-widgets.md): each control and each row
+   of a list is at least 44 high, the smallest target of a finger in the
+   Human Interface Guidelines of Apple. A desktop keeps its sizes. */
+@media (pointer: coarse) {
+  Button, TButton, Menubutton, TMenubutton,
+  Entry, TEntry, Spinbox, TSpinbox, TCombobox,
+  Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { min-height: 44px; }
+  Listbox::item, Treeview::item, TCombobox::item { min-height: 44px; }
+}
