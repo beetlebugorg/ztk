@@ -19,6 +19,15 @@
 extern "C" {
 #endif
 
+/* The mark of an old name of a call, kept for one release: the
+ * compiler warns where a program uses it. */
+#if defined(__GNUC__) || defined(__clang__)
+#define ZTK_DEPRECATED(msg) __attribute__((deprecated(msg)))
+#elif defined(_MSC_VER)
+#define ZTK_DEPRECATED(msg) __declspec(deprecated(msg))
+#else
+#define ZTK_DEPRECATED(msg)
+#endif
 typedef struct Tcl_Interp Tcl_Interp;
 typedef struct ztk_ui ztk_ui;
 typedef uint64_t ztk_widget;

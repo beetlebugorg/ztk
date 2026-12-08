@@ -202,32 +202,43 @@ fn header(g: *Gen, w: *Writer, comptime G: type) !void {
     inline for (G.calls) |c| {
         try w.writeByte('\n');
         try cComment(w, c.doc);
-        try w.print("int ztk_{s}(ztk_ui *ui", .{c.name});
-        if (onWidget(c)) try w.writeAll(", ztk_widget w");
-        if (c.index) try w.writeAll(", int64_t index");
-        inline for (comptime posNames(c)) |n| {
-            const FT = @FieldType(c.Options, n);
-            switch (comptime kindOf(FT)) {
-                .string => try w.print(", const char *{s}", .{n}),
-                .int => try w.print(", int64_t {s}", .{n}),
-                .float => try w.print(", double {s}", .{n}),
-                .widget => try w.print(", ztk_widget {s}", .{n}),
-                .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
-                else => @compileError("api-gen: no positional " ++ n),
-            }
+        try cProto(w, c, c.name);
+        try w.writeAll(";\n");
+        inline for (c.old) |o| {
+            try w.print("/* The old name of ztk_{s}, for one release. */\nZTK_DEPRECATED(\"use ztk_{s}\") ", .{ c.name, c.name });
+            try cProto(w, c, o);
+            try w.writeAll(";\n");
         }
-        if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
-        try w.writeAll(switch (c.Result) {
-            void => "",
-            []const u8 => ", const char **out, size_t *out_len",
-            i64 => ", int64_t *out",
-            f64 => ", double *out",
-            bool => ", bool *out",
-            else => @compileError("api-gen: no C result"),
-        });
-        try w.writeAll(");\n");
     }
     try w.writeAll("\n#ifdef __cplusplus\n}\n#endif\n#endif\n");
+}
+
+/// The C prototype of the call `c` with the name `name`, with no `;`.
+fn cProto(w: *Writer, comptime c: type, comptime name: []const u8) !void {
+    try w.print("int ztk_{s}(ztk_ui *ui", .{name});
+    if (onWidget(c)) try w.writeAll(", ztk_widget w");
+    if (c.index) try w.writeAll(", int64_t index");
+    inline for (comptime posNames(c)) |n| {
+        const FT = @FieldType(c.Options, n);
+        switch (comptime kindOf(FT)) {
+            .string => try w.print(", const char *{s}", .{n}),
+            .int => try w.print(", int64_t {s}", .{n}),
+            .float => try w.print(", double {s}", .{n}),
+            .widget => try w.print(", ztk_widget {s}", .{n}),
+            .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
+            else => @compileError("api-gen: no positional " ++ n),
+        }
+    }
+    if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
+    try w.writeAll(switch (c.Result) {
+        void => "",
+        []const u8 => ", const char **out, size_t *out_len",
+        i64 => ", int64_t *out",
+        f64 => ", double *out",
+        bool => ", bool *out",
+        else => @compileError("api-gen: no C result"),
+    });
+    try w.writeByte(')');
 }
 
 fn cComment(w: *Writer, text: ?[]const u8) !void {
@@ -408,6 +419,7 @@ fn glue(w: *Writer, comptime G: type) !void {
             bool => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *bool) c_int {{\n    out.* = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             else => unreachable,
         }
+        inline for (c.old) |o| try w.print("\ncomptime {{\n    @export(&ztk_{s}, .{{ .name = \"ztk_{s}\" }});\n}}\n", .{ c.name, o });
         try w.print("\nfn {s}Run(ui: *Ui{s}) ztk.abi.Error!{s} {{\n", .{ c.name, p, comptime zigResult(c.Result) });
         // A precompiled path (src/abi_fast.zig) runs first when it has one.
         if (comptime onWidget(c) and @hasDecl(common.abi_fast, c.name)) {
@@ -534,31 +546,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
         try w.print("// {s} ", .{M});
         try w.writeByte(std.ascii.toLower(c.doc[0]));
         try w.print("{s}\n", .{c.doc[1..]});
-        if (onWidget(c)) try w.print("func (w Widget) {s}(", .{M}) else try w.print("func (u *App) {s}(", .{M});
-        var sep: []const u8 = "";
-        if (c.index) {
-            try w.writeAll("index int");
-            sep = ", ";
-        }
-        inline for (comptime posNames(c)) |n| {
-            const FT = @FieldType(c.Options, n);
-            try w.print("{s}{s} ", .{ sep, n });
-            switch (comptime kindOf(FT)) {
-                .string => try w.writeAll("string"),
-                .int => try w.writeAll("int"),
-                .float => try w.writeAll("float64"),
-                .widget => try w.writeAll("Widget"),
-                .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
-                    .event => "func(w Widget, e Event)",
-                    .press => "func(w Widget)",
-                    .data => "func(w Widget, text string)",
-                    else => @compileError("api-gen: no Go positional callback"),
-                }),
-                else => unreachable,
-            }
-            sep = ", ";
-        }
-        if (comptime hasOpts(c)) try w.print("{s}o {s}", .{ sep, comptime shortName(c.Options) });
+        try goSig(w, c, M);
         const ret: []const u8 = switch (c.Result) {
             void => "return err",
             []const u8 => "return \"\", err",
@@ -567,14 +555,6 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             bool => "return false, err",
             else => unreachable,
         };
-        try w.writeAll(switch (c.Result) {
-            void => ") error {\n",
-            []const u8 => ") (string, error) {\n",
-            i64 => ") (int, error) {\n",
-            f64 => ") (float64, error) {\n",
-            bool => ") (bool, error) {\n",
-            else => unreachable,
-        });
         if (onWidget(c))
             try w.print("    u := w.ui\n    h, err := u.handle(w)\n    if err != nil {{\n        {s}\n    }}\n", .{ret})
         else
@@ -660,7 +640,66 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             bool => ")\n    err = u.check(r.rc)\n    return bool(r.v), err\n}\n",
             else => unreachable,
         });
+        inline for (c.old) |o| {
+            const OM = comptime camelName(o);
+            try w.print("\n// {s} is the old name of {s}, for one release.\n//\n// Deprecated: use {s}.\n", .{ OM, M, M });
+            try goSig(w, c, OM);
+            try w.print("    return {s}.{s}(", .{ if (onWidget(c)) "w" else "u", M });
+            try argList(w, c);
+            try w.writeAll(")\n}\n");
+        }
     }
+}
+
+/// The Go signature of the call `c` with the name `M`, to its `{`.
+fn goSig(w: *Writer, comptime c: type, comptime M: []const u8) !void {
+    if (onWidget(c)) try w.print("func (w Widget) {s}(", .{M}) else try w.print("func (u *App) {s}(", .{M});
+    var sep: []const u8 = "";
+    if (c.index) {
+        try w.writeAll("index int");
+        sep = ", ";
+    }
+    inline for (comptime posNames(c)) |n| {
+        const FT = @FieldType(c.Options, n);
+        try w.print("{s}{s} ", .{ sep, n });
+        switch (comptime kindOf(FT)) {
+            .string => try w.writeAll("string"),
+            .int => try w.writeAll("int"),
+            .float => try w.writeAll("float64"),
+            .widget => try w.writeAll("Widget"),
+            .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
+                .event => "func(w Widget, e Event)",
+                .press => "func(w Widget)",
+                .data => "func(w Widget, text string)",
+                else => @compileError("api-gen: no Go positional callback"),
+            }),
+            else => unreachable,
+        }
+        sep = ", ";
+    }
+    if (comptime hasOpts(c)) try w.print("{s}o {s}", .{ sep, comptime shortName(c.Options) });
+    try w.writeAll(switch (c.Result) {
+        void => ") error {\n",
+        []const u8 => ") (string, error) {\n",
+        i64 => ") (int, error) {\n",
+        f64 => ") (float64, error) {\n",
+        bool => ") (bool, error) {\n",
+        else => unreachable,
+    });
+}
+
+/// The arguments of the call `c` in Go and Rust, as names.
+fn argList(w: *Writer, comptime c: type) !void {
+    var sep: []const u8 = "";
+    if (c.index) {
+        try w.writeAll("index");
+        sep = ", ";
+    }
+    inline for (comptime posNames(c)) |n| {
+        try w.print("{s}{s}", .{ sep, n });
+        sep = ", ";
+    }
+    if (comptime hasOpts(c)) try w.print("{s}o", .{sep});
 }
 
 /// The method of UI that gives the C callback of a callback field.
@@ -742,6 +781,13 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 if (!first) try w.writeByte('\n');
                 first = false;
                 try rustMethod(w, c);
+                inline for (c.old) |o| {
+                    try w.print("\n    /// The old name of `{s}`, for one release.\n    #[deprecated(note = \"use {s}\")]\n", .{ c.name, c.name });
+                    try rustSig(w, c, o);
+                    try w.print("        self.{s}(", .{c.name});
+                    try argList(w, c);
+                    try w.writeAll(")\n    }\n");
+                }
             }
             try w.writeAll("}\n");
         }
@@ -776,8 +822,9 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
     try w.writeAll("}\n");
 }
 
-fn rustMethod(w: *Writer, comptime c: type) !void {
-    try w.print("    /// {s}\n    pub fn {s}(&self", .{ c.doc, c.name });
+/// The Rust signature of the call `c` with the name `name`, to its `{`.
+fn rustSig(w: *Writer, comptime c: type, comptime name: []const u8) !void {
+    try w.print("    pub fn {s}(&self", .{name});
     if (c.index) try w.writeAll(", index: i32");
     inline for (comptime posNames(c)) |n| {
         const FT = @FieldType(c.Options, n);
@@ -799,6 +846,11 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         bool => ") -> Result<bool> {\n",
         else => unreachable,
     });
+}
+
+fn rustMethod(w: *Writer, comptime c: type) !void {
+    try w.print("    /// {s}\n", .{c.doc});
+    try rustSig(w, c, c.name);
     if (onWidget(c))
         try w.writeAll("        let u = ui(self);\n        let h = handle(u, self)?;\n")
     else
