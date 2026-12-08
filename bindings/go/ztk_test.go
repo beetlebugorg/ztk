@@ -308,7 +308,7 @@ func TestGeometry(t *testing.T) {
 	l.PackForget()
 	g, _ := u.Label(f.Widget, LabelOptions{})
 	g.Grid(Grid{Row: Ptr(1), Column: Ptr(2), Sticky: Ptr("nsew")})
-	f.GridColumnconfigure(2, GridLine{Weight: Ptr(3)})
+	f.GridSetColumn(2, GridLine{Weight: Ptr(3)})
 	if w, _ := u.Eval("grid", "columnconfigure", f.Path, "2", "-weight"); w != "3" {
 		t.Fatalf("weight %q", w)
 	}
@@ -432,11 +432,11 @@ func TestCommands(t *testing.T) {
 	if c, _ := root.ClipboardGet(); c != "-copied" {
 		t.Fatalf("clipboard %q", c)
 	}
-	root.WmTitle("Tools")
+	root.WmSetTitle("Tools")
 	if v, _ := u.Eval("wm", "title", "."); v != "Tools" {
 		t.Fatalf("title %q", v)
 	}
-	if s, _ := root.WmState(); s != "normal" {
+	if s, _ := root.WmGetState(); s != "normal" {
 		t.Fatalf("state %q", s)
 	}
 	if c, _ := e.WinfoClass(); c != "Entry" {
@@ -474,7 +474,7 @@ func TestStyle(t *testing.T) {
 	if err := u.StyleSetScheme("dark"); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := u.StyleScheme(); s != "dark" {
+	if s, _ := u.StyleGetScheme(); s != "dark" {
 		t.Fatalf("scheme %q", s)
 	}
 	if err := u.StyleSetScheme("purple"); err == nil {
@@ -484,13 +484,13 @@ func TestStyle(t *testing.T) {
 	if err := b.ClassAdd("big"); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := b.Classes(); c != "big" {
+	if c, _ := b.ClassNames(); c != "big" {
 		t.Fatalf("classes %q", c)
 	}
 	if err := b.ClassClear(); err != nil {
 		t.Fatal(err)
 	}
-	if err := u.TtkStyleConfigure("Big.TButton", "-foreground", "red"); err != nil {
+	if err := u.TtkStyleSet("Big.TButton", "-foreground", "red"); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := u.TtkStyleLookup("Big.TButton", "-foreground"); v != "red" {
@@ -555,8 +555,8 @@ func TestWidgetMethods(t *testing.T) {
 	}
 	c, _ := u.Canvas(u.Root(), CanvasOptions{})
 	id := text(c.CanvasCreateItem("rectangle", "10 10 80 40", CanvasItem{Fill: Ptr("red")}))
-	must(c.CanvasItemconfigure(id, "-fill", "blue"))
-	if s := text(c.CanvasItemcget(id, "-fill")); s != "blue" {
+	must(c.CanvasSetItem(id, "-fill", "blue"))
+	if s := text(c.CanvasGetItem(id, "-fill")); s != "blue" {
 		t.Fatalf("fill %q", s)
 	}
 	must(c.CanvasMove(id, 5, 5))
@@ -717,7 +717,7 @@ func TestTkCommands(t *testing.T) {
 		t.Fatalf("bindtags %q", v)
 	}
 	name, _ := u.TkSetAppname("demo")
-	if got, _ := u.TkAppname(); got != name {
+	if got, _ := u.TkGetAppname(); got != name {
 		t.Fatalf("appname %q, want %q", got, name)
 	}
 	if _, err := u.FontActual("no-such-font-at-all", "-bogus"); err == nil {
@@ -802,9 +802,9 @@ func TestGameScene(t *testing.T) {
 	if n, _ := u.GameTime(); steps != 3 || n != 3 {
 		t.Fatalf("steps %d time %d", steps, n)
 	}
-	u.GameSeed(7)
+	u.GameSetSeed(7)
 	a, _ := u.GameRandomInt(1, 100)
-	u.GameSeed(7)
+	u.GameSetSeed(7)
 	if b, _ := u.GameRandomInt(1, 100); a != b {
 		t.Fatalf("seed gave %d then %d", a, b)
 	}

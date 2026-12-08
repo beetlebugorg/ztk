@@ -9,7 +9,7 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_panedwindow_panecget(ztk_ui *ui, ztk_widget w, const char *pane, const char *option) { ztk_go_str r; r.rc = ztk_panedwindow_panecget(ui, w, pane, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_panedwindow_get_pane(ztk_ui *ui, ztk_widget w, const char *pane, const char *option) { ztk_go_str r; r.rc = ztk_panedwindow_get_pane(ui, w, pane, option, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_panedwindow_proxy_coord(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_proxy_coord(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_panedwindow_sash_coord(ztk_ui *ui, ztk_widget w, int64_t index) { ztk_go_str r; r.rc = ztk_panedwindow_sash_coord(ui, w, index, &r.p, &r.n); return r; }
 */
@@ -17,8 +17,8 @@ import "C"
 
 import "unsafe"
 
-// PanedwindowPanecget the value of an option of a pane (panecget).
-func (w Widget) PanedwindowPanecget(pane string, option string) (string, error) {
+// PanedwindowGetPane the value of an option of a pane (panecget).
+func (w Widget) PanedwindowGetPane(pane string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -29,17 +29,24 @@ func (w Widget) PanedwindowPanecget(pane string, option string) (string, error) 
 	paneC := u.sc.str(pane)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_panedwindow_panecget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_panedwindow_get_pane_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_panedwindow_panecget(u.abi(), h, paneC, optionC)
+	r := C.ztk_go_panedwindow_get_pane(u.abi(), h, paneC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// PanedwindowPaneconfigure sets an option of a pane, such as -minsize (paneconfigure).
-func (w Widget) PanedwindowPaneconfigure(pane string, option string, value string) error {
+// PanedwindowPanecget is the old name of PanedwindowGetPane, for one release.
+//
+// Deprecated: use PanedwindowGetPane.
+func (w Widget) PanedwindowPanecget(pane string, option string) (string, error) {
+	return w.PanedwindowGetPane(pane, option)
+}
+
+// PanedwindowSetPane sets an option of a pane, such as -minsize (paneconfigure).
+func (w Widget) PanedwindowSetPane(pane string, option string, value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -51,10 +58,17 @@ func (w Widget) PanedwindowPaneconfigure(pane string, option string, value strin
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_panedwindow_paneconfigure, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_panedwindow_set_pane, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_panedwindow_paneconfigure(u.abi(), h, paneC, optionC, valueC))
+	err = u.check(C.ztk_panedwindow_set_pane(u.abi(), h, paneC, optionC, valueC))
 	return err
+}
+
+// PanedwindowPaneconfigure is the old name of PanedwindowSetPane, for one release.
+//
+// Deprecated: use PanedwindowSetPane.
+func (w Widget) PanedwindowPaneconfigure(pane string, option string, value string) error {
+	return w.PanedwindowSetPane(pane, option, value)
 }
 
 // PanedwindowProxyCoord the point of the proxy of a sash, as a list x y (proxy coord).

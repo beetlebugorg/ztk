@@ -18,13 +18,19 @@ impl Widget {
     }
 
     /// The indexes of the selected items, as a list (curselection).
-    pub fn listbox_curselection(&self) -> Result<String> {
+    pub fn listbox_get_selection(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_listbox_curselection(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_listbox_get_selection(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `listbox_get_selection`, for one release.
+    #[deprecated(note = "use listbox_get_selection")]
+    pub fn listbox_curselection(&self) -> Result<String> {
+        self.listbox_get_selection()
     }
 
     /// The number of the item at the index, such as end or active (index).
@@ -39,7 +45,7 @@ impl Widget {
     }
 
     /// The value of an option of the item at the index (itemcget).
-    pub fn listbox_itemcget(&self, index: &str, option: &str) -> Result<String> {
+    pub fn listbox_get_item(&self, index: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -47,19 +53,31 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_listbox_itemcget(u, h, index, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_listbox_get_item(u, h, index, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `listbox_get_item`, for one release.
+    #[deprecated(note = "use listbox_get_item")]
+    pub fn listbox_itemcget(&self, index: &str, option: &str) -> Result<String> {
+        self.listbox_get_item(index, option)
+    }
+
     /// Sets an option of the item at the index, such as -background (itemconfigure).
-    pub fn listbox_itemconfigure(&self, index: &str, option: &str, value: &str) -> Result<()> {
+    pub fn listbox_set_item(&self, index: &str, option: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let index = keep.arg(index);
         let option = keep.arg(option);
         let value = keep.arg(value);
-        check(u, unsafe { ztk_listbox_itemconfigure(u, h, index, option, value) })
+        check(u, unsafe { ztk_listbox_set_item(u, h, index, option, value) })
+    }
+
+    /// The old name of `listbox_set_item`, for one release.
+    #[deprecated(note = "use listbox_set_item")]
+    pub fn listbox_itemconfigure(&self, index: &str, option: &str, value: &str) -> Result<()> {
+        self.listbox_set_item(index, option, value)
     }
 
     /// The index of the item nearest to the y of the window (nearest).
@@ -72,13 +90,19 @@ impl Widget {
     }
 
     /// Selects the items from first to last (selection set).
-    pub fn listbox_selection_set(&self, first: &str, last: &str) -> Result<()> {
+    pub fn listbox_set_selection(&self, first: &str, last: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let first = keep.arg(first);
         let last = keep.arg(last);
-        check(u, unsafe { ztk_listbox_selection_set(u, h, first, last) })
+        check(u, unsafe { ztk_listbox_set_selection(u, h, first, last) })
+    }
+
+    /// The old name of `listbox_set_selection`, for one release.
+    #[deprecated(note = "use listbox_set_selection")]
+    pub fn listbox_selection_set(&self, first: &str, last: &str) -> Result<()> {
+        self.listbox_set_selection(first, last)
     }
 
     /// The count of the items (size).
@@ -93,11 +117,11 @@ impl Widget {
 
 extern "C" {
     fn ztk_listbox_activate(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
-    fn ztk_listbox_curselection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_listbox_get_selection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_listbox_index(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut i64) -> c_int;
-    fn ztk_listbox_itemcget(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_listbox_itemconfigure(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
+    fn ztk_listbox_get_item(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_listbox_set_item(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_listbox_nearest(ui: *mut ZtkUi, w: u64, y: i64, out: *mut i64) -> c_int;
-    fn ztk_listbox_selection_set(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char) -> c_int;
+    fn ztk_listbox_set_selection(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char) -> c_int;
     fn ztk_listbox_size(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }

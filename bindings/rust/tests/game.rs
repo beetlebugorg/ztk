@@ -13,9 +13,9 @@ fn game_and_scene() {
     ztk.game_step(3).unwrap();
     assert_eq!(steps.get(), 3);
     assert_eq!(ztk.game_time().unwrap(), 3);
-    ztk.game_seed(7).unwrap();
+    ztk.game_set_seed(7).unwrap();
     let a = ztk.game_random_int(1, 100).unwrap();
-    ztk.game_seed(7).unwrap();
+    ztk.game_set_seed(7).unwrap();
     assert_eq!(ztk.game_random_int(1, 100).unwrap(), a);
     let f = ztk.game_random().unwrap();
     assert!((0.0..=1.0).contains(&f));

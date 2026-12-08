@@ -11,9 +11,9 @@ package ztk
 #include "ztkgo.h"
 static ztk_go_i64 ztk_go_clock_get(ztk_ui *ui) { ztk_go_i64 r; r.rc = ztk_clock_get(ui, &r.v); return r; }
 static ztk_go_str ztk_go_snapshot(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_snapshot(ui, w, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_widget_tree(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_widget_tree(ui, w, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_taskbar_progress(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_taskbar_progress(ui, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_taskbar_badge(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_taskbar_badge(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_tree(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_tree(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_taskbar_get_progress(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_taskbar_get_progress(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_taskbar_get_badge(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_taskbar_get_badge(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_hotkey_add(ztk_ui *ui, const char *sequence, ztk_callback command, void *command_data) { ztk_go_str r; r.rc = ztk_hotkey_add(ui, sequence, command, command_data, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_hotkey_names(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_hotkey_names(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_limit_compute(ztk_ui *ui, int64_t limit, const char *script) { ztk_go_str r; r.rc = ztk_limit_compute(ui, limit, script, &r.p, &r.n); return r; }
@@ -78,21 +78,28 @@ func (w Widget) Snapshot() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// WidgetTree the widget and each widget under it, one Tcl list each of its path, its class, and its place and size (ztk::tree).
-func (w Widget) WidgetTree() (string, error) {
+// Tree the widget and each widget under it, one Tcl list each of its path, its class, and its place and size (ztk::tree).
+func (w Widget) Tree() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_widget_tree_result, 2, uint64(h))
+		return "", u.queueResult(op_tree_result, 2, uint64(h))
 	}
-	r := C.ztk_go_widget_tree(u.abi(), h)
+	r := C.ztk_go_tree(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// WidgetTree is the old name of Tree, for one release.
+//
+// Deprecated: use Tree.
+func (w Widget) WidgetTree() (string, error) {
+	return w.Tree()
 }
 
 // RecentAdd puts a file in the recent documents of the system and in the jump list of the app (ztk::recent add).
@@ -118,17 +125,24 @@ func (u *App) RecentClear() error {
 	return err
 }
 
-// TaskbarProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
-func (u *App) TaskbarProgress() (string, error) {
+// TaskbarGetProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
+func (u *App) TaskbarGetProgress() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_taskbar_progress_result, 2)
+		return "", u.queueResult(op_taskbar_get_progress_result, 2)
 	}
-	r := C.ztk_go_taskbar_progress(u.abi())
+	r := C.ztk_go_taskbar_get_progress(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TaskbarProgress is the old name of TaskbarGetProgress, for one release.
+//
+// Deprecated: use TaskbarGetProgress.
+func (u *App) TaskbarProgress() (string, error) {
+	return u.TaskbarGetProgress()
 }
 
 // TaskbarSetProgress shows a progress on the button of the app: a value from 0 to 1, indeterminate, or none to remove it (ztk::taskbar progress).
@@ -148,17 +162,24 @@ func (u *App) TaskbarSetProgress(value string, o ProgressValue) error {
 	return err
 }
 
-// TaskbarBadge the count of the badge on the button of the app (ztk::taskbar badge).
-func (u *App) TaskbarBadge() (string, error) {
+// TaskbarGetBadge the count of the badge on the button of the app (ztk::taskbar badge).
+func (u *App) TaskbarGetBadge() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_taskbar_badge_result, 2)
+		return "", u.queueResult(op_taskbar_get_badge_result, 2)
 	}
-	r := C.ztk_go_taskbar_badge(u.abi())
+	r := C.ztk_go_taskbar_get_badge(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TaskbarBadge is the old name of TaskbarGetBadge, for one release.
+//
+// Deprecated: use TaskbarGetBadge.
+func (u *App) TaskbarBadge() (string, error) {
+	return u.TaskbarGetBadge()
 }
 
 // TaskbarSetBadge shows a count on the button of the app; 0 removes it (ztk::taskbar badge).

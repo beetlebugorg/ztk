@@ -11,7 +11,7 @@ package ztk
 #include "ztkgo.h"
 static ztk_go_str ztk_go_treeview_insert(ztk_ui *ui, ztk_widget w, const char *parent, const char *index, const ztk_tree_item_options *opts) { ztk_go_str r; r.rc = ztk_treeview_insert(ui, w, parent, index, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_children(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_children(ui, w, item, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_treeview_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_selection(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_selection(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -122,25 +122,32 @@ func (w Widget) TreeviewSetCell(item string, column string, value string) error 
 	return err
 }
 
-// TreeviewSelection the selected items of a treeview, as a Tcl list (selection).
-func (w Widget) TreeviewSelection() (string, error) {
+// TreeviewGetSelection the selected items of a treeview, as a Tcl list (selection).
+func (w Widget) TreeviewGetSelection() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_treeview_selection_result, 2, uint64(h))
+		return "", u.queueResult(op_treeview_get_selection_result, 2, uint64(h))
 	}
-	r := C.ztk_go_treeview_selection(u.abi(), h)
+	r := C.ztk_go_treeview_get_selection(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// TreeviewSelect selects the items of a treeview, a Tcl list (selection set).
-func (w Widget) TreeviewSelect(item string) error {
+// TreeviewSelection is the old name of TreeviewGetSelection, for one release.
+//
+// Deprecated: use TreeviewGetSelection.
+func (w Widget) TreeviewSelection() (string, error) {
+	return w.TreeviewGetSelection()
+}
+
+// TreeviewSetSelection selects the items of a treeview, a Tcl list (selection set).
+func (w Widget) TreeviewSetSelection(item string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -150,10 +157,17 @@ func (w Widget) TreeviewSelect(item string) error {
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
 	if u.bat != nil {
-		return u.queue(op_treeview_select, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+		return u.queue(op_treeview_set_selection, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
 	}
-	err = u.check(C.ztk_treeview_select(u.abi(), h, itemC))
+	err = u.check(C.ztk_treeview_set_selection(u.abi(), h, itemC))
 	return err
+}
+
+// TreeviewSelect is the old name of TreeviewSetSelection, for one release.
+//
+// Deprecated: use TreeviewSetSelection.
+func (w Widget) TreeviewSelect(item string) error {
+	return w.TreeviewSetSelection(item)
 }
 
 // TreeviewSee opens the parents of an item of a treeview and scrolls to it (see).

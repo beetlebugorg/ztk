@@ -32,7 +32,9 @@ int ztk_entry_scan_mark(ztk_ui *ui, ztk_widget w, int64_t x);
 int ztk_entry_scan_dragto(ztk_ui *ui, ztk_widget w, int64_t x);
 
 /* Sets the text of a combobox or a spinbox (set). */
-int ztk_field_set_text(ztk_ui *ui, ztk_widget w, const char *text);
+int ztk_entry_set_text(ztk_ui *ui, ztk_widget w, const char *text);
+/* The old name of ztk_entry_set_text, for one release. */
+ZTK_DEPRECATED("use ztk_entry_set_text") int ztk_field_set_text(ztk_ui *ui, ztk_widget w, const char *text);
 
 /* Runs the action of an arrow of a spinbox, buttonup or buttondown, as a
  * click does (invoke). */

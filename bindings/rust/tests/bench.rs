@@ -31,7 +31,7 @@ fn bench() {
         e.w.entry_get().unwrap();
     });
     time("Icursor", n, || {
-        e.w.entry_icursor("2").unwrap();
+        e.w.entry_set_cursor("2").unwrap();
     });
     time("Set", n, || {
         l.set(LabelOptions { text: Some("hi".into()), width: Some(10), ..Default::default() }).unwrap();
@@ -70,7 +70,7 @@ fn bench() {
     // 50 pairs of icursor and get in a Prepared.
     let mut q = ztk.prepare();
     for _ in 0..50 {
-        q.call(ops::ENTRY_ICURSOR, &[Arg::Widget(&e.w), Arg::Str("2")]).unwrap();
+        q.call(ops::ENTRY_SET_CURSOR, &[Arg::Widget(&e.w), Arg::Str("2")]).unwrap();
         q.call(ops::ENTRY_GET_RESULT, &[Arg::Widget(&e.w)]).unwrap();
     }
     time("PrepGet x100", n / 100, || {
@@ -79,6 +79,6 @@ fn bench() {
     let mut k = 0;
     time("CanvasItemcfg", n, || {
         k += 1;
-        c.w.canvas_itemconfigure("1", "-fill", if k & 1 == 1 { "red" } else { "blue" }).unwrap();
+        c.w.canvas_set_item("1", "-fill", if k & 1 == 1 { "red" } else { "blue" }).unwrap();
     });
 }

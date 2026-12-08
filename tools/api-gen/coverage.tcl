@@ -44,7 +44,7 @@ foreach w [dict get [ztcl::json parse [slurp $root/bindings/langs.json]] widgets
 }
 # The calls: a list of {NAME HEAD ON}.
 set calls {}
-foreach {- name head on} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", \.head = &\.\{ ?([^\}]*)\}(?:, \.on = &\.\{ ?([^\}]*)\})?} [slurp $root/src/api/calls.zig]] {
+foreach {- name head on} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", (?:\.old = &\.\{[^\}]*\}, )?\.head = &\.\{ ?([^\}]*)\}(?:, \.on = &\.\{ ?([^\}]*)\})?} [slurp $root/src/api/calls.zig]] {
     lappend calls [list $name [regexp -all -inline {[^", ]+} $head] [regexp -all -inline {[^", ]+} $on]]
 }
 

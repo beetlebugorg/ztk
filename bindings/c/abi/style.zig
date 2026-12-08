@@ -71,14 +71,18 @@ fn style_diagnosticsRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_style_theme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = style_themeRun(ui) catch |e| return ui.fail(e);
+export fn ztk_style_get_theme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = style_get_themeRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn style_themeRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_style_get_theme, .{ .name = "ztk_style_theme" });
+}
+
+fn style_get_themeRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "theme" });
@@ -112,14 +116,18 @@ fn style_themesRun(ui: *Ui) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_style_scheme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = style_schemeRun(ui) catch |e| return ui.fail(e);
+export fn ztk_style_get_scheme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = style_get_schemeRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn style_schemeRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_style_get_scheme, .{ .name = "ztk_style_scheme" });
+}
+
+fn style_get_schemeRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "scheme" });
@@ -139,14 +147,18 @@ fn style_set_schemeRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_style_cursors(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = style_cursorsRun(ui) catch |e| return ui.fail(e);
+export fn ztk_style_get_cursors(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = style_get_cursorsRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn style_cursorsRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_style_get_cursors, .{ .name = "ztk_style_cursors" });
+}
+
+fn style_get_cursorsRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "cursors" });
@@ -180,14 +192,18 @@ fn style_systemRun(ui: *Ui) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_classes(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = classesRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_class_names(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = class_namesRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn classesRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_class_names, .{ .name = "ztk_classes" });
+}
+
+fn class_namesRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::class" });
     try out.add(try path(ui, w));
@@ -235,12 +251,16 @@ fn class_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_ttk_style_configure(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
-    ttk_style_configureRun(ui, style, option, value) catch |e| return ui.fail(e);
+export fn ztk_ttk_style_set(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
+    ttk_style_setRun(ui, style, option, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn ttk_style_configureRun(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_ttk_style_set, .{ .name = "ztk_ttk_style_configure" });
+}
+
+fn ttk_style_setRun(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ttk::style" });
     try out.add(.{ .str = "configure" });

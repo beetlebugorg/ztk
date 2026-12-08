@@ -126,7 +126,7 @@ impl Widget {
     }
 
     /// The value of an option of the embedded image at the index (image cget).
-    pub fn text_image_cget(&self, index: &str, option: &str) -> Result<String> {
+    pub fn text_get_image(&self, index: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -134,8 +134,14 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_text_image_cget(u, h, index, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_text_get_image(u, h, index, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `text_get_image`, for one release.
+    #[deprecated(note = "use text_get_image")]
+    pub fn text_image_cget(&self, index: &str, option: &str) -> Result<String> {
+        self.text_get_image(index, option)
     }
 
     /// The index in the form line.char, such as 1.0 (index).
@@ -259,7 +265,7 @@ impl Widget {
     }
 
     /// The value of an option of the embedded window at the index (window cget).
-    pub fn text_window_cget(&self, index: &str, option: &str) -> Result<String> {
+    pub fn text_get_window(&self, index: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -267,8 +273,14 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_text_window_cget(u, h, index, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_text_get_window(u, h, index, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `text_get_window`, for one release.
+    #[deprecated(note = "use text_get_window")]
+    pub fn text_window_cget(&self, index: &str, option: &str) -> Result<String> {
+        self.text_get_window(index, option)
     }
 
     /// The first and the last fraction of the width that the widget shows (xview).
@@ -304,7 +316,7 @@ extern "C" {
     fn ztk_text_edit_undo(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_text_edit_redo(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_text_get(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_text_image_cget(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_text_get_image(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_index(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_insert(ui: *mut ZtkUi, w: u64, index: *const c_char, text: *const c_char) -> c_int;
     fn ztk_text_mark_gravity(ui: *mut ZtkUi, w: u64, mark: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
@@ -317,7 +329,7 @@ extern "C" {
     fn ztk_text_see(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
     fn ztk_text_sync(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_text_tag_add(ui: *mut ZtkUi, w: u64, tagname: *const c_char, first: *const c_char, last: *const c_char) -> c_int;
-    fn ztk_text_window_cget(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_text_get_window(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_xview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_yview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

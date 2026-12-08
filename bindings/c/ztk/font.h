@@ -30,7 +30,9 @@ int ztk_font_create(ztk_ui *ui, const char *name, const ztk_font_spec_options *o
 
 /* Changes the look of a named font; each widget with the font changes (font
  * configure). */
-int ztk_font_configure(ztk_ui *ui, const char *name, const ztk_font_spec_options *opts);
+int ztk_font_set(ztk_ui *ui, const char *name, const ztk_font_spec_options *opts);
+/* The old name of ztk_font_set, for one release. */
+ZTK_DEPRECATED("use ztk_font_set") int ztk_font_configure(ztk_ui *ui, const char *name, const ztk_font_spec_options *opts);
 
 /* Deletes a named font (font delete). */
 int ztk_font_delete(ztk_ui *ui, const char *name);

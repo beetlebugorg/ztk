@@ -36,10 +36,14 @@ int ztk_tray_create(ztk_ui *ui, ztk_data_callback command, void *command_data, c
 
 /* Changes the image, the tooltip, or the menu of a tray icon (ztk::tray
  * configure). */
-int ztk_tray_configure(ztk_ui *ui, const char *name, const ztk_tray_options_options *opts);
+int ztk_tray_set(ztk_ui *ui, const char *name, const ztk_tray_options_options *opts);
+/* The old name of ztk_tray_set, for one release. */
+ZTK_DEPRECATED("use ztk_tray_set") int ztk_tray_configure(ztk_ui *ui, const char *name, const ztk_tray_options_options *opts);
 
 /* Removes a tray icon (ztk::tray destroy). */
-int ztk_tray_destroy(ztk_ui *ui, const char *name);
+int ztk_tray_delete(ztk_ui *ui, const char *name);
+/* The old name of ztk_tray_delete, for one release. */
+ZTK_DEPRECATED("use ztk_tray_delete") int ztk_tray_destroy(ztk_ui *ui, const char *name);
 
 /* The names of the tray icons, as a Tcl list (ztk::tray names). */
 int ztk_tray_names(ztk_ui *ui, const char **out, size_t *out_len);

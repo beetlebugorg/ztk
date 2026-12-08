@@ -9,15 +9,21 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// The options of an item and their values, as a list (item).
-    pub fn treeview_item(&self, item: &str) -> Result<String> {
+    pub fn treeview_get_item(&self, item: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let item = keep.arg(item);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_item(u, h, item, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_get_item(u, h, item, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `treeview_get_item`, for one release.
+    #[deprecated(note = "use treeview_get_item")]
+    pub fn treeview_item(&self, item: &str) -> Result<String> {
+        self.treeview_get_item(item)
     }
 
     /// Sets an option of an item, such as -text or -open (item).
@@ -110,13 +116,19 @@ impl Widget {
     }
 
     /// The item with the focus of the tree, or an empty text (focus).
-    pub fn treeview_focus(&self) -> Result<String> {
+    pub fn treeview_get_focus(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_focus(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_get_focus(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `treeview_get_focus`, for one release.
+    #[deprecated(note = "use treeview_get_focus")]
+    pub fn treeview_focus(&self) -> Result<String> {
+        self.treeview_get_focus()
     }
 
     /// Gives the focus of the tree to an item (focus).
@@ -153,15 +165,21 @@ impl Widget {
     }
 
     /// The options of a column and their values, as a list (column).
-    pub fn treeview_column(&self, column: &str) -> Result<String> {
+    pub fn treeview_get_column(&self, column: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let column = keep.arg(column);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_column(u, h, column, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_get_column(u, h, column, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `treeview_get_column`, for one release.
+    #[deprecated(note = "use treeview_get_column")]
+    pub fn treeview_column(&self, column: &str) -> Result<String> {
+        self.treeview_get_column(column)
     }
 
     /// Sets an option of a column, such as -width (column).
@@ -176,15 +194,21 @@ impl Widget {
     }
 
     /// The options of the heading of a column and their values, as a list (heading).
-    pub fn treeview_heading(&self, column: &str) -> Result<String> {
+    pub fn treeview_get_heading(&self, column: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let column = keep.arg(column);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_heading(u, h, column, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_get_heading(u, h, column, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `treeview_get_heading`, for one release.
+    #[deprecated(note = "use treeview_get_heading")]
+    pub fn treeview_heading(&self, column: &str) -> Result<String> {
+        self.treeview_get_heading(column)
     }
 
     /// Sets an option of the heading of a column, such as -text (heading).
@@ -246,7 +270,7 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_treeview_item(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_item(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_set_item(ui: *mut ZtkUi, w: u64, item: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_treeview_parent(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_next(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
@@ -255,13 +279,13 @@ extern "C" {
     fn ztk_treeview_exists(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut bool) -> c_int;
     fn ztk_treeview_move(ui: *mut ZtkUi, w: u64, item: *const c_char, parent: *const c_char, index: *const c_char) -> c_int;
     fn ztk_treeview_detach(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
-    fn ztk_treeview_focus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_focus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_set_focus(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_treeview_bbox(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_identify(ui: *mut ZtkUi, w: u64, component: *const c_char, x: i64, y: i64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_treeview_column(ui: *mut ZtkUi, w: u64, column: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_column(ui: *mut ZtkUi, w: u64, column: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_set_column(ui: *mut ZtkUi, w: u64, column: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
-    fn ztk_treeview_heading(ui: *mut ZtkUi, w: u64, column: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_heading(ui: *mut ZtkUi, w: u64, column: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_set_heading(ui: *mut ZtkUi, w: u64, column: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_treeview_tag_add(ui: *mut ZtkUi, w: u64, tagname: *const c_char, items: *const c_char) -> c_int;
     fn ztk_treeview_drag(ui: *mut ZtkUi, w: u64, column: *const c_char, x: i64) -> c_int;

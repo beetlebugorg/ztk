@@ -84,22 +84,34 @@ impl Widget {
     }
 
     /// The selected items of a treeview, as a Tcl list (selection).
-    pub fn treeview_selection(&self) -> Result<String> {
+    pub fn treeview_get_selection(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_selection(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_get_selection(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `treeview_get_selection`, for one release.
+    #[deprecated(note = "use treeview_get_selection")]
+    pub fn treeview_selection(&self) -> Result<String> {
+        self.treeview_get_selection()
+    }
+
     /// Selects the items of a treeview, a Tcl list (selection set).
-    pub fn treeview_select(&self, item: &str) -> Result<()> {
+    pub fn treeview_set_selection(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let item = keep.arg(item);
-        check(u, unsafe { ztk_treeview_select(u, h, item) })
+        check(u, unsafe { ztk_treeview_set_selection(u, h, item) })
+    }
+
+    /// The old name of `treeview_set_selection`, for one release.
+    #[deprecated(note = "use treeview_set_selection")]
+    pub fn treeview_select(&self, item: &str) -> Result<()> {
+        self.treeview_set_selection(item)
     }
 
     /// Opens the parents of an item of a treeview and scrolls to it (see).
@@ -117,7 +129,7 @@ extern "C" {
     fn ztk_treeview_delete(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_treeview_children(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_set_cell(ui: *mut ZtkUi, w: u64, item: *const c_char, column: *const c_char, value: *const c_char) -> c_int;
-    fn ztk_treeview_selection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_treeview_select(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
+    fn ztk_treeview_get_selection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_set_selection(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_treeview_see(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
 }

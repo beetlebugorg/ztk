@@ -50,12 +50,16 @@ fn font_createRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_font_spec_options)
     return ui.runText(out.items());
 }
 
-export fn ztk_font_configure(ui: *Ui, name: [*:0]const u8, o: *const ztk_font_spec_options) c_int {
-    font_configureRun(ui, name, o) catch |e| return ui.fail(e);
+export fn ztk_font_set(ui: *Ui, name: [*:0]const u8, o: *const ztk_font_spec_options) c_int {
+    font_setRun(ui, name, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn font_configureRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_font_spec_options) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_font_set, .{ .name = "ztk_font_configure" });
+}
+
+fn font_setRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_font_spec_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "font" });
     try out.add(.{ .str = "configure" });

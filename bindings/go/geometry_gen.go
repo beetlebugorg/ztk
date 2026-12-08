@@ -341,8 +341,8 @@ func (w Widget) GridForget() error {
 	return err
 }
 
-// GridColumnconfigure sets the column index of the grid of this container (grid columnconfigure).
-func (w Widget) GridColumnconfigure(index int, o GridLine) error {
+// GridSetColumn sets the column index of the grid of this container (grid columnconfigure).
+func (w Widget) GridSetColumn(index int, o GridLine) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -355,14 +355,21 @@ func (w Widget) GridColumnconfigure(index int, o GridLine) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_grid_columnconfigure, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_grid_set_column, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_grid_columnconfigure(u.abi(), h, C.int64_t(index), c))
+	err = u.check(C.ztk_grid_set_column(u.abi(), h, C.int64_t(index), c))
 	return err
 }
 
-// GridRowconfigure sets the row index of the grid of this container (grid rowconfigure).
-func (w Widget) GridRowconfigure(index int, o GridLine) error {
+// GridColumnconfigure is the old name of GridSetColumn, for one release.
+//
+// Deprecated: use GridSetColumn.
+func (w Widget) GridColumnconfigure(index int, o GridLine) error {
+	return w.GridSetColumn(index, o)
+}
+
+// GridSetRow sets the row index of the grid of this container (grid rowconfigure).
+func (w Widget) GridSetRow(index int, o GridLine) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -375,10 +382,17 @@ func (w Widget) GridRowconfigure(index int, o GridLine) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_grid_rowconfigure, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_grid_set_row, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_grid_rowconfigure(u.abi(), h, C.int64_t(index), c))
+	err = u.check(C.ztk_grid_set_row(u.abi(), h, C.int64_t(index), c))
 	return err
+}
+
+// GridRowconfigure is the old name of GridSetRow, for one release.
+//
+// Deprecated: use GridSetRow.
+func (w Widget) GridRowconfigure(index int, o GridLine) error {
+	return w.GridSetRow(index, o)
 }
 
 // Place places the widget in its container (place configure).

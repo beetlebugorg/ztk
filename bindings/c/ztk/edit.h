@@ -24,14 +24,18 @@ int ztk_entry_delete(ztk_ui *ui, ztk_widget w, const char *first, const char *la
 
 /* Puts the insertion cursor of an entry before the character at the index
  * (icursor). */
-int ztk_entry_icursor(ztk_ui *ui, ztk_widget w, const char *index);
+int ztk_entry_set_cursor(ztk_ui *ui, ztk_widget w, const char *index);
+/* The old name of ztk_entry_set_cursor, for one release. */
+ZTK_DEPRECATED("use ztk_entry_set_cursor") int ztk_entry_icursor(ztk_ui *ui, ztk_widget w, const char *index);
 
 /* Selects the characters of an entry from first up to last (selection
  * range). */
 int ztk_entry_select(ztk_ui *ui, ztk_widget w, const char *first, const char *last);
 
 /* Clears the selection of an entry (selection clear). */
-int ztk_entry_select_clear(ztk_ui *ui, ztk_widget w);
+int ztk_entry_clear_selection(ztk_ui *ui, ztk_widget w);
+/* The old name of ztk_entry_clear_selection, for one release. */
+ZTK_DEPRECATED("use ztk_entry_clear_selection") int ztk_entry_select_clear(ztk_ui *ui, ztk_widget w);
 
 #ifdef __cplusplus
 }

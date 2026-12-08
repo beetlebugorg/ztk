@@ -13,14 +13,18 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_panedwindow_panecget(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = panedwindow_panecgetRun(ui, w, pane, option) catch |e| return ui.fail(e);
+export fn ztk_panedwindow_get_pane(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = panedwindow_get_paneRun(ui, w, pane, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn panedwindow_panecgetRun(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_panedwindow_get_pane, .{ .name = "ztk_panedwindow_panecget" });
+}
+
+fn panedwindow_get_paneRun(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "panecget" });
@@ -29,12 +33,16 @@ fn panedwindow_panecgetRun(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]co
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_panedwindow_paneconfigure(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
-    panedwindow_paneconfigureRun(ui, w, pane, option, value) catch |e| return ui.fail(e);
+export fn ztk_panedwindow_set_pane(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
+    panedwindow_set_paneRun(ui, w, pane, option, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn panedwindow_paneconfigureRun(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_panedwindow_set_pane, .{ .name = "ztk_panedwindow_paneconfigure" });
+}
+
+fn panedwindow_set_paneRun(ui: *Ui, w: u64, pane: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "paneconfigure" });

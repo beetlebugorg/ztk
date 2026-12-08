@@ -13,14 +13,18 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_treeview_item(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = treeview_itemRun(ui, w, item) catch |e| return ui.fail(e);
+export fn ztk_treeview_get_item(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_get_itemRun(ui, w, item) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn treeview_itemRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_treeview_get_item, .{ .name = "ztk_treeview_item" });
+}
+
+fn treeview_get_itemRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "item" });
@@ -142,14 +146,18 @@ fn treeview_detachRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_treeview_focus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = treeview_focusRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_treeview_get_focus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_get_focusRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn treeview_focusRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_treeview_get_focus, .{ .name = "ztk_treeview_focus" });
+}
+
+fn treeview_get_focusRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "focus" });
@@ -201,14 +209,18 @@ fn treeview_identifyRun(ui: *Ui, w: u64, component: [*:0]const u8, x: i64, y: i6
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_treeview_column(ui: *Ui, w: u64, column: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = treeview_columnRun(ui, w, column) catch |e| return ui.fail(e);
+export fn ztk_treeview_get_column(ui: *Ui, w: u64, column: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_get_columnRun(ui, w, column) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn treeview_columnRun(ui: *Ui, w: u64, column: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_treeview_get_column, .{ .name = "ztk_treeview_column" });
+}
+
+fn treeview_get_columnRun(ui: *Ui, w: u64, column: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "column" });
@@ -231,14 +243,18 @@ fn treeview_set_columnRun(ui: *Ui, w: u64, column: [*:0]const u8, option: [*:0]c
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_treeview_heading(ui: *Ui, w: u64, column: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = treeview_headingRun(ui, w, column) catch |e| return ui.fail(e);
+export fn ztk_treeview_get_heading(ui: *Ui, w: u64, column: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_get_headingRun(ui, w, column) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn treeview_headingRun(ui: *Ui, w: u64, column: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_treeview_get_heading, .{ .name = "ztk_treeview_heading" });
+}
+
+fn treeview_get_headingRun(ui: *Ui, w: u64, column: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "heading" });

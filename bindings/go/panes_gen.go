@@ -9,10 +9,10 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_pane_options(ztk_ui *ui, ztk_widget w, const char *pane) { ztk_go_str r; r.rc = ztk_pane_options(ui, w, pane, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_pane_list(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_pane_list(ui, w, &r.p, &r.n); return r; }
-static ztk_go_i64 ztk_go_pane_sashpos(ztk_ui *ui, ztk_widget w, int64_t index) { ztk_go_i64 r; r.rc = ztk_pane_sashpos(ui, w, index, &r.v); return r; }
-static ztk_go_i64 ztk_go_pane_set_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t position) { ztk_go_i64 r; r.rc = ztk_pane_set_sashpos(ui, w, index, position, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_panedwindow_get_pane(ztk_ui *ui, ztk_widget w, const char *pane) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_pane(ui, w, pane, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_panedwindow_panes(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_panes(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_ttk_panedwindow_get_sashpos(ztk_ui *ui, ztk_widget w, int64_t index) { ztk_go_i64 r; r.rc = ztk_ttk_panedwindow_get_sashpos(ui, w, index, &r.v); return r; }
+static ztk_go_i64 ztk_go_ttk_panedwindow_set_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t position) { ztk_go_i64 r; r.rc = ztk_ttk_panedwindow_set_sashpos(ui, w, index, position, &r.v); return r; }
 */
 import "C"
 
@@ -33,8 +33,8 @@ func (o PaneInsert) c(u *App) (*C.ztk_pane_insert_options, error) {
 	return c, nil
 }
 
-// PaneInsert puts a child widget as a pane of a ttk panedwindow at a position (insert).
-func (w Widget) PaneInsert(position string, child Widget, o PaneInsert) error {
+// TtkPanedwindowInsert puts a child widget as a pane of a ttk panedwindow at a position (insert).
+func (w Widget) TtkPanedwindowInsert(position string, child Widget, o PaneInsert) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -52,14 +52,21 @@ func (w Widget) PaneInsert(position string, child Widget, o PaneInsert) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_pane_insert, uint64(h), uint64(uintptr(unsafe.Pointer(positionC))), uint64(childH), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_ttk_panedwindow_insert, uint64(h), uint64(uintptr(unsafe.Pointer(positionC))), uint64(childH), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_pane_insert(u.abi(), h, positionC, childH, c))
+	err = u.check(C.ztk_ttk_panedwindow_insert(u.abi(), h, positionC, childH, c))
 	return err
 }
 
-// PaneForget removes a pane from a panedwindow (forget).
-func (w Widget) PaneForget(pane string) error {
+// PaneInsert is the old name of TtkPanedwindowInsert, for one release.
+//
+// Deprecated: use TtkPanedwindowInsert.
+func (w Widget) PaneInsert(position string, child Widget, o PaneInsert) error {
+	return w.TtkPanedwindowInsert(position, child, o)
+}
+
+// PanedwindowForget removes a pane from a panedwindow (forget).
+func (w Widget) PanedwindowForget(pane string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -69,14 +76,21 @@ func (w Widget) PaneForget(pane string) error {
 	defer u.sc.pop(m)
 	paneC := u.sc.str(pane)
 	if u.bat != nil {
-		return u.queue(op_pane_forget, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))))
+		return u.queue(op_panedwindow_forget, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))))
 	}
-	err = u.check(C.ztk_pane_forget(u.abi(), h, paneC))
+	err = u.check(C.ztk_panedwindow_forget(u.abi(), h, paneC))
 	return err
 }
 
-// PaneOptions the options of a pane of a ttk panedwindow and their values, as a list (pane).
-func (w Widget) PaneOptions(pane string) (string, error) {
+// PaneForget is the old name of PanedwindowForget, for one release.
+//
+// Deprecated: use PanedwindowForget.
+func (w Widget) PaneForget(pane string) error {
+	return w.PanedwindowForget(pane)
+}
+
+// TtkPanedwindowGetPane the options of a pane of a ttk panedwindow and their values, as a list (pane).
+func (w Widget) TtkPanedwindowGetPane(pane string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -86,58 +100,86 @@ func (w Widget) PaneOptions(pane string) (string, error) {
 	defer u.sc.pop(m)
 	paneC := u.sc.str(pane)
 	if u.prep != nil {
-		return "", u.queueResult(op_pane_options_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))))
+		return "", u.queueResult(op_ttk_panedwindow_get_pane_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(paneC))))
 	}
-	r := C.ztk_go_pane_options(u.abi(), h, paneC)
+	r := C.ztk_go_ttk_panedwindow_get_pane(u.abi(), h, paneC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// PaneList the child widgets of the panes, in order (panes).
+// PaneOptions is the old name of TtkPanedwindowGetPane, for one release.
+//
+// Deprecated: use TtkPanedwindowGetPane.
+func (w Widget) PaneOptions(pane string) (string, error) {
+	return w.TtkPanedwindowGetPane(pane)
+}
+
+// PanedwindowPanes the child widgets of the panes, in order (panes).
+func (w Widget) PanedwindowPanes() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_panedwindow_panes_result, 2, uint64(h))
+	}
+	r := C.ztk_go_panedwindow_panes(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// PaneList is the old name of PanedwindowPanes, for one release.
+//
+// Deprecated: use PanedwindowPanes.
 func (w Widget) PaneList() (string, error) {
+	return w.PanedwindowPanes()
+}
+
+// TtkPanedwindowGetSashpos the position of a sash of a ttk panedwindow, in pixels (sashpos).
+func (w Widget) TtkPanedwindowGetSashpos(index int) (int, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_pane_list_result, 2, uint64(h))
+		return 0, u.queueResult(op_ttk_panedwindow_get_sashpos_result, 1, uint64(h), uint64(int64(index)))
 	}
-	r := C.ztk_go_pane_list(u.abi(), h)
-	if err = u.check(r.rc); err != nil {
-		return "", err
-	}
-	return C.GoStringN(r.p, C.int(r.n)), nil
+	r := C.ztk_go_ttk_panedwindow_get_sashpos(u.abi(), h, C.int64_t(index))
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
-// PaneSashpos the position of a sash of a ttk panedwindow, in pixels (sashpos).
+// PaneSashpos is the old name of TtkPanedwindowGetSashpos, for one release.
+//
+// Deprecated: use TtkPanedwindowGetSashpos.
 func (w Widget) PaneSashpos(index int) (int, error) {
+	return w.TtkPanedwindowGetSashpos(index)
+}
+
+// TtkPanedwindowSetSashpos moves a sash of a ttk panedwindow, and gives its new position (sashpos).
+func (w Widget) TtkPanedwindowSetSashpos(index int, position int) (int, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
 	}
 	if u.prep != nil {
-		return 0, u.queueResult(op_pane_sashpos_result, 1, uint64(h), uint64(int64(index)))
+		return 0, u.queueResult(op_ttk_panedwindow_set_sashpos_result, 1, uint64(h), uint64(int64(index)), uint64(int64(position)))
 	}
-	r := C.ztk_go_pane_sashpos(u.abi(), h, C.int64_t(index))
+	r := C.ztk_go_ttk_panedwindow_set_sashpos(u.abi(), h, C.int64_t(index), C.int64_t(position))
 	err = u.check(r.rc)
 	return int(r.v), err
 }
 
-// PaneSetSashpos moves a sash of a ttk panedwindow, and gives its new position (sashpos).
+// PaneSetSashpos is the old name of TtkPanedwindowSetSashpos, for one release.
+//
+// Deprecated: use TtkPanedwindowSetSashpos.
 func (w Widget) PaneSetSashpos(index int, position int) (int, error) {
-	u := w.ui
-	h, err := u.handle(w)
-	if err != nil {
-		return 0, err
-	}
-	if u.prep != nil {
-		return 0, u.queueResult(op_pane_set_sashpos_result, 1, uint64(h), uint64(int64(index)), uint64(int64(position)))
-	}
-	r := C.ztk_go_pane_set_sashpos(u.abi(), h, C.int64_t(index), C.int64_t(position))
-	err = u.check(r.rc)
-	return int(r.v), err
+	return w.TtkPanedwindowSetSashpos(index, position)
 }

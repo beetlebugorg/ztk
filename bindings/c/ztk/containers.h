@@ -12,10 +12,14 @@ extern "C" {
 #endif
 
 /* Adds a child widget as a pane of a panedwindow (add). */
-int ztk_pane_add(ztk_ui *ui, ztk_widget w, ztk_widget child);
+int ztk_panedwindow_add(ztk_ui *ui, ztk_widget w, ztk_widget child);
+/* The old name of ztk_panedwindow_add, for one release. */
+ZTK_DEPRECATED("use ztk_panedwindow_add") int ztk_pane_add(ztk_ui *ui, ztk_widget w, ztk_widget child);
 
 /* The index of the value of a combobox in its values, or -1 (current). */
-int ztk_combobox_current(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_combobox_get_current(ztk_ui *ui, ztk_widget w, int64_t *out);
+/* The old name of ztk_combobox_get_current, for one release. */
+ZTK_DEPRECATED("use ztk_combobox_get_current") int ztk_combobox_current(ztk_ui *ui, ztk_widget w, int64_t *out);
 
 /* Sets the value of a combobox to the value at an index of its values
  * (current). */

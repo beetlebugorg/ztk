@@ -13,14 +13,18 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_tk_appname(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = tk_appnameRun(ui) catch |e| return ui.fail(e);
+export fn ztk_tk_get_appname(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = tk_get_appnameRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn tk_appnameRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_tk_get_appname, .{ .name = "ztk_tk_appname" });
+}
+
+fn tk_get_appnameRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "tk" });
     try out.add(.{ .str = "appname" });
@@ -42,14 +46,18 @@ fn tk_set_appnameRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_tk_scaling(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = tk_scalingRun(ui) catch |e| return ui.fail(e);
+export fn ztk_tk_get_scaling(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = tk_get_scalingRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn tk_scalingRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_tk_get_scaling, .{ .name = "ztk_tk_scaling" });
+}
+
+fn tk_get_scalingRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "tk" });
     try out.add(.{ .str = "scaling" });

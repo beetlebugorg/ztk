@@ -9,15 +9,21 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// The options of a tab and their values, as a list (tab).
-    pub fn notebook_tab(&self, tab: &str) -> Result<String> {
+    pub fn notebook_get_tab(&self, tab: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let tab = keep.arg(tab);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_notebook_tab(u, h, tab, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_notebook_get_tab(u, h, tab, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `notebook_get_tab`, for one release.
+    #[deprecated(note = "use notebook_get_tab")]
+    pub fn notebook_tab(&self, tab: &str) -> Result<String> {
+        self.notebook_get_tab(tab)
     }
 
     /// The child widgets of the pages, in the order of their tabs (tabs).
@@ -32,6 +38,6 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_notebook_tab(ui: *mut ZtkUi, w: u64, tab: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_tab(ui: *mut ZtkUi, w: u64, tab: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_notebook_tabs(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

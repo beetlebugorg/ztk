@@ -101,14 +101,18 @@ fn menu_cloneRun(ui: *Ui, w: u64, newpath: [*:0]const u8) ztk.abi.Error!void {
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_menu_entrycget(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = menu_entrycgetRun(ui, w, index, option) catch |e| return ui.fail(e);
+export fn ztk_menu_get_entry(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = menu_get_entryRun(ui, w, index, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn menu_entrycgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_menu_get_entry, .{ .name = "ztk_menu_entrycget" });
+}
+
+fn menu_get_entryRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "entrycget" });
@@ -117,12 +121,16 @@ fn menu_entrycgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_menu_entryconfigure(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
-    menu_entryconfigureRun(ui, w, index, option, value) catch |e| return ui.fail(e);
+export fn ztk_menu_set_entry(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
+    menu_set_entryRun(ui, w, index, option, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn menu_entryconfigureRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_menu_set_entry, .{ .name = "ztk_menu_entryconfigure" });
+}
+
+fn menu_set_entryRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "entryconfigure" });

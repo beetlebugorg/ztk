@@ -92,7 +92,7 @@ fn geometry() {
     l.w.pack_forget().unwrap();
     let g = ztk.label(&f.w, LabelOptions::default()).unwrap();
     g.w.grid(Grid { row: Some(1), column: Some(2), ..Default::default() }).unwrap();
-    f.w.grid_columnconfigure(2, GridLine { weight: Some(3), ..Default::default() }).unwrap();
+    f.w.grid_set_column(2, GridLine { weight: Some(3), ..Default::default() }).unwrap();
     assert_eq!(ztk.eval(&["grid", "columnconfigure", &f.w.path, "2", "-weight"]).unwrap(), "3");
     let p = ztk.label(&ztk.root(), LabelOptions::default()).unwrap();
     p.w.place(Place { relx: Some(0.5), anchor: Some(Anchor::Center), ..Default::default() }).unwrap();
@@ -124,7 +124,7 @@ fn commands() {
     root.clipboard_clear().unwrap();
     root.clipboard_append("-copied").unwrap();
     assert_eq!(root.clipboard_get().unwrap(), "-copied");
-    root.wm_title("Tools").unwrap();
+    root.wm_set_title("Tools").unwrap();
     assert_eq!(ztk.eval(&["wm", "title", "."]).unwrap(), "Tools");
     assert_eq!(e.w.winfo_class().unwrap(), "Entry");
     assert!(e.w.winfo_ismapped().unwrap());
@@ -173,13 +173,13 @@ fn style_calls() {
     assert!(id.starts_with("style"));
     ztk.style_remove(&id).unwrap();
     ztk.style_set_scheme("dark").unwrap();
-    assert_eq!(ztk.style_scheme().unwrap(), "dark");
+    assert_eq!(ztk.style_get_scheme().unwrap(), "dark");
     assert!(ztk.style_set_scheme("purple").is_err());
     let b = ztk.button(&ztk.root(), ButtonOptions { text: Some("Go".into()), ..Default::default() }).unwrap();
     b.w.class_add("big").unwrap();
-    assert_eq!(b.w.classes().unwrap(), "big");
+    assert_eq!(b.w.class_names().unwrap(), "big");
     b.w.class_clear().unwrap();
-    ztk.ttk_style_configure("Big.TButton", "-foreground", "red").unwrap();
+    ztk.ttk_style_set("Big.TButton", "-foreground", "red").unwrap();
     assert_eq!(ztk.ttk_style_lookup("Big.TButton", "-foreground").unwrap(), "red");
 }
 
@@ -209,8 +209,8 @@ fn widget_methods() {
     assert_eq!(e.w.entry_get().unwrap(), "hello");
     let c = ztk.canvas(&ztk.root(), Default::default()).unwrap();
     let id = c.w.canvas_create_item("oval", "0 0 10 10", CanvasItem { fill: Some("red".into()), ..Default::default() }).unwrap();
-    c.w.canvas_itemconfigure(&id, "-fill", "blue").unwrap();
-    assert_eq!(c.w.canvas_itemcget(&id, "-fill").unwrap(), "blue");
+    c.w.canvas_set_item(&id, "-fill", "blue").unwrap();
+    assert_eq!(c.w.canvas_get_item(&id, "-fill").unwrap(), "blue");
     let tv = ztk.treeview(&ztk.root(), Default::default()).unwrap();
     let top = tv.w.treeview_insert("", "end", TreeItem { text: Some("Docs".into()), ..Default::default() }).unwrap();
     let kid = tv.w.treeview_insert(&top, "end", TreeItem::default()).unwrap();

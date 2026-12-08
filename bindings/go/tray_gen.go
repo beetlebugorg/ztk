@@ -97,8 +97,8 @@ func (u *App) TrayCreate(command func(w Widget, text string), o TrayArgs) (strin
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// TrayConfigure changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
-func (u *App) TrayConfigure(name string, o TrayOptions) error {
+// TraySet changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
+func (u *App) TraySet(name string, o TrayOptions) error {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
@@ -108,23 +108,37 @@ func (u *App) TrayConfigure(name string, o TrayOptions) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_tray_configure, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_tray_set, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_tray_configure(u.abi(), nameC, c))
+	err = u.check(C.ztk_tray_set(u.abi(), nameC, c))
 	return err
 }
 
-// TrayDestroy removes a tray icon (ztk::tray destroy).
-func (u *App) TrayDestroy(name string) error {
+// TrayConfigure is the old name of TraySet, for one release.
+//
+// Deprecated: use TraySet.
+func (u *App) TrayConfigure(name string, o TrayOptions) error {
+	return u.TraySet(name, o)
+}
+
+// TrayDelete removes a tray icon (ztk::tray destroy).
+func (u *App) TrayDelete(name string) error {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
 	if u.bat != nil {
-		return u.queue(op_tray_destroy, uint64(uintptr(unsafe.Pointer(nameC))))
+		return u.queue(op_tray_delete, uint64(uintptr(unsafe.Pointer(nameC))))
 	}
-	err = u.check(C.ztk_tray_destroy(u.abi(), nameC))
+	err = u.check(C.ztk_tray_delete(u.abi(), nameC))
 	return err
+}
+
+// TrayDestroy is the old name of TrayDelete, for one release.
+//
+// Deprecated: use TrayDelete.
+func (u *App) TrayDestroy(name string) error {
+	return u.TrayDelete(name)
 }
 
 // TrayNames the names of the tray icons, as a Tcl list (ztk::tray names).

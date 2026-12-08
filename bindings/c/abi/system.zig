@@ -60,14 +60,18 @@ fn snapshotRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_widget_tree(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = widget_treeRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_tree(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn widget_treeRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_tree, .{ .name = "ztk_widget_tree" });
+}
+
+fn treeRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::tree" });
     try out.add(try path(ui, w));
@@ -99,14 +103,18 @@ fn recent_clearRun(ui: *Ui) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_taskbar_progress(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = taskbar_progressRun(ui) catch |e| return ui.fail(e);
+export fn ztk_taskbar_get_progress(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = taskbar_get_progressRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn taskbar_progressRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_taskbar_get_progress, .{ .name = "ztk_taskbar_progress" });
+}
+
+fn taskbar_get_progressRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::taskbar" });
     try out.add(.{ .str = "progress" });
@@ -127,14 +135,18 @@ fn taskbar_set_progressRun(ui: *Ui, value: [*:0]const u8, o: *const ztk_progress
     try ui.run(out.items());
 }
 
-export fn ztk_taskbar_badge(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
-    const r = taskbar_badgeRun(ui) catch |e| return ui.fail(e);
+export fn ztk_taskbar_get_badge(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = taskbar_get_badgeRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn taskbar_badgeRun(ui: *Ui) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_taskbar_get_badge, .{ .name = "ztk_taskbar_badge" });
+}
+
+fn taskbar_get_badgeRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::taskbar" });
     try out.add(.{ .str = "badge" });

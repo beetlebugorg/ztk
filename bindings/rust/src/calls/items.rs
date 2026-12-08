@@ -70,18 +70,24 @@ impl Widget {
     }
 
     /// Sets an option of an item of a canvas, such as -fill and red (itemconfigure).
-    pub fn canvas_itemconfigure(&self, item: &str, option: &str, value: &str) -> Result<()> {
+    pub fn canvas_set_item(&self, item: &str, option: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let item = keep.arg(item);
         let option = keep.arg(option);
         let value = keep.arg(value);
-        check(u, unsafe { ztk_canvas_itemconfigure(u, h, item, option, value) })
+        check(u, unsafe { ztk_canvas_set_item(u, h, item, option, value) })
+    }
+
+    /// The old name of `canvas_set_item`, for one release.
+    #[deprecated(note = "use canvas_set_item")]
+    pub fn canvas_itemconfigure(&self, item: &str, option: &str, value: &str) -> Result<()> {
+        self.canvas_set_item(item, option, value)
     }
 
     /// The value of an option of an item of a canvas, such as -fill (itemcget).
-    pub fn canvas_itemcget(&self, item: &str, option: &str) -> Result<String> {
+    pub fn canvas_get_item(&self, item: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -89,8 +95,14 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_canvas_itemcget(u, h, item, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_canvas_get_item(u, h, item, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `canvas_get_item`, for one release.
+    #[deprecated(note = "use canvas_get_item")]
+    pub fn canvas_itemcget(&self, item: &str, option: &str) -> Result<String> {
+        self.canvas_get_item(item, option)
     }
 
     /// Moves the items of an id or a tag of a canvas by dx and dy (move).
@@ -124,8 +136,8 @@ impl Widget {
 extern "C" {
     fn ztk_canvas_create_item(ui: *mut ZtkUi, w: u64, kind: *const c_char, coords: *const c_char, o: *const CCanvasItem, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_coords(ui: *mut ZtkUi, w: u64, item: *const c_char, coords: *const c_char) -> c_int;
-    fn ztk_canvas_itemconfigure(ui: *mut ZtkUi, w: u64, item: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
-    fn ztk_canvas_itemcget(ui: *mut ZtkUi, w: u64, item: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_set_item(ui: *mut ZtkUi, w: u64, item: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
+    fn ztk_canvas_get_item(ui: *mut ZtkUi, w: u64, item: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_move(ui: *mut ZtkUi, w: u64, item: *const c_char, dx: i64, dy: i64) -> c_int;
     fn ztk_canvas_delete(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_canvas_raise(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;

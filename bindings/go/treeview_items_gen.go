@@ -9,17 +9,17 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_treeview_item(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_item(ui, w, item, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_item(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_get_item(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_parent(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_parent(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_next(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_next(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_prev(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_prev(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_treeview_index(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_i64 r; r.rc = ztk_treeview_index(ui, w, item, &r.v); return r; }
 static ztk_go_bool ztk_go_treeview_exists(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_bool r; r.rc = ztk_treeview_exists(ui, w, item, &r.v); return r; }
-static ztk_go_str ztk_go_treeview_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_focus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_focus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_bbox(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_bbox(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_identify(ztk_ui *ui, ztk_widget w, const char *component, int64_t x, int64_t y) { ztk_go_str r; r.rc = ztk_treeview_identify(ui, w, component, x, y, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_treeview_column(ztk_ui *ui, ztk_widget w, const char *column) { ztk_go_str r; r.rc = ztk_treeview_column(ui, w, column, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_treeview_heading(ztk_ui *ui, ztk_widget w, const char *column) { ztk_go_str r; r.rc = ztk_treeview_heading(ui, w, column, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_column(ztk_ui *ui, ztk_widget w, const char *column) { ztk_go_str r; r.rc = ztk_treeview_get_column(ui, w, column, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_get_heading(ztk_ui *ui, ztk_widget w, const char *column) { ztk_go_str r; r.rc = ztk_treeview_get_heading(ui, w, column, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_xview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_xview(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_yview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_yview(ui, w, &r.p, &r.n); return r; }
 */
@@ -27,8 +27,8 @@ import "C"
 
 import "unsafe"
 
-// TreeviewItem the options of an item and their values, as a list (item).
-func (w Widget) TreeviewItem(item string) (string, error) {
+// TreeviewGetItem the options of an item and their values, as a list (item).
+func (w Widget) TreeviewGetItem(item string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -38,13 +38,20 @@ func (w Widget) TreeviewItem(item string) (string, error) {
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
 	if u.prep != nil {
-		return "", u.queueResult(op_treeview_item_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+		return "", u.queueResult(op_treeview_get_item_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
 	}
-	r := C.ztk_go_treeview_item(u.abi(), h, itemC)
+	r := C.ztk_go_treeview_get_item(u.abi(), h, itemC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewItem is the old name of TreeviewGetItem, for one release.
+//
+// Deprecated: use TreeviewGetItem.
+func (w Widget) TreeviewItem(item string) (string, error) {
+	return w.TreeviewGetItem(item)
 }
 
 // TreeviewSetItem sets an option of an item, such as -text or -open (item).
@@ -198,21 +205,28 @@ func (w Widget) TreeviewDetach(item string) error {
 	return err
 }
 
-// TreeviewFocus the item with the focus of the tree, or an empty text (focus).
-func (w Widget) TreeviewFocus() (string, error) {
+// TreeviewGetFocus the item with the focus of the tree, or an empty text (focus).
+func (w Widget) TreeviewGetFocus() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_treeview_focus_result, 2, uint64(h))
+		return "", u.queueResult(op_treeview_get_focus_result, 2, uint64(h))
 	}
-	r := C.ztk_go_treeview_focus(u.abi(), h)
+	r := C.ztk_go_treeview_get_focus(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewFocus is the old name of TreeviewGetFocus, for one release.
+//
+// Deprecated: use TreeviewGetFocus.
+func (w Widget) TreeviewFocus() (string, error) {
+	return w.TreeviewGetFocus()
 }
 
 // TreeviewSetFocus gives the focus of the tree to an item (focus).
@@ -272,8 +286,8 @@ func (w Widget) TreeviewIdentify(component string, x int, y int) (string, error)
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// TreeviewColumn the options of a column and their values, as a list (column).
-func (w Widget) TreeviewColumn(column string) (string, error) {
+// TreeviewGetColumn the options of a column and their values, as a list (column).
+func (w Widget) TreeviewGetColumn(column string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -283,13 +297,20 @@ func (w Widget) TreeviewColumn(column string) (string, error) {
 	defer u.sc.pop(m)
 	columnC := u.sc.str(column)
 	if u.prep != nil {
-		return "", u.queueResult(op_treeview_column_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(columnC))))
+		return "", u.queueResult(op_treeview_get_column_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(columnC))))
 	}
-	r := C.ztk_go_treeview_column(u.abi(), h, columnC)
+	r := C.ztk_go_treeview_get_column(u.abi(), h, columnC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewColumn is the old name of TreeviewGetColumn, for one release.
+//
+// Deprecated: use TreeviewGetColumn.
+func (w Widget) TreeviewColumn(column string) (string, error) {
+	return w.TreeviewGetColumn(column)
 }
 
 // TreeviewSetColumn sets an option of a column, such as -width (column).
@@ -311,8 +332,8 @@ func (w Widget) TreeviewSetColumn(column string, option string, value string) er
 	return err
 }
 
-// TreeviewHeading the options of the heading of a column and their values, as a list (heading).
-func (w Widget) TreeviewHeading(column string) (string, error) {
+// TreeviewGetHeading the options of the heading of a column and their values, as a list (heading).
+func (w Widget) TreeviewGetHeading(column string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -322,13 +343,20 @@ func (w Widget) TreeviewHeading(column string) (string, error) {
 	defer u.sc.pop(m)
 	columnC := u.sc.str(column)
 	if u.prep != nil {
-		return "", u.queueResult(op_treeview_heading_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(columnC))))
+		return "", u.queueResult(op_treeview_get_heading_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(columnC))))
 	}
-	r := C.ztk_go_treeview_heading(u.abi(), h, columnC)
+	r := C.ztk_go_treeview_get_heading(u.abi(), h, columnC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewHeading is the old name of TreeviewGetHeading, for one release.
+//
+// Deprecated: use TreeviewGetHeading.
+func (w Widget) TreeviewHeading(column string) (string, error) {
+	return w.TreeviewGetHeading(column)
 }
 
 // TreeviewSetHeading sets an option of the heading of a column, such as -text (heading).

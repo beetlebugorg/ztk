@@ -40,8 +40,8 @@ const Arg = enum { handle, ptr, int, float, boolean };
 pub const Res = enum { none, int, float, boolean, text };
 
 /// An op: the name of its C function without `ztk_`, its arguments
-/// after the ui, and its result.
-const Op = struct { name: []const u8, args: []const Arg, res: Res = .none };
+/// after the ui, its result, and the old names of its call.
+const Op = struct { name: []const u8, args: []const Arg, res: Res = .none, old: []const []const u8 = &.{} };
 
 /// The ops, in the order of their numbers.
 pub const ops: []const Op = blk: {
@@ -50,13 +50,13 @@ pub const ops: []const Op = blk: {
     for (api.kinds) |k| list = list ++ [_]Op{.{ .name = kindName(k) ++ "_set", .args = &.{ .handle, .ptr } }};
     for (api.call_groups) |G| {
         for (G.calls) |c| {
-            if (batchable(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c) }};
+            if (batchable(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c), .old = c.old }};
         }
     }
     // The calls with a result, after the others.
     for (api.call_groups) |G| {
         for (G.calls) |c| {
-            if (resultOp(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c), .res = resOf(c) }};
+            if (resultOp(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c), .res = resOf(c), .old = c.old }};
         }
     }
     break :blk list;
@@ -248,7 +248,13 @@ fn header(w: *Writer) !void {
     );
     inline for (ops, 0..) |op, id| {
         var up: [96]u8 = undefined;
-        try w.print("#define ZTK_OP_{s}{s} {d}\n", .{ std.ascii.upperString(&up, op.name), if (op.res != .none) "_RESULT" else "", id });
+        const sfx = if (op.res != .none) "_RESULT" else "";
+        const new = std.ascii.upperString(&up, op.name);
+        try w.print("#define ZTK_OP_{s}{s} {d}\n", .{ new, sfx, id });
+        inline for (op.old) |o| {
+            var up_old: [96]u8 = undefined;
+            try w.print("#define ZTK_OP_{s}{s} ZTK_OP_{s}{s} /* the old name, for one release */\n", .{ std.ascii.upperString(&up_old, o), sfx, new, sfx });
+        }
     }
     try w.writeAll(
         \\
@@ -300,7 +306,13 @@ fn rustFile(w: *Writer) !void {
     );
     inline for (ops, 0..) |op, id| {
         var up: [96]u8 = undefined;
-        try w.print("pub const {s}{s}: u64 = {d};\n", .{ std.ascii.upperString(&up, op.name), if (op.res != .none) "_RESULT" else "", id });
+        const sfx = if (op.res != .none) "_RESULT" else "";
+        const new = std.ascii.upperString(&up, op.name);
+        try w.print("pub const {s}{s}: u64 = {d};\n", .{ new, sfx, id });
+        inline for (op.old) |o| {
+            var up_old: [96]u8 = undefined;
+            try w.print("#[deprecated(note = \"use {s}{s}\")]\npub const {s}{s}: u64 = {d};\n", .{ new, sfx, std.ascii.upperString(&up_old, o), sfx, id });
+        }
     }
     // The type of the result of each op, and its count of arguments.
     try w.writeAll("\n/// The result of the op `op` and the count of its argument words, with\n/// no slot; `None` for no such op.\npub(crate) fn shape_of(op: u64) -> Option<(crate::batch::Res, usize)> {\n    use crate::batch::Res;\n    Some(match op {\n");

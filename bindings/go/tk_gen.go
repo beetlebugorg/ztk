@@ -9,26 +9,33 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_tk_appname(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_appname(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_tk_get_appname(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_get_appname(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_tk_set_appname(ztk_ui *ui, const char *name) { ztk_go_str r; r.rc = ztk_tk_set_appname(ui, name, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_tk_scaling(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_scaling(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_tk_get_scaling(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_get_scaling(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_tk_windowingsystem(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_windowingsystem(ui, &r.p, &r.n); return r; }
 */
 import "C"
 
 import "unsafe"
 
-// TkAppname the name of the app (tk appname).
-func (u *App) TkAppname() (string, error) {
+// TkGetAppname the name of the app (tk appname).
+func (u *App) TkGetAppname() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_tk_appname_result, 2)
+		return "", u.queueResult(op_tk_get_appname_result, 2)
 	}
-	r := C.ztk_go_tk_appname(u.abi())
+	r := C.ztk_go_tk_get_appname(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TkAppname is the old name of TkGetAppname, for one release.
+//
+// Deprecated: use TkGetAppname.
+func (u *App) TkAppname() (string, error) {
+	return u.TkGetAppname()
 }
 
 // TkSetAppname sets the name of the app, and gives the name, which Tk makes unique (tk appname).
@@ -47,17 +54,24 @@ func (u *App) TkSetAppname(name string) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// TkScaling the pixels of a point on the screen, as a decimal number (tk scaling).
-func (u *App) TkScaling() (string, error) {
+// TkGetScaling the pixels of a point on the screen, as a decimal number (tk scaling).
+func (u *App) TkGetScaling() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_tk_scaling_result, 2)
+		return "", u.queueResult(op_tk_get_scaling_result, 2)
 	}
-	r := C.ztk_go_tk_scaling(u.abi())
+	r := C.ztk_go_tk_get_scaling(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TkScaling is the old name of TkGetScaling, for one release.
+//
+// Deprecated: use TkGetScaling.
+func (u *App) TkScaling() (string, error) {
+	return u.TkGetScaling()
 }
 
 // TkSetScaling sets the pixels of a point, which scales the sizes in points (tk scaling).

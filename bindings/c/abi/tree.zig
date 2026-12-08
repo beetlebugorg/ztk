@@ -86,26 +86,34 @@ fn treeview_set_cellRun(ui: *Ui, w: u64, item: [*:0]const u8, column: [*:0]const
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_treeview_selection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = treeview_selectionRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_treeview_get_selection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_get_selectionRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn treeview_selectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_treeview_get_selection, .{ .name = "ztk_treeview_selection" });
+}
+
+fn treeview_get_selectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_treeview_select(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
-    treeview_selectRun(ui, w, item) catch |e| return ui.fail(e);
+export fn ztk_treeview_set_selection(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
+    treeview_set_selectionRun(ui, w, item) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn treeview_selectRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_treeview_set_selection, .{ .name = "ztk_treeview_select" });
+}
+
+fn treeview_set_selectionRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });

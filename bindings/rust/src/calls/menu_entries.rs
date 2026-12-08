@@ -127,7 +127,7 @@ impl Widget {
     }
 
     /// The value of an option of the entry at the index (entrycget).
-    pub fn menu_entrycget(&self, index: &str, option: &str) -> Result<String> {
+    pub fn menu_get_entry(&self, index: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -135,19 +135,31 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_menu_entrycget(u, h, index, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_menu_get_entry(u, h, index, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `menu_get_entry`, for one release.
+    #[deprecated(note = "use menu_get_entry")]
+    pub fn menu_entrycget(&self, index: &str, option: &str) -> Result<String> {
+        self.menu_get_entry(index, option)
+    }
+
     /// Sets an option of the entry at the index, such as -label (entryconfigure).
-    pub fn menu_entryconfigure(&self, index: &str, option: &str, value: &str) -> Result<()> {
+    pub fn menu_set_entry(&self, index: &str, option: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let index = keep.arg(index);
         let option = keep.arg(option);
         let value = keep.arg(value);
-        check(u, unsafe { ztk_menu_entryconfigure(u, h, index, option, value) })
+        check(u, unsafe { ztk_menu_set_entry(u, h, index, option, value) })
+    }
+
+    /// The old name of `menu_set_entry`, for one release.
+    #[deprecated(note = "use menu_set_entry")]
+    pub fn menu_entryconfigure(&self, index: &str, option: &str, value: &str) -> Result<()> {
+        self.menu_set_entry(index, option, value)
     }
 
     /// The number of the entry at the index, or none (index).
@@ -236,8 +248,8 @@ extern "C" {
     fn ztk_menu_add(ui: *mut ZtkUi, w: u64, kind: *const c_char, o: *const CMenuEntry) -> c_int;
     fn ztk_menu_insert(ui: *mut ZtkUi, w: u64, index: *const c_char, kind: *const c_char, o: *const CMenuInsert) -> c_int;
     fn ztk_menu_clone(ui: *mut ZtkUi, w: u64, newpath: *const c_char) -> c_int;
-    fn ztk_menu_entrycget(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_menu_entryconfigure(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
+    fn ztk_menu_get_entry(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_set_entry(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_menu_index(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_menu_invoke(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_menu_post(ui: *mut ZtkUi, w: u64, x: i64, y: i64) -> c_int;

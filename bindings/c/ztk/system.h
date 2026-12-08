@@ -32,7 +32,9 @@ int ztk_snapshot(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* The widget and each widget under it, one Tcl list each of its path, its
  * class, and its place and size (ztk::tree). */
-int ztk_widget_tree(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_tree(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_tree, for one release. */
+ZTK_DEPRECATED("use ztk_tree") int ztk_widget_tree(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Puts a file in the recent documents of the system and in the jump list of
  * the app (ztk::recent add). */
@@ -43,14 +45,18 @@ int ztk_recent_clear(ztk_ui *ui);
 
 /* The progress on the button of the app in the taskbar or the Dock
  * (ztk::taskbar progress). */
-int ztk_taskbar_progress(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_taskbar_get_progress(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_taskbar_get_progress, for one release. */
+ZTK_DEPRECATED("use ztk_taskbar_get_progress") int ztk_taskbar_progress(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Shows a progress on the button of the app: a value from 0 to 1,
  * indeterminate, or none to remove it (ztk::taskbar progress). */
 int ztk_taskbar_set_progress(ztk_ui *ui, const char *value, const ztk_progress_value_options *opts);
 
 /* The count of the badge on the button of the app (ztk::taskbar badge). */
-int ztk_taskbar_badge(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_taskbar_get_badge(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_taskbar_get_badge, for one release. */
+ZTK_DEPRECATED("use ztk_taskbar_get_badge") int ztk_taskbar_badge(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Shows a count on the button of the app; 0 removes it (ztk::taskbar badge). */
 int ztk_taskbar_set_badge(ztk_ui *ui, int64_t count);

@@ -58,13 +58,17 @@ fn entry_deleteRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_entry_icursor(ui: *Ui, w: u64, index: [*:0]const u8) c_int {
-    entry_icursorRun(ui, w, index) catch |e| return ui.fail(e);
+export fn ztk_entry_set_cursor(ui: *Ui, w: u64, index: [*:0]const u8) c_int {
+    entry_set_cursorRun(ui, w, index) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn entry_icursorRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void {
-    if (try ztk.abi.fast.entry_icursor(ui, w, index)) return;
+comptime {
+    @export(&ztk_entry_set_cursor, .{ .name = "ztk_entry_icursor" });
+}
+
+fn entry_set_cursorRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_set_cursor(ui, w, index)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "icursor" });
@@ -88,13 +92,17 @@ fn entry_selectRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_entry_select_clear(ui: *Ui, w: u64) c_int {
-    entry_select_clearRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_entry_clear_selection(ui: *Ui, w: u64) c_int {
+    entry_clear_selectionRun(ui, w) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn entry_select_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
-    if (try ztk.abi.fast.entry_select_clear(ui, w)) return;
+comptime {
+    @export(&ztk_entry_clear_selection, .{ .name = "ztk_entry_select_clear" });
+}
+
+fn entry_clear_selectionRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_clear_selection(ui, w)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });

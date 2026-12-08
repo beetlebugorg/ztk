@@ -9,7 +9,7 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_f64 ztk_go_game_axis_value(ztk_ui *ui, const char *name) { ztk_go_f64 r; r.rc = ztk_game_axis_value(ui, name, &r.v); return r; }
+static ztk_go_f64 ztk_go_game_get_axis(ztk_ui *ui, const char *name) { ztk_go_f64 r; r.rc = ztk_game_get_axis(ui, name, &r.v); return r; }
 static ztk_go_bool ztk_go_game_pressed(ztk_ui *ui, const char *name) { ztk_go_bool r; r.rc = ztk_game_pressed(ui, name, &r.v); return r; }
 static ztk_go_bool ztk_go_game_held(ztk_ui *ui, const char *name) { ztk_go_bool r; r.rc = ztk_game_held(ui, name, &r.v); return r; }
 static ztk_go_bool ztk_go_game_released(ztk_ui *ui, const char *name) { ztk_go_bool r; r.rc = ztk_game_released(ui, name, &r.v); return r; }
@@ -171,18 +171,25 @@ func (u *App) GameAxis(name string, o AxisSources) error {
 	return err
 }
 
-// GameAxisValue the value of an axis, from -1 to 1 (ztk::game axis).
-func (u *App) GameAxisValue(name string) (float64, error) {
+// GameGetAxis the value of an axis, from -1 to 1 (ztk::game axis).
+func (u *App) GameGetAxis(name string) (float64, error) {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
 	if u.prep != nil {
-		return 0, u.queueResult(op_game_axis_value_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+		return 0, u.queueResult(op_game_get_axis_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
 	}
-	r := C.ztk_go_game_axis_value(u.abi(), nameC)
+	r := C.ztk_go_game_get_axis(u.abi(), nameC)
 	err = u.check(r.rc)
 	return float64(r.v), err
+}
+
+// GameAxisValue is the old name of GameGetAxis, for one release.
+//
+// Deprecated: use GameGetAxis.
+func (u *App) GameAxisValue(name string) (float64, error) {
+	return u.GameGetAxis(name)
 }
 
 // GamePressed true when the action was pressed in this step (ztk::game pressed).
@@ -348,14 +355,21 @@ func (u *App) GameRandomInt(min int, max int) (int, error) {
 	return int(r.v), err
 }
 
-// GameSeed starts the generator of the game again from a seed (ztk::game random -seed).
-func (u *App) GameSeed(seed int) error {
+// GameSetSeed starts the generator of the game again from a seed (ztk::game random -seed).
+func (u *App) GameSetSeed(seed int) error {
 	var err error
 	if u.bat != nil {
-		return u.queue(op_game_seed, uint64(int64(seed)))
+		return u.queue(op_game_set_seed, uint64(int64(seed)))
 	}
-	err = u.check(C.ztk_game_seed(u.abi(), C.int64_t(seed)))
+	err = u.check(C.ztk_game_set_seed(u.abi(), C.int64_t(seed)))
 	return err
+}
+
+// GameSeed is the old name of GameSetSeed, for one release.
+//
+// Deprecated: use GameSetSeed.
+func (u *App) GameSeed(seed int) error {
+	return u.GameSetSeed(seed)
 }
 
 // GameView fits the game into the toplevel with its zoom (ztk::game view).

@@ -13,17 +13,25 @@ extern "C" {
 
 /* Changes the state flags of a ttk widget, such as disabled or !pressed,
  * and gives the old flags (state). */
-int ztk_ttk_state(ztk_ui *ui, ztk_widget w, const char *statespec, const char **out, size_t *out_len);
+int ztk_widget_set_state(ztk_ui *ui, ztk_widget w, const char *statespec, const char **out, size_t *out_len);
+/* The old name of ztk_widget_set_state, for one release. */
+ZTK_DEPRECATED("use ztk_widget_set_state") int ztk_ttk_state(ztk_ui *ui, ztk_widget w, const char *statespec, const char **out, size_t *out_len);
 
 /* The state flags of a ttk widget that are on (state). */
-int ztk_ttk_states(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_widget_get_state(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_widget_get_state, for one release. */
+ZTK_DEPRECATED("use ztk_widget_get_state") int ztk_ttk_states(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* True when the state of a ttk widget matches the state spec (instate). */
-int ztk_ttk_instate(ztk_ui *ui, ztk_widget w, const char *statespec, bool *out);
+int ztk_widget_instate(ztk_ui *ui, ztk_widget w, const char *statespec, bool *out);
+/* The old name of ztk_widget_instate, for one release. */
+ZTK_DEPRECATED("use ztk_widget_instate") int ztk_ttk_instate(ztk_ui *ui, ztk_widget w, const char *statespec, bool *out);
 
 /* The name of the element at the point x y of the widget, or an empty text
  * (identify). */
-int ztk_identify(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y, const char **out, size_t *out_len);
+int ztk_widget_identify(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y, const char **out, size_t *out_len);
+/* The old name of ztk_widget_identify, for one release. */
+ZTK_DEPRECATED("use ztk_widget_identify") int ztk_identify(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

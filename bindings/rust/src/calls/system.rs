@@ -42,13 +42,19 @@ impl Widget {
     }
 
     /// The widget and each widget under it, one Tcl list each of its path, its class, and its place and size (ztk::tree).
-    pub fn widget_tree(&self) -> Result<String> {
+    pub fn tree(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_widget_tree(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_tree(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `tree`, for one release.
+    #[deprecated(note = "use tree")]
+    pub fn widget_tree(&self) -> Result<String> {
+        self.tree()
     }
 }
 
@@ -82,12 +88,18 @@ impl Ztk {
     }
 
     /// The progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
-    pub fn taskbar_progress(&self) -> Result<String> {
+    pub fn taskbar_get_progress(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_taskbar_progress(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_taskbar_get_progress(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `taskbar_get_progress`, for one release.
+    #[deprecated(note = "use taskbar_get_progress")]
+    pub fn taskbar_progress(&self) -> Result<String> {
+        self.taskbar_get_progress()
     }
 
     /// Shows a progress on the button of the app: a value from 0 to 1, indeterminate, or none to remove it (ztk::taskbar progress).
@@ -100,12 +112,18 @@ impl Ztk {
     }
 
     /// The count of the badge on the button of the app (ztk::taskbar badge).
-    pub fn taskbar_badge(&self) -> Result<String> {
+    pub fn taskbar_get_badge(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_taskbar_badge(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_taskbar_get_badge(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `taskbar_get_badge`, for one release.
+    #[deprecated(note = "use taskbar_get_badge")]
+    pub fn taskbar_badge(&self) -> Result<String> {
+        self.taskbar_get_badge()
     }
 
     /// Shows a count on the button of the app; 0 removes it (ztk::taskbar badge).
@@ -176,12 +194,12 @@ extern "C" {
     fn ztk_clock_get(ui: *mut ZtkUi, out: *mut i64) -> c_int;
     fn ztk_clock_set(ui: *mut ZtkUi, ms: i64) -> c_int;
     fn ztk_snapshot(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_widget_tree(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_tree(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_recent_add(ui: *mut ZtkUi, file: *const c_char) -> c_int;
     fn ztk_recent_clear(ui: *mut ZtkUi) -> c_int;
-    fn ztk_taskbar_progress(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_taskbar_get_progress(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_taskbar_set_progress(ui: *mut ZtkUi, value: *const c_char, o: *const CProgressValue) -> c_int;
-    fn ztk_taskbar_badge(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_taskbar_get_badge(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_taskbar_set_badge(ui: *mut ZtkUi, count: i64) -> c_int;
     fn ztk_taskbar_attention(ui: *mut ZtkUi) -> c_int;
     fn ztk_hotkey_add(ui: *mut ZtkUi, sequence: *const c_char, command: CCallback, command_data: *mut c_void, out: *mut *const u8, out_len: *mut usize) -> c_int;

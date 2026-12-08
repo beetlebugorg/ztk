@@ -26,14 +26,18 @@ fn listbox_activateRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_listbox_curselection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = listbox_curselectionRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_listbox_get_selection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = listbox_get_selectionRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn listbox_curselectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_listbox_get_selection, .{ .name = "ztk_listbox_curselection" });
+}
+
+fn listbox_get_selectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "curselection" });
@@ -53,14 +57,18 @@ fn listbox_indexRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!i64 {
     return root.parseInt(try ui.runWidgetText(w, out.items()));
 }
 
-export fn ztk_listbox_itemcget(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = listbox_itemcgetRun(ui, w, index, option) catch |e| return ui.fail(e);
+export fn ztk_listbox_get_item(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = listbox_get_itemRun(ui, w, index, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn listbox_itemcgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_listbox_get_item, .{ .name = "ztk_listbox_itemcget" });
+}
+
+fn listbox_get_itemRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemcget" });
@@ -69,12 +77,16 @@ fn listbox_itemcgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_listbox_itemconfigure(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
-    listbox_itemconfigureRun(ui, w, index, option, value) catch |e| return ui.fail(e);
+export fn ztk_listbox_set_item(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
+    listbox_set_itemRun(ui, w, index, option, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn listbox_itemconfigureRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_listbox_set_item, .{ .name = "ztk_listbox_itemconfigure" });
+}
+
+fn listbox_set_itemRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemconfigure" });
@@ -97,12 +109,16 @@ fn listbox_nearestRun(ui: *Ui, w: u64, y: i64) ztk.abi.Error!i64 {
     return root.parseInt(try ui.runWidgetText(w, out.items()));
 }
 
-export fn ztk_listbox_selection_set(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) c_int {
-    listbox_selection_setRun(ui, w, first, last) catch |e| return ui.fail(e);
+export fn ztk_listbox_set_selection(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) c_int {
+    listbox_set_selectionRun(ui, w, first, last) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn listbox_selection_setRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_listbox_set_selection, .{ .name = "ztk_listbox_selection_set" });
+}
+
+fn listbox_set_selectionRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });

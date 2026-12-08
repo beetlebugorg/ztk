@@ -120,10 +120,14 @@ int ztk_grid_forget(ztk_ui *ui, ztk_widget w);
 
 /* Sets the column index of the grid of this container (grid
  * columnconfigure). */
-int ztk_grid_columnconfigure(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
+int ztk_grid_set_column(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
+/* The old name of ztk_grid_set_column, for one release. */
+ZTK_DEPRECATED("use ztk_grid_set_column") int ztk_grid_columnconfigure(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
 
 /* Sets the row index of the grid of this container (grid rowconfigure). */
-int ztk_grid_rowconfigure(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
+int ztk_grid_set_row(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
+/* The old name of ztk_grid_set_row, for one release. */
+ZTK_DEPRECATED("use ztk_grid_set_row") int ztk_grid_rowconfigure(ztk_ui *ui, ztk_widget w, int64_t index, const ztk_grid_line_options *opts);
 
 /* Places the widget in its container (place configure). */
 int ztk_place(ztk_ui *ui, ztk_widget w, const ztk_place_options *opts);

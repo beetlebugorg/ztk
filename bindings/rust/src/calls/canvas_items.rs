@@ -95,13 +95,19 @@ impl Widget {
     }
 
     /// The item with the keyboard focus of the canvas, or an empty text (focus).
-    pub fn canvas_focus(&self) -> Result<String> {
+    pub fn canvas_get_focus(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_canvas_focus(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_canvas_get_focus(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `canvas_get_focus`, for one release.
+    #[deprecated(note = "use canvas_get_focus")]
+    pub fn canvas_focus(&self) -> Result<String> {
+        self.canvas_get_focus()
     }
 
     /// Gives the keyboard focus of the canvas to an item (focus).
@@ -126,13 +132,19 @@ impl Widget {
     }
 
     /// Puts the insertion cursor of a text item before the character at the index (icursor).
-    pub fn canvas_icursor(&self, item: &str, index: &str) -> Result<()> {
+    pub fn canvas_set_cursor(&self, item: &str, index: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let item = keep.arg(item);
         let index = keep.arg(index);
-        check(u, unsafe { ztk_canvas_icursor(u, h, item, index) })
+        check(u, unsafe { ztk_canvas_set_cursor(u, h, item, index) })
+    }
+
+    /// The old name of `canvas_set_cursor`, for one release.
+    #[deprecated(note = "use canvas_set_cursor")]
+    pub fn canvas_icursor(&self, item: &str, index: &str) -> Result<()> {
+        self.canvas_set_cursor(item, index)
     }
 
     /// The number of the character or the coordinate of an item at the index (index).
@@ -234,10 +246,16 @@ impl Widget {
     }
 
     /// Clears the text selection of the canvas (select clear).
-    pub fn canvas_select_clear(&self) -> Result<()> {
+    pub fn canvas_clear_selection(&self) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_canvas_select_clear(u, h) })
+        check(u, unsafe { ztk_canvas_clear_selection(u, h) })
+    }
+
+    /// The old name of `canvas_clear_selection`, for one release.
+    #[deprecated(note = "use canvas_clear_selection")]
+    pub fn canvas_select_clear(&self) -> Result<()> {
+        self.canvas_clear_selection()
     }
 
     /// The kind of the first item, such as rectangle (type).
@@ -347,10 +365,10 @@ extern "C" {
     fn ztk_canvas_canvasy(ui: *mut ZtkUi, w: u64, y: i64, out: *mut f64) -> c_int;
     fn ztk_canvas_dchars(ui: *mut ZtkUi, w: u64, item: *const c_char, first: *const c_char, last: *const c_char) -> c_int;
     fn ztk_canvas_dtag(ui: *mut ZtkUi, w: u64, item: *const c_char, tagname: *const c_char) -> c_int;
-    fn ztk_canvas_focus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_get_focus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_set_focus(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_canvas_gettags(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_canvas_icursor(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char) -> c_int;
+    fn ztk_canvas_set_cursor(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char) -> c_int;
     fn ztk_canvas_index(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char, out: *mut i64) -> c_int;
     fn ztk_canvas_insert(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char, text: *const c_char) -> c_int;
     fn ztk_canvas_lower(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
@@ -361,7 +379,7 @@ extern "C" {
     fn ztk_canvas_rotate(ui: *mut ZtkUi, w: u64, item: *const c_char, x: f64, y: f64, angle: f64) -> c_int;
     fn ztk_canvas_scan_mark(ui: *mut ZtkUi, w: u64, x: i64, y: i64) -> c_int;
     fn ztk_canvas_select_adjust(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char) -> c_int;
-    fn ztk_canvas_select_clear(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_canvas_clear_selection(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_canvas_type(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_image(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
     fn ztk_canvas_path_data(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;

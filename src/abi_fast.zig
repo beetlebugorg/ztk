@@ -72,7 +72,7 @@ pub fn entry_delete(ui: *Ui, h: u64, first: [*:0]const u8, last: [*:0]const u8) 
 }
 
 /// `$w icursor index` of an entry.
-pub fn entry_icursor(ui: *Ui, h: u64, index: [*:0]const u8) Error!bool {
+pub fn entry_set_cursor(ui: *Ui, h: u64, index: [*:0]const u8) Error!bool {
     const w = (try ui.fastWidget(h)) orelse return false;
     if (!entry.isEntry(w)) return false;
     const app = ui.app;
@@ -101,7 +101,7 @@ pub fn entry_select(ui: *Ui, h: u64, first: [*:0]const u8, last: [*:0]const u8) 
 }
 
 /// `$w selection clear` of an entry.
-pub fn entry_select_clear(ui: *Ui, h: u64) Error!bool {
+pub fn entry_clear_selection(ui: *Ui, h: u64) Error!bool {
     const w = (try ui.fastWidget(h)) orelse return false;
     if (!entry.isEntry(w)) return false;
     const app = ui.app;

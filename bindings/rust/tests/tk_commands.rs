@@ -17,5 +17,5 @@ fn tk_commands() {
     l.w.bindtags_set("mytag all").unwrap();
     assert_eq!(l.w.bindtags_get().unwrap(), "mytag all");
     let name = ztk.tk_set_appname("demo").unwrap();
-    assert_eq!(ztk.tk_appname().unwrap(), name);
+    assert_eq!(ztk.tk_get_appname().unwrap(), name);
 }

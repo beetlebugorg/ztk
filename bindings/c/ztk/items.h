@@ -32,10 +32,14 @@ int ztk_canvas_coords(ztk_ui *ui, ztk_widget w, const char *item, const char *co
 
 /* Sets an option of an item of a canvas, such as -fill and red
  * (itemconfigure). */
-int ztk_canvas_itemconfigure(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char *value);
+int ztk_canvas_set_item(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char *value);
+/* The old name of ztk_canvas_set_item, for one release. */
+ZTK_DEPRECATED("use ztk_canvas_set_item") int ztk_canvas_itemconfigure(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char *value);
 
 /* The value of an option of an item of a canvas, such as -fill (itemcget). */
-int ztk_canvas_itemcget(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char **out, size_t *out_len);
+int ztk_canvas_get_item(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char **out, size_t *out_len);
+/* The old name of ztk_canvas_get_item, for one release. */
+ZTK_DEPRECATED("use ztk_canvas_get_item") int ztk_canvas_itemcget(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char **out, size_t *out_len);
 
 /* Moves the items of an id or a tag of a canvas by dx and dy (move). */
 int ztk_canvas_move(ztk_ui *ui, ztk_widget w, const char *item, int64_t dx, int64_t dy);

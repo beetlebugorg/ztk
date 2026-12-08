@@ -9,9 +9,9 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_listbox_curselection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_curselection(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_selection(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_listbox_index(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_i64 r; r.rc = ztk_listbox_index(ui, w, index, &r.v); return r; }
-static ztk_go_str ztk_go_listbox_itemcget(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_listbox_itemcget(ui, w, index, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_item(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_listbox_get_item(ui, w, index, option, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_listbox_nearest(ztk_ui *ui, ztk_widget w, int64_t y) { ztk_go_i64 r; r.rc = ztk_listbox_nearest(ui, w, y, &r.v); return r; }
 static ztk_go_i64 ztk_go_listbox_size(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_size(ui, w, &r.v); return r; }
 */
@@ -36,21 +36,28 @@ func (w Widget) ListboxActivate(index string) error {
 	return err
 }
 
-// ListboxCurselection the indexes of the selected items, as a list (curselection).
-func (w Widget) ListboxCurselection() (string, error) {
+// ListboxGetSelection the indexes of the selected items, as a list (curselection).
+func (w Widget) ListboxGetSelection() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_listbox_curselection_result, 2, uint64(h))
+		return "", u.queueResult(op_listbox_get_selection_result, 2, uint64(h))
 	}
-	r := C.ztk_go_listbox_curselection(u.abi(), h)
+	r := C.ztk_go_listbox_get_selection(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// ListboxCurselection is the old name of ListboxGetSelection, for one release.
+//
+// Deprecated: use ListboxGetSelection.
+func (w Widget) ListboxCurselection() (string, error) {
+	return w.ListboxGetSelection()
 }
 
 // ListboxIndex the number of the item at the index, such as end or active (index).
@@ -71,8 +78,8 @@ func (w Widget) ListboxIndex(index string) (int, error) {
 	return int(r.v), err
 }
 
-// ListboxItemcget the value of an option of the item at the index (itemcget).
-func (w Widget) ListboxItemcget(index string, option string) (string, error) {
+// ListboxGetItem the value of an option of the item at the index (itemcget).
+func (w Widget) ListboxGetItem(index string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -83,17 +90,24 @@ func (w Widget) ListboxItemcget(index string, option string) (string, error) {
 	indexC := u.sc.str(index)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_listbox_itemcget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_listbox_get_item_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_listbox_itemcget(u.abi(), h, indexC, optionC)
+	r := C.ztk_go_listbox_get_item(u.abi(), h, indexC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// ListboxItemconfigure sets an option of the item at the index, such as -background (itemconfigure).
-func (w Widget) ListboxItemconfigure(index string, option string, value string) error {
+// ListboxItemcget is the old name of ListboxGetItem, for one release.
+//
+// Deprecated: use ListboxGetItem.
+func (w Widget) ListboxItemcget(index string, option string) (string, error) {
+	return w.ListboxGetItem(index, option)
+}
+
+// ListboxSetItem sets an option of the item at the index, such as -background (itemconfigure).
+func (w Widget) ListboxSetItem(index string, option string, value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -105,10 +119,17 @@ func (w Widget) ListboxItemconfigure(index string, option string, value string) 
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_listbox_itemconfigure, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_listbox_set_item, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_listbox_itemconfigure(u.abi(), h, indexC, optionC, valueC))
+	err = u.check(C.ztk_listbox_set_item(u.abi(), h, indexC, optionC, valueC))
 	return err
+}
+
+// ListboxItemconfigure is the old name of ListboxSetItem, for one release.
+//
+// Deprecated: use ListboxSetItem.
+func (w Widget) ListboxItemconfigure(index string, option string, value string) error {
+	return w.ListboxSetItem(index, option, value)
 }
 
 // ListboxNearest the index of the item nearest to the y of the window (nearest).
@@ -126,8 +147,8 @@ func (w Widget) ListboxNearest(y int) (int, error) {
 	return int(r.v), err
 }
 
-// ListboxSelectionSet selects the items from first to last (selection set).
-func (w Widget) ListboxSelectionSet(first string, last string) error {
+// ListboxSetSelection selects the items from first to last (selection set).
+func (w Widget) ListboxSetSelection(first string, last string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -138,10 +159,17 @@ func (w Widget) ListboxSelectionSet(first string, last string) error {
 	firstC := u.sc.str(first)
 	lastC := u.sc.str(last)
 	if u.bat != nil {
-		return u.queue(op_listbox_selection_set, uint64(h), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
+		return u.queue(op_listbox_set_selection, uint64(h), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
 	}
-	err = u.check(C.ztk_listbox_selection_set(u.abi(), h, firstC, lastC))
+	err = u.check(C.ztk_listbox_set_selection(u.abi(), h, firstC, lastC))
 	return err
+}
+
+// ListboxSelectionSet is the old name of ListboxSetSelection, for one release.
+//
+// Deprecated: use ListboxSetSelection.
+func (w Widget) ListboxSelectionSet(first string, last string) error {
+	return w.ListboxSetSelection(first, last)
 }
 
 // ListboxSize the count of the items (size).

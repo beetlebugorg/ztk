@@ -13,10 +13,14 @@ extern "C" {
 #endif
 
 /* The value of an option of a pane (panecget). */
-int ztk_panedwindow_panecget(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char **out, size_t *out_len);
+int ztk_panedwindow_get_pane(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char **out, size_t *out_len);
+/* The old name of ztk_panedwindow_get_pane, for one release. */
+ZTK_DEPRECATED("use ztk_panedwindow_get_pane") int ztk_panedwindow_panecget(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char **out, size_t *out_len);
 
 /* Sets an option of a pane, such as -minsize (paneconfigure). */
-int ztk_panedwindow_paneconfigure(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char *value);
+int ztk_panedwindow_set_pane(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char *value);
+/* The old name of ztk_panedwindow_set_pane, for one release. */
+ZTK_DEPRECATED("use ztk_panedwindow_set_pane") int ztk_panedwindow_paneconfigure(ztk_ui *ui, ztk_widget w, const char *pane, const char *option, const char *value);
 
 /* The point of the proxy of a sash, as a list x y (proxy coord). */
 int ztk_panedwindow_proxy_coord(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

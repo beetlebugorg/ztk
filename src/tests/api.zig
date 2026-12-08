@@ -354,7 +354,7 @@ test "api: clipboard, wm title, and winfo" {
     try root.clipboardClear();
     try root.clipboardAppend("-copied");
     try t.expectEqualStrings("-copied", try root.clipboardGet());
-    try root.wmTitle("Tools");
+    try root.wmSetTitle("Tools");
     try t.expectEqualStrings("Tools", try ui.it.str(try ui.it.eval("wm title .")));
     const e = try api.Entry.create(&ui, root, .{ .width = 12 });
     try e.widget.pack(.{});
@@ -393,25 +393,25 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectEqualStrings("", try ui.styleDiagnostics(id));
     try ui.styleRemove(id);
     try ui.styleSetScheme("dark");
-    try t.expectEqualStrings("dark", try ui.styleScheme());
+    try t.expectEqualStrings("dark", try ui.styleGetScheme());
     try ui.styleSetScheme("light");
-    try t.expectEqualStrings("light", try ui.styleScheme());
+    try t.expectEqualStrings("light", try ui.styleGetScheme());
     try ui.styleSetTheme("classic");
-    try t.expectEqualStrings("classic", try ui.styleTheme());
+    try t.expectEqualStrings("classic", try ui.styleGetTheme());
     try t.expectEqualStrings("ember modern classic", try ui.styleThemes());
     try ui.styleSetTheme("modern");
     try ui.styleSetCursors("tk");
-    try t.expectEqualStrings("tk", try ui.styleCursors());
+    try t.expectEqualStrings("tk", try ui.styleGetCursors());
     try t.expect(std.mem.indexOf(u8, try ui.styleSystem(), "scheme") != null);
     const b = try api.Button.create(&ui, ui.root(), .{ .text = "Go" });
     try b.widget.classAdd("big");
     try b.widget.classAdd("wide");
-    try t.expectEqualStrings("big wide", try b.widget.classes());
+    try t.expectEqualStrings("big wide", try b.widget.classNames());
     try b.widget.classRemove("big");
-    try t.expectEqualStrings("wide", try b.widget.classes());
+    try t.expectEqualStrings("wide", try b.widget.classNames());
     try b.widget.classClear();
-    try t.expectEqualStrings("", try b.widget.classes());
-    try ui.ttkStyleConfigure("Big.TButton", "-foreground", "red");
+    try t.expectEqualStrings("", try b.widget.classNames());
+    try ui.ttkStyleSet("Big.TButton", "-foreground", "red");
     try t.expectEqualStrings("red", try ui.ttkStyleLookup("Big.TButton", "-foreground"));
     try ui.ttkStyleThemeUse("default");
     try t.expectError(error.Refused, ui.styleSetScheme("purple"));
@@ -505,7 +505,7 @@ test "api: pack, grid, and place, with a pad of two values" {
     const padx = try ui.it.eval(try std.fmt.bufPrint(&buf, "dict get [pack info {s}] -padx", .{l.widget.path}));
     try t.expectEqualStrings("16 0", try ui.it.str(padx));
     try l.widget.packForget();
-    try f.widget.gridColumnconfigure(2, .{ .weight = 3 });
+    try f.widget.gridSetColumn(2, .{ .weight = 3 });
     const w = try ui.it.eval(try std.fmt.bufPrint(&buf, "grid columnconfigure {s} 2 -weight", .{f.widget.path}));
     try t.expectEqualStrings("3", try ui.it.str(w));
     try l.widget.place(.{ .relx = 0.5, .anchor = .center });
@@ -571,15 +571,15 @@ test "api: the methods of the widgets of calls.zig" {
     const e = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
     try e.entryInsert("end", "hello world");
     try e.entryDelete("5", "end");
-    try e.entryIcursor("0");
+    try e.entrySetCursor("0");
     try e.entrySelect("0", "2");
-    try e.entrySelectClear();
+    try e.entryClearSelection();
     try eq("hello", try e.entryGet());
 
     const c = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
     const id = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 10 80 40", .fill = "red", .tags = "box" });
-    try c.canvasItemconfigure(id, "-fill", "blue");
-    try eq("blue", try c.canvasItemcget("box", "-fill"));
+    try c.canvasSetItem(id, "-fill", "blue");
+    try eq("blue", try c.canvasGetItem("box", "-fill"));
     try c.canvasCoords(id, "0 0 20 20");
     try c.canvasMove("box", 5, 5);
     try c.canvasRaise(id);
@@ -592,16 +592,16 @@ test "api: the methods of the widgets of calls.zig" {
     const kid = try tv.treeviewInsert(.{ .parent = top, .index = "end", .text = "a.txt", .values = "12" });
     try tv.treeviewSetCell(kid, "size", "13");
     try eq(kid, try tv.treeviewChildren(top));
-    try tv.treeviewSelect(kid);
+    try tv.treeviewSetSelection(kid);
     try tv.treeviewSee(kid);
-    try eq(kid, try tv.treeviewSelection());
+    try eq(kid, try tv.treeviewGetSelection());
     try tv.treeviewDelete(top);
     try eq("", try tv.treeviewChildren(""));
 
     const cb = (try api.Combobox.create(&ui, ui.root(), .{ .values = "red green blue" })).widget;
-    try t.expectEqual(@as(i64, -1), try cb.comboboxCurrent());
+    try t.expectEqual(@as(i64, -1), try cb.comboboxGetCurrent());
     try cb.comboboxSetCurrent("2");
-    try t.expectEqual(@as(i64, 2), try cb.comboboxCurrent());
+    try t.expectEqual(@as(i64, 2), try cb.comboboxGetCurrent());
     try eq("blue", try cb.entryGet());
 
     const pb = (try api.Progressbar.create(&ui, ui.root(), .{})).widget;
@@ -610,7 +610,7 @@ test "api: the methods of the widgets of calls.zig" {
     try pb.progressbarStop();
 
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
-    try pw.paneAdd((try api.Frame.create(&ui, pw, .{})).widget);
+    try pw.panedwindowAdd((try api.Frame.create(&ui, pw, .{})).widget);
 }
 
 test "api: the C ABI runs a widget command from the handle, as Tcl would" {
@@ -672,7 +672,7 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
         _ = try ui.it.eval(".t1 insert end {hello world}; .t1 delete 5 end; .t1 insert 0 >");
         try t.expectEqualStrings(try ui.it.str(try ui.it.eval(".t1 get")), (try fast.entry_get(&c, h)).?);
         // The cursor and the selection, as through Tcl.
-        try t.expect(try fast.entry_icursor(&c, h, "2"));
+        try t.expect(try fast.entry_set_cursor(&c, h, "2"));
         try t.expect(try fast.entry_select(&c, h, "1", "end"));
         _ = try ui.it.eval(".t1 icursor 2; .t1 selection range 1 end");
         inline for (.{ "index insert", "index sel.first", "index sel.last" }) |q| {
@@ -680,7 +680,7 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
             const b = try ui.it.str(try ui.it.eval(".t1 " ++ q));
             try t.expectEqualStrings(b, a);
         }
-        try t.expect(try fast.entry_select_clear(&c, h));
+        try t.expect(try fast.entry_clear_selection(&c, h));
         try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(".f1 selection present")));
         try t.expectError(error.Refused, fast.entry_select(&c, h, "0", "nowhere"));
         // A bad index is the error of Tcl.
@@ -896,7 +896,7 @@ test "api: font, image, option, bindtags, selection, tk, and tkwait" {
     try t.expectEqualStrings("bold", try ui.fontActual("big", "-weight"));
     try t.expect(try ui.fontMeasure("big", "hello") > 0);
     try t.expect(try ui.fontMetrics("big", "-linespace") > 0);
-    try ui.fontConfigure(.{ .name = "big", .size = 30 });
+    try ui.fontSet(.{ .name = "big", .size = 30 });
     try t.expectEqualStrings("30", try ui.it.str(try ui.it.eval("font configure big -size")));
     try t.expect((try ui.fontFamilies()).len > 0);
     try ui.fontDelete("big");
@@ -926,9 +926,9 @@ test "api: font, image, option, bindtags, selection, tk, and tkwait" {
     try root.selectionClear(.{ .selection = "CLIPBOARD" });
     // tk
     const name = try a.dupe(u8, try ui.tkSetAppname("demo"));
-    try t.expectEqualStrings(name, try ui.tkAppname());
+    try t.expectEqualStrings(name, try ui.tkGetAppname());
     try ui.tkSetScaling(2.0);
-    try t.expectEqual(@as(f64, 2.0), try std.fmt.parseFloat(f64, try ui.tkScaling()));
+    try t.expectEqual(@as(f64, 2.0), try std.fmt.parseFloat(f64, try ui.tkGetScaling()));
     const ws = try ui.tkWindowingsystem();
     try t.expect(std.mem.eql(u8, ws, "x11") or std.mem.eql(u8, ws, "aqua") or std.mem.eql(u8, ws, "win32"));
     // tkwait: a timer sets the variable and destroys the widget.
@@ -953,7 +953,7 @@ test "api: ztk::clock, snapshot, tree, hotkey, and limit" {
     try t.expectEqual(@as(i64, 1000), try ui.clockGet());
     const png = try ui.arena.allocator().dupe(u8, try l.widget.snapshot());
     try t.expect(std.mem.startsWith(u8, png, "iVBORw0KGgo"));
-    try t.expect(std.mem.indexOf(u8, try root.widgetTree(), l.widget.path) != null);
+    try t.expect(std.mem.indexOf(u8, try root.tree(), l.widget.path) != null);
     try t.expectEqualStrings("", try ui.hotkeyNames());
     // A shortcut of the system needs the grant of the embedder.
     const Nop = struct {
@@ -1041,15 +1041,15 @@ test "api: ztk::debug, game, and scene" {
     try ui.gameAction(.{ .name = "jump", .keys = "space" });
     try t.expect(!try ui.gamePressed("jump"));
     try ui.gameAxis(.{ .name = "x", .keys = "Left Right" });
-    try t.expectEqual(@as(f64, 0), try ui.gameAxisValue("x"));
+    try t.expectEqual(@as(f64, 0), try ui.gameGetAxis("x"));
     try ui.gameLoop(.{ .update = .from(&steps, Steps.press), .rate = 60 });
     try ui.gamePause();
     try ui.gameStep(3);
     try t.expectEqual(@as(u32, 3), steps.n);
     try t.expectEqual(@as(i64, 3), try ui.gameTime());
-    try ui.gameSeed(7);
+    try ui.gameSetSeed(7);
     const r1 = try ui.gameRandomInt(1, 100);
-    try ui.gameSeed(7);
+    try ui.gameSetSeed(7);
     try t.expectEqual(r1, try ui.gameRandomInt(1, 100));
     const f = try ui.gameRandom();
     try t.expect(f >= 0 and f <= 1);
@@ -1101,7 +1101,6 @@ test "api: the pictures of ztk::draw, native and through the calls" {
     try t.expectEqualStrings("", try ui.drawNames());
 }
 
-
 test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig" {
     var ui: api.Ui = undefined;
     try start(&ui);
@@ -1109,9 +1108,9 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
     const eq = t.expectEqualStrings;
 
     const b = (try api.TtkButton.create(&ui, ui.root(), .{ .text = "Go" })).widget;
-    _ = try b.ttkState("disabled");
-    try t.expect(try b.ttkInstate("disabled"));
-    try eq("disabled", try b.ttkStates());
+    _ = try b.widgetSetState("disabled");
+    try t.expect(try b.widgetInstate("disabled"));
+    try eq("disabled", try b.widgetGetState());
 
     const e = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
     try e.entryInsert("end", "hello");
@@ -1119,7 +1118,7 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
     try t.expect(try e.entryValidate());
 
     const sb = (try api.TtkSpinbox.create(&ui, ui.root(), .{})).widget;
-    try sb.fieldSetText("7");
+    try sb.entrySetText("7");
     try eq("7", try sb.entryGet());
 
     const s = (try api.TtkScale.create(&ui, ui.root(), .{ .to = 10 })).widget;
@@ -1138,14 +1137,14 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
     try tv.treeviewMove(c, "", "0");
     try t.expectEqual(@as(i64, 0), try tv.treeviewIndex(c));
     try tv.treeviewSetFocus(a);
-    try eq(a, try tv.treeviewFocus());
+    try eq(a, try tv.treeviewGetFocus());
 
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
     const f1 = (try api.TtkFrame.create(&ui, pw, .{})).widget;
-    try pw.paneAdd(f1);
-    try eq(f1.path, try pw.paneList());
-    try pw.paneForget("0");
-    try eq("", try pw.paneList());
+    try pw.panedwindowAdd(f1);
+    try eq(f1.path, try pw.panedwindowPanes());
+    try pw.panedwindowForget("0");
+    try eq("", try pw.panedwindowPanes());
 
     try t.expect((try ui.ttkStyleElementNames()).len > 0);
 }
@@ -1174,13 +1173,13 @@ test "api: the canvas, text, listbox, and menu calls of calls.zig" {
     try lb.textInsert("end", "a");
     try lb.textInsert("end", "b");
     try t.expectEqual(@as(i64, 2), try lb.listboxSize());
-    try lb.listboxSelectionSet("1", "1");
-    try eq("1", try lb.listboxCurselection());
+    try lb.listboxSetSelection("1", "1");
+    try eq("1", try lb.listboxGetSelection());
 
     const m = (try api.Menu.create(&ui, ui.root(), .{})).widget;
     try m.menuAdd(.{ .kind = "command", .label = "Open" });
     try eq("command", try m.menuType("end"));
-    try eq("Open", try m.menuEntrycget("end", "-label"));
+    try eq("Open", try m.menuGetEntry("end", "-label"));
 }
 
 test "api: the wm, winfo, geometry, and command calls of calls.zig" {

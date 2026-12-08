@@ -77,8 +77,8 @@ func (u *App) FontCreate(name string, o FontSpec) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// FontConfigure changes the look of a named font; each widget with the font changes (font configure).
-func (u *App) FontConfigure(name string, o FontSpec) error {
+// FontSet changes the look of a named font; each widget with the font changes (font configure).
+func (u *App) FontSet(name string, o FontSpec) error {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
@@ -88,10 +88,17 @@ func (u *App) FontConfigure(name string, o FontSpec) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_font_configure, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_font_set, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_font_configure(u.abi(), nameC, c))
+	err = u.check(C.ztk_font_set(u.abi(), nameC, c))
 	return err
+}
+
+// FontConfigure is the old name of FontSet, for one release.
+//
+// Deprecated: use FontSet.
+func (u *App) FontConfigure(name string, o FontSpec) error {
+	return u.FontSet(name, o)
 }
 
 // FontDelete deletes a named font (font delete).

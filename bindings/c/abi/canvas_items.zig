@@ -129,14 +129,18 @@ fn canvas_dtagRun(ui: *Ui, w: u64, item: [*:0]const u8, tagname: [*:0]const u8) 
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_canvas_focus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = canvas_focusRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_canvas_get_focus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_get_focusRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn canvas_focusRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_canvas_get_focus, .{ .name = "ztk_canvas_focus" });
+}
+
+fn canvas_get_focusRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "focus" });
@@ -171,12 +175,16 @@ fn canvas_gettagsRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]const
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_canvas_icursor(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8) c_int {
-    canvas_icursorRun(ui, w, item, index) catch |e| return ui.fail(e);
+export fn ztk_canvas_set_cursor(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8) c_int {
+    canvas_set_cursorRun(ui, w, item, index) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn canvas_icursorRun(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_canvas_set_cursor, .{ .name = "ztk_canvas_icursor" });
+}
+
+fn canvas_set_cursorRun(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "icursor" });
@@ -337,12 +345,16 @@ fn canvas_select_adjustRun(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]con
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_canvas_select_clear(ui: *Ui, w: u64) c_int {
-    canvas_select_clearRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_canvas_clear_selection(ui: *Ui, w: u64) c_int {
+    canvas_clear_selectionRun(ui, w) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn canvas_select_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_canvas_clear_selection, .{ .name = "ztk_canvas_select_clear" });
+}
+
+fn canvas_clear_selectionRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "select" });

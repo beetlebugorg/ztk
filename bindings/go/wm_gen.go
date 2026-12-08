@@ -9,15 +9,15 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_wm_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_wm_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_wm_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_wm_get_state(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_titlebar(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_titlebar(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
 import "unsafe"
 
-// WmTitle sets the title of the window of the toplevel widget (wm title).
-func (w Widget) WmTitle(title string) error {
+// WmSetTitle sets the title of the window of the toplevel widget (wm title).
+func (w Widget) WmSetTitle(title string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -27,14 +27,21 @@ func (w Widget) WmTitle(title string) error {
 	defer u.sc.pop(m)
 	titleC := u.sc.str(title)
 	if u.bat != nil {
-		return u.queue(op_wm_title, uint64(h), uint64(uintptr(unsafe.Pointer(titleC))))
+		return u.queue(op_wm_set_title, uint64(h), uint64(uintptr(unsafe.Pointer(titleC))))
 	}
-	err = u.check(C.ztk_wm_title(u.abi(), h, titleC))
+	err = u.check(C.ztk_wm_set_title(u.abi(), h, titleC))
 	return err
 }
 
-// WmGeometry sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).
-func (w Widget) WmGeometry(geometry string) error {
+// WmTitle is the old name of WmSetTitle, for one release.
+//
+// Deprecated: use WmSetTitle.
+func (w Widget) WmTitle(title string) error {
+	return w.WmSetTitle(title)
+}
+
+// WmSetGeometry sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).
+func (w Widget) WmSetGeometry(geometry string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -44,27 +51,41 @@ func (w Widget) WmGeometry(geometry string) error {
 	defer u.sc.pop(m)
 	geometryC := u.sc.str(geometry)
 	if u.bat != nil {
-		return u.queue(op_wm_geometry, uint64(h), uint64(uintptr(unsafe.Pointer(geometryC))))
+		return u.queue(op_wm_set_geometry, uint64(h), uint64(uintptr(unsafe.Pointer(geometryC))))
 	}
-	err = u.check(C.ztk_wm_geometry(u.abi(), h, geometryC))
+	err = u.check(C.ztk_wm_set_geometry(u.abi(), h, geometryC))
 	return err
 }
 
-// WmState the state of the window: normal, iconic, withdrawn, or zoomed (wm state).
-func (w Widget) WmState() (string, error) {
+// WmGeometry is the old name of WmSetGeometry, for one release.
+//
+// Deprecated: use WmSetGeometry.
+func (w Widget) WmGeometry(geometry string) error {
+	return w.WmSetGeometry(geometry)
+}
+
+// WmGetState the state of the window: normal, iconic, withdrawn, or zoomed (wm state).
+func (w Widget) WmGetState() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_wm_state_result, 2, uint64(h))
+		return "", u.queueResult(op_wm_get_state_result, 2, uint64(h))
 	}
-	r := C.ztk_go_wm_state(u.abi(), h)
+	r := C.ztk_go_wm_get_state(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// WmState is the old name of WmGetState, for one release.
+//
+// Deprecated: use WmGetState.
+func (w Widget) WmState() (string, error) {
+	return w.WmGetState()
 }
 
 // WmWithdraw hides the window (wm withdraw).

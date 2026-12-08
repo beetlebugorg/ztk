@@ -13,14 +13,18 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_ttk_state(ui: *Ui, w: u64, statespec: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = ttk_stateRun(ui, w, statespec) catch |e| return ui.fail(e);
+export fn ztk_widget_set_state(ui: *Ui, w: u64, statespec: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = widget_set_stateRun(ui, w, statespec) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn ttk_stateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_widget_set_state, .{ .name = "ztk_ttk_state" });
+}
+
+fn widget_set_stateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "state" });
@@ -28,26 +32,34 @@ fn ttk_stateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error![]const
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_ttk_states(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = ttk_statesRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_widget_get_state(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = widget_get_stateRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn ttk_statesRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_widget_get_state, .{ .name = "ztk_ttk_states" });
+}
+
+fn widget_get_stateRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "state" });
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_ttk_instate(ui: *Ui, w: u64, statespec: [*:0]const u8, out: *bool) c_int {
-    out.* = ttk_instateRun(ui, w, statespec) catch |e| return ui.fail(e);
+export fn ztk_widget_instate(ui: *Ui, w: u64, statespec: [*:0]const u8, out: *bool) c_int {
+    out.* = widget_instateRun(ui, w, statespec) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn ttk_instateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error!bool {
+comptime {
+    @export(&ztk_widget_instate, .{ .name = "ztk_ttk_instate" });
+}
+
+fn widget_instateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error!bool {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "instate" });
@@ -55,14 +67,18 @@ fn ttk_instateRun(ui: *Ui, w: u64, statespec: [*:0]const u8) ztk.abi.Error!bool 
     return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
 }
 
-export fn ztk_identify(ui: *Ui, w: u64, x: i64, y: i64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = identifyRun(ui, w, x, y) catch |e| return ui.fail(e);
+export fn ztk_widget_identify(ui: *Ui, w: u64, x: i64, y: i64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = widget_identifyRun(ui, w, x, y) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn identifyRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_widget_identify, .{ .name = "ztk_identify" });
+}
+
+fn widget_identifyRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "identify" });
