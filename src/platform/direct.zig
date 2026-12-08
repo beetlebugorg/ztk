@@ -195,7 +195,9 @@ pub const Direct = struct {
             try d.input.discover();
         } else for (opts.input) |path| {
             d.input.addPath(path) catch |e| {
-                std.debug.print("ztk: cannot use the input {s}: {s}\n", .{ path, @errorName(e) });
+                // The tests of a failed add check the error; the build
+                // runner of Zig fails a test that writes to stderr.
+                if (!@import("builtin").is_test) std.debug.print("ztk: cannot use the input {s}: {s}\n", .{ path, @errorName(e) });
                 return e;
             };
         }
