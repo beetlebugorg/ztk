@@ -100,3 +100,53 @@ func BenchmarkIcursor(b *testing.B) {
 		e.EntryIcursor("2")
 	}
 }
+
+// The calls with a typed path in libztk (src/abi_fast.zig).
+func BenchmarkPack(b *testing.B) {
+	u := benchApp(b)
+	f, _ := u.Frame(u.Root(), FrameOptions{})
+	two := 2
+	for i := 0; i < b.N; i++ {
+		f.Pack(Pack{Side: SideLeft, Padx: &two})
+	}
+}
+
+func BenchmarkGrid(b *testing.B) {
+	u := benchApp(b)
+	f, _ := u.Frame(u.Root(), FrameOptions{})
+	one, two, sticky := 1, 2, "nsew"
+	for i := 0; i < b.N; i++ {
+		f.Grid(Grid{Row: &one, Column: &two, Sticky: &sticky, Padx: &two})
+	}
+}
+
+func benchCanvas(b *testing.B) Canvas {
+	u := benchApp(b)
+	c, _ := u.Canvas(u.Root(), CanvasOptions{})
+	if _, err := u.Eval(c.Path, "create", "rectangle", "10", "10", "20", "20"); err != nil {
+		b.Fatal(err)
+	}
+	return c
+}
+
+func BenchmarkCanvasMove(b *testing.B) {
+	c := benchCanvas(b)
+	for i := 0; i < b.N; i++ {
+		c.CanvasMove("1", 1, 0)
+	}
+}
+
+func BenchmarkCanvasCoords(b *testing.B) {
+	c := benchCanvas(b)
+	for i := 0; i < b.N; i++ {
+		c.CanvasCoords("1", "10 10 20 20")
+	}
+}
+
+func BenchmarkCanvasItemconfigure(b *testing.B) {
+	c := benchCanvas(b)
+	colors := [2]string{"red", "blue"}
+	for i := 0; i < b.N; i++ {
+		c.CanvasItemconfigure("1", "-fill", colors[i&1])
+	}
+}

@@ -75,6 +75,16 @@ A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of
 | `ztk_entry_icursor` (`EntryIcursor`) | 24 ns | 32 ns | 59 ns | 38 ns |
 | `ztk_label_set` with two options (`Set`) | 90 ns | 139 ns | 160 ns | 126 ns |
 
+The calls of the geometry managers and of the canvas items got typed paths too (ztk PRs of Q242). The time of a call before them (main at a4daed1d) and after, on an Apple M1 Mac (2026-12-08), with the same commands, the bench files of today in both, 300,000 calls in Go and 1,000,000 in Rust, two runs each. From C, a loop of 500,000 calls; the loop of `coords` also formats its text with `snprintf`:
+
+| Call | From C | From Rust | From Go |
+|---|---|---|---|
+| `ztk_pack` with `-side left -padx 2` (`Pack`) | 182 → 61 ns | 206 → 75 ns | 254 → 112 ns |
+| `ztk_grid` with `-row`, `-column`, `-sticky nsew`, `-padx` (`Grid`) | 275 → 118 ns | 290 → 116 ns | 326 → 151 ns |
+| `ztk_canvas_move` (`CanvasMove`) | 166 → 31 ns | 151 → 40 ns | 198 → 74 ns |
+| `ztk_canvas_coords` with 4 numbers (`CanvasCoords`) | 306 → 216 ns | 229 → 131 ns | 251 → 154 ns |
+| `ztk_canvas_itemconfigure -fill` (`CanvasItemconfigure`) | 771 → 554 ns | 811 → 590 ns | 848 → 631 ns |
+
 ## Not measured yet
 
 The frame rate on a real display, and the GPU path on a window. On Wayland the Vulkan renderer draws the window into dma-bufs.
