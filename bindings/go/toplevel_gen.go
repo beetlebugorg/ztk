@@ -53,9 +53,9 @@ type ToplevelOptions struct {
 	Width               *int
 }
 
-func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
-	var c C.ztk_toplevel_options
-	ps := new(pins)
+func (o ToplevelOptions) c(u *App) *C.ztk_toplevel_options {
+	c := (*C.ztk_toplevel_options)(u.sc.alloc(C.sizeof_ztk_toplevel_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -129,7 +129,7 @@ func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Toplevel is a toplevel.
@@ -144,10 +144,11 @@ func (u *App) Toplevel(parent Widget, o ToplevelOptions) (Toplevel, error) {
 	if err != nil {
 		return Toplevel{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_toplevel_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_toplevel_create(u.abi(), p, c, &h)); err != nil {
 		return Toplevel{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -161,9 +162,9 @@ func (x Toplevel) Set(o ToplevelOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_toplevel_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_toplevel_set(u.abi(), a, o.c(u)))
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_toplevel_get_borderwidth).

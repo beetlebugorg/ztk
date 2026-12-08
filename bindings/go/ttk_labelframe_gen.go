@@ -41,9 +41,9 @@ type TtkLabelframeOptions struct {
 	Class       *string
 }
 
-func (o TtkLabelframeOptions) c(u *App) (C.ztk_ttk_labelframe_options, func()) {
-	var c C.ztk_ttk_labelframe_options
-	ps := new(pins)
+func (o TtkLabelframeOptions) c(u *App) *C.ztk_ttk_labelframe_options {
+	c := (*C.ztk_ttk_labelframe_options)(u.sc.alloc(C.sizeof_ztk_ttk_labelframe_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -96,7 +96,7 @@ func (o TtkLabelframeOptions) c(u *App) (C.ztk_ttk_labelframe_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkLabelframe is a ttk_labelframe.
@@ -111,10 +111,11 @@ func (u *App) TtkLabelframe(parent Widget, o TtkLabelframeOptions) (TtkLabelfram
 	if err != nil {
 		return TtkLabelframe{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_labelframe_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_labelframe_create(u.abi(), p, c, &h)); err != nil {
 		return TtkLabelframe{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -128,9 +129,9 @@ func (x TtkLabelframe) Set(o TtkLabelframeOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_labelframe_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_labelframe_set(u.abi(), a, o.c(u)))
 }
 
 // GetLabelanchor gives the option labelanchor (ztk_ttk_labelframe_get_labelanchor).

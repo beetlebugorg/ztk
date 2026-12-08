@@ -39,7 +39,9 @@ func (u *App) AfterIdle(command func(w Widget)) (string, error) {
 // AfterCancel stops the timer of an id of after or after_idle before it runs (after cancel).
 func (u *App) AfterCancel(id string) error {
 	var err error
-	idC := cstr(id)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	idC := u.sc.str(id)
 	err = u.check(C.ztk_after_cancel(u.abi(), idC))
 	return err
 }

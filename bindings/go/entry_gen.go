@@ -85,9 +85,9 @@ type EntryOptions struct {
 	Spelllanguage         *string
 }
 
-func (o EntryOptions) c(u *App) (C.ztk_entry_options, func()) {
-	var c C.ztk_entry_options
-	ps := new(pins)
+func (o EntryOptions) c(u *App) *C.ztk_entry_options {
+	c := (*C.ztk_entry_options)(u.sc.alloc(C.sizeof_ztk_entry_options))
+	ps := &u.sc
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
@@ -214,7 +214,7 @@ func (o EntryOptions) c(u *App) (C.ztk_entry_options, func()) {
 	if o.Spelllanguage != nil {
 		c.spelllanguage = ps.str(*o.Spelllanguage)
 	}
-	return c, ps.free
+	return c
 }
 
 // Entry is a entry.
@@ -229,10 +229,11 @@ func (u *App) Entry(parent Widget, o EntryOptions) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_entry_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_entry_create(u.abi(), p, c, &h)); err != nil {
 		return Entry{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -246,9 +247,9 @@ func (x Entry) Set(o EntryOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_entry_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_entry_set(u.abi(), a, o.c(u)))
 }
 
 // The width in characters.

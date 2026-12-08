@@ -102,9 +102,9 @@ type TextOptions struct {
 	Spelllanguage            *string
 }
 
-func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
-	var c C.ztk_text_options
-	ps := new(pins)
+func (o TextOptions) c(u *App) *C.ztk_text_options {
+	c := (*C.ztk_text_options)(u.sc.alloc(C.sizeof_ztk_text_options))
+	ps := &u.sc
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
@@ -268,7 +268,7 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 	if o.Spelllanguage != nil {
 		c.spelllanguage = ps.str(*o.Spelllanguage)
 	}
-	return c, ps.free
+	return c
 }
 
 // Text is a text.
@@ -285,10 +285,11 @@ func (u *App) Text(parent Widget, o TextOptions) (Text, error) {
 	if err != nil {
 		return Text{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_text_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_text_create(u.abi(), p, c, &h)); err != nil {
 		return Text{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -302,9 +303,9 @@ func (x Text) Set(o TextOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_text_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_text_set(u.abi(), a, o.c(u)))
 }
 
 // The width in characters.

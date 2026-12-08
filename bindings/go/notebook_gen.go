@@ -31,9 +31,9 @@ type NotebookOptions struct {
 	Class     *string
 }
 
-func (o NotebookOptions) c(u *App) (C.ztk_notebook_options, func()) {
-	var c C.ztk_notebook_options
-	ps := new(pins)
+func (o NotebookOptions) c(u *App) *C.ztk_notebook_options {
+	c := (*C.ztk_notebook_options)(u.sc.alloc(C.sizeof_ztk_notebook_options))
+	ps := &u.sc
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
@@ -65,7 +65,7 @@ func (o NotebookOptions) c(u *App) (C.ztk_notebook_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // Notebook is a notebook.
@@ -86,10 +86,11 @@ func (u *App) Notebook(parent Widget, o NotebookOptions) (Notebook, error) {
 	if err != nil {
 		return Notebook{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_notebook_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_notebook_create(u.abi(), p, c, &h)); err != nil {
 		return Notebook{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -103,9 +104,9 @@ func (x Notebook) Set(o NotebookOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_notebook_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_notebook_set(u.abi(), a, o.c(u)))
 }
 
 // The width of the page area in pixels.
@@ -225,9 +226,9 @@ type NotebookTabOptions struct {
 	Underline *int64
 }
 
-func (o NotebookTabOptions) c() (C.ztk_notebook_tab_options, func()) {
-	var c C.ztk_notebook_tab_options
-	ps := new(pins)
+func (o NotebookTabOptions) c(u *App) *C.ztk_notebook_tab_options {
+	c := (*C.ztk_notebook_tab_options)(u.sc.alloc(C.sizeof_ztk_notebook_tab_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -249,7 +250,7 @@ func (o NotebookTabOptions) c() (C.ztk_notebook_tab_options, func()) {
 		c.set_underline = true
 		c.underline = C.int64_t(*o.Underline)
 	}
-	return c, ps.free
+	return c
 }
 
 // Adds `page` as the last page, with the tab `opts`. A page of the
@@ -270,9 +271,9 @@ func (x Notebook) Add(page Widget, opts NotebookTabOptions) error {
 	if err != nil {
 		return err
 	}
-	c2, free2 := opts.c()
-	defer free2()
-	a2 := &c2
+	m2 := u.sc.mark()
+	defer u.sc.pop(m2)
+	a2 := opts.c(u)
 	err = u.check(C.ztk_notebook_add(u.abi(), a0, a1, a2))
 	return err
 }
@@ -295,9 +296,9 @@ func (x Notebook) Insert(at int, page Widget, opts NotebookTabOptions) error {
 	if err != nil {
 		return err
 	}
-	c3, free3 := opts.c()
-	defer free3()
-	a3 := &c3
+	m3 := u.sc.mark()
+	defer u.sc.pop(m3)
+	a3 := opts.c(u)
 	err = u.check(C.ztk_notebook_insert(u.abi(), a0, a1, a2, a3))
 	return err
 }
@@ -456,9 +457,9 @@ func (x Notebook) SetTab(page Widget, opts NotebookTabOptions) error {
 	if err != nil {
 		return err
 	}
-	c2, free2 := opts.c()
-	defer free2()
-	a2 := &c2
+	m2 := u.sc.mark()
+	defer u.sc.pop(m2)
+	a2 := opts.c(u)
 	err = u.check(C.ztk_notebook_set_tab(u.abi(), a0, a1, a2))
 	return err
 }

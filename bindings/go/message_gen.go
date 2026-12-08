@@ -50,9 +50,9 @@ type MessageOptions struct {
 	Width               *int
 }
 
-func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
-	var c C.ztk_message_options
-	ps := new(pins)
+func (o MessageOptions) c(u *App) *C.ztk_message_options {
+	c := (*C.ztk_message_options)(u.sc.alloc(C.sizeof_ztk_message_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -124,7 +124,7 @@ func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Message is a message.
@@ -140,10 +140,11 @@ func (u *App) Message(parent Widget, o MessageOptions) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_message_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_message_create(u.abi(), p, c, &h)); err != nil {
 		return Message{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -157,9 +158,9 @@ func (x Message) Set(o MessageOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_message_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_message_set(u.abi(), a, o.c(u)))
 }
 
 // GetAnchor gives the option anchor (ztk_message_get_anchor).

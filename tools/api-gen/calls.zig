@@ -495,9 +495,8 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .callback => unreachable,
             });
         }
-        try w.print("}}\n\nfunc (o {s}) c(u *App) (C.ztk_{s}_options, func(), error) {{\n    var c C.ztk_{s}_options\n", .{ T, cn, cn });
-        if (comptime hasKind(O, .string)) try w.writeAll("    ps := new(pins)\n    free := ps.free\n") else try w.writeAll("    free := func() {}\n");
-        if (comptime !hasKind(O, .widget)) try w.writeAll("    _ = u\n");
+        try w.print("}}\n\nfunc (o {s}) c(u *App) (*C.ztk_{s}_options, error) {{\n    c := (*C.ztk_{s}_options)(u.sc.alloc(C.sizeof_ztk_{s}_options))\n", .{ T, cn, cn, cn });
+        if (comptime hasKind(O, .string)) try w.writeAll("    ps := &u.sc\n");
         inline for (info.field_names, info.field_types) |n, FT| {
             var cb: [64]u8 = undefined;
             var cw: Writer = .fixed(&cb);
@@ -509,11 +508,11 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .float => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.double(*o.{s})\n    }}\n", .{ F, n, n, F }),
                 .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, n, n, F }),
                 .enumeration => try w.print("    if i, ok := o.{s}.index(); ok {{\n        c.set_{s} = true\n        c.{s} = C.int(i)\n    }}\n", .{ F, n, n }),
-                .widget => try w.print("    if o.{s} != nil {{\n        h, err := u.handle(*o.{s})\n        if err != nil {{\n            free()\n            return c, nil, err\n        }}\n        c.{s} = h\n    }}\n", .{ F, F, n }),
+                .widget => try w.print("    if o.{s} != nil {{\n        h, err := u.handle(*o.{s})\n        if err != nil {{\n            return c, err\n        }}\n        c.{s} = h\n    }}\n", .{ F, F, n }),
                 .callback => unreachable,
             }
         }
-        try w.writeAll("    return c, free, nil\n}\n");
+        try w.writeAll("    return c, nil\n}\n");
     }
     inline for (G.calls) |c| {
         const M = comptime camelName(c.name);
@@ -563,17 +562,19 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             try w.print("    u := w.ui\n    h, err := u.handle(w)\n    if err != nil {{\n        {s}\n    }}\n", .{ret})
         else
             try w.writeAll("    var err error\n");
+        // The strings and the options go in the scratch of u.
+        if (comptime hasOpts(c) or hasPos(c, .string)) try w.writeAll("    m := u.sc.mark()\n    defer u.sc.pop(m)\n");
         inline for (comptime posNames(c)) |n| {
             const FT = @FieldType(c.Options, n);
             switch (comptime kindOf(FT)) {
-                .string => try w.print("    {s}C := cstr({s})\n", .{ n, n }),
+                .string => try w.print("    {s}C := u.sc.str({s})\n", .{ n, n }),
                 .int, .float => {},
                 .widget => try w.print("    {s}H, err := u.handle({s})\n    if err != nil {{\n        {s}\n    }}\n", .{ n, n, ret }),
                 .callback => try w.print("    {s}C, {s}Data := u.{s}({s})\n", .{ n, n, comptime goCallback(FT), n }),
                 else => unreachable,
             }
         }
-        if (comptime hasOpts(c)) try w.print("    c, free, err := o.c(u)\n    if err != nil {{\n        {s}\n    }}\n    defer free()\n", .{ret});
+        if (comptime hasOpts(c)) try w.print("    c, err := o.c(u)\n    if err != nil {{\n        {s}\n    }}\n", .{ret});
         // A call with a result goes through a C wrapper that gives the
         // result by value, as the getters of go.zig do.
         if (c.Result != void) try cWrap(w, c);
@@ -591,7 +592,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 else => unreachable,
             }
         }
-        if (comptime hasOpts(c)) try w.writeAll(", &c");
+        if (comptime hasOpts(c)) try w.writeAll(", c");
         try w.writeAll(switch (c.Result) {
             void => "))\n    return err\n}\n",
             []const u8 => ")\n    if err = u.check(r.rc); err != nil {\n        return \"\", err\n    }\n    return C.GoStringN(r.p, C.int(r.n)), nil\n}\n",
@@ -814,4 +815,12 @@ fn cWrap(w: *Writer, comptime c: type) !void {
     }
     if (comptime hasOpts(c)) try w.writeAll(", opts");
     try w.writeAll(if (c.Result == []const u8) ", &r.p, &r.n); return r; }\n" else ", &r.v); return r; }\n");
+}
+
+/// True when the call `c` has a positional argument of the kind `kind`.
+fn hasPos(comptime c: type, comptime kind: anytype) bool {
+    inline for (comptime posNames(c)) |n| {
+        if (comptime kindOf(@FieldType(c.Options, n)) == kind) return true;
+    }
+    return false;
 }

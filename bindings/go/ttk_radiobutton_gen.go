@@ -42,9 +42,9 @@ type TtkRadiobuttonOptions struct {
 	Class        *string
 }
 
-func (o TtkRadiobuttonOptions) c(u *App) (C.ztk_ttk_radiobutton_options, func()) {
-	var c C.ztk_ttk_radiobutton_options
-	ps := new(pins)
+func (o TtkRadiobuttonOptions) c(u *App) *C.ztk_ttk_radiobutton_options {
+	c := (*C.ztk_ttk_radiobutton_options)(u.sc.alloc(C.sizeof_ztk_ttk_radiobutton_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -99,7 +99,7 @@ func (o TtkRadiobuttonOptions) c(u *App) (C.ztk_ttk_radiobutton_options, func())
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkRadiobutton is a ttk_radiobutton.
@@ -114,10 +114,11 @@ func (u *App) TtkRadiobutton(parent Widget, o TtkRadiobuttonOptions) (TtkRadiobu
 	if err != nil {
 		return TtkRadiobutton{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_radiobutton_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_radiobutton_create(u.abi(), p, c, &h)); err != nil {
 		return TtkRadiobutton{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -131,9 +132,9 @@ func (x TtkRadiobutton) Set(o TtkRadiobuttonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_radiobutton_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_radiobutton_set(u.abi(), a, o.c(u)))
 }
 
 // GetValue gives the option value (ztk_ttk_radiobutton_get_value).

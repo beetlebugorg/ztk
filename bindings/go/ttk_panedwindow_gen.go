@@ -29,9 +29,9 @@ type TtkPanedwindowOptions struct {
 	Class     *string
 }
 
-func (o TtkPanedwindowOptions) c(u *App) (C.ztk_ttk_panedwindow_options, func()) {
-	var c C.ztk_ttk_panedwindow_options
-	ps := new(pins)
+func (o TtkPanedwindowOptions) c(u *App) *C.ztk_ttk_panedwindow_options {
+	c := (*C.ztk_ttk_panedwindow_options)(u.sc.alloc(C.sizeof_ztk_ttk_panedwindow_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -63,7 +63,7 @@ func (o TtkPanedwindowOptions) c(u *App) (C.ztk_ttk_panedwindow_options, func())
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkPanedwindow is a ttk_panedwindow.
@@ -78,10 +78,11 @@ func (u *App) TtkPanedwindow(parent Widget, o TtkPanedwindowOptions) (TtkPanedwi
 	if err != nil {
 		return TtkPanedwindow{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_panedwindow_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_panedwindow_create(u.abi(), p, c, &h)); err != nil {
 		return TtkPanedwindow{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -95,9 +96,9 @@ func (x TtkPanedwindow) Set(o TtkPanedwindowOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_panedwindow_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_panedwindow_set(u.abi(), a, o.c(u)))
 }
 
 // GetOrient gives the option orient (ztk_ttk_panedwindow_get_orient).

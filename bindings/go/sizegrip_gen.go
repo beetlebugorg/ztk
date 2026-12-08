@@ -23,9 +23,9 @@ type SizegripOptions struct {
 	Class     *string
 }
 
-func (o SizegripOptions) c(u *App) (C.ztk_sizegrip_options, func()) {
-	var c C.ztk_sizegrip_options
-	ps := new(pins)
+func (o SizegripOptions) c(u *App) *C.ztk_sizegrip_options {
+	c := (*C.ztk_sizegrip_options)(u.sc.alloc(C.sizeof_ztk_sizegrip_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -46,7 +46,7 @@ func (o SizegripOptions) c(u *App) (C.ztk_sizegrip_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // Sizegrip is a sizegrip.
@@ -62,10 +62,11 @@ func (u *App) Sizegrip(parent Widget, o SizegripOptions) (Sizegrip, error) {
 	if err != nil {
 		return Sizegrip{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_sizegrip_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_sizegrip_create(u.abi(), p, c, &h)); err != nil {
 		return Sizegrip{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -79,9 +80,9 @@ func (x Sizegrip) Set(o SizegripOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_sizegrip_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_sizegrip_set(u.abi(), a, o.c(u)))
 }
 
 // GetTakefocus gives the option takefocus (ztk_sizegrip_get_takefocus).

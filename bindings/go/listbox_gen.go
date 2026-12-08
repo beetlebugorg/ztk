@@ -66,9 +66,9 @@ type ListboxOptions struct {
 	Emptytext           *string
 }
 
-func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
-	var c C.ztk_listbox_options
-	ps := new(pins)
+func (o ListboxOptions) c(u *App) *C.ztk_listbox_options {
+	c := (*C.ztk_listbox_options)(u.sc.alloc(C.sizeof_ztk_listbox_options))
+	ps := &u.sc
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
@@ -166,7 +166,7 @@ func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 	if o.Emptytext != nil {
 		c.emptytext = ps.str(*o.Emptytext)
 	}
-	return c, ps.free
+	return c
 }
 
 // Listbox is a listbox.
@@ -182,10 +182,11 @@ func (u *App) Listbox(parent Widget, o ListboxOptions) (Listbox, error) {
 	if err != nil {
 		return Listbox{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_listbox_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_listbox_create(u.abi(), p, c, &h)); err != nil {
 		return Listbox{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -199,9 +200,9 @@ func (x Listbox) Set(o ListboxOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_listbox_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_listbox_set(u.abi(), a, o.c(u)))
 }
 
 // The height in lines.

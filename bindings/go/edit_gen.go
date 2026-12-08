@@ -34,8 +34,10 @@ func (w Widget) EntryInsert(index string, text string) error {
 	if err != nil {
 		return err
 	}
-	indexC := cstr(index)
-	textC := cstr(text)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	indexC := u.sc.str(index)
+	textC := u.sc.str(text)
 	err = u.check(C.ztk_entry_insert(u.abi(), h, indexC, textC))
 	return err
 }
@@ -47,8 +49,10 @@ func (w Widget) EntryDelete(first string, last string) error {
 	if err != nil {
 		return err
 	}
-	firstC := cstr(first)
-	lastC := cstr(last)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	firstC := u.sc.str(first)
+	lastC := u.sc.str(last)
 	err = u.check(C.ztk_entry_delete(u.abi(), h, firstC, lastC))
 	return err
 }
@@ -60,7 +64,9 @@ func (w Widget) EntryIcursor(index string) error {
 	if err != nil {
 		return err
 	}
-	indexC := cstr(index)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	indexC := u.sc.str(index)
 	err = u.check(C.ztk_entry_icursor(u.abi(), h, indexC))
 	return err
 }
@@ -72,8 +78,10 @@ func (w Widget) EntrySelect(first string, last string) error {
 	if err != nil {
 		return err
 	}
-	firstC := cstr(first)
-	lastC := cstr(last)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	firstC := u.sc.str(first)
+	lastC := u.sc.str(last)
 	err = u.check(C.ztk_entry_select(u.abi(), h, firstC, lastC))
 	return err
 }

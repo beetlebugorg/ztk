@@ -29,10 +29,9 @@ type MessageBox struct {
 	Parent  *Widget
 }
 
-func (o MessageBox) c(u *App) (C.ztk_message_box_options, func(), error) {
-	var c C.ztk_message_box_options
-	ps := new(pins)
-	free := ps.free
+func (o MessageBox) c(u *App) (*C.ztk_message_box_options, error) {
+	c := (*C.ztk_message_box_options)(u.sc.alloc(C.sizeof_ztk_message_box_options))
+	ps := &u.sc
 	if o.Title != nil {
 		c.title = ps.str(*o.Title)
 	}
@@ -54,12 +53,11 @@ func (o MessageBox) c(u *App) (C.ztk_message_box_options, func(), error) {
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.parent = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of `tk_chooseColor`.
@@ -70,10 +68,9 @@ type ChooseColor struct {
 	Parent       *Widget
 }
 
-func (o ChooseColor) c(u *App) (C.ztk_choose_color_options, func(), error) {
-	var c C.ztk_choose_color_options
-	ps := new(pins)
-	free := ps.free
+func (o ChooseColor) c(u *App) (*C.ztk_choose_color_options, error) {
+	c := (*C.ztk_choose_color_options)(u.sc.alloc(C.sizeof_ztk_choose_color_options))
+	ps := &u.sc
 	if o.Initialcolor != nil {
 		c.initialcolor = ps.str(*o.Initialcolor)
 	}
@@ -83,12 +80,11 @@ func (o ChooseColor) c(u *App) (C.ztk_choose_color_options, func(), error) {
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.parent = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of `tk_getOpenFile` and `tk_getSaveFile`.
@@ -102,10 +98,9 @@ type FileDialog struct {
 	Parent           *Widget
 }
 
-func (o FileDialog) c(u *App) (C.ztk_file_dialog_options, func(), error) {
-	var c C.ztk_file_dialog_options
-	ps := new(pins)
-	free := ps.free
+func (o FileDialog) c(u *App) (*C.ztk_file_dialog_options, error) {
+	c := (*C.ztk_file_dialog_options)(u.sc.alloc(C.sizeof_ztk_file_dialog_options))
+	ps := &u.sc
 	if o.Title != nil {
 		c.title = ps.str(*o.Title)
 	}
@@ -124,12 +119,11 @@ func (o FileDialog) c(u *App) (C.ztk_file_dialog_options, func(), error) {
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.parent = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of `tk_chooseDirectory`.
@@ -141,10 +135,9 @@ type ChooseDirectory struct {
 	Parent     *Widget
 }
 
-func (o ChooseDirectory) c(u *App) (C.ztk_choose_directory_options, func(), error) {
-	var c C.ztk_choose_directory_options
-	ps := new(pins)
-	free := ps.free
+func (o ChooseDirectory) c(u *App) (*C.ztk_choose_directory_options, error) {
+	c := (*C.ztk_choose_directory_options)(u.sc.alloc(C.sizeof_ztk_choose_directory_options))
+	ps := &u.sc
 	if o.Title != nil {
 		c.title = ps.str(*o.Title)
 	}
@@ -158,23 +151,23 @@ func (o ChooseDirectory) c(u *App) (C.ztk_choose_directory_options, func(), erro
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.parent = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // MessageBox shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
 func (u *App) MessageBox(o MessageBox) (string, error) {
 	var err error
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_message_box(u.abi(), &c)
+	r := C.ztk_go_message_box(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -184,12 +177,13 @@ func (u *App) MessageBox(o MessageBox) (string, error) {
 // ChooseColor shows the color chooser and gives the color, such as #ff8000, or an empty text when the user cancels (tk_chooseColor).
 func (u *App) ChooseColor(o ChooseColor) (string, error) {
 	var err error
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_choose_color(u.abi(), &c)
+	r := C.ztk_go_choose_color(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -199,12 +193,13 @@ func (u *App) ChooseColor(o ChooseColor) (string, error) {
 // GetOpenFile shows the file chooser to open a file and gives its path, or an empty text when the user cancels (tk_getOpenFile).
 func (u *App) GetOpenFile(o FileDialog) (string, error) {
 	var err error
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_get_open_file(u.abi(), &c)
+	r := C.ztk_go_get_open_file(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -214,12 +209,13 @@ func (u *App) GetOpenFile(o FileDialog) (string, error) {
 // GetSaveFile shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile).
 func (u *App) GetSaveFile(o FileDialog) (string, error) {
 	var err error
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_get_save_file(u.abi(), &c)
+	r := C.ztk_go_get_save_file(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -229,12 +225,13 @@ func (u *App) GetSaveFile(o FileDialog) (string, error) {
 // ChooseDirectory shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory).
 func (u *App) ChooseDirectory(o ChooseDirectory) (string, error) {
 	var err error
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_choose_directory(u.abi(), &c)
+	r := C.ztk_go_choose_directory(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}

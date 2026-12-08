@@ -68,9 +68,9 @@ type LabelOptions struct {
 	Width               *int
 }
 
-func (o LabelOptions) c(u *App) (C.ztk_label_options, func()) {
-	var c C.ztk_label_options
-	ps := new(pins)
+func (o LabelOptions) c(u *App) *C.ztk_label_options {
+	c := (*C.ztk_label_options)(u.sc.alloc(C.sizeof_ztk_label_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -171,7 +171,7 @@ func (o LabelOptions) c(u *App) (C.ztk_label_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Label is a label.
@@ -185,10 +185,11 @@ func (u *App) Label(parent Widget, o LabelOptions) (Label, error) {
 	if err != nil {
 		return Label{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_label_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_label_create(u.abi(), p, c, &h)); err != nil {
 		return Label{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -202,9 +203,9 @@ func (x Label) Set(o LabelOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_label_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_label_set(u.abi(), a, o.c(u)))
 }
 
 // GetText gives the option text (ztk_label_get_text).

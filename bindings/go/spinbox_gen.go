@@ -107,9 +107,9 @@ type SpinboxOptions struct {
 	Placeholderforeground *string
 }
 
-func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
-	var c C.ztk_spinbox_options
-	ps := new(pins)
+func (o SpinboxOptions) c(u *App) *C.ztk_spinbox_options {
+	c := (*C.ztk_spinbox_options)(u.sc.alloc(C.sizeof_ztk_spinbox_options))
+	ps := &u.sc
 	if o.From != nil {
 		c.set_from = true
 		c.from = C.double(*o.From)
@@ -276,7 +276,7 @@ func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 	if o.Placeholderforeground != nil {
 		c.placeholderforeground = ps.str(*o.Placeholderforeground)
 	}
-	return c, ps.free
+	return c
 }
 
 // Spinbox is a spinbox.
@@ -291,10 +291,11 @@ func (u *App) Spinbox(parent Widget, o SpinboxOptions) (Spinbox, error) {
 	if err != nil {
 		return Spinbox{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_spinbox_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_spinbox_create(u.abi(), p, c, &h)); err != nil {
 		return Spinbox{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -308,9 +309,9 @@ func (x Spinbox) Set(o SpinboxOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_spinbox_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_spinbox_set(u.abi(), a, o.c(u)))
 }
 
 // GetFrom gives the option from (ztk_spinbox_get_from).

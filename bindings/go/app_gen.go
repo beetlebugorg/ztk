@@ -22,15 +22,13 @@ type Toast struct {
 	Duration *int
 }
 
-func (o Toast) c(u *App) (C.ztk_toast_options, func(), error) {
-	var c C.ztk_toast_options
-	free := func() {}
-	_ = u
+func (o Toast) c(u *App) (*C.ztk_toast_options, error) {
+	c := (*C.ztk_toast_options)(u.sc.alloc(C.sizeof_ztk_toast_options))
 	if o.Duration != nil {
 		c.set_duration = true
 		c.duration = C.int64_t(*o.Duration)
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // Bell rings the bell of the display of the widget (bell).
@@ -47,13 +45,14 @@ func (w Widget) Bell() error {
 // Toast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func (u *App) Toast(text string, o Toast) (string, error) {
 	var err error
-	textC := cstr(text)
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	textC := u.sc.str(text)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_toast(u.abi(), textC, &c)
+	r := C.ztk_go_toast(u.abi(), textC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -67,7 +66,9 @@ func (w Widget) Tooltip(text string) error {
 	if err != nil {
 		return err
 	}
-	textC := cstr(text)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	textC := u.sc.str(text)
 	err = u.check(C.ztk_tooltip(u.abi(), h, textC))
 	return err
 }
@@ -75,7 +76,9 @@ func (w Widget) Tooltip(text string) error {
 // Has true when the system and the backend have the feature, such as tray or native-menus (ztk::has).
 func (u *App) Has(feature string) (bool, error) {
 	var err error
-	featureC := cstr(feature)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	featureC := u.sc.str(feature)
 	r := C.ztk_go_has(u.abi(), featureC)
 	err = u.check(r.rc)
 	return bool(r.v), err

@@ -79,9 +79,9 @@ type ScaleOptions struct {
 	Width               *int
 }
 
-func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
-	var c C.ztk_scale_options
-	ps := new(pins)
+func (o ScaleOptions) c(u *App) *C.ztk_scale_options {
+	c := (*C.ztk_scale_options)(u.sc.alloc(C.sizeof_ztk_scale_options))
+	ps := &u.sc
 	if o.From != nil {
 		c.set_from = true
 		c.from = C.double(*o.From)
@@ -198,7 +198,7 @@ func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Scale is a scale.
@@ -213,10 +213,11 @@ func (u *App) Scale(parent Widget, o ScaleOptions) (Scale, error) {
 	if err != nil {
 		return Scale{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_scale_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_scale_create(u.abi(), p, c, &h)); err != nil {
 		return Scale{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -230,9 +231,9 @@ func (x Scale) Set(o ScaleOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_scale_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_scale_set(u.abi(), a, o.c(u)))
 }
 
 // GetFrom gives the option from (ztk_scale_get_from).

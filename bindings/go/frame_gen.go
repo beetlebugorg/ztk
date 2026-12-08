@@ -47,9 +47,9 @@ type FrameOptions struct {
 	Visual              *string
 }
 
-func (o FrameOptions) c(u *App) (C.ztk_frame_options, func()) {
-	var c C.ztk_frame_options
-	ps := new(pins)
+func (o FrameOptions) c(u *App) *C.ztk_frame_options {
+	c := (*C.ztk_frame_options)(u.sc.alloc(C.sizeof_ztk_frame_options))
+	ps := &u.sc
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
@@ -114,7 +114,7 @@ func (o FrameOptions) c(u *App) (C.ztk_frame_options, func()) {
 	if o.Visual != nil {
 		c.visual = ps.str(*o.Visual)
 	}
-	return c, ps.free
+	return c
 }
 
 // Frame is a frame.
@@ -128,10 +128,11 @@ func (u *App) Frame(parent Widget, o FrameOptions) (Frame, error) {
 	if err != nil {
 		return Frame{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_frame_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_frame_create(u.abi(), p, c, &h)); err != nil {
 		return Frame{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -145,9 +146,9 @@ func (x Frame) Set(o FrameOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_frame_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_frame_set(u.abi(), a, o.c(u)))
 }
 
 // GetWidth gives the option width (ztk_frame_get_width).

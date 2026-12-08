@@ -57,9 +57,9 @@ type LabelframeOptions struct {
 	Width               *int
 }
 
-func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
-	var c C.ztk_labelframe_options
-	ps := new(pins)
+func (o LabelframeOptions) c(u *App) *C.ztk_labelframe_options {
+	c := (*C.ztk_labelframe_options)(u.sc.alloc(C.sizeof_ztk_labelframe_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -139,7 +139,7 @@ func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Labelframe is a labelframe.
@@ -154,10 +154,11 @@ func (u *App) Labelframe(parent Widget, o LabelframeOptions) (Labelframe, error)
 	if err != nil {
 		return Labelframe{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_labelframe_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_labelframe_create(u.abi(), p, c, &h)); err != nil {
 		return Labelframe{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -171,9 +172,9 @@ func (x Labelframe) Set(o LabelframeOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_labelframe_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_labelframe_set(u.abi(), a, o.c(u)))
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_labelframe_get_borderwidth).

@@ -31,7 +31,9 @@ func (w Widget) ClipboardAppend(text string) error {
 	if err != nil {
 		return err
 	}
-	textC := cstr(text)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	textC := u.sc.str(text)
 	err = u.check(C.ztk_clipboard_append(u.abi(), h, textC))
 	return err
 }

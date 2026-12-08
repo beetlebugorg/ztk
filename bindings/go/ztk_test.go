@@ -588,3 +588,41 @@ func TestPackageFuncs(t *testing.T) {
 		t.Fatal("a second Init gave no error")
 	}
 }
+
+// The arguments of a call go in the C scratch of the App: a string
+// bigger than its buffer, and a call in a callback, give the same
+// result, and each call pops the scratch back to where it was.
+func TestScratch(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	l, err := u.Label(u.Root(), LabelOptions{Text: Ptr("a")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	big := strings.Repeat("x", scratchSize+100)
+	if err := l.Set(LabelOptions{Text: &big, Foreground: Ptr("red")}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := l.GetText(); got != big {
+		t.Fatalf("text of %d bytes, want %d", len(got), len(big))
+	}
+	if got, _ := l.GetForeground(); got != "red" {
+		t.Fatalf("foreground %q", got)
+	}
+	b, err := u.Button(u.Root(), ButtonOptions{Text: Ptr("b"), Command: func(Widget) {
+		l.Set(LabelOptions{Text: Ptr("from the callback")})
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Invoke()
+	if got, _ := l.GetText(); got != "from the callback" {
+		t.Fatalf("text %q", got)
+	}
+	if u.sc.top != 0 || len(u.sc.big) != 0 {
+		t.Fatalf("scratch at %d with %d pieces after the calls", u.sc.top, len(u.sc.big))
+	}
+}

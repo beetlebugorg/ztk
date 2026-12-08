@@ -26,11 +26,9 @@ type CanvasItem struct {
 	Tags    *string
 }
 
-func (o CanvasItem) c(u *App) (C.ztk_canvas_item_options, func(), error) {
-	var c C.ztk_canvas_item_options
-	ps := new(pins)
-	free := ps.free
-	_ = u
+func (o CanvasItem) c(u *App) (*C.ztk_canvas_item_options, error) {
+	c := (*C.ztk_canvas_item_options)(u.sc.alloc(C.sizeof_ztk_canvas_item_options))
+	ps := &u.sc
 	if o.Fill != nil {
 		c.fill = ps.str(*o.Fill)
 	}
@@ -47,7 +45,7 @@ func (o CanvasItem) c(u *App) (C.ztk_canvas_item_options, func(), error) {
 	if o.Tags != nil {
 		c.tags = ps.str(*o.Tags)
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // CanvasCreateItem makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create).
@@ -57,14 +55,15 @@ func (w Widget) CanvasCreateItem(kind string, coords string, o CanvasItem) (stri
 	if err != nil {
 		return "", err
 	}
-	kindC := cstr(kind)
-	coordsC := cstr(coords)
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	kindC := u.sc.str(kind)
+	coordsC := u.sc.str(coords)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_canvas_create_item(u.abi(), h, kindC, coordsC, &c)
+	r := C.ztk_go_canvas_create_item(u.abi(), h, kindC, coordsC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -78,8 +77,10 @@ func (w Widget) CanvasCoords(item string, coords string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
-	coordsC := cstr(coords)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	coordsC := u.sc.str(coords)
 	err = u.check(C.ztk_canvas_coords(u.abi(), h, itemC, coordsC))
 	return err
 }
@@ -91,9 +92,11 @@ func (w Widget) CanvasItemconfigure(item string, option string, value string) er
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
-	optionC := cstr(option)
-	valueC := cstr(value)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	optionC := u.sc.str(option)
+	valueC := u.sc.str(value)
 	err = u.check(C.ztk_canvas_itemconfigure(u.abi(), h, itemC, optionC, valueC))
 	return err
 }
@@ -105,8 +108,10 @@ func (w Widget) CanvasItemcget(item string, option string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	itemC := cstr(item)
-	optionC := cstr(option)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	optionC := u.sc.str(option)
 	r := C.ztk_go_canvas_itemcget(u.abi(), h, itemC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -121,7 +126,9 @@ func (w Widget) CanvasMove(item string, dx int, dy int) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_canvas_move(u.abi(), h, itemC, C.int64_t(dx), C.int64_t(dy)))
 	return err
 }
@@ -133,7 +140,9 @@ func (w Widget) CanvasDelete(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_canvas_delete(u.abi(), h, itemC))
 	return err
 }
@@ -145,7 +154,9 @@ func (w Widget) CanvasRaise(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_canvas_raise(u.abi(), h, itemC))
 	return err
 }

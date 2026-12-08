@@ -67,9 +67,9 @@ type CanvasOptions struct {
 	Yscrollincrement    *int
 }
 
-func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
-	var c C.ztk_canvas_options
-	ps := new(pins)
+func (o CanvasOptions) c(u *App) *C.ztk_canvas_options {
+	c := (*C.ztk_canvas_options)(u.sc.alloc(C.sizeof_ztk_canvas_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -173,7 +173,7 @@ func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 		c.set_yscrollincrement = true
 		c.yscrollincrement = C.int64_t(*o.Yscrollincrement)
 	}
-	return c, ps.free
+	return c
 }
 
 // Canvas is a canvas.
@@ -189,10 +189,11 @@ func (u *App) Canvas(parent Widget, o CanvasOptions) (Canvas, error) {
 	if err != nil {
 		return Canvas{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_canvas_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_canvas_create(u.abi(), p, c, &h)); err != nil {
 		return Canvas{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -206,9 +207,9 @@ func (x Canvas) Set(o CanvasOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_canvas_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_canvas_set(u.abi(), a, o.c(u)))
 }
 
 // GetBackground gives the option background (ztk_canvas_get_background).
