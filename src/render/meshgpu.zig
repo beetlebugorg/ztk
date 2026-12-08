@@ -56,35 +56,45 @@ pub const Vert = extern struct {
 /// (`Scene.resolve`), as a renderer that reads the node table draws it.
 pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index: u32, out: *std.ArrayList(Vert)) !void {
     const start = out.items.len;
-    try appendFlat(gpa, scene, q, out);
+    if (q.node == 0 or q.node >= scene.nodes.items.len) {
+        try appendFlat(gpa, scene, q, .{}, out);
+    } else {
+        // The points and the half width of a stroke under the scale of
+        // the node, so the band of the edges stays one device pixel.
+        const r = scene.resolve(q.*);
+        try appendFlat(gpa, scene, &r, scene.nodes.items[q.node], out);
+    }
     for (out.items[start..]) |*v| {
         v.quad = index;
         v.paint = q.shape;
     }
-    if (q.node == 0 or q.node >= scene.nodes.items.len) return;
-    const nd = scene.nodes.items[q.node];
-    const clip = scene.resolve(q.*).clip;
-    for (out.items[start..]) |*v| {
-        v.pos[0] += nd.tx;
-        v.pos[1] += nd.ty;
-        v.clip = clip;
-    }
 }
 
-fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: *std.ArrayList(Vert)) !void {
+/// The mesh points of a scene under the scale and the move of a node.
+const Pts = struct {
+    raw: []const [6]f32,
+    nd: scene_mod.Node,
+
+    fn at(p: Pts, k: u32) [6]f32 {
+        return p.nd.point(p.raw[k]);
+    }
+};
+
+fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: scene_mod.Node, out: *std.ArrayList(Vert)) !void {
     const first: usize = q.mesh[0];
     const count: usize = q.mesh[1];
     if (first + count > scene.mesh_idx.items.len) return;
     const idx = scene.mesh_idx.items[first..][0..count];
-    const pts = scene.mesh_pts.items;
-    for (idx) |k| if (k >= pts.len) return;
+    const raw = scene.mesh_pts.items;
+    for (idx) |k| if (k >= raw.len) return;
+    const pts: Pts = .{ .raw = raw, .nd = nd };
     const a = q.fill[3] * q.params[3];
     const color: [4]f32 = .{ q.fill[0] * a, q.fill[1] * a, q.fill[2] * a, a };
     const hw = q.params[2];
     if (hw > 0) {
         const grow = (hw + 0.5) / hw;
         for (idx) |k| {
-            const p = pts[k];
+            const p = pts.at(k);
             const off: [2]f32 = .{ p[2] * grow, p[3] * grow };
             const ext: [2]f32 = .{ p[4] * grow, p[5] * grow };
             try out.append(gpa, .{ .pos = .{ p[0] + off[0] + ext[0], p[1] + off[1] + ext[1] }, .off = off, .ext = ext, .hw = hw, .cov = 1, .color = color, .clip = q.clip });
@@ -117,7 +127,7 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: 
             const i = idx[t + e];
             const j = idx[t + (e + 1) % 3];
             if (edges.get(.{ @min(i, j), @max(i, j) }).? != 1) continue;
-            const n = normal(pts[i], pts[j], pts[idx[t + (e + 2) % 3]]) orelse continue;
+            const n = normal(pts.at(i), pts.at(j), pts.at(idx[t + (e + 2) % 3])) orelse continue;
             try outer.append(gpa, .{ .i = i, .j = j });
             for ([2]u32{ i, j }) |k| {
                 const g = try sums.getOrPut(gpa, k);
@@ -127,13 +137,13 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: 
         }
     }
     // The triangles inside, at the moved points.
-    for (idx) |k| try out.append(gpa, vert(moved(pts[k], sums.get(k), -1), 1, color, q.clip));
+    for (idx) |k| try out.append(gpa, vert(moved(pts.at(k), sums.get(k), -1), 1, color, q.clip));
     // The bands of the outer edges.
     for (outer.items) |o| {
-        const in_p = vert(moved(pts[o.i], sums.get(o.i), -1), 1, color, q.clip);
-        const in_q = vert(moved(pts[o.j], sums.get(o.j), -1), 1, color, q.clip);
-        const out_p = vert(moved(pts[o.i], sums.get(o.i), 1), 0, color, q.clip);
-        const out_q = vert(moved(pts[o.j], sums.get(o.j), 1), 0, color, q.clip);
+        const in_p = vert(moved(pts.at(o.i), sums.get(o.i), -1), 1, color, q.clip);
+        const in_q = vert(moved(pts.at(o.j), sums.get(o.j), -1), 1, color, q.clip);
+        const out_p = vert(moved(pts.at(o.i), sums.get(o.i), 1), 0, color, q.clip);
+        const out_q = vert(moved(pts.at(o.j), sums.get(o.j), 1), 0, color, q.clip);
         try out.appendSlice(gpa, &.{ in_p, in_q, out_q, in_p, out_q, out_p });
     }
 }

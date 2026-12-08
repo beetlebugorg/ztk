@@ -452,13 +452,22 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 **Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill`, `-clip BOOL`, and `-visible BOOL`. `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
 
+**Zoom levels.** A zoom of the view tessellates at fixed levels, as the zoom of a chart or a map does, and scales between them:
+
+1. The levels are the powers of 2 of the zoom: ..., 0.25, 0.5, 1, 2, 4, .... A zoom paints at the nearest level in log scale, so the scale between the level and the zoom is from 1/√2 to √2.
+2. The items paint at the device scale times the level into the node of the retained paint (the node that a pan moves today), and the node has a scale, the zoom over the level, as well as its move. A renderer applies the scale of a node to the quads and the mesh points of the node, as it applies the move (`Scene.resolve`, the node table of Vulkan).
+3. A zoom inside the same level, and a pan, change the node: no item paints and no shape tessellates. The paint covers the view and half a view on each side at the level, so a zoom out by up to √2 still has the edges.
+4. At rest (no change of the zoom for 150 ms), or when the zoom goes to a new level, the items paint at the level of the zoom. The first frame at a new level paints only the view, as the first paint of the retained paint does today.
+5. A stroke width scales with the zoom, so the triangles of a scaled mesh are the shape at that zoom. The band of the anti-aliasing of an edge scales with them, up to √2 times one pixel, until the paint at rest.
+6. Text, images, and bitmaps do not scale in a node: a glyph is the texels of the atlas at one size. Their items paint each frame at the zoom, outside the node and over it, in the order of the items. `-strokescale 0` (ticket E2) paints the same way, as its width does not scale.
+
 **The tile cache.** The paint of a layer with `-cache on` goes through tiles. The default is `off`, so a script turns the cache on for each layer:
 
 1. A tile is 256 by 256 device pixels at one zoom, in an offscreen page.
 2. The CPU renderer rasterizes the leaves of the layer that meet the tile, from the spatial index, in key order.
 3. A frame draws one `image` quad for each visible tile. A pan reuses the tiles and rasterizes the new ones at the edge.
 4. A change of an item marks the tiles under its old and its new box.
-5. During a zoom gesture, the old tiles draw scaled. At rest, the tiles of the new zoom replace them.
+5. During a zoom gesture, the tiles of the level draw scaled, as the meshes of the zoom levels do. At rest, the tiles of the new zoom replace them.
 6. Level of detail: a leaf with a box under one device pixel paints one box quad of its fill color, with an alpha from the area of the box.
 
 A layer of the CPU renderer draws the tiles the same way. The quad count of a frame then depends on the window size, and the item count changes only the time of new tiles. The counts that each renderer reaches (GPU on the desktop, CPU, WebGPU, WebGL 2, CPU in the browser) come from the bench of ticket A2 and of ticket E4.
@@ -686,7 +695,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 
 | Ticket | Work | After | Minutes |
 |---|---|---|---|
-| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. | A8 | 180 |
+| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
 | E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |

@@ -35,7 +35,14 @@ void main() {
     vec4 clip_in = a_clip;
     if (a_node != 0u) {
         Node n = nodes[a_node];
-        rect_in.xy += n.t.xy;
+        // The scale of the node (n.t.z, `Node.s`), then its move.
+        float k = n.t.z;
+        rect_in = vec4(rect_in.xy * k + n.t.xy, rect_in.zw * k);
+        // A scaled clip has its edges on whole pixels (`Scene.resolve`).
+        if (k != 1.0) {
+            vec2 e0 = floor(clip_in.xy * k + 0.5);
+            clip_in = vec4(e0, floor((clip_in.xy + clip_in.zw) * k + 0.5) - e0);
+        }
         vec2 c0 = max(clip_in.xy + n.t.xy, n.clip.xy);
         vec2 c1 = min(clip_in.xy + clip_in.zw + n.t.xy, n.clip.xy + n.clip.zw);
         clip_in = vec4(c0, max(c1 - c0, vec2(0.0)));

@@ -45,8 +45,21 @@ pub const Backdrop = struct {
 pub const Node = extern struct {
     tx: f32 = 0,
     ty: f32 = 0,
-    _pad: [2]f32 = .{ 0, 0 },
+    /// The scale of the quads of the node before the move: a point p of
+    /// a quad goes to p s + t. The sizes in device pixels of a quad (the
+    /// rect, the radii, the border, a blur, the width of a stroke) scale
+    /// with it. A glyph does not scale: its texels are the atlas at one
+    /// size. 1 for a node that only moves.
+    s: f32 = 1,
+    _pad: f32 = 0,
     clip: [4]f32 = no_clip,
+
+    /// A point of a mesh (`Scene.mesh_pts`: the anchor, the offset of a
+    /// stroke, the end offset of a cap) under the scale and the move.
+    pub fn point(n: Node, p: [6]f32) [6]f32 {
+        const k = n.s;
+        return .{ p[0] * k + n.tx, p[1] * k + n.ty, p[2] * k, p[3] * k, p[4] * k, p[5] * k };
+    }
 };
 
 /// A clip that cuts nothing, with edges that a float32 holds exactly.
@@ -101,25 +114,64 @@ pub const Scene = struct {
         const n = s.nodes.items[q.node];
         var o = q;
         o.node = 0;
-        o.rect[0] += n.tx;
-        o.rect[1] += n.ty;
-        const x0 = @max(q.clip[0] + n.tx, n.clip[0]);
-        const y0 = @max(q.clip[1] + n.ty, n.clip[1]);
-        const x1 = @min(q.clip[0] + q.clip[2] + n.tx, n.clip[0] + n.clip[2]);
-        const y1 = @min(q.clip[1] + q.clip[3] + n.ty, n.clip[1] + n.clip[3]);
+        const k = n.s;
+        o.rect = .{ q.rect[0] * k + n.tx, q.rect[1] * k + n.ty, q.rect[2] * k, q.rect[3] * k };
+        // A clip of no_clip stays one that cuts nothing. A scaled clip
+        // has its edges on whole pixels, as the builder puts a clip, so
+        // the CPU and the GPU cut the same pixels.
+        const qc: [4]f32 = if (k == 1) q.clip else blk: {
+            const cx0 = @floor(q.clip[0] * k + 0.5);
+            const cy0 = @floor(q.clip[1] * k + 0.5);
+            break :blk .{ cx0, cy0, @floor((q.clip[0] + q.clip[2]) * k + 0.5) - cx0, @floor((q.clip[1] + q.clip[3]) * k + 0.5) - cy0 };
+        };
+        const x0 = @max(qc[0] + n.tx, n.clip[0]);
+        const y0 = @max(qc[1] + n.ty, n.clip[1]);
+        const x1 = @min(qc[0] + qc[2] + n.tx, n.clip[0] + n.clip[2]);
+        const y1 = @min(qc[1] + qc[3] + n.ty, n.clip[1] + n.clip[3]);
         o.clip = .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
+        scaleSizes(&o, n);
         // The matrix of a ramp takes a device point to the paint: a point
-        // of the moved quad first moves back.
+        // of the moved quad first moves back, then scales back.
         if (q.kind == @backingInt(Kind.ramp)) {
-            o.fill2[0] -= q.fill[0] * n.tx + q.fill[2] * n.ty;
-            o.fill2[1] -= q.fill[1] * n.tx + q.fill[3] * n.ty;
+            o.fill = .{ q.fill[0] / k, q.fill[1] / k, q.fill[2] / k, q.fill[3] / k };
+            o.fill2[0] -= (q.fill[0] * n.tx + q.fill[2] * n.ty) / k;
+            o.fill2[1] -= (q.fill[1] * n.tx + q.fill[3] * n.ty) / k;
         }
-        // The same for the paint of a mesh (`MeshPaint` of the raster).
+        // The same for the paint of a mesh (`MeshPaint` of the raster),
+        // whose matrix is in radii and border[0..2].
         if (q.kind == @backingInt(Kind.mesh) and q.shape != 0) {
-            o.border[0] -= q.radii[0] * n.tx + q.radii[2] * n.ty;
-            o.border[1] -= q.radii[1] * n.tx + q.radii[3] * n.ty;
+            o.radii = .{ q.radii[0] / k, q.radii[1] / k, q.radii[2] / k, q.radii[3] / k };
+            o.border[0] -= (q.radii[0] * n.tx + q.radii[2] * n.ty) / k;
+            o.border[1] -= (q.radii[1] * n.tx + q.radii[3] * n.ty) / k;
         }
         return o;
+    }
+
+    /// The sizes in device pixels of a quad, and its other points, under
+    /// the scale and the move of the node N: those of each kind that
+    /// `Node.s` scales.
+    fn scaleSizes(o: *Quad, n: Node) void {
+        const k = n.s;
+        for (&o.radii) |*v| v.* *= k;
+        switch (o.kind) {
+            @backingInt(Kind.box), @backingInt(Kind.hole) => for (&o.border) |*v| {
+                v.* *= k;
+            },
+            // The blur; the hole of an inset shadow (uv a rect, fill2 its
+            // radii), or the center and the band of a flare.
+            @backingInt(Kind.shadow) => {
+                o.params[2] *= k;
+                if (o.params[0] > 1.5) {
+                    o.uv = .{ o.uv[0] * k + n.tx, o.uv[1] * k + n.ty, o.uv[2] * k, if (o.uv[3] < 0) o.uv[3] else o.uv[3] * k };
+                } else if (o.params[0] > 0.5) {
+                    o.uv = .{ o.uv[0] * k + n.tx, o.uv[1] * k + n.ty, o.uv[2] * k, o.uv[3] * k };
+                    for (&o.fill2) |*v| v.* *= k;
+                }
+            },
+            // The half width of a stroke.
+            @backingInt(Kind.mesh) => o.params[2] *= k,
+            else => {},
+        }
     }
 
     /// The lists that `flattened` fills: the quads with their nodes
@@ -186,10 +238,7 @@ pub const Scene = struct {
             const hi = std.mem.max(u32, idx);
             if (hi >= pts.len) continue;
             const nd = s.nodes.items[q.node];
-            for (pts[lo .. hi + 1]) |*p| {
-                p[0] += nd.tx;
-                p[1] += nd.ty;
-            }
+            for (pts[lo .. hi + 1]) |*p| p.* = nd.point(p.*);
         }
         out.mesh_pts = scratch.pts;
         return out;

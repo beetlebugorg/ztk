@@ -163,6 +163,8 @@ fn nodeShift(b: *const Back, new: *const Scene) ?Shift {
         k = i;
     }
     if (k == 0) return null;
+    // A change of the scale of the node moves no old pixel to a new place.
+    if (nn[k].s != old_n[k].s) return null;
     const ddx = nn[k].tx - old_n[k].tx;
     const ddy = nn[k].ty - old_n[k].ty;
     if (ddx != @round(ddx) or ddy != @round(ddy) or @abs(ddx) > 1e6 or @abs(ddy) > 1e6) return null;

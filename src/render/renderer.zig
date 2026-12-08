@@ -390,6 +390,8 @@ pub const History = struct {
         const k = moved orelse return null;
         const a = h.nodes.items[k];
         const b = s.nodes.items[k];
+        // A change of the scale of the node moves no old pixel to a new place.
+        if (a.s != b.s) return null;
         const fdx = b.tx - a.tx;
         const fdy = b.ty - a.ty;
         if (fdx != @round(fdx) or fdy != @round(fdy) or @abs(fdx) > 1e6 or @abs(fdy) > 1e6) return null;

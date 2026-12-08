@@ -1259,3 +1259,84 @@ test "record: a node, a clip of the parent, a picture, or a mesh paint breaks a 
     // The commands of the picture add no command of their own.
     try t.expectEqual(@as(usize, 0), rec.ops.items.len);
 }
+/// A scene of 200 by 120 logical pixels at the scale K: boxes with
+/// radii, a border, and a gradient, a shadow, a clip, a filled polygon,
+/// and a stroke. With `by_hand` the builder has the scale K; else the
+/// content is at scale 1 in a node with the scale K (`Node.s`), as a zoom
+/// between two levels draws it.
+pub fn buildScaled(gpa: std.mem.Allocator, s: *Scene, k: f32, by_hand: bool) !void {
+    const wd: u32 = @intFromFloat(@ceil(200 * k));
+    const ht: u32 = @intFromFloat(@ceil(120 * k));
+    s.reset(wd, ht);
+    var b = Builder.init(gpa, s, if (by_hand) k else 1);
+    try b.box(if (by_hand) .{ .x = 0, .y = 0, .w = 200, .h = 120 } else .{ .x = 0, .y = 0, .w = @intCast(wd), .h = @intCast(ht) }, .{ .fill = c(0xffffff, 255) });
+    const view: geom.Rect = .{ .x = 20, .y = 16, .w = 150, .h = 88 };
+    if (by_hand) {
+        b.pushClip(view);
+    } else {
+        const n = try b.pushNode(0, 0, .{ 20 * k, 16 * k, 150 * k, 88 * k });
+        s.nodes.items[n].s = k;
+        // The clip of the items in the node is in its own units, as the
+        // canvas gives it: the view, not the target at scale 1.
+        b.clip = .{ 20, 16, 150, 88 };
+    }
+    try b.shadow(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ 6, 6, 6, 6 }, .{ .dy = 4, .blur = 8, .color = c(0x000000, 100) });
+    try b.box(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .radii = .{ 6, 6, 6, 6 }, .border = .{ 2, 2, 2, 2 }, .border_color = c(0x112244, 255) });
+    try b.box(.{ .x = 110, .y = 60, .w = 50, .h = 50 }, .{ .fill = c(0xcc6633, 200), .radii = .{ 25, 25, 25, 25 } });
+    b.pushClip(.{ .x = 60, .y = 50, .w = 70, .h = 40 });
+    try b.box(.{ .x = 50, .y = 44, .w = 90, .h = 30 }, .{ .fill = c(0x339966, 255) });
+    b.popClip();
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.moveTo(gpa, 30, 96);
+    try p.lineTo(gpa, 90, 80);
+    try p.lineTo(gpa, 60, 100);
+    try p.close(gpa);
+    try pic.fill(gpa, &p, .{ .color = rgba(0x993399, 0.8) });
+    p.segs.clearRetainingCapacity();
+    try p.moveTo(gpa, 100, 24);
+    try p.lineTo(gpa, 160, 40);
+    try p.lineTo(gpa, 130, 56);
+    try pic.stroke(gpa, &p, .{ .width_px = 3, .join = .miter, .cap = .butt }, .{ .color = rgba(0x222222, 1) });
+    try b.picture(&pic, .identity);
+    if (by_hand) b.popClip() else b.popNode();
+}
+
+test "scene: a node that scales draws what the same content at that scale draws" {
+    const gpa = t.allocator;
+    // The coordinates are even, so each edge of a rect is on a whole
+    // device pixel at each of these scales, as the builder puts it: the
+    // images differ only by the anti-aliasing of the edges of a shape.
+    // (At another scale the builder rounds an edge to a whole pixel and
+    // the node does not, as between two zoom levels.)
+    for ([_]f32{ 1, 2, 1.5, 0.5 }) |k| {
+        var a: Scene = .{};
+        defer a.deinit(gpa);
+        var b: Scene = .{};
+        defer b.deinit(gpa);
+        try buildScaled(gpa, &a, k, false);
+        try buildScaled(gpa, &b, k, true);
+        try t.expect(a.hasNodes());
+        var ia = try newImage(gpa, a.width, a.height);
+        defer gpa.free(ia.pixels);
+        var ib = try newImage(gpa, b.width, b.height);
+        defer gpa.free(ib.pixels);
+        cpu.render(&a, null, &ia);
+        cpu.render(&b, null, &ib);
+        var off: usize = 0;
+        var worst: u8 = 0;
+        for (ia.pixels, ib.pixels) |x, y| {
+            const d = if (x > y) x - y else y - x;
+            worst = @max(worst, d);
+            if (d > 2) off += 1;
+        }
+        if (k == 1) try t.expectEqualSlices(u8, ib.pixels, ia.pixels);
+        // At most 1 % of the channels by more than 2.
+        t.expect(off * 100 <= ia.pixels.len) catch |e| {
+            std.debug.print("scale {d}: {d} of {d} channels off by more than 2, worst {d}\n", .{ k, off, ia.pixels.len, worst });
+            return e;
+        };
+    }
+}

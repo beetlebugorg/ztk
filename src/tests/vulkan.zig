@@ -642,5 +642,29 @@ test "vulkan: meshes with a ramp or a tile paint are near the CPU renderer" {
         try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, moved);
         try compareWith(v, if (moved) "mesh-paint-node" else "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
     }
+    {
+        // A node that moves and scales by 1.5: the paint scales with the mesh.
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, true);
+        s.nodes.items[1].s = 1.5;
+        try compareWith(v, "mesh-paint-scale", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+test "vulkan: a node that scales draws near the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The node table has the scale (`Node.s`): the vertex shaders scale
+    // the quads, and the mesh vertices come scaled from meshgpu.zig.
+    for ([_]f32{ 2, 1.5, 0.5, 0.75 }) |k| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildScaled(t.allocator, &s, k, false);
+        try compareWith(v, "node-scale", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
