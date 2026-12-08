@@ -247,6 +247,26 @@ pub const J = struct {
         return s;
     }
 
+    /// A Java string of UTF-16 units, as a local reference, or null.
+    pub fn string16(j: J, units: []const u16) Obj {
+        const s = j.fun(*const fn (*a.JNIEnv, [*]const u16, i32) callconv(.c) Obj, a.jni.NewString)(j.env, units.ptr, @intCast(units.len));
+        if (j.failed()) return null;
+        return s;
+    }
+
+    /// The UTF-16 units of a Java string (a `CharSequence` gives its
+    /// `toString` first), which the caller frees; empty for null.
+    pub fn units16(j: J, gpa: std.mem.Allocator, seq: Obj) ![]u16 {
+        if (seq == null) return gpa.alloc(u16, 0);
+        const s = j.object(seq, "toString", "()Ljava/lang/String;", &.{});
+        defer j.drop(s);
+        if (s == null) return gpa.alloc(u16, 0);
+        const len: usize = @intCast(@max(j.fun(*const fn (*a.JNIEnv, Obj) callconv(.c) i32, a.jni.GetStringLength)(j.env, s), 0));
+        const chars = j.fun(*const fn (*a.JNIEnv, Obj, ?*u8) callconv(.c) ?[*]const u16, a.jni.GetStringChars)(j.env, s, null) orelse return gpa.alloc(u16, 0);
+        defer j.fun(*const fn (*a.JNIEnv, Obj, [*]const u16) callconv(.c) void, a.jni.ReleaseStringChars)(j.env, s, chars);
+        return gpa.dupe(u16, chars[0..len]);
+    }
+
     /// Appends the UTF-8 form of a Java string (a `CharSequence` gives
     /// its `toString` first) to `out`.
     pub fn utf8(j: J, gpa: std.mem.Allocator, seq: Obj, out: *std.ArrayListUnmanaged(u8)) !void {

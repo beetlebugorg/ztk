@@ -2181,6 +2181,11 @@ pub fn registerNatives(j: J, activity: Obj) bool {
     const playback = @import("../playback.zig");
     const pb = loadClass(j, loader, "org.ztk.Playback");
     if (pb != null and j.register(pb, &playback.natives)) playback.cls = pb else j.dropGlobal(pb);
+    const ime = @import("../ime.zig");
+    const fc = loadClass(j, loader, "org.ztk.Field");
+    if (fc != null and j.register(fc, &ime.field_natives)) ime.field_cls = fc else j.dropGlobal(fc);
+    const ic = loadClass(j, loader, "org.ztk.Input");
+    if (ic != null and j.register(ic, &ime.input_natives)) ime.input_cls = ic else j.dropGlobal(ic);
     return true;
 }
 
