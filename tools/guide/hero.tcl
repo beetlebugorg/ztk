@@ -64,7 +64,7 @@ proc hero::form {p} {
         pack $p.th.$k -side left -padx {0 18}
     }
     set ::th s
-    cls [label $p.b -text "Restart to apply"] badge
+    ztk::badge $p.b -text "Restart to apply" -tone warning
     frame $p.r2 -height 1
     cls $p.r2 rule
     frame $p.btns

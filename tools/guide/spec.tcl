@@ -11,7 +11,7 @@ set spec::palette {
         bg #f6f6f3 surface #ffffff fg #1c1d1f muted #585b61
         line #1c1d1f rule #e2e0da field #ffffff
         accent #a3360e accent-fg #ffffff focus #a3360e ring #e4d8cf
-        warn #f0c24b warn-fg #1c1d1f danger #b42318
+        warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff
         off-fg #8d8f93 off-bg #f0efeb off-line #c9c7c0
         shade rgba(70,35,15,0.14) shade-press rgba(70,35,15,0.21)
         shade-accent rgba(50,10,0,0.39) shade-accent-press rgba(50,10,0,0.49)
@@ -22,7 +22,7 @@ set spec::palette {
         bg #131416 surface #17181b fg #e7e7e3 muted #9c9d99
         line #73767c rule #2a2b2f field #1a1b1e
         accent #f2a36c accent-fg #131416 focus #f2a36c ring #3a2618
-        warn #e6b84a warn-fg #131416 danger #f08a7e
+        warn #e6b84a warn-fg #131416 danger #f08a7e danger-fg #131416
         off-fg #5f6166 off-bg #1a1b1e off-line #3a3b40
         shade rgba(0,0,0,0.53) shade-press rgba(0,0,0,0.60)
         shade-accent rgba(120,50,10,0.42) shade-accent-press rgba(120,50,10,0.53)
@@ -47,6 +47,7 @@ set spec::roles {
     ring      "The quiet ring around panels and controls."
     warn      "Badges that ask for attention."
     danger    "Errors and actions that delete."
+    danger-fg "Text on the danger color."
     track     "The empty part of a slider, a bar, or a scroll area."
     thumb     "The thumb of a scrollbar."
     off-fg    "Text of a control that is off (disabled)."
@@ -54,7 +55,7 @@ set spec::roles {
 set spec::checks {
     {fg bg 4.5} {fg surface 4.5} {muted surface 4.5} {accent-fg accent 4.5}
     {accent surface 3} {line surface 3} {focus surface 3} {warn-fg warn 4.5}
-    {danger surface 4.5}
+    {danger surface 4.5} {danger-fg danger 4.5} {fg rule 4.5}
 }
 
 # The few sizes. Each space, radius, and line in the UI is one of these.
@@ -71,6 +72,7 @@ set spec::covers {
     label {label ttk::label} labelframe {labelframe ttk::labelframe} menubutton {menubutton ttk::menubutton}
     menu menu message message paned {panedwindow ttk::panedwindow} separator ttk::separator
     sizegrip ttk::sizegrip canvas canvas window toplevel
+    badge ztk::badge terminal ztk::terminal
 }
 set spec::radiusUse {s "check boxes, list rows" m "controls, panels, tabs" l "the outer edge of the ring of a panel" flare "the concave foot of a folder tab, where its line turns into the line of the page" full "badges, radio buttons, switches"}
 set spec::lines  {line 1 ring 2 ring-panel 4 focus 2}
@@ -340,15 +342,37 @@ spec::widget scrollbar name Scrollbar cmd ttk::scrollbar \
     measure {} \
     behavior {"The thumb is thin at rest and wider under the pointer."}
 
-spec::widget badge name Badge cmd {label, class badge} \
-    make {label $w -text "Restart to apply"; ztk::class $w add badge} \
-    states {rest {}} \
+spec::widget badge name Badge cmd ztk::badge \
+    make {ztk::badge $w -text "Restart to apply"} \
+    states {
+        neutral {}
+        accent {$w configure -tone accent}
+        warning {$w configure -tone warning}
+        danger {$w configure -tone danger}
+    } \
     rules {
-        rest {} {Label.badge, Frame Label.badge} {background-color warn color warn-fg border-color line box-shadow {rest shade-warn}}
+        neutral {} Badge {background-color rule color fg box-shadow none}
+        accent {} Badge.accent {background-color accent color accent-fg box-shadow none}
+        warning {} Badge.warning {background-color warn color warn-fg box-shadow none}
+        danger {} Badge.danger {background-color danger color danger-fg box-shadow none}
     } \
     parts {{"pill" radius.full {line l} l} {"warn fill" color.warn {gap r} r}} \
-    measure {padx 12 pady 4} \
-    behavior {"A badge states a fact the user must see; it has no action. Keep it to 3 words."}
+    measure {padx 8 pady 0} \
+    behavior {"A badge states a fact the user must see; it has no action. Keep it to 3 words." "It is flat: no line and no shade, and shorter than a control, so it does not look like a button." "-tone names the colors: neutral, accent, warning, or danger."}
+
+spec::widget terminal name Terminal cmd ztk::terminal \
+    make {
+        ztk::terminal $w -width 34 -height 4
+        $w write "$ ztk run app.tcl\r\nready on port 8080\r\n$ "
+    } \
+    states {rest {} focus {focus $w}} \
+    rules {
+        rest {} Terminal {background-color field color fg border-color line}
+        rest {selection} Terminal::selection {background-color accent color accent-fg}
+        focus {} Terminal:focus {border-color focus outline-color focus}
+    } \
+    parts {} measure {} \
+    behavior {"A screen of cells for a shell or a program. Keys go to the program; Ctrl+Shift+C copies."}
 
 spec::widget panel name "Panel and tab" cmd {frame, class panel} \
     make {frame $w -padx 16 -pady 12; ztk::class $w add panel; label $w.l -text "Panel content"; pack $w.l} \
