@@ -93,7 +93,7 @@ float gradientT(vec2 p) {
   if (len <= 0.0) return 0.0;
   return clamp01(((p.x - (f_rect.x + f_rect.z * 0.5)) * dx + (p.y - (f_rect.y + f_rect.w * 0.5)) * dy) / len + 0.5);
 }
-// The t of a ramp quad (kind 6) at p: `rampT` of src/render/raster/raster.zig.
+// The t of a ramp quad (kind 6) at p: rampT of src/render/raster/raster.zig.
 float rampT(vec2 p) {
     float x = f_fill.x * p.x + f_fill.z * p.y + f_fill2.x;
     float y = f_fill.y * p.x + f_fill.w * p.y + f_fill2.y;
@@ -138,7 +138,7 @@ float rampT(vec2 p) {
     return m > 1.0 ? 2.0 - m : m;
 }
 
-// The color of the ramp row of the image page at t: `rampColor`.
+// The color of the ramp row of the image page at t: rampColor.
 vec4 rampColor(float t) {
     float w = max(f_uv.z, 1.0);
     float pos = t * (w - 1.0);
