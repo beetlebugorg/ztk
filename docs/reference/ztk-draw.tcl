@@ -6,9 +6,9 @@ command ztk::draw {
     kind command
     since 1.0.0-beta.15
     synopsis {ztk::draw SUBCOMMAND NAME ?ARG ...?}
-    summary {Makes the named pictures of the drawing API: fills and strokes of paths that a canvas item shows.}
+    summary {Makes the named pictures of the drawing API: fills and strokes of paths, rects, texts, images, states, and other pictures, that a canvas item shows.}
     description {
-        A picture is a list of fills and strokes of paths, in the order of the calls. The path data is the text of the attribute `d` of SVG, with the commands `M L H V C S Q T A Z` and their relative forms. The picture keeps the triangles of each path after the first frame, and makes them again only when the pixels of one unit change by more than a factor of 2. A canvas item of the type `picture` shows a picture at a point: `.c create picture X Y -picture NAME`. Many items can show one picture, each with its own `-transform`.
+        A picture is a list of commands in the order of the calls: fills and strokes of paths, rects, texts, images, the states of `push` and `pop`, and other pictures. The path data is the text of the attribute `d` of SVG, with the commands `M L H V C S Q T A Z` and their relative forms. The picture keeps the triangles of each path after the first frame, and makes them again only when the pixels of one unit change by more than a factor of 2. A canvas item of the type `picture` shows a picture at a point: `.c create picture X Y -picture NAME`. Many items can show one picture, each with its own `-transform`.
 
         The renderers draw the triangles on the GPU, with the same pixels as the CPU renderer within 2 levels. A width of a stroke is in pixels, so a zoom of the item keeps the width of its lines. Each change of a picture paints each canvas again.
     }
@@ -21,7 +21,7 @@ command ztk::draw {
         ztk::draw delete tri
         set r
     } {2}
-    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|clear|delete|names|info ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|names|info ?arg ...?"} {TCL WRONGARGS}
     error {ztk::draw fill nope {M 0 0 L 1 0 L 0 1 Z}} {picture "nope" does not exist} NONE
     error {ztk::draw create e1; ztk::draw fill e1 {L 1 1}} {bad path data "L 1 1"} NONE
 
@@ -66,11 +66,108 @@ command ztk::draw {
         error {ztk::draw create s2; ztk::draw stroke s2 {M 0 0 L 1 1} -cap flat} {bad cap "flat": must be butt, round, or square} NONE
     }
 
+    subcommand rect {
+        synopsis {ztk::draw rect NAME X Y WIDTH HEIGHT ?-color COLOR? ?-radius RADII? ?-smooth BOOL? ?-borderwidth N? ?-bordercolor COLOR? ?-opacity N?}
+        summary {Adds a box with radii, smooth corners, and a border.}
+        description {
+            The renderers draw the box as one quad, as the box of a widget. `-radius` is one radius or four: top-left, top-right, bottom-right, and bottom-left; the default is 0. `-smooth 1` gives smooth corners (superellipses), as `corner-shape: squircle`. `-borderwidth` is the width of the border inside the box, in the units of the picture, and `-bordercolor` its color; the default is black. Under a turn the box is triangles with round corners.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create r1
+            ztk::draw rect r1 0 0 40 20 -color #2060c0 -radius 6 -borderwidth 1 -bordercolor black
+            ztk::draw info r1
+        } {commands 1 bbox {0.0 0.0 40.0 20.0}}
+        error {ztk::draw create e3; ztk::draw rect e3 0 0 1 1 -radius {1 2}} {bad radius "1 2": must be 1 or 4 numbers} NONE
+        error {ztk::draw create e4; ztk::draw rect e4 0 0 1} {wrong # args: should be "ztk::draw rect NAME X Y WIDTH HEIGHT ?-color COLOR? ?-radius RADII? ?-smooth BOOL? ?-borderwidth N? ?-bordercolor COLOR? ?-opacity N?"} {TCL WRONGARGS}
+    }
+
+    subcommand text {
+        synopsis {ztk::draw text NAME X Y TEXT ?-font FONT? ?-color COLOR? ?-opacity N?}
+        summary {Adds a line of text.}
+        description {
+            The left end of the base line of the text is at X Y. `-font` is a font of Tk, a named font or a description such as `{Helvetica 12 bold}`; the default is `TkDefaultFont`. The picture shapes the text at each scale. Under a turn the text turns with it, with the same scale on both axes and no mirror.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create t1
+            ztk::draw text t1 4 14 Depth -font {Helvetica 12}
+            ztk::draw info t1
+        } {commands 1 bbox {4.0 14.0 4.0 14.0}}
+        error {ztk::draw create e5; ztk::draw text e5 0 0 hi -size 3} {bad option "-size": must be -font, -color, or -opacity} NONE
+    }
+
+    subcommand image {
+        synopsis {ztk::draw image NAME PHOTO X Y WIDTH HEIGHT ?-opacity N? ?-nearest BOOL?}
+        summary {Adds a photo stretched to a rect.}
+        description {
+            PHOTO is the name of a photo image, looked up at each frame; a name with no photo is left out. `-nearest 1` gives each pixel the nearest pixel of the photo, so each pixel of the photo is a sharp block; the default is the bilinear filter. A photo larger than 1022 pixels on a side draws as tiles of 126 pixels, the tiles in view only, and more than 32 of them in view leave it out. Under a turn the image is left out.
+        }
+        returns {An empty string.}
+        example {
+            image create photo ph1 -width 2 -height 2
+            ztk::draw create m1
+            ztk::draw image m1 ph1 0 0 16 16 -nearest 1
+            ztk::draw info m1
+        } {commands 1 bbox {0.0 0.0 16.0 16.0}}
+        error {ztk::draw create e6; ztk::draw image e6 ph1 0 0 1 1 -filter x} {bad option "-filter": must be -opacity or -nearest} NONE
+    }
+
+    subcommand push {
+        synopsis {ztk::draw push NAME ?-transform MATRIX? ?-clip RECT? ?-opacity N?}
+        summary {Starts a transform, a clip, and an opacity for the next commands.}
+        description {
+            The state lasts until its `pop`, and states nest. `-transform` is `a b c d e f`, as the `-transform` of a canvas item, inside the transform of the push. `-clip` is `X Y WIDTH HEIGHT` in the units at the push, before its transform; a turned clip clips to the box around it. `-opacity` multiplies the opacity of each next command, and each command blends alone, so overlapping commands show through each other.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create u1
+            ztk::draw push u1 -transform {1 0 0 1 10 10} -clip {0 0 20 20} -opacity 0.5
+            ztk::draw rect u1 0 0 30 30 -color red
+            ztk::draw pop u1
+            ztk::draw info u1
+        } {commands 3 bbox {10.0 10.0 40.0 40.0}}
+        error {ztk::draw create e7; ztk::draw push e7 -transform {1 0 0}} {bad transform "1 0 0": must be a list of 6 numbers} NONE
+    }
+
+    subcommand pop {
+        synopsis {ztk::draw pop NAME}
+        summary {Ends the last state of `push`.}
+        description {
+            A pop with no push counts as a command and has no effect on the frame.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create p1
+            ztk::draw pop p1
+            dict get [ztk::draw info p1] commands
+        } {1}
+        error {ztk::draw create e8; ztk::draw pop e8 x} {wrong # args: should be "ztk::draw pop NAME"} {TCL WRONGARGS}
+    }
+
+    subcommand picture {
+        synopsis {ztk::draw picture NAME OTHER ?-transform MATRIX?}
+        summary {Draws another picture inside the picture.}
+        description {
+            OTHER is the name of a picture, looked up at each frame. It keeps its own triangles, so a symbol makes them once and shows many times. `-transform` applies inside the transform of the current state. A picture inside pictures stops at 8 levels.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create star
+            ztk::draw fill star {M 0 0 L 4 0 L 2 3 Z}
+            ztk::draw create row
+            ztk::draw picture row star
+            ztk::draw picture row star -transform {1 0 0 1 10 0}
+            dict get [ztk::draw info row] commands
+        } {2}
+        error {ztk::draw create e9; ztk::draw picture e9 star -scale 2} {bad option "-scale": must be -transform} NONE
+    }
+
     subcommand clear {
         synopsis {ztk::draw clear NAME}
-        summary {Removes each fill and stroke of a picture.}
+        summary {Removes each command of a picture.}
         description {
-            The picture keeps its name, and each item that shows it draws nothing until the next fill or stroke.
+            The picture keeps its name, and each item that shows it draws no pixel until the next command.
         }
         returns {An empty string.}
         example {
@@ -115,9 +212,9 @@ command ztk::draw {
 
     subcommand info {
         synopsis {ztk::draw info NAME}
-        summary {Gives the count of fills and strokes and the box of a picture.}
+        summary {Gives the count of commands and the box of a picture.}
         description {
-            A dict: `commands`, the count of fills and strokes, and `bbox`, the box x0 y0 x1 y1 in the units of the picture, with half the width of each stroke. `bbox` is empty for a picture with no points.
+            A dict: `commands`, the count of commands, and `bbox`, the box x0 y0 x1 y1 in the units of the picture, with half the width of each stroke: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip and no other picture. `bbox` is empty for a picture with no points.
         }
         returns {A dict.}
         example {
