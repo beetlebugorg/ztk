@@ -5,16 +5,32 @@
 //! context. `focus` gives the document manager to the window with
 //! `AssociateFocus`, or removes it.
 //!
-//! The store has the text of the current composition only, in UTF-16,
-//! and a selection. An input method reads and writes it in edit sessions
-//! that `RequestLock` grants at once through the sink of TSF, or after
-//! the current session ends. After each session, the store gives its
-//! owner a `preedit` with the text and the caret while a composition
-//! runs. When the composition ends, or when text arrives with no
-//! composition, the store gives a `commit` with the text, empties, and
-//! tells the sink of the change. The caret rectangle of `GetTextExt` is
-//! the rectangle of the last `focus`, in screen pixels, so the candidate
-//! window shows next to the widget.
+//! The document of the store is the text of the focused widget around
+//! its insert cursor, from `textContext` (up to 256 characters on each
+//! side), in UTF-16, with the composition of an input method at the
+//! cursor. An input method reads and writes it in edit sessions that
+//! `RequestLock` grants at once through the sink of TSF, or after the
+//! current session ends, so it sees the words before the cursor and can
+//! replace them. The store keeps the range of the composition: the range
+//! of the composition view of TSF, at the start and at each update, and
+//! between them the range moved by each edit.
+//!
+//! The store also keeps `base`, the text of the widget as the store last
+//! gave it. After a session that changed the document, the store removes
+//! the composition from the document and compares the rest with
+//! `base`: the common start, up to the first of the old and the new
+//! cursor, and the common end leave one changed range. The actions of
+//! `textdoc.zig` make the same edit in the widget: a move of the cursor
+//! to the end of the range, a delete of the range, a commit of the new
+//! text, and a move to the new cursor. The
+//! composition then goes to the widget as a `preedit` with its caret.
+//! A later `textContext` with the text of the widget replaces the
+//! document when the widget differs from `base`, and the store tells the
+//! sink of the changed range.
+//!
+//! The caret rectangle of `GetTextExt` is the rectangle of the last
+//! `focus`, in screen pixels, so the candidate window shows next to the
+//! widget.
 //!
 //! The slots, the interface IDs, and the structures follow the C forms
 //! in `textstor.h` and `msctf.h` of the Windows SDK 10.0.26100.0.
@@ -24,6 +40,7 @@ const std = @import("std");
 const com = @import("../sys/com.zig");
 const w32 = @import("win32.zig");
 const geom = @import("../base/geom.zig");
+const textdoc = @import("textdoc.zig");
 
 const HRESULT = com.HRESULT;
 const GUID = com.GUID;
@@ -55,6 +72,7 @@ pub const IID_IUnknown = GUID.parse("00000000-0000-0000-c000-000000000046");
 pub const IID_ITextStoreACP2 = GUID.parse("f86ad89f-5fe4-4b8d-bb9f-ef3797a84f1f");
 pub const IID_ITextStoreACPSink = GUID.parse("22d44c94-a419-4542-a272-ae26093ececf");
 pub const IID_ITfContextOwnerCompositionSink = GUID.parse("5f20aa40-b57a-4f34-96ab-3576f377cc79");
+pub const IID_ITfRangeACP = GUID.parse("057a6296-029b-4154-b79a-0d461d4ea94c");
 const IID_ITfThreadMgr = GUID.parse("aa80e801-2021-11d2-93e0-0060b067b86e");
 const CLSID_TF_ThreadMgr = GUID.parse("529a9e6b-6587-4f23-ab9e-9c7d683e3c50");
 
@@ -78,17 +96,19 @@ const slot = struct {
     const doc_create_context = 3;
     const doc_push = 4;
     const doc_pop = 5;
+    const view_get_range = 4;
+    const range_get_extent = 25;
 };
 
 extern "ole32" fn CoInitializeEx(reserved: ?*anyopaque, flags: u32) callconv(.winapi) HRESULT;
 extern "ole32" fn CoUninitialize() callconv(.winapi) void;
 extern "ole32" fn CoCreateInstance(clsid: *const GUID, outer: ?*anyopaque, ctx: u32, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT;
 
-/// What the store tells its owner: the composition text and the committed text, in UTF-8.
+/// What the store tells its owner: the edits of a session for the
+/// widget. The texts of the actions live until the call returns.
 pub const Owner = struct {
     ctx: *anyopaque,
-    preedit: *const fn (ctx: *anyopaque, text: []const u8, caret: u32) void,
-    commit: *const fn (ctx: *anyopaque, text: []const u8) void,
+    emit: *const fn (ctx: *anyopaque, actions: []const textdoc.Action) void,
 };
 
 pub const Store = struct {
@@ -106,13 +126,22 @@ pub const Store = struct {
     /// The flags of the lock that runs, and of a lock that waits for it.
     lock: u32 = 0,
     pending: u32 = 0,
+    /// The document: the text of the widget with the composition.
     text: std.ArrayListUnmanaged(u16) = .empty,
     sel_start: i32 = 0,
     sel_end: i32 = 0,
     composing: bool = false,
-    ended: bool = false,
-    /// True when the last preedit had text, so an end with no commit clears it.
-    shown: bool = false,
+    /// The range of the composition in `text`, while `composing`.
+    comp_start: i32 = 0,
+    comp_end: i32 = 0,
+    /// True after an edit, a selection, or a change of the composition.
+    dirty: bool = false,
+    /// The text of the widget as the store last gave it, and its cursor.
+    base: std.ArrayListUnmanaged(u16) = .empty,
+    base_caret: usize = 0,
+    /// The text and the caret of the last preedit, in UTF-16 units.
+    shown: std.ArrayListUnmanaged(u16) = .empty,
+    shown_caret: usize = 0,
     // TSF objects of the window.
     doc: ?*anyopaque = null,
     context: ?*anyopaque = null,
@@ -126,6 +155,8 @@ pub const Store = struct {
     pub fn deinit(s: *Store) void {
         if (s.sink) |k| com.release(k);
         s.text.deinit(s.gpa);
+        s.base.deinit(s.gpa);
+        s.shown.deinit(s.gpa);
         s.gpa.destroy(s);
     }
 
@@ -160,44 +191,139 @@ pub const Store = struct {
         try s.text.replaceRange(s.gpa, a, b - a, with);
     }
 
-    /// The text in UTF-8 and the byte offset of a position in it.
-    fn utf8(s: *Store, upto: i32) !struct { text: []u8, at: u32 } {
-        const text = try std.unicode.utf16LeToUtf8Alloc(s.gpa, s.text.items);
-        const head = try std.unicode.utf16LeToUtf8Alloc(s.gpa, s.text.items[0..@intCast(std.math.clamp(upto, 0, s.len()))]);
-        defer s.gpa.free(head);
-        return .{ .text = text, .at = @intCast(head.len) };
+    /// A position of the document, clamped to it.
+    fn pos(s: *const Store, p: i32) usize {
+        return @intCast(std.math.clamp(p, 0, s.len()));
     }
 
-    /// The work after an edit session: a preedit while a composition runs,
-    /// and a commit at its end or for text with no composition.
+    /// The range of the composition in the document.
+    fn compRange(s: *const Store) [2]usize {
+        if (!s.composing) return .{ 0, 0 };
+        const a = s.pos(s.comp_start);
+        return .{ a, @max(a, s.pos(s.comp_end)) };
+    }
+
+    /// An edit of `[a, b)` to `n` units moves the range of the
+    /// composition. An edit that meets the range becomes part of it.
+    fn edited(s: *Store, a: i32, b: i32, n: i32) void {
+        s.dirty = true;
+        if (!s.composing) return;
+        const d = n - (b - a);
+        if (b < s.comp_start) {
+            s.comp_start += d;
+            s.comp_end += d;
+        } else if (a <= s.comp_end) {
+            const end = if (s.comp_end >= b) s.comp_end + d else a + n;
+            s.comp_start = @min(a, s.comp_start);
+            s.comp_end = @max(end, a + n);
+        }
+    }
+
+    /// The work after an edit session: the actions that bring the
+    /// widget to the document, for the owner.
     fn afterLock(s: *Store) void {
-        if (s.ended or (!s.composing and s.text.items.len > 0)) {
-            s.ended = false;
-            const old = s.len();
-            if (old > 0) {
-                if (s.utf8(old)) |u| {
-                    defer s.gpa.free(u.text);
-                    s.owner.commit(s.owner.ctx, u.text);
-                } else |_| {}
-            } else if (s.shown) s.owner.preedit(s.owner.ctx, "", 0);
-            s.shown = false;
-            s.text.clearRetainingCapacity();
-            s.sel_start = 0;
-            s.sel_end = 0;
-            // The sink hears of a change that it did not make.
-            if (s.sink) |k| if (old > 0) {
-                const change: TS_TEXTCHANGE = .{ .acpStart = 0, .acpOldEnd = old, .acpNewEnd = 0 };
-                _ = call(HRESULT, k, slot.sink_text_change, .{ @as(u32, 0), &change });
-                _ = call(HRESULT, k, slot.sink_selection_change, .{});
-            };
-            return;
+        if (!s.dirty) return;
+        s.dirty = false;
+        var out: std.ArrayListUnmanaged(textdoc.Action) = .empty;
+        defer {
+            textdoc.Doc.freeActions(s.gpa, out.items);
+            out.deinit(s.gpa);
         }
+        s.actions(&out) catch return;
+        if (out.items.len > 0) s.owner.emit(s.owner.ctx, out.items);
+    }
+
+    fn actions(s: *Store, out: *std.ArrayListUnmanaged(textdoc.Action)) !void {
+        const all = s.text.items;
+        const r = s.compRange();
+        // The text of the widget: the document with no composition.
+        var now: std.ArrayListUnmanaged(u16) = .empty;
+        defer now.deinit(s.gpa);
+        try now.appendSlice(s.gpa, all[0..r[0]]);
+        try now.appendSlice(s.gpa, all[r[1]..]);
+        const caret = if (s.composing) r[0] else s.pos(s.sel_start);
+        const old = s.base.items;
+        const d = diff(old, now.items, @min(s.base_caret, caret));
+        const old_end = old.len - d.suffix;
+        const ins = now.items[d.start .. now.items.len - d.suffix];
+        const edit = d.start < old_end or ins.len > 0;
+        const pre = all[r[0]..r[1]];
+        const pre_caret = if (s.composing) std.math.clamp(s.pos(s.sel_end), r[0], r[1]) - r[0] else 0;
+        // The widget draws the preedit at its cursor: clear it before an edit.
+        if (s.shown.items.len > 0 and (edit or caret != s.base_caret or pre.len == 0)) {
+            try out.append(s.gpa, .{ .preedit = .{ .text = try s.gpa.alloc(u8, 0), .caret = 0 } });
+            s.shown.clearRetainingCapacity();
+            s.shown_caret = 0;
+        }
+        var at = s.base_caret;
+        if (edit) {
+            const to_end = textdoc.signedChars(old, at, old_end);
+            if (to_end != 0) try out.append(s.gpa, .{ .move = to_end });
+            const del = textdoc.chars(old[d.start..old_end]);
+            if (del > 0) try out.append(s.gpa, .{ .delete = @intCast(del) });
+            if (ins.len > 0) try out.append(s.gpa, .{ .commit = try textdoc.utf8(s.gpa, ins) });
+            at = d.start + ins.len;
+        }
+        const back = textdoc.signedChars(now.items, at, caret);
+        if (back != 0) try out.append(s.gpa, .{ .move = back });
+        if (pre.len > 0 and !(std.mem.eql(u16, pre, s.shown.items) and pre_caret == s.shown_caret)) {
+            const t = try textdoc.utf8(s.gpa, pre);
+            errdefer s.gpa.free(t);
+            const head = try textdoc.utf8(s.gpa, pre[0..pre_caret]);
+            defer s.gpa.free(head);
+            try out.append(s.gpa, .{ .preedit = .{ .text = t, .caret = @intCast(head.len) } });
+            s.shown.clearRetainingCapacity();
+            try s.shown.appendSlice(s.gpa, pre);
+            s.shown_caret = pre_caret;
+        }
+        std.mem.swap(std.ArrayListUnmanaged(u16), &s.base, &now);
+        s.base_caret = caret;
+    }
+
+    /// The text of the focused widget around its cursor, in UTF-8. When
+    /// it differs from `base`, it replaces the document, the composition
+    /// stays at the cursor, and the sink hears of the changed range.
+    pub fn setContext(s: *Store, before: []const u8, after: []const u8) !void {
+        if (s.lock != 0) return;
+        var w: std.ArrayListUnmanaged(u16) = .empty;
+        defer w.deinit(s.gpa);
+        try textdoc.set16(s.gpa, &w, before);
+        const caret = w.items.len;
+        try textdoc.append16(s.gpa, &w, after);
+        if (std.mem.eql(u16, w.items, s.base.items) and caret == s.base_caret) return;
+        const r = s.compRange();
+        var doc: std.ArrayListUnmanaged(u16) = .empty;
+        defer doc.deinit(s.gpa);
+        try doc.appendSlice(s.gpa, w.items[0..caret]);
+        try doc.appendSlice(s.gpa, s.text.items[r[0]..r[1]]);
+        try doc.appendSlice(s.gpa, w.items[caret..]);
+        try s.base.ensureTotalCapacity(s.gpa, w.items.len);
+        const old_sel: [2]i32 = .{ s.sel_start, s.sel_end };
+        const d = diff(s.text.items, doc.items, std.math.maxInt(usize));
+        const change: TS_TEXTCHANGE = .{
+            .acpStart = @intCast(d.start),
+            .acpOldEnd = @intCast(s.text.items.len - d.suffix),
+            .acpNewEnd = @intCast(doc.items.len - d.suffix),
+        };
+        const changed = change.acpStart != change.acpOldEnd or change.acpStart != change.acpNewEnd;
+        std.mem.swap(std.ArrayListUnmanaged(u16), &s.text, &doc);
+        s.base.clearRetainingCapacity();
+        s.base.appendSliceAssumeCapacity(w.items);
+        s.base_caret = caret;
+        const c: i32 = @intCast(caret);
         if (s.composing) {
-            const u = s.utf8(s.sel_end) catch return;
-            defer s.gpa.free(u.text);
-            s.owner.preedit(s.owner.ctx, u.text, u.at);
-            s.shown = u.text.len > 0;
+            const shift = c - @as(i32, @intCast(r[0]));
+            s.comp_start = c;
+            s.comp_end = c + @as(i32, @intCast(r[1] - r[0]));
+            s.sel_start = std.math.clamp(s.sel_start + shift, s.comp_start, s.comp_end);
+            s.sel_end = std.math.clamp(s.sel_end + shift, s.comp_start, s.comp_end);
+        } else {
+            s.sel_start = c;
+            s.sel_end = c;
         }
+        const k = s.sink orelse return;
+        if (changed) _ = call(HRESULT, k, slot.sink_text_change, .{ @as(u32, 0), &change });
+        if (changed or old_sel[0] != s.sel_start or old_sel[1] != s.sel_end) _ = call(HRESULT, k, slot.sink_selection_change, .{});
     }
 
     /// Sets the rectangle of the text widget and tells the sink that the layout changed.
@@ -346,6 +472,7 @@ pub const Store = struct {
         if (a < 0 or a > b or b > s.len()) return TS_E_INVALIDPOS;
         s.sel_start = a;
         s.sel_end = b;
+        s.dirty = true;
         return S_OK;
     }
 
@@ -376,6 +503,7 @@ pub const Store = struct {
         const with: []const u16 = if (chars) |c| c[0..count] else &.{};
         s.replace(start, end, with) catch return E_INVALIDARG;
         const new_end = start + @as(i32, @intCast(count));
+        s.edited(start, end, @intCast(count));
         change.* = .{ .acpStart = start, .acpOldEnd = end, .acpNewEnd = new_end };
         s.sel_start = new_end;
         s.sel_end = new_end;
@@ -406,6 +534,7 @@ pub const Store = struct {
         const with: []const u16 = if (chars) |c| c[0..count] else &.{};
         s.replace(a, b, with) catch return E_INVALIDARG;
         const new_end = a + @as(i32, @intCast(count));
+        s.edited(a, b, @intCast(count));
         if (ps) |p| p.* = a;
         if (pe) |p| p.* = new_end;
         if (change) |c| c.* = .{ .acpStart = a, .acpOldEnd = b, .acpNewEnd = new_end };
@@ -461,20 +590,31 @@ pub const Store = struct {
 
     // ---- ITfContextOwnerCompositionSink ----
 
-    fn onStartComposition(this: *anyopaque, _: ?*anyopaque, ok: *w32.BOOL) callconv(.winapi) HRESULT {
-        fromComp(this).composing = true;
+    fn onStartComposition(this: *anyopaque, view: ?*anyopaque, ok: *w32.BOOL) callconv(.winapi) HRESULT {
+        const s = fromComp(this);
+        const r = viewRange(view) orelse [2]i32{ s.sel_start, s.sel_end };
+        s.composing = true;
+        s.dirty = true;
+        s.comp_start = r[0];
+        s.comp_end = r[1];
         ok.* = 1;
         return S_OK;
     }
 
-    fn onUpdateComposition(_: *anyopaque, _: ?*anyopaque, _: ?*anyopaque) callconv(.winapi) HRESULT {
+    fn onUpdateComposition(this: *anyopaque, view: ?*anyopaque, range: ?*anyopaque) callconv(.winapi) HRESULT {
+        const s = fromComp(this);
+        s.dirty = true;
+        if (rangeExtent(range) orelse viewRange(view)) |r| {
+            s.comp_start = r[0];
+            s.comp_end = r[1];
+        }
         return S_OK;
     }
 
     fn onEndComposition(this: *anyopaque, _: ?*anyopaque) callconv(.winapi) HRESULT {
         const s = fromComp(this);
         s.composing = false;
-        s.ended = true;
+        s.dirty = true;
         return S_OK;
     }
 
@@ -506,6 +646,44 @@ pub const Store = struct {
         @ptrCast(&onStartComposition), @ptrCast(&onUpdateComposition), @ptrCast(&onEndComposition),
     };
 };
+
+/// The changed range of two texts: the common start, up to `limit`, and
+/// the common end that follows it. Neither splits a surrogate pair.
+fn diff(old: []const u16, new: []const u16, limit: usize) struct { start: usize, suffix: usize } {
+    const m = @min(old.len, new.len);
+    var p: usize = 0;
+    while (p < m and old[p] == new[p]) p += 1;
+    p = @min(p, limit);
+    if (p > 0 and old[p - 1] >= 0xD800 and old[p - 1] <= 0xDBFF) p -= 1;
+    var q: usize = 0;
+    while (q < m - p and old[old.len - 1 - q] == new[new.len - 1 - q]) q += 1;
+    if (q > 0 and q < old.len and old[old.len - q] >= 0xDC00 and old[old.len - q] <= 0xDFFF) q -= 1;
+    return .{ .start = p, .suffix = q };
+}
+
+/// The range of an `ITfRange` in the document, through `ITfRangeACP`.
+fn rangeExtent(range: ?*anyopaque) ?[2]i32 {
+    const p = range orelse return null;
+    var acp: ?*anyopaque = null;
+    if (call(HRESULT, p, slot.unknown_query, .{ &IID_ITfRangeACP, &acp }) < 0) return null;
+    const q = acp orelse return null;
+    defer com.release(q);
+    var start: i32 = 0;
+    var count: i32 = 0;
+    if (call(HRESULT, q, slot.range_get_extent, .{ &start, &count }) < 0) return null;
+    if (start < 0 or count < 0) return null;
+    return .{ start, start + count };
+}
+
+/// The range of an `ITfCompositionView`.
+fn viewRange(view: ?*anyopaque) ?[2]i32 {
+    const v = view orelse return null;
+    var range: ?*anyopaque = null;
+    if (call(HRESULT, v, slot.view_get_range, .{&range}) < 0) return null;
+    const r = range orelse return null;
+    defer com.release(r);
+    return rangeExtent(r);
+}
 
 /// The thread manager of the UI thread.
 pub const Tsf = struct {
