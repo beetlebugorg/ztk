@@ -61,7 +61,7 @@ fn login(dark: bool, name: []const u8) !void {
     }
     // The glyphs of Core Text differ a little from one version of macOS
     // to the next.
-    try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.005 });
+    try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.001 });
 }
 
 /// The other controls of ztk#1071, in the order of the window of AppKit
@@ -122,7 +122,10 @@ fn controls(dark: bool, name: []const u8) !void {
         defer t.allocator.free(path);
         try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = path, .data = bytes });
     }
-    try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.005 });
+    // At most 1 pixel in 1000 more than 48 levels off: a label that
+    // moves in its control differs on about 600 pixels of the 475,200
+    // (0.13 %), as the labels of the segmented control did (ztk#1758).
+    try testing_h.expectGolden(name, img, .{ .max_level = 48, .max_fraction = 0.001 });
 }
 
 // The cells of a segmented control: the fill of the selected segment
@@ -211,7 +214,7 @@ test "aqua look: the Tree tab of the gallery in dark" {
         defer t.allocator.free(bytes);
         try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = ".zig-cache/aqua-gallery-tree-dark.png", .data = bytes });
     }
-    try testing_h.expectGolden("aqua-gallery-tree-dark", img, .{ .max_level = 48, .max_fraction = 0.005 });
+    try testing_h.expectGolden("aqua-gallery-tree-dark", img, .{ .max_level = 48, .max_fraction = 0.001 });
 }
 
 test "aqua look: the Login dialog of tkchat in light and dark" {

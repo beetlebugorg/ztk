@@ -380,7 +380,10 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     var content = paint.contentRect(w, &st);
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
-    var anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
+    // A segment centers its content in its cell, as NSSegmentedControl
+    // and a Toolbutton do: the hidden `-anchor` of a ttk check or radio
+    // button, at the left as the layout of Tk has it, does not apply.
+    var anchor: options.Anchor = if (hasClass(w, "segmented")) .center else if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .center;
     const photo = shownPhoto(w);
     if (indicatorOn(w)) {

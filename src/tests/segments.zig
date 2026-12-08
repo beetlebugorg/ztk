@@ -158,3 +158,59 @@ test "segments: the gallery row draws as it did with the class call" {
     // The buttons touch, so the theme joins them (`check.segmentRadii`).
     try t.expectEqualStrings("1", try h.eval("expr {[winfo x .new.grid] == [winfo x .new.list] + [winfo width .new.list]}"));
 }
+
+/// The left and the right edge of the glyphs of the last scene with
+/// their middle in the box x0, y0 to x1, y1, in device pixels.
+fn inkSpan(h: *Harness, x0: f32, y0: f32, x1: f32, y1: f32) [2]f32 {
+    var lo: f32 = std.math.inf(f32);
+    var hi: f32 = -std.math.inf(f32);
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind != @backingInt(@import("../scene.zig").Kind.glyph)) continue;
+        const mx = q.rect[0] + q.rect[2] / 2;
+        const my = q.rect[1] + q.rect[3] / 2;
+        if (mx < x0 or mx >= x1 or my < y0 or my >= y1) continue;
+        lo = @min(lo, q.rect[0]);
+        hi = @max(hi, q.rect[0] + q.rect[2]);
+    }
+    return .{ lo, hi };
+}
+
+test "segments: a segment centers its label in its cell, a ttk radio button keeps it at the left" {
+    // ztk#1758: the hidden -anchor w of a ttk radio button put the labels
+    // of segmented cells at the left of cells that pack made wide.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x100
+        \\ttk::frame .seg; ztk::class .seg add segmented
+        \\ttk::radiobutton .seg.d -text Day -value d -variable seg; ttk::radiobutton .seg.w -text Week -value w -variable seg
+        \\ztk::class .seg.d add segmented; ztk::class .seg.w add segmented
+        \\pack .seg.d .seg.w -side left -fill x -expand 1
+        \\pack .seg -fill x
+        \\ttk::radiobutton .plain -text Plain -value p -variable other
+        \\pack .plain -fill x
+        \\update
+    );
+    for ([_][]const u8{ ".seg.d", ".seg.w" }) |p| {
+        var cmd: [96]u8 = undefined;
+        const x = try std.fmt.parseFloat(f32, try h.eval(try std.fmt.bufPrint(&cmd, "expr {{[winfo rootx {s}] - [winfo rootx .]}}", .{p})));
+        const w = try std.fmt.parseFloat(f32, try h.eval(try std.fmt.bufPrint(&cmd, "winfo width {s}", .{p})));
+        try t.expect(w > 150);
+        const y = try std.fmt.parseFloat(f32, try h.eval(try std.fmt.bufPrint(&cmd, "expr {{[winfo rooty {s}] - [winfo rooty .]}}", .{p})));
+        const hh = try std.fmt.parseFloat(f32, try h.eval(try std.fmt.bufPrint(&cmd, "winfo height {s}", .{p})));
+        const ink = inkSpan(&h, x, y, x + w, y + hh);
+        try t.expect(ink[0] < ink[1]);
+        // The middle of the ink within 2 pixels of the middle of the cell.
+        try t.expect(@abs((ink[0] + ink[1]) / 2 - (x + w / 2)) <= 2);
+    }
+    // A ttk radio button that is no segment keeps its indicator and label
+    // at the left of a wide box, as in Tk.
+    const py = try std.fmt.parseFloat(f32, try h.eval("winfo y .plain"));
+    var lo: f32 = std.math.inf(f32);
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind != @backingInt(@import("../scene.zig").Kind.glyph) or q.rect[1] < py) continue;
+        lo = @min(lo, q.rect[0]);
+    }
+    try t.expect(lo < 80);
+}
