@@ -601,7 +601,9 @@ const Pending = struct { index: usize, text: []const u8, parsed: Parsed };
 pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating: bool) ztcl.Error!void {
     const specs = w.class.specs;
     const a = it.alloc();
-    var pending: std.ArrayList(Pending) = .empty;
+    // A configure of a few options, the common case, needs no allocation.
+    var pend_buf: [16]Pending = undefined;
+    var pending: std.ArrayList(Pending) = .initBuffer(&pend_buf);
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -618,17 +620,26 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const text = try it.str(pairs[k + 1]);
         var norm: []const u8 = text;
         const parsed = try parseValue(w, it, specs[i], text, &norm);
-        try pending.append(a, .{ .index = i, .text = norm, .parsed = parsed });
+        if (pending.items.len == pending.capacity) {
+            // Past the buffer, the list moves to the allocator of the call.
+            var more: std.ArrayList(Pending) = try .initCapacity(a, pending.capacity * 2);
+            more.appendSliceAssumeCapacity(pending.items);
+            pending = more;
+        }
+        pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed });
     }
     if (pending.items.len == 0) return;
-    const changed = try a.alloc(usize, pending.items.len);
+    var changed_buf: [16]usize = undefined;
+    const changed = if (pending.items.len <= changed_buf.len) changed_buf[0..pending.items.len] else try a.alloc(usize, pending.items.len);
     const rec = w.app.dbg.sources;
     for (pending.items, changed) |p, *c| {
         const gpa = w.app.gpa;
-        const owned = try gpa.dupe(u8, p.text);
         const slot = &w.opts[p.index];
+        // The same text keeps the copy that the slot owns.
+        const same = slot.set and std.mem.eql(u8, slot.text, p.text);
+        const owned = if (same) slot.text else try gpa.dupe(u8, p.text);
         const prev = if (rec) try a.dupe(u8, try textOf(w, it, p.index)) else "";
-        if (slot.set) gpa.free(slot.text);
+        if (slot.set and !same) gpa.free(slot.text);
         slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src };
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };

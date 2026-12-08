@@ -1,0 +1,1 @@
+- **Changed:** `configure` keeps the stored copy of an option whose text does not change, and lists up to 16 options on the stack, so it calls no `malloc` or `free` for them. On an Apple M-series Mac (2026-12-07, ReleaseFast, a C loop of 3,000,000 calls of `ztk_label_set` with `-text` and `-width`), a call went from 140 ns to 90 ns.
