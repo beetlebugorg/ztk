@@ -125,7 +125,25 @@ pub const BoxStyle = struct {
     window: ?[3]f32 = null,
 };
 
-pub const Shadow = struct { dx: f32 = 0, dy: f32 = 0, blur: f32 = 0, spread: f32 = 0, color: geom.Color, inset: bool = false };
+pub const Shadow = struct {
+    dx: f32 = 0,
+    dy: f32 = 0,
+    blur: f32 = 0,
+    spread: f32 = 0,
+    color: geom.Color,
+    inset: bool = false,
+    /// The box has smooth corners (`corner-shape: squircle`).
+    smooth: bool = false,
+};
+
+/// Quad.shape for smooth corners of `radii` on `rect` (device pixels):
+/// 1, or 0 when a radius is half the short side, so a pill or a circle
+/// stays round.
+fn smoothShape(rect: [4]f32, radii: [4]f32) u32 {
+    const half = @min(rect[2], rect[3]) * 0.5;
+    for (radii) |rad| if (rad >= half - 0.5) return 0;
+    return 1;
+}
 
 fn colorF(c: geom.Color) [4]f32 {
     return .{
@@ -264,14 +282,7 @@ pub const Builder = struct {
         if (!shows_fill and !has_border) return;
         if (has_border and style.border_color.a == 0 and !shows_fill) return;
         for (style.radii, 0..) |rad, i| q.radii[i] = rad * b.scale;
-        // A pill or a circle (a radius of half the short side) stays round.
-        if (style.smooth) {
-            const half = @min(rect[2], rect[3]) * 0.5;
-            q.shape = 1;
-            for (q.radii) |rad| if (rad >= half - 0.5) {
-                q.shape = 0;
-            };
-        }
+        if (style.smooth) q.shape = smoothShape(rect, q.radii);
         q.fill = colorF(style.fill);
         q.fill2 = colorF(fill2);
         q.border_color = colorF(style.border_color);
@@ -345,6 +356,7 @@ pub const Builder = struct {
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
         for (radii, 0..) |rad, i| q.radii[i] = @max(0, rad * b.scale + sp);
+        if (s.smooth) q.shape = smoothShape(rect, q.radii);
         q.fill = colorF(s.color);
         q.fill2 = q.fill;
         q.params = .{ 0, 0, s.blur * b.scale, 1 };
@@ -370,6 +382,7 @@ pub const Builder = struct {
         const sp = s.spread * k;
         q.uv = .{ rect[0] + s.dx * k + sp, rect[1] + s.dy * k + sp, @max(rect[2] - 2 * sp, 0), @max(rect[3] - 2 * sp, 0) };
         for (q.radii, 0..) |rad, i| q.fill2[i] = @max(0, rad - sp);
+        if (s.smooth) q.shape = smoothShape(rect, q.radii);
         q.fill = colorF(s.color);
         q.params = .{ 1, 0, s.blur * k, 1 };
         try b.scene.quads.append(b.gpa, q);

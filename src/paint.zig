@@ -179,7 +179,11 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 /// margin of a combobox.
 pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     const rad = radii(w, style);
-    if (style.shadow) |sh| if (!sh.inset) try b.shadow(r, rad, sh);
+    if (style.shadow) |sh0| {
+        var sh = sh0;
+        sh.smooth = style.corner_smooth;
+        if (!sh.inset) try b.shadow(r, rad, sh);
+    }
     if (style.backdrop != .none and b.materials) {
         // The material of the system shows in place of the background:
         // the background is the look of a backend with no materials.
@@ -189,7 +193,11 @@ pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         st.background2 = null;
         try fillAndBorder(b, r, &st, rad);
     } else try fillAndBorder(b, r, style, rad);
-    if (style.shadow) |sh| if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    if (style.shadow) |sh0| {
+        var sh = sh0;
+        sh.smooth = style.corner_smooth;
+        if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    }
     try flares(b, r, style);
     try outlineIn(w, b, style, r);
 }
@@ -439,9 +447,17 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
     var rad: [4]f32 = undefined;
     const side: f32 = @floatFromInt(@min(r.w, r.h));
     for (style.radius, 0..) |v, i| rad[i] = if (v < 0) side * (-v) / 100 else v;
-    if (style.shadow) |sh| if (!sh.inset) try b.shadow(r, rad, sh);
+    if (style.shadow) |sh0| {
+        var sh = sh0;
+        sh.smooth = style.corner_smooth;
+        if (!sh.inset) try b.shadow(r, rad, sh);
+    }
     try fillAndBorder(b, r, style, rad);
-    if (style.shadow) |sh| if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    if (style.shadow) |sh0| {
+        var sh = sh0;
+        sh.smooth = style.corner_smooth;
+        if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    }
     try flares(b, r, style);
     if (style.outline_width > 0 and style.outline_color.a > 0) {
         const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
