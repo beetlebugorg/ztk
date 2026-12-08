@@ -99,6 +99,7 @@ fn printVersion(out: *std.Io.Writer) !void {
 
 var alsa_out: if (@hasDecl(ztcl, "alsa")) ztcl.alsa.HostOutput else void = undefined;
 var coreaudio_out: ztcl.coreaudio.HostOutput = undefined;
+var wasapi_out: if (@hasDecl(ztcl, "wasapi")) ztcl.wasapi.HostOutput else void = undefined;
 
 /// The sound output of macOS and iOS for `ztcl::audio configure -device
 /// default`: the output unit of CoreAudio (ztcl#1140), in the table of
@@ -115,6 +116,18 @@ fn linuxSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
         alsa_out = .{ .gpa = gpa };
         var table: ztcl.device.Host = .{};
         alsa_out.fill(&table);
+        it.device_host = table;
+    }
+}
+
+/// The sound output of Windows for `ztcl::audio` (WASAPI in shared mode),
+/// and the microphone of `ztcl::audio listen` with a ztcl that has it
+/// (ztcl#2008).
+fn windowsSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
+    if (comptime @hasDecl(ztcl, "wasapi") and ztcl.wasapi.supported) {
+        wasapi_out = .{ .gpa = gpa };
+        var table: ztcl.device.Host = .{};
+        wasapi_out.fill(&table);
         it.device_host = table;
     }
 }
@@ -1099,6 +1112,8 @@ fn mainHost(init: std.process.Init) !void {
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
     // ztcl#1612), with a ztcl that has it.
     linuxSound(&it, gpa);
+    // The sound output and input of Windows (WASAPI).
+    windowsSound(&it, gpa);
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.

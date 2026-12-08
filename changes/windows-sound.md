@@ -1,0 +1,1 @@
+- **Sound on Windows**: `ztcl::audio configure -device default` in ztk opens the default output of Windows through WASAPI in shared mode, as `ztcl` does, so `ztcl::audio play`, `load`, and `pattern` make sound. With the next ztcl, `ztcl::audio listen` reads the microphone there too.
