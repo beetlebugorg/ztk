@@ -44,6 +44,8 @@ const android_share = @import("android/share.zig");
 const android_views = @import("android/views/views.zig");
 const android_menus = @import("android/menus.zig");
 const views_jni = @import("android/views/jni.zig");
+const imc = @import("android/ime.zig");
+const textdoc = @import("textdoc.zig");
 const opened = @import("android/opened.zig");
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
@@ -108,6 +110,9 @@ pub const Android = struct {
     zoom: f32 = 1,
     paused: bool = false,
     queue: std.ArrayListUnmanaged(Event) = .empty,
+    /// The texts of the `commit` and `preedit` events of the soft
+    /// keyboard, freed at the next poll (in the allocator of android/ime.zig).
+    ime_texts: std.ArrayListUnmanaged([]u8) = .empty,
     frame_wanted: bool = false,
     last_frame_us: i64 = 0,
     atlas: Atlas,
@@ -199,6 +204,7 @@ pub const Android = struct {
     /// and adds the pipe of the commands.
     pub fn attach(s: *Android) void {
         s.looper = a.ALooper_prepare(a.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
+        imc.looper = s.looper;
         _ = a.ALooper_addFd(s.looper.?, s.pipe[0], ident_cmd, a.ALOOPER_EVENT_INPUT, null, null);
         // The thread of ztk calls Java for the insets.
         if (s.vm) |p| {
@@ -697,6 +703,7 @@ pub const Android = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .textInput = vTextInput,
+        .textContext = vTextContext,
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
         .native = vNative,
@@ -718,6 +725,8 @@ pub const Android = struct {
         if (s.image) |im| s.gpa.free(im.pixels);
         s.atlas.deinit();
         for (s.opens.items) |t| s.gpa.free(t);
+        s.freeImeTexts();
+        s.ime_texts.deinit(s.gpa);
         s.opens.deinit(s.gpa);
         s.queue.deinit(s.gpa);
         s.menu_store.deinit();
@@ -813,6 +822,7 @@ pub const Android = struct {
         // A loop with timers always due runs no wait: the input and the
         // commands are read here too, or the system finds the app stuck.
         s.drain(0);
+        s.takeIme();
         try out.appendSlice(gpa, s.queue.items);
         s.queue.clearRetainingCapacity();
         if (s.insets_until_us > s.nowUs()) s.sendInsets();
@@ -1002,6 +1012,8 @@ pub const Android = struct {
     const ui_bars: u8 = 2;
     const ui_views: u8 = 4;
     const ui_menu: u8 = 8;
+    /// The text of the focused widget changed: the keyboard reads it again.
+    const ui_text: u8 = 16;
 
     /// A request of `ztk::android::_view` from the ztk thread to the main
     /// thread. The main thread fills `out` and `ok` and sets `done`.
@@ -1262,6 +1274,7 @@ pub const Android = struct {
         const x = act orelse return 1;
         if (want & ui_menu != 0) s.runMenus(x);
         if (want & ui_keyboard != 0) showKeyboard(x, on);
+        if (want & ui_text != 0) notifyKeyboard(x);
         if (want & ui_bars != 0) applyBars(x, dark);
         return 1;
     }
@@ -1302,14 +1315,28 @@ pub const Android = struct {
         defer j.delete(imm);
         if (decor == null or imm == null) return;
         if (on) {
-            j.call(decor, "setFocusableInTouchMode", "(Z)V", &.{.{ .i = 1 }});
-            _ = j.boolean(decor, "requestFocus", "()Z", &.{});
-            _ = j.boolean(imm, "showSoftInput", "(Landroid/view/View;I)Z", &.{ .{ .l = decor }, .{ .i = 0 } });
+            // The view of the keyboard (android/ime.zig) is a text editor;
+            // the decor view, for an APK with no dex, gives key events only.
+            const v = imc.fieldView(.{ .env = @ptrCast(j.env) }, act.clazz) orelse decor;
+            j.call(v, "setFocusableInTouchMode", "(Z)V", &.{.{ .i = 1 }});
+            _ = j.boolean(v, "requestFocus", "()Z", &.{});
+            j.call(imm, "restartInput", "(Landroid/view/View;)V", &.{.{ .l = v }});
+            _ = j.boolean(imm, "showSoftInput", "(Landroid/view/View;I)Z", &.{ .{ .l = v }, .{ .i = 0 } });
         } else {
             const token = j.object(decor, "getWindowToken", "()Landroid/os/IBinder;", &.{});
             defer j.delete(token);
             _ = j.boolean(imm, "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z", &.{ .{ .l = token }, .{ .i = 0 } });
         }
+    }
+
+    /// Gives the keyboard the cursor of the new text, on the main thread.
+    fn notifyKeyboard(act: *a.ANativeActivity) void {
+        const j: MainJni = .{ .env = @ptrCast(@alignCast(act.env orelse return)) };
+        const name = j.fun(*const fn (*a.JNIEnv, [*:0]const u8) callconv(.c) a.jobject, a.jni.NewStringUTF)(j.env, "input_method");
+        defer j.delete(name);
+        const imm = j.object(act.clazz, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &.{.{ .l = name }});
+        defer j.delete(imm);
+        if (imm != null) imc.notify(.{ .env = @ptrCast(j.env) }, imm);
     }
 
     /// Calls of Java with the JNIEnv of the main thread. A Java exception
@@ -1358,6 +1385,48 @@ pub const Android = struct {
             _ = j.failed();
         }
     };
+
+    fn vTextContext(ptr: *anyopaque, _: *Window, before: []const u8, after: []const u8) void {
+        const s = self(ptr);
+        if (imc.setContext(before, after)) s.requestUi(ui_text);
+    }
+
+    /// The edits of the soft keyboard (android/ime.zig) as events. Their
+    /// texts live until the next poll.
+    fn takeIme(s: *Android) void {
+        const win = s.window orelse return;
+        s.freeImeTexts();
+        var acts: std.ArrayListUnmanaged(textdoc.Action) = .empty;
+        defer acts.deinit(imc.allocator);
+        const returns = imc.take(&acts);
+        for (acts.items) |act| switch (act) {
+            .commit => |t| {
+                s.ime_texts.append(s.gpa, t) catch continue;
+                s.push(.{ .commit = .{ .window = win, .text = t } });
+            },
+            .preedit => |p| {
+                s.ime_texts.append(s.gpa, p.text) catch continue;
+                s.push(.{ .preedit = .{ .window = win, .text = p.text, .caret = p.caret } });
+            },
+            .delete => |n| s.push(.{ .delete_surrounding = .{ .window = win, .before = n, .after = 0 } }),
+            .move => |n| s.push(.{ .cursor_move = .{ .window = win, .offset = n } }),
+        };
+        var r: u32 = 0;
+        while (r < returns) : (r += 1) {
+            var ev: Event = .{ .key = .{ .window = win, .keysym = 0xff0d, .keycode = 66, .pressed = true, .repeat = false, .mods = .{}, .time_ms = 0 } };
+            ev.key.text[0] = '\r';
+            ev.key.text_len = 1;
+            s.push(ev);
+            ev.key.pressed = false;
+            ev.key.text_len = 0;
+            s.push(ev);
+        }
+    }
+
+    fn freeImeTexts(s: *Android) void {
+        for (s.ime_texts.items) |t| imc.allocator.free(t);
+        s.ime_texts.clearRetainingCapacity();
+    }
 
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, _: geom.Rect) void {
         const s = self(ptr);

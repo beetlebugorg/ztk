@@ -192,6 +192,47 @@ pub const Doc = struct {
         try d.split(doc.items, want);
     }
 
+    /// `setComposingRegion` of Android: the text of `[start, end)`, a word
+    /// that the widget has, becomes the marked text, so the keyboard can
+    /// compose it again. The widget loses the text and shows it as a
+    /// composition; the cursor goes to the end of the word.
+    pub fn markRange(d: *Doc, out: *std.ArrayListUnmanaged(Action), start_: usize, end_: usize) !void {
+        if (d.composing) try d.unmark(out);
+        const n = d.len();
+        const start = @min(start_, n);
+        const end = @min(@max(end_, start), n);
+        if (start == end) return;
+        const all = try d.text(0, n);
+        defer d.gpa.free(all);
+        const c = d.caret();
+        const to_end = signedChars(all, c, end);
+        if (to_end != 0) try out.append(d.gpa, .{ .move = to_end });
+        try out.append(d.gpa, .{ .delete = @intCast(chars(all[start..end])) });
+        d.marked.clearRetainingCapacity();
+        try d.marked.appendSlice(d.gpa, all[start..end]);
+        d.composing = true;
+        d.marked_caret = end - start;
+        try d.split(all[0..start], start);
+        d.after.clearRetainingCapacity();
+        try d.after.appendSlice(d.gpa, all[end..]);
+        try d.preedit(out);
+    }
+
+    /// The UTF-16 units of the `n` characters before the cursor, or after
+    /// it with `forward`: for a count of Unicode scalars.
+    pub fn unitsOf(d: *const Doc, n: usize, forward: bool) usize {
+        var k: usize = 0;
+        var units: usize = 0;
+        if (forward) {
+            const t = d.after.items;
+            while (k < n and units < t.len) : (k += 1) units += if (t[units] >= 0xD800 and t[units] <= 0xDBFF and units + 1 < t.len) 2 else 1;
+        } else {
+            const t = d.before.items;
+            while (k < n and units < t.len) : (k += 1) units += unitBefore(t[0 .. t.len - units]);
+        }
+        return units;
+    }
+
     /// `setSelectedTextRange:`: the cursor goes to `start`.
     pub fn select(d: *Doc, out: *std.ArrayListUnmanaged(Action), start_: usize) !void {
         if (d.composing) return;
@@ -408,6 +449,26 @@ test "textdoc: a swiped word replaces the range at the cursor" {
     _ = try d.setContext("go ", "");
     try run(&d, Doc.replace, .{ 3, 3, u16s("home") }, "commit(home)");
     try expectDoc(&d, "go home", 7);
+}
+
+test "textdoc: a word of the widget becomes marked text again" {
+    var d = Doc.init(testing.allocator);
+    defer d.deinit();
+    _ = try d.setContext("say helo", "");
+    try run(&d, Doc.markRange, .{ 4, 8 }, "delete(4) preedit(helo,4)");
+    try expectDoc(&d, "say helo", 8);
+    try run(&d, Doc.setMarked, .{ u16s("hello"), 5 }, "preedit(hello,5)");
+    try run(&d, Doc.unmark, .{}, "preedit(,0) commit(hello)");
+    try expectDoc(&d, "say hello", 9);
+}
+
+test "textdoc: units of characters around the cursor" {
+    var d = Doc.init(testing.allocator);
+    defer d.deinit();
+    _ = try d.setContext("a😀", "😀b");
+    try testing.expectEqual(@as(usize, 2), d.unitsOf(1, false));
+    try testing.expectEqual(@as(usize, 3), d.unitsOf(2, false));
+    try testing.expectEqual(@as(usize, 3), d.unitsOf(2, true));
 }
 
 test "textdoc: a move of the cursor" {

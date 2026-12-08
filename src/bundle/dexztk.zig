@@ -25,6 +25,17 @@
 //!   calls `startForeground`; `onDestroy` calls `stopped`. Its entry is in
 //!   the manifest only with `--background audio`.
 //!
+//! - `org.ztk.Field` extends `android.view.View`: the view that has the
+//!   focus while a Tk text widget has it, so the soft keyboard talks to
+//!   it as a text editor (ztk#1538). `onCreateInputConnection` calls the
+//!   native method `connect`, which fills the `EditorInfo` and gives an
+//!   `org.ztk.Input`.
+//! - `org.ztk.Input` extends `android.view.inputmethod.BaseInputConnection`.
+//!   Each method of the keyboard that edits the text calls the native
+//!   method `edit(what, text, a, b)`, and `getTextBeforeCursor` and
+//!   `getTextAfterCursor` call `text(what, n)`
+//!   (src/platform/android/ime.zig).
+//!
 //! The runtime finds the classes through the class loader of the
 //! activity and registers the native methods with `RegisterNatives`.
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -373,6 +384,99 @@ const main_methods = [_]dex.MethodDef{
     } } },
 };
 
+pub const field = "Lorg/ztk/Field;";
+pub const input = "Lorg/ztk/Input;";
+const view_cls = "Landroid/view/View;";
+const base_input = "Landroid/view/inputmethod/BaseInputConnection;";
+const char_seq = "Ljava/lang/CharSequence;";
+
+const field_methods = [_]dex.MethodDef{
+    .{ .name = "<init>", .ret = "V", .params = &.{"Landroid/content/Context;"}, .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 2, .ins = 2, .outs = 2, .insns = &.{
+        .{ .invoke_direct = .{ .m = .{ .class = view_cls, .name = "<init>", .ret = "V", .params = &.{"Landroid/content/Context;"} }, .regs = &.{ 0, 1 } } },
+        .return_void,
+    } } },
+    .{ .name = "onCheckIsTextEditor", .ret = "Z", .flags = dex.acc_public, .code = .{ .registers = 2, .ins = 1, .outs = 0, .insns = &.{
+        .{ .const4 = .{ .a = 0, .v = 1 } },
+        .{ .@"return" = 0 },
+    } } },
+    .{ .name = "onCreateInputConnection", .ret = "Landroid/view/inputmethod/InputConnection;", .params = &.{"Landroid/view/inputmethod/EditorInfo;"}, .flags = dex.acc_public, .code = .{ .registers = 2, .ins = 2, .outs = 2, .insns = &.{
+        .{ .invoke_static_range = .{ .m = .{ .class = field, .name = "connect", .ret = "Landroid/view/inputmethod/InputConnection;", .params = &.{ view_cls, "Landroid/view/inputmethod/EditorInfo;" } }, .first = 0, .count = 2 } },
+        .{ .move_result_object = 0 },
+        .{ .return_object = 0 },
+    } } },
+    .{ .name = "connect", .ret = "Landroid/view/inputmethod/InputConnection;", .params = &.{ view_cls, "Landroid/view/inputmethod/EditorInfo;" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+};
+
+/// The kind of a parameter of a method of `Input`: the text, the first
+/// number, the second number, or a parameter that the native method does
+/// not get.
+const P = enum { text, a, b, skip };
+
+/// A method of `Input` that returns a boolean: it calls the native
+/// `edit(what, text, a, b)` with its parameters in that order and gives
+/// its result. Registers: v0 to v3 are the arguments of `edit`, then
+/// `this`, then the parameters.
+fn editMethod(comptime name: []const u8, comptime params: []const []const u8, comptime kinds: []const P, comptime what: i16) dex.MethodDef {
+    const ins: u16 = 1 + params.len;
+    const first: u16 = 4 + 1;
+    var list: []const dex.Insn = &.{
+        .{ .const16 = .{ .a = 0, .v = what } },
+        .{ .const4 = .{ .a = 1, .v = 0 } },
+        .{ .const4 = .{ .a = 2, .v = 0 } },
+        .{ .const4 = .{ .a = 3, .v = 0 } },
+    };
+    for (kinds, 0..) |k, i| {
+        const reg: u16 = first + i;
+        list = list ++ switch (k) {
+            .text => [_]dex.Insn{.{ .move_object_from16 = .{ .a = 1, .b = reg } }},
+            .a => [_]dex.Insn{.{ .move_from16 = .{ .a = 2, .b = reg } }},
+            .b => [_]dex.Insn{.{ .move_from16 = .{ .a = 3, .b = reg } }},
+            .skip => [_]dex.Insn{},
+        };
+    }
+    list = list ++ [_]dex.Insn{
+        .{ .invoke_static_range = .{ .m = .{ .class = input, .name = "edit", .ret = "Z", .params = &.{ "I", char_seq, "I", "I" } }, .first = 0, .count = 4 } },
+        .{ .move_result = 0 },
+        .{ .@"return" = 0 },
+    };
+    return .{ .name = name, .ret = "Z", .params = params, .flags = dex.acc_public, .code = .{ .registers = 4 + ins, .ins = ins, .outs = 4, .insns = list } };
+}
+
+/// A method of `Input` that returns text: it calls the native
+/// `text(what, n)` with its first parameter.
+fn textMethod(comptime name: []const u8, comptime params: []const []const u8, comptime what: i16) dex.MethodDef {
+    const ins: u16 = 1 + params.len;
+    return .{ .name = name, .ret = char_seq, .params = params, .flags = dex.acc_public, .code = .{ .registers = 2 + ins, .ins = ins, .outs = 2, .insns = &.{
+        .{ .const16 = .{ .a = 0, .v = what } },
+        .{ .move_from16 = .{ .a = 1, .b = 3 } },
+        .{ .invoke_static_range = .{ .m = .{ .class = input, .name = "text", .ret = char_seq, .params = &.{ "I", "I" } }, .first = 0, .count = 2 } },
+        .{ .move_result_object = 0 },
+        .{ .return_object = 0 },
+    } } };
+}
+
+const input_methods = [_]dex.MethodDef{
+    // Input(View v): super(v, true), a full editor.
+    .{ .name = "<init>", .ret = "V", .params = &.{view_cls}, .flags = dex.acc_public | dex.acc_constructor, .code = .{ .registers = 3, .ins = 2, .outs = 3, .insns = &.{
+        .{ .const4 = .{ .a = 0, .v = 1 } },
+        .{ .invoke_direct = .{ .m = .{ .class = base_input, .name = "<init>", .ret = "V", .params = &.{ view_cls, "Z" } }, .regs = &.{ 1, 2, 0 } } },
+        .return_void,
+    } } },
+    editMethod("commitText", &.{ char_seq, "I" }, &.{ .text, .a }, 1),
+    editMethod("setComposingText", &.{ char_seq, "I" }, &.{ .text, .a }, 2),
+    editMethod("finishComposingText", &.{}, &.{}, 3),
+    editMethod("deleteSurroundingText", &.{ "I", "I" }, &.{ .a, .b }, 4),
+    editMethod("deleteSurroundingTextInCodePoints", &.{ "I", "I" }, &.{ .a, .b }, 5),
+    editMethod("setSelection", &.{ "I", "I" }, &.{ .a, .b }, 6),
+    editMethod("setComposingRegion", &.{ "I", "I" }, &.{ .a, .b }, 7),
+    editMethod("performEditorAction", &.{"I"}, &.{.a}, 8),
+    textMethod("getTextBeforeCursor", &.{ "I", "I" }, 1),
+    textMethod("getTextAfterCursor", &.{ "I", "I" }, 2),
+    textMethod("getSelectedText", &.{"I"}, 3),
+    .{ .name = "edit", .ret = "Z", .params = &.{ "I", char_seq, "I", "I" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "text", .ret = char_seq, .params = &.{ "I", "I" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+};
+
 const private_final = dex.acc_private | dex.acc_final;
 
 pub const classes = [_]dex.ClassDef{
@@ -383,6 +487,8 @@ pub const classes = [_]dex.ClassDef{
     .{ .name = permit, .super = "Landroid/app/Activity;", .flags = dex.acc_public, .methods = &permit_methods },
     .{ .name = main_activity, .super = native_activity, .flags = dex.acc_public, .methods = &main_methods },
     .{ .name = playback, .super = "Landroid/app/Service;", .flags = dex.acc_public, .methods = &playback_methods },
+    .{ .name = field, .super = view_cls, .flags = dex.acc_public, .methods = &field_methods },
+    .{ .name = input, .super = base_input, .flags = dex.acc_public, .methods = &input_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -397,6 +503,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 7), std.mem.readInt(u32, x[96..100], .little));
-    try std.testing.expect(x.len < 8192);
+    try std.testing.expectEqual(@as(u32, 9), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expect(x.len < 12288);
 }

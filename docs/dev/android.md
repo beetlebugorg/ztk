@@ -29,6 +29,7 @@ Each test gets the `ztk` program and the target as arguments, and runs on the ru
 | `tests/android-life.sh` | Home, Back, a turn, the soft keyboard, the font scale, the dark mode, a kill and a launch, and no ANR. It changes settings of the system, so it runs only on an emulator. |
 | `tests/android-lists.sh` | The native lists: the `PopupMenu` of a `tk_optionMenu`, of a read-only `ttk::combobox`, and of the arrow of an editable one, with the current value checked, a tap on an item, and Back. |
 | `tests/android-menus.sh` | The native menus: the `PopupMenu` of a `ttk::menubutton` with a check entry, a radio group, a cascade, and a disabled entry, a tap on each, Back, and a cascade of the drawn menu bar. |
+| `tests/android-ime.sh` | The soft keyboard as a text editor (`src/platform/android/ime.zig`), on an emulator of 1080x2400 with Gboard: taps on the keys type a word with a typo, the space corrects it, a swipe types a word, and Backspace deletes. |
 | `tests/android-dex.sh` | The classes of `classes.dex` in a native activity in C: they load, their native methods register, a `Button`, a `Switch`, and a `ListView` call back, and native code draws in a `SurfaceView` among the views. |
 | `tests/android-native.sh` | The native views of `ztk::android` with `tests/android/native.tcl`, the script of `tests/ios/native.tcl` with the names of Android: 57 checks of the classes, the options, the events, the lists, the alerts, and the errors, and a picture of the action sheet. |
 
