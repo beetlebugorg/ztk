@@ -502,7 +502,7 @@ The query reads the spatial index in the box of the radius divided by the zoom, 
 
 An undo runs the old values through the same code as the commands, so the bindings see the same events.
 
-**Change events.** `CANVAS changes on` makes the canvas send the virtual event `<<CanvasChanged>>` once when the event loop is idle after one or more changes. `CANVAS changes get` gives the changes since the last call as a list of `{ID KIND}` with the kinds `create`, `delete`, `coords`, `config`, `order`, `layer`, and `group`. Off by default.
+**Change events.** `CANVAS changes on` makes the canvas send the virtual event `<<CanvasChanged>>` once when the event loop is idle after one or more changes. `CANVAS changes get` gives the changes since the last call as a list of `{ID KIND}` with the kinds `create`, `delete`, `coords`, `config`, `order`, `layer`, and `group`. `CANVAS changes off` stops it and empties the list, and `CANVAS changes` gives 1 or 0. Off by default. The kinds by subcommand (`src/canvas/changes.zig`): `coords` for coords, move, moveto, scale, rotate, the setters of transform, `path reverse`, and the text subcommands on an item with no text; `config` for itemconfigure with a value, addtag, dtag, and the text subcommands on a text item; `order` for raise and lower. A change of a paint names no item.
 
 Cost: none while `history` and `changes` are off.
 

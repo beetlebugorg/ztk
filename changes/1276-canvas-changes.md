@@ -1,0 +1,1 @@
+- **Canvas change events** (#1276). `CANVAS changes on` makes a canvas send `<<CanvasChanged>>` once when the event loop is idle after its items change, and `CANVAS changes get` lists the changes since the last call as `{ID KIND}` pairs (`create`, `delete`, `coords`, `config`, `order`). Off by default, at no cost.
