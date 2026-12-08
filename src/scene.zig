@@ -123,20 +123,39 @@ pub const Scene = struct {
         }
     };
 
+    /// True when no pixel of the quad is inside its clip.
+    fn hidden(q: *const Quad) bool {
+        const pad: f32 = switch (q.kind) {
+            // The edge of a mesh blends half a pixel out (meshgpu.zig).
+            @backingInt(Kind.box), @backingInt(Kind.hole), @backingInt(Kind.mesh) => 1,
+            @backingInt(Kind.shadow) => @max(q.params[2], 1) + 1,
+            else => 0,
+        };
+        const c = q.clip;
+        return c[2] <= 0 or c[3] <= 0 or q.rect[0] - pad >= c[0] + c[2] or q.rect[0] + q.rect[2] + pad <= c[0] or
+            q.rect[1] - pad >= c[1] + c[3] or q.rect[1] + q.rect[3] + pad <= c[1];
+    }
+
     /// A scene with the quads of the nodes applied, for a renderer that
     /// reads a flat list. When no quad has a node, the result shares the
-    /// lists of `s`. Else it has the quads in `scratch`, and, when a mesh
-    /// is in a node that moves, the mesh points with those of each such
-    /// mesh moved. The result owns nothing: do not free it.
+    /// lists of `s`. Else it has the quads in `scratch`, without the quads
+    /// that their node hides, and, when a mesh is in a node that moves,
+    /// the mesh points with those of each such mesh moved. The result owns
+    /// nothing: do not free it.
     pub fn flattened(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat) !Scene {
         var out = s.*;
         out.nodes = .empty;
         if (!s.hasNodes()) return out;
-        try scratch.quads.resize(gpa, s.quads.items.len);
+        // A quad that the clip of its node hides leaves the list: a canvas
+        // keeps quads for a margin around its view.
+        scratch.quads.clearRetainingCapacity();
+        try scratch.quads.ensureTotalCapacity(gpa, s.quads.items.len);
         var moved_mesh = false;
-        for (scratch.quads.items, s.quads.items) |*o, q| {
-            o.* = s.resolve(q);
+        for (s.quads.items) |q| {
+            const o = s.resolve(q);
+            if (q.node != 0 and hidden(&o)) continue;
             if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) moved_mesh = true;
+            scratch.quads.appendAssumeCapacity(o);
         }
         out.quads = scratch.quads;
         if (!moved_mesh) return out;

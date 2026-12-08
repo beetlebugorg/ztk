@@ -414,9 +414,14 @@ test "scene: expectGolden fails on a changed pixel and writes the extra files" {
 /// that moves by (DX, DY): in a node, or, with `by_hand`, with the
 /// origin and the clip of the builder.
 pub fn buildMoved(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand: bool) !void {
+    return buildMovedOn(gpa, s, dx, dy, by_hand, false);
+}
+
+/// As `buildMoved`; `flat_bg` has one opaque color under the group.
+pub fn buildMovedOn(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand: bool, flat_bg: bool) !void {
     s.reset(200, 120);
     var b = Builder.init(gpa, s, 1);
-    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255), .fill2 = c(0xccddee, 255) });
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255), .fill2 = if (flat_bg) null else c(0xccddee, 255) });
     const view: geom.Rect = .{ .x = 20, .y = 15, .w = 150, .h = 90 };
     if (by_hand) {
         b.pushClip(view);
@@ -529,25 +534,51 @@ test "scene: a mesh in a node that moves draws as it does at its place" {
     }
 }
 
-test "scene: the frame of a cpu back image with a moved node has the damage of the move" {
+test "scene: a cpu back image shifts the pixels of a node that moves, and draws the strip" {
     const gpa = t.allocator;
     var back: @import("../render/cpuframe.zig").Back = .{};
     defer back.deinit(gpa);
     var a: Scene = .{};
     defer a.deinit(gpa);
-    try buildMoved(gpa, &a, 0, 0, false);
+    try buildMovedOn(gpa, &a, 0, 0, false, true);
     _ = try back.draw(gpa, &a, null, &.{});
-    // Only the node moves: the quads stay as they are.
-    a.nodes.items[1].tx = 30;
-    const drawn = try back.draw(gpa, &a, null, &.{});
-    try t.expect(drawn.damage.n > 0);
+    // A flat background lets the back image shift: the damage is the clip, not more.
+    const shifts = [_][2]i32{ .{ 0, -7 }, .{ 0, 13 }, .{ 5, 5 }, .{ -11, 0 }, .{ 0, 200 }, .{ 1, -1 }, .{ 0, 0 } };
+    var shifted: usize = 0;
+    var tx: i32 = 0;
+    var ty: i32 = 0;
+    for (shifts) |sh| {
+        tx += sh[0];
+        ty += sh[1];
+        a.nodes.items[1].tx = @floatFromInt(tx);
+        a.nodes.items[1].ty = @floatFromInt(ty);
+        const drawn = try back.draw(gpa, &a, null, &.{});
+        if (drawn.damage.n == 1 and drawn.damage.pixels() == 150 * 90) shifted += 1;
+        var want: Scene = .{};
+        defer want.deinit(gpa);
+        try buildMovedOn(gpa, &want, tx, ty, true, true);
+        var img = try newImage(gpa, 200, 120);
+        defer gpa.free(img.pixels);
+        cpu.render(&want, null, &img);
+        try t.expectEqualSlices(u8, img.pixels, back.image.?.pixels);
+    }
+    try t.expect(shifted >= 5);
+    // A background with a gradient does not shift: the frame is still exact.
+    var g: Scene = .{};
+    defer g.deinit(gpa);
+    var back2: @import("../render/cpuframe.zig").Back = .{};
+    defer back2.deinit(gpa);
+    try buildMoved(gpa, &g, 0, 0, false);
+    _ = try back2.draw(gpa, &g, null, &.{});
+    g.nodes.items[1].ty = 9;
+    _ = try back2.draw(gpa, &g, null, &.{});
     var want: Scene = .{};
     defer want.deinit(gpa);
-    try buildMoved(gpa, &want, 30, 0, true);
+    try buildMoved(gpa, &want, 0, 9, true);
     var img = try newImage(gpa, 200, 120);
     defer gpa.free(img.pixels);
     cpu.render(&want, null, &img);
-    try t.expectEqualSlices(u8, img.pixels, back.image.?.pixels);
+    try t.expectEqualSlices(u8, img.pixels, back2.image.?.pixels);
 }
 
 test "cpu: headless draw gives an image" {

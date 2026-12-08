@@ -5,6 +5,13 @@
 //! damage of at least 256 K pixels draws in bands on several threads. A
 //! new size or a new clear color draws the whole image.
 //!
+//! A frame whose quads equal the last frame's and whose node table
+//! differs in the translation of one node is a scroll. When the pixels
+//! of the node's clip show only an opaque flat box and the quads of the
+//! node, the moved pixels equal the old pixels shifted, so `draw` moves
+//! them inside the image and draws only the strip that comes into view.
+//! Else it draws the damage of the moved quads.
+//!
 //! Each buffer of the compositor records the frame that it has, as a
 //! count (`seq`). `copy` puts into a buffer the union of the damage of
 //! each frame after its own, from a history of the last 8 frames, or the
@@ -33,6 +40,9 @@ pub const Back = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
     /// The quads of a scene with nodes, with the nodes applied.
     flat: Scene.Flat = .{},
+    /// The quads and the nodes of the last frame as they came, to find a move of one node.
+    raw: std.ArrayListUnmanaged(Quad) = .empty,
+    raw_nodes: std.ArrayListUnmanaged(scene_mod.Node) = .empty,
     clear: [4]f32 = .{ 0, 0, 0, 0 },
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
@@ -47,6 +57,8 @@ pub const Back = struct {
         b.drop(gpa);
         b.quads.deinit(gpa);
         b.flat.deinit(gpa);
+        b.raw.deinit(gpa);
+        b.raw_nodes.deinit(gpa);
     }
 
     /// Frees the image, so the next frame draws each pixel.
@@ -64,11 +76,22 @@ pub const Back = struct {
         const height = scene.height;
         const same = if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
         var damage: Damage = .{};
+        var strips: Damage = .{};
+        var moved = false;
         if (same) {
-            renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
-            renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
+            if (patches.len == 0) if (nodeShift(b, scene_in)) |sh| {
+                strips = shiftImage(b.image.?, sh);
+                damage.add(sh.clip);
+                moved = true;
+            };
+            if (!moved) {
+                renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
+                renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
+                strips = damage;
+            }
             if (damage.n == 0) return .{ .damage = damage, .threads = 0 };
         } else {
+            strips.add(.{ 0, 0, @intCast(width), @intCast(height) });
             damage.add(.{ 0, 0, @intCast(width), @intCast(height) });
             b.drop(gpa);
             const img = try gpa.alloc(u8, @as(usize, width) * height * 4);
@@ -78,9 +101,21 @@ pub const Back = struct {
         }
         try b.quads.resize(gpa, scene.quads.items.len);
         @memcpy(b.quads.items, scene.quads.items);
+        if (scene_in.hasNodes()) {
+            // After a shift the quads are the same.
+            if (!moved) {
+                try b.raw.resize(gpa, scene_in.quads.items.len);
+                @memcpy(b.raw.items, scene_in.quads.items);
+            }
+            try b.raw_nodes.resize(gpa, scene_in.nodes.items.len);
+            @memcpy(b.raw_nodes.items, scene_in.nodes.items);
+        } else {
+            b.raw.clearRetainingCapacity();
+            b.raw_nodes.clearRetainingCapacity();
+        }
         const back = b.image.?;
         var most: u32 = 1;
-        for (damage.items()) |r| {
+        for (strips.items()) |r| {
             const threads = if (area(r) >= band_pixels) cpuThreads() else 1;
             most = @max(most, threads);
             var out = back;
@@ -107,6 +142,118 @@ pub const Back = struct {
         return out;
     }
 };
+
+/// A move of one node: the clip of the node in pixels, and the distance.
+const Shift = struct { clip: Rect, dx: i32, dy: i32 };
+
+/// The move of the last frame to NEW, when the two differ only in the
+/// translation of one node by whole pixels, and the shift of the old
+/// pixels is exact. `flat` is NEW with the nodes applied.
+fn nodeShift(b: *const Back, new: *const Scene) ?Shift {
+    const old_q = b.raw.items;
+    const old_n = b.raw_nodes.items;
+    const nn = new.nodes.items;
+    if (old_q.len == 0 or old_q.len != new.quads.items.len or old_n.len != nn.len) return null;
+    if (new.clear[3] < 1) return null;
+    if (!std.mem.eql(u8, std.mem.sliceAsBytes(old_q), std.mem.sliceAsBytes(new.quads.items))) return null;
+    var k: usize = 0;
+    for (old_n, nn, 0..) |a, c, i| {
+        if (std.mem.eql(u8, std.mem.asBytes(&a), std.mem.asBytes(&c))) continue;
+        if (k != 0 or i == 0 or !std.mem.eql(f32, &a.clip, &c.clip)) return null;
+        k = i;
+    }
+    if (k == 0) return null;
+    const ddx = nn[k].tx - old_n[k].tx;
+    const ddy = nn[k].ty - old_n[k].ty;
+    if (ddx != @round(ddx) or ddy != @round(ddy) or @abs(ddx) > 1e6 or @abs(ddy) > 1e6) return null;
+    const w: i32 = @intCast(new.width);
+    const h: i32 = @intCast(new.height);
+    const cl = nn[k].clip;
+    if (!(@abs(cl[0]) < 1e6 and @abs(cl[1]) < 1e6)) return null;
+    const c: Rect = .{
+        @max(@as(i32, @intFromFloat(@floor(cl[0]))), 0),
+        @max(@as(i32, @intFromFloat(@floor(cl[1]))), 0),
+        @min(@as(i32, @intFromFloat(@ceil(cl[0] + cl[2]))), w),
+        @min(@as(i32, @intFromFloat(@ceil(cl[1] + cl[3]))), h),
+    };
+    if (c[2] <= c[0] or c[3] <= c[1]) return null;
+    // The quads of the node are one run. Before it, the last quad over the
+    // clip must be an opaque box of one color that covers the clip. After
+    // it, no quad touches the clip.
+    var first: ?usize = null;
+    var last: usize = 0;
+    for (new.quads.items, 0..) |q, i| if (q.node == k) {
+        if (first == null) first = i;
+        last = i;
+    };
+    const f = first orelse return null;
+    var cover: ?usize = null;
+    for (new.quads.items, 0..) |*q, i| {
+        if (q.node == k) continue;
+        // A quad of another node is not resolved here.
+        if (q.node != 0) return null;
+        if (!touches(q, c, new.width, new.height)) continue;
+        if (i > last or i >= f and i <= last) return null;
+        cover = i;
+    }
+    const cv = cover orelse return null;
+    if (!coversFlat(&new.quads.items[cv], c)) return null;
+    return .{ .clip = c, .dx = @intFromFloat(ddx), .dy = @intFromFloat(ddy) };
+}
+
+fn touches(q: *const Quad, c: Rect, width: u32, height: u32) bool {
+    const bq = @import("raster").quadBounds(q, width, height);
+    return bq[0] < c[2] and c[0] < bq[2] and bq[1] < c[3] and c[1] < bq[3];
+}
+
+/// True when the box paints one opaque color over all of C.
+fn coversFlat(q: *const Quad, c: Rect) bool {
+    if (q.kind != @backingInt(scene_mod.Kind.box)) return false;
+    if (!std.mem.eql(f32, &q.fill, &q.fill2) or q.uv[3] > 0) return false;
+    if (!(q.fill[3] * q.params[3] >= 1)) return false;
+    for (q.radii ++ q.border) |v| if (v != 0) return false;
+    const cf: [4]f32 = .{ @floatFromInt(c[0]), @floatFromInt(c[1]), @floatFromInt(c[2]), @floatFromInt(c[3]) };
+    for ([2][4]f32{ q.rect, q.clip }) |r| {
+        if (r[0] > cf[0] or r[1] > cf[1] or r[0] + r[2] < cf[2] or r[1] + r[3] < cf[3]) return false;
+    }
+    return true;
+}
+
+/// Moves the pixels of the clip by the shift, inside the image, and gives
+/// the strips that no old pixel fills.
+fn shiftImage(img: Image, sh: Shift) Damage {
+    const c = sh.clip;
+    const stride: usize = @as(usize, img.width) * 4;
+    // The source rectangle: the pixels of the clip that stay in the clip.
+    const sx0 = @max(c[0], c[0] - sh.dx);
+    const sx1 = @min(c[2], c[2] - sh.dx);
+    const sy0 = @max(c[1], c[1] - sh.dy);
+    const sy1 = @min(c[3], c[3] - sh.dy);
+    var out: Damage = .{};
+    if (sx1 <= sx0 or sy1 <= sy0) {
+        out.add(c);
+        return out;
+    }
+    const n: usize = @intCast((sx1 - sx0) * 4);
+    var row: i32 = 0;
+    const rows = sy1 - sy0;
+    while (row < rows) : (row += 1) {
+        // Down: the last row first, so a row is read before it is written.
+        const y = if (sh.dy > 0) sy1 - 1 - row else sy0 + row;
+        const from = @as(usize, @intCast(y)) * stride + @as(usize, @intCast(sx0)) * 4;
+        const to = @as(usize, @intCast(y + sh.dy)) * stride + @as(usize, @intCast(sx0 + sh.dx)) * 4;
+        @memmove(img.pixels[to..][0..n], img.pixels[from..][0..n]);
+    }
+    const dx0 = sx0 + sh.dx;
+    const dx1 = sx1 + sh.dx;
+    const dy0 = sy0 + sh.dy;
+    const dy1 = sy1 + sh.dy;
+    out.add(.{ c[0], c[1], c[2], dy0 });
+    out.add(.{ c[0], dy1, c[2], c[3] });
+    out.add(.{ c[0], dy0, dx0, dy1 });
+    out.add(.{ dx1, dy0, c[2], dy1 });
+    return out;
+}
 
 fn area(r: Rect) u64 {
     return @as(u64, @intCast(@max(r[2] - r[0], 0))) * @as(u64, @intCast(@max(r[3] - r[1], 0)));

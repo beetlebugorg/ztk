@@ -317,7 +317,7 @@ pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f
 }
 
 fn changed(w: *Widget) void {
-    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true, .scroll = true });
 }
 
 /// True while a scrollbar thumb drags the view of `w`.
