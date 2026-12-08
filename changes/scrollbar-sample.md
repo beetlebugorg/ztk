@@ -1,0 +1,1 @@
+- **The samples of scrollbar and ttk::scrollbar show the common case:** a text with no wrap, a bar on its right and a bar below it, in a grid. The first example of the reference of scrollbar does the same.

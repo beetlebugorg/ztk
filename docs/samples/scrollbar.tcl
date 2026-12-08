@@ -1,8 +1,15 @@
 # The sample of scrollbar on its reference page and in the search (tools/samples.tcl).
-# size: 200x170
-listbox .l -height 7 -yscrollcommand {.s set}
-scrollbar .s -command {.l yview}
-for {set i 1} {$i <= 30} {incr i} { .l insert end "Row $i" }
-.l yview moveto 0.2
-pack .s -side right -fill y -pady 12 -padx {0 12}
-pack .l -side left -fill both -expand 1 -pady 12 -padx {12 0}
+# size: 240x170
+# The common case: a text with no wrap, a vertical bar on its right and a
+# horizontal bar below it, in a grid so that the two bars meet the corner.
+text .t -wrap none -width 20 -height 6 -yscrollcommand {.ys set} -xscrollcommand {.xs set}
+scrollbar .ys -orient vertical -command {.t yview}
+scrollbar .xs -orient horizontal -command {.t xview}
+grid .t .ys -sticky news
+grid .xs -sticky ew
+grid rowconfigure . 0 -weight 1
+grid columnconfigure . 0 -weight 1
+for {set i 1} {$i <= 40} {incr i} {
+    .t insert end [format "%02d  GET /items/%d?sort=name&page=%d  200 OK\n" $i $i [expr {$i / 10 + 1}]]
+}
+.t yview moveto 0.2
