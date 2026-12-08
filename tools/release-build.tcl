@@ -29,7 +29,7 @@ if {[llength $argv] < 2} {
 lassign $argv version dist
 set targets [lrange $argv 2 end]
 if {![llength $targets]} {
-    set targets {x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows}
+    set targets {x86_64-linux-musl aarch64-linux-musl x86_64-linux-gnu.2.28 aarch64-linux-gnu.2.28 x86_64-macos aarch64-macos x86_64-windows}
 }
 cd $root
 
@@ -123,7 +123,8 @@ foreach f [glob $work/wasm/web/fonts/*] {file copy -force $f $web/fonts/}
 
 foreach t $targets {
     run zig build -Dtarget=$t -Doptimize=ReleaseFast -Dcommit=$commit --prefix $work/out/$t {*}[flags $t]
-    set name ztk-$version-$t
+    # The glibc targets name the oldest glibc (x86_64-linux-gnu.2.28); the files do not.
+    set name ztk-$version-[regsub {\.[0-9.]+$} $t {}]
     set pkg $work/pkg/$name
     file mkdir $pkg/licenses/ztcl
     file copy -force LICENSE README.md $pkg/
