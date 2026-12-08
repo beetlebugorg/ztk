@@ -41,6 +41,19 @@ Each [release](https://github.com/beetlebugorg/ztk/releases) has `ztk` for Linux
 ztk --headless --scale 2 --exit-after-frames 1 --screenshot gallery.png examples/gallery.tcl
 ```
 
+## In GitHub Actions
+
+The action `setup-ztk` puts the `ztk` program of a release on the PATH of the runner. It checks the SHA-256 of the archive against `SHA256SUMS` of the release, and keeps the program in the cache of the runner. It works on Linux (x86_64, arm64), macOS (x86_64, arm64), and Windows (x86_64).
+
+```yaml
+- uses: beetlebugorg/ztk/.github/actions/setup-ztk@main
+  with:
+    version: 1.0.0-beta.14   # or latest, the default
+- run: ztk --headless app.tcl
+```
+
+With `web: FOLDER`, the action also copies the web build of the release there: `ztk.wasm`, `ztk.js`, `webgpu.js`, and the fonts. The outputs `version` and `path` give the version and the folder of the program.
+
 ## The ztk program
 
 ```
