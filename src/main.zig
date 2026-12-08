@@ -73,7 +73,7 @@ const usage =
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
 ++ "\n" ++ ztcl.limitflags.usage ++
-    \\  --tcl 8.6|9.0|9.1        the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
+    \\  --tcl 8.6|9.1            the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
     \\  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
@@ -844,7 +844,7 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--tcl")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
-            tcl_release = ztcl.interp.TclVersion.parse(args[i]) orelse fail(err, "ztk: --tcl needs 8.6, 9.0, or 9.1\n", .{});
+            tcl_release = ztcl.interp.TclVersion.parse(args[i]) orelse fail(err, "ztk: --tcl needs 8.6 or 9.1\n", .{});
             tcl_text = args[i];
         } else if (std.mem.eql(u8, a, "--version") or (std.mem.eql(u8, a, "version") and script == null and args.len == 2)) {
             try printVersion(out);
@@ -984,7 +984,7 @@ fn mainHost(init: std.process.Init) !void {
     // The program itself starts the child processes of isolated threads.
     if (comptime ztcl.isothread.supported) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
     const env_release = if (init.environ_map.get("ZTCL_TCL")) |v|
-        ztcl.interp.TclVersion.parse(v) orelse fail(err, "ztk: ZTCL_TCL needs 8.6, 9.0, or 9.1\n", .{})
+        ztcl.interp.TclVersion.parse(v) orelse fail(err, "ztk: ZTCL_TCL needs 8.6 or 9.1\n", .{})
     else
         null;
     const bundle_release: ?ztcl.interp.TclVersion = if (in_bundle) |b| b.tcl else null;

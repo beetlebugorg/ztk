@@ -91,7 +91,6 @@
   --knob: #17181b;
   }
 }
-* { corner-shape: squircle; }
 Button, Entry, Spinbox, TCombobox, Menubutton { padding: 4px 12px; border-radius: 3px; border-width: 1px; transition: all 120ms ease; }
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
 TCombobox { padding: 4px 12px; }

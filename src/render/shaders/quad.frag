@@ -19,7 +19,6 @@ layout(location = 6) flat in vec4 f_border_color;
 layout(location = 7) flat in vec4 f_uv;
 layout(location = 8) flat in vec4 f_params;
 layout(location = 9) flat in uint f_kind;
-layout(location = 10) flat in uint f_shape;
 
 layout(set = 0, binding = 0) uniform texture2D atlas;
 layout(set = 0, binding = 1) uniform texture2D images;
@@ -51,14 +50,7 @@ float clamp01(float x) {
 
 // roundedDistance: negative inside. The radii are top-left, top-right,
 // bottom-right, and bottom-left.
-float cornerLen(float mx, float my, uint shape) {
-    // A smooth corner (corner-shape: smooth) is a superellipse of
-    // degree 4 in place of the circle.
-    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
-    return sqrt(mx * mx + my * my);
-}
-
-float roundedDistance(vec2 p, vec4 rect, vec4 radii, uint shape) {
+float roundedDistance(vec2 p, vec4 rect, vec4 radii) {
     float hw = rect.z * 0.5;
     float hh = rect.w * 0.5;
     float cx = rect.x + hw;
@@ -72,12 +64,12 @@ float roundedDistance(vec2 p, vec4 rect, vec4 radii, uint shape) {
     float qy = abs(dy) - hh + r;
     float mx = max(qx, 0.0);
     float my = max(qy, 0.0);
-    return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
+    return min(max(qx, qy), 0.0) + sqrt(mx * mx + my * my) - r;
 }
 
 // boxCoverage: x is the fill coverage, y is the border coverage.
 vec2 boxCoverage(vec2 p) {
-    float outer = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, f_shape));
+    float outer = clamp01(0.5 - roundedDistance(p, f_rect, f_radii));
     float bt = f_border[0];
     float br = f_border[1];
     float bb = f_border[2];
@@ -90,7 +82,7 @@ vec2 boxCoverage(vec2 p) {
         max(f_radii[1] - max(bt, br), 0.0),
         max(f_radii[2] - max(bb, br), 0.0),
         max(f_radii[3] - max(bb, bl), 0.0));
-    float inner = clamp01(0.5 - roundedDistance(p, inner_rect, inner_radii, f_shape));
+    float inner = clamp01(0.5 - roundedDistance(p, inner_rect, inner_radii));
     return vec2(inner, max(outer - inner, 0.0));
 }
 
@@ -107,11 +99,11 @@ float shadowCoverage(vec2 p) {
         return clamp01(d - f_uv.z + 0.5) * in1;
     }
     if (f_params.x > 0.5) {
-        float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, f_shape));
-        float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2, f_shape) / blur);
+        float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii));
+        float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2) / blur);
         return mask * (1.0 - u * u * (3.0 - 2.0 * u));
     }
-    float d = roundedDistance(p, f_rect, f_radii, f_shape);
+    float d = roundedDistance(p, f_rect, f_radii);
     float t = clamp01(0.5 - d / blur);
     return t * t * (3.0 - 2.0 * t);
 }

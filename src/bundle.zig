@@ -89,7 +89,7 @@ pub const usage =
     \\                    pixels, put on white, compiled with actool of Xcode; an
     \\                    Android app: a legacy icon and an adaptive one)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
-    \\  --tcl 8.6|9.0|9.1  the Tcl and Tk release of the app (default: 9.1)
+    \\  --tcl 8.6|9.1      the Tcl and Tk release of the app (default: 9.1)
     \\  --threads N        the limit of threads of the app, as for ztk; each other
     \\                    limit flag of threads of ztk --help goes to the app too
     \\  --menu-bar-only    no Dock icon (LSUIElement), for an app with a tray
@@ -823,7 +823,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             i += 1;
         } else if (std.mem.eql(u8, arg, "--tcl")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
-            tcl_flag = TclVersion.parse(v) orelse return usageError(err, "ztk bundle: --tcl needs 8.6, 9.0, or 9.1\n", .{});
+            tcl_flag = TclVersion.parse(v) orelse return usageError(err, "ztk bundle: --tcl needs 8.6 or 9.1\n", .{});
             i += 1;
         } else if (std.mem.eql(u8, arg, "--background")) {
             const v = value orelse return usageError(err, "ztk bundle: --background needs a value\n", .{});

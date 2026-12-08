@@ -24,11 +24,10 @@ layout(location=6) in vec4 a_border_color;
 layout(location=7) in vec4 a_uv;
 layout(location=8) in vec4 a_params;
 layout(location=9) in uint a_kind;
-layout(location=10) in uint a_shape;
 uniform vec2 u_target;
 flat out vec4 f_rect; flat out vec4 f_clip; flat out vec4 f_radii; flat out vec4 f_border;
 flat out vec4 f_fill; flat out vec4 f_fill2; flat out vec4 f_border_color; flat out vec4 f_uv;
-flat out vec4 f_params; flat out uint f_kind; flat out uint f_shape;
+flat out vec4 f_params; flat out uint f_kind;
 void main() {
   float pad = 0.0;
   if (a_kind == 0u) pad = 1.0;
@@ -41,27 +40,20 @@ void main() {
   vec2 ndc = pos / u_target * 2.0 - 1.0;
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
   f_rect = a_rect; f_clip = a_clip; f_radii = a_radii; f_border = a_border; f_fill = a_fill;
-  f_fill2 = a_fill2; f_border_color = a_border_color; f_uv = a_uv; f_params = a_params; f_kind = a_kind; f_shape = a_shape;
+  f_fill2 = a_fill2; f_border_color = a_border_color; f_uv = a_uv; f_params = a_params; f_kind = a_kind;
 }`;
 
 const FS = `#version 300 es
 precision highp float;
 flat in vec4 f_rect; flat in vec4 f_clip; flat in vec4 f_radii; flat in vec4 f_border;
 flat in vec4 f_fill; flat in vec4 f_fill2; flat in vec4 f_border_color; flat in vec4 f_uv;
-flat in vec4 f_params; flat in uint f_kind; flat in uint f_shape;
+flat in vec4 f_params; flat in uint f_kind;
 uniform vec2 u_target;
 uniform sampler2D u_atlas;
 uniform sampler2D u_images;
 out vec4 out_color;
 float clamp01(float x) { return clamp(x, 0.0, 1.0); }
-float cornerLen(float mx, float my, uint shape) {
-    // A smooth corner (corner-shape: smooth) is a superellipse of
-    // degree 4 in place of the circle.
-    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
-    return sqrt(mx * mx + my * my);
-}
-
-float roundedDistance(vec2 p, vec4 rect, vec4 radii, uint shape) {
+float roundedDistance(vec2 p, vec4 rect, vec4 radii) {
   float hw = rect.z * 0.5; float hh = rect.w * 0.5;
   float dx = p.x - (rect.x + hw); float dy = p.y - (rect.y + hh);
   float limit = min(hw, hh);
@@ -69,21 +61,21 @@ float roundedDistance(vec2 p, vec4 rect, vec4 radii, uint shape) {
   r = min(r, limit);
   float qx = abs(dx) - hw + r; float qy = abs(dy) - hh + r;
   float mx = max(qx, 0.0); float my = max(qy, 0.0);
-  return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
+  return min(max(qx, qy), 0.0) + sqrt(mx * mx + my * my) - r;
 }
 vec2 boxCoverage(vec2 p) {
-  float outer = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, f_shape));
+  float outer = clamp01(0.5 - roundedDistance(p, f_rect, f_radii));
   float bt = f_border.x; float br = f_border.y; float bb = f_border.z; float bl = f_border.w;
   if (bt == 0.0 && br == 0.0 && bb == 0.0 && bl == 0.0) return vec2(outer, 0.0);
   vec4 ir = vec4(f_rect.x + bl, f_rect.y + bt, f_rect.z - bl - br, f_rect.w - bt - bb);
   if (ir.z <= 0.0 || ir.w <= 0.0) return vec2(0.0, outer);
   vec4 irad = vec4(max(f_radii.x - max(bt, bl), 0.0), max(f_radii.y - max(bt, br), 0.0),
                    max(f_radii.z - max(bb, br), 0.0), max(f_radii.w - max(bb, bl), 0.0));
-  float inner = clamp01(0.5 - roundedDistance(p, ir, irad, f_shape));
+  float inner = clamp01(0.5 - roundedDistance(p, ir, irad));
   return vec2(inner, max(outer - inner, 0.0));
 }
 float shadowCoverage(vec2 p) {
-  float d = roundedDistance(p, f_rect, f_radii, f_shape);
+  float d = roundedDistance(p, f_rect, f_radii);
   float t = clamp01(0.5 - d / max(f_params.z, 1.0));
   return t * t * (3.0 - 2.0 * t);
 }
@@ -269,9 +261,6 @@ function webgl2(canvas, ex, alpha = false) {
   gl.enableVertexAttribArray(9);
   gl.vertexAttribIPointer(9, 1, gl.UNSIGNED_INT, QUAD_BYTES, 144);
   gl.vertexAttribDivisor(9, 1);
-  gl.enableVertexAttribArray(10);
-  gl.vertexAttribIPointer(10, 1, gl.UNSIGNED_INT, QUAD_BYTES, 148);
-  gl.vertexAttribDivisor(10, 1);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);

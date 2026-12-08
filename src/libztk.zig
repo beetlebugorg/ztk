@@ -1,10 +1,7 @@
 //! libztk: a shared library with the C API of Tcl 8.6 and the part of
 //! the C API of Tk 8.6 that Python's `_tkinter` calls, so a program that
 //! links libtcl8.6 and libtk8.6 runs its Tk on ztk with no change
-//! (ztk#223). `zig build libztk -Dtcl-api=9.0` or `9.1` gives the
-//! libraries of that level (ztk#883): libtcl9.0 and libtcl9tk9.0, and an
-//! interp of `Tcl_CreateInterp` of that release, whose `tk_version` and
-//! `tk_patchLevel` come from `src/library/tk.tcl`.
+//! (ztk#223).
 //!
 //! The library has ztcl and ztk in one shared object, `libtcl8.6.so`, so a
 //! program gets one ztcl. It exports the Tcl functions with their names
@@ -293,9 +290,9 @@ fn tkInit(sh: *Shadow) c_int {
         return fail(sh, "out of memory");
     };
     apps_lock.unlock();
-    // tk_version and tk_patchLevel follow the release of the interp
-    // (src/library/tk.tcl).
     const vars = [_][2][]const u8{
+        .{ "::tk_version", "8.6" },
+        .{ "::tk_patchLevel", "8.6.16" },
         .{ "::tk_library", "" },
         .{ "::tk_strictMotif", "0" },
     };
