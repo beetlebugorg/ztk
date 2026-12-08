@@ -604,6 +604,9 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     // A configure of a few options, the common case, needs no allocation.
     var pend_buf: [16]Pending = undefined;
     var pending: std.ArrayList(Pending) = .initBuffer(&pend_buf);
+    // The text of an integer value of the first pairs, such as a width
+    // from the C ABI: printed here, with no allocation in the interp.
+    var int_text: [16][24]u8 = undefined;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -617,7 +620,13 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
                 return it.failCode("TK FRAME CREATE_ONLY", "can't modify {s} option after widget is created", .{specs[i].name});
             return it.fail("can't modify {s} option after widget is created", .{specs[i].name});
         }
-        const text = try it.str(pairs[k + 1]);
+        const text = switch (pairs[k + 1]) {
+            .int => |v| if (k / 2 < int_text.len)
+                std.fmt.bufPrint(&int_text[k / 2], "{d}", .{v}) catch unreachable
+            else
+                try it.str(pairs[k + 1]),
+            else => try it.str(pairs[k + 1]),
+        };
         var norm: []const u8 = text;
         const parsed = try parseValue(w, it, specs[i], text, &norm);
         if (pending.items.len == pending.capacity) {
