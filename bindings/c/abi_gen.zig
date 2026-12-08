@@ -61,6 +61,10 @@ pub fn parseInt(text: []const u8) error{Refused}!i64 {
     return std.fmt.parseInt(i64, text, 10) catch error.Refused;
 }
 
+pub fn parseFloat(text: []const u8) error{Refused}!f64 {
+    return std.fmt.parseFloat(f64, text) catch error.Refused;
+}
+
 export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
     ui.release = release;
 }
@@ -163,6 +167,9 @@ comptime {
     _ = @import("abi/flex.zig");
     _ = @import("abi/tray.zig");
     _ = @import("abi/dnd.zig");
+    _ = @import("abi/debug.zig");
+    _ = @import("abi/game.zig");
+    _ = @import("abi/scene.zig");
     _ = @import("abi/app.zig");
     _ = @import("abi/batch.zig");
 }

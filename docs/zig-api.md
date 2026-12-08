@@ -142,8 +142,12 @@ The `ztk::` commands of the animation clock, the pictures, the taskbar, the rece
 | `ztk::animate $w -background red` | `w.animate(.{ .option = "-background", .value = "red" })` | `w.Animate("-background", "red", AnimateArgs{})` | `w.animate("-background", "red", AnimateArgs::default())` |
 | `flex $w -grow 1` | `w.flexItem(.{ .grow = 1 })` | `w.FlexItem(FlexItem{Grow: ztk.Ptr(1.0)})` | `w.flex_item(FlexItem { grow: Some(1.0), ..Default::default() })` |
 | `ztk::tray create -command $cb` | `ui.trayCreate(.{ .command = cb })` | `app.TrayCreate(func(w Widget, action string) {...}, TrayArgs{})` | `ztk.tray_create(cb, TrayArgs::default())` |
+| `ztk::game step 3` | `ui.gameStep(3)` | `app.GameStep(3)` | `ztk.game_step(3)` |
+| `ztk::game axis x` | `ui.gameAxisValue("x")` | `app.GameAxisValue("x")` | `ztk.game_axis_value("x")` |
+| `ztk::scene paint .sky navy 0 0 9 9` | `ui.window(".sky").scenePaint(.{ ... })` | `app.Window(".sky").ScenePaint("navy", 0, 0, 9, 9)` | `ztk.window(".sky").scene_paint("navy", 0.0, 0.0, 9.0, 9.0)` |
+| `ztk::debug why $w -text` | `w.debugWhyOption("-text")` | `w.DebugWhyOption("-text")` | `w.debug_why_option("-text")` |
 
-The command of a tray icon gets the action of the user: `click`, `double`, or `menu`. The groups `font`, `image`, `option`, `selection`, `tk`, `system`, `inject`, `photo`, `animate`, `flex`, `tray`, and `dnd` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
+The command of a tray icon gets the action of the user: `click`, `double`, or `menu`. `ztk::scene create` gives a path: `window(path)` gives its widget in each language. A call such as `gameAxisValue` or `gameRandom` gives a float. The groups `font`, `image`, `option`, `selection`, `tk`, `system`, `inject`, `photo`, `animate`, `flex`, `tray`, `dnd`, `debug`, `game`, and `scene` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
 
 ## Variables
 

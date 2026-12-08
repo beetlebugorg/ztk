@@ -409,6 +409,10 @@ fn rootGlue(w: *Writer) !void {
         \\    return std.fmt.parseInt(i64, text, 10) catch error.Refused;
         \\}
         \\
+        \\pub fn parseFloat(text: []const u8) error{Refused}!f64 {
+        \\    return std.fmt.parseFloat(f64, text) catch error.Refused;
+        \\}
+        \\
         \\export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
         \\    ui.release = release;
         \\}

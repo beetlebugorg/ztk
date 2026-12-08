@@ -108,6 +108,12 @@ pub fn root(ui: *Ui) Widget {
     return .{ .ui = ui, .path = "." };
 }
 
+/// The widget of a path, such as the path that `sceneCreate` gives.
+/// `path` must stay valid while the widget is in use.
+pub fn window(ui: *Ui, path: []const u8) Widget {
+    return .{ .ui = ui, .path = path };
+}
+
 /// Runs the event loop until the main window closes.
 pub fn run(ui: *Ui) Error!void {
     ui.app.run() catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
@@ -433,6 +439,181 @@ pub fn trayNames(ui: *Ui) Error![]const u8 {
 /// The bytes of a dropped file as base64 (`ztk::dnd read`).
 pub fn dndRead(ui: *Ui, file: []const u8) Error![]const u8 {
     return ui.runCall(calls.dnd_read, types.FileArg{ .file = file });
+}
+
+/// Records the call that sets each option (`ztk::debug sources 1`).
+pub fn debugSourcesOn(ui: *Ui) Error!void {
+    return ui.runCall(calls.debug_sources_on, .{});
+}
+
+/// Stops the record of the calls that set the options (`ztk::debug sources 0`).
+pub fn debugSourcesOff(ui: *Ui) Error!void {
+    return ui.runCall(calls.debug_sources_off, .{});
+}
+
+/// Starts a ring of records (`ztk::debug trace start`).
+pub fn debugTraceStart(ui: *Ui, o: types.TraceStart) Error!void {
+    return ui.runCall(calls.debug_trace_start, o);
+}
+
+/// Stops the trace (`ztk::debug trace stop`).
+pub fn debugTraceStop(ui: *Ui) Error!void {
+    return ui.runCall(calls.debug_trace_stop, .{});
+}
+
+/// Removes the records of the trace (`ztk::debug trace clear`).
+pub fn debugTraceClear(ui: *Ui) Error!void {
+    return ui.runCall(calls.debug_trace_clear, .{});
+}
+
+/// The state of the trace, as a dict (`ztk::debug trace status`).
+pub fn debugTraceStatus(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.debug_trace_status, .{});
+}
+
+/// The records of the trace, as a list of dicts (`ztk::debug trace records`).
+pub fn debugTraceRecords(ui: *Ui, o: types.TraceFilter) Error![]const u8 {
+    return ui.runCall(calls.debug_trace_records, o);
+}
+
+/// What ran for the last event of the trace (`ztk::debug ran`).
+pub fn debugRan(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.debug_ran, .{});
+}
+
+/// Keeps the main window under a name (`ztk::debug mark`).
+pub fn debugMark(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.debug_mark, types.Name{ .name = name });
+}
+
+/// The changes since a mark, as a dict (`ztk::debug diff`).
+pub fn debugDiff(ui: *Ui, a: types.DiffArgs) Error![]const u8 {
+    return ui.runCall(calls.debug_diff, a);
+}
+
+/// The changes since a mark, as lines (`ztk::debug changes`).
+pub fn debugChanges(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.debug_changes, types.Name{ .name = name });
+}
+
+/// Removes a mark (`ztk::debug forget`).
+pub fn debugForget(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.debug_forget, types.Name{ .name = name });
+}
+
+/// The names of the marks (`ztk::debug marks`).
+pub fn debugMarks(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.debug_marks, .{});
+}
+
+/// Names an action of the game (`ztk::game action`).
+pub fn gameAction(ui: *Ui, a: types.ActionSources) Error!void {
+    return ui.runCall(calls.game_action, a);
+}
+
+/// Names an axis of the game (`ztk::game axis`).
+pub fn gameAxis(ui: *Ui, a: types.AxisSources) Error!void {
+    return ui.runCall(calls.game_axis, a);
+}
+
+/// The value of an axis, from -1 to 1 (`ztk::game axis`).
+pub fn gameAxisValue(ui: *Ui, name: []const u8) Error!f64 {
+    return ui.runCall(calls.game_axis_value, types.Name{ .name = name });
+}
+
+/// True when the action was pressed in this step (`ztk::game pressed`).
+pub fn gamePressed(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.game_pressed, types.Name{ .name = name });
+}
+
+/// True while the action is held (`ztk::game held`).
+pub fn gameHeld(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.game_held, types.Name{ .name = name });
+}
+
+/// True when the action was released in this step (`ztk::game released`).
+pub fn gameReleased(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.game_released, types.Name{ .name = name });
+}
+
+/// Starts the loop of the game (`ztk::game loop`).
+pub fn gameLoop(ui: *Ui, o: types.LoopOptions) Error!void {
+    return ui.runCall(calls.game_loop, o);
+}
+
+/// Sets the function that draws each frame (`ztk::game loop -draw`).
+pub fn gameDraw(ui: *Ui, draw: types.Callback(types.Press)) Error!void {
+    return ui.runCall(calls.game_draw, types.GameDraw{ .draw = draw });
+}
+
+/// Stops the loop (`ztk::game stop`).
+pub fn gameStop(ui: *Ui) Error!void {
+    return ui.runCall(calls.game_stop, .{});
+}
+
+/// Pauses the loop (`ztk::game pause`).
+pub fn gamePause(ui: *Ui) Error!void {
+    return ui.runCall(calls.game_pause, .{});
+}
+
+/// Runs the paused loop again (`ztk::game resume`).
+pub fn gameResume(ui: *Ui) Error!void {
+    return ui.runCall(calls.game_resume, .{});
+}
+
+/// Runs a count of steps now (`ztk::game step`).
+pub fn gameStep(ui: *Ui, count: i64) Error!void {
+    return ui.runCall(calls.game_step, types.Count{ .count = count });
+}
+
+/// The count of steps since the start (`ztk::game time`).
+pub fn gameTime(ui: *Ui) Error!i64 {
+    return ui.runCall(calls.game_time, .{});
+}
+
+/// The state of the loop, as a dict (`ztk::game info`).
+pub fn gameInfo(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.game_info, .{});
+}
+
+/// The mouse and the fingers, as a list of dicts (`ztk::game pointers`).
+pub fn gamePointers(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.game_pointers, .{});
+}
+
+/// A number from 0 to 1 (`ztk::game random`).
+pub fn gameRandom(ui: *Ui) Error!f64 {
+    return ui.runCall(calls.game_random, .{});
+}
+
+/// An integer from min to max (`ztk::game random`).
+pub fn gameRandomInt(ui: *Ui, min: i64, max: i64) Error!i64 {
+    return ui.runCall(calls.game_random_int, types.RandomRange{ .min = min, .max = max });
+}
+
+/// Starts the generator again from a seed (`ztk::game random -seed`).
+pub fn gameSeed(ui: *Ui, seed: i64) Error!void {
+    return ui.runCall(calls.game_seed, types.Seed{ .seed = seed });
+}
+
+/// Writes a dict as a save (`ztk::game save`).
+pub fn gameSave(ui: *Ui, name: []const u8, dict: []const u8) Error!void {
+    return ui.runCall(calls.game_save, types.GameSave{ .name = name, .dict = dict });
+}
+
+/// The dict defaults with the keys of a save over it (`ztk::game load`).
+pub fn gameLoad(ui: *Ui, name: []const u8, defaults: []const u8) Error![]const u8 {
+    return ui.runCall(calls.game_load, types.GameLoad{ .name = name, .defaults = defaults });
+}
+
+/// Makes a scene and gives its path (`ztk::scene create`).
+pub fn sceneCreate(ui: *Ui, a: types.SceneOptions) Error![]const u8 {
+    return ui.runCall(calls.scene_create, a);
+}
+
+/// Ends an animation of a scene (`ztk::scene stop`).
+pub fn sceneStop(ui: *Ui, id: []const u8) Error!void {
+    return ui.runCall(calls.scene_stop, types.Id{ .id = id });
 }
 
 /// Makes a named font and gives its name (`font create`).

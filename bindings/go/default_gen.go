@@ -561,6 +561,181 @@ func DndRead(file string) (string, error) {
 	return Default().DndRead(file)
 }
 
+// DebugSourcesOn records the call that sets each option, for debug_why (ztk::debug sources 1).
+func DebugSourcesOn() error {
+	return Default().DebugSourcesOn()
+}
+
+// DebugSourcesOff stops the record of the calls that set the options (ztk::debug sources 0).
+func DebugSourcesOff() error {
+	return Default().DebugSourcesOff()
+}
+
+// DebugTraceStart starts a ring of records of the events, the bindings, and the changes (ztk::debug trace start).
+func DebugTraceStart(o TraceStart) error {
+	return Default().DebugTraceStart(o)
+}
+
+// DebugTraceStop stops the trace and keeps its records (ztk::debug trace stop).
+func DebugTraceStop() error {
+	return Default().DebugTraceStop()
+}
+
+// DebugTraceClear removes the records of the trace (ztk::debug trace clear).
+func DebugTraceClear() error {
+	return Default().DebugTraceClear()
+}
+
+// DebugTraceStatus the state of the trace, as a dict (ztk::debug trace status).
+func DebugTraceStatus() (string, error) {
+	return Default().DebugTraceStatus()
+}
+
+// DebugTraceRecords the records of the trace that pass each filter, as a list of dicts (ztk::debug trace records).
+func DebugTraceRecords(o TraceFilter) (string, error) {
+	return Default().DebugTraceRecords(o)
+}
+
+// DebugRan what ran for the last event of the trace, as lines (ztk::debug ran).
+func DebugRan() (string, error) {
+	return Default().DebugRan()
+}
+
+// DebugMark keeps the image and the widgets of the main window under a name (ztk::debug mark).
+func DebugMark(name string) error {
+	return Default().DebugMark(name)
+}
+
+// DebugDiff the changes since a mark, as a dict (ztk::debug diff).
+func DebugDiff(name string, o DiffArgs) (string, error) {
+	return Default().DebugDiff(name, o)
+}
+
+// DebugChanges the changes since a mark, as lines (ztk::debug changes).
+func DebugChanges(name string) (string, error) {
+	return Default().DebugChanges(name)
+}
+
+// DebugForget removes a mark (ztk::debug forget).
+func DebugForget(name string) error {
+	return Default().DebugForget(name)
+}
+
+// DebugMarks the names of the marks, as a Tcl list (ztk::debug marks).
+func DebugMarks() (string, error) {
+	return Default().DebugMarks()
+}
+
+// GameAction names an action of the game and its keys, touch zones, and buttons (ztk::game action).
+func GameAction(name string, o ActionSources) error {
+	return Default().GameAction(name, o)
+}
+
+// GameAxis names an axis of the game and its keys, drag, stick, or tilt (ztk::game axis).
+func GameAxis(name string, o AxisSources) error {
+	return Default().GameAxis(name, o)
+}
+
+// GameAxisValue the value of an axis, from -1 to 1 (ztk::game axis).
+func GameAxisValue(name string) (float64, error) {
+	return Default().GameAxisValue(name)
+}
+
+// GamePressed true when the action was pressed in this step (ztk::game pressed).
+func GamePressed(name string) (bool, error) {
+	return Default().GamePressed(name)
+}
+
+// GameHeld true while the action is held (ztk::game held).
+func GameHeld(name string) (bool, error) {
+	return Default().GameHeld(name)
+}
+
+// GameReleased true when the action was released in this step (ztk::game released).
+func GameReleased(name string) (bool, error) {
+	return Default().GameReleased(name)
+}
+
+// GameLoop starts the loop of the game, or changes its options. update runs at each step, draw at each frame (ztk::game loop).
+func GameLoop(update func(w Widget), o LoopOptions) error {
+	return Default().GameLoop(update, o)
+}
+
+// GameDraw sets the function that draws the game once for each frame of the display (ztk::game loop -draw).
+func GameDraw(draw func(w Widget)) error {
+	return Default().GameDraw(draw)
+}
+
+// GameStop stops the loop of the game (ztk::game stop).
+func GameStop() error {
+	return Default().GameStop()
+}
+
+// GamePause pauses the loop of the game (ztk::game pause).
+func GamePause() error {
+	return Default().GamePause()
+}
+
+// GameResume runs the paused loop again (ztk::game resume).
+func GameResume() error {
+	return Default().GameResume()
+}
+
+// GameStep runs a count of steps now, then draw once, also while the loop is paused (ztk::game step).
+func GameStep(count int) error {
+	return Default().GameStep(count)
+}
+
+// GameTime the count of steps since the start of the loop (ztk::game time).
+func GameTime() (int, error) {
+	return Default().GameTime()
+}
+
+// GameInfo the state of the loop, as a dict (ztk::game info).
+func GameInfo() (string, error) {
+	return Default().GameInfo()
+}
+
+// GamePointers the mouse and the fingers, as a list of dicts {id x y state} (ztk::game pointers).
+func GamePointers() (string, error) {
+	return Default().GamePointers()
+}
+
+// GameRandom a number of the generator of the game, from 0 to 1 (ztk::game random).
+func GameRandom() (float64, error) {
+	return Default().GameRandom()
+}
+
+// GameRandomInt an integer of the generator of the game, from min to max (ztk::game random).
+func GameRandomInt(min int, max int) (int, error) {
+	return Default().GameRandomInt(min, max)
+}
+
+// GameSeed starts the generator of the game again from a seed (ztk::game random -seed).
+func GameSeed(seed int) error {
+	return Default().GameSeed(seed)
+}
+
+// GameSave writes a dict as a save of the game (ztk::game save).
+func GameSave(name string, dict string) error {
+	return Default().GameSave(name, dict)
+}
+
+// GameLoad the dict defaults with the keys of a save over it (ztk::game load).
+func GameLoad(name string, defaults string) (string, error) {
+	return Default().GameLoad(name, defaults)
+}
+
+// SceneCreate makes a canvas with a backdrop that draws once, and gives its path (ztk::scene create).
+func SceneCreate(pathname string, o SceneOptions) (string, error) {
+	return Default().SceneCreate(pathname, o)
+}
+
+// SceneStop ends an animation of a scene (ztk::scene stop).
+func SceneStop(id string) error {
+	return Default().SceneStop(id)
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)
@@ -625,6 +800,12 @@ func Title(text string) error {
 // Root is the main window.
 func Root() Widget {
 	return Default().Root()
+}
+
+// Window gives the widget of a path, such as the path that SceneCreate
+// gives. The first call on it looks the path up.
+func Window(path string) Widget {
+	return Default().Window(path)
 }
 
 // Command adds the Tcl command name, which calls f with its arguments:

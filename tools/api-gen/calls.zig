@@ -221,6 +221,7 @@ fn header(g: *Gen, w: *Writer, comptime G: type) !void {
             void => "",
             []const u8 => ", const char **out, size_t *out_len",
             i64 => ", int64_t *out",
+            f64 => ", double *out",
             bool => ", bool *out",
             else => @compileError("api-gen: no C result"),
         });
@@ -403,6 +404,7 @@ fn glue(w: *Writer, comptime G: type) !void {
             void => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}) c_int {{\n    {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             []const u8 => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *[*]const u8, out_len: *usize) c_int {{\n    const r = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    out.* = r.ptr;\n    out_len.* = r.len;\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             i64 => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *i64) c_int {{\n    out.* = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
+            f64 => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *f64) c_int {{\n    out.* = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             bool => try w.print("\nexport fn ztk_{s}(ui: *Ui{s}, out: *bool) c_int {{\n    out.* = {s}Run(ui{s}) catch |e| return ui.fail(e);\n    return 0;\n}}\n", .{ c.name, p, c.name, a }),
             else => unreachable,
         }
@@ -444,12 +446,14 @@ fn glue(w: *Writer, comptime G: type) !void {
             void => "    try ui.runWidget(w, out.items());\n}\n",
             []const u8 => "    return ui.runWidgetText(w, out.items());\n}\n",
             i64 => "    return root.parseInt(try ui.runWidgetText(w, out.items()));\n}\n",
+            f64 => "    return root.parseFloat(try ui.runWidgetText(w, out.items()));\n}\n",
             bool => "    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;\n}\n",
             else => unreachable,
         }) else try w.writeAll(switch (c.Result) {
             void => "    try ui.run(out.items());\n}\n",
             []const u8 => "    return ui.runText(out.items());\n}\n",
             i64 => "    return root.parseInt(try ui.runText(out.items()));\n}\n",
+            f64 => "    return root.parseFloat(try ui.runText(out.items()));\n}\n",
             bool => "    return ztk.abi.parseBool(try ui.runText(out.items())) orelse error.Refused;\n}\n",
             else => unreachable,
         });
@@ -461,6 +465,7 @@ fn zigResult(comptime R: type) []const u8 {
         void => "void",
         []const u8 => "[]const u8",
         i64 => "i64",
+        f64 => "f64",
         bool => "bool",
         else => @compileError("api-gen: no result"),
     };
@@ -557,6 +562,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             void => "return err",
             []const u8 => "return \"\", err",
             i64 => "return 0, err",
+            f64 => "return 0, err",
             bool => "return false, err",
             else => unreachable,
         };
@@ -564,6 +570,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             void => ") error {\n",
             []const u8 => ") (string, error) {\n",
             i64 => ") (int, error) {\n",
+            f64 => ") (float64, error) {\n",
             bool => ") (bool, error) {\n",
             else => unreachable,
         });
@@ -624,6 +631,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             void => "))\n    return err\n}\n",
             []const u8 => ")\n    if err = u.check(r.rc); err != nil {\n        return \"\", err\n    }\n    return C.GoStringN(r.p, C.int(r.n)), nil\n}\n",
             i64 => ")\n    err = u.check(r.rc)\n    return int(r.v), err\n}\n",
+            f64 => ")\n    err = u.check(r.rc)\n    return float64(r.v), err\n}\n",
             bool => ")\n    err = u.check(r.rc)\n    return bool(r.v), err\n}\n",
             else => unreachable,
         });
@@ -734,6 +742,7 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
             void => "",
             []const u8 => ", out: *mut *const u8, out_len: *mut usize",
             i64 => ", out: *mut i64",
+            f64 => ", out: *mut f64",
             bool => ", out: *mut bool",
             else => unreachable,
         });
@@ -761,6 +770,7 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         void => ") -> Result<()> {\n",
         []const u8 => ") -> Result<String> {\n",
         i64 => ") -> Result<i64> {\n",
+        f64 => ") -> Result<f64> {\n",
         bool => ") -> Result<bool> {\n",
         else => unreachable,
     });
@@ -784,6 +794,7 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         void => "",
         []const u8 => "        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n",
         i64 => "        let mut out = 0i64;\n",
+        f64 => "        let mut out = 0f64;\n",
         bool => "        let mut out = false;\n",
         else => unreachable,
     });
@@ -803,7 +814,7 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
     try w.writeAll(switch (c.Result) {
         void => ") })\n    }\n",
         []const u8 => ", &mut out, &mut n) })?;\n        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())\n    }\n",
-        i64, bool => ", &mut out) })?;\n        Ok(out)\n    }\n",
+        i64, f64, bool => ", &mut out) })?;\n        Ok(out)\n    }\n",
         else => unreachable,
     });
 }
@@ -815,6 +826,7 @@ fn cWrap(w: *Writer, comptime c: type) !void {
     const R = switch (c.Result) {
         []const u8 => "str",
         i64 => "i64",
+        f64 => "f64",
         bool => "bool",
         else => unreachable,
     };

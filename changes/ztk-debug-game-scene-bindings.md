@@ -1,0 +1,3 @@
+- **Added:** `ztk::debug`, `ztk::game`, and `ztk::scene` in the Zig API, the C ABI, Go, and Rust: 47 calls, such as `debugWhy`, `gameLoop`, `gameStep`, `gameAxisValue`, `sceneCreate`, and `scenePaint`. Each `ztk::` command now has a form in Zig, Go, and Rust.
+- **Added:** calls with a float result, such as `gameRandom`, give a `f64` in Zig and Rust, a `double` in C, and a `float64` in Go.
+- **Added:** `window(path)` in Zig, Go (`Window`), and Rust gives the widget of a path, such as the path that `sceneCreate` gives.

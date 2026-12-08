@@ -355,6 +355,105 @@ pub const DragArgs = struct {
     image: ?[]const u8 = null,
 };
 
+/// An option of a widget, such as "-background".
+pub const OptionName = struct { option: []const u8 };
+/// The ring of records of `ztk::debug trace start`.
+pub const TraceStart = struct {
+    /// The kinds to record, as a Tcl list: event, motion, binding,
+    /// command, option, geometry, ...
+    kinds: ?[]const u8 = null,
+    /// The most records in the ring.
+    size: ?i64 = null,
+};
+/// The filters of `ztk::debug trace records`.
+pub const TraceFilter = struct {
+    kind: ?[]const u8 = null,
+    widget: ?[]const u8 = null,
+    match_: ?[]const u8 = null,
+    cause: ?i64 = null,
+    since: ?i64 = null,
+    last: ?i64 = null,
+};
+/// A mark of `ztk::debug diff`, and the most difference of a pixel that
+/// counts as no change.
+pub const DiffArgs = struct { name: []const u8, tolerance: ?i64 = null };
+
+/// The sources of an action of a game (`ztk::game action`).
+pub const ActionSources = struct {
+    name: []const u8,
+    /// Key names, as bind names them, as a Tcl list.
+    keys: ?[]const u8 = null,
+    /// Touch zones, as a Tcl list.
+    touch: ?[]const u8 = null,
+    /// Buttons of a controller, as a Tcl list.
+    pad: ?[]const u8 = null,
+};
+/// The sources of an axis of a game (`ztk::game axis`).
+pub const AxisSources = struct {
+    name: []const u8,
+    /// The negative key and the positive key, as a Tcl list.
+    keys: ?[]const u8 = null,
+    /// x or y: a drag of the pointer.
+    drag: ?[]const u8 = null,
+    pad: ?[]const u8 = null,
+    /// x or y: the tilt of the device.
+    tilt: ?[]const u8 = null,
+};
+/// The loop of a game (`ztk::game loop`).
+pub const LoopOptions = struct {
+    /// Runs at each step.
+    update: Callback(Press),
+    /// The steps in each second, from 1 to 1000.
+    rate: ?i64 = null,
+    /// The compute units of one run of update; 0 is no budget.
+    budget: ?i64 = null,
+    /// The most steps in one frame.
+    maxsteps: ?i64 = null,
+    pauseonblur: ?bool = null,
+    /// The speed of the time of the game.
+    scale: ?f64 = null,
+};
+/// The script of each frame of a game (`ztk::game loop -draw`).
+pub const GameDraw = struct { draw: Callback(Press) };
+/// The fit of a game in its toplevel (`ztk::game view`).
+pub const GameView = struct {
+    /// The logical size of the game, as a list {W H}.
+    size: ?[]const u8 = null,
+    /// letterbox, fill, integer, or none.
+    fit: ?[]const u8 = null,
+    /// landscape, portrait, or any.
+    orientation: ?[]const u8 = null,
+    fullscreen: ?bool = null,
+};
+/// A save of a game: a name and a dict (`ztk::game save`).
+pub const GameSave = struct { name: []const u8, dict: []const u8 };
+/// A save of a game and the dict under it (`ztk::game load`).
+pub const GameLoad = struct { name: []const u8, defaults: []const u8 };
+/// The range of a random integer (`ztk::game random`).
+pub const RandomRange = struct { min: i64, max: i64 };
+/// The seed of the generator of a game (`ztk::game random -seed`).
+pub const Seed = struct { seed: i64 };
+
+/// A new scene: a canvas with a backdrop (`ztk::scene create`).
+pub const SceneOptions = struct {
+    pathname: []const u8,
+    width: ?[]const u8 = null,
+    height: ?[]const u8 = null,
+    background: ?[]const u8 = null,
+};
+/// A script of the commands of the canvas (`ztk::scene backdrop`).
+pub const Script = struct { script: []const u8 };
+/// A rectangle of the backdrop in a color (`ztk::scene paint`).
+pub const PaintArgs = struct { color: []const u8, x0: f64, y0: f64, x1: f64, y1: f64 };
+/// A script that runs at each frame (`ztk::scene animate`).
+pub const SceneAnimate = struct {
+    script: []const u8,
+    /// The most frames in each second, from 1 to 120.
+    fps: ?i64 = null,
+    /// The time until the end in milliseconds; 0 is no end.
+    for_: ?i64 = null,
+};
+
 /// The place of `tk_popup` on the screen.
 pub const Popup = struct { x: i32, y: i32 };
 
