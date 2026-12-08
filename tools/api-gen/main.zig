@@ -56,7 +56,7 @@ pub fn main(init: std.process.Init) !void {
     var written: std.StringHashMapUnmanaged(void) = .empty;
     for (g.files.items) |f| {
         if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);
-        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, f.out.written())) else f.out.written();
+        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, f.out.written()))) else f.out.written();
         try root.writeFile(io, .{ .sub_path = f.path, .data = data });
         try written.put(arena, f.path, {});
     }
@@ -165,4 +165,14 @@ fn cellName(l: []const u8) ?[]const u8 {
     while (k < l.len and (std.ascii.isAlphanumeric(l[k]) or l[k] == '_')) k += 1;
     if (k == 1 or k >= l.len or l[k] != ' ') return null;
     return l[1..k];
+}
+
+/// The Go file `text` with no line `import "unsafe"` when nothing else of
+/// the file names `unsafe.`: Go refuses an import that the file does not
+/// use, and a file of api-gen needs it only for some of its parts.
+fn dropUnusedUnsafe(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    const line = "\nimport \"unsafe\"\n";
+    const at = std.mem.indexOf(u8, text, line) orelse return text;
+    if (std.mem.indexOf(u8, text, "unsafe.") != null) return text;
+    return std.mem.concat(a, u8, &.{ text[0..at], text[at + line.len ..] });
 }

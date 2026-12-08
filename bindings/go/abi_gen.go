@@ -24,9 +24,32 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"runtime/cgo"
 	"unsafe"
 )
+
+// cstr gives s as a C string in Go memory, for an argument of a call
+// into C: the C ABI copies each string before it returns, so a string
+// costs no call of C malloc and free.
+func cstr(s string) *C.char {
+	b := make([]byte, len(s)+1)
+	copy(b, s)
+	return (*C.char)(unsafe.Pointer(&b[0]))
+}
+
+// pins holds the strings of a C options struct in Go memory, pinned
+// until free, as cgo needs for a Go pointer in memory that C reads.
+type pins struct{ p runtime.Pinner }
+
+func (ps *pins) str(s string) *C.char {
+	b := make([]byte, len(s)+1)
+	copy(b, s)
+	ps.p.Pin(&b[0])
+	return (*C.char)(unsafe.Pointer(&b[0]))
+}
+
+func (ps *pins) free() { ps.p.Unpin() }
 
 // The errors of the native calls, in the order of the codes of ztk.h.
 var (
@@ -42,11 +65,17 @@ var (
 
 var abiErrors = [...]error{ErrDestroyed, ErrNoWidget, ErrNotANotebook, ErrCannotManage, ErrNotAPage, ErrPageDisabled, ErrOutOfMemory, ErrBadArgument, ErrRefused}
 
+// abi gives the app of the C ABI. The first call finds it and keeps it,
+// so a call of a method crosses into C one time.
 func (u *App) abi() *C.ztk_ui {
+	if u.a != nil {
+		return (*C.ztk_ui)(u.a)
+	}
 	a := C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
 	// The data of each callback is a cgo.Handle: ztk frees it with
 	// ztkGoRelease when the callback goes away.
 	C.ztk_set_release(a, C.ztk_release(C.ztkGoRelease))
+	u.a = unsafe.Pointer(a)
 	return a
 }
 
@@ -67,9 +96,13 @@ func (u *App) check(code C.int) error {
 	return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
 }
 
+// handle gives the handle of w: the one of its maker, or else the
+// handle of its path.
 func (u *App) handle(w Widget) (C.ztk_widget, error) {
-	p := C.CString(w.Path)
-	defer C.free(unsafe.Pointer(p))
+	if w.h != 0 {
+		return C.ztk_widget(w.h), nil
+	}
+	p := cstr(w.Path)
 	var h C.ztk_widget
 	err := u.check(C.ztk_widget_of(u.abi(), p, &h))
 	if errors.Is(err, ErrNoWidget) {
@@ -208,5 +241,5 @@ func (u *App) widgetOf(h C.ztk_widget) (Widget, error) {
 	if err := u.check(C.ztk_widget_path(u.abi(), h, &p)); err != nil {
 		return Widget{}, err
 	}
-	return Widget{ui: u, Path: C.GoString(p)}, nil
+	return Widget{ui: u, Path: C.GoString(p), h: uint64(h)}, nil
 }

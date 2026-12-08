@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // WmTitle sets the title of the window of the toplevel widget (wm title).
 func (w Widget) WmTitle(title string) error {
 	u := w.ui
@@ -20,8 +18,7 @@ func (w Widget) WmTitle(title string) error {
 	if err != nil {
 		return err
 	}
-	titleC := C.CString(title)
-	defer C.free(unsafe.Pointer(titleC))
+	titleC := cstr(title)
 	err = u.check(C.ztk_wm_title(u.abi(), h, titleC))
 	return err
 }
@@ -33,8 +30,7 @@ func (w Widget) WmGeometry(geometry string) error {
 	if err != nil {
 		return err
 	}
-	geometryC := C.CString(geometry)
-	defer C.free(unsafe.Pointer(geometryC))
+	geometryC := cstr(geometry)
 	err = u.check(C.ztk_wm_geometry(u.abi(), h, geometryC))
 	return err
 }

@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // TextOptions are the options of a text. A nil or empty field keeps its value.
 type TextOptions struct {
 	// The width in characters.
@@ -64,7 +62,7 @@ type TextOptions struct {
 
 func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 	var c C.ztk_text_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
@@ -90,8 +88,7 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Autoseparators != nil {
@@ -99,9 +96,7 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.autoseparators = C.bool(*o.Autoseparators)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Blockcursor != nil {
 		c.set_blockcursor = true
@@ -112,9 +107,7 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Endline != nil {
 		c.set_endline = true
@@ -125,38 +118,26 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.exportselection = C.bool(*o.Exportselection)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
 		c.highlightthickness = C.int64_t(*o.Highlightthickness)
 	}
 	if o.Inactiveselectbackground != nil {
-		p := C.CString(*o.Inactiveselectbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.inactiveselectbackground = p
+		c.inactiveselectbackground = ps.str(*o.Inactiveselectbackground)
 	}
 	if o.Insertbackground != nil {
-		p := C.CString(*o.Insertbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.insertbackground = p
+		c.insertbackground = ps.str(*o.Insertbackground)
 	}
 	if o.Insertborderwidth != nil {
 		c.set_insertborderwidth = true
@@ -171,9 +152,7 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.insertontime = C.int64_t(*o.Insertontime)
 	}
 	if o.Insertunfocussed != nil {
-		p := C.CString(*o.Insertunfocussed)
-		frees = append(frees, unsafe.Pointer(p))
-		c.insertunfocussed = p
+		c.insertunfocussed = ps.str(*o.Insertunfocussed)
 	}
 	if o.Insertwidth != nil {
 		c.set_insertwidth = true
@@ -196,18 +175,14 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Selectbackground != nil {
-		p := C.CString(*o.Selectbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectbackground = p
+		c.selectbackground = ps.str(*o.Selectbackground)
 	}
 	if o.Selectborderwidth != nil {
 		c.set_selectborderwidth = true
 		c.selectborderwidth = C.int64_t(*o.Selectborderwidth)
 	}
 	if o.Selectforeground != nil {
-		p := C.CString(*o.Selectforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectforeground = p
+		c.selectforeground = ps.str(*o.Selectforeground)
 	}
 	if o.Setgrid != nil {
 		c.set_setgrid = true
@@ -230,19 +205,13 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.startline = C.int64_t(*o.Startline)
 	}
 	if o.Tabs != nil {
-		p := C.CString(*o.Tabs)
-		frees = append(frees, unsafe.Pointer(p))
-		c.tabs = p
+		c.tabs = ps.str(*o.Tabs)
 	}
 	if o.Tabstyle != nil {
-		p := C.CString(*o.Tabstyle)
-		frees = append(frees, unsafe.Pointer(p))
-		c.tabstyle = p
+		c.tabstyle = ps.str(*o.Tabstyle)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Xscrollcommand != nil {
 		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
@@ -255,15 +224,9 @@ func (o TextOptions) c(u *App) (C.ztk_text_options, func()) {
 		c.spellcheck = C.bool(*o.Spellcheck)
 	}
 	if o.Spelllanguage != nil {
-		p := C.CString(*o.Spelllanguage)
-		frees = append(frees, unsafe.Pointer(p))
-		c.spelllanguage = p
+		c.spelllanguage = ps.str(*o.Spelllanguage)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Text is a text.

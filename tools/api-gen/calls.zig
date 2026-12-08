@@ -481,7 +481,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             });
         }
         try w.print("}}\n\nfunc (o {s}) c(u *App) (C.ztk_{s}_options, func(), error) {{\n    var c C.ztk_{s}_options\n", .{ T, cn, cn });
-        if (comptime hasKind(O, .string)) try w.writeAll("    var frees []unsafe.Pointer\n    free := func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n") else try w.writeAll("    free := func() {}\n");
+        if (comptime hasKind(O, .string)) try w.writeAll("    ps := new(pins)\n    free := ps.free\n") else try w.writeAll("    free := func() {}\n");
         if (comptime !hasKind(O, .widget)) try w.writeAll("    _ = u\n");
         inline for (info.field_names, info.field_types) |n, FT| {
             var cb: [64]u8 = undefined;
@@ -489,7 +489,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             try camel(&cw, n);
             const F = cw.buffered();
             switch (comptime kindOf(FT)) {
-                .string => try w.print("    if o.{s} != nil {{\n        p := C.CString(*o.{s})\n        frees = append(frees, unsafe.Pointer(p))\n        c.{s} = p\n    }}\n", .{ F, F, n }),
+                .string => try w.print("    if o.{s} != nil {{\n        c.{s} = ps.str(*o.{s})\n    }}\n", .{ F, n, F }),
                 .int => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.int64_t(*o.{s})\n    }}\n", .{ F, n, n, F }),
                 .float => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.double(*o.{s})\n    }}\n", .{ F, n, n, F }),
                 .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, n, n, F }),
@@ -551,7 +551,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
         inline for (comptime posNames(c)) |n| {
             const FT = @FieldType(c.Options, n);
             switch (comptime kindOf(FT)) {
-                .string => try w.print("    {s}C := C.CString({s})\n    defer C.free(unsafe.Pointer({s}C))\n", .{ n, n, n }),
+                .string => try w.print("    {s}C := cstr({s})\n", .{ n, n }),
                 .int, .float => {},
                 .widget => try w.print("    {s}H, err := u.handle({s})\n    if err != nil {{\n        {s}\n    }}\n", .{ n, n, ret }),
                 .callback => try w.print("    {s}C, {s}Data := u.{s}({s})\n", .{ n, n, comptime goCallback(FT), n }),

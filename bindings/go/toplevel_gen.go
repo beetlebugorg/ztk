@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ToplevelOptions are the options of a toplevel. A nil or empty field keeps its value.
 type ToplevelOptions struct {
 	A11y                A11y
@@ -37,14 +35,13 @@ type ToplevelOptions struct {
 
 func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
 	var c C.ztk_toplevel_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Borderwidth != nil {
@@ -52,61 +49,43 @@ func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
 	if o.Menu != nil {
-		p := C.CString(*o.Menu)
-		frees = append(frees, unsafe.Pointer(p))
-		c.menu = p
+		c.menu = ps.str(*o.Menu)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
 		c.relief = C.int(i)
 	}
 	if o.Screen != nil {
-		p := C.CString(*o.Screen)
-		frees = append(frees, unsafe.Pointer(p))
-		c.screen = p
+		c.screen = ps.str(*o.Screen)
 	}
 	if o.Use != nil {
-		p := C.CString(*o.Use)
-		frees = append(frees, unsafe.Pointer(p))
-		c.use_ = p
+		c.use_ = ps.str(*o.Use)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Colormap != nil {
-		p := C.CString(*o.Colormap)
-		frees = append(frees, unsafe.Pointer(p))
-		c.colormap = p
+		c.colormap = ps.str(*o.Colormap)
 	}
 	if o.Container != nil {
 		c.set_container = true
 		c.container = C.bool(*o.Container)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -121,24 +100,16 @@ func (o ToplevelOptions) c(u *App) (C.ztk_toplevel_options, func()) {
 		c.pady = C.int64_t(*o.Pady)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Visual != nil {
-		p := C.CString(*o.Visual)
-		frees = append(frees, unsafe.Pointer(p))
-		c.visual = p
+		c.visual = ps.str(*o.Visual)
 	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Toplevel is a toplevel.

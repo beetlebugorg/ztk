@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ComboboxOptions are the options of a combobox. A nil or empty field keeps its value.
 type ComboboxOptions struct {
 	A11y                  A11y
@@ -40,37 +38,30 @@ type ComboboxOptions struct {
 
 func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
 	var c C.ztk_combobox_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Height != nil {
-		p := C.CString(*o.Height)
-		frees = append(frees, unsafe.Pointer(p))
-		c.height = p
+		c.height = ps.str(*o.Height)
 	}
 	if o.Postcommand != nil {
 		c.postcommand, c.postcommand_data = u.callback(o.Postcommand)
 	}
 	if o.Values != nil {
-		p := C.CString(*o.Values)
-		frees = append(frees, unsafe.Pointer(p))
-		c.values = p
+		c.values = ps.str(*o.Values)
 	}
 	if o.Exportselection != nil {
 		c.set_exportselection = true
 		c.exportselection = C.bool(*o.Exportselection)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Invalidcommand != nil {
 		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
@@ -80,22 +71,16 @@ func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
 		c.justify = C.int(i)
 	}
 	if o.Show != nil {
-		p := C.CString(*o.Show)
-		frees = append(frees, unsafe.Pointer(p))
-		c.show = p
+		c.show = ps.str(*o.Show)
 	}
 	if o.State != nil {
-		p := C.CString(*o.State)
-		frees = append(frees, unsafe.Pointer(p))
-		c.state = p
+		c.state = ps.str(*o.State)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
 	}
 	if o.Validate != nil {
-		p := C.CString(*o.Validate)
-		frees = append(frees, unsafe.Pointer(p))
-		c.validate = p
+		c.validate = ps.str(*o.Validate)
 	}
 	if o.Validatecommand != nil {
 		c.validatecommand, c.validatecommand_data = u.validateCallback(o.Validatecommand)
@@ -108,50 +93,30 @@ func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
 		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Style != nil {
-		p := C.CString(*o.Style)
-		frees = append(frees, unsafe.Pointer(p))
-		c.style = p
+		c.style = ps.str(*o.Style)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
 	if o.Placeholder != nil {
-		p := C.CString(*o.Placeholder)
-		frees = append(frees, unsafe.Pointer(p))
-		c.placeholder = p
+		c.placeholder = ps.str(*o.Placeholder)
 	}
 	if o.Placeholderforeground != nil {
-		p := C.CString(*o.Placeholderforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.placeholderforeground = p
+		c.placeholderforeground = ps.str(*o.Placeholderforeground)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Combobox is a combobox.

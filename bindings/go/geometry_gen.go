@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // The options of `pack`. `padx` is the space on the left and the right;
 // with `padx_right`, `padx` is the space on the left only (Tk `-padx
 // {left right}`). `pady` and `pady_bottom` are the same for the top and
@@ -123,12 +121,8 @@ type Grid struct {
 
 func (o Grid) c(u *App) (C.ztk_grid_options, func(), error) {
 	var c C.ztk_grid_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	if o.Row != nil {
 		c.set_row = true
 		c.row = C.int64_t(*o.Row)
@@ -146,9 +140,7 @@ func (o Grid) c(u *App) (C.ztk_grid_options, func(), error) {
 		c.columnspan = C.int64_t(*o.Columnspan)
 	}
 	if o.Sticky != nil {
-		p := C.CString(*o.Sticky)
-		frees = append(frees, unsafe.Pointer(p))
-		c.sticky = p
+		c.sticky = ps.str(*o.Sticky)
 	}
 	if o.Padx != nil {
 		c.set_padx = true
@@ -197,12 +189,8 @@ type GridLine struct {
 
 func (o GridLine) c(u *App) (C.ztk_grid_line_options, func(), error) {
 	var c C.ztk_grid_line_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	_ = u
 	if o.Weight != nil {
 		c.set_weight = true
@@ -217,9 +205,7 @@ func (o GridLine) c(u *App) (C.ztk_grid_line_options, func(), error) {
 		c.pad = C.int64_t(*o.Pad)
 	}
 	if o.Uniform != nil {
-		p := C.CString(*o.Uniform)
-		frees = append(frees, unsafe.Pointer(p))
-		c.uniform = p
+		c.uniform = ps.str(*o.Uniform)
 	}
 	return c, free, nil
 }

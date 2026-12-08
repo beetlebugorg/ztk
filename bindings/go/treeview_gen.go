@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // TreeviewOptions are the options of a treeview. A nil or empty field keeps its value.
 type TreeviewOptions struct {
 	A11y           A11y
@@ -31,85 +29,56 @@ type TreeviewOptions struct {
 
 func (o TreeviewOptions) c(u *App) (C.ztk_treeview_options, func()) {
 	var c C.ztk_treeview_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Columns != nil {
-		p := C.CString(*o.Columns)
-		frees = append(frees, unsafe.Pointer(p))
-		c.columns = p
+		c.columns = ps.str(*o.Columns)
 	}
 	if o.Displaycolumns != nil {
-		p := C.CString(*o.Displaycolumns)
-		frees = append(frees, unsafe.Pointer(p))
-		c.displaycolumns = p
+		c.displaycolumns = ps.str(*o.Displaycolumns)
 	}
 	if o.Show != nil {
-		p := C.CString(*o.Show)
-		frees = append(frees, unsafe.Pointer(p))
-		c.show = p
+		c.show = ps.str(*o.Show)
 	}
 	if o.Selectmode != nil {
-		p := C.CString(*o.Selectmode)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectmode = p
+		c.selectmode = ps.str(*o.Selectmode)
 	}
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Padding != nil {
-		p := C.CString(*o.Padding)
-		frees = append(frees, unsafe.Pointer(p))
-		c.padding = p
+		c.padding = ps.str(*o.Padding)
 	}
 	if o.Xscrollcommand != nil {
-		p := C.CString(*o.Xscrollcommand)
-		frees = append(frees, unsafe.Pointer(p))
-		c.xscrollcommand = p
+		c.xscrollcommand = ps.str(*o.Xscrollcommand)
 	}
 	if o.Yscrollcommand != nil {
-		p := C.CString(*o.Yscrollcommand)
-		frees = append(frees, unsafe.Pointer(p))
-		c.yscrollcommand = p
+		c.yscrollcommand = ps.str(*o.Yscrollcommand)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Style != nil {
-		p := C.CString(*o.Style)
-		frees = append(frees, unsafe.Pointer(p))
-		c.style = p
+		c.style = ps.str(*o.Style)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
 	if o.Emptytext != nil {
-		p := C.CString(*o.Emptytext)
-		frees = append(frees, unsafe.Pointer(p))
-		c.emptytext = p
+		c.emptytext = ps.str(*o.Emptytext)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Treeview is a treeview.

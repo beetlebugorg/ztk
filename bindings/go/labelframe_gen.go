@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // LabelframeOptions are the options of a labelframe. A nil or empty field keeps its value.
 type LabelframeOptions struct {
 	A11y                A11y
@@ -39,14 +37,13 @@ type LabelframeOptions struct {
 
 func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
 	var c C.ztk_labelframe_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Borderwidth != nil {
@@ -54,71 +51,49 @@ func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Labelanchor != nil {
-		p := C.CString(*o.Labelanchor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.labelanchor = p
+		c.labelanchor = ps.str(*o.Labelanchor)
 	}
 	if o.Labelwidget != nil {
-		p := C.CString(*o.Labelwidget)
-		frees = append(frees, unsafe.Pointer(p))
-		c.labelwidget = p
+		c.labelwidget = ps.str(*o.Labelwidget)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
 		c.relief = C.int(i)
 	}
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Colormap != nil {
-		p := C.CString(*o.Colormap)
-		frees = append(frees, unsafe.Pointer(p))
-		c.colormap = p
+		c.colormap = ps.str(*o.Colormap)
 	}
 	if o.Container != nil {
 		c.set_container = true
 		c.container = C.bool(*o.Container)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -133,24 +108,16 @@ func (o LabelframeOptions) c(u *App) (C.ztk_labelframe_options, func()) {
 		c.pady = C.int64_t(*o.Pady)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Visual != nil {
-		p := C.CString(*o.Visual)
-		frees = append(frees, unsafe.Pointer(p))
-		c.visual = p
+		c.visual = ps.str(*o.Visual)
 	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Labelframe is a labelframe.

@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // EntryGet the text of an entry, a combobox, or a spinbox (get).
 func (w Widget) EntryGet() (string, error) {
 	u := w.ui
@@ -35,10 +33,8 @@ func (w Widget) EntryInsert(index string, text string) error {
 	if err != nil {
 		return err
 	}
-	indexC := C.CString(index)
-	defer C.free(unsafe.Pointer(indexC))
-	textC := C.CString(text)
-	defer C.free(unsafe.Pointer(textC))
+	indexC := cstr(index)
+	textC := cstr(text)
 	err = u.check(C.ztk_entry_insert(u.abi(), h, indexC, textC))
 	return err
 }
@@ -50,10 +46,8 @@ func (w Widget) EntryDelete(first string, last string) error {
 	if err != nil {
 		return err
 	}
-	firstC := C.CString(first)
-	defer C.free(unsafe.Pointer(firstC))
-	lastC := C.CString(last)
-	defer C.free(unsafe.Pointer(lastC))
+	firstC := cstr(first)
+	lastC := cstr(last)
 	err = u.check(C.ztk_entry_delete(u.abi(), h, firstC, lastC))
 	return err
 }
@@ -65,8 +59,7 @@ func (w Widget) EntryIcursor(index string) error {
 	if err != nil {
 		return err
 	}
-	indexC := C.CString(index)
-	defer C.free(unsafe.Pointer(indexC))
+	indexC := cstr(index)
 	err = u.check(C.ztk_entry_icursor(u.abi(), h, indexC))
 	return err
 }
@@ -78,10 +71,8 @@ func (w Widget) EntrySelect(first string, last string) error {
 	if err != nil {
 		return err
 	}
-	firstC := C.CString(first)
-	defer C.free(unsafe.Pointer(firstC))
-	lastC := C.CString(last)
-	defer C.free(unsafe.Pointer(lastC))
+	firstC := cstr(first)
+	lastC := cstr(last)
 	err = u.check(C.ztk_entry_select(u.abi(), h, firstC, lastC))
 	return err
 }

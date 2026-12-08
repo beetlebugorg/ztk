@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // SpinboxOptions are the options of a spinbox. A nil or empty field keeps its value.
 type SpinboxOptions struct {
 	From *float64
@@ -69,7 +67,7 @@ type SpinboxOptions struct {
 
 func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 	var c C.ztk_spinbox_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.From != nil {
 		c.set_from = true
 		c.from = C.double(*o.From)
@@ -109,33 +107,24 @@ func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activebackground != nil {
-		p := C.CString(*o.Activebackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activebackground = p
+		c.activebackground = ps.str(*o.Activebackground)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Buttonbackground != nil {
-		p := C.CString(*o.Buttonbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.buttonbackground = p
+		c.buttonbackground = ps.str(*o.Buttonbackground)
 	}
 	if o.Buttoncursor != nil {
-		p := C.CString(*o.Buttoncursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.buttoncursor = p
+		c.buttoncursor = ps.str(*o.Buttoncursor)
 	}
 	if i, ok := o.Buttondownrelief.index(); ok {
 		c.set_buttondownrelief = true
@@ -146,57 +135,39 @@ func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 		c.buttonuprelief = C.int(i)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Disabledbackground != nil {
-		p := C.CString(*o.Disabledbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.disabledbackground = p
+		c.disabledbackground = ps.str(*o.Disabledbackground)
 	}
 	if o.Disabledforeground != nil {
-		p := C.CString(*o.Disabledforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.disabledforeground = p
+		c.disabledforeground = ps.str(*o.Disabledforeground)
 	}
 	if o.Exportselection != nil {
 		c.set_exportselection = true
 		c.exportselection = C.bool(*o.Exportselection)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Format != nil {
-		p := C.CString(*o.Format)
-		frees = append(frees, unsafe.Pointer(p))
-		c.format = p
+		c.format = ps.str(*o.Format)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
 		c.highlightthickness = C.int64_t(*o.Highlightthickness)
 	}
 	if o.Insertbackground != nil {
-		p := C.CString(*o.Insertbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.insertbackground = p
+		c.insertbackground = ps.str(*o.Insertbackground)
 	}
 	if o.Insertborderwidth != nil {
 		c.set_insertborderwidth = true
@@ -222,9 +193,7 @@ func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Readonlybackground != nil {
-		p := C.CString(*o.Readonlybackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.readonlybackground = p
+		c.readonlybackground = ps.str(*o.Readonlybackground)
 	}
 	if o.Repeatdelay != nil {
 		c.set_repeatdelay = true
@@ -235,55 +204,37 @@ func (o SpinboxOptions) c(u *App) (C.ztk_spinbox_options, func()) {
 		c.repeatinterval = C.int64_t(*o.Repeatinterval)
 	}
 	if o.Selectbackground != nil {
-		p := C.CString(*o.Selectbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectbackground = p
+		c.selectbackground = ps.str(*o.Selectbackground)
 	}
 	if o.Selectborderwidth != nil {
 		c.set_selectborderwidth = true
 		c.selectborderwidth = C.int64_t(*o.Selectborderwidth)
 	}
 	if o.Selectforeground != nil {
-		p := C.CString(*o.Selectforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectforeground = p
+		c.selectforeground = ps.str(*o.Selectforeground)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Validate != nil {
-		p := C.CString(*o.Validate)
-		frees = append(frees, unsafe.Pointer(p))
-		c.validate = p
+		c.validate = ps.str(*o.Validate)
 	}
 	if o.Validatecommand != nil {
 		c.validatecommand, c.validatecommand_data = u.validateCallback(o.Validatecommand)
 	}
 	if o.Values != nil {
-		p := C.CString(*o.Values)
-		frees = append(frees, unsafe.Pointer(p))
-		c.values = p
+		c.values = ps.str(*o.Values)
 	}
 	if o.Xscrollcommand != nil {
 		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
 	}
 	if o.Placeholder != nil {
-		p := C.CString(*o.Placeholder)
-		frees = append(frees, unsafe.Pointer(p))
-		c.placeholder = p
+		c.placeholder = ps.str(*o.Placeholder)
 	}
 	if o.Placeholderforeground != nil {
-		p := C.CString(*o.Placeholderforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.placeholderforeground = p
+		c.placeholderforeground = ps.str(*o.Placeholderforeground)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Spinbox is a spinbox.

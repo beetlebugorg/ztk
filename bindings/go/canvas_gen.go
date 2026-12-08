@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // CanvasOptions are the options of a canvas. A nil or empty field keeps its value.
 type CanvasOptions struct {
 	A11y                A11y
@@ -45,20 +43,17 @@ type CanvasOptions struct {
 
 func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 	var c C.ztk_canvas_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
@@ -73,32 +68,24 @@ func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 		c.confine = C.bool(*o.Confine)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
 		c.highlightthickness = C.int64_t(*o.Highlightthickness)
 	}
 	if o.Insertbackground != nil {
-		p := C.CString(*o.Insertbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.insertbackground = p
+		c.insertbackground = ps.str(*o.Insertbackground)
 	}
 	if o.Insertborderwidth != nil {
 		c.set_insertborderwidth = true
@@ -117,42 +104,30 @@ func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 		c.insertwidth = C.int64_t(*o.Insertwidth)
 	}
 	if o.Offset != nil {
-		p := C.CString(*o.Offset)
-		frees = append(frees, unsafe.Pointer(p))
-		c.offset = p
+		c.offset = ps.str(*o.Offset)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
 		c.relief = C.int(i)
 	}
 	if o.Scrollregion != nil {
-		p := C.CString(*o.Scrollregion)
-		frees = append(frees, unsafe.Pointer(p))
-		c.scrollregion = p
+		c.scrollregion = ps.str(*o.Scrollregion)
 	}
 	if o.Selectbackground != nil {
-		p := C.CString(*o.Selectbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectbackground = p
+		c.selectbackground = ps.str(*o.Selectbackground)
 	}
 	if o.Selectborderwidth != nil {
 		c.set_selectborderwidth = true
 		c.selectborderwidth = C.int64_t(*o.Selectborderwidth)
 	}
 	if o.Selectforeground != nil {
-		p := C.CString(*o.Selectforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectforeground = p
+		c.selectforeground = ps.str(*o.Selectforeground)
 	}
 	if o.State != nil {
-		p := C.CString(*o.State)
-		frees = append(frees, unsafe.Pointer(p))
-		c.state = p
+		c.state = ps.str(*o.State)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Width != nil {
 		c.set_width = true
@@ -172,11 +147,7 @@ func (o CanvasOptions) c(u *App) (C.ztk_canvas_options, func()) {
 		c.set_yscrollincrement = true
 		c.yscrollincrement = C.int64_t(*o.Yscrollincrement)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Canvas is a canvas.

@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // A new item of a canvas: its kind, such as "rectangle", "oval",
 // "line", "polygon", or "text", its coordinates as a Tcl list, such as
 // "10 10 80 40", and some options.
@@ -27,36 +25,24 @@ type CanvasItem struct {
 
 func (o CanvasItem) c(u *App) (C.ztk_canvas_item_options, func(), error) {
 	var c C.ztk_canvas_item_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	_ = u
 	if o.Fill != nil {
-		p := C.CString(*o.Fill)
-		frees = append(frees, unsafe.Pointer(p))
-		c.fill = p
+		c.fill = ps.str(*o.Fill)
 	}
 	if o.Outline != nil {
-		p := C.CString(*o.Outline)
-		frees = append(frees, unsafe.Pointer(p))
-		c.outline = p
+		c.outline = ps.str(*o.Outline)
 	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Tags != nil {
-		p := C.CString(*o.Tags)
-		frees = append(frees, unsafe.Pointer(p))
-		c.tags = p
+		c.tags = ps.str(*o.Tags)
 	}
 	return c, free, nil
 }
@@ -68,10 +54,8 @@ func (w Widget) CanvasCreateItem(kind string, coords string, o CanvasItem) (stri
 	if err != nil {
 		return "", err
 	}
-	kindC := C.CString(kind)
-	defer C.free(unsafe.Pointer(kindC))
-	coordsC := C.CString(coords)
-	defer C.free(unsafe.Pointer(coordsC))
+	kindC := cstr(kind)
+	coordsC := cstr(coords)
 	c, free, err := o.c(u)
 	if err != nil {
 		return "", err
@@ -92,10 +76,8 @@ func (w Widget) CanvasCoords(item string, coords string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
-	coordsC := C.CString(coords)
-	defer C.free(unsafe.Pointer(coordsC))
+	itemC := cstr(item)
+	coordsC := cstr(coords)
 	err = u.check(C.ztk_canvas_coords(u.abi(), h, itemC, coordsC))
 	return err
 }
@@ -107,12 +89,9 @@ func (w Widget) CanvasItemconfigure(item string, option string, value string) er
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
-	optionC := C.CString(option)
-	defer C.free(unsafe.Pointer(optionC))
-	valueC := C.CString(value)
-	defer C.free(unsafe.Pointer(valueC))
+	itemC := cstr(item)
+	optionC := cstr(option)
+	valueC := cstr(value)
 	err = u.check(C.ztk_canvas_itemconfigure(u.abi(), h, itemC, optionC, valueC))
 	return err
 }
@@ -124,10 +103,8 @@ func (w Widget) CanvasItemcget(item string, option string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
-	optionC := C.CString(option)
-	defer C.free(unsafe.Pointer(optionC))
+	itemC := cstr(item)
+	optionC := cstr(option)
 	var out *C.char
 	var n C.size_t
 	if err = u.check(C.ztk_canvas_itemcget(u.abi(), h, itemC, optionC, &out, &n)); err != nil {
@@ -143,8 +120,7 @@ func (w Widget) CanvasMove(item string, dx int, dy int) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_canvas_move(u.abi(), h, itemC, C.int64_t(dx), C.int64_t(dy)))
 	return err
 }
@@ -156,8 +132,7 @@ func (w Widget) CanvasDelete(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_canvas_delete(u.abi(), h, itemC))
 	return err
 }
@@ -169,8 +144,7 @@ func (w Widget) CanvasRaise(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_canvas_raise(u.abi(), h, itemC))
 	return err
 }

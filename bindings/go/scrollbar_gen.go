@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ScrollbarOptions are the options of a scrollbar. A nil or empty field keeps its value.
 type ScrollbarOptions struct {
 	A11y                A11y
@@ -36,29 +34,24 @@ type ScrollbarOptions struct {
 
 func (o ScrollbarOptions) c(u *App) (C.ztk_scrollbar_options, func()) {
 	var c C.ztk_scrollbar_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activebackground != nil {
-		p := C.CString(*o.Activebackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activebackground = p
+		c.activebackground = ps.str(*o.Activebackground)
 	}
 	if i, ok := o.Activerelief.index(); ok {
 		c.set_activerelief = true
 		c.activerelief = C.int(i)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
@@ -68,23 +61,17 @@ func (o ScrollbarOptions) c(u *App) (C.ztk_scrollbar_options, func()) {
 		c.command, c.command_data = u.callback(o.Command)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Elementborderwidth != nil {
 		c.set_elementborderwidth = true
 		c.elementborderwidth = C.int64_t(*o.Elementborderwidth)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -95,9 +82,7 @@ func (o ScrollbarOptions) c(u *App) (C.ztk_scrollbar_options, func()) {
 		c.jump = C.bool(*o.Jump)
 	}
 	if o.Orient != nil {
-		p := C.CString(*o.Orient)
-		frees = append(frees, unsafe.Pointer(p))
-		c.orient = p
+		c.orient = ps.str(*o.Orient)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
@@ -112,24 +97,16 @@ func (o ScrollbarOptions) c(u *App) (C.ztk_scrollbar_options, func()) {
 		c.repeatinterval = C.int64_t(*o.Repeatinterval)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Troughcolor != nil {
-		p := C.CString(*o.Troughcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.troughcolor = p
+		c.troughcolor = ps.str(*o.Troughcolor)
 	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Scrollbar is a scrollbar.

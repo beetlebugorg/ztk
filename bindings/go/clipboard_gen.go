@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ClipboardClear empties the clipboard (clipboard clear).
 func (w Widget) ClipboardClear() error {
 	u := w.ui
@@ -31,8 +29,7 @@ func (w Widget) ClipboardAppend(text string) error {
 	if err != nil {
 		return err
 	}
-	textC := C.CString(text)
-	defer C.free(unsafe.Pointer(textC))
+	textC := cstr(text)
 	err = u.check(C.ztk_clipboard_append(u.abi(), h, textC))
 	return err
 }

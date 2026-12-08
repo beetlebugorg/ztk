@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // PanedwindowOptions are the options of a panedwindow. A nil or empty field keeps its value.
 type PanedwindowOptions struct {
 	A11y             A11y
@@ -36,29 +34,24 @@ type PanedwindowOptions struct {
 
 func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 	var c C.ztk_panedwindow_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Handlepad != nil {
 		c.set_handlepad = true
@@ -77,14 +70,10 @@ func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 		c.opaqueresize = C.bool(*o.Opaqueresize)
 	}
 	if o.Orient != nil {
-		p := C.CString(*o.Orient)
-		frees = append(frees, unsafe.Pointer(p))
-		c.orient = p
+		c.orient = ps.str(*o.Orient)
 	}
 	if o.Proxybackground != nil {
-		p := C.CString(*o.Proxybackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.proxybackground = p
+		c.proxybackground = ps.str(*o.Proxybackground)
 	}
 	if o.Proxyborderwidth != nil {
 		c.set_proxyborderwidth = true
@@ -99,9 +88,7 @@ func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Sashcursor != nil {
-		p := C.CString(*o.Sashcursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.sashcursor = p
+		c.sashcursor = ps.str(*o.Sashcursor)
 	}
 	if o.Sashpad != nil {
 		c.set_sashpad = true
@@ -123,11 +110,7 @@ func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Panedwindow is a panedwindow.
