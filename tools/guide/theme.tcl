@@ -174,6 +174,9 @@ proc theme::site {} {
     # The main action of a page is green, as the default button of a view.
     append css ".btn.primary { background: var(--safe); color: var(--safe-ink); }\n"
     append css ".btn.primary:hover { background: var(--safe-strong); color: var(--safe-ink); }\n"
+    # The Run button of a playground is its main action too.
+    append css "button#run { background: var(--safe); color: var(--safe-ink); }\n"
+    append css "button#run:hover { background: var(--safe-strong); }\n"
     return $css
 }
 
