@@ -629,6 +629,9 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         if (to != left) d.view.jump(@floatFromInt(to));
     }
     scroll.report(w, &d.view, "-xscrollcommand");
+    // The line box is in the middle of the field; the text moves up by
+    // `Metrics.lift`, so that its capitals are in the middle. The caret
+    // and the selection fill the line box.
     const base_y = content.y + @divTrunc(content.h - m.line_height, 2) + m.ascent;
     const x0 = content.x - num.pxRound(d.view.shown(w)) + justifyShift(w, run1.width, content.w, insw);
     // The placeholder fades in while the text is empty, and out when it is not.
@@ -640,7 +643,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
             const color = setColor(w, "-placeholderforeground") orelse placeholderColor(w, ps.style.color);
             b.pushClip(content);
             defer b.popClip();
-            try b.text(&app.atlas, &prun, content.x, base_y, withAlpha(color, ps.style.opacity));
+            try b.textLifted(&app.atlas, &prun, content.x, base_y, m.lift, withAlpha(color, ps.style.opacity));
         }
     };
     var run = try shape.shape(a, pfont, shown);
@@ -664,16 +667,16 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         try b.box(.{ .x = sel_x0, .y = line_top, .w = sel_x1 - sel_x0, .h = m.line_height }, .{ .fill = bg });
         // The glyphs outside the selection, then the glyphs inside it.
         b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(sel_x0 - content.x, 0), .h = content.h });
-        try b.text(&app.atlas, &run, x0, base_y, st.color);
+        try b.textLifted(&app.atlas, &run, x0, base_y, m.lift, st.color);
         b.popClip();
         b.pushClip(.{ .x = sel_x1, .y = content.y, .w = @max(content.x + content.w - sel_x1, 0), .h = content.h });
-        try b.text(&app.atlas, &run, x0, base_y, st.color);
+        try b.textLifted(&app.atlas, &run, x0, base_y, m.lift, st.color);
         b.popClip();
         b.pushClip(.{ .x = sel_x0, .y = content.y, .w = sel_x1 - sel_x0, .h = content.h });
-        try b.text(&app.atlas, &run, x0, base_y, fg);
+        try b.textLifted(&app.atlas, &run, x0, base_y, m.lift, fg);
         b.popClip();
     } else {
-        try b.text(&app.atlas, &run, x0, base_y, st.color);
+        try b.textLifted(&app.atlas, &run, x0, base_y, m.lift, st.color);
     }
     try paintSpelling(w, b, st, shown, &run1, x0, base_y, m.descent);
     if (w.state.focus and isNormal(w) and d.caret_on) {

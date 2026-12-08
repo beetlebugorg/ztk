@@ -300,6 +300,22 @@ test "shape: metrics of the Regular font at 13 pixels" {
     try t.expect(m.line_height >= 14 and m.line_height <= 20);
 }
 
+test "shape: the lift puts the capitals in the middle of the line box" {
+    // Inter gives sCapHeight 1490 in OS/2. At 13 pixels: ascent 13, line
+    // height 17, cap height 9.458, so the middle of the capitals is at
+    // 13 - 9.458 / 2 = 8.271 from the top of the line box and its middle
+    // at 8.5: the text moves down 0.229.
+    const f = try ttf.Face.init(regular);
+    try t.expectEqual(@as(i16, 1490), f.cap_height);
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .size = 13 }, 1);
+    const m = font_mod.Fonts.metrics(font);
+    const cap: f32 = 1490.0 * 13.0 / 2048.0;
+    try t.expectApproxEqAbs(@as(f32, @floatFromInt(m.ascent)) - (cap + @as(f32, @floatFromInt(m.line_height))) / 2, m.lift, 1e-4);
+    try t.expect(@abs(m.lift) < 0.5);
+}
+
 test "shape: measure and kerning" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();

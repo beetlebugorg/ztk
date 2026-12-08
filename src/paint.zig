@@ -402,8 +402,14 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
         .ne, .e, .se => bx += r.w - size.w,
         .nw, .w, .sw => {},
     }
+    // Text in the middle of the box has its capitals in the middle
+    // (`Metrics.lift`).
+    var lift: f32 = 0;
     switch (anchor) {
-        .w, .center, .e => by += @divTrunc(r.h - size.h, 2),
+        .w, .center, .e => {
+            by += @divTrunc(r.h - size.h, 2);
+            lift = m.lift;
+        },
         .sw, .s, .se => by += r.h - size.h,
         .nw, .n, .ne => {},
     }
@@ -418,7 +424,7 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
             .right => size.w - lw,
         };
         var run = try shape.cached(&app.fonts, pfont, line);
-        try b.text(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, style.color);
+        try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
     }
 }
 

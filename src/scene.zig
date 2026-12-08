@@ -1118,12 +1118,18 @@ pub const Builder = struct {
     /// a quarter pixel: the whole part goes in the quad, and the rest
     /// selects the image in the atlas. The baseline rounds to a whole pixel.
     pub fn text(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, color: geom.Color) !void {
+        return b.textLifted(atlas, run, x, y, 0, color);
+    }
+
+    /// `text` with the baseline `lift` logical pixels higher, a fraction
+    /// of a pixel too: the baseline is on the nearest device pixel.
+    pub fn textLifted(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, lift: f32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .color = color } }) else |_| r.broken = true;
+            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .lift = lift, .color = color } }) else |_| r.broken = true;
         }
         const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
-        const baseline = @round(@as(f32, @floatFromInt(y + b.off.y)) * b.scale);
+        const baseline = @round((@as(f32, @floatFromInt(y + b.off.y)) - lift) * b.scale);
         try b.textAt(atlas, run, ox, baseline, color);
     }
 

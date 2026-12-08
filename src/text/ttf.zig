@@ -283,6 +283,8 @@ pub const Face = struct {
     ascent: i16,
     descent: i16,
     line_gap: i16,
+    /// `sCapHeight` of `OS/2` (version 2 and later), or 0.
+    cap_height: i16 = 0,
     glyph_count: u16,
     num_hmetrics: u16,
     loca_long: bool,
@@ -439,6 +441,7 @@ pub const Face = struct {
         if (try table(data, dir, "OS/2")) |o| if (o.len >= 64) {
             f.weight = std.math.clamp(be16(o, 4) catch 400, 1, 1000);
             f.italic = ((be16(o, 62) catch 0) & 1) != 0;
+            if ((be16(o, 0) catch 0) >= 2 and o.len >= 90) f.cap_height = @max(be16s(o, 88) catch 0, 0);
         };
         if (fvar) |fv| {
             f.axes = try vary.Axes.parse(fv, try table(data, dir, "avar"));
