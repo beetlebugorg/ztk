@@ -1,0 +1,1 @@
+- A widget option set from the C ABI with an integer value, such as a width, needs no allocation for its text: 6% fewer instructions for a `set` of a label.
