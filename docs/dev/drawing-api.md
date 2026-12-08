@@ -122,7 +122,7 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
    | Stipple | 28.4 | 11.3 | 111 | 99 |
 
    A pan moves the retained quads and tessellates nothing, so its time is the draw. A zoom by `scale all` changes the coordinates of each item and tessellates each one again: its time is the paint of the whole canvas. A zoom of the view (ticket E1 of `docs/dev/canvas-scene.md`) is a transform of the retained meshes.
-7. The widget paint through `ztk.draw`. The goldens do not change. Part 1 is done: the commands `rect`, `text`, `image`, `push`, `pop`, and `picture` of `Picture`, their replay in `scene.Builder.pictureWith`, and the golden draw-commands. On Direct3D 12 (Intel Iris Xe and WARP, 2026-12-08), of 24,000 pixels, 230 differ by more than 2 levels and 2 by more than 32.
+7. The widget paint through `ztk.draw`. The goldens do not change. Part 1 is done: the commands `rect`, `text`, `image`, `push`, `pop`, and `picture` of `Picture`, their replay in `scene.Builder.pictureWith`, and the golden draw-commands. On Direct3D 12 (Intel Iris Xe and WARP, 2026-12-08), of 24,000 pixels, 230 differ by more than 2 levels and 2 by more than 32. Part 2 is the recording mode of `scene.Builder`: the paint of a widget fills a picture, and the frame replays it while the widget has no change. Its plan is [widget-recording.md](widget-recording.md).
 8. The pictures of `ztk::scene` and the nodes of Q235.
 
 ## Performance targets
