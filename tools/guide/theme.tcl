@@ -79,6 +79,11 @@ proc theme::tabs {} {
         "border-radius: [rd m] [rd m] 0 0" "padding: [sp 1] [sp 3]" "box-shadow: none" \
         "corner-flare: [rd flare]"] {; }]
     rule Label.tab $folder
+    # The sample tab stands in its ring, which hides the line of the panel
+    # under it: its flare is as wide as the ring, so that the flare meets
+    # the line of the panel at the outer edge of the ring (Q323).
+    set ringw [dict get $::spec::lines ring-panel]
+    rule Label.tab "corner-flare: [expr {max($ringw, [dict get $::spec::radius flare])}]px"
     # The ring of the sample tab flares around the same center as the line:
     # radius flare - ring, into the top of the ring of the panel (ring +
     # line above the bottom of the tab).
