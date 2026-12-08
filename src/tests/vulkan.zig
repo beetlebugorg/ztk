@@ -204,6 +204,26 @@ test "vulkan: ramp quads of each shape and spread equal the CPU renderer" {
         });
     }
     try compare(v, "ramp", &s, &atlas);
+    {
+        // The ramp pipeline and the pieces of `splitRamp` give the bytes of the main shader.
+        const target = try v.createOffscreen(300, 200);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var on = try newImage(300, 200);
+        defer t.allocator.free(on.pixels);
+        var off = try newImage(300, 200);
+        defer t.allocator.free(off.pixels);
+        v.shortcuts = false;
+        try v.draw(&s, &atlas);
+        try v.readPixels(target, &off);
+        v.shortcuts = true;
+        target.history.forget();
+        try v.draw(&s, &atlas);
+        // Each ramp but the one whose corners leave no inside.
+        try t.expect(v.stats.drawn[3] == cases.len - 1);
+        try v.readPixels(target, &on);
+        try t.expectEqualSlices(u8, off.pixels, on.pixels);
+    }
     // The same ramps in a node moved by (7, -3): the vertex shader moves
     // the matrix of a ramp back, as `Scene.resolve` does for the CPU.
     try s.nodes.append(t.allocator, .{});

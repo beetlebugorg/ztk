@@ -299,7 +299,7 @@ fn fullConfig(t: std.Target) Config {
 }
 
 /// The SPIR-V files of the Vulkan renderer. They are the same for each target.
-const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath, mesh_vert: std.Build.LazyPath, mesh_frag: std.Build.LazyPath, solid_vert: std.Build.LazyPath, solid_frag: std.Build.LazyPath, grad_vert: std.Build.LazyPath, grad_frag: std.Build.LazyPath };
+const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath, mesh_vert: std.Build.LazyPath, mesh_frag: std.Build.LazyPath, solid_vert: std.Build.LazyPath, solid_frag: std.Build.LazyPath, grad_vert: std.Build.LazyPath, grad_frag: std.Build.LazyPath, ramp_vert: std.Build.LazyPath, ramp_frag: std.Build.LazyPath };
 
 /// The ztk module of one target and one configuration, with its ztcl.
 const Built = struct {
@@ -392,6 +392,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.addAnonymousImport("solid_frag_spv", .{ .root_source_file = shaders.solid_frag });
         ztk.addAnonymousImport("grad_vert_spv", .{ .root_source_file = shaders.grad_vert });
         ztk.addAnonymousImport("grad_frag_spv", .{ .root_source_file = shaders.grad_frag });
+        ztk.addAnonymousImport("ramp_vert_spv", .{ .root_source_file = shaders.ramp_vert });
+        ztk.addAnonymousImport("ramp_frag_spv", .{ .root_source_file = shaders.ramp_frag });
     }
     if (android_on) {
         ztk.link_libc = true;
@@ -703,6 +705,8 @@ pub fn build(b: *std.Build) void {
         .solid_frag = shader(b, target, "fragment", "src/render/shaders/solid.frag", "solid.frag.spv"),
         .grad_vert = shader(b, target, "vertex", "src/render/shaders/grad.vert", "grad.vert.spv"),
         .grad_frag = shader(b, target, "fragment", "src/render/shaders/grad.frag", "grad.frag.spv"),
+        .ramp_vert = shader(b, target, "vertex", "src/render/shaders/ramp.vert", "ramp.vert.spv"),
+        .ramp_frag = shader(b, target, "fragment", "src/render/shaders/ramp.frag", "ramp.frag.spv"),
     };
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);

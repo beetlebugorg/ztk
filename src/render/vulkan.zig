@@ -110,6 +110,8 @@ const solid_vert_spv = @embedFile("solid_vert_spv");
 const solid_frag_spv = @embedFile("solid_frag_spv");
 const grad_vert_spv = @embedFile("grad_vert_spv");
 const grad_frag_spv = @embedFile("grad_frag_spv");
+const ramp_vert_spv = @embedFile("ramp_vert_spv");
+const ramp_frag_spv = @embedFile("ramp_frag_spv");
 
 pub const Options = struct {
     /// The index of the physical device, or null for the default.
@@ -340,7 +342,7 @@ pub const Stats = struct {
     /// The quads that `cull` left out of the last frame.
     culled: usize = 0,
     /// The quads of the last frame that each pipeline drew: main, solid, gradient.
-    drawn: [3]usize = .{ 0, 0, 0 },
+    drawn: [4]usize = .{ 0, 0, 0, 0 },
     /// The boxes of the last frame that `slice` cut into nine pieces.
     sliced: usize = 0,
 };
@@ -395,6 +397,9 @@ pub const Vulkan = struct {
     grad_pipeline: c.VkPipeline = null,
     grad_vert_module: c.VkShaderModule = null,
     grad_frag_module: c.VkShaderModule = null,
+    ramp_pipeline: c.VkPipeline = null,
+    ramp_vert_module: c.VkShaderModule = null,
+    ramp_frag_module: c.VkShaderModule = null,
     vert_module: c.VkShaderModule = null,
     frag_module: c.VkShaderModule = null,
     /// The pipeline of the meshes of the drawing API: triangles of
@@ -527,6 +532,9 @@ pub const Vulkan = struct {
             if (v.grad_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.grad_pipeline, null);
             if (v.grad_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.grad_vert_module, null);
             if (v.grad_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.grad_frag_module, null);
+            if (v.ramp_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.ramp_pipeline, null);
+            if (v.ramp_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.ramp_vert_module, null);
+            if (v.ramp_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.ramp_frag_module, null);
             if (v.pipe_layout != null) v.dfn.vkDestroyPipelineLayout.?(v.device, v.pipe_layout, null);
             if (v.vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.vert_module, null);
             if (v.frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.frag_module, null);
@@ -1143,6 +1151,24 @@ pub const Vulkan = struct {
         vi.vertexAttributeDescriptionCount = 7;
         vi.pVertexAttributeDescriptions = &gattrs;
         try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.grad_pipeline));
+        // The ramp pipeline reads the matrix, the geometry, and the row of a ramp.
+        v.ramp_vert_module = try v.shaderModule(ramp_vert_spv);
+        v.ramp_frag_module = try v.shaderModule(ramp_frag_spv);
+        stages[0].module = v.ramp_vert_module;
+        stages[1].module = v.ramp_frag_module;
+        const rattrs = [8]c.VkVertexInputAttributeDescription{
+            .{ .location = 0, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "rect") },
+            .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "clip") },
+            .{ .location = 2, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill") },
+            .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill2") },
+            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "border_color") },
+            .{ .location = 5, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "uv") },
+            .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "params") },
+            .{ .location = 7, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+        };
+        vi.vertexAttributeDescriptionCount = 8;
+        vi.pVertexAttributeDescriptions = &rattrs;
+        try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.ramp_pipeline));
         // The instance buffer starts with room for 1024 quads.
         try v.createBuffer(&v.instances, 1024 * @sizeOf(Quad), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
@@ -1520,10 +1546,26 @@ pub const Vulkan = struct {
         return @reduce(.And, e == @round(e));
     }
 
-    /// The pipeline of a quad: 1 solid, 2 gradient, 0 the main one.
+    /// True when the quad is a ramp with square corners whose drawn area
+    /// has whole-pixel edges: each pixel has full coverage, which is what
+    /// `ramp.frag` draws.
+    fn isRampFast(q: *const Quad) bool {
+        if (q.kind != @backingInt(scene_mod.Kind.ramp)) return false;
+        const z: @Vector(4, f32) = @splat(0);
+        if (@reduce(.Or, @as(@Vector(4, f32), q.radii) != z)) return false;
+        const x0 = @max(q.rect[0], q.clip[0]);
+        const y0 = @max(q.rect[1], q.clip[1]);
+        const x1 = @min(q.rect[0] + q.rect[2], q.clip[0] + q.clip[2]);
+        const y1 = @min(q.rect[1] + q.rect[3], q.clip[1] + q.clip[3]);
+        const e: @Vector(4, f32) = .{ x0, y0, x1, y1 };
+        return @reduce(.And, e == @round(e));
+    }
+
+    /// The pipeline of a quad: 1 solid, 2 gradient, 3 ramp, 0 the main one.
     fn pipelineOf(q: *const Quad) u2 {
         if (isSolid(q)) return 1;
         if (isGradient(q)) return 2;
+        if (isRampFast(q)) return 3;
         return 0;
     }
 
@@ -1765,6 +1807,7 @@ pub const Vulkan = struct {
     /// gives. The strips and the inside meet at whole pixels and do not
     /// overlap. False when the box does not qualify.
     fn split(v: *Vulkan, q: *const Quad) !bool {
+        if (q.kind == @backingInt(scene_mod.Kind.ramp)) return v.splitRamp(q);
         if (q.kind != 0) return false;
         if (q.fill[3] * q.params[3] < 1) return false;
         const gradient = q.uv[3] > 0 or !@reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
@@ -1808,6 +1851,39 @@ pub const Vulkan = struct {
         } else in.rect = .{ x0, y0, x1 - x0, y1 - y0 };
         in.radii = .{ 0, 0, 0, 0 };
         in.border = .{ 0, 0, 0, 0 };
+        v.kept.appendAssumeCapacity(in);
+        return true;
+    }
+
+    /// Draws a ramp with round corners or edges between pixels as its
+    /// inside and four strips around it, as `split` does a box: the inside
+    /// is the ramp with square corners and its clip cut to the pixels that
+    /// the shape covers in full, for the ramp pipeline, and the strips are
+    /// the ramp with its clip cut to them, for the main shader. A cut of the
+    /// clip leaves the matrix and the row of the ramp, so a pixel has the
+    /// same color in either piece, translucent or not. False when the ramp
+    /// does not qualify.
+    fn splitRamp(v: *Vulkan, q: *const Quad) !bool {
+        if (isRampFast(q)) return false;
+        const rad = @reduce(.Max, @as(@Vector(4, f32), q.radii));
+        const inset = @ceil(@max(rad, 0));
+        const x0 = @ceil(q.rect[0]) + inset;
+        const y0 = @ceil(q.rect[1]) + inset;
+        const x1 = @floor(q.rect[0] + q.rect[2]) - inset;
+        const y1 = @floor(q.rect[1] + q.rect[3]) - inset;
+        if (x1 - x0 < 1 or y1 - y0 < 1 or (x1 - x0) * (y1 - y0) < split_area) return false;
+        const far: f32 = 1e9;
+        const pieces = [4][4]f32{
+            .{ -far, -far, far, y0 }, // top, full width
+            .{ -far, y1, far, far }, // bottom, full width
+            .{ -far, y0, x0, y1 }, // left
+            .{ x1, y0, far, y1 }, // right
+        };
+        try v.kept.ensureUnusedCapacity(v.gpa, 5);
+        for (pieces) |p| v.pieceMain(q, p);
+        var in = q.*;
+        in.clip = cutClip(q, .{ x0, y0, x1, y1 }) orelse return true;
+        in.radii = .{ 0, 0, 0, 0 };
         v.kept.appendAssumeCapacity(in);
         return true;
     }
@@ -1885,7 +1961,7 @@ pub const Vulkan = struct {
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
         v.dfn.vkCmdBeginRenderPass.?(v.cmd, &rb, c.VK_SUBPASS_CONTENTS_INLINE);
-        v.stats.drawn = .{ 0, 0, 0 };
+        v.stats.drawn = .{ 0, 0, 0, 0 };
         if (n > 0 or v.load != null) {
             const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(extent.width), .height = @floatFromInt(extent.height), .minDepth = 0, .maxDepth = 1 };
             v.dfn.vkCmdSetViewport.?(v.cmd, 0, 1, &viewport);
@@ -1934,6 +2010,7 @@ pub const Vulkan = struct {
                     const pipe = switch (kind) {
                         1 => v.solid_pipeline,
                         2 => v.grad_pipeline,
+                        3 => v.ramp_pipeline,
                         else => v.pipeline,
                     };
                     v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
