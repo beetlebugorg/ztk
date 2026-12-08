@@ -649,10 +649,11 @@ proc z::looks {body at} {
 # links to its full size.
 # The summary of the page (<p class="ref-lead">) follows the sheet. A
 # page with no sample gets no sheet.
-# The cells that start live on a page: "run", each cell at its button Run;
-# "one", the first cell in the
-# color scheme of the page, with the others on a tap; or "all".
-namespace eval z { variable sheetMode run }
+# The cells that start live on a page: "all", each live cell when the
+# sheet comes near the view; "one", the first cell in the color scheme of
+# the page; or "run", each cell at its button Run. The picture stays with
+# no script or no WebAssembly.
+namespace eval z { variable sheetMode all }
 
 proc z::sheet {title body at} {
     variable sizes
@@ -791,9 +792,10 @@ proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {
     if {$dark ne ""} {
         set img "<picture><source srcset=\"[esc $top$dark]\" media=\"(prefers-color-scheme: dark)\">$img</picture>"
     }
-    # A live cell has a button Run: the sample starts in place of the
-    # picture, and the widgets take the pointer and the keys.
-    set run [expr {[llength $live] ? "<button type=\"button\" class=\"ztk-run\" aria-label=\"Run the sample: [esc $caption]\">Run</button>" : ""}]
+    # A live cell with the mode "run" has a button Run: the sample starts
+    # in place of the picture, and the widgets take the pointer and the keys.
+    variable sheetMode
+    set run [expr {[llength $live] && $sheetMode eq "run" ? "<button type=\"button\" class=\"ztk-run\" aria-label=\"Run the sample: [esc $caption]\">Run</button>" : ""}]
     set big [expr {$mw > 112 ? " class=\"big\"" : ""}]
     return "<li$data$big><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span>$run</li>"
 }

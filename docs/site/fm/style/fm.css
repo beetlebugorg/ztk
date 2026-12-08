@@ -48,7 +48,7 @@
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled { cursor: default; color: var(--bg); background: var(--accent); }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: currentColor; }
-:is(.prose, .fm-part, body) .ztk-sheet li[data-state="live"] a { outline: 2px solid var(--accent); outline-offset: 1px; }
+:is(.prose, .fm-part, body) .ztk-sheet li[data-state="live"] a:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The rail of the reference (ztk.tcl and ztcl.tcl z::nav): an area is a
    <details class="cmd-area"> in a group, and its commands go below its
    heading, one step further in. */
