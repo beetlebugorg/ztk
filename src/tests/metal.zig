@@ -285,3 +285,85 @@ test "metal: image quads equal the CPU renderer" {
     try b.image(.{ .x = 40, .y = 2, .w = 30, .h = 30 }, uv, 0.5);
     try compare(v, "image-quads", &s, &atlas);
 }
+
+/// The largest difference of a channel between A and B.
+fn worstOf(a: []const u8, b: []const u8) u8 {
+    var w: u8 = 0;
+    for (a, b) |x, y| w = @max(w, if (x > y) x - y else y - x);
+    return w;
+}
+
+test "metal: hidden quads left out and split boxes draw as the main pipeline" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    for (0..4) |variant| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildShortcutScene(t.allocator, &s, variant);
+        const target = try v.createOffscreen(s.width, s.height);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var slow = try newImage(s.width, s.height);
+        defer t.allocator.free(slow.pixels);
+        var fast = try newImage(s.width, s.height);
+        defer t.allocator.free(fast.pixels);
+        v.shortcuts = false;
+        try v.draw(&s, &atlas);
+        try v.readPixels(target, &slow);
+        v.shortcuts = true;
+        target.history.forget();
+        try v.draw(&s, &atlas);
+        try v.readPixels(target, &fast);
+        // `culled` counts the quads less the pieces: a split can add more than the cull takes.
+        try t.expect(v.batch.culled > 0 or v.batch.kept.items.len > s.quads.items.len);
+        // The cheap pipelines call the functions of the main one; the
+        // compiler of Metal may still fuse the arithmetic in another way.
+        const w = worstOf(slow.pixels, fast.pixels);
+        tst.noteIf(w > 0, "metal shortcuts, variant {d}: worst difference {d}", .{ variant, w });
+        try t.expect(w <= 1);
+    }
+}
+
+test "metal: a draw of the damage alone gives the bytes of a full draw" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    for (0..4) |variant| {
+        var a: Scene = .{};
+        defer a.deinit(t.allocator);
+        try scene_tests.buildShortcutScene(t.allocator, &a, variant);
+        var b: Scene = .{};
+        defer b.deinit(t.allocator);
+        try scene_tests.buildShortcutScene(t.allocator, &b, variant);
+        // A new color, a box moved by a part of a pixel, a quad gone, and
+        // the node moved: changes in several places, some translucent.
+        const q = b.quads.items;
+        q[q.len / 3].fill = .{ 0.2, 0.7, 0.3, 0.6 };
+        q[q.len / 2].rect[0] += 7.5;
+        _ = b.quads.orderedRemove(q.len * 2 / 3);
+        if (variant >= 2) b.nodes.items[1].ty += 3;
+        const target = try v.createOffscreen(400, 300);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var part = try newImage(400, 300);
+        defer t.allocator.free(part.pixels);
+        var full = try newImage(400, 300);
+        defer t.allocator.free(full.pixels);
+        try v.draw(&a, &atlas);
+        try t.expect(v.damage == null);
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage != null and v.damage.?.n > 0);
+        try v.readPixels(target, &part);
+        // The same scene again changes nothing.
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage != null and v.damage.?.n == 0);
+        target.history.forget();
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage == null);
+        try v.readPixels(target, &full);
+        try t.expectEqualSlices(u8, full.pixels, part.pixels);
+    }
+}
