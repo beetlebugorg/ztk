@@ -31,10 +31,13 @@ The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and t
 |---|---|---|---|
 | Inter 4.1 (in `assets/fonts/`) | The fallback font and the font of the tests | SIL Open Font License 1.1 | 1 |
 | JetBrains Mono 2.304 (in `assets/fonts/`) | The fallback font of `monospace` and `TkFixedFont`, and of the terminal | SIL Open Font License 1.1 | 1 |
+| Press Start 2P (in `assets/fonts/`) | The pixel font of the theme Pixel | SIL Open Font License 1.1 | 1 |
 
 The license of Inter was read in `LICENSE.txt` of its release archive 4.1, and the file is `assets/fonts/LICENSE-Inter.txt`. The files `Inter-Regular.ttf` and `Inter-Bold.ttf` come from `extras/ttf/` of that archive. The file `InterVariable.ttf` comes from the root of that archive, with no change (SHA-256 `4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf`). The program has `InterVariable.ttf`, and only the tests read the two static faces, to compare (docs/dev/variable-fonts.md). https://github.com/rsms/inter
 
 The license of JetBrains Mono was read in `OFL.txt` of its release archive 2.304, and the file is `assets/fonts/LICENSE-JetBrainsMono.txt`. The file `JetBrainsMonoVariable.ttf` is `fonts/variable/JetBrainsMono[wght].ttf` of that archive, with a new name. Its axis `wght` gives each weight of the monospace text, bold included. The tests also read `JetBrainsMono-Regular.ttf` of `fonts/ttf/` of that archive. https://github.com/JetBrains/JetBrainsMono
+
+The license of Press Start 2P was read in `ofl/pressstart2p/OFL.txt` of the repository of Google Fonts (https://github.com/google/fonts), on 2026-12-08, and the file is `assets/fonts/LICENSE-PressStart2P.txt`. The file `PressStart2P-Regular.ttf` comes from the same folder, with no change (SHA-256 `034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d`). Its Reserved Font Name is "Press Start 2P", so ztk ships the file with no change. The authors are The Press Start 2P Project Authors.
 
 ## Build tools and headers
 

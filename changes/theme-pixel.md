@@ -1,0 +1,1 @@
+- **The theme Pixel**: `ztk::style theme pixel` draws each widget in the style of the console games of the 1980s, with the pixel font Press Start 2P (SIL Open Font License 1.1), lines of 2 pixels, stepped corners, hard shadows, and a light and a dark scheme. The design and the palette are original.

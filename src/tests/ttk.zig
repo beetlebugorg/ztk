@@ -113,7 +113,7 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try h.init();
     defer h.deinit();
     try expectAll(&h, &.{
-        .{ "ttk::style theme names", "clam alt default classic ember" },
+        .{ "ttk::style theme names", "clam alt default classic ember pixel" },
         .{ "ttk::style theme use", "default" },
         .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 4} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
@@ -186,13 +186,55 @@ test "ttk: theme use classic and back" {
     _ = try h.eval("ztk::style theme modern; update");
     try t.expectEqualStrings("default", try h.eval("ttk::style theme use"));
     try t.expect(std.meta.eql(modern_bg, k.style.background));
-    try t.expectEqualStrings("bad theme \"x\": must be ember, modern, or classic", try h.evalError("ztk::style theme x"));
-    try t.expectEqualStrings("ember modern classic", try h.eval("ztk::style themes"));
+    try t.expectEqualStrings("bad theme \"x\": must be ember, modern, classic, or pixel", try h.evalError("ztk::style theme x"));
+    try t.expectEqualStrings("ember modern classic pixel", try h.eval("ztk::style themes"));
     // A url ztk:NAME names a font file of the themes; an unknown name is a diagnostic.
     const id = try h.eval("ztk::style add {@font-face { font-family: X; src: url(ztk:none.ttf) }}");
     var cmd: [64]u8 = undefined;
     const diags = try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{id}));
     try t.expect(std.mem.indexOf(u8, diags, "no font file \"ztk:none.ttf\" in ztk") != null);
+}
+
+test "ttk: each theme of the list has a sheet with no diagnostics, and text with contrast in light and dark" {
+    const themes = @import("../themes/themes.zig");
+    const checks = @import("../checks.zig");
+    for (themes.list) |th| for ([_]bool{ false, true }) |dark| {
+        var h: Harness = undefined;
+        h.dark = dark;
+        try h.init();
+        defer h.deinit();
+        var cmd: [96]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style theme {s}", .{th.name}));
+        _ = try h.eval("ttk::label .l -text L; ttk::button .b -text B; ttk::button .s -text S -default active; ttk::entry .e; ttk::checkbutton .c -text C; listbox .lb; pack .l .b .s .e .c .lb; update");
+        try t.expectEqualStrings(th.name, try h.eval("ztk::style theme"));
+        try t.expectEqual(@as(usize, 0), h.app.styles.diagnostics(h.app.skin_sheet).len);
+        const bg = h.app.find(".").?.style.background;
+        for ([_][]const u8{ ".l", ".c" }) |p| {
+            const w = h.app.find(p).?;
+            try t.expect(checks.contrast(w.style.color, bg) >= 4.5);
+        }
+        for ([_][]const u8{ ".b", ".s", ".e", ".lb" }) |p| {
+            const w = h.app.find(p).?;
+            try t.expect(checks.contrast(w.style.color, w.style.background) >= 4.5);
+        }
+    };
+}
+
+test "ttk: theme pixel: the pixel font, stepped corners, and hard shadows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style theme pixel; ttk::button .b -text B; ttk::label .l -text L; pack .b .l; update");
+    const b = h.app.find(".b").?;
+    try t.expectEqual(@as(f32, 2), b.style.corner_step);
+    try t.expectEqual(@as(f32, 0), b.style.shadow.?.blur);
+    try t.expectEqualStrings("Press Start 2P", h.app.find(".l").?.style.font.family);
+    const font = try h.app.fonts.get(.{ .family = "Press Start 2P", .size = 8 }, 1);
+    try t.expect(font.face.pixel);
+    // A second use of the theme reads the font file one time.
+    const faces = h.app.fonts.app_faces.items.len;
+    _ = try h.eval("ztk::style theme modern; ztk::style theme pixel; update");
+    try t.expectEqual(faces, h.app.fonts.app_faces.items.len);
 }
 
 test "ttk: theme ember: white buttons, a green default button, a red danger button" {

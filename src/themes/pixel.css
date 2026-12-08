@@ -1,0 +1,210 @@
+/* Pixel: a theme of ztk in the style of the console games of the 1980s.
+   An original design: a limited palette of its own, hard lines of 2
+   pixels, corners in steps of 2 pixels (corner-shape: step), shadows
+   with no blur, and the pixel font Press Start 2P (assets/fonts/,
+   SIL Open Font License 1.1). No gradient and no anti-aliased edge.
+   The panels, the menus, and the dialogs are boxes with a light line
+   and a dark edge, as the text boxes of the games of that time.
+   SPDX-License-Identifier: BSD-2-Clause */
+@font-face { font-family: "Press Start 2P"; src: url(ztk:PressStart2P-Regular.ttf); font-smooth: never; }
+:root {
+  --bg: #e9dfc4;
+  --surface: #f7f1de;
+  --control: #f7f1de;
+  --fg: #1d2238;
+  --muted: #5d5a6e;
+  --line: #1d2238;
+  --edge: #f7f1de;
+  --rule: #c9bd9c;
+  --field: #ffffff;
+  --accent: #2f5fb8;
+  --accent-fg: #ffffff;
+  --focus: #e0702c;
+  --ring: #e0702c;
+  --warn: #f1c232;
+  --warn-fg: #1d2238;
+  --danger: #c83a3a;
+  --danger-fg: #ffffff;
+  --safe: #2f8a46;
+  --safe-fg: #ffffff;
+  --off-fg: #9b947f;
+  --off-bg: #e2d8bd;
+  --off-line: #b3a888;
+  --shade: #b7a77e;
+  --track: #d8cca9;
+  --thumb: #1d2238;
+  --thumb-press: #2f5fb8;
+  --border: #1d2238;
+  --field-bg: #ffffff;
+  --accent-hover: #2f5fb8;
+  --focus-ring: #e0702c;
+  --warning: #f1c232;
+  --knob: #f7f1de;
+  --scrim: rgba(29,34,56,0.6);
+  --radius: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+  --bg: #0f1424;
+  --surface: #1a2950;
+  --control: #24386a;
+  --fg: #f4f1e6;
+  --muted: #a9b3cf;
+  --line: #f4f1e6;
+  --edge: #070a14;
+  --rule: #33467a;
+  --field: #0a0f1d;
+  --accent: #f3bd2c;
+  --accent-fg: #0f1424;
+  --focus: #f3bd2c;
+  --ring: #f3bd2c;
+  --warn: #f3bd2c;
+  --warn-fg: #0f1424;
+  --danger: #ef5a4f;
+  --danger-fg: #0f1424;
+  --safe: #5cc86e;
+  --safe-fg: #0f1424;
+  --off-fg: #5c6688;
+  --off-bg: #151d36;
+  --off-line: #3a4670;
+  --shade: #070a14;
+  --track: #13203f;
+  --thumb: #f4f1e6;
+  --thumb-press: #f3bd2c;
+  --border: #f4f1e6;
+  --field-bg: #0a0f1d;
+  --accent-hover: #f3bd2c;
+  --focus-ring: #f3bd2c;
+  --warning: #f3bd2c;
+  --knob: #f4f1e6;
+  }
+}
+:root { font-family: "Press Start 2P"; font-size: 8px; }
+* { corner-shape: step 2px; transition: none; animation: none; }
+
+/* Controls: a hard line of 2 pixels, a stepped corner, and a hard shadow
+   of 2 pixels to the lower right. A press moves the shadow away. */
+Button, TButton, Menubutton, TMenubutton { padding: 6px 12px; border: 2px solid var(--line); border-radius: 4px; background-color: var(--control); color: var(--fg); box-shadow: 2px 2px 0 0 var(--shade); outline: 2px solid transparent; outline-offset: 2px; }
+TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
+Button:hover, Menubutton:hover, TMenubutton:hover { background-color: var(--surface); border-color: var(--accent); }
+Button:active, Menubutton:active, TMenubutton:active { background-color: var(--control); box-shadow: none; }
+Button:focus, Menubutton:focus, TMenubutton:focus { outline-color: var(--focus); }
+Button:disabled, Menubutton:disabled, TMenubutton:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
+Button.primary, Button:default { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); }
+Button.primary:hover, Button:default:hover { background-color: var(--accent); border-color: var(--focus); }
+Button.primary:disabled, Button:default:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); }
+Button.danger { background-color: var(--danger); color: var(--danger-fg); border-color: var(--line); }
+Button.danger:hover { background-color: var(--danger); border-color: var(--focus); }
+Menubutton, TMenubutton { padding: 6px 24px 6px 12px; }
+Menubutton::indicator, TMenubutton::indicator { color: var(--fg); }
+
+/* Fields: a sunken white well with the same line. */
+Entry, Spinbox, TCombobox { padding: 6px 8px; border: 2px solid var(--line); border-radius: 4px; background-color: var(--field); color: var(--fg); box-shadow: inset 2px 2px 0 0 var(--track); caret-color: var(--fg); outline: 2px solid transparent; outline-offset: 2px; }
+Entry:hover, Spinbox:hover, TCombobox:hover { border-color: var(--accent); }
+Entry:focus, Spinbox:focus, TCombobox:focus { border-color: var(--line); outline-color: var(--focus); }
+Entry:invalid, Spinbox:invalid { border-color: var(--danger); outline-color: var(--danger); }
+Entry:disabled, Spinbox:disabled, TCombobox:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
+Entry::selection, Spinbox::selection, Text::selection, Terminal::selection { background-color: var(--accent); color: var(--accent-fg); }
+TCombobox::arrow { color: var(--fg); background-color: transparent; }
+TCombobox:hover::arrow { color: var(--accent); background-color: transparent; }
+TCombobox::popdown { border: 2px solid var(--line); border-radius: 4px; padding: 2px; background-color: var(--surface); box-shadow: 0 0 0 2px var(--edge); }
+TCombobox::sheet { border-radius: 4px 4px 0 0; }
+Listbox::item, TCombobox::item, TCombobox::item-active { padding: 4px 8px; }
+TCombobox::item-active { background-color: var(--accent); color: var(--accent-fg); border-radius: 0; }
+
+/* Check boxes and radio buttons: square boxes of pixels. A radio button
+   is a stepped circle. */
+Checkbutton::indicator, Radiobutton::indicator { background-color: var(--field); border: 2px solid var(--line); border-radius: 0; color: var(--accent-fg); }
+Radiobutton::indicator { border-radius: 50%; }
+Checkbutton:hover::indicator, Radiobutton:hover::indicator { border-color: var(--accent); }
+Checkbutton:checked::indicator, Checkbutton:indeterminate::indicator, Radiobutton:checked::indicator { background-color: var(--accent); border-color: var(--line); }
+Checkbutton:disabled::indicator, Radiobutton:disabled::indicator { background-color: var(--off-bg); border-color: var(--off-line); opacity: 1; }
+Checkbutton.switch::indicator { background-color: var(--track); color: var(--line); border: 2px solid var(--line); border-radius: 4px; }
+Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--accent-fg); }
+Checkbutton.switch:disabled::indicator { background-color: var(--off-bg); color: var(--off-line); border-color: var(--off-line); }
+Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { background-color: transparent; outline: 2px solid transparent; }
+Checkbutton:focus, Radiobutton:focus { outline-color: var(--focus); }
+Radiobutton.segmented, Frame Radiobutton.segmented { padding: 6px 12px; border: 2px solid var(--line); border-radius: 0; background-color: var(--control); color: var(--fg); box-shadow: none; }
+Radiobutton.segmented:hover { background-color: var(--surface); }
+Radiobutton.segmented:checked { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); }
+Radiobutton.segmented:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); }
+
+/* Ranges: a well of pixels with a block in it. */
+Scale::trough, TScale::trough { background-color: var(--track); border-radius: 0; }
+Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
+Scale::slider, TScale::slider { background-color: var(--control); border: 2px solid var(--line); border-radius: 2px; box-shadow: none; }
+Scale:hover::slider, Scale:active::slider { border-color: var(--accent); }
+Scale:focus { outline-color: var(--focus); }
+TProgressbar::trough { background-color: var(--track); border: 0; border-radius: 0; }
+TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
+Scrollbar::trough { background-color: var(--track); border-radius: 0; }
+Scrollbar:hover::trough { background-color: var(--track); }
+Scrollbar::thumb { background-color: var(--thumb); border-radius: 0; opacity: 1; transition: none; }
+Scrollbar:hover::thumb, Scrollbar:active::thumb { background-color: var(--thumb-press); opacity: 1; }
+
+/* Boxes: the panels, the label frames, the menus, and the dialogs are
+   text boxes: a light line, the color of the surface, and a dark edge. */
+Frame.panel, Frame Frame.panel { background-color: var(--surface); border: 2px solid var(--line); border-radius: 6px; box-shadow: 0 0 0 2px var(--edge); }
+Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame { background-color: transparent; }
+Labelframe, TLabelframe { border: 2px solid var(--line); border-radius: 6px; padding: 12px; background-color: transparent; }
+Labelframe::label, TLabelframe::label { color: var(--fg); padding: 0 4px 8px 0; font-size: 8px; }
+Menu { background-color: var(--surface); color: var(--fg); border: 2px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 0 0 2px var(--edge); }
+Menu::item, Menu::item-active { padding: 6px 12px; border-radius: 0; }
+Menu::item-active { background-color: var(--accent); color: var(--accent-fg); }
+Menu::separator { background-color: var(--rule); }
+Menu::accelerator { color: var(--muted); }
+Dialog { background-color: var(--surface); animation: none; }
+Dialog.dialog-card { border: 2px solid var(--line); border-radius: 6px; box-shadow: 0 0 0 2px var(--edge); }
+Frame.dialog-scrim { background-color: var(--scrim); animation: none; }
+Label.dialog-title { font-weight: 400; font-size: 16px; }
+Label.dialog-icon { border-radius: 0; font-size: 16px; font-weight: 400; padding: 4px 8px; }
+TLabel.dialog-message { font-weight: 400; }
+Frame.dialog-swatch { border: 2px solid var(--line); border-radius: 0; }
+Label.toast { background-color: var(--surface); color: var(--fg); border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; box-shadow: 0 0 0 2px var(--edge); }
+Frame.banner { background-color: var(--warn); border: 2px solid var(--line); border-radius: 4px; padding: 8px 12px; box-shadow: none; }
+Frame.banner > Label { color: var(--warn-fg); }
+Badge { padding: 4px 8px; border: 0; border-radius: 2px; font-size: 8px; font-weight: 400; background-color: var(--rule); color: var(--fg); box-shadow: none; }
+Badge.accent { background-color: var(--accent); color: var(--accent-fg); }
+Badge.warning { background-color: var(--warn); color: var(--warn-fg); }
+Badge.danger { background-color: var(--danger); color: var(--danger-fg); }
+
+/* Tabs: blocks of pixels on the top edge of the page. */
+TNotebook { background-color: transparent; padding: 0; }
+TNotebook::tabs { padding: 0; }
+TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: 6px 12px; color: var(--muted); border: 2px solid transparent; border-bottom-width: 0; margin-bottom: -2px; font-weight: 400; }
+TNotebook::tab-hover { color: var(--fg); }
+TNotebook::tab-selected { background-color: var(--surface); color: var(--fg); border: 2px solid var(--line); border-bottom-width: 0; border-radius: 4px 4px 0 0; padding: 6px 12px; margin-bottom: -2px; font-weight: 400; box-shadow: none; }
+TNotebook::indicator { background-color: transparent; }
+TNotebook::client { background-color: var(--surface); border: 2px solid var(--line); border-radius: 0 4px 4px 4px; }
+TNotebook TFrame { background-color: var(--surface); }
+
+/* Lists and text. */
+Listbox, Text, Treeview, Terminal, Canvas { background-color: var(--field); color: var(--fg); border: 2px solid var(--line); border-radius: 4px; padding: 4px; }
+Listbox:focus, Text:focus, Treeview:focus, Terminal:focus { border-color: var(--focus); outline-color: transparent; }
+Listbox::selection, Treeview::selection { background-color: var(--accent); color: var(--accent-fg); border-radius: 0; }
+Treeview::hover { background-color: var(--track); border-radius: 0; }
+Treeview::item, Treeview::heading { padding: 4px 8px; }
+Treeview::heading { color: var(--muted); }
+Treeview::separator { background-color: var(--rule); }
+Listbox:disabled, Text:disabled { color: var(--off-fg); }
+Text { caret-color: var(--fg); }
+
+/* Plain text and the frame of the window. */
+Label, TLabel, Message { color: var(--fg); background-color: transparent; }
+Label:disabled, TLabel:disabled { color: var(--off-fg); }
+Label.h { font-size: 16px; font-weight: 400; }
+Label.field, Label.hint { color: var(--muted); }
+Frame.rule, TSeparator { background-color: var(--rule); }
+Panedwindow::sash, TPanedwindow::sash { background-color: var(--line); border-radius: 0; }
+Panedwindow::sash-active, TPanedwindow::sash-active { background-color: var(--accent); border-radius: 0; }
+TSizegrip { color: var(--muted); }
+Toplevel, Frame { background-color: var(--bg); }
+Titlebar { padding: 4px 8px; }
+Titlebar Frame, Titlebar TFrame { background-color: transparent; }
+
+@media (pointer: coarse) {
+  Button, TButton, Menubutton, TMenubutton,
+  Entry, TEntry, Spinbox, TSpinbox, TCombobox,
+  Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { min-height: 44px; }
+  Listbox::item, Treeview::item, TCombobox::item { min-height: 44px; }
+}
