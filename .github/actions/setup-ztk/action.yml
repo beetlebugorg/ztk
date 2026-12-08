@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: BSD-2-Clause
+name: Set up ztk
+description: >-
+  Puts the ztk program of a release on the PATH of the runner: it gets
+  the archive for the OS and the CPU of the runner, checks its SHA-256
+  against SHA256SUMS of the release, and keeps the program in the cache
+  of the runner. Linux (x86_64, arm64), macOS (x86_64, arm64), and
+  Windows (x86_64).
+inputs:
+  version:
+    description: >-
+      The release, such as 1.0.0-beta.14 or v1.0.0-beta.14, or "latest"
+      for the release that GitHub marks as the latest.
+    default: latest
+  web:
+    description: >-
+      A folder. With a value, the action also copies the files of the web
+      build of the release (ztk.wasm, ztk.js, webgpu.js, the fonts) there.
+    default: ''
+  token:
+    description: The token for the API of GitHub; the default token of the run works.
+    default: ${{ github.token }}
+outputs:
+  version:
+    description: The version of the release, with no "v".
+    value: ${{ steps.pick.outputs.version }}
+  path:
+    description: The folder of the ztk program.
+    value: ${{ steps.pick.outputs.dir }}
+runs:
+  using: composite
+  steps:
+    - id: pick
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        WANT: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        v="${WANT#v}"
+        if [ "$v" = latest ]; then
+          v=$(gh release view -R beetlebugorg/ztk --json tagName -q .tagName)
+          v="${v#v}"
+        fi
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) t=x86_64-linux-musl; ext=tar.gz ;;
+          Linux-ARM64) t=aarch64-linux-musl; ext=tar.gz ;;
+          macOS-X64) t=x86_64-macos; ext=tar.gz ;;
+          macOS-ARM64) t=aarch64-macos; ext=tar.gz ;;
+          Windows-X64) t=x86_64-windows; ext=zip ;;
+          *) echo "::error::ztk has no release for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+        esac
+        dir="$RUNNER_TEMP/ztk-$v-$t"
+        {
+          echo "version=$v"
+          echo "target=$t"
+          echo "archive=ztk-$v-$t.$ext"
+          echo "dir=$dir"
+        } >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ steps.pick.outputs.dir }}
+        key: ztk-${{ steps.pick.outputs.version }}-${{ steps.pick.outputs.target }}-${{ inputs.web != '' }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        V: ${{ steps.pick.outputs.version }}
+        A: ${{ steps.pick.outputs.archive }}
+        DIR: ${{ steps.pick.outputs.dir }}
+      run: |
+        set -euo pipefail
+        dl="$RUNNER_TEMP/ztk-dl-$V"
+        rm -rf "$dl" && mkdir -p "$dl" "$DIR"
+        gh release download "v$V" -R beetlebugorg/ztk -D "$dl" -p "$A" -p SHA256SUMS
+        # The archive must have a line in SHA256SUMS, and match it.
+        line=$(grep -E "[ *]$A\$" "$dl/SHA256SUMS" || true)
+        if [ -z "$line" ]; then echo "::error::$A has no line in SHA256SUMS"; exit 1; fi
+        want=${line%% *}
+        if command -v sha256sum >/dev/null; then got=$(sha256sum "$dl/$A"); else got=$(shasum -a 256 "$dl/$A"); fi
+        got=${got%% *}
+        if [ "$want" != "$got" ]; then echo "::error::the SHA-256 of $A is $got, not $want"; exit 1; fi
+        case "$A" in
+          *.zip) (cd "$dl" && unzip -q "$A") ;;
+          *) tar -xzf "$dl/$A" -C "$dl" ;;
+        esac
+        base="${A%.tar.gz}"; base="${base%.zip}"
+        cp -R "$dl/$base"/. "$DIR"/
+        rm -rf "$dl"
+    - shell: bash
+      env:
+        DIR: ${{ steps.pick.outputs.dir }}
+        WEB: ${{ inputs.web }}
+      run: |
+        set -euo pipefail
+        echo "$DIR" >> "$GITHUB_PATH"
+        if [ -n "$WEB" ]; then
+          if [ ! -d "$DIR/web" ]; then echo "::error::the release has no web folder"; exit 1; fi
+          mkdir -p "$WEB"
+          cp -R "$DIR/web/." "$WEB/"
+        fi
+        "$DIR/ztk" --version || "$DIR/ztk.exe" --version

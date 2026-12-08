@@ -1,0 +1,1 @@
+- The action `setup-ztk` (`.github/actions/setup-ztk`) puts the `ztk` program of a release on the PATH of a GitHub runner, with the check of its SHA-256 and a cache; the docs workflow uses it.

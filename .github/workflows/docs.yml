@@ -55,20 +55,19 @@ jobs:
       # zig-out/web: the files of web/ and examples/ of the repository,
       # ztk.wasm, ztk.js, webgpu.js, and the fonts of the release, and
       # ztcl.mjs of the npm package of ztcl.
-      - name: Get ztk ${{ env.ZTK_VERSION }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - id: ztk
+        uses: ./.github/actions/setup-ztk
+        with:
+          version: ${{ env.ZTK_VERSION }}
+          web: ${{ runner.temp }}/ztk-web
+      - name: The site files of ztk ${{ steps.ztk.outputs.version }}
         run: |
           d="$RUNNER_TEMP/ztk"
-          mkdir -p "$d/x" zig-out/release/bin zig-out/bin zig-out/web/examples
-          gh release download "v$ZTK_VERSION" -R beetlebugorg/ztk -D "$d" \
-            -p "ztk-$ZTK_VERSION-x86_64-linux-musl.tar.gz" -p SHA256SUMS
-          (cd "$d" && sha256sum -c --ignore-missing SHA256SUMS)
-          tar -xzf "$d/ztk-$ZTK_VERSION-x86_64-linux-musl.tar.gz" -C "$d/x" --strip-components 1
-          cp "$d/x/ztk" zig-out/release/bin/ztk
-          cp "$d/x/ztk" zig-out/bin/ztk
+          mkdir -p "$d" zig-out/release/bin zig-out/bin zig-out/web/examples
+          cp "$(command -v ztk)" zig-out/release/bin/ztk
+          cp "$(command -v ztk)" zig-out/bin/ztk
           cp -r web/. zig-out/web/
-          cp -r "$d/x/web/." zig-out/web/
+          cp -r "$RUNNER_TEMP/ztk-web/." zig-out/web/
           (cd examples && find . -type f \( -name '*.tcl' -o -name '*.css' \) -exec cp --parents {} ../zig-out/web/examples/ \;)
           (cd "$d" && npm pack -q "@beetlebug/ztcl@$ZTCL_VERSION" && tar -xzf beetlebug-ztcl-*.tgz)
           cp "$d/package/ztcl.mjs" zig-out/web/
