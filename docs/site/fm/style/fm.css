@@ -42,6 +42,9 @@
    caption (assets/sheet.js): a crisp outline button in the accent color,
    solid while it runs. */
 :is(.prose, .fm-part, body) .ztk-sheet li.big img { max-width: 224px; }
+/* A cropped picture has its own width and height inline, larger than its
+   cell: a max-width would squeeze it, and the cell crops it. */
+:is(.prose, .fm-part, body) .ztk-sheet a.crop img { max-width: none; }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; padding: 3px 12px 3px 10px; font: 600 12px/1.4 var(--font-ui, inherit); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: transparent; border: 1.5px solid var(--accent); border-radius: 4px; cursor: pointer; }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run::before { content: ""; width: 0; height: 0; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:hover { color: var(--bg); background: var(--accent); }
