@@ -72,10 +72,7 @@ const READABLE: c_int = 1 << 1;
 const WRITABLE: c_int = 1 << 2;
 const EXCEPTION: c_int = 1 << 3;
 
-extern fn clock_gettime(clk: c.clockid_t, tp: *c.timespec) callconv(.c) c_int;
 extern fn fflush(f: ?*anyopaque) callconv(.c) c_int;
-extern fn nanosleep(req: *const c.timespec, rem: ?*c.timespec) callconv(.c) c_int;
-extern fn pthread_equal(a: c.pthread_t, b: c.pthread_t) callconv(.c) c_int;
 extern fn Tcl_SetResult(ip: *Shadow, text: ?[*:0]const u8, free: ?*const anyopaque) callconv(.c) void;
 extern fn Tcl_Free(p: ?*anyopaque) callconv(.c) void;
 extern fn Tcl_NewStringObj(bytes: [*]const u8, len: c_int) callconv(.c) *anyopaque;
@@ -106,12 +103,40 @@ fn strCmdDelete(cd: ?*anyopaque) callconv(.c) void {
     gpa.destroy(sc);
 }
 
+const windows = @import("builtin").os.tag == .windows;
+
 /// Microseconds on the monotonic clock.
 fn nowUs() i64 {
+    if (windows) {
+        var n: i64 = 0;
+        var f: i64 = 1;
+        _ = QueryPerformanceCounter(&n);
+        _ = QueryPerformanceFrequency(&f);
+        return @intCast(@divFloor(@as(i128, n) * 1_000_000, f));
+    }
     var ts: c.timespec = undefined;
-    _ = clock_gettime(.MONOTONIC, &ts);
+    _ = c.clock_gettime(.MONOTONIC, &ts);
     return @as(i64, ts.sec) * 1_000_000 + @divFloor(@as(i64, ts.nsec), 1000);
 }
+
+/// Sleeps `us` microseconds.
+fn sleepUs(us: i64) void {
+    if (windows) return Sleep(@intCast(@max(1, @divFloor(us + 999, 1000))));
+    var ts: c.timespec = .{ .sec = @intCast(@divFloor(us, 1_000_000)), .nsec = @intCast(@mod(us, 1_000_000) * 1000) };
+    _ = c.nanosleep(&ts, &ts);
+}
+
+/// The id of the calling thread, as `Tcl_GetCurrentThread` of ztcl gives
+/// it: the thread id of Windows there, else the `pthread_t`.
+fn threadId() usize {
+    if (windows) return GetCurrentThreadId();
+    return @intFromPtr(@as(?*anyopaque, @ptrCast(c.pthread_self())));
+}
+
+extern "kernel32" fn QueryPerformanceCounter(n: *i64) callconv(.winapi) i32;
+extern "kernel32" fn QueryPerformanceFrequency(f: *i64) callconv(.winapi) i32;
+extern "kernel32" fn Sleep(ms: u32) callconv(.winapi) void;
+extern "kernel32" fn GetCurrentThreadId() callconv(.winapi) u32;
 
 // ---------------------------------------------------------------------
 // The Apps
@@ -122,7 +147,7 @@ const Entry = struct {
     it: *ztcl.Interp,
     app: *ztk.App,
     backend: Backend,
-    owner: c.pthread_t,
+    owner: usize,
     /// The Ui of the native C ABI, made at the first `ztk_ui_of`.
     abi_ui: ?*ztk.abi.Ui = null,
 };
@@ -258,7 +283,7 @@ fn tkInit(sh: *Shadow) c_int {
         return fail(sh, "ztk: cannot make the main window");
     };
     lockApps();
-    apps.append(gpa, .{ .it = it, .app = app, .backend = backend, .owner = c.pthread_self() }) catch {
+    apps.append(gpa, .{ .it = it, .app = app, .backend = backend, .owner = threadId() }) catch {
         apps_lock.unlock();
         app.deinit();
         backend.deinit();
@@ -289,6 +314,7 @@ fn tkInit(sh: *Shadow) c_int {
 /// Sets `env(NAME)` for each variable of the environment of the process.
 fn fillEnv(it: *ztcl.Interp) void {
     if ((it.getVarQuiet("::env(PATH)") catch null) != null) return;
+    if (windows) return fillEnvWindows(it);
     var p: [*:null]const ?[*:0]const u8 = @ptrCast(c.environ);
     var buf: std.ArrayListUnmanaged(u8) = .empty;
     defer buf.deinit(gpa);
@@ -302,6 +328,29 @@ fn fillEnv(it: *ztcl.Interp) void {
         it.setVar(name, .{ .str = value }) catch {};
     }
 }
+
+/// `fillEnv` on Windows: the block of `GetEnvironmentStringsW`, in UTF-8.
+/// An entry that starts with `=`, such as the folder of a drive, is not
+/// a variable.
+fn fillEnvWindows(it: *ztcl.Interp) void {
+    const block = GetEnvironmentStringsW() orelse return;
+    defer _ = FreeEnvironmentStringsW(block);
+    var p: [*:0]const u16 = block;
+    while (p[0] != 0) {
+        const w = std.mem.span(p);
+        p += w.len + 1;
+        const e = std.unicode.utf16LeToUtf8Alloc(gpa, w) catch continue;
+        defer gpa.free(e);
+        const eq = std.mem.indexOfScalarPos(u8, e, 1, '=') orelse continue;
+        if (e[0] == '=') continue;
+        const name = std.fmt.allocPrint(it.alloc(), "::env({s})", .{e[0..eq]}) catch return;
+        const value = it.alloc().dupe(u8, e[eq + 1 ..]) catch return;
+        it.setVar(name, .{ .str = value }) catch {};
+    }
+}
+
+extern "kernel32" fn GetEnvironmentStringsW() callconv(.winapi) ?[*:0]const u16;
+extern "kernel32" fn FreeEnvironmentStringsW(block: [*:0]const u16) callconv(.winapi) i32;
 
 /// Frees the App of `it`, if it has one.
 fn dropApp(it: *ztcl.Interp) void {
@@ -368,6 +417,8 @@ fn nextTimerUs() ?i64 {
 /// Polls the file handlers with `timeout_ms` and runs the handler of
 /// the first ready file. Gives true when one ran.
 fn runFiles(timeout_ms: c_int) bool {
+    // Tcl on Windows has no file handlers: a channel has its own thread.
+    if (windows) return false;
     const n = &notifier;
     const count = n.files.items.len;
     if (count == 0) return false;
@@ -407,7 +458,7 @@ const Event = extern struct {
     next: ?*Event,
 };
 
-const Queued = struct { owner: c.pthread_t, ev: *Event };
+const Queued = struct { owner: usize, ev: *Event };
 
 var queue: std.ArrayListUnmanaged(Queued) = .empty;
 var queue_lock: std.atomic.Mutex = .unlocked;
@@ -422,11 +473,11 @@ fn lockQueue() void {
 /// Runs the first queued event of this thread. Gives true when one ran.
 fn runQueued(flags: c_int) bool {
     if (!queue_used.load(.acquire)) return false;
-    const me = c.pthread_self();
+    const me = threadId();
     lockQueue();
     var ev: ?*Event = null;
     for (queue.items, 0..) |q, i| {
-        if (pthread_equal(q.owner, me) != 0) {
+        if (q.owner == me) {
             ev = q.ev;
             _ = queue.orderedRemove(i);
             break;
@@ -454,13 +505,13 @@ fn runQueued(flags: c_int) bool {
 // Tcl_DoOneEvent
 
 fn myApps(buf: []*ztk.App) []*ztk.App {
-    const me = c.pthread_self();
+    const me = threadId();
     lockApps();
     defer apps_lock.unlock();
     var n: usize = 0;
     for (apps.items) |e| {
         if (n == buf.len) break;
-        if (pthread_equal(e.owner, me) != 0) {
+        if (e.owner == me) {
             buf[n] = e.app;
             n += 1;
         }
@@ -508,39 +559,9 @@ fn doOneEvent(flags_in: c_int) c_int {
             // No source of events can end the wait: Tcl blocks for ever,
             // and this sleeps in steps of 100 ms.
             const us: i64 = timeout orelse 100_000;
-            var ts: c.timespec = .{ .sec = @intCast(@divFloor(us, 1_000_000)), .nsec = @intCast(@mod(us, 1_000_000) * 1000) };
-            _ = nanosleep(&ts, null);
+            sleepUs(us);
         }
     }
-}
-
-// ---------------------------------------------------------------------
-// Threads, for a ztcl with no thread slots (Thread.3)
-
-const Time = extern struct { sec: c_long, usec: c_long };
-
-var init_lock: c.pthread_mutex_t = c.PTHREAD_MUTEX_INITIALIZER;
-
-fn mutexOf(m: *?*anyopaque) *c.pthread_mutex_t {
-    if (@atomicLoad(?*anyopaque, m, .acquire)) |p| return @ptrCast(@alignCast(p));
-    _ = c.pthread_mutex_lock(&init_lock);
-    defer _ = c.pthread_mutex_unlock(&init_lock);
-    if (m.*) |p| return @ptrCast(@alignCast(p));
-    const p = gpa.create(c.pthread_mutex_t) catch @panic("out of memory");
-    p.* = c.PTHREAD_MUTEX_INITIALIZER;
-    @atomicStore(?*anyopaque, m, p, .release);
-    return p;
-}
-
-fn condOf(cv: *?*anyopaque) *c.pthread_cond_t {
-    if (@atomicLoad(?*anyopaque, cv, .acquire)) |p| return @ptrCast(@alignCast(p));
-    _ = c.pthread_mutex_lock(&init_lock);
-    defer _ = c.pthread_mutex_unlock(&init_lock);
-    if (cv.*) |p| return @ptrCast(@alignCast(p));
-    const p = gpa.create(c.pthread_cond_t) catch @panic("out of memory");
-    p.* = c.PTHREAD_COND_INITIALIZER;
-    @atomicStore(?*anyopaque, cv, p, .release);
-    return p;
 }
 
 // ---------------------------------------------------------------------
@@ -805,7 +826,7 @@ const first = struct {
     }
 
     pub fn Tcl_ThreadQueueEvent(owner: ?*anyopaque, ev: *Event, position: c_int) callconv(.c) void {
-        const t: c.pthread_t = @ptrCast(@alignCast(owner));
+        const t: usize = @intFromPtr(owner);
         lockQueue();
         defer queue_lock.unlock();
         // TCL_QUEUE_HEAD is 1. TCL_QUEUE_TAIL (0) and TCL_QUEUE_MARK (2)
@@ -821,7 +842,7 @@ const first = struct {
     pub fn Tcl_ThreadAlert(_: ?*anyopaque) callconv(.c) void {}
 
     pub fn Tcl_QueueEvent(ev: *Event, position: c_int) callconv(.c) void {
-        Tcl_ThreadQueueEvent(@ptrCast(c.pthread_self()), ev, position);
+        Tcl_ThreadQueueEvent(@ptrFromInt(threadId()), ev, position);
     }
 
     pub fn Tcl_NewBignumObj(a: *MpInt) callconv(.c) *anyopaque {
@@ -894,7 +915,7 @@ const first = struct {
             const limb = limbs[i / 8];
             b[n - 1 - i] = @truncate(limb >> @intCast((i % 8) * 8));
         }
-        outlen.* = n;
+        outlen.* = @intCast(n);
         return OK;
     }
 };
@@ -908,71 +929,5 @@ const last = struct {
         const sc = gpa.create(StrCmd) catch return null;
         sc.* = .{ .proc = proc, .data = data, .del = del };
         return Tcl_CreateObjCommand(ip, name, &strCmdCall, sc, &strCmdDelete);
-    }
-
-    pub fn Tcl_GetCurrentThread() callconv(.c) ?*anyopaque {
-        return @ptrCast(c.pthread_self());
-    }
-
-    pub fn Tcl_MutexLock(m: *?*anyopaque) callconv(.c) void {
-        _ = c.pthread_mutex_lock(mutexOf(m));
-    }
-
-    pub fn Tcl_MutexUnlock(m: *?*anyopaque) callconv(.c) void {
-        _ = c.pthread_mutex_unlock(mutexOf(m));
-    }
-
-    pub fn Tcl_MutexFinalize(m: *?*anyopaque) callconv(.c) void {
-        if (m.*) |p| {
-            gpa.destroy(@as(*c.pthread_mutex_t, @ptrCast(@alignCast(p))));
-            m.* = null;
-        }
-    }
-
-    pub fn Tcl_ConditionWait(cv: *?*anyopaque, m: *?*anyopaque, t: ?*const Time) callconv(.c) void {
-        const cond = condOf(cv);
-        const mx = mutexOf(m);
-        if (t) |tm| {
-            var ts: c.timespec = undefined;
-            _ = clock_gettime(.REALTIME, &ts);
-            const ns = @as(i64, ts.nsec) + @as(i64, tm.usec) * 1000;
-            const abs: c.timespec = .{ .sec = ts.sec + tm.sec + @as(@TypeOf(ts.sec), @intCast(@divFloor(ns, 1_000_000_000))), .nsec = @intCast(@mod(ns, 1_000_000_000)) };
-            _ = c.pthread_cond_timedwait(cond, mx, &abs);
-        } else {
-            _ = c.pthread_cond_wait(cond, mx);
-        }
-    }
-
-    pub fn Tcl_ConditionNotify(cv: *?*anyopaque) callconv(.c) void {
-        _ = c.pthread_cond_broadcast(condOf(cv));
-    }
-
-    pub fn Tcl_ConditionFinalize(cv: *?*anyopaque) callconv(.c) void {
-        if (cv.*) |p| {
-            gpa.destroy(@as(*c.pthread_cond_t, @ptrCast(@alignCast(p))));
-            cv.* = null;
-        }
-    }
-
-    /// A block of `size` bytes for each thread and key, zero at first.
-    pub fn Tcl_GetThreadData(key: *?*anyopaque, size: c_int) callconv(.c) ?*anyopaque {
-        var k: *c.pthread_key_t = undefined;
-        if (@atomicLoad(?*anyopaque, key, .acquire)) |p| {
-            k = @ptrCast(@alignCast(p));
-        } else {
-            _ = c.pthread_mutex_lock(&init_lock);
-            if (key.*) |p| {
-                k = @ptrCast(@alignCast(p));
-            } else {
-                k = gpa.create(c.pthread_key_t) catch @panic("out of memory");
-                _ = c.pthread_key_create(k, null);
-                @atomicStore(?*anyopaque, key, k, .release);
-            }
-            _ = c.pthread_mutex_unlock(&init_lock);
-        }
-        if (c.pthread_getspecific(k.*)) |p| return p;
-        const p = c.calloc(1, @intCast(@max(size, 1)));
-        _ = c.pthread_setspecific(k.*, p);
-        return p;
     }
 };

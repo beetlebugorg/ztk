@@ -13,8 +13,39 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 lib="${1:-$root/zig-out/lib}"
 case "$(uname)" in
 Darwin) ext=dylib; libvar=DYLD_LIBRARY_PATH ;;
+MINGW* | MSYS* | CYGWIN*) ext=dll ;;
 *) ext=so; libvar=LD_LIBRARY_PATH ;;
 esac
+if [ "$ext" = dll ]; then
+    # Windows: tcl86t.dll and tk86t.dll are in zig-out/bin, and their
+    # import libraries in zig-out/lib. zig cc builds the programs.
+    [ -e "$lib/tk86t.lib" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
+    bin="$lib/../bin"
+    cc="${CC:-zig cc}"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    fail=0
+    for t in hello abi win; do
+        if $cc -o "$tmp/$t.exe" -I"$root/bindings/c" "$root/tests/libztk/$t.c" "$lib/tcl86t.lib" "$lib/tk86t.lib" 2>"$tmp/cc.log"; then
+            # win.c opens a Win32 window, withdrawn; the others run headless.
+            headless=1
+            [ "$t" = win ] && headless=0
+            got="$(cd "$bin" && ZTK_HEADLESS=$headless ZTK_NO_ANIMATION=1 timeout 60 "$tmp/$t.exe" 2>&1 | tr -d '\r')"
+            if [ "$got" = "$(cat "$root/tests/libztk/${t}_c.want")" ]; then
+                echo "PASS: $t.c"
+            else
+                echo "FAIL: $t.c"
+                printf '%s\n' "$got" | diff "$root/tests/libztk/${t}_c.want" - | head -20
+                fail=1
+            fi
+        else
+            echo "FAIL: $t.c does not build"; head -20 "$tmp/cc.log"; fail=1
+        fi
+    done
+    # The _tkinter of python.org loads the Tcl and Tk DLLs beside it (ztk#890).
+    echo "SKIP: tkinter on Windows (ztk#890)"
+    exit $fail
+fi
 [ -e "$lib/libtk8.6.$ext" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
 # timeout is missing on macOS: perl stops a program after 60 s.
 limit() {
