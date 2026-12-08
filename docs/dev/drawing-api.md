@@ -88,7 +88,7 @@ The paint index reads a color or a gradient from stream B.
 | CPU | `src/render/raster/` | A triangle fill with the same edge blend. It is the reference for the goldens. |
 | Vulkan | `src/render/vulkan.zig`, `shaders/` | A pipeline from charttable `gpu_vk.zig`. |
 | Metal | `src/render/metal.zig` | A pipeline from charttable `gpu_metal.zig`. |
-| Direct3D 12 | `src/render/d3d12.zig`, `quad.hlsl` | A pipeline from charttable `gpu_d3d12.zig`. |
+| Direct3D 12 | `src/render/d3d12.zig`, `mesh.hlsl` | A third pipeline with the vertices of `render/meshgpu.zig` and the shaders of `mesh.hlsl`, a port of `mesh.vert` and `mesh.frag` (step 4). |
 | WebGL and WebGPU | `web/ztk.js`, `web/webgpu.js` | The same buffers. |
 
 The order of a scene stays the paint order. Quads and triangles go in one list of draws, and a run of the same kind is one draw call.
@@ -107,7 +107,7 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
 1. `src/draw/`: `Path`, flatten of curves to a tolerance, earcut fill and the stroke tessellator from charttable. Unit tests: triangle counts, areas, holes, self-crossing paths, joins, caps, dashes.
 2. `Picture` and the triangle draw in the scene and the CPU renderer. Goldens of fills, strokes, gradients, and transforms.
 3. The triangle pipeline in Vulkan, and the check against the CPU (done: ztk PR of step 3).
-4. Metal, Direct3D 12, WebGL, and WebGPU. Until then they get no mesh quad: nothing but the goldens makes one.
+4. Metal, Direct3D 12, WebGL, and WebGPU. Direct3D 12 is done (ztk PR of the Direct3D 12 meshes). Until the others are done they get no mesh quad, and only the goldens make one.
 5. The Zig API, the C ABI, Go, Rust, and `ztk::draw`, with their pages in `docs/`.
 6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after.
 7. The widget paint through `ztk.draw`. The goldens do not change.

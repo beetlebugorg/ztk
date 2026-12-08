@@ -40,6 +40,7 @@ pub const IID_IDXGISwapChain3 = GUID.parse("94d99bdb-f1f8-4ab0-b236-7da0170edab1
 // Enumerations, as 32-bit integers.
 pub const D3D_FEATURE_LEVEL_11_0: i32 = 0xb000;
 pub const D3D_ROOT_SIGNATURE_VERSION_1: i32 = 1;
+pub const D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST: i32 = 4;
 pub const D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP: i32 = 5;
 pub const DXGI_FORMAT_UNKNOWN: i32 = 0;
 pub const DXGI_FORMAT_R8G8B8A8_UNORM: i32 = 28;

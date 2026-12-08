@@ -1,0 +1,1 @@
+- **The Direct3D 12 renderer draws the triangles of the drawing API** (docs/dev/drawing-api.md, step 4). A third pipeline draws the mesh quads between the runs of the other quads, in paint order, with the vertices and the edge blend of the Vulkan renderer.
