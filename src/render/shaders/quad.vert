@@ -58,7 +58,7 @@ void main() {
     }
 
     float pad = 0.0;
-    if (a_kind == 0u) pad = 1.0;
+    if (a_kind == 0u || a_kind == 6u) pad = 1.0;
     if (a_kind == 1u) pad = max(a_params.z, 1.0) + 1.0;
     vec2 lo = rect_in.xy - pad;
     vec2 hi = rect_in.xy + rect_in.zw + pad;
@@ -79,6 +79,12 @@ void main() {
     f_border = a_border;
     f_fill = a_fill;
     f_fill2 = a_fill2;
+    // The matrix of a ramp takes a device point to the paint: a point of
+    // the moved quad first moves back (`Scene.resolve`).
+    if (a_kind == 6u && node != 0u) {
+        vec2 t = nodes[node].t.xy;
+        f_fill2.xy -= vec2(a_fill.x * t.x + a_fill.z * t.y, a_fill.y * t.x + a_fill.w * t.y);
+    }
     f_border_color = a_border_color;
     f_uv = a_uv;
     f_params = a_params;

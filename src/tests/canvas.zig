@@ -1753,6 +1753,7 @@ test "canvas: a scroll inside the margin moves a node and draws what a full pain
     try h.init();
     defer h.deinit();
     _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -background #f4f0e8 -yscrollincrement 1; pack .c -fill both -expand 1");
+    _ = try h.eval(".c paint create g -type radial -center {0.3 0.4} -radius 0.6 -stops {0 #ff0000 0.5 #00ff00 1 #0000ff}");
     var script: std.ArrayListUnmanaged(u8) = .empty;
     defer script.deinit(t.allocator);
     var i: usize = 0;
@@ -1763,6 +1764,8 @@ test "canvas: a scroll inside the margin moves a node and draws what a full pain
         try script.print(t.allocator, ".c create text 20 {d} -anchor nw -text {{Card number {d}}} -fill #112233\n", .{ y + 14, i });
         try script.print(t.allocator, ".c create line 270 {d} 390 {d} -width 3 -fill #884400\n", .{ y + 10, y + 50 });
         try script.print(t.allocator, ".c create polygon 280 {d} 330 {d} 380 {d} -fill #66aa66 -smooth 1\n", .{ y + 60, y + 20, y + 62 });
+        // A ramp of a paint, which a move of the node must keep on its item.
+        try script.print(t.allocator, ".c create rectangle 300 {d} 395 {d} -fills {{{{paint g}}}} -outline {{}}\n", .{ y + 2, y + 66 });
     }
     _ = try h.eval(script.items);
     _ = try h.eval(".c configure -scrollregion {0 0 400 2800}; update");

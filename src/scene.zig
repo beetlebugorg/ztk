@@ -107,6 +107,12 @@ pub const Scene = struct {
         const x1 = @min(q.clip[0] + q.clip[2] + n.tx, n.clip[0] + n.clip[2]);
         const y1 = @min(q.clip[1] + q.clip[3] + n.ty, n.clip[1] + n.clip[3]);
         o.clip = .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
+        // The matrix of a ramp takes a device point to the paint: a point
+        // of the moved quad first moves back.
+        if (q.kind == @backingInt(Kind.ramp)) {
+            o.fill2[0] -= q.fill[0] * n.tx + q.fill[2] * n.ty;
+            o.fill2[1] -= q.fill[1] * n.tx + q.fill[3] * n.ty;
+        }
         return o;
     }
 
@@ -127,7 +133,7 @@ pub const Scene = struct {
     fn hidden(q: *const Quad) bool {
         const pad: f32 = switch (q.kind) {
             // The edge of a mesh blends half a pixel out (meshgpu.zig).
-            @backingInt(Kind.box), @backingInt(Kind.hole), @backingInt(Kind.mesh) => 1,
+            @backingInt(Kind.box), @backingInt(Kind.hole), @backingInt(Kind.mesh), @backingInt(Kind.ramp) => 1,
             @backingInt(Kind.shadow) => @max(q.params[2], 1) + 1,
             else => 0,
         };
@@ -194,6 +200,7 @@ pub const Scene = struct {
                 .image => "image",
                 .hole => "hole",
                 .mesh => "mesh",
+                .ramp => "ramp",
             };
             try w.print("{s} rect {f} clip {f} radii {f} border {f} fill {s} fill2 {s} bcolor {s} params {f}", .{
                 name,             N4{ .v = q.rect }, N4{ .v = q.clip },        N4{ .v = q.radii },  N4{ .v = q.border },

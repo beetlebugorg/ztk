@@ -1533,8 +1533,8 @@ pub const Vulkan = struct {
     /// or y1 <= y0.
     fn reach(q: *const Quad, nodes: []const Node) [4]f32 {
         const pad: f32 = switch (q.kind) {
-            // A box, and a mesh, whose edges blend half a pixel out (meshgpu.zig).
-            @backingInt(scene_mod.Kind.box), @backingInt(scene_mod.Kind.mesh) => 1,
+            // A box and a ramp, and a mesh, whose edges blend half a pixel out (meshgpu.zig).
+            @backingInt(scene_mod.Kind.box), @backingInt(scene_mod.Kind.mesh), @backingInt(scene_mod.Kind.ramp) => 1,
             @backingInt(scene_mod.Kind.shadow) => @max(q.params[2], 1) + 1,
             else => 0,
         };

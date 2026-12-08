@@ -106,7 +106,7 @@ struct MV {
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
   let q = quads[ii];
   var pad = 0.0;
-  if (q.kind == 0u) { pad = 1.0; }
+  if (q.kind == 0u || q.kind == 6u) { pad = 1.0; }
   if (q.kind == 1u) { pad = max(q.params.z, 1.0) + 1.0; }
   let lo = max(q.rect.xy - pad, q.clip.xy);
   let hi = max(min(q.rect.xy + q.rect.zw + pad, q.clip.xy + q.clip.zw), lo);
@@ -184,6 +184,66 @@ fn gradientT(q: Quad, p: vec2f) -> f32 {
   return clamp01(((p.x - (q.rect.x + q.rect.z * 0.5)) * dx + (p.y - (q.rect.y + q.rect.w * 0.5)) * dy) / len + 0.5);
 }
 
+// rampT and rampColor: the t and the color of a ramp quad (kind 6), as in
+// src/render/raster/raster.zig.
+fn modf2(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
+
+fn rampT(q: Quad, p: vec2f) -> f32 {
+  let x = q.fill.x * p.x + q.fill.z * p.y + q.fill2.x;
+  let y = q.fill.y * p.x + q.fill.w * p.y + q.fill2.y;
+  let g = q.border_color;
+  var raw = 0.0;
+  let shape = u32(max(q.fill2.z, 0.0));
+  if (shape == 0u) {
+    let dx = g.z - g.x;
+    let dy = g.w - g.y;
+    let l2 = dx * dx + dy * dy;
+    if (l2 != 0.0) { raw = ((x - g.x) * dx + (y - g.y) * dy) / l2; }
+  } else if (shape == 1u) {
+    if (!(g.z > 0.0)) {
+      raw = 1.0;
+    } else if (!(q.params.z > 0.0)) {
+      raw = sqrt((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y)) / g.z;
+    } else {
+      let qx = x - q.params.x;
+      let qy = y - q.params.y;
+      let fx = q.params.x - g.x;
+      let fy = q.params.y - g.y;
+      let a = qx * qx + qy * qy;
+      if (a != 0.0) {
+        let b = 2.0 * (fx * qx + fy * qy);
+        let c = fx * fx + fy * fy - g.z * g.z;
+        let disc = b * b - 4.0 * a * c;
+        var s = -1.0;
+        if (disc >= 0.0) { s = (-b + sqrt(disc)) / (2.0 * a); }
+        raw = 1.0;
+        if (s > 0.0) { raw = 1.0 / s; }
+      }
+    }
+  } else {
+    let ang = atan2(y - g.y, x - g.x) * (180.0 / 3.14159265358979) - g.z;
+    raw = modf2(ang, 360.0) / 360.0;
+  }
+  if (!(abs(raw) <= 3.4e38)) { return 0.0; }
+  let spread = u32(max(q.fill2.w, 0.0));
+  if (spread == 0u) { return clamp01(raw); }
+  if (spread == 1u) { return raw - floor(raw); }
+  let m = modf2(raw, 2.0);
+  if (m > 1.0) { return 2.0 - m; }
+  return m;
+}
+
+fn rampColor(q: Quad, t: f32) -> vec4f {
+  let w = max(q.uv.z, 1.0);
+  let pos = t * (w - 1.0);
+  let i0 = floor(pos);
+  let f = pos - i0;
+  let i1 = min(i0 + 1.0, w - 1.0);
+  let a = textureLoad(images, vec2i(i32(q.uv.x + i0), i32(q.uv.y)), 0);
+  let b = textureLoad(images, vec2i(i32(q.uv.x + i1), i32(q.uv.y)), 0);
+  return a + (b - a) * f;
+}
+
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let q = quads[v.idx];
   // The position has the pixel center (x + 0.5, y + 0.5), from the top left.
@@ -217,6 +277,13 @@ fn gradientT(q: Quad, p: vec2f) -> f32 {
     if (u.p3 != 0u) { c = toP3(c); }
     let a = c.a * opacity;
     return vec4f(c.rgb * a, a);
+  }
+  if (q.kind == 6u) {
+    // A ramp: the shape of a box with no border, the colors of a row of the image page.
+    var col = rampColor(q, rampT(q, p));
+    if (u.p3 != 0u) { col = toP3(col); }
+    let a = col.a * boxCoverage(q, p).x * opacity;
+    return vec4f(col.rgb * a, a);
   }
   discard;
   return vec4f(0.0);

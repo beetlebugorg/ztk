@@ -16,6 +16,7 @@ const scene = @import("../scene.zig");
 const path = @import("../path.zig");
 const atlas_mod = @import("../text/atlas.zig");
 const raster = @import("../text/raster.zig");
+const raster_lib = @import("raster");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
@@ -668,6 +669,12 @@ pub const Painter = struct {
         h.update(std.mem.sliceAsBytes(it.coords()));
         // A shape with paint layers paints again after a change of a paint.
         if (it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0) h.update(std.mem.asBytes(&dataOf(p.w).paint_epoch));
+        // A ramp quad has the place of its row in the image page, which a
+        // restart of the atlas moves.
+        if (it.style.attr.fills.len > 0) {
+            const e = p.w.app.atlas.epoch();
+            h.update(std.mem.asBytes(&e));
+        }
         // The commands of a path: equal points can be other curves.
         if (it.type == .path) for (it.ex().segs) |sg| {
             h.update(&.{@backingInt(sg)});
@@ -699,34 +706,46 @@ pub const Painter = struct {
         return if (k == 0) 1 else k;
     }
 
-    /// The paint of a gradient that a box draws: linear, in the units of
-    /// the item, with no transform, the pad spread, stops from 0 to 1, and
-    /// a line from one side of the item to the other along x or y. The
-    /// direction of the line for `Quad.params`, or null.
-    fn boxDirection(pt: *const paints_mod.Paint) ?[2]f32 {
-        if (pt.kind != .linear or pt.units != .item or pt.transform != null or pt.spread != .pad) return null;
-        const s = pt.stops;
-        if (s.len == 0 or s[0].offset != 0 or s[s.len - 1].offset != 1) return null;
-        for (s[1..], s[0 .. s.len - 1]) |b, a| if (b.offset < a.offset) return null;
-        const f = pt.from;
-        const t = pt.to;
-        if (f[0] == t[0] and @min(f[1], t[1]) == 0 and @max(f[1], t[1]) == 1) return .{ 0, if (t[1] > f[1]) 1 else -1 };
-        if (f[1] == t[1] and @min(f[0], t[0]) == 0 and @max(f[0], t[0]) == 1) return .{ if (t[0] > f[0]) 1 else -1, 0 };
-        return null;
+    /// The texels of a ramp row: the color of the paint at 256 values of t
+    /// from 0 to 1, RGBA bytes.
+    const ramp_texels = 256;
+
+    /// The place of the ramp row of the gradient PT in the image page of
+    /// the atlas, made on its first use; null when the page cannot hold it.
+    fn rampRow(p: *Painter, pt: *const paints_mod.Paint) !?[4]f32 {
+        var h = std.hash.Wyhash.init(0x7a3b);
+        for (pt.stops) |s| {
+            h.update(std.mem.asBytes(&s.offset));
+            h.update(std.mem.sliceAsBytes(&s.color));
+        }
+        const key = h.final();
+        const atlas = &p.w.app.atlas;
+        if (atlas.imageAt(key)) |uv| return uv;
+        var px: [ramp_texels * 4]u8 = undefined;
+        for (0..ramp_texels) |i| {
+            const c = pt.colorAt(@as(f64, @floatFromInt(i)) / (ramp_texels - 1));
+            for (0..4) |k| px[i * 4 + k] = @intFromFloat(@round(std.math.clamp(c[k], 0, 1) * 255));
+        }
+        return try atlas.image(key, ramp_texels, 1, &px);
     }
 
-    /// A rectangle whose `-fills` are colors and gradients that a box
-    /// draws (`boxDirection`), with no `-strokes`, stipple, or dash: one
-    /// box for each color and for each pair of stops of a gradient, each
-    /// with its window of the gradient line, as a CSS background of
-    /// several stops is, and the outline as the border of a box, as for
-    /// a rectangle with `-fill`. The GPU then draws a few quads, not a
-    /// span for each row. False when the rectangle does not qualify.
+    /// A rectangle or a circle whose `-fills` are colors and gradients
+    /// (not patterns), with no transform, `-strokes`, stipple, dash, or
+    /// blend: one box for each color layer, one ramp quad for each
+    /// gradient, and the outline as the border of a box, as for a
+    /// rectangle with `-fill`. A ramp quad has the matrix from device
+    /// pixels to the space of the paint and the geometry of the gradient,
+    /// and reads its colors from a row of the image page (`rampRow`), so
+    /// the GPU draws a few quads, not a span for each row. False when the
+    /// item does not qualify.
     fn boxFills(p: *Painter, it: *ItemT, col: Colors) !bool {
         const a = &it.style.attr;
         const c = it.coords();
         const has_out = col.outline != null and col.width > 0;
         if (a.strokes.len > 0 or c.len < 4 or col.fill_mask != null or col.outline_mask != null or (has_out and col.dash.n >= 2)) return false;
+        const k = items.corners(c);
+        const circle = it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
+        if (it.type != .rectangle and !circle) return false;
         var arena = std.heap.ArenaAllocator.init(p.gpa);
         defer arena.deinit();
         var msg: []const u8 = "";
@@ -737,43 +756,52 @@ pub const Painter = struct {
             if (l.blend != .normal) return false;
             if (l.paint.len == 0) continue;
             if (paints.get(l.paint)) |pt| {
-                if (boxDirection(pt) == null) return false;
+                if (pt.kind == .pattern) return false;
             } else if (geom.Color.parseTkAlpha(l.paint) == null) return false;
         }
-        const k = items.corners(c);
         const s = p.xf.s;
         const fr: [4]f32 = .{ p.xf.x(k[0]), p.xf.y(k[1]), @floatCast((k[2] - k[0]) * s), @floatCast((k[3] - k[1]) * s) };
+        const rad: f32 = if (circle) @min(fr[2], fr[3]) / 2 else 0;
         const fo = a.opacity * a.fill_opacity;
+        const space: Space = .{ .p = p, .m = xform.identity, .box = k };
         if (fr[2] > 0 and fr[3] > 0) for (layers) |l| {
             const op: f32 = @floatCast(std.math.clamp(l.opacity * fo, 0, 1));
             if (l.paint.len > 0) if (paints.get(l.paint)) |pt| {
-                const dir = boxDirection(pt).?;
-                const st = pt.stops;
-                if (st.len == 1) {
-                    var q = quad(fr, p.xf.clip, st[0].color);
-                    q.params[3] = op;
-                    try p.add(q);
-                    continue;
-                }
-                var last: usize = 0;
-                for (0..st.len - 1) |i| if (st[i + 1].offset > st[i].offset) {
-                    last = i;
+                const m = deviceToPaint(p, pt, space) orelse continue;
+                const uv = (try p.rampRow(pt)) orelse return false;
+                var q = quad(fr, p.xf.clip, .{ @floatCast(m[0]), @floatCast(m[1]), @floatCast(m[2]), @floatCast(m[3]) });
+                q.kind = @backingInt(scene.Kind.ramp);
+                q.radii = @splat(rad);
+                const shape: raster_lib.RampShape = switch (pt.kind) {
+                    .linear => .linear,
+                    .radial => .radial,
+                    else => .conic,
                 };
-                for (0..st.len - 1) |i| {
-                    // A hard stop: two stops at one offset have no part between them.
-                    if (!(st[i + 1].offset > st[i].offset)) continue;
-                    var q = quad(fr, p.xf.clip, st[i].color);
-                    q.fill2 = st[i + 1].color;
-                    q.params = .{ dir[0], dir[1], 0, op };
-                    q.uv = .{ @floatCast(st[i].offset), @floatCast(st[i + 1].offset), if (i == last) 1 else 0, 1 };
-                    try p.add(q);
-                }
+                const spread: raster_lib.RampSpread = switch (pt.spread) {
+                    .pad => .pad,
+                    .repeat => .repeat,
+                    .reflect => .reflect,
+                };
+                q.fill2 = .{ @floatCast(m[4]), @floatCast(m[5]), @floatFromInt(@backingInt(shape)), @floatFromInt(@backingInt(spread)) };
+                q.border_color = switch (pt.kind) {
+                    .linear => .{ @floatCast(pt.from[0]), @floatCast(pt.from[1]), @floatCast(pt.to[0]), @floatCast(pt.to[1]) },
+                    .radial => .{ @floatCast(pt.center[0]), @floatCast(pt.center[1]), @floatCast(pt.radius), 0 },
+                    else => .{ @floatCast(pt.center[0]), @floatCast(pt.center[1]), @floatCast(pt.angle), 0 },
+                };
+                q.params = .{ 0, 0, 0, op };
+                if (pt.kind == .radial) if (pt.focus) |fc| {
+                    q.params = .{ @floatCast(fc[0]), @floatCast(fc[1]), 1, op };
+                };
+                q.uv = .{ uv[0], uv[1], ramp_texels, 1 };
+                try p.add(q);
                 continue;
             };
             const cc = (if (l.paint.len > 0) geom.Color.parseTkAlpha(l.paint) else null) orelse col.fill orelse continue;
             var cf = colorF(cc);
             cf[3] *= op;
-            try p.add(quad(fr, p.xf.clip, cf));
+            var q = quad(fr, p.xf.clip, cf);
+            q.radii = @splat(rad);
+            try p.add(q);
         };
         if (has_out) {
             const lo: f64 = @floor(col.width / 2);
@@ -786,6 +814,7 @@ pub const Painter = struct {
                 const bw: f32 = @max(1, @round(@as(f32, @floatCast(col.width * s))));
                 q.border = .{ bw, bw, bw, bw };
                 q.border_color = colorF(col.outline.?);
+                if (circle) q.radii = @splat(@min(r[2], r[3]) / 2);
                 try p.add(q);
             }
         }
@@ -797,7 +826,7 @@ pub const Painter = struct {
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
-        if (layered and it.type == .rectangle and it.style.attr.transform == null and try p.boxFills(it, col)) return;
+        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col)) return;
         if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
         if (it.style.attr.transform) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),

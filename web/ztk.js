@@ -31,7 +31,7 @@ flat out vec4 f_fill; flat out vec4 f_fill2; flat out vec4 f_border_color; flat 
 flat out vec4 f_params; flat out uint f_kind; flat out uint f_shape;
 void main() {
   float pad = 0.0;
-  if (a_kind == 0u) pad = 1.0;
+  if (a_kind == 0u || a_kind == 6u) pad = 1.0;
   if (a_kind == 1u) pad = max(a_params.z, 1.0) + 1.0;
   vec2 lo = max(a_rect.xy - pad, a_clip.xy);
   vec2 hi = min(a_rect.xy + a_rect.zw + pad, a_clip.xy + a_clip.zw);
@@ -93,6 +93,63 @@ float gradientT(vec2 p) {
   if (len <= 0.0) return 0.0;
   return clamp01(((p.x - (f_rect.x + f_rect.z * 0.5)) * dx + (p.y - (f_rect.y + f_rect.w * 0.5)) * dy) / len + 0.5);
 }
+// The t of a ramp quad (kind 6) at p: `rampT` of src/render/raster/raster.zig.
+float rampT(vec2 p) {
+    float x = f_fill.x * p.x + f_fill.z * p.y + f_fill2.x;
+    float y = f_fill.y * p.x + f_fill.w * p.y + f_fill2.y;
+    vec4 g = f_border_color;
+    float raw;
+    uint shape = uint(max(f_fill2.z, 0.0));
+    if (shape == 0u) {
+        float dx = g.z - g.x;
+        float dy = g.w - g.y;
+        float l2 = dx * dx + dy * dy;
+        raw = l2 == 0.0 ? 0.0 : ((x - g.x) * dx + (y - g.y) * dy) / l2;
+    } else if (shape == 1u) {
+        if (!(g.z > 0.0)) {
+            raw = 1.0;
+        } else if (!(f_params.z > 0.0)) {
+            raw = sqrt((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y)) / g.z;
+        } else {
+            float qx = x - f_params.x;
+            float qy = y - f_params.y;
+            float fx = f_params.x - g.x;
+            float fy = f_params.y - g.y;
+            float a = qx * qx + qy * qy;
+            if (a == 0.0) {
+                raw = 0.0;
+            } else {
+                float b = 2.0 * (fx * qx + fy * qy);
+                float c = fx * fx + fy * fy - g.z * g.z;
+                float disc = b * b - 4.0 * a * c;
+                float s = disc < 0.0 ? -1.0 : (-b + sqrt(disc)) / (2.0 * a);
+                raw = s <= 0.0 ? 1.0 : 1.0 / s;
+            }
+        }
+    } else {
+        float ang = atan(y - g.y, x - g.x) * (180.0 / 3.14159265358979) - g.z;
+        raw = mod(ang, 360.0) / 360.0;
+    }
+    if (isnan(raw) || isinf(raw)) return 0.0;
+    uint spread = uint(max(f_fill2.w, 0.0));
+    if (spread == 0u) return clamp01(raw);
+    if (spread == 1u) return raw - floor(raw);
+    float m = mod(raw, 2.0);
+    return m > 1.0 ? 2.0 - m : m;
+}
+
+// The color of the ramp row of the image page at t: `rampColor`.
+vec4 rampColor(float t) {
+    float w = max(f_uv.z, 1.0);
+    float pos = t * (w - 1.0);
+    float i0 = floor(pos);
+    float f = pos - i0;
+    float i1 = min(i0 + 1.0, w - 1.0);
+    vec4 a = texelFetch(u_images, ivec2(int(f_uv.x + i0), int(f_uv.y)), 0);
+    vec4 b = texelFetch(u_images, ivec2(int(f_uv.x + i1), int(f_uv.y)), 0);
+    return a + (b - a) * f;
+}
+
 void main() {
   vec2 p = vec2(gl_FragCoord.x, u_target.y - gl_FragCoord.y);
   if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
@@ -119,6 +176,11 @@ void main() {
                  mix(texelFetch(u_images, i + ivec2(0, 1), 0), texelFetch(u_images, i + ivec2(1, 1), 0), f.x), f.y);
     float a = c.a * opacity;
     out_color = vec4(c.rgb * a, a);
+  } else if (f_kind == 6u) {
+    // A ramp: the shape of a box with no border, the colors of a row of the image page.
+    vec4 col = rampColor(rampT(p));
+    float a = col.a * boxCoverage(p).x * opacity;
+    out_color = vec4(col.rgb * a, a);
   } else {
     discard;
   }
