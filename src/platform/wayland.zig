@@ -455,6 +455,15 @@ pub const Wayland = struct {
     ime_commit: std.ArrayListUnmanaged(u8) = .empty,
     ime_has_preedit: bool = false,
     ime_has_commit: bool = false,
+    /// The text around the insert cursor, as the last `textContext` gave
+    /// it: `ime_ctx` is before ++ after, and the cursor is at byte
+    /// `ime_ctx_at`. A `delete_surrounding_text` counts bytes, and the
+    /// core counts characters, so the backend converts with this copy.
+    ime_ctx: std.ArrayListUnmanaged(u8) = .empty,
+    ime_ctx_at: usize = 0,
+    /// The bytes of a `delete_surrounding_text`, run at the next `done`.
+    ime_del_before: u32 = 0,
+    ime_del_after: u32 = 0,
     ime_out: [2]std.ArrayListUnmanaged(u8) = .{ .empty, .empty },
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Wayland {
@@ -522,6 +531,7 @@ pub const Wayland = struct {
         w.gpa.free(w.drop_data);
         w.offers.deinit(w.gpa);
         w.ime_preedit.deinit(w.gpa);
+        w.ime_ctx.deinit(w.gpa);
         w.ime_commit.deinit(w.gpa);
         for (&w.ime_out) |*o| o.deinit(w.gpa);
         w.events.deinit(w.gpa);
@@ -555,6 +565,7 @@ pub const Wayland = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .textContext = vTextContext,
         .setWindowState = vSetWindowState,
         .windowZoomed = vWindowZoomed,
         .decorations = vDecorations,
@@ -2098,9 +2109,32 @@ pub const Wayland = struct {
         if (on) {
             w.req(w.text_input, 1, .{});
             w.req(w.text_input, 6, .{ rect.x, rect.y, @max(rect.w, 1), @max(rect.h, 1) });
+            w.sendSurrounding();
         } else w.req(w.text_input, 2, .{});
         w.req(w.text_input, 7, .{});
         w.flush();
+    }
+
+    fn vTextContext(ptr: *anyopaque, win: *Window, before: []const u8, after: []const u8) void {
+        const w = self(ptr);
+        if (w.text_input == 0 or win != (w.key_win orelse w.window)) return;
+        w.ime_ctx.clearRetainingCapacity();
+        w.ime_ctx.appendSlice(w.gpa, before) catch return;
+        w.ime_ctx.appendSlice(w.gpa, after) catch {
+            w.ime_ctx.clearRetainingCapacity();
+            return;
+        };
+        w.ime_ctx_at = before.len;
+        w.sendSurrounding();
+        w.req(w.text_input, 7, .{});
+        w.flush();
+    }
+
+    /// `set_surrounding_text` with the copy of `textContext`; the cursor
+    /// and the anchor are at the same byte: no selection.
+    fn sendSurrounding(w: *Wayland) void {
+        const at: i32 = @intCast(w.ime_ctx_at);
+        w.req(w.text_input, 3, .{ wire.Str{ .s = w.ime_ctx.items }, at, at });
     }
 
     fn onTextInput(w: *Wayland, op: u16, a: *wire.Args) void {
@@ -2118,8 +2152,21 @@ pub const Wayland = struct {
                 w.ime_commit.appendSlice(w.gpa, t) catch {};
                 w.ime_has_commit = true;
             },
+            4 => {
+                w.ime_del_before = a.uint();
+                w.ime_del_after = a.uint();
+            },
             5 => {
                 const win = w.key_win orelse w.window orelse return;
+                // The order of text-input-v3 at a done: the delete of the
+                // text around the cursor comes before the commit.
+                if (w.ime_del_before != 0 or w.ime_del_after != 0) {
+                    const n = deleteChars(w.ime_ctx.items, w.ime_ctx_at, w.ime_del_before, w.ime_del_after);
+                    w.ime_del_before = 0;
+                    w.ime_del_after = 0;
+                    if (n.before != 0 or n.after != 0)
+                        w.push(.{ .delete_surrounding = .{ .window = win, .before = n.before, .after = n.after } });
+                }
                 // The texts of the events stay in `ime_out` until the next `done`.
                 if (w.ime_has_commit) {
                     w.ime_out[1].clearRetainingCapacity();
@@ -2137,6 +2184,26 @@ pub const Wayland = struct {
             },
             else => {},
         }
+    }
+
+    /// The characters in `before` bytes before the cursor and `after`
+    /// bytes after it, in the text around the cursor. A count past the
+    /// copy stops at its end; a count that ends inside a character takes
+    /// that character.
+    pub fn deleteChars(text: []const u8, at: usize, before: u32, after: u32) struct { before: u32, after: u32 } {
+        var lo = at -| @min(before, at);
+        while (lo > 0 and text[lo] & 0xc0 == 0x80) lo -= 1;
+        var hi = @min(text.len, at + after);
+        while (hi < text.len and text[hi] & 0xc0 == 0x80) hi += 1;
+        return .{ .before = countChars(text[lo..at]), .after = countChars(text[at..hi]) };
+    }
+
+    fn countChars(s: []const u8) u32 {
+        var n: u32 = 0;
+        for (s) |c| if (c & 0xc0 != 0x80) {
+            n += 1;
+        };
+        return n;
     }
 
     // ---- Drawing with the CPU renderer into shared memory ----
@@ -3090,4 +3157,21 @@ test "wayland: the logical size of an output" {
     try std.testing.expectEqual(geom.Size{ .w = 600, .h = 960 }, t2.logical(0).?);
     // No mode yet.
     try std.testing.expect((Output{ .id = 2 }).logical(120) == null);
+}
+
+test "wayland: a delete of text-input-v3 counts bytes, and the core gets characters" {
+    const t = std.testing;
+    // "aé|ü€b": the cursor is after "aé" (3 bytes).
+    const text = "a\u{e9}\u{fc}\u{20ac}b";
+    const d = Wayland.deleteChars(text, 3, 2, 5);
+    try t.expectEqual(@as(u32, 1), d.before); // é
+    try t.expectEqual(@as(u32, 2), d.after); // ü€
+    // A count past the copy stops at its ends.
+    const e = Wayland.deleteChars(text, 3, 100, 100);
+    try t.expectEqual(@as(u32, 2), e.before);
+    try t.expectEqual(@as(u32, 3), e.after);
+    // A count that ends inside a character takes that character.
+    const f = Wayland.deleteChars(text, 3, 1, 1);
+    try t.expectEqual(@as(u32, 1), f.before);
+    try t.expectEqual(@as(u32, 1), f.after);
 }
