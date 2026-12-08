@@ -138,6 +138,14 @@ pub fn boxCoverage(q: *const Quad, px: f32, py: f32) Coverage {
 /// the blurred hole (uv, fill2), so it follows the inside of the corners.
 pub fn shadowCoverage(q: *const Quad, px: f32, py: f32) f32 {
     const blur = @max(q.params[2], 1);
+    if (q.params[0] > 1.5) {
+        // A band of a flare: from uv.z to uv.w (no end when < 0) away from
+        // the center uv.xy, with 1 px of edge on each side.
+        const d = @sqrt((px - q.uv[0]) * (px - q.uv[0]) + (py - q.uv[1]) * (py - q.uv[1]));
+        const in0 = clamp01(d - q.uv[2] + 0.5);
+        const in1 = if (q.uv[3] < 0) 1 else clamp01(q.uv[3] - d + 0.5);
+        return in0 * in1;
+    }
     if (q.params[0] > 0.5) {
         const mask = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
         const t = clamp01(0.5 - roundedDistance(px, py, q.uv, q.fill2) / blur);

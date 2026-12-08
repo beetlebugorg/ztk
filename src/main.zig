@@ -1165,6 +1165,11 @@ fn mainHost(init: std.process.Init) !void {
         head.?.fake_native = fake_native;
         head.?.native_look = look;
         if (screen_size) |s| head.?.screen = .{ .w = s.w, .h = s.h };
+        // ZTK_POPUPS=0 draws the menus and the lists in the window, as the
+        // web build does, so `ztk::snapshot .` shows a posted menu.
+        if (init.environ_map.get("ZTK_POPUPS")) |v| {
+            if (std.mem.eql(u8, v, "0")) head.?.popups = false;
+        }
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});

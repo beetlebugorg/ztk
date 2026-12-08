@@ -46,6 +46,7 @@ pub fn overflow(style: *const Style) i32 {
     if (style.shadow) |sh| {
         if (sh.color.a > 0 and !sh.inset) n = @max(n, @max(@abs(sh.dx), @abs(sh.dy)) + sh.blur + @max(sh.spread, 0));
     }
+    n = @max(n, style.flare);
     return ceilPx(n);
 }
 
@@ -188,7 +189,44 @@ pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         try fillAndBorder(b, r, &st, rad);
     } else try fillAndBorder(b, r, style, rad);
     if (style.shadow) |sh| if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    try flares(b, r, style);
     try outlineIn(w, b, style, r);
+}
+
+/// The two flares of `corner-flare` at the bottom corners of the box `r`.
+/// The surface below has its edge `off` above the bottom of the box. Each
+/// flare is a quarter circle of radius F, tangent to the side of the box
+/// and to the edge of the surface, with three bands around one center: a
+/// spread shadow of the box (the ring) from F - spread to F, the side
+/// border from F to F + border, and the background past it. The bands are
+/// exact offsets of one curve, so the ring and the line stay parallel.
+fn flares(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
+    const f = style.flare;
+    if (f <= 0) return;
+    const fx: f32 = @floatFromInt(r.x);
+    const fy: f32 = @floatFromInt(r.y);
+    const fw: f32 = @floatFromInt(r.w);
+    const fh: f32 = @floatFromInt(r.h);
+    for ([_]bool{ false, true }) |right| {
+        const bw = if (right) style.border_width[1] else style.border_width[3];
+        const off = if (style.flare_off < 0) bw else style.flare_off;
+        const ys = fy + fh - off;
+        const side = if (right) fx + fw else fx;
+        const cx = if (right) side + f else side - f;
+        const c: [2]f32 = .{ cx, ys - f };
+        const x0 = if (right) side - bw else cx;
+        const band: geom.Rect = .{
+            .x = @intFromFloat(@floor(x0)),
+            .y = @intFromFloat(@floor(ys - f)),
+            .w = @intFromFloat(@ceil(f + bw)),
+            .h = @intFromFloat(@ceil(f + bw)),
+        };
+        if (style.shadow) |sh| if (!sh.inset and sh.spread > 0 and sh.blur == 0) {
+            try b.flareBand(band, c, f - sh.spread, f, sh.color);
+        };
+        if (bw > 0) try b.flareBand(band, c, f, f + bw, style.border_color);
+        try b.flareBand(band, c, f + bw, -1, style.background);
+    }
 }
 
 /// True when the style draws a focus outline.
@@ -402,6 +440,7 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
     if (style.shadow) |sh| if (!sh.inset) try b.shadow(r, rad, sh);
     try fillAndBorder(b, r, style, rad);
     if (style.shadow) |sh| if (sh.inset) try b.insetShadow(r, rad, style.border_width, sh);
+    try flares(b, r, style);
     if (style.outline_width > 0 and style.outline_color.a > 0) {
         const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
         var rr: [4]f32 = undefined;

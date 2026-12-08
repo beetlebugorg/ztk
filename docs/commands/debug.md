@@ -8,6 +8,7 @@ Gives the source of an option, the geometry chain of a widget, a trace of events
 ztk::debug sources ?BOOLEAN?
 ztk::debug why PATHNAME ?OPTION? ?-all?
 ztk::debug geometry PATHNAME
+ztk::debug style PATHNAME
 ztk::debug trace start ?-kinds LIST? ?-size N?
 ztk::debug trace stop|clear|status
 ztk::debug trace records ?-kind LIST? ?-widget PATTERN? ?-match PATTERN? ?-cause N? ?-since N? ?-last N?
@@ -30,6 +31,7 @@ ztk::debug tree ?PATHNAME?
 | `sources ?BOOLEAN?` | subcommand | 0 | 1 records the call that sets each option. With no value, gives the current state. |
 | `why PATHNAME ?OPTION?` | subcommand | | Gives a dict of the source of the option. With no option, gives a list of dicts: one for each option that a call, a style, or a variable set. `-all` gives each option. |
 | `geometry PATHNAME` | subcommand | | Gives a list of dicts, one for each level from the widget up to its toplevel: the requested size, the box, the manager, and notes. |
+| `style PATHNAME` | subcommand | | Gives the style that ztk computed for the widget, as a dict: `border`, `padding`, and `margin` (each a list of top, right, bottom, and left in logical px), `radius` (top left, top right, bottom right, bottom left), `outline` (width, offset, color), `background`, `color`, `border-color`, `font` (family, size, weight), `opacity`, and `shadow` (dx, dy, blur, spread, color, and 1 for an inset shadow; empty with no shadow). Colors are `#rrggbbaa`. The margin is inside the window of the widget. |
 | `trace start` | subcommand | | Starts a ring of records. `-kinds` is a list of `event`, `motion`, `binding`, `command`, `option`, `geometry`, `dirty`, `frame`, `focus`, and `grab`, or `all`. The default is each kind but `motion`. `-size` is 1 to 1000000 records, default 10000. |
 | `trace stop` | subcommand | | Stops the trace and keeps the records. |
 | `trace clear` | subcommand | | Removes the records. |

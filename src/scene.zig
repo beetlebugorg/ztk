@@ -364,6 +364,28 @@ pub const Builder = struct {
         try b.scene.quads.append(b.gpa, q);
     }
 
+    /// One band of a flare (`corner-flare`): the part of the rect `r`
+    /// (logical px) whose distance from the center `c` is from `r0` to
+    /// `r1`; `r1` < 0 has no outer end. A flare is two bands: its line and
+    /// its fill. `params[0]` is 2; `uv` carries the center and the radii
+    /// in device pixels.
+    pub fn flareBand(b: *Builder, r: geom.Rect, c: [2]f32, r0: f32, r1: f32, color: geom.Color) !void {
+        if (b.failed) return error.NestingTooDeep;
+        if (color.a == 0) return;
+        const k = b.scale;
+        const rect = b.deviceRect(r);
+        if (rect[2] <= 0 or rect[3] <= 0) return;
+        var q = b.base(.shadow, rect);
+        q.radii = .{ 0, 0, 0, 0 };
+        q.fill = colorF(color);
+        q.fill2 = q.fill;
+        const ox: f32 = @floatFromInt(b.off.x);
+        const oy: f32 = @floatFromInt(b.off.y);
+        q.uv = .{ (c[0] + ox) * k, (c[1] + oy) * k, r0 * k, if (r1 < 0) -1 else r1 * k };
+        q.params = .{ 2, 0, 1, 1 };
+        try b.scene.quads.append(b.gpa, q);
+    }
+
     /// Adds one glyph quad for each glyph. x and y are the left end of the
     /// baseline in logical pixels. The position of a glyph rounds down to
     /// a quarter pixel: the whole part goes in the quad, and the rest

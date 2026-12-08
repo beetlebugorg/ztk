@@ -91,6 +91,13 @@ vec2 boxCoverage(vec2 p) {
 // (f_uv, f_fill2).
 float shadowCoverage(vec2 p) {
     float blur = max(f_params.z, 1.0);
+    if (f_params.x > 1.5) {
+        // A band of a flare (corner-flare): from f_uv.z to f_uv.w away
+        // from the center f_uv.xy; f_uv.w < 0 has no outer end.
+        float d = length(p - f_uv.xy);
+        float in1 = f_uv.w < 0.0 ? 1.0 : clamp01(f_uv.w - d + 0.5);
+        return clamp01(d - f_uv.z + 0.5) * in1;
+    }
     if (f_params.x > 0.5) {
         float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii));
         float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2) / blur);
