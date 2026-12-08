@@ -49,7 +49,7 @@ pub const Recording = struct {
         shadow: struct { r: geom.Rect, radii: [4]f32, s: scene.Shadow },
         inset_shadow: struct { r: geom.Rect, radii: [4]f32, bw: [4]f32, s: scene.Shadow },
         flare: struct { r: geom.Rect, c: [2]f32, r0: f32, r1: f32, color: geom.Color },
-        text: struct { run: RunRec, x: i32, y: i32, lift: f32 = 0, color: geom.Color },
+        text: struct { run: RunRec, x: i32, y: i32, dx: f32 = 0, lift: f32 = 0, color: geom.Color },
         /// `ox`, `oy` in device pixels, with `origin`.
         text_turned: struct { run: RunRec, ox: f64, oy: f64, turn: u16, color: geom.Color, origin: [2]f32 },
         /// `uv` is a place in the image page: a restart of the atlas
@@ -120,7 +120,7 @@ pub const Recording = struct {
             .flare => |x| try b.flareBand(x.r, x.c, x.r0, x.r1, x.color),
             .text => |x| {
                 const rn = r.runOf(x.run);
-                try b.textLifted(atlas, &rn, x.x, x.y, x.lift, x.color);
+                try b.textPlaced(atlas, &rn, x.x, x.y, x.dx, x.lift, x.color);
             },
             .text_turned => |x| {
                 const rn = r.runOf(x.run);

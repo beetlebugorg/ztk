@@ -487,7 +487,7 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
                 }
                 const fg = pc.attrs.fg orelse st.color;
                 const by = base_y - pc.attrs.offset;
-                try paint.textAt(app, b, x, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
+                try paint.textAtFrac(app, b, x, pc.fx, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
                 if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
                 if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
             }

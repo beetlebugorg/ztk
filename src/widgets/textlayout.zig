@@ -55,8 +55,10 @@ pub const Attrs = struct {
 /// A piece of a display line: characters `c0` to `c1` and bytes `b0` to
 /// `b1`, at `x` from the left of the content, with the width `w`. A tab
 /// is a piece of its own with no glyph, and so is the character of an
-/// embedded window or image (`emb`).
-pub const Piece = struct { c0: u32, c1: u32, b0: usize, b1: usize, x: i32, w: i32, attrs: Attrs, ascent: i32, tab: bool = false, emb: ?*const textembed.Embed = null };
+/// embedded window or image (`emb`). `x` is its start on a whole pixel
+/// and `fx` the rest of the start, so the glyphs of a line keep their
+/// places when a tag, such as `sel`, splits it into pieces.
+pub const Piece = struct { c0: u32, c1: u32, b0: usize, b1: usize, x: i32, w: i32, fx: f32 = 0, attrs: Attrs, ascent: i32, tab: bool = false, emb: ?*const textembed.Embed = null };
 
 /// A display line: its characters, its top `y` from the top of the line
 /// of the text, its height, its baseline, and its pieces.
@@ -187,6 +189,10 @@ fn runsOf(w: *Widget, line: u32, a: std.mem.Allocator) ![]Run {
     return runs.items;
 }
 
+fn sameFont(x: font_mod.FontDesc, y: font_mod.FontDesc) bool {
+    return x.size == y.size and x.weight == y.weight and x.italic == y.italic and std.mem.eql(u8, x.family, y.family);
+}
+
 /// The attributes of the first character of a line, for the height of
 /// an empty line.
 fn startAttrs(w: *Widget, line: u32) Attrs {
@@ -231,21 +237,34 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     const runs = try runsOf(w, line, a);
     const s = d.buf.lineText(line);
     const n = d.buf.lineChars(line);
-    // The advance of each character, from one shape of each run.
+    // The advance of each character, from one shape of each span of
+    // runs in one font: a tag that changes only the colors, such as
+    // `sel`, keeps the kerning across its edges, so the glyphs do not
+    // move when a selection grows over them.
     const chars = try a.alloc(Char, n);
     const byte_of = try a.alloc(usize, n + 1);
-    for (runs, 0..) |r, ri| {
-        var bi = r.b0;
-        var ci = r.c0;
-        const xs = if (r.attrs.elide) &[_]f32{} else try paint.charXs(app, a, s[r.b0..r.b1], r.attrs.font);
-        while (ci < r.c1) : (ci += 1) {
-            const len = std.unicode.utf8ByteSequenceLength(s[bi]) catch 1;
-            const k = ci - r.c0;
-            const adv: f32 = if (r.attrs.elide) 0 else xs[k + 1] - xs[k];
-            chars[ci] = .{ .adv = adv, .run = @intCast(ri), .space = s[bi] == ' ', .tab = s[bi] == '\t' and !r.attrs.elide };
-            byte_of[ci] = bi;
-            bi = @min(bi + len, r.b1);
+    var r0: usize = 0;
+    while (r0 < runs.len) {
+        var r1 = r0 + 1;
+        if (!runs[r0].attrs.elide) {
+            while (r1 < runs.len and !runs[r1].attrs.elide and sameFont(runs[r1].attrs.font, runs[r0].attrs.font)) r1 += 1;
         }
+        const span_b0 = runs[r0].b0;
+        const span_c0 = runs[r0].c0;
+        const xs = if (runs[r0].attrs.elide) &[_]f32{} else try paint.charXs(app, a, s[span_b0..runs[r1 - 1].b1], runs[r0].attrs.font);
+        for (runs[r0..r1], r0..) |r, ri| {
+            var bi = r.b0;
+            var ci = r.c0;
+            while (ci < r.c1) : (ci += 1) {
+                const len = std.unicode.utf8ByteSequenceLength(s[bi]) catch 1;
+                const k = ci - span_c0;
+                const adv: f32 = if (r.attrs.elide) 0 else xs[k + 1] - xs[k];
+                chars[ci] = .{ .adv = adv, .run = @intCast(ri), .space = s[bi] == ' ', .tab = s[bi] == '\t' and !r.attrs.elide };
+                byte_of[ci] = bi;
+                bi = @min(bi + len, r.b1);
+            }
+        }
+        r0 = r1;
     }
     byte_of[n] = s.len;
     // The clusters of UAX #29: each character after the first of its
@@ -373,7 +392,7 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
         }
         const px: i32 = @intFromFloat(@round(x));
         const pw: i32 = @as(i32, @intFromFloat(@round(x + wsum))) - px;
-        try pieces.append(a, .{ .c0 = i, .c1 = j, .b0 = byte_of[i], .b1 = byte_of[j], .x = px, .w = pw, .attrs = r.attrs, .ascent = m.ascent, .tab = c.tab, .emb = c.emb });
+        try pieces.append(a, .{ .c0 = i, .c1 = j, .b0 = byte_of[i], .b1 = byte_of[j], .x = px, .w = pw, .fx = x - @as(f32, @floatFromInt(px)), .attrs = r.attrs, .ascent = m.ascent, .tab = c.tab, .emb = c.emb });
         x += wsum;
         i = j;
     }
@@ -406,7 +425,7 @@ pub fn xOf(w: *Widget, dl: DLine, line: u32, ch: u32, a: std.mem.Allocator) i32 
         if (ch >= p.c1) continue;
         if (ch <= p.c0 or p.attrs.elide or p.tab or p.emb != null) return p.x;
         const xs = paint.charXs(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.x;
-        return p.x + @as(i32, @intFromFloat(@round(xs[ch - p.c0])));
+        return p.x + @as(i32, @intFromFloat(@round(p.fx + xs[ch - p.c0])));
     }
     return dl.x + dl.w;
 }
