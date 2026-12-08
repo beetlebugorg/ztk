@@ -20,6 +20,7 @@ pub const Theme = struct {
 /// `modern`, and `classic`. The first one is Ember.
 pub const list = [_]Theme{
     .{ .name = "ember", .label = "Ember", .css = @embedFile("ember.css") },
+    .{ .name = "pixel", .label = "Pixel", .css = @embedFile("pixel.css") },
 };
 
 /// The name of each theme for `ztk::style themes`: Ember, modern,
@@ -65,7 +66,11 @@ pub fn valid(name: []const u8) bool {
 pub const Font = struct { name: []const u8, data: []const u8 };
 
 /// The font files of the themes.
-pub const fonts = [_]Font{};
+pub const fonts = [_]Font{
+    // Press Start 2P, a pixel font on a grid of 8 (assets/fonts/,
+    // SIL Open Font License 1.1), for the theme Pixel.
+    .{ .name = "PressStart2P-Regular.ttf", .data = @embedFile("pixel_font") },
+};
 
 /// The bytes of the font file of a url `ztk:NAME`, or null.
 pub fn font(url: []const u8) ?[]const u8 {

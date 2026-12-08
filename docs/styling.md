@@ -92,8 +92,9 @@ A `-background` of the script with no text color of the script keeps text that c
 ## Themes
 
 ```tcl
-ztk::style theme classic      ;# or modern
+ztk::style theme classic      ;# or modern, ember, pixel, ...
 ttk::style theme use classic  ;# the same for the ttk names
+ztk::style themes             ;# ember modern classic pixel ...
 ztk::style scheme             ;# light or dark
 ztk::style scheme dark        ;# set it; system follows the system again
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
@@ -106,6 +107,7 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 | `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme, with the native touches of the platform (Fluent on Windows, Aqua on macOS). `ttk::style theme use default`, `clam`, and `alt` select it. |
 | `classic` | The reliefs and the gray of Tk on X11, with square corners. |
 | `ember` | The default. The modern widgets in the design of Ember (below). It looks the same on each platform. |
+| `pixel` | The console games of the 1980s: the pixel font Press Start 2P, lines of 2 pixels, corners in steps of 2 pixels, hard shadows, and a palette of its own. The panels, the menus, and the dialogs are text boxes. A light and a dark scheme. |
 
 The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
 

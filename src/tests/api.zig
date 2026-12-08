@@ -398,7 +398,7 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectEqualStrings("light", try ui.styleGetScheme());
     try ui.styleSetTheme("classic");
     try t.expectEqualStrings("classic", try ui.styleGetTheme());
-    try t.expectEqualStrings("ember modern classic", try ui.styleThemes());
+    try t.expectEqualStrings("ember modern classic pixel", try ui.styleThemes());
     try ui.styleSetTheme("modern");
     try ui.styleSetCursors("tk");
     try t.expectEqualStrings("tk", try ui.styleGetCursors());
