@@ -278,6 +278,15 @@ pub fn fill(gpa: Allocator, path: *const Path, tol: f64, mesh: *Mesh) !void {
         if (pts.len > 1 and pts[0][0] == pts[pts.len - 1][0] and pts[0][1] == pts[pts.len - 1][1]) pts = pts[0 .. pts.len - 1];
         if (pts.len >= 3) try rings.append(gpa, pts);
     }
+    try fillRings(gpa, rings.items, mesh);
+}
+
+/// Appends the triangles of the inside of the closed rings to `mesh`, by
+/// steps 2 to 4 of the fill.
+pub fn fillRings(gpa: Allocator, ring_list: []const []const pathdata.P, mesh: *Mesh) !void {
+    const rings = struct {
+        items: []const []const pathdata.P,
+    }{ .items = ring_list };
     const n = rings.items.len;
     if (n == 0) return;
 

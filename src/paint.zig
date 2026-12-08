@@ -423,6 +423,7 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
 
 const path = @import("path.zig");
 const anim = @import("anim.zig");
+const draw = @import("draw/draw.zig");
 
 /// Fills a shape whose points are logical pixels from the origin of the
 /// builder. The points change to device pixels in place.
@@ -438,7 +439,10 @@ pub fn fillShape(b: *scene.Builder, s: *path.Shape, color: geom.Color, opacity: 
         @as(f32, @floatFromInt(color.b)) / 255,
         @as(f32, @floatFromInt(color.a)) / 255,
     };
-    try path.fill(b.gpa, &b.scene.quads, s, b.clip, c, opacity);
+    var m: draw.Mesh = .{};
+    defer m.deinit(b.gpa);
+    try path.mesh(b.gpa, s, &m);
+    try b.meshDevice(&m, c, opacity, 0, b.clip);
 }
 
 /// A box in a rectangle with a style: the shadow, the fill, the border,

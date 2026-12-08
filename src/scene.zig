@@ -372,6 +372,47 @@ pub const Builder = struct {
         }
     }
 
+    /// Adds a mesh whose points are in device pixels already (the canvas
+    /// maps its items to device pixels itself), as one quad of the kind
+    /// mesh. `hw` is the half width of a stroke in device pixels, or 0
+    /// for a fill. `clip` is the clip of the quad in device pixels.
+    pub fn meshDevice(b: *Builder, mesh: *const draw.Mesh, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32) !void {
+        if (b.failed) return error.NestingTooDeep;
+        if (mesh.indices.items.len == 0) return;
+        const first_pt = b.scene.mesh_pts.items.len;
+        var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+        var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+        var hash = std.hash.Fnv1a_32.init();
+        try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
+        for (mesh.verts.items) |v| {
+            const p: [6]f32 = .{ v.x, v.y, v.ox, v.oy, v.ex, v.ey };
+            lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
+            hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
+            hash.update(std.mem.asBytes(&p));
+            b.scene.mesh_pts.appendAssumeCapacity(p);
+        }
+        const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
+        const vis = intersect(rect, clip);
+        if (!(std.math.isFinite(rect[2]) and std.math.isFinite(rect[3])) or (b.cull and (vis[2] <= 0 or vis[3] <= 0))) {
+            b.scene.mesh_pts.shrinkRetainingCapacity(first_pt);
+            return;
+        }
+        const first_idx = b.scene.mesh_idx.items.len;
+        try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
+        const base_pt: u32 = @intCast(first_pt);
+        for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
+        hash.update(std.mem.sliceAsBytes(mesh.indices.items));
+        var q = b.base(.mesh, rect);
+        q.clip = clip;
+        q.fill = color;
+        q.fill2 = color;
+        q.params[3] = opacity;
+        q.params[2] = hw;
+        q.uv[0] = @bitCast(hash.final());
+        q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
+        try b.scene.quads.append(b.gpa, q);
+    }
+
     pub fn image(b: *Builder, r: geom.Rect, uv: [4]f32, opacity: f32) !void {
         if (b.failed) return error.NestingTooDeep;
         const rect = b.deviceRect(r);

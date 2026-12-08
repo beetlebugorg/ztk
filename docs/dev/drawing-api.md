@@ -109,7 +109,7 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
 3. The triangle pipeline in Vulkan, and the check against the CPU (done: ztk PR of step 3).
 4. Metal, Direct3D 12, WebGL, and WebGPU. Metal and Direct3D 12 are done (the ztk PRs of their meshes). Until the others are done they get no mesh quad, and only the goldens make one. On Metal (Apple M-series Mac, 2026-12-08, `ZTK_GPU_STATS=1 zig build test -Dtest-filter=metal`), of 24,000 pixels: draw-fill has 362 more than 2 levels off and none more than 32; draw-stroke 724 and 17; draw-transform 160 and 16.
 5. The Zig API, the C ABI, Go, Rust, and `ztk::draw`, with their pages in `docs/`.
-6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after.
+6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after. Part 1 is done: each solid fill of a canvas item or of a widget shape (`path.mesh`, `paint.fillShape`), and each canvas stroke with no stipple, is a mesh. The shape cache of the canvas keeps no paint with a mesh. Stipples, gradients, and patterns keep the span fill until part 2.
 7. The widget paint through `ztk.draw`. The goldens do not change.
 8. The pictures of `ztk::scene` and the nodes of Q235.
 
