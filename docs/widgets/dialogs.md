@@ -4,7 +4,7 @@
 
 ## The dialogs and `ztk::toast`
 
-![A blue banner with the text Your changes are not saved, a blue Close button, and a Banner color button](../site/shots/widget-dialogs-light.png)
+![A yellow warning banner with the text Your changes are not saved, a green Close button, and a Banner color button](../site/shots/widget-dialogs-light.png)
 
 <!-- widget: dialogs; shot: update -->
 ```tcl

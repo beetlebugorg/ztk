@@ -96,6 +96,15 @@ proc theme::tabs {} {
 proc theme::groups {} {
     # Text and groups show the color of what they sit on.
     rule "Label, TLabel, Message, Labelframe, TLabelframe, TPanedwindow, Panedwindow" "background-color: transparent"
+    # A toast and a banner are not plain text: they keep a box of their
+    # own. A toast floats as a menu does: the fill of a panel, its line,
+    # and its ring, with no blur. A banner states a warning in the colors
+    # of a warning badge.
+    rule Label.toast "background-color: var(--surface)" "color: var(--fg)" "border: [ln line] solid var(--line)" \
+        "border-radius: [rd m]" "padding: [sp 2] [sp 3]" "box-shadow: 0 0 0 [ln ring-panel] var(--ring)"
+    rule Frame.banner "background-color: var(--warn)" "border: [ln line] solid var(--line)" "border-radius: [rd m]" \
+        "padding: [sp 2] [sp 3]" "box-shadow: none"
+    rule "Frame.banner > Label" "color: var(--warn-fg)"
     rule "Labelframe, TLabelframe" "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 3]"
     rule "Labelframe::label, TLabelframe::label" "font-weight: [headingWeight]" "font-size: [headingSize]" "padding: 0 [sp 1] [sp 2] [sp 1]"
     rule "Menubutton, TMenubutton" "padding: [sp 1] [sp 5] [sp 1] [sp 3]"
