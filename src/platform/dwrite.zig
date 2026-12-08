@@ -194,7 +194,7 @@ pub const DWrite = struct {
             .face = ff.?,
             .face1 = f1,
             .kerning = kerning,
-            .metrics = .{ .units_per_em = m.designUnitsPerEm, .ascent = m.ascent, .descent = -@as(i32, m.descent), .line_gap = m.lineGap },
+            .metrics = .{ .units_per_em = m.designUnitsPerEm, .ascent = m.ascent, .descent = -@as(i32, m.descent), .line_gap = m.lineGap, .cap_height = m.capHeight },
         }) catch {
             d.gpa.free(copy);
             if (f1) |x| com.release(x);

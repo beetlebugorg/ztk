@@ -40,7 +40,13 @@ fn roundI16(v: f32) i16 {
     return @intFromFloat(std.math.clamp(@round(v), std.math.minInt(i16), std.math.maxInt(i16)));
 }
 
-pub const Metrics = struct { ascent: i32, descent: i32, line_height: i32 };
+/// The vertical sizes of a font in logical pixels. `lift` is how far the
+/// middle of the capitals is below the middle of the line box: a single
+/// line of text in the middle of a box moves up by it, so that its
+/// capitals, not its line box, are in the middle (`paint.label`). The
+/// ascent of a face has room for accents above the capitals, so the line
+/// box is not even around them. 0 when the face gives no cap height.
+pub const Metrics = struct { ascent: i32, descent: i32, line_height: i32, lift: f32 = 0 };
 
 pub const Font = struct {
     /// The TrueType face. A font of the system keeps the first face here,
@@ -102,7 +108,7 @@ pub const Font = struct {
     /// The vertical metrics of the face, in font units.
     pub fn faceMetrics(f: *const Font) system_mod.FaceMetrics {
         if (f.system) |s| return s.metrics(f.sys_face);
-        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap };
+        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap, .cap_height = f.face.cap_height };
     }
 
     /// The coordinates for the methods of the face: empty with no axes.
@@ -554,7 +560,12 @@ pub const Fonts = struct {
         const asc = num.pxCeil(@as(f32, @floatFromInt(m.ascent)) * font.size / upem);
         const desc = num.pxCeil(-@as(f32, @floatFromInt(m.descent)) * font.size / upem);
         const gap = num.pxCeil(@as(f32, @floatFromInt(m.line_gap)) * font.size / upem);
-        return .{ .ascent = asc, .descent = desc, .line_height = num.add(num.add(asc, desc), gap) };
+        const lh = num.add(num.add(asc, desc), gap);
+        // The capitals have their middle at asc - cap / 2 from the top of
+        // the line box, and the line box at lh / 2.
+        const cap = @as(f32, @floatFromInt(m.cap_height)) * font.size / upem;
+        const lift: f32 = if (m.cap_height > 0 and std.math.isFinite(cap)) @as(f32, @floatFromInt(asc)) - (cap + @as(f32, @floatFromInt(lh))) / 2 else 0;
+        return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift };
     }
 
     /// Parses a font value of Tk: "Helvetica 12 bold", {Liberation Sans} 10,

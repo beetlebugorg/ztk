@@ -33,6 +33,7 @@ extern "CoreText" fn CTFontGetUnitsPerEm(font: CTFont) c_uint;
 extern "CoreText" fn CTFontGetSize(font: CTFont) CGFloat;
 extern "CoreText" fn CTFontGetAscent(font: CTFont) CGFloat;
 extern "CoreText" fn CTFontGetDescent(font: CTFont) CGFloat;
+extern "CoreText" fn CTFontGetCapHeight(font: CTFont) CGFloat;
 extern "CoreText" fn CTFontGetLeading(font: CTFont) CGFloat;
 extern "CoreText" fn CTFontGetGlyphsForCharacters(font: CTFont, chars: [*]const u16, glyphs: [*]u16, count: isize) bool;
 extern "CoreText" fn CTFontGetAdvancesForGlyphs(font: CTFont, orientation: u32, glyphs: [*]const u16, advances: ?[*]CGSize, count: isize) f64;
@@ -119,6 +120,7 @@ pub const CoreText = struct {
             .ascent = f.units(CTFontGetAscent(ctf)),
             .descent = -f.units(CTFontGetDescent(ctf)),
             .line_gap = f.units(CTFontGetLeading(ctf)),
+            .cap_height = @max(f.units(CTFontGetCapHeight(ctf)), 0),
         };
         c.faces.append(c.gpa, f) catch {
             objc.release(font);

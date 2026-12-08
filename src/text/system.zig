@@ -22,6 +22,9 @@ pub const FaceMetrics = struct {
     /// Below the baseline, as a negative number, as in `ttf.Face`.
     descent: i32,
     line_gap: i32,
+    /// The height of the capitals above the baseline, or 0 when the face
+    /// does not give it.
+    cap_height: i32 = 0,
 };
 
 /// A glyph of a shaped line: its id, its place in device pixels from the
