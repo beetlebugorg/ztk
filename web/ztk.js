@@ -82,9 +82,23 @@ vec2 boxCoverage(vec2 p) {
   float inner = clamp01(0.5 - roundedDistance(p, ir, irad, f_shape));
   return vec2(inner, max(outer - inner, 0.0));
 }
+// shadowCoverage (src/render/shaders/quad.frag): f_params.x 2 is a band
+// of a flare (center f_uv.xy, from f_uv.z to f_uv.w); 1 is an inset
+// shadow, the padding box less the blurred hole (f_uv, radii f_fill2).
 float shadowCoverage(vec2 p) {
+  float blur = max(f_params.z, 1.0);
+  if (f_params.x > 1.5) {
+    float d = length(p - f_uv.xy);
+    float in1 = f_uv.w < 0.0 ? 1.0 : clamp01(f_uv.w - d + 0.5);
+    return clamp01(d - f_uv.z + 0.5) * in1;
+  }
+  if (f_params.x > 0.5) {
+    float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, f_shape));
+    float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2, f_shape) / blur);
+    return mask * (1.0 - u * u * (3.0 - 2.0 * u));
+  }
   float d = roundedDistance(p, f_rect, f_radii, f_shape);
-  float t = clamp01(0.5 - d / max(f_params.z, 1.0));
+  float t = clamp01(0.5 - d / blur);
   return t * t * (3.0 - 2.0 * t);
 }
 float gradientT(vec2 p) {
