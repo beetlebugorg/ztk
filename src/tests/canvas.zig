@@ -1748,8 +1748,8 @@ test "canvas: a path that is a rounded rect is one box and draws as its spans do
     try h.init();
     defer h.deinit();
     // The same path twice on a color: with no transform it is a box, with
-    // the identity transform it is the spans of the path filler. A third
-    // path has corners that bend inward and keeps the path filler.
+    // the identity transform it is a mesh of the path filler. A third path
+    // has corners that bend inward and stays a mesh.
     _ = try h.eval(
         \\canvas .c -width 300 -height 130 -background #3366aa -highlightthickness 0 -borderwidth 0
         \\pack .c
@@ -1761,18 +1761,22 @@ test "canvas: a path that is a rounded rect is one box and draws as its spans do
         \\image create photo shot
         \\.c image shot
     );
-    var n: [3]usize = .{ 0, 0, 0 };
+    // The kind of the quads of each path.
+    var kinds: [3]std.ArrayListUnmanaged(u32) = .{ .empty, .empty, .empty };
+    defer for (&kinds) |*k| k.deinit(t.allocator);
     for (h.app.render.lastFrame().scene.quads.items) |q| {
         if (q.rect[2] > 250) continue;
         const x = q.rect[0] + q.rect[2] / 2;
-        n[if (x < 130) 0 else if (x < 270) 1 else 2] += 1;
+        try kinds[if (x < 130) 0 else if (x < 270) 1 else 2].append(t.allocator, q.kind);
     }
-    try t.expectEqual(@as(usize, 1), n[0]);
-    try t.expect(n[1] > 50);
-    try t.expect(n[2] > 10);
-    // Each pixel of the box is within 3 of the spans, and within 12 in a
+    const box: u32 = @backingInt(scene.Kind.box);
+    const mesh: u32 = @backingInt(scene.Kind.mesh);
+    try t.expectEqualSlices(u32, &.{box}, kinds[0].items);
+    try t.expectEqualSlices(u32, &.{mesh}, kinds[1].items);
+    try t.expectEqualSlices(u32, &.{mesh}, kinds[2].items);
+    // Each pixel of the box is within 3 of the mesh, and within 12 in a
     // corner: the box covers a pixel there by its distance to the arc, and
-    // the filler by its area under the arc.
+    // the mesh by its area under the arc.
     var worst: i64 = 0;
     var worst_corner: i64 = 0;
     var y: usize = 8;
@@ -1802,7 +1806,7 @@ fn canvasCopy(h: *Harness, gpa: std.mem.Allocator) ![]u8 {
     return gpa.dupe(u8, img.pixels);
 }
 
-test "canvas: a scroll inside the margin moves a node and draws what a full paint draws" {
+test "canvas: a scroll inside the margin moves a node and draws what a full paint draws, within 1" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -1847,9 +1851,13 @@ test "canvas: a scroll inside the margin moves a node and draws what a full pain
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         _ = try h.eval(try std.fmt.bufPrint(&buf, ".c yview moveto [expr {{{d}.0 / 2800}}]; update", .{at[k]}));
         const full = h.head.image(h.win).?;
-        t.expectEqualSlices(u8, full.pixels, fast[k]) catch |e| {
-            std.debug.print("scroll to {d}: the frames differ\n", .{at[k]});
-            return e;
-        };
+        // Within 1: a mesh point moved by whole pixels in f32 can round
+        // apart from the same point painted at its place.
+        try t.expectEqual(full.pixels.len, fast[k].len);
+        for (full.pixels, fast[k], 0..) |a, f, px| {
+            if (@abs(@as(i16, a) - f) <= 1) continue;
+            std.debug.print("scroll to {d}: the frames differ at x {d} y {d}: {d} and {d}\n", .{ at[k], (px / 4) % full.width, (px / 4) / full.width, a, f });
+            return error.TestExpectedEqual;
+        }
     }
 }

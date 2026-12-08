@@ -397,6 +397,11 @@ pub const Data = struct {
 /// origin of the paint in device pixels.
 const Retained = struct {
     quads: std.ArrayListUnmanaged(scene.Quad) = .empty,
+    /// The mesh points and indices of the meshes of `quads`. An index
+    /// counts from the first point of `pts`, and the `mesh` range of a
+    /// mesh quad from the first index of `idx`.
+    pts: std.ArrayListUnmanaged([6]f32) = .empty,
+    idx: std.ArrayListUnmanaged(u32) = .empty,
     valid: bool = false,
     /// The key below is of the last paint.
     seen: bool = false,
@@ -463,6 +468,8 @@ pub fn deinit(w: *Widget) void {
     freePix(gpa, d);
     d.pix_cache.deinit(gpa);
     d.retained.quads.deinit(gpa);
+    d.retained.pts.deinit(gpa);
+    d.retained.idx.deinit(gpa);
     gpa.destroy(d);
     w.data = null;
 }
@@ -661,7 +668,16 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         {
             // The paint still covers the view: move the node.
             _ = try b.pushNode(@floatCast(ox_dev - ret.origin[0]), @floatCast(oy_dev - ret.origin[1]), world_clip);
+            const at_q = b.scene.quads.items.len;
+            const at_pt: u32 = @intCast(b.scene.mesh_pts.items.len);
+            const at_idx: u32 = @intCast(b.scene.mesh_idx.items.len);
             try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+            try b.scene.mesh_pts.appendSlice(app.gpa, ret.pts.items);
+            try b.scene.mesh_idx.ensureUnusedCapacity(app.gpa, ret.idx.items.len);
+            for (ret.idx.items) |k| b.scene.mesh_idx.appendAssumeCapacity(at_pt + k);
+            for (b.scene.quads.items[at_q..]) |*q| {
+                if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
+            }
             b.popNode();
             ret.hits +%= 1;
             if (app.part_move != .blocked) app.part_move = .mixed;
@@ -683,6 +699,8 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         ret.valid = false;
     }
     const node_first = b.scene.quads.items.len;
+    const pt_first = b.scene.mesh_pts.items.len;
+    const idx_first = b.scene.mesh_idx.items.len;
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     b.clip = item_clip;
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
@@ -726,12 +744,24 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             const mine = b.scene.quads.items[node_first..];
             try ret.quads.resize(app.gpa, mine.len);
             @memcpy(ret.quads.items, mine);
-            // The cache holds the quads of the node as the paint made them, with node 0.
-            for (ret.quads.items) |*q| q.node = 0;
+            // The cache holds the quads of the node as the paint made them,
+            // with node 0, and their meshes counted from the node's first.
+            for (ret.quads.items) |*q| {
+                q.node = 0;
+                if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] -= @intCast(idx_first);
+            }
+            try ret.pts.resize(app.gpa, b.scene.mesh_pts.items.len - pt_first);
+            @memcpy(ret.pts.items, b.scene.mesh_pts.items[pt_first..]);
+            try ret.idx.resize(app.gpa, b.scene.mesh_idx.items.len - idx_first);
+            for (ret.idx.items, b.scene.mesh_idx.items[idx_first..]) |*dst, k| dst.* = k - @as(u32, @intCast(pt_first));
             ret.valid = true;
             ret.region = region;
             ret.origin = .{ ox_dev, oy_dev };
-        } else ret.quads.clearAndFree(app.gpa);
+        } else {
+            ret.quads.clearAndFree(app.gpa);
+            ret.pts.clearAndFree(app.gpa);
+            ret.idx.clearAndFree(app.gpa);
+        }
     }
     if (d.windows > 0 and (d.vx.moving or d.vy.moving)) w.dirty.layout = true;
     // The items in the window differ at the start and at the end of a smooth
