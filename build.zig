@@ -553,19 +553,22 @@ fn splitDrop(b: *std.Build, list: []const u8) Drop {
 /// libtk8.6 with the Tk names, for Python's `_tkinter` and other programs
 /// that link Tk 8.6. `docs/python-tkinter.md` has the steps.
 fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
-    const step = b.step("libztk", "Build libztk: libtk8.6 and libtcl8.6 (.so on Linux, .dylib on macOS) for Python's tkinter");
+    const step = b.step("libztk", "Build libztk: libtk8.6 and libtcl8.6 (.so on Linux, .dylib on macOS, tk86t.dll and tcl86t.dll on Windows) for Python's tkinter");
     const os = target.result.os.tag;
-    if (os != .linux and os != .macos) {
-        step.dependOn(&b.addFail("libztk builds for Linux and macOS only for now").step);
+    if (os != .linux and os != .macos and os != .windows) {
+        step.dependOn(&b.addFail("libztk builds for Linux, macOS, and Windows only for now").step);
         return;
     }
-    // lld links ELF; the linker of Zig links Mach-O.
-    const lld = os == .linux;
+    // lld links ELF and COFF; the linker of Zig links Mach-O.
+    const lld = os != .macos;
+    // The names of the DLLs of Tcl and Tk 8.6 on Windows, as _tkinter.pyd imports them.
+    const tcl_name = if (os == .windows) "tcl86t" else "tcl8.6";
+    const tk_name = if (os == .windows) "tk86t" else "tk8.6";
     var lcfg = cfg;
     lcfg.cext = true;
     const m = addZtk(b, target, optimize, lcfg, shaders, false);
     const lib = b.addLibrary(.{
-        .name = "tcl8.6",
+        .name = tcl_name,
         .linkage = .dynamic,
         .use_llvm = true,
         .use_lld = lld,
@@ -591,7 +594,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     step.dependOn(&b.addInstallFileWithDir(b.path("bindings/c/ztk.h"), .header, "ztk.h").step);
     step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("bindings/c/ztk"), .install_dir = .header, .install_subdir = "ztk" }).step);
     // libtk8.6.so: the Tk names, each a jump into libtcl8.6.so.
-    const tk = b.addLibrary(.{ .name = "tk8.6", .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
+    const tk = b.addLibrary(.{ .name = tk_name, .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk_tk.zig"),
         .target = target,
         .optimize = optimize,
