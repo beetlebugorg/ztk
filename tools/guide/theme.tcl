@@ -183,6 +183,24 @@ proc theme::touch {} {
 }\n"
 }
 
+# The bar of ztk::titlebar: about the height of the title bar of the
+# system. It pads its widgets by one step and two, and its controls are
+# one step of 24 high with no padding above and below. It shows the material of the title bar of
+# the system where the backend has one, so each frame in it shows what is
+# under it. A tool button there has a soft fill and no line, as the
+# buttons of a toolbar of the system.
+proc theme::titlebar {} {
+    variable css
+    append css "\n/* The bar of ztk::titlebar (tools/guide/theme.tcl, titlebar). */\n"
+    rule Titlebar "padding: [sp 1] [sp 2]" "backdrop: titlebar"
+    rule "Titlebar Frame, Titlebar TFrame" "background-color: transparent"
+    rule "Titlebar Button, Titlebar Entry, Titlebar Spinbox, Titlebar TCombobox, Titlebar Menubutton" "padding: 0 [sp 3]" "min-height: [sp 5]"
+    rule "Titlebar Label, Titlebar TLabel" "padding: 0 [sp 1]"
+    rule "Titlebar Toolbutton" "background-color: var(--track)" "border-color: transparent" "box-shadow: none" "outline-color: transparent" "padding: 0 [sp 1]" "border-radius: [rd m]"
+    rule "Titlebar Toolbutton:hover" "border-color: var(--accent)"
+    rule "Titlebar Toolbutton:focus" "outline-color: var(--focus)"
+}
+
 proc theme::text {} {
     variable css ""
     root
@@ -193,6 +211,7 @@ proc theme::text {} {
     sample
     widgets
     cards
+    titlebar
     touch
     return $css
 }
