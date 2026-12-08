@@ -10,7 +10,6 @@
 #extension GL_EXT_samplerless_texture_functions : require
 
 layout(location = 0) flat in vec4 f_rect;
-layout(location = 1) flat in vec4 f_clip;
 layout(location = 2) flat in vec4 f_radii;
 layout(location = 3) flat in vec4 f_border;
 layout(location = 4) flat in vec4 f_fill;
@@ -139,7 +138,6 @@ vec4 boxColor(vec2 p) {
 
 void main() {
     vec2 p = scenePoint();
-    if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
     float opacity = f_params.w;
     if (f_kind == 0u) {
         vec2 c = boxCoverage(p);
