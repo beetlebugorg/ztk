@@ -6,7 +6,7 @@ ztk runs a Tk script as a native Mac app on macOS 13 and later, on Apple silicon
 
 ## What a script gets on macOS
 
-Each toplevel is a window of macOS, with the title bar, the traffic lights, and the full screen of the system. Metal draws the content, and Core Text draws the text in SF Pro. The widgets have the look of AppKit, in the light and the dark appearance and with the accent color that you chose in System Settings.
+Each toplevel is a window of macOS, with the title bar, the traffic lights, and the full screen of the system. Metal draws the content, and Core Text draws the text in SF Pro. The widgets have the design of ztk, in the light and the dark appearance and with the accent color that you chose in System Settings.
 
 The parts of macOS that a Mac user expects are native:
 

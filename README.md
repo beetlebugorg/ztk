@@ -5,6 +5,13 @@
 **Docs and live demos:** https://beetlebug.org/ztk/
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-widgets-dark.png">
+  <img src="docs/site/shots/hero-widgets-light.png" width="830" alt="A sheet of ztk widgets in cards: buttons, text input, choices, a slider and progress bars, tabs, a tree, a table, and a canvas, with the name of the command of each part.">
+</picture>
+
+*The widgets of ztk, each with the name of its command.*
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/hero-dark.png">
   <img src="docs/site/shots/hero-light.png" width="830" alt="One script on each screen: the game Lamplighter on its title screen, in a large desktop window and on a small iPhone in the iOS Simulator, in landscape.">
 </picture>

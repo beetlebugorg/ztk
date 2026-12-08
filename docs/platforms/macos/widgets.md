@@ -2,9 +2,9 @@
 
 The widgets of Tk and ttk work on macOS with no change to a script. This page shows how they look on a Mac, and the keys and the text that differ from the other platforms.
 
-## The look of AppKit
+## The look
 
-On macOS the default theme has the look of AppKit. ztk draws each widget itself, with the sizes, the corners, and the colors that it measured from the AppKit controls.
+ztk draws each widget itself, with its own design: the same look on each platform. It is not a copy of the AppKit controls. On macOS the window follows the appearance and the accent color of the system, and it uses the title bar, the menu bar, the fonts, and the dialogs of macOS.
 
 <!-- figure: macos-gallery-tree | The gallery on macOS with the tab Tree open: a treeview with the folders Documents and Pictures and a selected row | The tab Tree of the gallery: `ztk examples/platform-gallery.tcl tab=tree`. -->
 

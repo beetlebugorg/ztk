@@ -17,7 +17,7 @@ These parts of Tk and ztk do not work on macOS, or work in a smaller form. Each 
 ## Keys and text
 
 - The entry and the text widget have no bindings of the Command keys for copy, cut, paste, select all, and undo. Add them with the script of [The Command key](widgets.md#the-command-key).
-- The look of AppKit has no small or large control sizes, no vibrant materials behind a window, and no other style of the title bar.
+- The look of ztk has no small or large control sizes, and no vibrant materials behind a window.
 
 ## Accessibility
 

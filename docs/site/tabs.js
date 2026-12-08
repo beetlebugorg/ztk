@@ -10,7 +10,8 @@
 // is in one language. A group with no tab of that language shows its
 // first tab. The menu keeps the language in localStorage for the next
 // page.
-const key = "ztk-docs-tab";
+// A new key: the old key "ztk-docs-tab" kept the last tab of any group.
+const key = "ztk-docs-lang";
 const order = ["Tcl", "C", "Zig", "Go", "Rust", "JavaScript"];
 const groups = [...document.querySelectorAll(".tabs")];
 const tabsOf = (g) => [...g.querySelectorAll(":scope > input[data-tab]")];
@@ -31,15 +32,14 @@ function choose(name) {
 if (langs.length > 1) {
   let saved = null;
   try { saved = localStorage.getItem(key); } catch { /* A private window has no storage. */ }
-  const start = langs.includes(saved) ? saved : langs[0];
+  const start = langs.includes(saved) ? saved : langs.includes("Tcl") ? "Tcl" : langs[0];
 
   const label = document.createElement("label");
   label.className = "lang-switch";
-  const text = document.createElement("span");
-  text.textContent = "Language";
   const menu = document.createElement("select");
+  menu.setAttribute("aria-label", "Language");
   for (const n of langs) menu.append(new Option(n, n, false, n === start));
-  label.append(text, menu);
+  label.append(menu);
   const end = document.querySelector(".bb-end");
   if (end) end.insertBefore(label, end.querySelector(".bb-theme"));
   else (groups[0].closest("article, main") ?? document.body).prepend(label);
