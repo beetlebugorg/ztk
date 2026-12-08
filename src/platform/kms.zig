@@ -130,6 +130,15 @@ const CREATE_DUMB = iowr(0xB2, @sizeOf(CreateDumb));
 const MAP_DUMB = iowr(0xB3, @sizeOf(MapDumb));
 const DESTROY_DUMB = iowr(0xB4, @sizeOf(DestroyDumb));
 const ADDFB2 = iowr(0xB8, @sizeOf(FbCmd2));
+const PrimeHandle = extern struct { handle: u32 = 0, flags: u32 = 0, fd: i32 = -1 };
+const GemClose = extern struct { handle: u32 = 0, pad: u32 = 0 };
+const PRIME_FD_TO_HANDLE = iowr(0x2E, @sizeOf(PrimeHandle));
+/// `DRM_IOCTL_GEM_CLOSE`, which only writes: `_IOW('d', 0x09, ...)`.
+const GEM_CLOSE: u32 = (1 << 30) | (@as(u32, @sizeOf(GemClose)) << 16) | (@as(u32, 'd') << 8) | 0x09;
+/// `DRM_MODE_FB_MODIFIERS`: the modifier field of `FbCmd2` holds the layout.
+const MODE_FB_MODIFIERS: u32 = 2;
+/// The modifier of linear memory.
+const MOD_LINEAR: u64 = 0;
 /// `DRM_IOCTL_SET_MASTER`, with no argument.
 const SET_MASTER: u32 = (@as(u32, 0x64) << 8) | 0x1e;
 
@@ -188,6 +197,9 @@ pub const Damage = struct {
 
 const Buffer = struct { handle: u32 = 0, fb_id: u32 = 0, map: []u8 = &.{}, pitch: u32 = 0 };
 
+/// A framebuffer of a dma-buf of another device (`Kms.importFb`).
+pub const Imported = struct { fb_id: u32 = 0, handle: u32 = 0 };
+
 pub const Kms = struct {
     gpa: std.mem.Allocator,
     fd: i32,
@@ -205,6 +217,8 @@ pub const Kms = struct {
     /// The mode of the console, put back at `close`.
     saved: Crtc,
     bufs: [2]Buffer = .{ .{}, .{} },
+    /// The framebuffers of `importFb`, freed at `close`.
+    imported: [4]Imported = @splat(.{}),
     /// The buffer that `present` draws into.
     back: u1 = 0,
     flip_pending: bool = false,
@@ -397,6 +411,71 @@ pub const Kms = struct {
         for (&k.bufs) |*b| destroyBuffer(k.fd, b);
     }
 
+    /// Makes a framebuffer of a dma-buf that another device draws (the GPU):
+    /// one plane of FORMAT, W by H, with STRIDE, OFFSET, and MODIFIER. The
+    /// card keeps its own reference to the memory: the caller may close FD
+    /// and free the memory. `close` frees the framebuffer, after the mode of
+    /// the console is back: a framebuffer freed on the screen turns it off.
+    pub fn importFb(k: *Kms, fd: i32, w: u32, h: u32, format: u32, stride: u32, offset: u32, modifier: u64) !u32 {
+        const slot = for (&k.imported) |*s| {
+            if (s.fb_id == 0) break s;
+        } else return error.TooManyFramebuffers;
+        slot.* = try importOn(k.fd, fd, w, h, format, stride, offset, modifier);
+        return slot.fb_id;
+    }
+
+    /// `importFb` on the card CARD.
+    pub fn importOn(card: i32, fd: i32, w: u32, h: u32, format: u32, stride: u32, offset: u32, modifier: u64) !Imported {
+        var ph: PrimeHandle = .{ .fd = fd };
+        if (ioctl(card, PRIME_FD_TO_HANDLE, &ph) != .SUCCESS) return error.ImportFailed;
+        errdefer {
+            var gc: GemClose = .{ .handle = ph.handle };
+            _ = ioctl(card, GEM_CLOSE, &gc);
+        }
+        var fb: FbCmd2 = .{ .width = w, .height = h, .pixel_format = format };
+        fb.handles[0] = ph.handle;
+        fb.pitches[0] = stride;
+        fb.offsets[0] = offset;
+        if (modifier != MOD_LINEAR) {
+            fb.flags = MODE_FB_MODIFIERS;
+            fb.modifier[0] = modifier;
+        }
+        if (ioctl(card, ADDFB2, &fb) != .SUCCESS) return error.AddFbFailed;
+        return .{ .fb_id = fb.fb_id, .handle = ph.handle };
+    }
+
+    /// Frees a framebuffer of `importOn`. It must not be on the screen.
+    pub fn dropOn(card: i32, im: Imported) void {
+        var id = im.fb_id;
+        _ = ioctl(card, RMFB, &id);
+        var gc: GemClose = .{ .handle = im.handle };
+        _ = ioctl(card, GEM_CLOSE, &gc);
+    }
+
+    /// Waits for the flip under way: after it, the framebuffer that the
+    /// screen showed before it is free to draw into.
+    pub fn waitShown(k: *Kms) void {
+        const w0 = nowUs();
+        k.waitFlip();
+        k.waited_us = nowUs() - w0;
+    }
+
+    /// Shows the framebuffer FB_ID of `importFb` at the next vertical blank,
+    /// after `waitShown`. The dumb buffers then lack the frames that it
+    /// showed: the next `present` writes all their rows.
+    pub fn showFb(k: *Kms, fb_id: u32, input_us: i64) !void {
+        k.waitFlip();
+        try k.show(fb_id);
+        if (k.flip_pending) k.pending_input_us = input_us;
+        k.damage.frames = 0;
+    }
+
+    /// True when the screen can show an image of the renderer with no
+    /// conversion: no rotation, so the image is the mode.
+    pub fn upright(k: *const Kms) bool {
+        return k.rotation == .r0;
+    }
+
     /// The size of the upright image that the renderer draws.
     pub fn imageSize(k: *const Kms) [2]u32 {
         return switch (k.rotation) {
@@ -525,6 +604,7 @@ pub const Kms = struct {
             _ = ioctl(k.fd, SETCRTC, &c);
         }
         k.freeBuffers();
+        for (k.imported) |im| if (im.fb_id != 0) dropOn(k.fd, im);
         _ = linux.close(k.fd);
         k.gpa.free(k.prev);
         k.gpa.free(k.damage.last);

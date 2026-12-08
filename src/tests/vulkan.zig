@@ -613,3 +613,32 @@ test "vulkan: hidden quads left out and split boxes draw the same bytes" {
     }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
+
+test "vulkan: a card of the display takes an exported target as a framebuffer" {
+    const kms = @import("../platform/kms.zig");
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const target = v.createExported(800, 480, &.{}) catch return error.SkipZigTest;
+    defer v.destroyTarget(target);
+    // Each card with mode setting; a render node (`renderD`) has none.
+    const show = t.environ.contains(t.allocator, "ZTK_GPU_STATS") catch false;
+    var took: usize = 0;
+    var tried: usize = 0;
+    for (0..8) |n| {
+        var buf: [32]u8 = undefined;
+        const path = try std.fmt.bufPrint(&buf, "/dev/dri/card{d}", .{n});
+        const fd = @import("../sys/linux.zig").open(path, .{ .ACCMODE = .RDWR, .CLOEXEC = true }) catch continue;
+        defer _ = std.os.linux.close(fd);
+        tried += 1;
+        const im = kms.Kms.importOn(fd, target.fd, target.width, target.height, vk.drm_format_xbgr8888, target.stride, target.offset, target.modifier) catch |e| {
+            if (show) std.debug.print("card{d}: {s}\n", .{ n, @errorName(e) });
+            continue;
+        };
+        if (show) std.debug.print("card{d}: framebuffer {d}\n", .{ n, im.fb_id });
+        try t.expect(im.fb_id != 0);
+        kms.Kms.dropOn(fd, im);
+        took += 1;
+    }
+    if (tried == 0) return error.SkipZigTest;
+    try t.expect(took > 0);
+}
