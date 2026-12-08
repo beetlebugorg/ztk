@@ -19,7 +19,7 @@ export fn ztk_raster_render(
     images: [*]const u8,
     images_len: usize,
     page_size: usize,
-    mesh_pts: [*]const [2]f32,
+    mesh_pts: [*]const [6]f32,
     mesh_pts_len: usize,
     mesh_idx: [*]const u32,
     mesh_idx_len: usize,

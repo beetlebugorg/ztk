@@ -133,7 +133,7 @@ pub const Mesh = struct {
     }
 
     fn pos(v: Vertex) [2]f64 {
-        return .{ @as(f64, v.x) + v.ox, @as(f64, v.y) + v.oy };
+        return .{ @as(f64, v.x) + v.ox + v.ex, @as(f64, v.y) + v.oy + v.ey };
     }
 };
 

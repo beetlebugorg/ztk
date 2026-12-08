@@ -466,6 +466,7 @@ test {
     _ = @import("canvas/xform.zig");
     _ = @import("draw/pathdata.zig");
     _ = @import("draw/draw.zig");
+    _ = @import("render/meshgpu.zig");
     _ = @import("canvas/paints.zig");
     _ = @import("canvas/paintlist.zig");
     _ = @import("canvas/order.zig");

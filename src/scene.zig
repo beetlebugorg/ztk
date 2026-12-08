@@ -40,9 +40,11 @@ pub const Scene = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
     /// The holes of the scene with their materials, in paint order.
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
-    /// The points of the triangles of the mesh quads, in device pixels,
-    /// and three indices into them for each triangle (`Quad.mesh`).
-    mesh_pts: std.ArrayListUnmanaged([2]f32) = .empty,
+    /// The points of the triangles of the mesh quads, in device pixels:
+    /// the anchor x, y, the offset x, y of a stroke, and its end offset
+    /// x, y (0 for a fill; `draw.Vertex`). Three indices into them for
+    /// each triangle (`Quad.mesh`).
+    mesh_pts: std.ArrayListUnmanaged([6]f32) = .empty,
     mesh_idx: std.ArrayListUnmanaged(u32) = .empty,
     /// Device pixels.
     width: u32 = 0,
@@ -341,9 +343,9 @@ pub const Builder = struct {
             try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
             for (mesh.verts.items) |v| {
                 const a = m.apply(v.x, v.y);
-                const p: [2]f32 = .{ @floatCast((a[0] + ox + v.ox) * sc), @floatCast((a[1] + oy + v.oy) * sc) };
-                lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
-                hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+                const p: [6]f32 = .{ @floatCast((a[0] + ox) * sc), @floatCast((a[1] + oy) * sc), @floatCast(v.ox * sc), @floatCast(v.oy * sc), @floatCast(v.ex * sc), @floatCast(v.ey * sc) };
+                lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
+                hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
                 hash.update(std.mem.asBytes(&p));
                 b.scene.mesh_pts.appendAssumeCapacity(p);
             }
@@ -362,6 +364,8 @@ pub const Builder = struct {
             q.fill = cmd.paint.color;
             q.fill2 = cmd.paint.color;
             q.params[3] = cmd.paint.opacity;
+            // The half width of a stroke in device pixels; 0 for a fill.
+            q.params[2] = if (cmd.op == .stroke) @floatCast(cmd.stroke.width_px * 0.5 * sc) else 0;
             q.uv[0] = @bitCast(hash.final());
             q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
             try b.scene.quads.append(b.gpa, q);

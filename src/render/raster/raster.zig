@@ -47,7 +47,8 @@ pub const Quad = extern struct {
     border_color: [4]f32,
     /// x, y, w, h in the atlas, in texels (glyph, image)
     uv: [4]f32,
-    /// gradient direction x, y; shadow blur; opacity
+    /// gradient direction x, y; shadow blur (the half width of a stroke
+    /// for a mesh, 0 for a fill); opacity
     params: [4]f32,
     kind: u32,
     /// The shape of the corners of a box: 0 round, 1 smooth (a
@@ -92,9 +93,10 @@ pub const Pages = struct {
     glyphs: []const u8 = &.{},
     images: []const u8 = &.{},
     size: usize = 0,
-    /// The points of the triangles of the mesh quads, in device pixels,
-    /// and three indices into them for each triangle.
-    mesh_pts: []const [2]f32 = &.{},
+    /// The points of the triangles of the mesh quads, in device pixels:
+    /// an anchor, an offset, and an end offset (x, y, ox, oy, ex, ey).
+    /// Three indices into them for each triangle.
+    mesh_pts: []const [6]f32 = &.{},
     mesh_idx: []const u32 = &.{},
 };
 
@@ -579,9 +581,9 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
             var t: usize = 0;
             while (t + 2 < idx.len) : (t += 3) {
                 if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) continue;
-                var p0 = pts[idx[t]];
-                var p1 = pts[idx[t + 1]];
-                const p2 = pts[idx[t + 2]];
+                var p0 = meshPos(pts[idx[t]]);
+                var p1 = meshPos(pts[idx[t + 1]]);
+                const p2 = meshPos(pts[idx[t + 2]]);
                 if (@min(p0[1], p1[1], p2[1]) >= fy + 1 or @max(p0[1], p1[1], p2[1]) <= fy) continue;
                 const cross = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
                 if (cross == 0) continue;
@@ -605,6 +607,10 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
             }
         }
     }
+}
+
+fn meshPos(p: [6]f32) [2]f32 {
+    return .{ p[0] + p[2] + p[4], p[1] + p[3] + p[5] };
 }
 
 /// Adds the signed area of the edge from `a` to `b` inside the row from
