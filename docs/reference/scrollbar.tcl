@@ -35,14 +35,17 @@ command scrollbar {
     binding <Key-Home> {Runs `-command` with `moveto 0`.}
     binding <Key-End> {Runs `-command` with `moveto 1`.}
     example {
-        listbox .files -yscrollcommand {.vbar set}
-        scrollbar .vbar -command {.files yview}
-        pack .vbar -side right -fill y
-        pack .files -side left -fill both -expand 1
-        .files insert end {*}[lrepeat 40 item]
+        text .doc -wrap none -yscrollcommand {.vbar set} -xscrollcommand {.hbar set}
+        scrollbar .vbar -orient vertical -command {.doc yview}
+        scrollbar .hbar -orient horizontal -command {.doc xview}
+        grid .doc .vbar -sticky news
+        grid .hbar -sticky ew
+        grid rowconfigure . 0 -weight 1
+        grid columnconfigure . 0 -weight 1
+        .doc insert end [string repeat "a long line of text\n" 60]
         update
         lindex [.vbar get] 0
-    } 0.0 -note {The listbox shows its first items, so the slider starts at 0.}
+    } 0.0 -note {A text with a bar on its right and a bar below it: the common layout. The text shows its first lines, so the slider starts at 0.}
     example {winfo class [scrollbar .go]} Scrollbar
     error {scrollbar .x -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     error {
