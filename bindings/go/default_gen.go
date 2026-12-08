@@ -831,6 +831,331 @@ func TtkStyleElementNames() (string, error) {
 	return Default().TtkStyleElementNames()
 }
 
+// WinfoAtom the id of the atom of a name (winfo atom).
+func WinfoAtom(value string) (int, error) {
+	return Default().WinfoAtom(value)
+}
+
+// WinfoAtomname the name of the atom of an id (winfo atomname).
+func WinfoAtomname(value string) (string, error) {
+	return Default().WinfoAtomname(value)
+}
+
+// WinfoContaining the widget at a point of the screen, or an empty text (winfo containing).
+func WinfoContaining(rootx int, rooty int) (string, error) {
+	return Default().WinfoContaining(rootx, rooty)
+}
+
+// WinfoInterps the names of the apps of the display, as a list (winfo interps).
+func WinfoInterps() (string, error) {
+	return Default().WinfoInterps()
+}
+
+// WinfoPathname the path of the widget with a window id (winfo pathname).
+func WinfoPathname(value string) (string, error) {
+	return Default().WinfoPathname(value)
+}
+
+// TkAppdata the folder of the data of the app (tk appdata).
+func TkAppdata() (string, error) {
+	return Default().TkAppdata()
+}
+
+// TkTouchscreen true when the screen is a touch screen (tk touchscreen).
+func TkTouchscreen() (bool, error) {
+	return Default().TkTouchscreen()
+}
+
+// TkInactive the milliseconds since the last input of the user (tk inactive).
+func TkInactive() (int, error) {
+	return Default().TkInactive()
+}
+
+// TkUseinputmethods true when the app uses the input methods of the system (tk useinputmethods).
+func TkUseinputmethods() (bool, error) {
+	return Default().TkUseinputmethods()
+}
+
+// ImageTypes the kinds of the images, such as photo, as a list (image types).
+func ImageTypes() (string, error) {
+	return Default().ImageTypes()
+}
+
+// ImageInuse true when a widget shows the image (image inuse).
+func ImageInuse(image string) (bool, error) {
+	return Default().ImageInuse(image)
+}
+
+// NewFontLoad loads the fonts of a file, such as a TTF file (font load).
+func NewFontLoad(file string, o FontLoad) error {
+	return Default().FontLoad(file, o)
+}
+
+// FontNames the names of the named fonts, as a list (font names).
+func FontNames() (string, error) {
+	return Default().FontNames()
+}
+
+// EventAdd makes an event sequence fire a virtual event (event add).
+func EventAdd(name string, sequence string) error {
+	return Default().EventAdd(name, sequence)
+}
+
+// EventDelete removes each sequence of a virtual event (event delete).
+func EventDelete(name string) error {
+	return Default().EventDelete(name)
+}
+
+// EventInfo the virtual events, as a list (event info).
+func EventInfo() (string, error) {
+	return Default().EventInfo()
+}
+
+// GrabCurrent the windows with a grab, as a list (grab current).
+func GrabCurrent() (string, error) {
+	return Default().GrabCurrent()
+}
+
+// OptionReadfile adds the options of a file to the option database (option readfile).
+func OptionReadfile(file string) error {
+	return Default().OptionReadfile(file)
+}
+
+// SelectionOwn the widget that owns the PRIMARY selection, or an empty text (selection own).
+func SelectionOwn() (string, error) {
+	return Default().SelectionOwn()
+}
+
+// DrawInfo the facts of a picture: its size and its parts, as a dict (ztk::draw info).
+func DrawInfo(name string) (string, error) {
+	return Default().DrawInfo(name)
+}
+
+// GamePadList the game controllers, as a list (ztk::game pad list).
+func GamePadList() (string, error) {
+	return Default().GamePadList()
+}
+
+// IosAlert shows a native alert of iOS with a title, a message, and buttons (ztk::ios::alert).
+func IosAlert(o NativeAlert) (string, error) {
+	return Default().IosAlert(o)
+}
+
+// IosAppRoot shows a screen or a stack as the root of the app (ztk::ios::app root).
+func IosAppRoot(object string) error {
+	return Default().IosAppRoot(object)
+}
+
+// IosButtonNew makes a native button of iOS, and gives its object (ztk::ios::Button new).
+func IosButtonNew(o NativeButton) (string, error) {
+	return Default().IosButtonNew(o)
+}
+
+// IosDatepickerNew makes a native date picker of iOS, and gives its object (ztk::ios::DatePicker new).
+func IosDatepickerNew(o NativeDatePicker) (string, error) {
+	return Default().IosDatepickerNew(o)
+}
+
+// IosImageNew makes a native image view of iOS, and gives its object (ztk::ios::Image new).
+func IosImageNew(o NativeImage) (string, error) {
+	return Default().IosImageNew(o)
+}
+
+// IosLabelNew makes a native label of iOS, and gives its object (ztk::ios::Label new).
+func IosLabelNew(o NativeLabel) (string, error) {
+	return Default().IosLabelNew(o)
+}
+
+// IosListscreenNew makes a native list screen of iOS, and gives its object (ztk::ios::ListScreen new).
+func IosListscreenNew(o NativeScreen) (string, error) {
+	return Default().IosListscreenNew(o)
+}
+
+// IosNavigationstackNew makes a native navigation stack of iOS with a root screen, and gives its object (ztk::ios::NavigationStack new).
+func IosNavigationstackNew(object string) (string, error) {
+	return Default().IosNavigationstackNew(object)
+}
+
+// IosPhotos shows the photo picker of iOS (ztk::ios::photos).
+func IosPhotos(o NativePhotos) error {
+	return Default().IosPhotos(o)
+}
+
+// IosPickerNew makes a native picker of iOS, and gives its object (ztk::ios::Picker new).
+func IosPickerNew(o NativeChoice) (string, error) {
+	return Default().IosPickerNew(o)
+}
+
+// IosScreenNew makes a native screen of iOS, and gives its object (ztk::ios::Screen new).
+func IosScreenNew(o NativeScreen) (string, error) {
+	return Default().IosScreenNew(o)
+}
+
+// IosSegmentedNew makes a native segmented control of iOS, and gives its object (ztk::ios::Segmented new).
+func IosSegmentedNew(o NativeChoice) (string, error) {
+	return Default().IosSegmentedNew(o)
+}
+
+// IosStackNew makes a native stack of iOS, and gives its object (ztk::ios::Stack new).
+func IosStackNew(o NativeStack) (string, error) {
+	return Default().IosStackNew(o)
+}
+
+// IosSwitchNew makes a native switch of iOS, and gives its object (ztk::ios::Switch new).
+func IosSwitchNew(o NativeSwitch) (string, error) {
+	return Default().IosSwitchNew(o)
+}
+
+// IosTabscreenNew makes a native tab screen of iOS, and gives its object (ztk::ios::TabScreen new).
+func IosTabscreenNew(o NativeTabs) (string, error) {
+	return Default().IosTabscreenNew(o)
+}
+
+// IosTextfieldNew makes a native text field of iOS, and gives its object (ztk::ios::TextField new).
+func IosTextfieldNew(o NativeTextField) (string, error) {
+	return Default().IosTextfieldNew(o)
+}
+
+// IosTextviewNew makes a native text view of iOS, and gives its object (ztk::ios::TextView new).
+func IosTextviewNew(o NativeTextView) (string, error) {
+	return Default().IosTextviewNew(o)
+}
+
+// AndroidAlert shows a native alert of Android with a title, a message, and buttons (ztk::android::alert).
+func AndroidAlert(o NativeAlert) (string, error) {
+	return Default().AndroidAlert(o)
+}
+
+// AndroidAppRoot shows a screen or a stack as the root of the app (ztk::android::app root).
+func AndroidAppRoot(object string) error {
+	return Default().AndroidAppRoot(object)
+}
+
+// AndroidButtonNew makes a native button of Android, and gives its object (ztk::android::Button new).
+func AndroidButtonNew(o NativeButton) (string, error) {
+	return Default().AndroidButtonNew(o)
+}
+
+// AndroidDatepickerNew makes a native date picker of Android, and gives its object (ztk::android::DatePicker new).
+func AndroidDatepickerNew(o NativeDatePicker) (string, error) {
+	return Default().AndroidDatepickerNew(o)
+}
+
+// AndroidImageNew makes a native image view of Android, and gives its object (ztk::android::Image new).
+func AndroidImageNew(o NativeImage) (string, error) {
+	return Default().AndroidImageNew(o)
+}
+
+// AndroidLabelNew makes a native label of Android, and gives its object (ztk::android::Label new).
+func AndroidLabelNew(o NativeLabel) (string, error) {
+	return Default().AndroidLabelNew(o)
+}
+
+// AndroidListscreenNew makes a native list screen of Android, and gives its object (ztk::android::ListScreen new).
+func AndroidListscreenNew(o NativeScreen) (string, error) {
+	return Default().AndroidListscreenNew(o)
+}
+
+// AndroidNavigationstackNew makes a native navigation stack of Android with a root screen, and gives its object (ztk::android::NavigationStack new).
+func AndroidNavigationstackNew(object string) (string, error) {
+	return Default().AndroidNavigationstackNew(object)
+}
+
+// AndroidPhotos shows the photo picker of Android (ztk::android::photos).
+func AndroidPhotos(o NativePhotos) error {
+	return Default().AndroidPhotos(o)
+}
+
+// AndroidPickerNew makes a native picker of Android, and gives its object (ztk::android::Picker new).
+func AndroidPickerNew(o NativeChoice) (string, error) {
+	return Default().AndroidPickerNew(o)
+}
+
+// AndroidScreenNew makes a native screen of Android, and gives its object (ztk::android::Screen new).
+func AndroidScreenNew(o NativeScreen) (string, error) {
+	return Default().AndroidScreenNew(o)
+}
+
+// AndroidSegmentedNew makes a native segmented control of Android, and gives its object (ztk::android::Segmented new).
+func AndroidSegmentedNew(o NativeChoice) (string, error) {
+	return Default().AndroidSegmentedNew(o)
+}
+
+// AndroidStackNew makes a native stack of Android, and gives its object (ztk::android::Stack new).
+func AndroidStackNew(o NativeStack) (string, error) {
+	return Default().AndroidStackNew(o)
+}
+
+// AndroidSwitchNew makes a native switch of Android, and gives its object (ztk::android::Switch new).
+func AndroidSwitchNew(o NativeSwitch) (string, error) {
+	return Default().AndroidSwitchNew(o)
+}
+
+// AndroidTabscreenNew makes a native tab screen of Android, and gives its object (ztk::android::TabScreen new).
+func AndroidTabscreenNew(o NativeTabs) (string, error) {
+	return Default().AndroidTabscreenNew(o)
+}
+
+// AndroidTextfieldNew makes a native text field of Android, and gives its object (ztk::android::TextField new).
+func AndroidTextfieldNew(o NativeTextField) (string, error) {
+	return Default().AndroidTextfieldNew(o)
+}
+
+// AndroidTextviewNew makes a native text view of Android, and gives its object (ztk::android::TextView new).
+func AndroidTextviewNew(o NativeTextView) (string, error) {
+	return Default().AndroidTextviewNew(o)
+}
+
+// IosTkscreenNew makes a native screen of iOS that shows the Tk widgets, and gives its object (ztk::ios::TkScreen new).
+func IosTkscreenNew(o NativeScreen) (string, error) {
+	return Default().IosTkscreenNew(o)
+}
+
+// MacDockmenu uses a menu as the menu of the icon of the app in the Dock (ztk::mac::dockmenu).
+func MacDockmenu(menu Widget) error {
+	return Default().MacDockmenu(menu)
+}
+
+// ShareSheetShow shows the share sheet of the system with a text, a URL, or a file (ztk::share::sheet show).
+func ShareSheetShow(o ShareSheet) error {
+	return Default().ShareSheetShow(o)
+}
+
+// WasmItem the object of the wasm module for an item of a canvas (ztk::wasm::item).
+func WasmItem(canvas Widget, id string) (string, error) {
+	return Default().WasmItem(canvas, id)
+}
+
+// WasmRun runs a wasm app from a file (ztk::wasm::run).
+func WasmRun(file string) error {
+	return Default().WasmRun(file)
+}
+
+// WasmView the view of the wasm app with the id (ztk::wasm::view).
+func WasmView(id string) (string, error) {
+	return Default().WasmView(id)
+}
+
+// WasmWidget the widget of the wasm app with the id (ztk::wasm::widget).
+func WasmWidget(id string) (string, error) {
+	return Default().WasmWidget(id)
+}
+
+// WinFileassocAdd makes the app open the files of an extension (ztk::win::fileassoc add).
+func WinFileassocAdd(extension string, o FileAssoc) error {
+	return Default().WinFileassocAdd(extension, o)
+}
+
+// WinFileassocRemove removes the entry of the app for an extension (ztk::win::fileassoc remove).
+func WinFileassocRemove(extension string) error {
+	return Default().WinFileassocRemove(extension)
+}
+
+// WinJumplist sets the tasks of the jump list of the app, as a list (ztk::win::jumplist).
+func WinJumplist(list string) error {
+	return Default().WinJumplist(list)
+}
+
 // Batch runs f, and runs the calls of f that give no result, such as
 // Set, Pack, or Insert, together in one call into C at its end, in their
 // order. A call of f that gives a result, such as GetText, first runs

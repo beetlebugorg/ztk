@@ -87,5 +87,12 @@
 #include "ztk/listbox_items.h"
 #include "ztk/menu_entries.h"
 #include "ztk/panedwindow_panes.h"
+#include "ztk/wm_more.h"
+#include "ztk/winfo_more.h"
+#include "ztk/geometry_info.h"
+#include "ztk/tk_more.h"
+#include "ztk/commands_more.h"
+#include "ztk/native_views.h"
+#include "ztk/platform_more.h"
 #include "ztk/batch.h"
 #endif

@@ -1181,3 +1181,28 @@ test "api: the canvas, text, listbox, and menu calls of calls.zig" {
     try eq("command", try m.menuType("end"));
     try eq("Open", try m.menuEntrycget("end", "-label"));
 }
+
+test "api: the wm, winfo, geometry, and command calls of calls.zig" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+
+    const top = (try api.Toplevel.create(&ui, ui.root(), .{})).widget;
+    try top.wmMinsize(100, 80);
+    try top.wmResizable(0, 1);
+    const f = (try api.Frame.create(&ui, top, .{})).widget;
+    try t.expect(try f.winfoExists());
+    try eq(top.path, try f.winfoParent());
+    try eq(top.path, try f.winfoToplevel());
+    try f.grid(.{});
+    try eq(f.path, try top.gridSlaves());
+    try top.gridPropagate(0);
+    try f.gridRemove();
+    try eq("", try top.gridSlaves());
+    try ui.eventAdd("<<Go>>", "<Control-g>");
+    try eq("<Control-Key-g>", try ui.it.str(try ui.it.eval("event info <<Go>>")));
+    try t.expect((try ui.imageTypes()).len > 0);
+    try f.destroyWidget();
+    try t.expect(try top.winfoExists());
+}
