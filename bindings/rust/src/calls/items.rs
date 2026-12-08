@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// A new item of a canvas: its kind, such as "rectangle", "oval",
 /// "line", "polygon", or "text", its coordinates as a Tcl list, such as
@@ -31,15 +31,15 @@ pub(crate) struct CCanvasItem {
 }
 
 impl CanvasItem {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CCanvasItem> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasItem> {
         let _ = u;
         Ok(CCanvasItem {
-            fill: opt_cstr(&self.fill, keep),
-            outline: opt_cstr(&self.outline, keep),
+            fill: keep.opt(&self.fill),
+            outline: keep.opt(&self.outline),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
-            text: opt_cstr(&self.text, keep),
-            tags: opt_cstr(&self.tags, keep),
+            text: keep.opt(&self.text),
+            tags: keep.opt(&self.tags),
         })
     }
 }
@@ -49,13 +49,13 @@ impl Widget {
     pub fn canvas_create_item(&self, kind: &str, coords: &str, o: CanvasItem) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let kind = cstr(kind);
-        let coords = cstr(coords);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let kind = keep.arg(kind);
+        let coords = keep.arg(coords);
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_canvas_create_item(u, h, kind.as_ptr(), coords.as_ptr(), &c, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_canvas_create_item(u, h, kind, coords, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -63,30 +63,33 @@ impl Widget {
     pub fn canvas_coords(&self, item: &str, coords: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        let coords = cstr(coords);
-        check(u, unsafe { ztk_canvas_coords(u, h, item.as_ptr(), coords.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let coords = keep.arg(coords);
+        check(u, unsafe { ztk_canvas_coords(u, h, item, coords) })
     }
 
     /// Sets an option of an item of a canvas, such as -fill and red (itemconfigure).
     pub fn canvas_itemconfigure(&self, item: &str, option: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        let option = cstr(option);
-        let value = cstr(value);
-        check(u, unsafe { ztk_canvas_itemconfigure(u, h, item.as_ptr(), option.as_ptr(), value.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let option = keep.arg(option);
+        let value = keep.arg(value);
+        check(u, unsafe { ztk_canvas_itemconfigure(u, h, item, option, value) })
     }
 
     /// The value of an option of an item of a canvas, such as -fill (itemcget).
     pub fn canvas_itemcget(&self, item: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        let option = cstr(option);
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_canvas_itemcget(u, h, item.as_ptr(), option.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_canvas_itemcget(u, h, item, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -94,24 +97,27 @@ impl Widget {
     pub fn canvas_move(&self, item: &str, dx: i32, dy: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_canvas_move(u, h, item.as_ptr(), i64::from(dx), i64::from(dy)) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_canvas_move(u, h, item, i64::from(dx), i64::from(dy)) })
     }
 
     /// Deletes the items of an id or a tag of a canvas, or each item with all (delete).
     pub fn canvas_delete(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_canvas_delete(u, h, item.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_canvas_delete(u, h, item) })
     }
 
     /// Puts the items of an id or a tag above the others (raise).
     pub fn canvas_raise(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_canvas_raise(u, h, item.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_canvas_raise(u, h, item) })
     }
 }
 

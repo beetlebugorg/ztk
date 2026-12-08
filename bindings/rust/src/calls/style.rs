@@ -22,16 +22,18 @@ impl Widget {
     pub fn class_add(&self, name: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let name = cstr(name);
-        check(u, unsafe { ztk_class_add(u, h, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_class_add(u, h, name) })
     }
 
     /// Removes the style class name from the widget (ztk::class remove).
     pub fn class_remove(&self, name: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let name = cstr(name);
-        check(u, unsafe { ztk_class_remove(u, h, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_class_remove(u, h, name) })
     }
 
     /// Removes each style class of the widget (ztk::class set).
@@ -46,37 +48,41 @@ impl Ztk {
     /// Adds a stylesheet from the text css, and gives its id, such as style1 (ztk::style add).
     pub fn style_add(&self, css: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let css = cstr(css);
+        let mut keep = Keep::new();
+        let css = keep.arg(css);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_add(u, css.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_add(u, css, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// Adds the stylesheet of a file of the folder of the main script, and gives its id (ztk::style load).
     pub fn style_load(&self, file: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let file = cstr(file);
+        let mut keep = Keep::new();
+        let file = keep.arg(file);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_load(u, file.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_load(u, file, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// Removes the stylesheet of the id of style_add or style_load (ztk::style remove).
     pub fn style_remove(&self, id: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let id = cstr(id);
-        check(u, unsafe { ztk_style_remove(u, id.as_ptr()) })
+        let mut keep = Keep::new();
+        let id = keep.arg(id);
+        check(u, unsafe { ztk_style_remove(u, id) })
     }
 
     /// The problems of the stylesheet of the id, as a Tcl list of {LINE MESSAGE} pairs (ztk::style diagnostics).
     pub fn style_diagnostics(&self, id: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let id = cstr(id);
+        let mut keep = Keep::new();
+        let id = keep.arg(id);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_diagnostics(u, id.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_diagnostics(u, id, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -92,8 +98,9 @@ impl Ztk {
     /// Sets the look of the app: modern or classic (ztk::style theme).
     pub fn style_set_theme(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_style_set_theme(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_style_set_theme(u, name) })
     }
 
     /// The color scheme in use: light or dark (ztk::style scheme).
@@ -108,8 +115,9 @@ impl Ztk {
     /// Sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme).
     pub fn style_set_scheme(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_style_set_scheme(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_style_set_scheme(u, name) })
     }
 
     /// The default cursors: web or tk (ztk::style cursors).
@@ -124,8 +132,9 @@ impl Ztk {
     /// Sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors).
     pub fn style_set_cursors(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_style_set_cursors(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_style_set_cursors(u, name) })
     }
 
     /// The settings of the system that the styles follow, as a Tcl dict: scheme, contrast, transparency, motion, and text-scale (ztk::style system).
@@ -140,28 +149,31 @@ impl Ztk {
     /// Sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
     pub fn ttk_style_configure(&self, style: &str, option: &str, value: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let style = cstr(style);
-        let option = cstr(option);
-        let value = cstr(value);
-        check(u, unsafe { ztk_ttk_style_configure(u, style.as_ptr(), option.as_ptr(), value.as_ptr()) })
+        let mut keep = Keep::new();
+        let style = keep.arg(style);
+        let option = keep.arg(option);
+        let value = keep.arg(value);
+        check(u, unsafe { ztk_ttk_style_configure(u, style, option, value) })
     }
 
     /// The value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup).
     pub fn ttk_style_lookup(&self, style: &str, option: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let style = cstr(style);
-        let option = cstr(option);
+        let mut keep = Keep::new();
+        let style = keep.arg(style);
+        let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_ttk_style_lookup(u, style.as_ptr(), option.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_ttk_style_lookup(u, style, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// Sets the theme of ttk, such as default or classic (ttk::style theme use).
     pub fn ttk_style_theme_use(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_ttk_style_theme_use(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_ttk_style_theme_use(u, name) })
     }
 }
 

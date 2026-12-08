@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a panedwindow. A `None` field keeps its value.
 #[derive(Default)]
@@ -72,15 +72,15 @@ struct CPanedwindowOptions {
 }
 
 impl PanedwindowOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CPanedwindowOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CPanedwindowOptions {
         let _ = interp;
         CPanedwindowOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
+            cursor: keep.opt(&self.cursor),
             set_handlepad: self.handlepad.is_some(),
             handlepad: self.handlepad.map_or(0, i64::from),
             set_handlesize: self.handlesize.is_some(),
@@ -89,15 +89,15 @@ impl PanedwindowOptions {
             height: self.height.map_or(0, i64::from),
             set_opaqueresize: self.opaqueresize.is_some(),
             opaqueresize: self.opaqueresize.unwrap_or(false),
-            orient: opt_cstr(&self.orient, keep),
-            proxybackground: opt_cstr(&self.proxybackground, keep),
+            orient: keep.opt(&self.orient),
+            proxybackground: keep.opt(&self.proxybackground),
             set_proxyborderwidth: self.proxyborderwidth.is_some(),
             proxyborderwidth: self.proxyborderwidth.map_or(0, i64::from),
             set_proxyrelief: self.proxyrelief.is_some(),
             proxyrelief: self.proxyrelief.map_or(0, |v| v.c()),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            sashcursor: opt_cstr(&self.sashcursor, keep),
+            sashcursor: keep.opt(&self.sashcursor),
             set_sashpad: self.sashpad.is_some(),
             sashpad: self.sashpad.map_or(0, i64::from),
             set_sashrelief: self.sashrelief.is_some(),
@@ -123,7 +123,7 @@ impl Ztk {
     pub fn panedwindow(&self, parent: &Widget, o: PanedwindowOptions) -> Result<Panedwindow> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_panedwindow_create(u, p, &c, &mut h) })?;
@@ -136,7 +136,7 @@ impl Panedwindow {
     pub fn set(&self, o: PanedwindowOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_panedwindow_set(u, a, &c) })
     }

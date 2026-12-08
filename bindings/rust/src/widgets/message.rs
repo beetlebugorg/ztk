@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a message. A `None` field keeps its value.
 #[derive(Default)]
@@ -68,23 +68,23 @@ struct CMessageOptions {
 }
 
 impl MessageOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CMessageOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CMessageOptions {
         let _ = interp;
         CMessageOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             set_anchor: self.anchor.is_some(),
             anchor: self.anchor.map_or(0, |v| v.c()),
             set_aspect: self.aspect.is_some(),
             aspect: self.aspect.map_or(0, i64::from),
-            background: opt_cstr(&self.background, keep),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            cursor: keep.opt(&self.cursor),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_justify: self.justify.is_some(),
@@ -95,8 +95,8 @@ impl MessageOptions {
             pady: self.pady.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            text: opt_cstr(&self.text, keep),
+            takefocus: keep.opt(&self.takefocus),
+            text: keep.opt(&self.text),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
@@ -115,7 +115,7 @@ impl Ztk {
     pub fn message(&self, parent: &Widget, o: MessageOptions) -> Result<Message> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_message_create(u, p, &c, &mut h) })?;
@@ -128,7 +128,7 @@ impl Message {
     pub fn set(&self, o: MessageOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_message_set(u, a, &c) })
     }

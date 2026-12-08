@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a ttk_spinbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -85,51 +85,51 @@ struct CTtkSpinboxOptions {
 }
 
 impl TtkSpinboxOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkSpinboxOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkSpinboxOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
         let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
         let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CTtkSpinboxOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            values: opt_cstr(&self.values, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            values: keep.opt(&self.values),
             set_from: self.from.is_some(),
             from: self.from.unwrap_or(0.0),
             set_to: self.to.is_some(),
             to: self.to.unwrap_or(0.0),
             set_increment: self.increment.is_some(),
             increment: self.increment.unwrap_or(0.0),
-            format: opt_cstr(&self.format, keep),
+            format: keep.opt(&self.format),
             command,
             command_data,
             set_wrap: self.wrap.is_some(),
             wrap: self.wrap.unwrap_or(false),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
-            font: opt_cstr(&self.font, keep),
+            font: keep.opt(&self.font),
             invalidcommand,
             invalidcommand_data,
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
-            show: opt_cstr(&self.show, keep),
-            state: opt_cstr(&self.state, keep),
+            show: keep.opt(&self.show),
+            state: keep.opt(&self.state),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
-            validate: opt_cstr(&self.validate, keep),
+            validate: keep.opt(&self.validate),
             validatecommand,
             validatecommand_data,
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
             xscrollcommand,
             xscrollcommand_data,
-            foreground: opt_cstr(&self.foreground, keep),
-            background: opt_cstr(&self.background, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
-            placeholder: opt_cstr(&self.placeholder, keep),
-            placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
+            foreground: keep.opt(&self.foreground),
+            background: keep.opt(&self.background),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
+            placeholder: keep.opt(&self.placeholder),
+            placeholderforeground: keep.opt(&self.placeholderforeground),
         }
     }
 }
@@ -145,7 +145,7 @@ impl Ztk {
     pub fn ttk_spinbox(&self, parent: &Widget, o: TtkSpinboxOptions) -> Result<TtkSpinbox> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_spinbox_create(u, p, &c, &mut h) })?;
@@ -158,7 +158,7 @@ impl TtkSpinbox {
     pub fn set(&self, o: TtkSpinboxOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_spinbox_set(u, a, &c) })
     }

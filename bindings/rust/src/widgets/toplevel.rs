@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a toplevel. A `None` field keeps its value.
 #[derive(Default)]
@@ -68,36 +68,36 @@ struct CToplevelOptions {
 }
 
 impl ToplevelOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CToplevelOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CToplevelOptions {
         let _ = interp;
         CToplevelOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            class_: opt_cstr(&self.class_, keep),
-            menu: opt_cstr(&self.menu, keep),
+            class_: keep.opt(&self.class_),
+            menu: keep.opt(&self.menu),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            screen: opt_cstr(&self.screen, keep),
-            use_: opt_cstr(&self.use_, keep),
-            background: opt_cstr(&self.background, keep),
-            colormap: opt_cstr(&self.colormap, keep),
+            screen: keep.opt(&self.screen),
+            use_: keep.opt(&self.use_),
+            background: keep.opt(&self.background),
+            colormap: keep.opt(&self.colormap),
             set_container: self.container.is_some(),
             container: self.container.unwrap_or(false),
-            cursor: opt_cstr(&self.cursor, keep),
+            cursor: keep.opt(&self.cursor),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_padx: self.padx.is_some(),
             padx: self.padx.map_or(0, i64::from),
             set_pady: self.pady.is_some(),
             pady: self.pady.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            visual: opt_cstr(&self.visual, keep),
+            takefocus: keep.opt(&self.takefocus),
+            visual: keep.opt(&self.visual),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
         }
@@ -115,7 +115,7 @@ impl Ztk {
     pub fn toplevel(&self, parent: &Widget, o: ToplevelOptions) -> Result<Toplevel> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_toplevel_create(u, p, &c, &mut h) })?;
@@ -128,7 +128,7 @@ impl Toplevel {
     pub fn set(&self, o: ToplevelOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_toplevel_set(u, a, &c) })
     }

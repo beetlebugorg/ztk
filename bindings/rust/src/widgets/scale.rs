@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a scale. A `None` field keeps its value.
 #[derive(Default)]
@@ -107,7 +107,7 @@ struct CScaleOptions {
 }
 
 impl ScaleOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CScaleOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CScaleOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CScaleOptions {
             set_from: self.from.is_some(),
@@ -122,27 +122,27 @@ impl ScaleOptions {
             length: self.length.map_or(0, i64::from),
             set_showvalue: self.showvalue.is_some(),
             showvalue: self.showvalue.unwrap_or(false),
-            label: opt_cstr(&self.label, keep),
+            label: keep.opt(&self.label),
             variable: self.variable.as_ref().map_or(0, |v| v.h),
             command,
             command_data,
             set_state: self.state.is_some(),
             state: self.state.map_or(0, |v| v.c()),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
+            background: keep.opt(&self.background),
             set_bigincrement: self.bigincrement.is_some(),
             bigincrement: self.bigincrement.unwrap_or(0.0),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
+            cursor: keep.opt(&self.cursor),
             set_digits: self.digits.is_some(),
             digits: self.digits.map_or(0, i64::from),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
@@ -155,10 +155,10 @@ impl ScaleOptions {
             sliderlength: self.sliderlength.map_or(0, i64::from),
             set_sliderrelief: self.sliderrelief.is_some(),
             sliderrelief: self.sliderrelief.map_or(0, |v| v.c()),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            takefocus: keep.opt(&self.takefocus),
             set_tickinterval: self.tickinterval.is_some(),
             tickinterval: self.tickinterval.unwrap_or(0.0),
-            troughcolor: opt_cstr(&self.troughcolor, keep),
+            troughcolor: keep.opt(&self.troughcolor),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
         }
@@ -176,7 +176,7 @@ impl Ztk {
     pub fn scale(&self, parent: &Widget, o: ScaleOptions) -> Result<Scale> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_scale_create(u, p, &c, &mut h) })?;
@@ -189,7 +189,7 @@ impl Scale {
     pub fn set(&self, o: ScaleOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_scale_set(u, a, &c) })
     }

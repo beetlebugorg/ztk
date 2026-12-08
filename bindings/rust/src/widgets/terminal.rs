@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a terminal. A `None` field keeps its value.
 #[derive(Default)]
@@ -66,22 +66,22 @@ struct CTerminalOptions {
 }
 
 impl TerminalOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTerminalOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTerminalOptions {
         let (exitcommand, exitcommand_data) = self.exitcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
         let (inputcommand, inputcommand_data) = self.inputcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
         CTerminalOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            command: opt_cstr(&self.command, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            cwd: opt_cstr(&self.cwd, keep),
+            command: keep.opt(&self.command),
+            cursor: keep.opt(&self.cursor),
+            cwd: keep.opt(&self.cwd),
             exitcommand,
             exitcommand_data,
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
             inputcommand,
@@ -96,7 +96,7 @@ impl TerminalOptions {
             shell: self.shell.unwrap_or(false),
             set_scrollback: self.scrollback.is_some(),
             scrollback: self.scrollback.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            takefocus: keep.opt(&self.takefocus),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
         }
@@ -114,7 +114,7 @@ impl Ztk {
     pub fn terminal(&self, parent: &Widget, o: TerminalOptions) -> Result<Terminal> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_terminal_create(u, p, &c, &mut h) })?;
@@ -127,7 +127,7 @@ impl Terminal {
     pub fn set(&self, o: TerminalOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_terminal_set(u, a, &c) })
     }

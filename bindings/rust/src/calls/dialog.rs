@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of `tk_messageBox`.
 /// A `None` field keeps its value.
@@ -32,14 +32,14 @@ pub(crate) struct CMessageBox {
 }
 
 impl MessageBox {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CMessageBox> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CMessageBox> {
         Ok(CMessageBox {
-            title: opt_cstr(&self.title, keep),
-            message: opt_cstr(&self.message, keep),
-            detail: opt_cstr(&self.detail, keep),
-            icon: opt_cstr(&self.icon, keep),
-            type_: opt_cstr(&self.type_, keep),
-            default_: opt_cstr(&self.default_, keep),
+            title: keep.opt(&self.title),
+            message: keep.opt(&self.message),
+            detail: keep.opt(&self.detail),
+            icon: keep.opt(&self.icon),
+            type_: keep.opt(&self.type_),
+            default_: keep.opt(&self.default_),
             parent: match &self.parent {
                 Some(w) => handle(u, w)?,
                 None => 0,
@@ -65,10 +65,10 @@ pub(crate) struct CChooseColor {
 }
 
 impl ChooseColor {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CChooseColor> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CChooseColor> {
         Ok(CChooseColor {
-            initialcolor: opt_cstr(&self.initialcolor, keep),
-            title: opt_cstr(&self.title, keep),
+            initialcolor: keep.opt(&self.initialcolor),
+            title: keep.opt(&self.title),
             parent: match &self.parent {
                 Some(w) => handle(u, w)?,
                 None => 0,
@@ -100,13 +100,13 @@ pub(crate) struct CFileDialog {
 }
 
 impl FileDialog {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CFileDialog> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CFileDialog> {
         Ok(CFileDialog {
-            title: opt_cstr(&self.title, keep),
-            initialdir: opt_cstr(&self.initialdir, keep),
-            initialfile: opt_cstr(&self.initialfile, keep),
-            defaultextension: opt_cstr(&self.defaultextension, keep),
-            filetypes: opt_cstr(&self.filetypes, keep),
+            title: keep.opt(&self.title),
+            initialdir: keep.opt(&self.initialdir),
+            initialfile: keep.opt(&self.initialfile),
+            defaultextension: keep.opt(&self.defaultextension),
+            filetypes: keep.opt(&self.filetypes),
             parent: match &self.parent {
                 Some(w) => handle(u, w)?,
                 None => 0,
@@ -135,10 +135,10 @@ pub(crate) struct CChooseDirectory {
 }
 
 impl ChooseDirectory {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CChooseDirectory> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CChooseDirectory> {
         Ok(CChooseDirectory {
-            title: opt_cstr(&self.title, keep),
-            initialdir: opt_cstr(&self.initialdir, keep),
+            title: keep.opt(&self.title),
+            initialdir: keep.opt(&self.initialdir),
             set_mustexist: self.mustexist.is_some(),
             mustexist: self.mustexist.unwrap_or(false),
             parent: match &self.parent {
@@ -153,7 +153,7 @@ impl Ztk {
     /// Shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
     pub fn message_box(&self, o: MessageBox) -> Result<String> {
         let u = ui_of(self.interp);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
@@ -164,7 +164,7 @@ impl Ztk {
     /// Shows the color chooser and gives the color, such as #ff8000, or an empty text when the user cancels (tk_chooseColor).
     pub fn choose_color(&self, o: ChooseColor) -> Result<String> {
         let u = ui_of(self.interp);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
@@ -175,7 +175,7 @@ impl Ztk {
     /// Shows the file chooser to open a file and gives its path, or an empty text when the user cancels (tk_getOpenFile).
     pub fn get_open_file(&self, o: FileDialog) -> Result<String> {
         let u = ui_of(self.interp);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
@@ -186,7 +186,7 @@ impl Ztk {
     /// Shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile).
     pub fn get_save_file(&self, o: FileDialog) -> Result<String> {
         let u = ui_of(self.interp);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
@@ -197,7 +197,7 @@ impl Ztk {
     /// Shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory).
     pub fn choose_directory(&self, o: ChooseDirectory) -> Result<String> {
         let u = ui_of(self.interp);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;

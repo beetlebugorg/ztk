@@ -29,8 +29,9 @@ impl Widget {
     pub fn combobox_set_current(&self, index: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let index = cstr(index);
-        check(u, unsafe { ztk_combobox_set_current(u, h, index.as_ptr()) })
+        let mut keep = Keep::new();
+        let index = keep.arg(index);
+        check(u, unsafe { ztk_combobox_set_current(u, h, index) })
     }
 
     /// Starts the motion of a progressbar, one step each interval milliseconds (start).

@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a ttk_button. A `None` field keeps its value.
 #[derive(Default)]
@@ -53,27 +53,27 @@ struct CTtkButtonOptions {
 }
 
 impl TtkButtonOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkButtonOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkButtonOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CTtkButtonOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             command,
             command_data,
-            default_: opt_cstr(&self.default_, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            text: opt_cstr(&self.text, keep),
+            default_: keep.opt(&self.default_),
+            takefocus: keep.opt(&self.takefocus),
+            text: keep.opt(&self.text),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
-            width: opt_cstr(&self.width, keep),
-            image: opt_cstr(&self.image, keep),
-            compound: opt_cstr(&self.compound, keep),
-            padding: opt_cstr(&self.padding, keep),
-            state: opt_cstr(&self.state, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            width: keep.opt(&self.width),
+            image: keep.opt(&self.image),
+            compound: keep.opt(&self.compound),
+            padding: keep.opt(&self.padding),
+            state: keep.opt(&self.state),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -89,7 +89,7 @@ impl Ztk {
     pub fn ttk_button(&self, parent: &Widget, o: TtkButtonOptions) -> Result<TtkButton> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_button_create(u, p, &c, &mut h) })?;
@@ -102,7 +102,7 @@ impl TtkButton {
     pub fn set(&self, o: TtkButtonOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_button_set(u, a, &c) })
     }

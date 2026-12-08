@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The text and the options of `ztk::toast`.
 /// A `None` field keeps its value.
@@ -21,7 +21,7 @@ pub(crate) struct CToast {
 }
 
 impl Toast {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CToast> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CToast> {
         let _ = u;
         let _ = keep;
         Ok(CToast {
@@ -43,8 +43,9 @@ impl Widget {
     pub fn tooltip(&self, text: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let text = cstr(text);
-        check(u, unsafe { ztk_tooltip(u, h, text.as_ptr()) })
+        let mut keep = Keep::new();
+        let text = keep.arg(text);
+        check(u, unsafe { ztk_tooltip(u, h, text) })
     }
 }
 
@@ -52,21 +53,22 @@ impl Ztk {
     /// Shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
     pub fn toast(&self, text: &str, o: Toast) -> Result<String> {
         let u = ui_of(self.interp);
-        let text = cstr(text);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let text = keep.arg(text);
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_toast(u, text.as_ptr(), &c, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_toast(u, text, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// True when the system and the backend have the feature, such as tray or native-menus (ztk::has).
     pub fn has(&self, feature: &str) -> Result<bool> {
         let u = ui_of(self.interp);
-        let feature = cstr(feature);
+        let mut keep = Keep::new();
+        let feature = keep.arg(feature);
         let mut out = false;
-        check(u, unsafe { ztk_has(u, feature.as_ptr(), &mut out) })?;
+        check(u, unsafe { ztk_has(u, feature, &mut out) })?;
         Ok(out)
     }
 

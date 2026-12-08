@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a ttk_scale. A `None` field keeps its value.
 #[derive(Default)]
@@ -52,15 +52,15 @@ struct CTtkScaleOptions {
 }
 
 impl TtkScaleOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkScaleOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkScaleOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CTtkScaleOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             command,
             command_data,
             variable: self.variable.as_ref().map_or(0, |v| v.h),
-            orient: opt_cstr(&self.orient, keep),
+            orient: keep.opt(&self.orient),
             set_from: self.from.is_some(),
             from: self.from.unwrap_or(0.0),
             set_to: self.to.is_some(),
@@ -69,11 +69,11 @@ impl TtkScaleOptions {
             value: self.value.unwrap_or(0.0),
             set_length: self.length.is_some(),
             length: self.length.map_or(0, i64::from),
-            state: opt_cstr(&self.state, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            state: keep.opt(&self.state),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -89,7 +89,7 @@ impl Ztk {
     pub fn ttk_scale(&self, parent: &Widget, o: TtkScaleOptions) -> Result<TtkScale> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_scale_create(u, p, &c, &mut h) })?;
@@ -102,7 +102,7 @@ impl TtkScale {
     pub fn set(&self, o: TtkScaleOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_scale_set(u, a, &c) })
     }

@@ -56,7 +56,7 @@ pub(crate) fn ui_of(interp: *mut TclInterp) -> *mut ZtkUi {
 }
 
 pub(crate) fn ui(w: &Widget) -> *mut ZtkUi {
-    ui_of(w.interp)
+    w.ui
 }
 
 /// The drop function of the data of each callback, by its address.
@@ -97,6 +97,9 @@ pub(crate) fn check(u: *mut ZtkUi, c: c_int) -> Result<()> {
 }
 
 pub(crate) fn handle(u: *mut ZtkUi, w: &Widget) -> Result<u64> {
+    if w.h != 0 {
+        return Ok(w.h);
+    }
     let p = CString::new(w.path.as_str()).map_err(|_| Error::Destroyed)?;
     let mut h = 0u64;
     match check(u, unsafe { ztk_widget_of(u, p.as_ptr(), &mut h) }) {
@@ -112,15 +115,55 @@ pub(crate) fn widget_of(u: *mut ZtkUi, w: &Widget, h: u64) -> Result<Option<Widg
     let mut p: *const c_char = std::ptr::null();
     check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
     let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
-    Ok(Some(Widget { interp: w.interp, path }))
+    Ok(Some(Widget { interp: w.interp, ui: u, h, path }))
 }
 
-pub(crate) fn opt_cstr(s: &Option<String>, keep: &mut Vec<CString>) -> *const c_char {
-    match s {
-        None => std::ptr::null(),
-        Some(s) => {
-            keep.push(CString::new(s.as_str()).unwrap_or_default());
-            keep.last().unwrap().as_ptr()
+/// The C strings of the arguments of a call: in a buffer on the stack
+/// of the call, and in a CString each past its end, so a call with
+/// short strings allocates nothing. A pointer stays valid while the
+/// Keep lives: the code of a call makes it and does not move it.
+pub(crate) struct Keep {
+    buf: [std::mem::MaybeUninit<u8>; 256],
+    used: usize,
+    heap: Vec<CString>,
+}
+
+impl Keep {
+    pub(crate) fn new() -> Keep {
+        Keep { buf: [std::mem::MaybeUninit::uninit(); 256], used: 0, heap: Vec::new() }
+    }
+
+    fn put(&mut self, b: &[u8]) -> *const c_char {
+        if self.used + b.len() < self.buf.len() {
+            let p = self.buf[self.used..].as_mut_ptr() as *mut u8;
+            // SAFETY: the buffer has room for b and its NUL.
+            unsafe {
+                std::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
+                *p.add(b.len()) = 0;
+            }
+            self.used += b.len() + 1;
+            return p as *const c_char;
+        }
+        self.heap.push(CString::new(b).unwrap_or_default());
+        self.heap.last().unwrap().as_ptr()
+    }
+
+    /// The C string of an option: null for None, and empty for a
+    /// string with a NUL byte.
+    pub(crate) fn opt(&mut self, s: &Option<String>) -> *const c_char {
+        match s {
+            None => std::ptr::null(),
+            Some(s) if s.as_bytes().contains(&0) => self.put(b""),
+            Some(s) => self.put(s.as_bytes()),
+        }
+    }
+
+    /// The C string of an argument, with no NUL byte.
+    pub(crate) fn arg(&mut self, s: &str) -> *const c_char {
+        if s.as_bytes().contains(&0) {
+            self.put(s.replace(char::from(0), "").as_bytes())
+        } else {
+            self.put(s.as_bytes())
         }
     }
 }
@@ -139,7 +182,7 @@ pub(crate) fn widget_at(u: *mut ZtkUi, interp: *mut TclInterp, h: u64) -> Result
     let mut p: *const c_char = std::ptr::null();
     check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
     let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
-    Ok(Widget { interp, path })
+    Ok(Widget { interp, ui: u, h, path })
 }
 
 /// A C callback of an option such as `command`: f(data, widget).

@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a ttk_frame. A `None` field keeps its value.
 #[derive(Default)]
@@ -44,24 +44,24 @@ struct CTtkFrameOptions {
 }
 
 impl TtkFrameOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkFrameOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkFrameOptions {
         let _ = interp;
         CTtkFrameOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            padding: opt_cstr(&self.padding, keep),
+            padding: keep.opt(&self.padding),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -77,7 +77,7 @@ impl Ztk {
     pub fn ttk_frame(&self, parent: &Widget, o: TtkFrameOptions) -> Result<TtkFrame> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_frame_create(u, p, &c, &mut h) })?;
@@ -90,7 +90,7 @@ impl TtkFrame {
     pub fn set(&self, o: TtkFrameOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_frame_set(u, a, &c) })
     }

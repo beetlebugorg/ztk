@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a entry. A `None` field keeps its value.
 #[derive(Default)]
@@ -112,36 +112,36 @@ struct CEntryOptions {
 }
 
 impl EntryOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CEntryOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CEntryOptions {
         let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
         let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
         let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CEntryOptions {
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
-            show: opt_cstr(&self.show, keep),
+            show: keep.opt(&self.show),
             set_state: self.state.is_some(),
             state: self.state.map_or(0, |v| v.c()),
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledbackground: opt_cstr(&self.disabledbackground, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            cursor: keep.opt(&self.cursor),
+            disabledbackground: keep.opt(&self.disabledbackground),
+            disabledforeground: keep.opt(&self.disabledforeground),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            insertbackground: opt_cstr(&self.insertbackground, keep),
+            insertbackground: keep.opt(&self.insertbackground),
             set_insertborderwidth: self.insertborderwidth.is_some(),
             insertborderwidth: self.insertborderwidth.map_or(0, i64::from),
             set_insertofftime: self.insertofftime.is_some(),
@@ -152,24 +152,24 @@ impl EntryOptions {
             insertwidth: self.insertwidth.map_or(0, i64::from),
             invalidcommand,
             invalidcommand_data,
-            readonlybackground: opt_cstr(&self.readonlybackground, keep),
+            readonlybackground: keep.opt(&self.readonlybackground),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            selectbackground: opt_cstr(&self.selectbackground, keep),
+            selectbackground: keep.opt(&self.selectbackground),
             set_selectborderwidth: self.selectborderwidth.is_some(),
             selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
-            selectforeground: opt_cstr(&self.selectforeground, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            validate: opt_cstr(&self.validate, keep),
+            selectforeground: keep.opt(&self.selectforeground),
+            takefocus: keep.opt(&self.takefocus),
+            validate: keep.opt(&self.validate),
             validatecommand,
             validatecommand_data,
             xscrollcommand,
             xscrollcommand_data,
-            placeholder: opt_cstr(&self.placeholder, keep),
-            placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
+            placeholder: keep.opt(&self.placeholder),
+            placeholderforeground: keep.opt(&self.placeholderforeground),
             set_spellcheck: self.spellcheck.is_some(),
             spellcheck: self.spellcheck.unwrap_or(false),
-            spelllanguage: opt_cstr(&self.spelllanguage, keep),
+            spelllanguage: keep.opt(&self.spelllanguage),
         }
     }
 }
@@ -185,7 +185,7 @@ impl Ztk {
     pub fn entry(&self, parent: &Widget, o: EntryOptions) -> Result<Entry> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_entry_create(u, p, &c, &mut h) })?;
@@ -198,7 +198,7 @@ impl Entry {
     pub fn set(&self, o: EntryOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_entry_set(u, a, &c) })
     }

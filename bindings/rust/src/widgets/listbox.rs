@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a listbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -90,7 +90,7 @@ struct CListboxOptions {
 }
 
 impl ListboxOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CListboxOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CListboxOptions {
         let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CListboxOptions {
@@ -102,39 +102,39 @@ impl ListboxOptions {
             selectmode: self.selectmode.map_or(0, |v| v.c()),
             set_state: self.state.is_some(),
             state: self.state.map_or(0, |v| v.c()),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activestyle: opt_cstr(&self.activestyle, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activestyle: keep.opt(&self.activestyle),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            cursor: keep.opt(&self.cursor),
+            disabledforeground: keep.opt(&self.disabledforeground),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            selectbackground: opt_cstr(&self.selectbackground, keep),
+            selectbackground: keep.opt(&self.selectbackground),
             set_selectborderwidth: self.selectborderwidth.is_some(),
             selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
-            selectforeground: opt_cstr(&self.selectforeground, keep),
+            selectforeground: keep.opt(&self.selectforeground),
             set_setgrid: self.setgrid.is_some(),
             setgrid: self.setgrid.unwrap_or(false),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            takefocus: keep.opt(&self.takefocus),
             xscrollcommand,
             xscrollcommand_data,
             yscrollcommand,
             yscrollcommand_data,
             listvariable: self.listvariable.as_ref().map_or(0, |v| v.h),
-            emptytext: opt_cstr(&self.emptytext, keep),
+            emptytext: keep.opt(&self.emptytext),
         }
     }
 }
@@ -150,7 +150,7 @@ impl Ztk {
     pub fn listbox(&self, parent: &Widget, o: ListboxOptions) -> Result<Listbox> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_listbox_create(u, p, &c, &mut h) })?;
@@ -163,7 +163,7 @@ impl Listbox {
     pub fn set(&self, o: ListboxOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_listbox_set(u, a, &c) })
     }

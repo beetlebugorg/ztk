@@ -211,7 +211,7 @@ impl Ztk {
 
     /// The main window.
     pub fn root(&self) -> Widget {
-        Widget { interp: self.interp, path: ".".into() }
+        Widget { interp: self.interp, ui: abi_gen::ui_of(self.interp), h: 0, path: ".".into() }
     }
 
 }
@@ -425,6 +425,11 @@ extern "C" fn free(cd: *mut c_void) {
 #[derive(Clone, Debug)]
 pub struct Widget {
     interp: *mut TclInterp,
+    // The app of the C ABI and the handle of the widget, kept from its
+    // maker, so a call looks up neither. The handle of the main window is
+    // 0: a call looks it up by its path.
+    ui: *mut abi_gen::ZtkUi,
+    h: u64,
     pub path: String,
 }
 

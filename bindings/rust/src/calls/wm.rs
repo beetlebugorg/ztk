@@ -12,16 +12,18 @@ impl Widget {
     pub fn wm_title(&self, title: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let title = cstr(title);
-        check(u, unsafe { ztk_wm_title(u, h, title.as_ptr()) })
+        let mut keep = Keep::new();
+        let title = keep.arg(title);
+        check(u, unsafe { ztk_wm_title(u, h, title) })
     }
 
     /// Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).
     pub fn wm_geometry(&self, geometry: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let geometry = cstr(geometry);
-        check(u, unsafe { ztk_wm_geometry(u, h, geometry.as_ptr()) })
+        let mut keep = Keep::new();
+        let geometry = keep.arg(geometry);
+        check(u, unsafe { ztk_wm_geometry(u, h, geometry) })
     }
 
     /// The state of the window: normal, iconic, withdrawn, or zoomed (wm state).
