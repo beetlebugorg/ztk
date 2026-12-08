@@ -1550,6 +1550,7 @@ proc z::appPage {name} {
 <link rel=\"icon\" href=\"${root}assets/favicon.svg\" type=\"image/svg+xml\">
 <link rel=\"preload\" href=\"${root}assets/kit/fonts/Inter-Regular-Latin1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"${root}assets/kit/fonts/Inter-Bold-Latin1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"stylesheet\" href=\"${root}assets/kit/bb.css\"><link rel=\"stylesheet\" href=\"${root}assets/site.css\"><link rel=\"stylesheet\" href=\"${root}assets/ember.css\">
 <script type=\"module\" src=\"${root}assets/app.js\"></script>
+<script src=\"${root}assets/kit/bb.js\" defer></script>
 </head>
 <body class=\"app-body\">
 <header class=\"bb-top\" data-current=\"\"></header>
