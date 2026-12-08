@@ -42,7 +42,7 @@ foreach cmd {
     ttk::radiobutton ttk::entry ttk::combobox ttk::spinbox ttk::scale
     ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip
     ttk::labelframe ttk::notebook ttk::panedwindow ttk::menubutton
-    ttk::treeview ztk::terminal
+    ttk::treeview ztk::terminal ztk::badge
 } {
     if {[llength [info commands $cmd]] == 0} continue
     set w .parity[incr n]
