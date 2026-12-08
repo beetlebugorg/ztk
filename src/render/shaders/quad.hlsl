@@ -256,12 +256,21 @@ float4 ps_main(VOut i) : SV_Target {
         // the alpha, so the backdrop of the system shows.
         o = float4(0.0, 0.0, 0.0, boxCoverage(q, p).x);
     } else if (q.kind == 3u) {
-        // The bilinear filter of the CPU renderer, on four texels of the image page.
-        float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);
-        float2 f = u - floor(u);
-        int2 t = int2(floor(u));
-        float4 c = lerp(lerp(imageAt(t), imageAt(t + int2(1, 0)), f.x),
-                        lerp(imageAt(t + int2(0, 1)), imageAt(t + int2(1, 1)), f.x), f.y);
+        float4 c;
+        if (q.params.x > 0.5) {
+            // Nearest (params.x 1): the one texel under the center of the
+            // pixel, inside the image.
+            float2 u = q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw);
+            int2 t = clamp(int2(floor(u)), int2(q.uv.xy), int2(q.uv.xy + q.uv.zw) - 1);
+            c = imageAt(t);
+        } else {
+            // The bilinear filter of the CPU renderer, on four texels of the image page.
+            float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);
+            float2 f = u - floor(u);
+            int2 t = int2(floor(u));
+            c = lerp(lerp(imageAt(t), imageAt(t + int2(1, 0)), f.x),
+                     lerp(imageAt(t + int2(0, 1)), imageAt(t + int2(1, 1)), f.x), f.y);
+        }
         float a = c.a * opacity;
         o = float4(c.rgb * a, a);
     } else if (q.kind == 6u) {

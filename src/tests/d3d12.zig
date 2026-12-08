@@ -362,6 +362,50 @@ test "d3d12: image quads equal the CPU renderer on the WARP adapter" {
     try imageScene(v);
 }
 
+/// A 2 by 2 image of four colors at 4 times its size with the nearest
+/// filter (`params[0]` 1 of an image quad): 4 solid blocks of 4 by 4.
+fn nearestScene(v: *dx.D3D12) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const colors = [4][4]u8{ .{ 255, 0, 0, 255 }, .{ 0, 0, 255, 255 }, .{ 0, 255, 0, 255 }, .{ 255, 255, 255, 255 } };
+    var px: [16]u8 = undefined;
+    for (colors, 0..) |c, i| px[i * 4 ..][0..4].* = c;
+    const uv = (try atlas.image(1, 2, 2, &px)).?;
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(16, 16);
+    s.clear = .{ 0, 0, 0, 1 };
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.image(.{ .x = 4, .y = 4, .w = 8, .h = 8 }, uv, 1);
+    s.quads.items[s.quads.items.len - 1].params[0] = 1;
+    const target = try v.createOffscreen(16, 16);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &atlas);
+    var img = try newImage(16, 16);
+    defer t.allocator.free(img.pixels);
+    try v.readPixels(target, &img);
+    for (0..8) |y| for (0..8) |x| {
+        const want = colors[(y / 4) * 2 + x / 4];
+        const o = ((y + 4) * 16 + x + 4) * 4;
+        const got = img.pixels[o..][0..4];
+        tst.noteIf(!std.mem.eql(u8, got, &want), "d3d12 nearest: pixel {d},{d} is {any}, want {any}", .{ x + 4, y + 4, got.*, want });
+        try t.expectEqualSlices(u8, &want, got);
+    };
+}
+
+test "d3d12: an image quad with the nearest filter draws whole texels" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    try nearestScene(v);
+}
+
+test "d3d12: an image quad with the nearest filter draws whole texels on the WARP adapter" {
+    const v = open(.{ .warp = true }) orelse return;
+    defer v.deinit();
+    try nearestScene(v);
+}
+
 test "d3d12: the scene of the label-photo golden equals the CPU renderer" {
     const v = open(.{}) orelse return;
     defer v.deinit();
