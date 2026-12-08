@@ -47,7 +47,7 @@ fn combobox_set_currentRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "current" });
-    try out.add(.{ .str = std.mem.span(index) });
+    try out.add(try words.own(ui, index));
     try ui.runWidget(w, out.items());
 }
 

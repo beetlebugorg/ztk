@@ -101,6 +101,8 @@ set covers {
     tooltip ztk::tooltip popup tk_popup messageBox tk_messageBox chooseColor tk_chooseColor
     getOpenFile tk_getOpenFile getSaveFile tk_getSaveFile chooseDirectory tk_chooseDirectory
     styleAdd ztk::style classAdd ztk::class ttkStyleConfigure ttk::style
+    bindtagsGet bindtags fontCreate font imageCreatePhoto image optionAdd option
+    selectionGet selection tkAppname tk tkwaitVariable tkwait
 }
 set zigcmds {}
 foreach {fn cmd} $covers {
@@ -130,7 +132,7 @@ foreach cmd [dict keys $classes] {
         set n 0
         foreach o $tk { if {$o in $have} { incr n } }
         set k [kindName $cmd]
-        set go [expr {[string first "func (u *UI) ${k}(" $gosrc] >= 0 ? "yes" : "no"}]
+        set go [expr {[string first "func (u *App) ${k}(" $gosrc] >= 0 ? "yes" : "no"}]
         set rs [expr {[string first "pub fn [string tolower $k](" $rssrc] >= 0 ? "yes" : "no"}]
         incr miss_options [expr {[llength $tk] - $n}]
         lappend rows [list $cmd yes $go $rs "$n of [llength $tk]"]

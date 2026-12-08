@@ -699,3 +699,58 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
     try t.expect((try fast.entry_get(&c, try c.handle(".l"))) == null);
     try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
 }
+
+test "api: font, image, option, bindtags, selection, tk, and tkwait" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    // font
+    try t.expectEqualStrings("big", try ui.fontCreate(.{ .name = "big", .family = "Helvetica", .size = 20, .weight = "bold" }));
+    try t.expectEqualStrings("bold", try ui.fontActual("big", "-weight"));
+    try t.expect(try ui.fontMeasure("big", "hello") > 0);
+    try t.expect(try ui.fontMetrics("big", "-linespace") > 0);
+    try ui.fontConfigure(.{ .name = "big", .size = 30 });
+    try t.expectEqualStrings("30", try ui.it.str(try ui.it.eval("font configure big -size")));
+    try t.expect((try ui.fontFamilies()).len > 0);
+    try ui.fontDelete("big");
+    try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval("expr {\"big\" in [font names]}")));
+    // image: a PNG of one pixel
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    try t.expectEqualStrings("dot", try ui.imageCreatePhoto(.{ .name = "dot", .data = png }));
+    try t.expectEqual(@as(i64, 1), try ui.imageWidth("dot"));
+    try t.expectEqual(@as(i64, 1), try ui.imageHeight("dot"));
+    try t.expectEqualStrings("photo", try ui.imageType("dot"));
+    try t.expect(std.mem.indexOf(u8, try ui.imageNames(), "dot") != null);
+    try ui.imageDelete("dot");
+    // option
+    try ui.optionAdd("*Label.background", "gray90");
+    const l = try api.Label.create(&ui, root, .{ .text = "x" });
+    try t.expectEqualStrings("gray90", try l.widget.optionGet("background", "Background"));
+    try ui.optionClear();
+    try t.expectEqualStrings("", try l.widget.optionGet("background", "Background"));
+    // bindtags
+    const a = ui.arena.allocator();
+    const tags = try a.dupe(u8, try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(a, "bindtags {s}", .{l.widget.path}))));
+    try t.expectEqualStrings(tags, try l.widget.bindtagsGet());
+    try l.widget.bindtagsSet("mytag all");
+    try t.expectEqualStrings("mytag all", try l.widget.bindtagsGet());
+    // selection
+    try root.selectionClear(.{});
+    try root.selectionClear(.{ .selection = "CLIPBOARD" });
+    // tk
+    const name = try a.dupe(u8, try ui.tkSetAppname("demo"));
+    try t.expectEqualStrings(name, try ui.tkAppname());
+    try ui.tkSetScaling(2.0);
+    try t.expectEqual(@as(f64, 2.0), try std.fmt.parseFloat(f64, try ui.tkScaling()));
+    const ws = try ui.tkWindowingsystem();
+    try t.expect(std.mem.eql(u8, ws, "x11") or std.mem.eql(u8, ws, "aqua") or std.mem.eql(u8, ws, "win32"));
+    // tkwait: a timer sets the variable and destroys the widget.
+    _ = try ui.it.eval("after 1 {set ::done 1}");
+    try ui.tkwaitVariable("done");
+    try t.expectEqualStrings("1", try ui.it.str(try ui.it.eval("set ::done")));
+    const b = try api.Label.create(&ui, root, .{ .text = "gone" });
+    _ = try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "after 1 {{destroy {s}}}", .{b.widget.path}));
+    try b.widget.tkwaitWindow();
+    try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "winfo exists {s}", .{b.widget.path}))));
+}

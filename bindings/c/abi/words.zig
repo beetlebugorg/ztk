@@ -29,6 +29,13 @@ pub const Words = struct {
     }
 };
 
+/// A string of the caller as a word, in the heap of the interpreter: a
+/// command can keep a word, as `set` keeps a value in a variable, and
+/// the memory of the caller goes away when the call returns.
+pub fn own(ui: *Ui, s: [*:0]const u8) ztk.abi.Error!Value {
+    return .{ .str = try ui.app.it.alloc().dupe(u8, std.mem.span(s)) };
+}
+
 /// The path of the widget of the handle `h`.
 pub fn path(ui: *Ui, h: u64) ztk.abi.Error!Value {
     return .{ .str = (try ui.widget(h)).path };

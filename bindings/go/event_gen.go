@@ -8,6 +8,8 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_bindtags_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_bindtags_get(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -176,5 +178,36 @@ func (w Widget) GrabRelease() error {
 		return u.queue(op_grab_release, uint64(h))
 	}
 	err = u.check(C.ztk_grab_release(u.abi(), h))
+	return err
+}
+
+// BindtagsGet the binding tags of the widget, as a Tcl list in the order that their bindings run (bindtags).
+func (w Widget) BindtagsGet() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_bindtags_get(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// BindtagsSet sets the binding tags of the widget, a Tcl list; an empty list sets the default tags (bindtags).
+func (w Widget) BindtagsSet(tags string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	tagsC := u.sc.str(tags)
+	if u.bat != nil {
+		return u.queue(op_bindtags_set, uint64(h), uint64(uintptr(unsafe.Pointer(tagsC))))
+	}
+	err = u.check(C.ztk_bindtags_set(u.abi(), h, tagsC))
 	return err
 }

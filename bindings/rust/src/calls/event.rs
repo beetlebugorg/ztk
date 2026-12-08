@@ -133,6 +133,24 @@ impl Widget {
         let h = handle(u, self)?;
         check(u, unsafe { ztk_grab_release(u, h) })
     }
+
+    /// The binding tags of the widget, as a Tcl list in the order that their bindings run (bindtags).
+    pub fn bindtags_get(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_bindtags_get(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Sets the binding tags of the widget, a Tcl list; an empty list sets the default tags (bindtags).
+    pub fn bindtags_set(&self, tags: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let tags = cstr(tags);
+        check(u, unsafe { ztk_bindtags_set(u, h, tags.as_ptr()) })
+    }
 }
 
 extern "C" {
@@ -142,4 +160,6 @@ extern "C" {
     fn ztk_focus_force(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_grab_set(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_grab_release(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_bindtags_get(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_bindtags_set(ui: *mut ZtkUi, w: u64, tags: *const c_char) -> c_int;
 }

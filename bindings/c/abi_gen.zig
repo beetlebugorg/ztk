@@ -150,6 +150,11 @@ comptime {
     _ = @import("abi/items.zig");
     _ = @import("abi/tree.zig");
     _ = @import("abi/containers.zig");
+    _ = @import("abi/font.zig");
+    _ = @import("abi/image.zig");
+    _ = @import("abi/option.zig");
+    _ = @import("abi/selection.zig");
+    _ = @import("abi/tk.zig");
     _ = @import("abi/app.zig");
     _ = @import("abi/batch.zig");
 }

@@ -115,6 +115,22 @@ The methods of an entry, a canvas, a treeview, a combobox, a progressbar, and a 
 
 The groups `edit`, `items`, `tree`, and `containers` of `src/api/calls.zig` list them all, with a line about each one.
 
+## Fonts, images, and the other commands of Tk
+
+The commands `font`, `image`, `option`, `selection`, `bindtags`, `tk`, and `tkwait` are calls of the app or of a widget:
+
+| Tk | Zig | Go | Rust | C |
+|---|---|---|---|---|
+| `font create big -size 20` | `ui.fontCreate(.{ .name = "big", .size = 20 })` | `app.FontCreate("big", FontSpec{Size: Ptr(20)})` | `ztk.font_create("big", FontSpec { size: Some(20), ..Default::default() })` | `ztk_font_create` |
+| `font measure big hi` | `ui.fontMeasure("big", "hi")` | `app.FontMeasure("big", "hi")` | `ztk.font_measure("big", "hi")` | `ztk_font_measure` |
+| `image create photo logo -file logo.png` | `ui.imageCreatePhoto(.{ .name = "logo", .file = "logo.png" })` | `app.ImageCreatePhoto("logo", Photo{File: Ptr("logo.png")})` | `ztk.image_create_photo("logo", Photo { file: Some("logo.png".into()), ..Default::default() })` | `ztk_image_create_photo` |
+| `option add *Label.background gray90` | `ui.optionAdd("*Label.background", "gray90")` | `app.OptionAdd("*Label.background", "gray90")` | `ztk.option_add("*Label.background", "gray90")` | `ztk_option_add` |
+| `bindtags $w {mytag all}` | `w.bindtagsSet("mytag all")` | `w.BindtagsSet("mytag all")` | `w.bindtags_set("mytag all")` | `ztk_bindtags_set` |
+| `tk appname demo` | `ui.tkSetAppname("demo")` | `app.TkSetAppname("demo")` | `ztk.tk_set_appname("demo")` | `ztk_tk_set_appname` |
+| `tkwait window $w` | `w.tkwaitWindow()` | `w.TkwaitWindow()` | `w.tkwait_window()` | `ztk_tkwait_window` |
+
+The groups `font`, `image`, `option`, `selection`, and `tk` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
+
 ## Variables
 
 The value of an entry, a checkbutton, a radiobutton, a scale, or a spinbox is a variable: a typed handle of a Tcl variable. Each widget with the variable shows its value, and a change in a widget changes it, so two widgets with one variable show the same value. A Tcl script can read or trace it by its name.

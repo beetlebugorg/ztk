@@ -21,9 +21,8 @@ pub const ztk_tree_item_options = extern struct {
 };
 
 pub fn tree_itemPairs(ui: *Ui, o: *const ztk_tree_item_options, ws: *Words) ztk.abi.Error!void {
-    _ = ui;
-    if (o.text) |s| try ws.pair("-text", .{ .str = std.mem.span(s) });
-    if (o.values) |s| try ws.pair("-values", .{ .str = std.mem.span(s) });
+    if (o.text) |s| try ws.pair("-text", try words.own(ui, s));
+    if (o.values) |s| try ws.pair("-values", try words.own(ui, s));
     if (o.set_open) try ws.pair("-open", .{ .int = @intFromBool(o.open) });
 }
 
@@ -38,8 +37,8 @@ fn treeview_insertRun(ui: *Ui, w: u64, parent: [*:0]const u8, index: [*:0]const 
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "insert" });
-    try out.add(.{ .str = std.mem.span(parent) });
-    try out.add(.{ .str = std.mem.span(index) });
+    try out.add(try words.own(ui, parent));
+    try out.add(try words.own(ui, index));
     try tree_itemPairs(ui, o, &out);
     return ui.runWidgetText(w, out.items());
 }
@@ -53,7 +52,7 @@ fn treeview_deleteRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try ui.runWidget(w, out.items());
 }
 
@@ -68,7 +67,7 @@ fn treeview_childrenRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]co
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "children" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     return ui.runWidgetText(w, out.items());
 }
 
@@ -81,9 +80,9 @@ fn treeview_set_cellRun(ui: *Ui, w: u64, item: [*:0]const u8, column: [*:0]const
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "set" });
-    try out.add(.{ .str = std.mem.span(item) });
-    try out.add(.{ .str = std.mem.span(column) });
-    try out.add(.{ .str = std.mem.span(value) });
+    try out.add(try words.own(ui, item));
+    try out.add(try words.own(ui, column));
+    try out.add(try words.own(ui, value));
     try ui.runWidget(w, out.items());
 }
 
@@ -111,7 +110,7 @@ fn treeview_selectRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
     try out.add(.{ .str = "set" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try ui.runWidget(w, out.items());
 }
 
@@ -124,6 +123,6 @@ fn treeview_seeRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "see" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try ui.runWidget(w, out.items());
 }

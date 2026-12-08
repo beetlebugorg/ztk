@@ -123,6 +123,52 @@ pub const get_open_file = Call(.{ .name = "get_open_file", .head = &.{"tk_getOpe
 pub const get_save_file = Call(.{ .name = "get_save_file", .head = &.{"tk_getSaveFile"}, .Options = t.FileDialog, .Result = []const u8, .target = .ui, .doc = "Shows the file chooser to save a file and gives its path, or an empty text when the user cancels (tk_getSaveFile)." });
 pub const choose_directory = Call(.{ .name = "choose_directory", .head = &.{"tk_chooseDirectory"}, .Options = t.ChooseDirectory, .Result = []const u8, .target = .ui, .doc = "Shows the folder chooser and gives the path of the folder, or an empty text when the user cancels (tk_chooseDirectory)." });
 
+// bindtags
+
+pub const bindtags_get = Call(.{ .name = "bindtags_get", .head = &.{ "bindtags", "$w" }, .Result = []const u8, .doc = "The binding tags of the widget, as a Tcl list in the order that their bindings run (bindtags)." });
+pub const bindtags_set = Call(.{ .name = "bindtags_set", .head = &.{ "bindtags", "$w" }, .Options = t.Tags, .positional = 1, .doc = "Sets the binding tags of the widget, a Tcl list; an empty list sets the default tags (bindtags)." });
+
+// font
+
+pub const font_create = Call(.{ .name = "font_create", .head = &.{ "font", "create" }, .Options = t.FontSpec, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes a named font, which the option font of a widget can name, and gives its name (font create)." });
+pub const font_configure = Call(.{ .name = "font_configure", .head = &.{ "font", "configure" }, .Options = t.FontSpec, .positional = 1, .target = .ui, .doc = "Changes the look of a named font; each widget with the font changes (font configure)." });
+pub const font_delete = Call(.{ .name = "font_delete", .head = &.{ "font", "delete" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Deletes a named font (font delete)." });
+pub const font_measure = Call(.{ .name = "font_measure", .head = &.{ "font", "measure" }, .Options = t.FontText, .positional = 2, .Result = i64, .target = .ui, .doc = "The width in pixels of the text in the font (font measure)." });
+pub const font_families = Call(.{ .name = "font_families", .head = &.{ "font", "families" }, .Result = []const u8, .target = .ui, .doc = "The font families of the system, as a Tcl list (font families)." });
+pub const font_actual = Call(.{ .name = "font_actual", .head = &.{ "font", "actual" }, .Options = t.FontQuery, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The value of an option of the font that the system gives, such as -family or -size (font actual)." });
+pub const font_metrics = Call(.{ .name = "font_metrics", .head = &.{ "font", "metrics" }, .Options = t.FontQuery, .positional = 2, .Result = i64, .target = .ui, .doc = "A metric of the font in pixels: -ascent, -descent, -linespace, or -fixed (font metrics)." });
+
+// image
+
+pub const image_create_photo = Call(.{ .name = "image_create_photo", .head = &.{ "image", "create", "photo" }, .Options = t.Photo, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo)." });
+pub const image_delete = Call(.{ .name = "image_delete", .head = &.{ "image", "delete" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Deletes an image (image delete)." });
+pub const image_width = Call(.{ .name = "image_width", .head = &.{ "image", "width" }, .Options = t.Name, .positional = 1, .Result = i64, .target = .ui, .doc = "The width of an image in pixels (image width)." });
+pub const image_height = Call(.{ .name = "image_height", .head = &.{ "image", "height" }, .Options = t.Name, .positional = 1, .Result = i64, .target = .ui, .doc = "The height of an image in pixels (image height)." });
+pub const image_type = Call(.{ .name = "image_type", .head = &.{ "image", "type" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The type of an image, such as photo or bitmap (image type)." });
+pub const image_names = Call(.{ .name = "image_names", .head = &.{ "image", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the images, as a Tcl list (image names)." });
+
+// option
+
+pub const option_add = Call(.{ .name = "option_add", .head = &.{ "option", "add" }, .Options = t.OptionAdd, .positional = 2, .target = .ui, .doc = "Adds an entry to the option database, the default of an option for each widget that the pattern names, such as *Button.background (option add)." });
+pub const option_get = Call(.{ .name = "option_get", .head = &.{ "option", "get", "$w" }, .Options = t.OptionQuery, .positional = 2, .Result = []const u8, .doc = "The value of the option database for the widget, by the name and the class of the option, or empty (option get)." });
+pub const option_clear = Call(.{ .name = "option_clear", .head = &.{ "option", "clear" }, .target = .ui, .doc = "Empties the option database (option clear)." });
+
+// selection
+
+pub const selection_get = Call(.{ .name = "selection_get", .head = &.{ "selection", "get", "-displayof", "$w" }, .Options = t.SelectionGet, .Result = []const u8, .doc = "The data of a selection of the display of the widget, PRIMARY by default (selection get)." });
+pub const selection_clear = Call(.{ .name = "selection_clear", .head = &.{ "selection", "clear", "-displayof", "$w" }, .Options = t.SelectionName, .doc = "Clears a selection of the display of the widget, PRIMARY by default (selection clear)." });
+
+// tk
+
+pub const tk_appname = Call(.{ .name = "tk_appname", .head = &.{ "tk", "appname" }, .Result = []const u8, .target = .ui, .doc = "The name of the app (tk appname)." });
+pub const tk_set_appname = Call(.{ .name = "tk_set_appname", .head = &.{ "tk", "appname" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Sets the name of the app, and gives the name, which Tk makes unique (tk appname)." });
+pub const tk_scaling = Call(.{ .name = "tk_scaling", .head = &.{ "tk", "scaling" }, .Result = []const u8, .target = .ui, .doc = "The pixels of a point on the screen, as a decimal number (tk scaling)." });
+pub const tk_set_scaling = Call(.{ .name = "tk_set_scaling", .head = &.{ "tk", "scaling" }, .Options = t.Scaling, .positional = 1, .target = .ui, .doc = "Sets the pixels of a point, which scales the sizes in points (tk scaling)." });
+pub const tk_windowingsystem = Call(.{ .name = "tk_windowingsystem", .head = &.{ "tk", "windowingsystem" }, .Result = []const u8, .target = .ui, .doc = "The window system: aqua, win32, or x11 (tk windowingsystem)." });
+pub const tkwait_variable = Call(.{ .name = "tkwait_variable", .head = &.{ "tkwait", "variable" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Runs the events of the app until a script or a callback sets the global variable (tkwait variable)." });
+pub const tkwait_window = Call(.{ .name = "tkwait_window", .head = &.{ "tkwait", "window", "$w" }, .doc = "Runs the events of the app until the widget is destroyed (tkwait window)." });
+pub const tkwait_visibility = Call(.{ .name = "tkwait_visibility", .head = &.{ "tkwait", "visibility", "$w" }, .doc = "Runs the events of the app until the visibility of the widget changes (tkwait visibility)." });
+
 // app
 
 pub const bell = Call(.{ .name = "bell", .head = &.{ "bell", "-displayof", "$w" }, .doc = "Rings the bell of the display of the widget (bell)." });
@@ -201,7 +247,7 @@ pub const pane_add = Call(.{ .name = "pane_add", .head = &.{ "$w", "add" }, .Opt
 
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
-    Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release }),
+    Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release, bindtags_get, bindtags_set }),
     Group("wm", "The window manager: the title, the size, and the state of a toplevel window.", .{ wm_title, wm_geometry, wm_state, wm_withdraw, wm_deiconify, wm_iconify }),
     Group("winfo", "The facts of a widget: its size, its place, and its state on the screen.", .{ winfo_width, winfo_height, winfo_x, winfo_y, winfo_rootx, winfo_rooty, winfo_reqwidth, winfo_reqheight, winfo_ismapped, winfo_viewable, winfo_class, winfo_manager }),
     Group("clipboard", "The clipboard of the system.", .{ clipboard_clear, clipboard_append, clipboard_get }),
@@ -213,6 +259,11 @@ pub const groups = .{
     Group("items", "The methods of a canvas: its items, their coordinates, and their options.", .{ canvas_create_item, canvas_coords, canvas_itemconfigure, canvas_itemcget, canvas_move, canvas_delete, canvas_raise }),
     Group("tree", "The methods of a treeview: its items, their columns, and the selection.", .{ treeview_insert, treeview_delete, treeview_children, treeview_set_cell, treeview_selection, treeview_select, treeview_see }),
     Group("containers", "The methods of a panedwindow, a combobox, and a progressbar.", .{ pane_add, combobox_current, combobox_set_current, progressbar_start, progressbar_stop, progressbar_step }),
+    Group("font", "Named fonts, the size of a text in a font, and the fonts of the system.", .{ font_create, font_configure, font_delete, font_measure, font_families, font_actual, font_metrics }),
+    Group("image", "Photo images from a file or from data, which the option image of a widget names.", .{ image_create_photo, image_delete, image_width, image_height, image_type, image_names }),
+    Group("option", "The option database: the defaults of the options of the widgets by a pattern.", .{ option_add, option_get, option_clear }),
+    Group("selection", "The selections of the display, such as PRIMARY.", .{ selection_get, selection_clear }),
+    Group("tk", "The name of the app, the scale of the screen, the window system, and the waits of tkwait.", .{ tk_appname, tk_set_appname, tk_scaling, tk_set_scaling, tk_windowingsystem, tkwait_variable, tkwait_window, tkwait_visibility }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

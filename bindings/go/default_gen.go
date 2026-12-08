@@ -301,6 +301,111 @@ func TtkStyleThemeUse(name string) error {
 	return Default().TtkStyleThemeUse(name)
 }
 
+// FontCreate makes a named font, which the option font of a widget can name, and gives its name (font create).
+func FontCreate(name string, o FontSpec) (string, error) {
+	return Default().FontCreate(name, o)
+}
+
+// FontConfigure changes the look of a named font; each widget with the font changes (font configure).
+func FontConfigure(name string, o FontSpec) error {
+	return Default().FontConfigure(name, o)
+}
+
+// FontDelete deletes a named font (font delete).
+func FontDelete(name string) error {
+	return Default().FontDelete(name)
+}
+
+// FontMeasure the width in pixels of the text in the font (font measure).
+func FontMeasure(font string, text string) (int, error) {
+	return Default().FontMeasure(font, text)
+}
+
+// FontFamilies the font families of the system, as a Tcl list (font families).
+func FontFamilies() (string, error) {
+	return Default().FontFamilies()
+}
+
+// FontActual the value of an option of the font that the system gives, such as -family or -size (font actual).
+func FontActual(font string, option string) (string, error) {
+	return Default().FontActual(font, option)
+}
+
+// FontMetrics a metric of the font in pixels: -ascent, -descent, -linespace, or -fixed (font metrics).
+func FontMetrics(font string, option string) (int, error) {
+	return Default().FontMetrics(font, option)
+}
+
+// ImageCreatePhoto makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo).
+func ImageCreatePhoto(name string, o Photo) (string, error) {
+	return Default().ImageCreatePhoto(name, o)
+}
+
+// ImageDelete deletes an image (image delete).
+func ImageDelete(name string) error {
+	return Default().ImageDelete(name)
+}
+
+// ImageWidth the width of an image in pixels (image width).
+func ImageWidth(name string) (int, error) {
+	return Default().ImageWidth(name)
+}
+
+// ImageHeight the height of an image in pixels (image height).
+func ImageHeight(name string) (int, error) {
+	return Default().ImageHeight(name)
+}
+
+// ImageType the type of an image, such as photo or bitmap (image type).
+func ImageType(name string) (string, error) {
+	return Default().ImageType(name)
+}
+
+// ImageNames the names of the images, as a Tcl list (image names).
+func ImageNames() (string, error) {
+	return Default().ImageNames()
+}
+
+// OptionAdd adds an entry to the option database, the default of an option for each widget that the pattern names, such as *Button.background (option add).
+func OptionAdd(pattern string, value string) error {
+	return Default().OptionAdd(pattern, value)
+}
+
+// OptionClear empties the option database (option clear).
+func OptionClear() error {
+	return Default().OptionClear()
+}
+
+// TkAppname the name of the app (tk appname).
+func TkAppname() (string, error) {
+	return Default().TkAppname()
+}
+
+// TkSetAppname sets the name of the app, and gives the name, which Tk makes unique (tk appname).
+func TkSetAppname(name string) (string, error) {
+	return Default().TkSetAppname(name)
+}
+
+// TkScaling the pixels of a point on the screen, as a decimal number (tk scaling).
+func TkScaling() (string, error) {
+	return Default().TkScaling()
+}
+
+// TkSetScaling sets the pixels of a point, which scales the sizes in points (tk scaling).
+func TkSetScaling(factor float64) error {
+	return Default().TkSetScaling(factor)
+}
+
+// TkWindowingsystem the window system: aqua, win32, or x11 (tk windowingsystem).
+func TkWindowingsystem() (string, error) {
+	return Default().TkWindowingsystem()
+}
+
+// TkwaitVariable runs the events of the app until a script or a callback sets the global variable (tkwait variable).
+func TkwaitVariable(name string) error {
+	return Default().TkwaitVariable(name)
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)

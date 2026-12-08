@@ -87,7 +87,7 @@ pub fn gridPairs(ui: *Ui, o: *const ztk_grid_options, ws: *Words) ztk.abi.Error!
     if (o.set_column) try ws.pair("-column", .{ .int = o.column });
     if (o.set_rowspan) try ws.pair("-rowspan", .{ .int = o.rowspan });
     if (o.set_columnspan) try ws.pair("-columnspan", .{ .int = o.columnspan });
-    if (o.sticky) |s| try ws.pair("-sticky", .{ .str = std.mem.span(s) });
+    if (o.sticky) |s| try ws.pair("-sticky", try words.own(ui, s));
     if (o.set_padx_right) {
         try ws.pair("-padx", try pad(ui, o.padx, o.padx_right));
     } else if (o.set_padx) try ws.pair("-padx", .{ .int = o.padx });
@@ -110,11 +110,10 @@ pub const ztk_grid_line_options = extern struct {
 };
 
 pub fn grid_linePairs(ui: *Ui, o: *const ztk_grid_line_options, ws: *Words) ztk.abi.Error!void {
-    _ = ui;
     if (o.set_weight) try ws.pair("-weight", .{ .int = o.weight });
     if (o.set_minsize) try ws.pair("-minsize", .{ .int = o.minsize });
     if (o.set_pad) try ws.pair("-pad", .{ .int = o.pad });
-    if (o.uniform) |s| try ws.pair("-uniform", .{ .str = std.mem.span(s) });
+    if (o.uniform) |s| try ws.pair("-uniform", try words.own(ui, s));
 }
 
 pub const ztk_place_options = extern struct {

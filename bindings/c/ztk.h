@@ -56,6 +56,11 @@
 #include "ztk/items.h"
 #include "ztk/tree.h"
 #include "ztk/containers.h"
+#include "ztk/font.h"
+#include "ztk/image.h"
+#include "ztk/option.h"
+#include "ztk/selection.h"
+#include "ztk/tk.h"
 #include "ztk/app.h"
 #include "ztk/batch.h"
 #endif

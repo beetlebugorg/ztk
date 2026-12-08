@@ -46,7 +46,7 @@ export fn ztk_toast(ui: *Ui, text: [*:0]const u8, o: *const ztk_toast_options, o
 fn toastRun(ui: *Ui, text: [*:0]const u8, o: *const ztk_toast_options) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::toast" });
-    try out.add(.{ .str = std.mem.span(text) });
+    try out.add(try words.own(ui, text));
     try toastPairs(ui, o, &out);
     return ui.runText(out.items());
 }
@@ -60,7 +60,7 @@ fn tooltipRun(ui: *Ui, w: u64, text: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::tooltip" });
     try out.add(try path(ui, w));
-    try out.add(.{ .str = std.mem.span(text) });
+    try out.add(try words.own(ui, text));
     try ui.run(out.items());
 }
 
@@ -72,7 +72,7 @@ export fn ztk_has(ui: *Ui, feature: [*:0]const u8, out: *bool) c_int {
 fn hasRun(ui: *Ui, feature: [*:0]const u8) ztk.abi.Error!bool {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::has" });
-    try out.add(.{ .str = std.mem.span(feature) });
+    try out.add(try words.own(ui, feature));
     return ztk.abi.parseBool(try ui.runText(out.items())) orelse error.Refused;
 }
 

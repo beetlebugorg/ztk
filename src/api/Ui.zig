@@ -283,6 +283,111 @@ pub fn chooseDirectory(ui: *Ui, opts: types.ChooseDirectory) Error![]const u8 {
     return ui.runCall(calls.choose_directory, opts);
 }
 
+/// Makes a named font and gives its name (`font create`).
+pub fn fontCreate(ui: *Ui, spec: types.FontSpec) Error![]const u8 {
+    return ui.runCall(calls.font_create, spec);
+}
+
+/// Changes the look of a named font (`font configure`).
+pub fn fontConfigure(ui: *Ui, spec: types.FontSpec) Error!void {
+    return ui.runCall(calls.font_configure, spec);
+}
+
+/// Deletes a named font (`font delete`).
+pub fn fontDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.font_delete, types.Name{ .name = name });
+}
+
+/// The width in pixels of `text` in `font` (`font measure`).
+pub fn fontMeasure(ui: *Ui, font: []const u8, text: []const u8) Error!i64 {
+    return ui.runCall(calls.font_measure, types.FontText{ .font = font, .text = text });
+}
+
+/// The font families of the system, as a Tcl list (`font families`).
+pub fn fontFamilies(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.font_families, .{});
+}
+
+/// The value of an option of a font, such as "-size" (`font actual`).
+pub fn fontActual(ui: *Ui, font: []const u8, option: []const u8) Error![]const u8 {
+    return ui.runCall(calls.font_actual, types.FontQuery{ .font = font, .option = option });
+}
+
+/// A metric of a font in pixels, such as "-linespace" (`font metrics`).
+pub fn fontMetrics(ui: *Ui, font: []const u8, option: []const u8) Error!i64 {
+    return ui.runCall(calls.font_metrics, types.FontQuery{ .font = font, .option = option });
+}
+
+/// Makes a photo image and gives its name (`image create photo`).
+pub fn imageCreatePhoto(ui: *Ui, photo: types.Photo) Error![]const u8 {
+    return ui.runCall(calls.image_create_photo, photo);
+}
+
+/// Deletes an image (`image delete`).
+pub fn imageDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.image_delete, types.Name{ .name = name });
+}
+
+/// The width of an image in pixels (`image width`).
+pub fn imageWidth(ui: *Ui, name: []const u8) Error!i64 {
+    return ui.runCall(calls.image_width, types.Name{ .name = name });
+}
+
+/// The height of an image in pixels (`image height`).
+pub fn imageHeight(ui: *Ui, name: []const u8) Error!i64 {
+    return ui.runCall(calls.image_height, types.Name{ .name = name });
+}
+
+/// The type of an image, such as photo (`image type`).
+pub fn imageType(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.image_type, types.Name{ .name = name });
+}
+
+/// The names of the images, as a Tcl list (`image names`).
+pub fn imageNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.image_names, .{});
+}
+
+/// Adds an entry to the option database (`option add`).
+pub fn optionAdd(ui: *Ui, pattern: []const u8, value: []const u8) Error!void {
+    return ui.runCall(calls.option_add, types.OptionAdd{ .pattern = pattern, .value = value });
+}
+
+/// Empties the option database (`option clear`).
+pub fn optionClear(ui: *Ui) Error!void {
+    return ui.runCall(calls.option_clear, .{});
+}
+
+/// The name of the app (`tk appname`).
+pub fn tkAppname(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_appname, .{});
+}
+
+/// Sets the name of the app, and gives the unique name (`tk appname`).
+pub fn tkSetAppname(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.tk_set_appname, types.Name{ .name = name });
+}
+
+/// The pixels of a point, as a decimal number (`tk scaling`).
+pub fn tkScaling(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_scaling, .{});
+}
+
+/// Sets the pixels of a point (`tk scaling`).
+pub fn tkSetScaling(ui: *Ui, factor: f64) Error!void {
+    return ui.runCall(calls.tk_set_scaling, types.Scaling{ .factor = factor });
+}
+
+/// The window system: aqua, win32, or x11 (`tk windowingsystem`).
+pub fn tkWindowingsystem(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_windowingsystem, .{});
+}
+
+/// Runs the events until a global variable is set (`tkwait variable`).
+pub fn tkwaitVariable(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.tkwait_variable, types.Name{ .name = name });
+}
+
 /// Makes a variable with the value `initial`, for the `textvariable` or
 /// the `variable` of a widget (`Var.zig`).
 pub fn variable(ui: *Ui, comptime T: type, initial: T) Error!Var(T) {

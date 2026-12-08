@@ -39,7 +39,7 @@ fn clipboard_appendRun(ui: *Ui, w: u64, text: [*:0]const u8) ztk.abi.Error!void 
     try out.add(.{ .str = "-displayof" });
     try out.add(try path(ui, w));
     try out.add(.{ .str = "--" });
-    try out.add(.{ .str = std.mem.span(text) });
+    try out.add(try words.own(ui, text));
     try ui.run(out.items());
 }
 

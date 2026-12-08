@@ -23,12 +23,11 @@ pub const ztk_canvas_item_options = extern struct {
 };
 
 pub fn canvas_itemPairs(ui: *Ui, o: *const ztk_canvas_item_options, ws: *Words) ztk.abi.Error!void {
-    _ = ui;
-    if (o.fill) |s| try ws.pair("-fill", .{ .str = std.mem.span(s) });
-    if (o.outline) |s| try ws.pair("-outline", .{ .str = std.mem.span(s) });
+    if (o.fill) |s| try ws.pair("-fill", try words.own(ui, s));
+    if (o.outline) |s| try ws.pair("-outline", try words.own(ui, s));
     if (o.set_width) try ws.pair("-width", .{ .int = o.width });
-    if (o.text) |s| try ws.pair("-text", .{ .str = std.mem.span(s) });
-    if (o.tags) |s| try ws.pair("-tags", .{ .str = std.mem.span(s) });
+    if (o.text) |s| try ws.pair("-text", try words.own(ui, s));
+    if (o.tags) |s| try ws.pair("-tags", try words.own(ui, s));
 }
 
 export fn ztk_canvas_create_item(ui: *Ui, w: u64, kind: [*:0]const u8, coords: [*:0]const u8, o: *const ztk_canvas_item_options, out: *[*]const u8, out_len: *usize) c_int {
@@ -42,8 +41,8 @@ fn canvas_create_itemRun(ui: *Ui, w: u64, kind: [*:0]const u8, coords: [*:0]cons
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "create" });
-    try out.add(.{ .str = std.mem.span(kind) });
-    try out.add(.{ .str = std.mem.span(coords) });
+    try out.add(try words.own(ui, kind));
+    try out.add(try words.own(ui, coords));
     try canvas_itemPairs(ui, o, &out);
     return ui.runWidgetText(w, out.items());
 }
@@ -57,8 +56,8 @@ fn canvas_coordsRun(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]const u8)
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "coords" });
-    try out.add(.{ .str = std.mem.span(item) });
-    try out.add(.{ .str = std.mem.span(coords) });
+    try out.add(try words.own(ui, item));
+    try out.add(try words.own(ui, coords));
     try ui.runWidget(w, out.items());
 }
 
@@ -71,9 +70,9 @@ fn canvas_itemconfigureRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]co
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemconfigure" });
-    try out.add(.{ .str = std.mem.span(item) });
-    try out.add(.{ .str = std.mem.span(option) });
-    try out.add(.{ .str = std.mem.span(value) });
+    try out.add(try words.own(ui, item));
+    try out.add(try words.own(ui, option));
+    try out.add(try words.own(ui, value));
     try ui.runWidget(w, out.items());
 }
 
@@ -88,8 +87,8 @@ fn canvas_itemcgetRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemcget" });
-    try out.add(.{ .str = std.mem.span(item) });
-    try out.add(.{ .str = std.mem.span(option) });
+    try out.add(try words.own(ui, item));
+    try out.add(try words.own(ui, option));
     return ui.runWidgetText(w, out.items());
 }
 
@@ -102,7 +101,7 @@ fn canvas_moveRun(ui: *Ui, w: u64, item: [*:0]const u8, dx: i64, dy: i64) ztk.ab
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "move" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try out.add(.{ .int = dx });
     try out.add(.{ .int = dy });
     try ui.runWidget(w, out.items());
@@ -117,7 +116,7 @@ fn canvas_deleteRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try ui.runWidget(w, out.items());
 }
 
@@ -130,6 +129,6 @@ fn canvas_raiseRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "raise" });
-    try out.add(.{ .str = std.mem.span(item) });
+    try out.add(try words.own(ui, item));
     try ui.runWidget(w, out.items());
 }

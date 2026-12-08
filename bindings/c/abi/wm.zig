@@ -23,7 +23,7 @@ fn wm_titleRun(ui: *Ui, w: u64, title: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "title" });
     try out.add(try path(ui, w));
-    try out.add(.{ .str = std.mem.span(title) });
+    try out.add(try words.own(ui, title));
     try ui.run(out.items());
 }
 
@@ -37,7 +37,7 @@ fn wm_geometryRun(ui: *Ui, w: u64, geometry: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "geometry" });
     try out.add(try path(ui, w));
-    try out.add(.{ .str = std.mem.span(geometry) });
+    try out.add(try words.own(ui, geometry));
     try ui.run(out.items());
 }
 

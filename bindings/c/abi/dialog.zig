@@ -24,12 +24,12 @@ pub const ztk_message_box_options = extern struct {
 };
 
 pub fn message_boxPairs(ui: *Ui, o: *const ztk_message_box_options, ws: *Words) ztk.abi.Error!void {
-    if (o.title) |s| try ws.pair("-title", .{ .str = std.mem.span(s) });
-    if (o.message) |s| try ws.pair("-message", .{ .str = std.mem.span(s) });
-    if (o.detail) |s| try ws.pair("-detail", .{ .str = std.mem.span(s) });
-    if (o.icon) |s| try ws.pair("-icon", .{ .str = std.mem.span(s) });
-    if (o.type_) |s| try ws.pair("-type", .{ .str = std.mem.span(s) });
-    if (o.default_) |s| try ws.pair("-default", .{ .str = std.mem.span(s) });
+    if (o.title) |s| try ws.pair("-title", try words.own(ui, s));
+    if (o.message) |s| try ws.pair("-message", try words.own(ui, s));
+    if (o.detail) |s| try ws.pair("-detail", try words.own(ui, s));
+    if (o.icon) |s| try ws.pair("-icon", try words.own(ui, s));
+    if (o.type_) |s| try ws.pair("-type", try words.own(ui, s));
+    if (o.default_) |s| try ws.pair("-default", try words.own(ui, s));
     if (o.parent != 0) try ws.pair("-parent", try path(ui, o.parent));
 }
 
@@ -40,8 +40,8 @@ pub const ztk_choose_color_options = extern struct {
 };
 
 pub fn choose_colorPairs(ui: *Ui, o: *const ztk_choose_color_options, ws: *Words) ztk.abi.Error!void {
-    if (o.initialcolor) |s| try ws.pair("-initialcolor", .{ .str = std.mem.span(s) });
-    if (o.title) |s| try ws.pair("-title", .{ .str = std.mem.span(s) });
+    if (o.initialcolor) |s| try ws.pair("-initialcolor", try words.own(ui, s));
+    if (o.title) |s| try ws.pair("-title", try words.own(ui, s));
     if (o.parent != 0) try ws.pair("-parent", try path(ui, o.parent));
 }
 
@@ -55,11 +55,11 @@ pub const ztk_file_dialog_options = extern struct {
 };
 
 pub fn file_dialogPairs(ui: *Ui, o: *const ztk_file_dialog_options, ws: *Words) ztk.abi.Error!void {
-    if (o.title) |s| try ws.pair("-title", .{ .str = std.mem.span(s) });
-    if (o.initialdir) |s| try ws.pair("-initialdir", .{ .str = std.mem.span(s) });
-    if (o.initialfile) |s| try ws.pair("-initialfile", .{ .str = std.mem.span(s) });
-    if (o.defaultextension) |s| try ws.pair("-defaultextension", .{ .str = std.mem.span(s) });
-    if (o.filetypes) |s| try ws.pair("-filetypes", .{ .str = std.mem.span(s) });
+    if (o.title) |s| try ws.pair("-title", try words.own(ui, s));
+    if (o.initialdir) |s| try ws.pair("-initialdir", try words.own(ui, s));
+    if (o.initialfile) |s| try ws.pair("-initialfile", try words.own(ui, s));
+    if (o.defaultextension) |s| try ws.pair("-defaultextension", try words.own(ui, s));
+    if (o.filetypes) |s| try ws.pair("-filetypes", try words.own(ui, s));
     if (o.parent != 0) try ws.pair("-parent", try path(ui, o.parent));
 }
 
@@ -72,8 +72,8 @@ pub const ztk_choose_directory_options = extern struct {
 };
 
 pub fn choose_directoryPairs(ui: *Ui, o: *const ztk_choose_directory_options, ws: *Words) ztk.abi.Error!void {
-    if (o.title) |s| try ws.pair("-title", .{ .str = std.mem.span(s) });
-    if (o.initialdir) |s| try ws.pair("-initialdir", .{ .str = std.mem.span(s) });
+    if (o.title) |s| try ws.pair("-title", try words.own(ui, s));
+    if (o.initialdir) |s| try ws.pair("-initialdir", try words.own(ui, s));
     if (o.set_mustexist) try ws.pair("-mustexist", .{ .int = @intFromBool(o.mustexist) });
     if (o.parent != 0) try ws.pair("-parent", try path(ui, o.parent));
 }
