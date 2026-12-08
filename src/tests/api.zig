@@ -870,6 +870,14 @@ test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
     try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p") }));
     // A toplevel is the error of Tcl.
     try t.expectError(error.Refused, fast.pack(&c, try c.handle("."), Opts{}));
+    // Another pack, then the original back: the path of Tcl, then the
+    // fast path again (the command of a fast path stays only for one
+    // epoch of the interp).
+    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+    _ = try ui.it.eval("rename pack tk_pack; proc pack args {}");
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+    _ = try ui.it.eval("rename pack {}; rename tk_pack pack");
+    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{}));
     // A trace on pack, or another pack: the path of Tcl.
     _ = try ui.it.eval("proc saw args {}; trace add execution pack enter saw");
     try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
