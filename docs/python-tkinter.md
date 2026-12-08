@@ -3,7 +3,7 @@
 Python's `tkinter` is a small C module, `_tkinter`, over the libraries libtcl8.6 and libtk8.6. libztk is one shared library with ztcl and ztk that has the C API of Tcl 8.6 and the part of the C API of Tk 8.6 that `_tkinter` and common extensions call. A tkinter program runs on ztk with no change to the program and no change to Python.
 
 > [!WARNING]
-> libztk is new. It runs on Linux and macOS, and its C programs run on Windows. The table below gives the programs that were checked and the gaps that are known.
+> libztk is new. It runs on Linux, macOS, and Windows. The table below gives the programs that were checked and the gaps that are known.
 
 ## Build and run
 
@@ -32,7 +32,7 @@ zig cc -o app.exe app.c zig-out/lib/tcl86t.lib zig-out/lib/tk86t.lib
 cp zig-out/bin/tcl86t.dll zig-out/bin/tk86t.dll .
 ```
 
-The `_tkinter` of python.org loads the Tcl and Tk DLLs of its own folder, so tkinter on libztk comes with ztk#890.
+The `_tkinter` of python.org links the Tcl and Tk DLLs of its own folder by name. The wheel ztk-tkinter (below) loads ours first, so tkinter runs on libztk with no change to the install.
 
 The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk. Use it with the Tcl headers of the kit of libztcl (`zig build libztcl` in ztcl) to build a C program such as SaVi.
 
@@ -60,6 +60,32 @@ The backend comes from the environment:
 | Windows | Win32, with Direct3D 12 (`ZTK_RENDERER` as for `ztk`). |
 
 `ZTK_NO_ANIMATION=1` turns the transitions off. `tk windowingsystem` gives `x11` on Linux, `aqua` on macOS, and `win32` on Windows, so a program that tests for `x11`, `win32`, or `aqua` runs the code of its system.
+
+## The wheel ztk-tkinter
+
+`pip install` of the wheel makes the stock `_tkinter` of a Python use libztk, with no change to the Python install (ztk#886, ztk#890). Build it from the libraries of each level:
+
+```sh
+zig build libztk -Dtcl-api=8.6 -Doptimize=ReleaseFast -p out
+zig build libztk -Dtcl-api=9.0 -Doptimize=ReleaseFast -p out
+zig-out/bin/ztk --headless tools/libztk/wheel.tcl dist out
+python3 -m pip install dist/ztk_tkinter-*.whl
+python3 -m ztk_tkinter
+```
+
+The wheel has the package `ztk_tkinter` (`packaging/python`), the libraries of each level in `ztk_tkinter/lib/LEVEL/`, and `ztk_tkinter.pth`, which calls `ztk_tkinter.install()` at the start of each Python. `install()` puts a finder at the front of `sys.meta_path`. At the first import of `_tkinter`, the finder reads the file of the stock module and finds the level that it links, by the first match in this order: `libtcl9.1` or `tcl91.dll` gives 9.1, `libtcl9.0` or `tcl90.dll` gives 9.0, and `libtcl8.6`, `tcl86t.dll`, or `Tcl.framework/Versions/8.6` gives 8.6. It loads our Tcl library and then our Tk library of that level, with `ctypes.CDLL(path, mode=RTLD_GLOBAL)` on Linux and `ctypes.WinDLL(path)` on Windows. Then the import goes on: the stock module loads, and the system gives it the libraries in memory, by their names. A module with no match, or a level with no libraries in the wheel, leaves the stock Tk, with one warning on stderr.
+
+`python -m ztk_tkinter` prints the level, the stock module, and our libraries. `ZTK_TKINTER=0` gives the stock Tk.
+
+`tools/libztk/wheel.tcl` reads the platform from the libraries: `win_amd64` for DLLs of x86-64, and `manylinux_2_28_x86_64` or `manylinux_2_28_aarch64` for ELF libraries. Its version is the one of `build.zig.zon`, in the form of PEP 440. The Python 3.14 of python.org imports five `mp_*` functions from `libtommath.dll`: the wheel has no `libtommath.dll`, and the stock one works with the bignums of libztcl. The package keeps the name ztk-tkinter until the owner names it (#223).
+
+`tests/ztk-tkinter.sh WHEEL PYTHON...` tests the wheel in a new venv of each Python: `python -m ztk_tkinter`, `hello.py`, `tclonly.py`, and `photo.py` of `tests/libztk`, our libraries in the module list of the process (`tests/libztk/modules.py`), and the stock ones with `ZTK_TKINTER=0`. `tests/libztk/level.py` checks the level rule with small fake files. The job Test (Windows) of CI runs it with the Python of `actions/setup-python`.
+
+| Python | Tcl and Tk of its `_tkinter` | Result |
+|---|---|---|
+| python.org 3.13.17, Windows 11 x64 | `tcl86t.dll`, `tk86t.dll` (8.6.15) | Level 8.6, each test passes (2026-12-08). |
+| python.org 3.14.10, Windows 11 x64 | `tcl90.dll`, `tcl9tk90.dll`, `libtommath.dll` (9.0.4) | Level 9.0, each test passes (2026-12-08). |
+| The Microsoft Store Python | | Not run: the host has none. |
 
 ## What libztk has
 
