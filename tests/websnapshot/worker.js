@@ -20,7 +20,7 @@ const ev = (t) => {
   return r;
 };
 try {
-  const { instance } = await WebAssembly.instantiateStreaming(fetch("ztk.wasm"), { env });
+  const { instance } = await WebAssembly.instantiateStreaming(fetch("ztk.wasm"), { env, ztcl_host: { dom: () => -1 } });
   ex = instance.exports;
   // The font files of the web build, in the slots of FONT_FILES of ztk.js.
   for (const [slot, name] of ["InterVariable.ttf", "JetBrainsMonoVariable.ttf"].entries()) {

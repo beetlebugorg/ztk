@@ -100,7 +100,9 @@ proc theme::groups {} {
     # A menu: a panel that floats. Its ring sets it off; it has no blur.
     rule Menu "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 1]" "box-shadow: 0 0 0 [ln ring-panel] var(--ring)"
     rule "Menu::item, Menu::item-active" "padding: [sp 1] [sp 3]" "border-radius: [rd s]"
-    rule Canvas "border: [ln line] solid var(--line)" "border-radius: [rd m]"
+    # No border width: a canvas has the size of its -width and -height,
+    # as in Tk. A canvas with -borderwidth gets the line color.
+    rule Canvas "border-color: var(--line)" "border-radius: [rd m]"
     rule "Panedwindow::sash-active, TPanedwindow::sash-active" "border-radius: [rd s]"
     # A notebook shows the color of what it sits on, as a frame does.
     rule TNotebook "background-color: transparent"

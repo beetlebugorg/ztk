@@ -106,13 +106,13 @@ command ttk::style {
         synopsis {ttk::style theme create THEME ?-parent PARENT? ?-settings SCRIPT?}
         summary {Lists, changes, and makes the themes.}
         description {
-            `names` gives the name of each theme: `clam`, `alt`, `default`, and `classic`, and the themes of the script. `use` with no THEME gives the current theme. With THEME, it makes THEME the theme of each themed widget.
+            `names` gives the name of each theme: `ember`, `clam`, `alt`, `default`, and `classic`, and the themes of the script. `use` with no THEME gives the current theme: `ember` at the start, the default look of ztk. With THEME, it makes THEME the theme of each themed widget.
 
             `create` makes a new theme with the styles of PARENT, or of the theme `default` with no PARENT. `settings THEME SCRIPT` runs SCRIPT with THEME as the current theme of the `ttk::style` commands, so a `configure` in it changes the styles of THEME.
         }
         returns {A list of names, a name, or an empty string.}
         see {{ttk::style configure}}
-        example {ttk::style theme use} default
+        example {ttk::style theme use} ember
         example {
             ttk::style theme create mine -parent default
             ttk::style theme settings mine {ttk::style configure TLabel -foreground green}

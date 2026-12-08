@@ -113,7 +113,7 @@ Labelframe::label, TLabelframe::label { font-weight: 700; font-size: 13px; paddi
 Menubutton, TMenubutton { padding: 4px 24px 4px 12px; }
 Menu { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Menu::item, Menu::item-active { padding: 4px 12px; border-radius: 2px; }
-Canvas { border: 1px solid var(--line); border-radius: 3px; }
+Canvas { border-color: var(--line); border-radius: 3px; }
 Panedwindow::sash-active, TPanedwindow::sash-active { border-radius: 2px; }
 TNotebook { background-color: transparent; }
 TNotebook TFrame { background-color: var(--surface); }
