@@ -144,9 +144,10 @@ void main() {
         return;
     }
     Quad q = quads[f_quad];
-    // The paint is in the space of the quad before the move of its node.
+    // The paint is in the space of the quad before the move and the
+    // scale of its node.
     uint node = q.shape_node >> 16u;
-    vec2 at = node == 0u ? p : p - nodes[node].t.xy;
+    vec2 at = node == 0u ? p : (p - nodes[node].t.xy) / nodes[node].t.z;
     vec4 c = f_paint == 1u ? rampColor(q, rampT(q, at)) : tileColor(q, at);
     c *= q.fill;
     float a = c.a * q.params.w;

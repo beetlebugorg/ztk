@@ -158,7 +158,9 @@ pub const Batch = struct {
             b.culled = 0;
             return;
         }
-        for (quads, 0..) |*q, i| {
+        for (quads, 0..) |*q_in, i| {
+            const qr = flatOf(scene, q_in);
+            const q = &qr;
             if (!isSolid(q) or q.fill[3] * q.params[3] < 1) continue;
             const r = place(q, nodes, 0);
             if ((r[2] - r[0]) * (r[3] - r[1]) >= occluder_area and r[2] > r[0] and r[3] > r[1])
@@ -167,8 +169,10 @@ pub const Batch = struct {
         const occ = b.occluders.items;
         // The occluders after quad i are occ[first..].
         var first: usize = 0;
-        for (quads, 0..) |*q, i| {
+        for (quads, 0..) |*q_in, i| {
             while (first < occ.len and occ[first].index <= i) first += 1;
+            const qr = flatOf(scene, q_in);
+            const q = &qr;
             const r = reach(q, nodes);
             if (r[2] <= r[0] or r[3] <= r[1]) continue;
             // A draw of the damage keeps only the quads that reach its boxes.
@@ -177,9 +181,21 @@ pub const Batch = struct {
                 if (o.r[0] <= r[0] and o.r[1] <= r[1] and o.r[2] >= r[2] and o.r[3] >= r[3]) break true;
             } else false;
             if (hidden) continue;
-            if (!(opts.split and try b.split(q))) try b.kept.append(b.gpa, q.*);
+            // A mesh keeps its node: meshgpu.zig scales its points.
+            const keep = if (q_in.kind == @backingInt(Kind.mesh)) q_in else q;
+            if (!(opts.split and try b.split(keep))) try b.kept.append(b.gpa, keep.*);
         }
         b.culled = quads.len -| b.kept.items.len;
+    }
+
+    /// The quad Q, resolved to node 0 (`Scene.resolve`) when its node
+    /// scales: the cull, the occluders, the cuts, and the pipelines of a
+    /// quad then see its pixels on the target, which a scale moves off
+    /// whole pixels. A quad of a node that only moves stays as it is, and
+    /// the vertex shader moves it.
+    fn flatOf(scene: *const Scene, q: *const Quad) Quad {
+        if (q.node == 0 or q.node >= scene.nodes.items.len or scene.nodes.items[q.node].s == 1) return q.*;
+        return scene.resolve(q.*);
     }
 
     /// Cuts an opaque box with a whole-pixel rectangle and whole-pixel

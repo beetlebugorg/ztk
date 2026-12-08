@@ -48,10 +48,42 @@ layout(location = 10) flat out uint f_shape;
 void main() {
     vec4 rect_in = a_rect;
     vec4 clip_in = a_clip;
+    vec4 radii = a_radii;
+    vec4 border = a_border;
+    vec4 fill = a_fill;
+    vec4 fill2 = a_fill2;
+    vec4 uv = a_uv;
+    vec4 params = a_params;
     uint node = a_shape >> 16u;
     if (node != 0u) {
+        // The scale of the node (n.t.z, `Node.s`), then its move: the
+        // sizes of each kind as `Scene.resolve` scales them.
         Node n = nodes[node];
-        rect_in.xy += n.t.xy;
+        float k = n.t.z;
+        rect_in = vec4(rect_in.xy * k + n.t.xy, rect_in.zw * k);
+        // A scaled clip has its edges on whole pixels (`Scene.resolve`).
+        if (k != 1.0) {
+            vec2 e0 = floor(clip_in.xy * k + 0.5);
+            clip_in = vec4(e0, floor((clip_in.xy + clip_in.zw) * k + 0.5) - e0);
+        }
+        radii *= k;
+        if (a_kind == 0u || a_kind == 4u) border *= k;
+        if (a_kind == 1u) {
+            params.z *= k;
+            if (a_params.x > 1.5) {
+                uv = vec4(a_uv.xy * k + n.t.xy, a_uv.z * k, a_uv.w < 0.0 ? a_uv.w : a_uv.w * k);
+            } else if (a_params.x > 0.5) {
+                uv = vec4(a_uv.xy * k + n.t.xy, a_uv.zw * k);
+                fill2 *= k;
+            }
+        }
+        // The matrix of a ramp takes a device point to the paint: a point
+        // of the quad first moves back, then scales back.
+        if (a_kind == 6u) {
+            vec2 t = n.t.xy;
+            fill2.xy -= vec2(a_fill.x * t.x + a_fill.z * t.y, a_fill.y * t.x + a_fill.w * t.y) / k;
+            fill = a_fill / k;
+        }
         vec2 c0 = max(clip_in.xy + n.t.xy, n.clip.xy);
         vec2 c1 = min(clip_in.xy + clip_in.zw + n.t.xy, n.clip.xy + n.clip.zw);
         clip_in = vec4(c0, max(c1 - c0, vec2(0.0)));
@@ -59,7 +91,7 @@ void main() {
 
     float pad = 0.0;
     if (a_kind == 0u || a_kind == 6u) pad = 1.0;
-    if (a_kind == 1u) pad = max(a_params.z, 1.0) + 1.0;
+    if (a_kind == 1u) pad = max(params.z, 1.0) + 1.0;
     vec2 lo = rect_in.xy - pad;
     vec2 hi = rect_in.xy + rect_in.zw + pad;
     lo = max(lo, clip_in.xy);
@@ -75,19 +107,13 @@ void main() {
     else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
     gl_Position = vec4(ndc, 0.0, 1.0);
     f_rect = rect_in;
-    f_radii = a_radii;
-    f_border = a_border;
-    f_fill = a_fill;
-    f_fill2 = a_fill2;
-    // The matrix of a ramp takes a device point to the paint: a point of
-    // the moved quad first moves back (`Scene.resolve`).
-    if (a_kind == 6u && node != 0u) {
-        vec2 t = nodes[node].t.xy;
-        f_fill2.xy -= vec2(a_fill.x * t.x + a_fill.z * t.y, a_fill.y * t.x + a_fill.w * t.y);
-    }
+    f_radii = radii;
+    f_border = border;
+    f_fill = fill;
+    f_fill2 = fill2;
     f_border_color = a_border_color;
-    f_uv = a_uv;
-    f_params = a_params;
+    f_uv = uv;
+    f_params = params;
     f_kind = a_kind;
     f_shape = a_shape;
 }

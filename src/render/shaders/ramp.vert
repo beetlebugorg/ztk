@@ -40,14 +40,23 @@ void main() {
     vec4 rect_in = a_rect;
     vec4 clip_in = a_clip;
     f_fill2 = a_fill2;
+    f_fill = a_fill;
     if (a_node != 0u) {
         Node n = nodes[a_node];
-        rect_in.xy += n.t.xy;
+        // The scale of the node (n.t.z, `Node.s`), then its move.
+        float k = n.t.z;
+        rect_in = vec4(rect_in.xy * k + n.t.xy, rect_in.zw * k);
+        // A scaled clip has its edges on whole pixels (`Scene.resolve`).
+        if (k != 1.0) {
+            vec2 e0 = floor(clip_in.xy * k + 0.5);
+            clip_in = vec4(e0, floor((clip_in.xy + clip_in.zw) * k + 0.5) - e0);
+        }
         vec2 c0 = max(clip_in.xy + n.t.xy, n.clip.xy);
         vec2 c1 = min(clip_in.xy + clip_in.zw + n.t.xy, n.clip.xy + n.clip.zw);
         clip_in = vec4(c0, max(c1 - c0, vec2(0.0)));
         vec2 t = n.t.xy;
-        f_fill2.xy -= vec2(a_fill.x * t.x + a_fill.z * t.y, a_fill.y * t.x + a_fill.w * t.y);
+        f_fill2.xy -= vec2(a_fill.x * t.x + a_fill.z * t.y, a_fill.y * t.x + a_fill.w * t.y) / k;
+        f_fill = a_fill / k;
     }
     vec2 lo = max(rect_in.xy, clip_in.xy);
     vec2 hi = min(rect_in.xy + rect_in.zw, clip_in.xy + clip_in.zw);
@@ -59,7 +68,6 @@ void main() {
     else if (pc.rot == 2u) ndc = -ndc;
     else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
     gl_Position = vec4(ndc, 0.0, 1.0);
-    f_fill = a_fill;
     f_border_color = a_border_color;
     f_uv = a_uv;
     f_params = a_params;
