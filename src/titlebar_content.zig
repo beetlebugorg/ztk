@@ -136,15 +136,21 @@ fn area(app: *App, top: *Widget, win: *plat.Window, a: plat.TitlebarArea) plat.T
 
 /// Clears the room of the parts of the system in the row of the bar, when
 /// the backend draws them under the content (`TitlebarSlots.clear`), so
-/// the buttons of the caption of Windows show there.
+/// the buttons of the caption of Windows show there. When the bar shows a
+/// material (`backdrop`), the room of the parts of the system shows the
+/// same material, so the row has one fill: on macOS the window buttons
+/// stand on it too.
 pub fn paintSlots(top: *Widget, b: anytype) !void {
     const st = &top.app.wmOf(top).content;
-    if (st.bar == null or !st.slots.clear) return;
+    const bar = st.bar orelse return;
+    const material = bar.style.backdrop;
+    if (!st.slots.clear and material == .none) return;
+    const m: @import("scene.zig").Material = if (material == .none) .titlebar else material;
     const h = height(top);
     const left: i32 = @intFromFloat(@ceil(st.slots.left));
     const right: i32 = @intFromFloat(@ceil(st.slots.right));
-    if (left > 0) try b.hole(.{ .x = 0, .y = 0, .w = left, .h = h }, .{ 0, 0, 0, 0 }, .titlebar);
-    if (right > 0) try b.hole(.{ .x = top.geom.w - right, .y = 0, .w = right, .h = h }, .{ 0, 0, 0, 0 }, .titlebar);
+    if (left > 0) try b.hole(.{ .x = 0, .y = 0, .w = left, .h = h }, .{ 0, 0, 0, 0 }, m);
+    if (right > 0) try b.hole(.{ .x = top.geom.w - right, .y = 0, .w = right, .h = h }, .{ 0, 0, 0, 0 }, m);
 }
 
 /// The boxes of the mapped children of the bar, in the window.
