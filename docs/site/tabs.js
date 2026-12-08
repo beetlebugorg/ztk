@@ -1,29 +1,58 @@
 // SPDX-License-Identifier: BSD-2-Clause
-// The tab groups of a page (`<!-- tabs -->` in the Markdown,
-// docs/site/fm/ztk.tcl). A group works with no script: each tab is a
-// radio input. This file selects the tab of the same name in each other
-// group, and keeps the name in localStorage for the next page.
+// The language of a page with tab groups (`<!-- tabs -->` in the
+// Markdown, and the language switch of the reference: z::tabs and
+// z::langs of docs/site/fm/ztk.tcl). A group works with no script: each
+// tab is a radio input with its bar of tabs.
+//
+// With the script, the page has one switch: a menu Language in the top
+// bar, next to the theme button. The menu opens the tab of its language
+// in each group of the page and hides the bars of tabs, so the whole page
+// is in one language. A group with no tab of that language shows its
+// first tab. The menu keeps the language in localStorage for the next
+// page.
 const key = "ztk-docs-tab";
-const inputs = [...document.querySelectorAll(".tabs > input[data-tab]")];
+const order = ["Tcl", "C", "Zig", "Go", "Rust", "JavaScript"];
+const groups = [...document.querySelectorAll(".tabs")];
+const tabsOf = (g) => [...g.querySelectorAll(":scope > input[data-tab]")];
 
-function select(name, from) {
-  for (const input of inputs) {
-    if (input !== from && input.dataset.tab === name) input.checked = true;
+// The languages of the page, in the order of the menu, then the other
+// names of tabs in the order of the page.
+const names = [...new Set(groups.flatMap((g) => tabsOf(g).map((i) => i.dataset.tab)))];
+const langs = [...order.filter((n) => names.includes(n)), ...names.filter((n) => !order.includes(n))];
+
+function choose(name) {
+  for (const g of groups) {
+    const tabs = tabsOf(g);
+    (tabs.find((i) => i.dataset.tab === name) ?? tabs[0]).checked = true;
   }
+  document.documentElement.dataset.lang = name;
 }
 
-for (const input of inputs) {
-  input.addEventListener("change", () => {
-    // The page keeps its scroll position: the height of a group above
-    // the reader can change with its tab.
-    const top = input.parentElement.getBoundingClientRect().top;
-    select(input.dataset.tab, input);
-    window.scrollBy(0, input.parentElement.getBoundingClientRect().top - top);
-    try { localStorage.setItem(key, input.dataset.tab); } catch { /* A private window has no storage. */ }
+if (langs.length > 1) {
+  let saved = null;
+  try { saved = localStorage.getItem(key); } catch { /* A private window has no storage. */ }
+  const start = langs.includes(saved) ? saved : langs[0];
+
+  const label = document.createElement("label");
+  label.className = "lang-switch";
+  const text = document.createElement("span");
+  text.textContent = "Language";
+  const menu = document.createElement("select");
+  for (const n of langs) menu.append(new Option(n, n, false, n === start));
+  label.append(text, menu);
+  const end = document.querySelector(".bb-end");
+  if (end) end.insertBefore(label, end.querySelector(".bb-theme"));
+  else (groups[0].closest("article, main") ?? document.body).prepend(label);
+
+  menu.addEventListener("change", () => {
+    // The page keeps its scroll position: a group above the reader can
+    // change its height with the language.
+    const anchor = groups.find((g) => g.getBoundingClientRect().bottom > 0) ?? groups[0];
+    const top = anchor.getBoundingClientRect().top;
+    choose(menu.value);
+    window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+    try { localStorage.setItem(key, menu.value); } catch { /* A private window has no storage. */ }
   });
+  document.documentElement.classList.add("one-lang");
+  choose(start);
 }
-
-try {
-  const saved = localStorage.getItem(key);
-  if (saved) select(saved, null);
-} catch { /* A private window has no storage. */ }

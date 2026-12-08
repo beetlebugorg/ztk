@@ -1396,11 +1396,11 @@ proc z::langCall {lang w} {
     switch -- $lang {
         c {
             set k [dict get $w kind]
-            return "[dict get $w c_options] opts = { .FIELD = VALUE, ... };\nztk_widget $k;\nint rc = [dict get $w c](ui, parent, &opts, &$k);"
+            return "[dict get $w c_options] opts = {\n    .FIELD = VALUE,\n    ...\n};\nztk_widget $k;\nint rc = [dict get $w c](ui, parent, &opts, &$k);"
         }
-        zig { return "const $v = try [dict get $w zig](&ui, parent, .{ .FIELD = VALUE, ... });" }
-        go { return "$v, err := [dict get $w go](parent, [dict get $w go_options]{Field: VALUE, ...})" }
-        rust { return "let $v = [dict get $w rust](&parent, [dict get $w rust_options] { field: VALUE, ..Default::default() })?;" }
+        zig { return "const $v = try [dict get $w zig](&ui, parent, .{\n    .FIELD = VALUE,\n    ...\n});" }
+        go { return "$v, err := [dict get $w go](parent, [dict get $w go_options]{\n    Field: VALUE,\n    ...\n})" }
+        rust { return "let $v = [dict get $w rust](&parent, [dict get $w rust_options] {\n    field: VALUE,\n    ..Default::default()\n})?;" }
     }
 }
 
