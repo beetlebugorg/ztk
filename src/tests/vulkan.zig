@@ -360,12 +360,22 @@ test "vulkan: an exported target maps as a linear dma-buf" {
 /// leaves out.
 fn buildShortcutScene(gpa: std.mem.Allocator, s: *Scene, variant: usize) !void {
     s.reset(400, 300);
-    // At 1.25 the edges of most boxes fall between pixels.
-    var b = scene_mod.Builder.init(gpa, s, 1.25);
+    // At 1 the boxes are on whole pixels, and `slice` cuts them. At 1.25
+    // the edges of most boxes fall between pixels, and `split` cuts them
+    // into strips.
+    var b = scene_mod.Builder.init(gpa, s, if (variant % 2 == 0) 1 else 1.25);
     const fv: f32 = @floatFromInt(variant);
     const iv: i32 = @intCast(variant);
-    // A full background, then boxes that the later big box hides.
-    try b.box(.{ .x = 0, .y = 0, .w = 320, .h = 240 }, .{ .fill = .{ .r = 30, .g = 58, .b = 138 } });
+    // A background of 3 stops at 135 degrees, in two parts, then boxes that the later big box hides.
+    const navy: geom.Color = .{ .r = 30, .g = 58, .b = 138 };
+    const gold: geom.Color = .{ .r = 192, .g = 160, .b = 32 };
+    const green: geom.Color = .{ .r = 6, .g = 105, .b = 76 };
+    try b.box(.{ .x = 0, .y = 0, .w = 320, .h = 240 }, .{ .fill = navy, .fill2 = gold, .gradient_angle_deg = 135, .window = .{ 0, 0.5, 0 } });
+    try b.box(.{ .x = 0, .y = 0, .w = 320, .h = 240 }, .{ .fill = gold, .fill2 = green, .gradient_angle_deg = 135, .window = .{ 0.5, 1, 1 } });
+    // An opaque card with a gradient and round corners, one with a border, and a translucent one.
+    try b.box(.{ .x = 100 + iv, .y = 180, .w = 120, .h = 50 }, .{ .fill = gold, .fill2 = navy, .gradient_angle_deg = 160, .radii = .{ 9, 9, 9, 9 } });
+    try b.box(.{ .x = 240, .y = 150, .w = 70, .h = 80 }, .{ .fill = green, .fill2 = gold, .radii = .{ 5, 5, 5, 5 }, .border = .{ 2, 2, 2, 2 }, .border_color = navy });
+    try b.box(.{ .x = 60, .y = 100, .w = 90, .h = 60 }, .{ .fill = gold, .fill2 = .{ .r = 6, .g = 105, .b = 76, .a = 100 }, .gradient_angle_deg = 90 });
     try b.box(.{ .x = 40, .y = 40, .w = 30, .h = 20 }, .{ .fill = .{ .r = 200, .g = 0, .b = 0 }, .radii = .{ 4, 4, 4, 4 } });
     try b.box(.{ .x = 15, .y = 13, .w = 141 + iv, .h = 91 }, .{ .fill = .{ .r = 240, .g = 240, .b = 230 }, .radii = .{ 12, 3, 20, 0 }, .border = .{ 2, 3, 1, 4 }, .border_color = .{ .r = 10, .g = 10, .b = 10 } });
     try b.box(.{ .x = 170, .y = 20, .w = 130, .h = 100 }, .{ .fill = .{ .r = 6, .g = 105, .b = 76 }, .radii = .{ 16, 16, 16, 16 } });
@@ -376,6 +386,7 @@ fn buildShortcutScene(gpa: std.mem.Allocator, s: *Scene, variant: usize) !void {
     b.popClip();
     _ = try b.pushNode(3 + fv * 2, -5, .{ 160, 130, 150, 100 });
     try b.box(.{ .x = 165, .y = 140, .w = 120, .h = 90 }, .{ .fill = .{ .r = 90, .g = 20, .b = 140 }, .radii = .{ 6, 6, 6, 6 }, .opacity = 1 });
+    try b.box(.{ .x = 168, .y = 200, .w = 110, .h = 28 }, .{ .fill = navy, .fill2 = green, .gradient_angle_deg = 45, .radii = .{ 4, 4, 4, 4 } });
     // Hidden inside the node by the next box.
     try b.box(.{ .x = 180, .y = 150, .w = 20, .h = 20 }, .{ .fill = .{ .r = 0, .g = 200, .b = 0 } });
     try b.box(.{ .x = 170, .y = 145, .w = 100, .h = 70 }, .{ .fill = .{ .r = 250, .g = 200, .b = 0 } });
@@ -406,6 +417,8 @@ test "vulkan: hidden quads left out and split boxes draw the same bytes" {
         v.shortcuts = true;
         try v.draw(&s, &atlas);
         try t.expect(v.stats.culled > 0 or v.kept.items.len > s.quads.items.len);
+        try t.expect(v.stats.drawn[1] > 0 and v.stats.drawn[2] > 0);
+        if (variant % 2 == 0) try t.expect(v.stats.sliced > 0);
         try v.readPixels(target, &on);
         try t.expectEqualSlices(u8, off.pixels, on.pixels);
     }

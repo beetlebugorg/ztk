@@ -108,6 +108,8 @@ const mesh_frag_spv = @embedFile("mesh_frag_spv");
 const meshgpu = @import("meshgpu.zig");
 const solid_vert_spv = @embedFile("solid_vert_spv");
 const solid_frag_spv = @embedFile("solid_frag_spv");
+const grad_vert_spv = @embedFile("grad_vert_spv");
+const grad_frag_spv = @embedFile("grad_frag_spv");
 
 pub const Options = struct {
     /// The index of the physical device, or null for the default.
@@ -334,6 +336,10 @@ pub const Stats = struct {
     quad_bytes: u64 = 0,
     /// The quads that `cull` left out of the last frame.
     culled: usize = 0,
+    /// The quads of the last frame that each pipeline drew: main, solid, gradient.
+    drawn: [3]usize = .{ 0, 0, 0 },
+    /// The boxes of the last frame that `slice` cut into nine pieces.
+    sliced: usize = 0,
 };
 
 /// The push constants of both shaders: the size of the scene, and the
@@ -374,6 +380,10 @@ pub const Vulkan = struct {
     solid_pipeline: c.VkPipeline = null,
     solid_vert_module: c.VkShaderModule = null,
     solid_frag_module: c.VkShaderModule = null,
+    /// The pipeline of the gradient boxes (`isGradient`): no coverage, no border, the gradient math only.
+    grad_pipeline: c.VkPipeline = null,
+    grad_vert_module: c.VkShaderModule = null,
+    grad_frag_module: c.VkShaderModule = null,
     vert_module: c.VkShaderModule = null,
     frag_module: c.VkShaderModule = null,
     /// The pipeline of the meshes of the drawing API: triangles of
@@ -398,8 +408,10 @@ pub const Vulkan = struct {
     instances: Buffer = .{},
     /// The quads of the last frame that `cull` kept, in paint order.
     kept: std.ArrayListUnmanaged(Quad) = .empty,
-    /// Whether `cull` leaves out hidden quads and splits opaque boxes.
-    /// Off, `kept` is the scene as it is; the tests compare both.
+    /// Whether a frame takes the shortcuts: `cull` leaves out hidden quads
+    /// and splits opaque boxes, and the solid and gradient pipelines draw
+    /// the quads they can. Off, every quad of the scene goes to the main
+    /// pipeline. The tests draw both ways and compare the bytes.
     shortcuts: bool = true,
     /// The large opaque boxes of the last frame, for `cull`.
     occluders: std.ArrayListUnmanaged(Occluder) = .empty,
@@ -501,6 +513,9 @@ pub const Vulkan = struct {
             if (v.solid_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.solid_pipeline, null);
             if (v.solid_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.solid_vert_module, null);
             if (v.solid_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.solid_frag_module, null);
+            if (v.grad_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.grad_pipeline, null);
+            if (v.grad_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.grad_vert_module, null);
+            if (v.grad_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.grad_frag_module, null);
             if (v.pipe_layout != null) v.dfn.vkDestroyPipelineLayout.?(v.device, v.pipe_layout, null);
             if (v.vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.vert_module, null);
             if (v.frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.frag_module, null);
@@ -1091,6 +1106,23 @@ pub const Vulkan = struct {
         vi.vertexAttributeDescriptionCount = 5;
         vi.pVertexAttributeDescriptions = &sattrs;
         try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.solid_pipeline));
+        // The gradient pipeline reads what the gradient math needs: no radii, border, or kind.
+        v.grad_vert_module = try v.shaderModule(grad_vert_spv);
+        v.grad_frag_module = try v.shaderModule(grad_frag_spv);
+        stages[0].module = v.grad_vert_module;
+        stages[1].module = v.grad_frag_module;
+        const gattrs = [7]c.VkVertexInputAttributeDescription{
+            .{ .location = 0, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "rect") },
+            .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "clip") },
+            .{ .location = 2, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill") },
+            .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "fill2") },
+            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "uv") },
+            .{ .location = 5, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(Quad, "params") },
+            .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "node") },
+        };
+        vi.vertexAttributeDescriptionCount = 7;
+        vi.pVertexAttributeDescriptions = &gattrs;
+        try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.grad_pipeline));
         // The instance buffer starts with room for 1024 quads.
         try v.createBuffer(&v.instances, 1024 * @sizeOf(Quad), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
@@ -1405,6 +1437,33 @@ pub const Vulkan = struct {
         return @reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
     }
 
+    /// True when the quad is an opaque box with square corners, no border,
+    /// and a gradient, whose drawn area (its rectangle cut to its clip)
+    /// has whole-pixel edges. Each pixel of that area is at least a half
+    /// inside the rectangle, so the main shader gives it full coverage of
+    /// the fill and none of a border, which is what `grad.frag` draws. A
+    /// node moves the area by whole pixels, and its clip cuts at whole
+    /// pixels or cuts nothing.
+    fn isGradient(q: *const Quad) bool {
+        if (q.kind != 0) return false;
+        const z: @Vector(4, f32) = @splat(0);
+        if (@reduce(.Or, @as(@Vector(4, f32), q.radii) != z) or @reduce(.Or, @as(@Vector(4, f32), q.border) != z)) return false;
+        if (q.fill[3] < 1 or q.fill2[3] < 1 or q.params[3] < 1) return false;
+        const x0 = @max(q.rect[0], q.clip[0]);
+        const y0 = @max(q.rect[1], q.clip[1]);
+        const x1 = @min(q.rect[0] + q.rect[2], q.clip[0] + q.clip[2]);
+        const y1 = @min(q.rect[1] + q.rect[3], q.clip[1] + q.clip[3]);
+        const e: @Vector(4, f32) = .{ x0, y0, x1, y1 };
+        return @reduce(.And, e == @round(e));
+    }
+
+    /// The pipeline of a quad: 1 solid, 2 gradient, 0 the main one.
+    fn pipelineOf(q: *const Quad) u2 {
+        if (isSolid(q)) return 1;
+        if (isGradient(q)) return 2;
+        return 0;
+    }
+
     /// The pixels a quad touches on the target, as x0, y0, x1, y1: the
     /// rectangle with the padding of `quad.vert`, cut to the quad's clip,
     /// moved by its node, and cut to the node's clip. Empty when x1 <= x0
@@ -1451,6 +1510,7 @@ pub const Vulkan = struct {
         const nodes = scene.nodes.items;
         v.kept.clearRetainingCapacity();
         v.occluders.clearRetainingCapacity();
+        v.stats.sliced = 0;
         try v.kept.ensureTotalCapacity(v.gpa, quads.len);
         if (!v.shortcuts) {
             v.kept.appendSliceAssumeCapacity(quads);
@@ -1479,13 +1539,123 @@ pub const Vulkan = struct {
         v.stats.culled = quads.len -| v.kept.items.len;
     }
 
+    /// Cuts an opaque box with a whole-pixel rectangle and whole-pixel
+    /// borders into nine slices, as a skin of nine pieces would, but with no
+    /// texture: the four corner squares of the largest radius go to the main
+    /// shader, and the rest is plain color. Along a straight side each pixel
+    /// is either all border or all fill, since the sides and the borders fall
+    /// on pixel edges: the main shader gives a border pixel the border color
+    /// with alpha 1 (border coverage 1, fill coverage 0) and a fill pixel the
+    /// fill with alpha 1, which the solid and gradient pipelines give too.
+    /// The pixels of the padding outside the rectangle have no coverage and
+    /// draw nothing, so no piece covers them. False when the box does not
+    /// qualify; `split` then cuts it into strips.
+    fn slice(v: *Vulkan, q: *const Quad, gradient: bool) !bool {
+        const r: @Vector(4, f32) = q.rect;
+        const bv: @Vector(4, f32) = q.border;
+        if (@reduce(.Or, r != @round(r)) or @reduce(.Or, bv != @round(bv))) return false;
+        const has_border = @reduce(.Or, bv != @as(@Vector(4, f32), @splat(0)));
+        if (has_border and q.border_color[3] * q.params[3] < 1) return false;
+        const rad = @ceil(@reduce(.Max, @as(@Vector(4, f32), q.radii)));
+        const bt = q.border[0];
+        const br = q.border[1];
+        const bb = q.border[2];
+        const bl = q.border[3];
+        const x0 = q.rect[0];
+        const y0 = q.rect[1];
+        const x1 = q.rect[0] + q.rect[2];
+        const y1 = q.rect[1] + q.rect[3];
+        // A corner square holds the round of the outer and the inner edge
+        // (the inner radius is at most the outer one less the border) and
+        // the meeting of two borders, so it is as wide as the largest
+        // radius and the widest border. Then the border sides, the fill
+        // column, and the two fill bands beside it tile the rest.
+        const cs = @max(@max(rad, 0), @reduce(.Max, bv));
+        if (2 * cs >= x1 - x0 or 2 * cs >= y1 - y0) return false;
+        if (bl + br >= x1 - x0 or bt + bb >= y1 - y0) return false;
+        try v.kept.ensureUnusedCapacity(v.gpa, 16);
+        v.stats.sliced += 1;
+        // The corners, drawn by the main shader with the clip cut to them.
+        if (cs > 0) {
+            const corners = [4][4]f32{
+                .{ x0, y0, x0 + cs, y0 + cs },
+                .{ x1 - cs, y0, x1, y0 + cs },
+                .{ x1 - cs, y1 - cs, x1, y1 },
+                .{ x0, y1 - cs, x0 + cs, y1 },
+            };
+            for (corners) |cr| v.pieceMain(q, cr);
+        }
+        // The border along each side, between the corners.
+        if (has_border) {
+            const sides = [4][4]f32{
+                .{ x0 + cs, y0, x1 - cs, y0 + bt },
+                .{ x0 + cs, y1 - bb, x1 - cs, y1 },
+                .{ x0, y0 + cs, x0 + bl, y1 - cs },
+                .{ x1 - br, y0 + cs, x1, y1 - cs },
+            };
+            for (sides) |s| v.pieceSolid(q, s, q.border_color);
+        }
+        // The fill: inside the borders, less the corner squares.
+        const fx0 = x0 + bl;
+        const fy0 = y0 + bt;
+        const fx1 = x1 - br;
+        const fy1 = y1 - bb;
+        const fills = [3][4]f32{
+            .{ @max(fx0, x0 + cs), fy0, @min(fx1, x1 - cs), fy1 }, // the middle column, full height
+            .{ fx0, @max(fy0, y0 + cs), @max(fx0, x0 + cs), @min(fy1, y1 - cs) }, // left of it
+            .{ @min(fx1, x1 - cs), @max(fy0, y0 + cs), fx1, @min(fy1, y1 - cs) }, // right of it
+        };
+        for (fills) |f| {
+            if (gradient) v.pieceGradient(q, f) else v.pieceSolid(q, f, q.fill);
+        }
+        return true;
+    }
+
+    /// The quad Q cut to the piece P (x0, y0, x1, y1) by its clip.
+    fn cutClip(q: *const Quad, p: [4]f32) ?[4]f32 {
+        const cx0 = @max(q.clip[0], p[0]);
+        const cy0 = @max(q.clip[1], p[1]);
+        const cx1 = @min(q.clip[0] + q.clip[2], p[2]);
+        const cy1 = @min(q.clip[1] + q.clip[3], p[3]);
+        if (cx1 <= cx0 or cy1 <= cy0) return null;
+        return .{ cx0, cy0, cx1 - cx0, cy1 - cy0 };
+    }
+
+    fn pieceMain(v: *Vulkan, q: *const Quad, p: [4]f32) void {
+        var e = q.*;
+        e.clip = cutClip(q, p) orelse return;
+        v.kept.appendAssumeCapacity(e);
+    }
+
+    fn pieceSolid(v: *Vulkan, q: *const Quad, p: [4]f32, color: [4]f32) void {
+        if (p[2] <= p[0] or p[3] <= p[1]) return;
+        var e = q.*;
+        e.rect = .{ p[0], p[1], p[2] - p[0], p[3] - p[1] };
+        e.radii = .{ 0, 0, 0, 0 };
+        e.border = .{ 0, 0, 0, 0 };
+        e.fill = color;
+        e.fill2 = color;
+        e.uv = .{ 0, 0, 0, 0 };
+        v.kept.appendAssumeCapacity(e);
+    }
+
+    fn pieceGradient(v: *Vulkan, q: *const Quad, p: [4]f32) void {
+        if (p[2] <= p[0] or p[3] <= p[1]) return;
+        var e = q.*;
+        e.clip = cutClip(q, p) orelse return;
+        e.radii = .{ 0, 0, 0, 0 };
+        e.border = .{ 0, 0, 0, 0 };
+        v.kept.appendAssumeCapacity(e);
+    }
     /// The smallest inside, in pixels, for which `split` pays.
     const split_area: f32 = 32 * 32;
 
-    /// Draws an opaque box of one color with round corners or a border as
-    /// its inside and four strips around it. The inside is a solid box,
-    /// which the solid pipeline fills at a fraction of the cost of the main
-    /// shader. The strips are the box with its clip cut to them, so the
+    /// Draws an opaque box with round corners or a border as its inside and
+    /// four strips around it. The inside of a box of one color is a solid
+    /// box, and that of a gradient is the box with square corners, no
+    /// border, and its clip cut to the inside, which keeps the gradient line
+    /// of the box. The solid and gradient pipelines fill them at a fraction
+    /// of the cost of the main shader. The strips are the box with its clip cut to them, so the
     /// main shader draws only the edge. A pixel of the inside is at least
     /// the largest radius plus the widest border plus a half from each
     /// side, so the main shader would give it full coverage of the fill and
@@ -1493,10 +1663,12 @@ pub const Vulkan = struct {
     /// gives. The strips and the inside meet at whole pixels and do not
     /// overlap. False when the box does not qualify.
     fn split(v: *Vulkan, q: *const Quad) !bool {
-        if (q.kind != 0 or q.uv[3] > 0) return false;
+        if (q.kind != 0) return false;
         if (q.fill[3] * q.params[3] < 1) return false;
-        if (!@reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2))) return false;
-        if (isSolid(q)) return false;
+        const gradient = q.uv[3] > 0 or !@reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
+        if (gradient and q.fill2[3] < 1) return false;
+        if (isSolid(q) or isGradient(q)) return false;
+        if (try v.slice(q, gradient)) return true;
         const rad = @reduce(.Max, @as(@Vector(4, f32), q.radii));
         const bw = @reduce(.Max, @as(@Vector(4, f32), q.border));
         const inset = @ceil(@max(rad, 0) + @max(bw, 0));
@@ -1524,7 +1696,14 @@ pub const Vulkan = struct {
             v.kept.appendAssumeCapacity(e);
         }
         var in = q.*;
-        in.rect = .{ x0, y0, x1 - x0, y1 - y0 };
+        if (gradient) {
+            const cx0 = @max(q.clip[0], x0);
+            const cy0 = @max(q.clip[1], y0);
+            const cx1 = @min(q.clip[0] + q.clip[2], x1);
+            const cy1 = @min(q.clip[1] + q.clip[3], y1);
+            if (cx1 <= cx0 or cy1 <= cy0) return true;
+            in.clip = .{ cx0, cy0, cx1 - cx0, cy1 - cy0 };
+        } else in.rect = .{ x0, y0, x1 - x0, y1 - y0 };
         in.radii = .{ 0, 0, 0, 0 };
         in.border = .{ 0, 0, 0, 0 };
         v.kept.appendAssumeCapacity(in);
@@ -1607,10 +1786,11 @@ pub const Vulkan = struct {
             };
             v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
             // In paint order: a mesh quad draws its triangles with the mesh
-            // pipeline; a run of solid boxes draws with the solid pipeline,
-            // and a run of other quads with the main one.
+            // pipeline, and each run of quads of one pipeline (solid,
+            // gradient, or main) is one draw.
             const quads = v.kept.items;
             const mesh_kind: u32 = @backingInt(scene_mod.Kind.mesh);
+            v.stats.drawn = .{ 0, 0, 0 };
             var mr: usize = 0;
             var i: usize = 0;
             while (i < n) {
@@ -1625,11 +1805,17 @@ pub const Vulkan = struct {
                     i += 1;
                     continue;
                 }
-                const solid = isSolid(&quads[i]);
+                const kind = if (v.shortcuts) pipelineOf(&quads[i]) else 0;
                 var j = i + 1;
-                while (j < n and quads[j].kind != mesh_kind and isSolid(&quads[j]) == solid) j += 1;
-                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, if (solid) v.solid_pipeline else v.pipeline);
+                while (j < n and quads[j].kind != mesh_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
+                const pipe = switch (kind) {
+                    1 => v.solid_pipeline,
+                    2 => v.grad_pipeline,
+                    else => v.pipeline,
+                };
+                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
                 v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
+                v.stats.drawn[kind] += j - i;
                 v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(j - i), 0, @intCast(i));
                 i = j;
             }
