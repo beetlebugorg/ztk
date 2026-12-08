@@ -13,6 +13,7 @@ const enc = new TextEncoder();
 let now = 0;
 let ex;
 const { instance } = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {
+  ztcl_host: { dom: () => -1 },
   env: { ...fontImports, ztk_now_ms: () => (now += 0.01), ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {} },
 });
 ex = instance.exports;
