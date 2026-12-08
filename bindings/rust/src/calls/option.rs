@@ -12,11 +12,12 @@ impl Widget {
     pub fn option_get(&self, name: &str, class: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let name = cstr(name);
-        let class = cstr(class);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let class = keep.arg(class);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_option_get(u, h, name.as_ptr(), class.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_option_get(u, h, name, class, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 }
@@ -25,9 +26,10 @@ impl Ztk {
     /// Adds an entry to the option database, the default of an option for each widget that the pattern names, such as *Button.background (option add).
     pub fn option_add(&self, pattern: &str, value: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let pattern = cstr(pattern);
-        let value = cstr(value);
-        check(u, unsafe { ztk_option_add(u, pattern.as_ptr(), value.as_ptr()) })
+        let mut keep = Keep::new();
+        let pattern = keep.arg(pattern);
+        let value = keep.arg(value);
+        check(u, unsafe { ztk_option_add(u, pattern, value) })
     }
 
     /// Empties the option database (option clear).

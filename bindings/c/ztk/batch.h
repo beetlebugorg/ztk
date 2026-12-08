@@ -115,8 +115,15 @@ extern "C" {
 #define ZTK_OP_TKWAIT_VARIABLE 97
 #define ZTK_OP_TKWAIT_WINDOW 98
 #define ZTK_OP_TKWAIT_VISIBILITY 99
-#define ZTK_OP_BELL 100
-#define ZTK_OP_TOOLTIP 101
+#define ZTK_OP_CLOCK_SET 100
+#define ZTK_OP_RECENT_ADD 101
+#define ZTK_OP_RECENT_CLEAR 102
+#define ZTK_OP_TASKBAR_SET_PROGRESS 103
+#define ZTK_OP_TASKBAR_SET_BADGE 104
+#define ZTK_OP_TASKBAR_ATTENTION 105
+#define ZTK_OP_HOTKEY_REMOVE 106
+#define ZTK_OP_BELL 107
+#define ZTK_OP_TOOLTIP 108
 
 int ztk_batch(ztk_ui *ui, const uint64_t *list, size_t len, size_t *done);
 

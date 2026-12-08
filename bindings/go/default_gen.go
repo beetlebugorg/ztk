@@ -406,6 +406,76 @@ func TkwaitVariable(name string) error {
 	return Default().TkwaitVariable(name)
 }
 
+// ClockGet the time of the animation clock in milliseconds (ztk::clock get).
+func ClockGet() (int, error) {
+	return Default().ClockGet()
+}
+
+// ClockSet sets the animation clock, on the headless backend, and asks for a frame, so each animation moves to that time (ztk::clock set).
+func ClockSet(ms int) error {
+	return Default().ClockSet(ms)
+}
+
+// RecentAdd puts a file in the recent documents of the system and in the jump list of the app (ztk::recent add).
+func RecentAdd(file string) error {
+	return Default().RecentAdd(file)
+}
+
+// RecentClear empties the recent documents of the app (ztk::recent clear).
+func RecentClear() error {
+	return Default().RecentClear()
+}
+
+// TaskbarProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
+func TaskbarProgress() (string, error) {
+	return Default().TaskbarProgress()
+}
+
+// TaskbarSetProgress shows a progress on the button of the app: a value from 0 to 1, indeterminate, or none to remove it (ztk::taskbar progress).
+func TaskbarSetProgress(value string, o ProgressValue) error {
+	return Default().TaskbarSetProgress(value, o)
+}
+
+// TaskbarBadge the count of the badge on the button of the app (ztk::taskbar badge).
+func TaskbarBadge() (string, error) {
+	return Default().TaskbarBadge()
+}
+
+// TaskbarSetBadge shows a count on the button of the app; 0 removes it (ztk::taskbar badge).
+func TaskbarSetBadge(count int) error {
+	return Default().TaskbarSetBadge(count)
+}
+
+// TaskbarAttention asks the user to look at the app, as a flash of its button (ztk::taskbar attention).
+func TaskbarAttention() error {
+	return Default().TaskbarAttention()
+}
+
+// HotkeyAdd registers a global shortcut of the system, which runs the command when its keys go down in any app, and gives its name (ztk::hotkey add). It needs the grant hotkey of the embedder.
+func HotkeyAdd(sequence string, command func(w Widget)) (string, error) {
+	return Default().HotkeyAdd(sequence, command)
+}
+
+// HotkeyRemove removes a global shortcut (ztk::hotkey remove).
+func HotkeyRemove(name string) error {
+	return Default().HotkeyRemove(name)
+}
+
+// HotkeyNames the names of the global shortcuts, oldest first, as a Tcl list (ztk::hotkey names).
+func HotkeyNames() (string, error) {
+	return Default().HotkeyNames()
+}
+
+// LimitCompute runs a Tcl script with at most limit compute units, and gives its result (ztk::limit -compute).
+func LimitCompute(limit int, script string) (string, error) {
+	return Default().LimitCompute(limit, script)
+}
+
+// LimitMemory runs a Tcl script that can allocate at most limit bytes, and gives its result (ztk::limit -memory).
+func LimitMemory(limit int, script string) (string, error) {
+	return Default().LimitMemory(limit, script)
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)

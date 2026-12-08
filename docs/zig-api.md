@@ -129,7 +129,16 @@ The commands `font`, `image`, `option`, `selection`, `bindtags`, `tk`, and `tkwa
 | `tk appname demo` | `ui.tkSetAppname("demo")` | `app.TkSetAppname("demo")` | `ztk.tk_set_appname("demo")` | `ztk_tk_set_appname` |
 | `tkwait window $w` | `w.tkwaitWindow()` | `w.TkwaitWindow()` | `w.tkwait_window()` | `ztk_tkwait_window` |
 
-The groups `font`, `image`, `option`, `selection`, and `tk` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
+The `ztk::` commands of the animation clock, the pictures, the taskbar, the recent documents, the global shortcuts, and the limits are calls too:
+
+| Tcl | Zig | Go | Rust |
+|---|---|---|---|
+| `ztk::snapshot $w` | `w.snapshot()` | `w.Snapshot()` | `w.snapshot()` |
+| `ztk::clock set 1000` | `ui.clockSet(1000)` | `app.ClockSet(1000)` | `ztk.clock_set(1000)` |
+| `ztk::taskbar badge 3` | `ui.taskbarSetBadge(3)` | `app.TaskbarSetBadge(3)` | `ztk.taskbar_set_badge(3)` |
+| `ztk::limit -compute 1000 $script` | `ui.limitCompute(1000, script)` | `app.LimitCompute(1000, script)` | `ztk.limit_compute(1000, script)` |
+
+The groups `font`, `image`, `option`, `selection`, `tk`, and `system` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
 
 ## Variables
 

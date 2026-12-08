@@ -61,6 +61,7 @@
 #include "ztk/option.h"
 #include "ztk/selection.h"
 #include "ztk/tk.h"
+#include "ztk/system.h"
 #include "ztk/app.h"
 #include "ztk/batch.h"
 #endif

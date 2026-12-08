@@ -155,6 +155,7 @@ comptime {
     _ = @import("abi/option.zig");
     _ = @import("abi/selection.zig");
     _ = @import("abi/tk.zig");
+    _ = @import("abi/system.zig");
     _ = @import("abi/app.zig");
     _ = @import("abi/batch.zig");
 }

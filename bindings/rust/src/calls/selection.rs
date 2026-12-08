@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// A selection, such as PRIMARY or CLIPBOARD, and the type of its data,
 /// such as STRING (`selection get`).
@@ -23,11 +23,11 @@ pub(crate) struct CSelectionGet {
 }
 
 impl SelectionGet {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CSelectionGet> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CSelectionGet> {
         let _ = u;
         Ok(CSelectionGet {
-            selection: opt_cstr(&self.selection, keep),
-            type_: opt_cstr(&self.type_, keep),
+            selection: keep.opt(&self.selection),
+            type_: keep.opt(&self.type_),
         })
     }
 }
@@ -45,10 +45,10 @@ pub(crate) struct CSelectionName {
 }
 
 impl SelectionName {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CSelectionName> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CSelectionName> {
         let _ = u;
         Ok(CSelectionName {
-            selection: opt_cstr(&self.selection, keep),
+            selection: keep.opt(&self.selection),
         })
     }
 }
@@ -58,7 +58,7 @@ impl Widget {
     pub fn selection_get(&self, o: SelectionGet) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
@@ -70,7 +70,7 @@ impl Widget {
     pub fn selection_clear(&self, o: SelectionName) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_selection_clear(u, h, &c) })
     }

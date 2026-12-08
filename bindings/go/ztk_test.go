@@ -724,3 +724,30 @@ func TestTkCommands(t *testing.T) {
 		t.Fatal("a bad option of font actual gave no error")
 	}
 }
+
+// The ztk:: calls of the clock, the pictures, and the limits.
+func TestSystemCalls(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	l, _ := u.Label(u.Root(), LabelOptions{Text: Ptr("pic")})
+	l.Pack(Pack{})
+	u.Update()
+	if err := u.ClockSet(1000); err != nil {
+		t.Fatal(err)
+	}
+	if ms, _ := u.ClockGet(); ms != 1000 {
+		t.Fatalf("clock %d", ms)
+	}
+	if png, _ := l.Snapshot(); !strings.HasPrefix(png, "iVBORw0KGgo") {
+		t.Fatalf("snapshot %.20q", png)
+	}
+	if r, _ := u.LimitCompute(1000, "expr {2 + 2}"); r != "4" {
+		t.Fatalf("limit gave %q", r)
+	}
+	if _, err := u.LimitCompute(50, "while 1 {}"); !errors.Is(err, ErrRefused) {
+		t.Fatalf("a loop over the limit gave %v", err)
+	}
+}

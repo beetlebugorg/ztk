@@ -237,6 +237,20 @@ pub const SelectionName = struct { selection: ?[]const u8 = null };
 /// The pixels of a point (`tk scaling`).
 pub const Scaling = struct { factor: f64 };
 
+/// A time in milliseconds (`ztk::clock set`).
+pub const Ms = struct { ms: i64 };
+/// A count, as the badge of `ztk::taskbar badge`.
+pub const Count = struct { count: i64 };
+/// The progress of `ztk::taskbar progress`: none, indeterminate, or a
+/// value from 0 to 1, and with a value, the state normal, paused, or
+/// error.
+pub const ProgressValue = struct { value: []const u8, state: ?[]const u8 = null };
+/// A global shortcut, such as "Control-Alt-k", and its command
+/// (`ztk::hotkey add`).
+pub const Hotkey = struct { sequence: []const u8, command: Callback(Press) };
+/// A limit and the script that runs under it (`ztk::limit`).
+pub const Limited = struct { limit: i64, script: []const u8 };
+
 /// The place of `tk_popup` on the screen.
 pub const Popup = struct { x: i32, y: i32 };
 

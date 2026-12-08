@@ -169,6 +169,26 @@ pub const tkwait_variable = Call(.{ .name = "tkwait_variable", .head = &.{ "tkwa
 pub const tkwait_window = Call(.{ .name = "tkwait_window", .head = &.{ "tkwait", "window", "$w" }, .doc = "Runs the events of the app until the widget is destroyed (tkwait window)." });
 pub const tkwait_visibility = Call(.{ .name = "tkwait_visibility", .head = &.{ "tkwait", "visibility", "$w" }, .doc = "Runs the events of the app until the visibility of the widget changes (tkwait visibility)." });
 
+// system: the ztk:: commands of the clock, the pictures, the taskbar,
+// the recent documents, the global shortcuts, and the limits
+
+pub const clock_get = Call(.{ .name = "clock_get", .head = &.{ "ztk::clock", "get" }, .Result = i64, .target = .ui, .doc = "The time of the animation clock in milliseconds (ztk::clock get)." });
+pub const clock_set = Call(.{ .name = "clock_set", .head = &.{ "ztk::clock", "set" }, .Options = t.Ms, .positional = 1, .target = .ui, .doc = "Sets the animation clock, on the headless backend, and asks for a frame, so each animation moves to that time (ztk::clock set)." });
+pub const snapshot = Call(.{ .name = "snapshot", .head = &.{ "ztk::snapshot", "$w" }, .Result = []const u8, .doc = "The PNG of the widget in the last frame of its toplevel, as base64 (ztk::snapshot)." });
+pub const widget_tree = Call(.{ .name = "widget_tree", .head = &.{ "ztk::tree", "$w" }, .Result = []const u8, .doc = "The widget and each widget under it, one Tcl list each of its path, its class, and its place and size (ztk::tree)." });
+pub const recent_add = Call(.{ .name = "recent_add", .head = &.{ "ztk::recent", "add" }, .Options = t.FileArg, .positional = 1, .target = .ui, .doc = "Puts a file in the recent documents of the system and in the jump list of the app (ztk::recent add)." });
+pub const recent_clear = Call(.{ .name = "recent_clear", .head = &.{ "ztk::recent", "clear" }, .target = .ui, .doc = "Empties the recent documents of the app (ztk::recent clear)." });
+pub const taskbar_progress = Call(.{ .name = "taskbar_progress", .head = &.{ "ztk::taskbar", "progress" }, .Result = []const u8, .target = .ui, .doc = "The progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress)." });
+pub const taskbar_set_progress = Call(.{ .name = "taskbar_set_progress", .head = &.{ "ztk::taskbar", "progress" }, .Options = t.ProgressValue, .positional = 1, .target = .ui, .doc = "Shows a progress on the button of the app: a value from 0 to 1, indeterminate, or none to remove it (ztk::taskbar progress)." });
+pub const taskbar_badge = Call(.{ .name = "taskbar_badge", .head = &.{ "ztk::taskbar", "badge" }, .Result = []const u8, .target = .ui, .doc = "The count of the badge on the button of the app (ztk::taskbar badge)." });
+pub const taskbar_set_badge = Call(.{ .name = "taskbar_set_badge", .head = &.{ "ztk::taskbar", "badge" }, .Options = t.Count, .positional = 1, .target = .ui, .doc = "Shows a count on the button of the app; 0 removes it (ztk::taskbar badge)." });
+pub const taskbar_attention = Call(.{ .name = "taskbar_attention", .head = &.{ "ztk::taskbar", "attention" }, .target = .ui, .doc = "Asks the user to look at the app, as a flash of its button (ztk::taskbar attention)." });
+pub const hotkey_add = Call(.{ .name = "hotkey_add", .head = &.{ "ztk::hotkey", "add" }, .Options = t.Hotkey, .positional = 2, .Result = []const u8, .target = .ui, .doc = "Registers a global shortcut of the system, which runs the command when its keys go down in any app, and gives its name (ztk::hotkey add). It needs the grant hotkey of the embedder." });
+pub const hotkey_remove = Call(.{ .name = "hotkey_remove", .head = &.{ "ztk::hotkey", "remove" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes a global shortcut (ztk::hotkey remove)." });
+pub const hotkey_names = Call(.{ .name = "hotkey_names", .head = &.{ "ztk::hotkey", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the global shortcuts, oldest first, as a Tcl list (ztk::hotkey names)." });
+pub const limit_compute = Call(.{ .name = "limit_compute", .head = &.{ "ztk::limit", "-compute" }, .Options = t.Limited, .positional = 2, .Result = []const u8, .target = .ui, .doc = "Runs a Tcl script with at most limit compute units, and gives its result (ztk::limit -compute)." });
+pub const limit_memory = Call(.{ .name = "limit_memory", .head = &.{ "ztk::limit", "-memory" }, .Options = t.Limited, .positional = 2, .Result = []const u8, .target = .ui, .doc = "Runs a Tcl script that can allocate at most limit bytes, and gives its result (ztk::limit -memory)." });
+
 // app
 
 pub const bell = Call(.{ .name = "bell", .head = &.{ "bell", "-displayof", "$w" }, .doc = "Rings the bell of the display of the widget (bell)." });
@@ -264,6 +284,7 @@ pub const groups = .{
     Group("option", "The option database: the defaults of the options of the widgets by a pattern.", .{ option_add, option_get, option_clear }),
     Group("selection", "The selections of the display, such as PRIMARY.", .{ selection_get, selection_clear }),
     Group("tk", "The name of the app, the scale of the screen, the window system, and the waits of tkwait.", .{ tk_appname, tk_set_appname, tk_scaling, tk_set_scaling, tk_windowingsystem, tkwait_variable, tkwait_window, tkwait_visibility }),
+    Group("system", "The ztk:: commands of the animation clock, the pictures of the widgets, the taskbar, the recent documents, the global shortcuts, and the limits of a script.", .{ clock_get, clock_set, snapshot, widget_tree, recent_add, recent_clear, taskbar_progress, taskbar_set_progress, taskbar_badge, taskbar_set_badge, taskbar_attention, hotkey_add, hotkey_remove, hotkey_names, limit_compute, limit_memory }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

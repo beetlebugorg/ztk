@@ -1,1 +1,1 @@
-widgets 0 options 0 commands 16 tabs 6
+widgets 0 options 0 commands 9 tabs 6

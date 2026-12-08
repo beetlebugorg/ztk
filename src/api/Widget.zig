@@ -343,6 +343,15 @@ pub fn wmDeiconify(w: Widget) Error!void {
 pub fn wmIconify(w: Widget) Error!void {
     return w.run(calls.wm_iconify, .{});
 }
+/// The PNG of the widget in the last frame of its toplevel, as base64
+/// (`ztk::snapshot`).
+pub fn snapshot(w: Widget) Error![]const u8 {
+    return w.run(calls.snapshot, .{});
+}
+/// The widget and each widget under it, as a Tcl list (`ztk::tree`).
+pub fn widgetTree(w: Widget) Error![]const u8 {
+    return w.run(calls.widget_tree, .{});
+}
 /// The binding tags of the widget, as a Tcl list (`bindtags`).
 pub fn bindtagsGet(w: Widget) Error![]const u8 {
     return w.run(calls.bindtags_get, .{});

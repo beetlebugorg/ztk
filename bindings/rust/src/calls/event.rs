@@ -148,8 +148,9 @@ impl Widget {
     pub fn bindtags_set(&self, tags: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let tags = cstr(tags);
-        check(u, unsafe { ztk_bindtags_set(u, h, tags.as_ptr()) })
+        let mut keep = Keep::new();
+        let tags = keep.arg(tags);
+        check(u, unsafe { ztk_bindtags_set(u, h, tags) })
     }
 }
 
