@@ -452,14 +452,17 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 **Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill`, `-clip BOOL`, and `-visible BOOL`. `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
 
-**Zoom levels.** A zoom of the view tessellates at fixed levels, as the zoom of a chart or a map does, and scales between them:
+**Zoom levels.** A zoom of the view tessellates at a level, as the zoom of a chart or a map does, and scales between paints (ztk#1265, `paintCanvas` in `src/canvas/canvas.zig`):
 
-1. The levels are the powers of 2 of the zoom: ..., 0.25, 0.5, 1, 2, 4, .... A zoom paints at the nearest level in log scale, so the scale between the level and the zoom is from 1/√2 to √2.
-2. The items paint at the device scale times the level into the node of the retained paint (the node that a pan moves today), and the node has a scale, the zoom over the level, as well as its move. A renderer applies the scale of a node to the quads and the mesh points of the node, as it applies the move (`Scene.resolve`, the node table of Vulkan).
-3. A zoom inside the same level, and a pan, change the node: no item paints and no shape tessellates. The paint covers the view and half a view on each side at the level, so a zoom out by up to √2 still has the edges.
-4. At rest (no change of the zoom for 150 ms), or when the zoom goes to a new level, the items paint at the level of the zoom. The first frame at a new level paints only the view, as the first paint of the retained paint does today.
+1. The level is the zoom of the last paint of the items (`Retained.zoom`). While the zoom moves, the retained paint draws with the scale from the level to the zoom, from 1/√2 to √2. Past it, the items paint at the zoom, which is the new level.
+2. The items paint at the device scale times the zoom into the node of the retained paint (the node that a pan moves), and the node has a scale, the zoom over the level, as well as its move. A renderer applies the scale of a node to the quads and the mesh points of the node, as it applies the move (`Scene.resolve`, the node table of Vulkan).
+3. A zoom inside the scale of the level, and a pan, change the node: no item paints and no shape tessellates. The paint covers the view and half a view on each side, so a zoom out by up to √2 still has the edges.
+4. At rest (no change of the zoom for 150 ms, `rest_us`), the items paint at the zoom, so the frame at rest is the same as a first paint at that zoom, in the order of the items.
 5. A stroke width scales with the zoom, so the triangles of a scaled mesh are the shape at that zoom. The band of the anti-aliasing of an edge scales with them, up to √2 times one pixel, until the paint at rest.
-6. Text, images, and bitmaps do not scale in a node: a glyph is the texels of the atlas at one size. Their items paint each frame at the zoom, outside the node and over it, in the order of the items. `-strokescale 0` (ticket E2) paints the same way, as its width does not scale.
+6. Text, images, and bitmaps do not scale in a node: a glyph is the texels of the atlas at one size. While the zoom moves, their items paint each frame at the zoom, outside the node and over it, in their order (`Retained.loose` has their quads, which the scaled node leaves out). `-strokescale 0` (ticket E2) will paint the same way, as its width does not scale.
+7. The width of a stroke of an odd width in logical pixels moves by half a logical pixel, as in Tk: at a zoom, half a pixel of the window.
+
+`bench/canvas-pan.tcl` with 100,000 items (half polylines, half polygons) on a Raspberry Pi 5, ReleaseFast, `ztk --headless` (the CPU renderer), 2026-12-08: a step of 5% of `view zoom` takes a median of 4.9 ms a frame (8.2 ms with a gradient fill), where a step of `scale all` takes 95 ms (99 ms); the frame at rest takes 9.1 ms (12.5 ms).
 
 **The tile cache.** The paint of a layer with `-cache on` goes through tiles. The default is `off`, so a script turns the cache on for each layer:
 
@@ -695,7 +698,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 
 | Ticket | Work | After | Minutes |
 |---|---|---|---|
-| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. | A8 | 300 |
+| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). Left: `-yorigin` and `view bind`. | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
 | E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |

@@ -80,7 +80,9 @@ fn arrange(container: *Widget) void {
         const s = pixSize(container, item);
         const p = item.coords();
         if (p.len < 2) continue;
-        const at = items.anchorPixel(item.style.attr.anchor, p[0] - o[0], p[1] - o[1], s[0], s[1]);
+        // The window does not scale with the zoom; its point does.
+        const z = d.zoom;
+        const at = items.anchorPixel(item.style.attr.anchor, (p[0] - o[0]) * z, (p[1] - o[1]) * z, s[0], s[1]);
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
         const visible = effState(container, item) != .hidden and r.x + r.w > i and r.y + r.h > i and r.x < container.geom.w - i and r.y < container.geom.h - i;
         // A window that is a child of an ancestor of the canvas gets the

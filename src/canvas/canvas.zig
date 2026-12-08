@@ -118,6 +118,8 @@ pub const specs = [_]Spec{
     .{ .name = "-xscrollincrement", .db_name = "xScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
     .{ .name = "-yscrollcommand", .db_name = "yScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
     .{ .name = "-yscrollincrement", .db_name = "yScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
+    // ztk: the scale from canvas units to logical pixels (ztk#1265).
+    .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1" },
 };
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
@@ -370,6 +372,12 @@ pub const Data = struct {
     /// The view of each axis when a scroll region is set.
     vx: scroll.View = .{ .fit_inside = true },
     vy: scroll.View = .{ .fit_inside = true, .elastic = true },
+    /// `-zoom`: window pixels for each canvas unit (`view.zig`).
+    zoom: f64 = 1,
+    /// The time of the last change of the zoom, and the timer of the
+    /// paint at rest after it (`zoomMoved`).
+    zoom_us: i64 = 0,
+    rest_timer: ?@import("../loop.zig").TimerId = null,
     /// The origin with no scroll region: the canvas point at the top-left corner of the window.
     free_x: f64 = 0,
     free_y: f64 = 0,
@@ -413,14 +421,48 @@ const Retained = struct {
     seen: bool = false,
     serial: u32 = 0,
     scale: f32 = 0,
+    zoom: f64 = 0,
     epoch: u32 = 0,
     fg: [4]u8 = .{ 0, 0, 0, 0 },
     region: [4]f64 = .{ 0, 0, 0, 0 },
     origin: [2]f64 = .{ 0, 0 },
-    /// The paints that moved the node and the paints that made new quads.
+    /// The ranges of `quads` of the text, image, and bitmap items: a
+    /// scaled node draws the rest, and these items paint at the zoom.
+    loose: std.ArrayListUnmanaged([2]u32) = .empty,
+    /// The paints that moved the node, the paints of them with a scale,
+    /// and the paints that made new quads.
     hits: u32 = 0,
+    scaled: u32 = 0,
     paints: u32 = 0,
 };
+
+/// The time after the last change of the zoom when the items paint at
+/// the zoom again (docs/dev/canvas-scene.md, "Zoom levels").
+const rest_us: i64 = 150_000;
+
+/// The largest scale of the retained paint for a zoom between paints.
+const max_level_scale: f64 = std.math.sqrt2;
+
+/// A text, an image, or a bitmap: its pixels do not scale in a node.
+fn isLoose(item: *const ItemT) bool {
+    return item.type == .text or item.type == .image or item.type == .bitmap;
+}
+
+/// Notes a change of the zoom: the retained paint draws scaled until the
+/// zoom rests for `rest_us`, and then the items paint at the zoom.
+pub fn zoomMoved(w: *Widget) void {
+    const d = dataOf(w);
+    d.zoom_us = w.app.platform.nowUs();
+    if (d.rest_timer) |id| _ = w.app.loop.cancel(id);
+    d.rest_timer = w.app.loop.addNativeWeak(rest_us, restFire, w) catch null;
+}
+
+fn restFire(ctx: ?*anyopaque) void {
+    const w: *Widget = @ptrCast(@alignCast(ctx.?));
+    if (!w.alive()) return;
+    dataOf(w).rest_timer = null;
+    scrolled(w);
+}
 
 const PixCache = struct {
     key: u64,
@@ -477,6 +519,8 @@ pub fn deinit(w: *Widget) void {
     d.changes.deinit(gpa);
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
+    d.retained.loose.deinit(gpa);
+    if (d.rest_timer) |id| _ = w.app.loop.cancel(id);
     gpa.destroy(d);
     w.data = null;
 }
@@ -562,14 +606,34 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             d.vy = .{ .fit_inside = true };
             syncViews(w);
             if (d.region) |r| {
-                const in: f64 = @floatFromInt(inset(w));
+                const in = @as(f64, @floatFromInt(inset(w))) / d.zoom;
                 d.vx.jump(before[0] - (r[0] - in));
                 d.vy.jump(before[1] - (r[1] - in));
             }
+        } else if (std.mem.eql(u8, name, "-zoom")) {
+            const v = w.opts[i].value;
+            const z: f64 = if (v == .double) v.double else 1;
+            if (!(z >= min_zoom and z <= max_zoom)) {
+                const msg = try std.fmt.allocPrint(w.app.it.alloc(), "bad zoom \"{s}\": must be from {d} to {d}", .{ w.opts[i].text, min_zoom, max_zoom });
+                try setZoomText(w, i, d.zoom);
+                return w.app.it.fail("{s}", .{msg});
+            }
+            try @import("view.zig").setZoom(w, z, null);
         } else if (std.mem.eql(u8, name, "-state")) {
             w.state.disabled = canvasDisabled(w);
         }
     }
+}
+
+/// The limits of `-zoom` and of `view zoom`.
+pub const min_zoom: f64 = 1.0 / 64.0;
+pub const max_zoom: f64 = 64;
+
+/// Writes the zoom Z into the slot I of `-zoom`, as `cget` gives it.
+pub fn setZoomText(w: *Widget, i: usize, z: f64) !void {
+    var buf: [32]u8 = undefined;
+    const text = std.fmt.bufPrint(&buf, "{d}", .{z}) catch "1";
+    try options.store(w, i, text, .{ .double = z });
 }
 
 // ---- For postscript.zig ----
@@ -634,6 +698,30 @@ pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
     return .{ .lines = out };
 }
 
+/// The text, image, and bitmap items in the view VIEW (canvas units), at
+/// the zoom of XF, in their order: over a retained paint that draws
+/// scaled while the zoom moves.
+fn paintLoose(w: *Widget, b: *scene.Builder, fg: geom.Color, xf: anytype, view: [4]f64) !void {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = xf.ox, .oy = xf.oy, .s = xf.s, .clip = xf.clip }, .fg = fg, .gpa = gpa };
+    const cands = @import("search.zig").near(w, gpa, view, .paint);
+    defer if (cands) |cs| gpa.free(cs);
+    var oi = d.order.iterator();
+    var ci: usize = 0;
+    while (true) {
+        const item = if (cands) |cs| blk: {
+            if (ci == cs.len) break;
+            ci += 1;
+            break :blk cs[ci - 1];
+        } else oi.next() orelse break;
+        if (!isLoose(item) or effState(w, item) == .hidden) continue;
+        const bx = itemBox(w, item) orelse continue;
+        if (@as(f64, @floatFromInt(bx[2])) < view[0] or @as(f64, @floatFromInt(bx[0])) > view[2] or @as(f64, @floatFromInt(bx[3])) < view[1] or @as(f64, @floatFromInt(bx[1])) > view[3]) continue;
+        try pt.item(item);
+    }
+}
+
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     const st = anim.shown(app, w);
@@ -648,45 +736,69 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const first_quad = b.scene.quads.items.len;
     b.pushClip(content);
     defer b.popClip();
-    const s: f64 = b.scale;
+    // The device pixels of a canvas unit: the scale of the screen times
+    // the zoom of the view.
+    const z = d.zoom;
+    const s: f64 = b.scale * z;
     // The origin rounds to a whole device pixel, so a scroll does not blur the items.
-    const ox_dev = @round((-o[0] + @as(f64, @floatFromInt(b.off.x))) * s);
-    const oy_dev = @round((-o[1] + @as(f64, @floatFromInt(b.off.y))) * s);
+    const ox_dev = @round((-o[0] * z + @as(f64, @floatFromInt(b.off.x))) * b.scale);
+    const oy_dev = @round((-o[1] * z + @as(f64, @floatFromInt(b.off.y))) * b.scale);
     const ox = ox_dev / s;
     const oy = oy_dev / s;
     // The visible part of the canvas, in canvas points.
-    const vx0 = o[0] + @as(f64, @floatFromInt(i));
-    const vy0 = o[1] + @as(f64, @floatFromInt(i));
-    const vx1 = vx0 + @as(f64, @floatFromInt(content.w));
-    const vy1 = vy0 + @as(f64, @floatFromInt(content.h));
+    const vx0 = o[0] + @as(f64, @floatFromInt(i)) / z;
+    const vy0 = o[1] + @as(f64, @floatFromInt(i)) / z;
+    const vx1 = vx0 + @as(f64, @floatFromInt(content.w)) / z;
+    const vy1 = vy0 + @as(f64, @floatFromInt(content.h)) / z;
     // The items paint into a node when a scroll by whole device pixels
     // keeps their pixels: a whole scale, no window item (the widget moves
     // in a layout), and no animation of an item or of the paint.
     const ret = &d.retained;
     const world_clip = b.clip;
-    const retain = d.windows == 0 and s == @round(s) and app.paint_override == null and !app.part_end and !hasItemAnim(app, w);
+    const retain = d.windows == 0 and b.scale == @round(b.scale) and app.paint_override == null and !app.part_end and !hasItemAnim(app, w);
     var region: [4]f64 = .{ vx0, vy0, vx1, vy1 };
     var again = false;
     var item_clip = b.clip;
     if (retain) {
+        // The scale from the zoom of the paint to the zoom now: 1 for a
+        // pan, and near 1 while the zoom moves (a pinch, the wheel).
+        const k = z / ret.zoom;
+        const moving = app.platform.nowUs() - d.zoom_us < rest_us;
         if (ret.valid and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and
+            (k == 1 or (moving and k <= max_level_scale and k >= 1 / max_level_scale)) and
             std.mem.eql(u8, &ret.fg, &colorBytes(st.color)) and
             vx0 >= ret.region[0] and vy0 >= ret.region[1] and vx1 <= ret.region[2] and vy1 <= ret.region[3])
         {
-            // The paint still covers the view: move the node.
-            _ = try b.pushNode(@floatCast(ox_dev - ret.origin[0]), @floatCast(oy_dev - ret.origin[1]), world_clip);
+            // The paint still covers the view: move and scale the node.
+            // A device point of the paint p goes to p k + t.
+            const node = try b.pushNode(@floatCast(ox_dev - k * ret.origin[0]), @floatCast(oy_dev - k * ret.origin[1]), world_clip);
+            b.scene.nodes.items[node].s = @floatCast(k);
             const at_q = b.scene.quads.items.len;
             const at_pt: u32 = @intCast(b.scene.mesh_pts.items.len);
             const at_idx: u32 = @intCast(b.scene.mesh_idx.items.len);
-            try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+            if (k == 1) {
+                try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+            } else {
+                // The text, image, and bitmap items paint below, at the zoom.
+                var from: u32 = 0;
+                for (ret.loose.items) |r| {
+                    try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..r[0]]);
+                    from = r[1];
+                }
+                try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..]);
+            }
             try b.scene.mesh_pts.appendSlice(app.gpa, ret.pts.items);
             try b.scene.mesh_idx.ensureUnusedCapacity(app.gpa, ret.idx.items.len);
-            for (ret.idx.items) |k| b.scene.mesh_idx.appendAssumeCapacity(at_pt + k);
+            for (ret.idx.items) |x| b.scene.mesh_idx.appendAssumeCapacity(at_pt + x);
             for (b.scene.quads.items[at_q..]) |*q| {
                 if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
             }
             b.popNode();
             ret.hits +%= 1;
+            if (k != 1) {
+                ret.scaled +%= 1;
+                try paintLoose(w, b, st.color, .{ .ox = ox, .oy = oy, .s = s, .clip = world_clip }, .{ vx0, vy0, vx1, vy1 });
+            }
             if (app.part_move != .blocked) app.part_move = .mixed;
             try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
             try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
@@ -696,9 +808,10 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         // no copy: a canvas that is painted again with the same content
         // is scrolling, and paints for the view and half a view on
         // each side, and keeps the quads of that paint.
+        // A new zoom is a paint again too: the zoom moves.
         again = ret.seen and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and std.mem.eql(u8, &ret.fg, &colorBytes(st.color));
-        const mw: f64 = if (again) @as(f64, @floatFromInt(content.w)) / 2 else 0;
-        const mh: f64 = if (again) @as(f64, @floatFromInt(content.h)) / 2 else 0;
+        const mw: f64 = if (again) @as(f64, @floatFromInt(content.w)) / 2 / z else 0;
+        const mh: f64 = if (again) @as(f64, @floatFromInt(content.h)) / 2 / z else 0;
         region = .{ vx0 - mw, vy0 - mh, vx1 + mw, vy1 + mh };
         const dx0 = @floor(region[0] * s + ox_dev);
         const dy0 = @floor(region[1] * s + oy_dev);
@@ -709,6 +822,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const pt_first = b.scene.mesh_pts.items.len;
     const idx_first = b.scene.mesh_idx.items.len;
     if (retain) _ = try b.pushNode(0, 0, world_clip);
+    ret.loose.clearRetainingCapacity();
     b.clip = item_clip;
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
     const fr = app.anim_frame;
@@ -734,7 +848,15 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         if (can_anim) if (findItemAnim(app, w, item.id)) |ia| {
             if (try paintAnimated(&pt, item, ia, now)) continue;
         };
+        const q0: u32 = @intCast(b.scene.quads.items.len - node_first);
         try pt.item(item);
+        const q1: u32 = @intCast(b.scene.quads.items.len - node_first);
+        if (retain and again and q1 > q0 and isLoose(item)) {
+            const lo = &ret.loose;
+            if (lo.items.len > 0 and lo.items[lo.items.len - 1][1] == q0) {
+                lo.items[lo.items.len - 1][1] = q1;
+            } else try lo.append(app.gpa, .{ q0, q1 });
+        }
     }
     if (cands == null) d.spatial.want = in_view * 8 < d.order.count;
     b.clip = world_clip;
@@ -745,6 +867,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         ret.seen = true;
         ret.serial = w.content_serial;
         ret.scale = b.scale;
+        ret.zoom = z;
         ret.epoch = app.atlas.epoch();
         ret.fg = fg;
         if (again) {
@@ -814,7 +937,7 @@ fn pan(w: *Widget, x: i32, y: i32) ?scroll.Pan {
     if (d.region == null) return null;
     syncViews(w);
     // The widgets of window items move only in a layout.
-    var p: scroll.Pan = .{ .x = &d.vx, .y = &d.vy, .layout = d_layout(w) };
+    var p: scroll.Pan = .{ .x = &d.vx, .y = &d.vy, .layout = d_layout(w), .unit = 1 / d.zoom };
     const item = pick(w, x, y) orelse return p;
     var buf: [32]u8 = undefined;
     const id = std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch return p;

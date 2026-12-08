@@ -260,14 +260,17 @@ fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
     }
 }
 
-/// The pixels of one unit and of one page of a view.
-pub const Steps = struct { unit: f64, page: f64 };
+/// The size of one unit, one page, and one window pixel of a view, for
+/// `scroll N units|pages|pixels`: `pixel` is 1 / zoom for a canvas view.
+pub const Steps = struct { unit: f64, page: f64, pixel: f64 = 1 };
 
 /// The views that a finger drags, from the hook `pan` of a class
 /// (`gesture.zig`). `layout`: a move needs a layout, as for the
 /// embedded windows of a text. `own`: the point has a drag of its own,
-/// such as a canvas item with a binding, and no view moves.
-pub const Pan = struct { x: *View, y: *View, layout: bool = false, own: bool = false };
+/// such as a canvas item with a binding, and no view moves. `unit`: the
+/// units of the views for each pixel of the finger, as 1 / zoom of a
+/// canvas view.
+pub const Pan = struct { x: *View, y: *View, layout: bool = false, own: bool = false, unit: f64 = 1 };
 
 /// `path xview|yview ?args?` for a widget with a view. An index form
 /// (`xview index`) is for the caller, and the function
@@ -312,7 +315,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
 pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f64 {
     if (what.len > 0 and std.mem.startsWith(u8, "units", what)) return steps.unit;
     if (what.len > 0 and std.mem.startsWith(u8, "pages", what)) return steps.page;
-    if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return 1;
+    if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return steps.pixel;
     return it.fail("bad argument \"{s}\": must be units or pages", .{what});
 }
 

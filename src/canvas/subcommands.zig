@@ -63,6 +63,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "transform")) return try tcmd.command(w, it, args);
     if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "changes")) return try @import("changes.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
@@ -275,9 +276,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} screen{c} ?gridspacing?\"", .{ w.path, sub, sub[6] });
         // As Tk: the screen coordinate in whole pixels, rounded away
         // from zero, and the grid the same on each side of zero.
+        // At a zoom the window pixel is 1 / zoom canvas units.
         const s = try dist(w, it, args[0]);
         const o = origin(w)[if (sub[6] == 'y') 1 else 0];
-        var v = @round(s) + o;
+        var v = @round(s) / d.zoom + o;
         if (args.len == 2) {
             const g = try dist(w, it, args[1]);
             if (g > 0) v = std.math.sign(v) * g * @trunc(@abs(v) / g + 0.5);
@@ -300,7 +302,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         }
         if (std.mem.eql(u8, op, "dragto")) {
             const gain: f64 = if (args.len == 4) try dbl(it, args[3]) else 10;
-            setOrigin(w, d.scan_ox - gain * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - gain * @as(f64, @floatFromInt(y - d.scan_y)), true);
+            const g = gain / d.zoom;
+            setOrigin(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)), true);
             return Value.empty;
         }
         return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});

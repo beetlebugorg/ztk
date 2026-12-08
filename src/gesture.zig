@@ -96,6 +96,8 @@ pub const State = struct {
     target: ?*Widget = null,
     views: [2]?*scroll.View = .{ null, null },
     layout: bool = false,
+    /// The units of the views for each pixel of the finger (`scroll.Pan`).
+    unit: f64 = 1,
     /// The offsets of the views at the start of the pan.
     base: [2]f64 = .{ 0, 0 },
     start: [2]f32 = .{ 0, 0 },
@@ -224,6 +226,7 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
         s.target = p.w;
         s.views = .{ p.pan.x, p.pan.y };
         s.layout = p.pan.layout;
+        s.unit = p.pan.unit;
     }
     if (found != null or s.menu) {
         s.mode = .wait;
@@ -398,7 +401,7 @@ fn pan(s: *State) void {
     for (s.views, 0..) |view, a| {
         const v = view orelse continue;
         if (v.total <= v.visible) continue;
-        v.jump(s.base[a] - @as(f64, s.last[a] - s.start[a]));
+        v.jump(s.base[a] - @as(f64, s.last[a] - s.start[a]) * s.unit);
     }
     w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true, .scroll = true });
 }
@@ -425,7 +428,7 @@ fn fling(s: *State) void {
         const v = view orelse continue;
         if (v.total <= v.visible or @abs(speed[a]) < fling_min) continue;
         // The content moves with the finger, so the offset goes the other way.
-        v.moveTo(w, v.pos - speed[a] * fling_tau, fling_us);
+        v.moveTo(w, v.pos - speed[a] * s.unit * fling_tau, fling_us);
         moved = true;
     }
     if (moved) w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true, .scroll = true });

@@ -1,7 +1,8 @@
 # The time of a frame of a canvas of many line and polygon items while it
 # pans and zooms (docs/dev/drawing-api.md, step 6): polylines of 20 points
 # and polygons of 6, spread over a region 40 times the view, panned 60
-# times by xview and yview and zoomed 20 times by scale.
+# times by xview and yview, zoomed 20 times by scale, and zoomed 20 times
+# by the view (view zoom: the retained paint scales between paints).
 # Use: ztk --headless bench/canvas-pan.tcl ?count? ?paint?
 # paint: solid (the default), gradient, pattern, or stipple: the fill of
 # each polygon.
@@ -76,7 +77,19 @@ for {set k 0} {$k < 20} {incr k} {
     .c scale all 16000 12000 $s $s
     lappend zoom [lindex [time {update} 1] 0]
 }
+# The zoom of the view, as a pinch or the wheel gives it: steps of 5%
+# around the center, then the frame at rest.
+set view {}
+for {set k 0} {$k < 20} {incr k} {
+    set s [expr {$k < 10 ? 1.05 : 1 / 1.05}]
+    .c view zoom $s 400 300
+    lappend view [lindex [time {update} 1] 0]
+}
+after 200
+set rest [lindex [time {update} 1] 0]
 puts [format "items %d, paint %s: create %.0f ms, first frame %.1f ms" $n $paint $create $first]
 stats pan $pan
 stats zoom $zoom
+stats view $view
+puts [format "rest   %7.2f ms" [expr {$rest / 1000.0}]]
 exit

@@ -39,11 +39,12 @@ fn runItem(w: *Widget, item: *ItemT, ev: *const bind.WidgetEvent) void {
 /// The item under a point of the window that gets events.
 pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
     const d = dataOf(w);
-    const o = origin(w);
-    const cx = o[0] + @as(f64, @floatFromInt(x));
-    const cy = o[1] + @as(f64, @floatFromInt(y));
+    const c = @import("view.zig").toCanvas(w, @floatFromInt(x), @floatFromInt(y));
+    const cx = c[0];
+    const cy = c[1];
+    // -closeenough is in window pixels, as the pointer is.
     const halo_v = options.get(w, "-closeenough").value;
-    const halo: f64 = if (halo_v == .double) @max(halo_v.double, 0) else 1;
+    const halo: f64 = (if (halo_v == .double) @max(halo_v.double, 0) else 1) / d.zoom;
     const gpa = w.app.gpa;
     const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo }, .point);
     defer if (cands) |cs| gpa.free(cs);
@@ -64,7 +65,7 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
     }
     // A finger: the nearest item with a binding of its own for a press,
     // within the reach of a tap (gesture.snap_reach).
-    if (w.app.dispatch.gesture.mode != .none) return pickNear(w, cx, cy, @floatFromInt(@import("../gesture.zig").snap_reach));
+    if (w.app.dispatch.gesture.mode != .none) return pickNear(w, cx, cy, @as(f64, @floatFromInt(@import("../gesture.zig").snap_reach)) / d.zoom);
     return null;
 }
 
