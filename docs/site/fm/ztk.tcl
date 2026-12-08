@@ -863,7 +863,40 @@ proc z::hole {p html} {
     return "\n\nFMZHOLE$n\n\n"
 }
 
+# The entries of changes/ that no release has moved yet, at the end of
+# the section "## Unreleased" of CHANGELOG.md (tools/changelog.tcl): each
+# file in the order of the number at the start of its name, then of its
+# name. The files of a release folder, such as changes/1.0.0-beta.14/,
+# are in CHANGELOG.md already.
+proc z::changelog {text} {
+    set files {}
+    foreach f [fm::files changes] {
+        set parts [split $f /]
+        if {[llength $parts] != 2} { continue }
+        set name [lindex $parts end]
+        if {$name eq "README.md" || ![string match *.md $name]} { continue }
+        set n [expr {[regexp {^(\d+)} $name -> d] ? [scan $d %d] : 1 << 30}]
+        lappend files [list $n $name $f]
+    }
+    set texts {}
+    foreach e [lsort -integer -index 0 [lsort -index 1 $files]] {
+        set t [string trim [fm::read [lindex $e 2]]]
+        if {$t ne ""} { lappend texts $t }
+    }
+    if {![llength $texts]} { return $text }
+    set head "## Unreleased\n"
+    set i [string first $head $text]
+    if {$i < 0} { error "CHANGELOG.md has no section \"## Unreleased\"" }
+    set j [string first "\n## " $text [expr {$i + [string length $head]}]]
+    set end [expr {$j < 0 ? [string length $text] : $j + 1}]
+    set body [string trimright [string range $text [expr {$i + [string length $head]}] [expr {$end - 1}]] \n]
+    set add [join $texts \n]
+    set body [expr {[string trim $body] ne "" ? "$body\n$add" : "\n$add"}]\n\n
+    return [string range $text 0 [expr {$i - 1}]]$head$body[string range $text $end end]
+}
+
 proc z::source {page text} {
+    if {[dict get $page src] eq "CHANGELOG.md"} { set text [changelog $text] }
     variable pg
     set p [dict get $page page]
     set src [dict get $page src]
