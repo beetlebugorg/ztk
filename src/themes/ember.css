@@ -102,11 +102,11 @@ Checkbutton::indicator { border-radius: 2px; }
 Frame.panel { border: 1px solid var(--line); border-radius: 3px; }
 Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame { background-color: transparent; }
 Badge { padding: 4px 12px; border-width: 0; border-radius: 999px; font-size: 12px; font-weight: 700; }
-Label.tab { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 4px; }
+Label.tab { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 3px; }
 Frame.tabw { background-color: var(--ring); border-radius: 7px 7px 0 0; corner-flare: 0px 5px; }
 Radiobutton.segmented { padding: 4px 12px; border-width: 1px; border-radius: 0; }
 TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: 4px 12px; font-weight: 700; border: 1px solid transparent; border-bottom-width: 0; margin-bottom: -1px; }
-TNotebook::tab-selected { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 4px; margin-bottom: -1px; }
+TNotebook::tab-selected { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 3px; margin-bottom: -1px; }
 TNotebook::indicator { background-color: transparent; }
 Label, TLabel, Message, Labelframe, TLabelframe, TPanedwindow, Panedwindow { background-color: transparent; }
 Labelframe, TLabelframe { border: 1px solid var(--line); border-radius: 3px; padding: 12px; }
@@ -114,6 +114,8 @@ Labelframe::label, TLabelframe::label { font-weight: 700; font-size: 13px; paddi
 Menubutton, TMenubutton { padding: 4px 24px 4px 12px; }
 Menu { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Menu::item, Menu::item-active { padding: 4px 12px; border-radius: 2px; }
+/* The list of a combobox as a menu: the same corners as the field. */
+TCombobox::popdown { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Canvas { border-color: var(--line); border-radius: 3px; }
 Panedwindow::sash-active, TPanedwindow::sash-active { border-radius: 2px; }
 TNotebook { background-color: transparent; }
