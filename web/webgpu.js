@@ -33,7 +33,7 @@ const WGSL = /* wgsl */ `
 struct Quad {
   rect: vec4f, clip: vec4f, radii: vec4f, border: vec4f,
   fill: vec4f, fill2: vec4f, border_color: vec4f, uv: vec4f, params: vec4f,
-  kind: u32, pad0: u32, pad1: u32, pad2: u32,
+  kind: u32, shape: u32, pad1: u32, pad2: u32,
 };
 struct Uniforms { size: vec2f, p3: u32, pad: u32 };
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -92,7 +92,14 @@ fn toP3(c: vec4f) -> vec4f {
 
 fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 
-fn roundedDistance(p: vec2f, rect: vec4f, radii: vec4f) -> f32 {
+fn cornerLen(mx: f32, my: f32, shape: u32) -> f32 {
+  // A smooth corner (corner-shape: smooth) is a superellipse of
+  // degree 4 in place of the circle.
+  if (shape == 1u) { let a = mx * mx; let b = my * my; return sqrt(sqrt(a * a + b * b)); }
+  return sqrt(mx * mx + my * my);
+}
+
+fn roundedDistance(p: vec2f, rect: vec4f, radii: vec4f, shape: u32) -> f32 {
   let hw = rect.z * 0.5;
   let hh = rect.w * 0.5;
   let dx = p.x - (rect.x + hw);
@@ -109,11 +116,11 @@ fn roundedDistance(p: vec2f, rect: vec4f, radii: vec4f) -> f32 {
   let qy = abs(dy) - hh + r;
   let mx = max(qx, 0.0);
   let my = max(qy, 0.0);
-  return min(max(qx, qy), 0.0) + sqrt(mx * mx + my * my) - r;
+  return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
 }
 
 fn boxCoverage(q: Quad, p: vec2f) -> vec2f {
-  let outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
+  let outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
   let bt = q.border.x;
   let br = q.border.y;
   let bb = q.border.z;
@@ -123,12 +130,12 @@ fn boxCoverage(q: Quad, p: vec2f) -> vec2f {
   if (ir.z <= 0.0 || ir.w <= 0.0) { return vec2f(0.0, outer); }
   let irad = vec4f(max(q.radii.x - max(bt, bl), 0.0), max(q.radii.y - max(bt, br), 0.0),
                    max(q.radii.z - max(bb, br), 0.0), max(q.radii.w - max(bb, bl), 0.0));
-  let inner = clamp01(0.5 - roundedDistance(p, ir, irad));
+  let inner = clamp01(0.5 - roundedDistance(p, ir, irad, q.shape));
   return vec2f(inner, max(outer - inner, 0.0));
 }
 
 fn shadowCoverage(q: Quad, p: vec2f) -> f32 {
-  let d = roundedDistance(p, q.rect, q.radii);
+  let d = roundedDistance(p, q.rect, q.radii, 0u);
   let t = clamp01(0.5 - d / max(q.params.z, 1.0));
   return t * t * (3.0 - 2.0 * t);
 }

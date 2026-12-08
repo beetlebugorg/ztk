@@ -114,6 +114,9 @@ pub const BoxStyle = struct {
     border_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     /// top-left, top-right, bottom-right, bottom-left
     radii: [4]f32 = .{ 0, 0, 0, 0 },
+    /// Smooth corners (`corner-shape: squircle`): superellipses of
+    /// degree 4 with the same radii.
+    smooth: bool = false,
     opacity: f32 = 1,
     /// A part of a gradient of more than two stops (#753): the fill
     /// shows only from offset [0] to offset [1] of the gradient line,
@@ -261,6 +264,14 @@ pub const Builder = struct {
         if (!shows_fill and !has_border) return;
         if (has_border and style.border_color.a == 0 and !shows_fill) return;
         for (style.radii, 0..) |rad, i| q.radii[i] = rad * b.scale;
+        // A pill or a circle (a radius of half the short side) stays round.
+        if (style.smooth) {
+            const half = @min(rect[2], rect[3]) * 0.5;
+            q.shape = 1;
+            for (q.radii) |rad| if (rad >= half - 0.5) {
+                q.shape = 0;
+            };
+        }
         q.fill = colorF(style.fill);
         q.fill2 = colorF(fill2);
         q.border_color = colorF(style.border_color);

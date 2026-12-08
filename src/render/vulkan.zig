@@ -915,13 +915,14 @@ pub const Vulkan = struct {
         stages[1].module = v.frag_module;
         stages[1].pName = "main";
         const vb = c.VkVertexInputBindingDescription{ .binding = 0, .stride = @sizeOf(Quad), .inputRate = c.VK_VERTEX_INPUT_RATE_INSTANCE };
-        var attrs: [10]c.VkVertexInputAttributeDescription = undefined;
+        var attrs: [11]c.VkVertexInputAttributeDescription = undefined;
         inline for (0..9) |i| attrs[i] = .{ .location = i, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = i * 16 };
         attrs[9] = .{ .location = 9, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "kind") };
+        attrs[10] = .{ .location = 10, .binding = 0, .format = c.VK_FORMAT_R32_UINT, .offset = @offsetOf(Quad, "shape") };
         var vi = zero(c.VkPipelineVertexInputStateCreateInfo, c.VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO);
         vi.vertexBindingDescriptionCount = 1;
         vi.pVertexBindingDescriptions = &vb;
-        vi.vertexAttributeDescriptionCount = 10;
+        vi.vertexAttributeDescriptionCount = 11;
         vi.pVertexAttributeDescriptions = &attrs;
         var ia = zero(c.VkPipelineInputAssemblyStateCreateInfo, c.VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
         ia.topology = c.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
