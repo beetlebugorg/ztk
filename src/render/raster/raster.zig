@@ -29,7 +29,7 @@ const std = @import("std");
 
 /// `hole` erases: each pixel under the rounded rect keeps 1 - coverage of
 /// itself, so a material of the system under the window shows there.
-pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4, mesh = 5 };
+pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4, mesh = 5, ramp = 6 };
 
 pub const Quad = extern struct {
     /// x, y, w, h
@@ -386,6 +386,114 @@ fn gradientSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i3
             for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
         }
         x += @intCast(n);
+    }
+}
+
+/// The shapes of the gradient of a ramp quad, in `fill2[2]`.
+pub const RampShape = enum(u32) { linear = 0, radial = 1, conic = 2 };
+/// The spreads of a ramp quad, in `fill2[3]`.
+pub const RampSpread = enum(u32) { pad = 0, repeat = 1, reflect = 2 };
+
+/// The value t of a ramp quad at the device point (PX, PY), 0 to 1 after
+/// the spread. The point goes to the space of the paint with the matrix
+/// (fill[0], fill[1], fill[2], fill[3], fill2[0], fill2[1]); then
+/// `border_color` is the line from (x0, y0) to (x1, y1) of a linear
+/// gradient, or the center, the radius, and the angle in degrees of a
+/// radial or a conic one, and `params` has the focus of a radial one
+/// (fx, fy, 1 when it has one). The math is that of the paints of a
+/// canvas, in f32, and each shader has the same steps.
+pub fn rampT(q: *const Quad, px: f32, py: f32) f32 {
+    const x = q.fill[0] * px + q.fill[2] * py + q.fill2[0];
+    const y = q.fill[1] * px + q.fill[3] * py + q.fill2[1];
+    const g = q.border_color;
+    const raw: f32 = switch (@as(u32, @intFromFloat(@max(q.fill2[2], 0)))) {
+        0 => blk: {
+            const dx = g[2] - g[0];
+            const dy = g[3] - g[1];
+            const l2 = dx * dx + dy * dy;
+            if (l2 == 0) break :blk 0;
+            break :blk ((x - g[0]) * dx + (y - g[1]) * dy) / l2;
+        },
+        1 => blk: {
+            if (!(g[2] > 0)) break :blk 1;
+            if (!(q.params[2] > 0)) break :blk @sqrt((x - g[0]) * (x - g[0]) + (y - g[1]) * (y - g[1])) / g[2];
+            // The circle through the point on the ray from the focus:
+            // |F + s Q| = r, a quadratic in s = 1 / t.
+            const qx = x - q.params[0];
+            const qy = y - q.params[1];
+            const fx = q.params[0] - g[0];
+            const fy = q.params[1] - g[1];
+            const a = qx * qx + qy * qy;
+            if (a == 0) break :blk 0;
+            const b = 2 * (fx * qx + fy * qy);
+            const c = fx * fx + fy * fy - g[2] * g[2];
+            const disc = b * b - 4 * a * c;
+            if (disc < 0) break :blk 1;
+            const s = (-b + @sqrt(disc)) / (2 * a);
+            if (s <= 0) break :blk 1;
+            break :blk 1 / s;
+        },
+        else => blk: {
+            const ang = std.math.atan2(y - g[1], x - g[0]) * (180.0 / std.math.pi) - g[2];
+            break :blk @mod(ang, 360) / 360;
+        },
+    };
+    if (!std.math.isFinite(raw)) return 0;
+    return switch (@as(u32, @intFromFloat(@max(q.fill2[3], 0)))) {
+        0 => clamp01(raw),
+        1 => raw - @floor(raw),
+        else => blk: {
+            const m = @mod(raw, 2);
+            break :blk if (m > 1) 2 - m else m;
+        },
+    };
+}
+
+/// The color of a ramp quad at T: the row of `uv[2]` texels at (uv[0],
+/// uv[1]) of the image page, read at t (width - 1) between two texels.
+pub fn rampColor(q: *const Quad, pages: Pages, t: f32) [4]f32 {
+    const w = @max(q.uv[2], 1);
+    const pos = t * (w - 1);
+    const lo = @floor(pos);
+    const f = pos - lo;
+    const hi = @min(lo + 1, w - 1);
+    const row = (@as(usize, @intFromFloat(q.uv[1])) * pages.size + @as(usize, @intFromFloat(q.uv[0]))) * 4;
+    const a = pages.images[row + @as(usize, @intFromFloat(lo)) * 4 ..][0..4];
+    const b = pages.images[row + @as(usize, @intFromFloat(hi)) * 4 ..][0..4];
+    var o: [4]f32 = undefined;
+    inline for (0..4) |k| {
+        const ca: f32 = @as(f32, @floatFromInt(a[k])) / 255;
+        const cb: f32 = @as(f32, @floatFromInt(b[k])) / 255;
+        o[k] = ca + (cb - ca) * f;
+    }
+    return o;
+}
+
+/// A ramp quad: the shape of a box with no border, each pixel with the
+/// color of the ramp at its t. The pixels inside the corners have full
+/// coverage; the others get the coverage of the box.
+fn drawRamp(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void {
+    const b = bounds(q, 1, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
+    var maxr: f32 = 0;
+    for (q.radii) |v| maxr = @max(maxr, v);
+    const m = 1 + maxr;
+    const stride: usize = @as(usize, img.width) * 4;
+    const opacity = q.params[3];
+    var y = b[1];
+    while (y < b[3]) : (y += 1) {
+        const py = @as(f32, @floatFromInt(y)) + 0.5;
+        const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+        const core_row = py >= q.rect[1] + m and py < q.rect[1] + q.rect[3] - m;
+        var x = b[0];
+        while (x < b[2]) : (x += 1) {
+            const px = @as(f32, @floatFromInt(x)) + 0.5;
+            const core = core_row and px >= q.rect[0] + m and px < q.rect[0] + q.rect[2] - m;
+            const cov = if (core) 1 else boxCoverage(q, px, py).fill;
+            if (!(cov > 0)) continue;
+            const col = rampColor(q, pages, rampT(q, px, py));
+            blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(col), col[3] * cov * opacity);
+        }
     }
 }
 
@@ -911,6 +1019,7 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: 
             .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
             .hole => drawHole(q, out),
             .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
+            .ramp => if (pages.images.len > 0) drawRamp(alpha, q, pages, out),
         }
     }
 }
@@ -948,5 +1057,6 @@ pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
         .glyph, .image => bounds(q, 0, img),
         .hole => bounds(q, 1, img),
         .mesh => bounds(q, 1, img),
+        .ramp => bounds(q, 1, img),
     };
 }

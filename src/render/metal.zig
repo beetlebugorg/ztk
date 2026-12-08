@@ -85,7 +85,7 @@ const shader_source =
     \\                       constant float2 &target [[buffer(1)]]) {
     \\    Quad q = quads[iid];
     \\    float pad = 0.0;
-    \\    if (q.kind == 0u) pad = 1.0;
+    \\    if (q.kind == 0u || q.kind == 6u) pad = 1.0;
     \\    if (q.kind == 1u) pad = max(q.params.z, 1.0) + 1.0;
     \\    float2 lo = q.rect.xy - pad;
     \\    float2 hi = q.rect.xy + q.rect.zw + pad;
@@ -171,6 +171,62 @@ const shader_source =
     \\    return mix(q.fill, q.fill2, q.uv.y > q.uv.x ? (t - q.uv.x) / (q.uv.y - q.uv.x) : 0.0);
     \\}
     \\
+    \\// rampT and rampColor: the t and the color of a ramp quad (kind 6), as
+    \\// in src/render/raster/raster.zig.
+    \\static float modf2(float x, float y) { return x - y * floor(x / y); }
+    \\
+    \\static float rampT(float2 p, Quad q) {
+    \\    float x = q.fill.x * p.x + q.fill.z * p.y + q.fill2.x;
+    \\    float y = q.fill.y * p.x + q.fill.w * p.y + q.fill2.y;
+    \\    float4 g = q.border_color;
+    \\    float raw;
+    \\    uint shape = uint(max(q.fill2.z, 0.0));
+    \\    if (shape == 0u) {
+    \\        float dx = g.z - g.x, dy = g.w - g.y;
+    \\        float l2 = dx * dx + dy * dy;
+    \\        raw = l2 == 0.0 ? 0.0 : ((x - g.x) * dx + (y - g.y) * dy) / l2;
+    \\    } else if (shape == 1u) {
+    \\        if (!(g.z > 0.0)) {
+    \\            raw = 1.0;
+    \\        } else if (!(q.params.z > 0.0)) {
+    \\            raw = sqrt((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y)) / g.z;
+    \\        } else {
+    \\            float qx = x - q.params.x, qy = y - q.params.y;
+    \\            float fx = q.params.x - g.x, fy = q.params.y - g.y;
+    \\            float a = qx * qx + qy * qy;
+    \\            if (a == 0.0) {
+    \\                raw = 0.0;
+    \\            } else {
+    \\                float b = 2.0 * (fx * qx + fy * qy);
+    \\                float c = fx * fx + fy * fy - g.z * g.z;
+    \\                float disc = b * b - 4.0 * a * c;
+    \\                float s = disc < 0.0 ? -1.0 : (-b + sqrt(disc)) / (2.0 * a);
+    \\                raw = s <= 0.0 ? 1.0 : 1.0 / s;
+    \\            }
+    \\        }
+    \\    } else {
+    \\        float ang = atan2(y - g.y, x - g.x) * (180.0 / 3.14159265358979) - g.z;
+    \\        raw = modf2(ang, 360.0) / 360.0;
+    \\    }
+    \\    if (isnan(raw) || isinf(raw)) return 0.0;
+    \\    uint spread = uint(max(q.fill2.w, 0.0));
+    \\    if (spread == 0u) return clamp01(raw);
+    \\    if (spread == 1u) return raw - floor(raw);
+    \\    float m = modf2(raw, 2.0);
+    \\    return m > 1.0 ? 2.0 - m : m;
+    \\}
+    \\
+    \\static float4 rampColor(float t, Quad q, texture2d<float, access::read> images) {
+    \\    float w = max(q.uv.z, 1.0);
+    \\    float pos = t * (w - 1.0);
+    \\    float i0 = floor(pos);
+    \\    float f = pos - i0;
+    \\    float i1 = min(i0 + 1.0, w - 1.0);
+    \\    float4 a = images.read(uint2(uint(q.uv.x + i0), uint(q.uv.y)));
+    \\    float4 b = images.read(uint2(uint(q.uv.x + i1), uint(q.uv.y)));
+    \\    return a + (b - a) * f;
+    \\}
+    \\
     \\fragment float4 quad_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]],
     \\                              texture2d<float, access::read> atlas [[texture(0)]],
     \\                              texture2d<float, access::read> images [[texture(1)]]) {
@@ -204,6 +260,11 @@ const shader_source =
     \\                       mix(images.read(i + uint2(0, 1)), images.read(i + uint2(1, 1)), f.x), f.y);
     \\        float a = c.a * opacity;
     \\        return float4(c.rgb * a, a);
+    \\    } else if (q.kind == 6u) {
+    \\        // A ramp: the shape of a box with no border, the colors of a row of the image page.
+    \\        float4 col = rampColor(rampT(p, q), q, images);
+    \\        float a = col.a * boxCoverage(p, q).x * opacity;
+    \\        return float4(col.rgb * a, a);
     \\    }
     \\    discard_fragment();
     \\    return float4(0.0);

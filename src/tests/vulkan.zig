@@ -161,6 +161,68 @@ test "vulkan: the text scenes equal the CPU renderer" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+test "vulkan: ramp quads of each shape and spread equal the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // A ramp of 256 texels: red to green to blue, with a translucent end.
+    var px: [256 * 4]u8 = undefined;
+    for (0..256) |i| {
+        const u: u8 = @intCast(i);
+        px[i * 4 ..][0..4].* = if (i < 128) .{ 255 - 2 * u, 2 * u, 0, 255 } else .{ 0, 255 - 2 * (u - 128), 2 * (u - 128) + 1, 255 - (u - 128) };
+    }
+    const uv = (try atlas.image(0x7a3b0001, 256, 1, &px)).?;
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(300, 200);
+    s.clear = .{ 1, 1, 1, 1 };
+    const Case = struct { rect: [4]f32, radius: f32, shape: f32, spread: f32, geo: [4]f32, focus: [3]f32 };
+    const cases = [_]Case{
+        // Linear in the units of the box, then the same at 45 degrees with repeat.
+        .{ .rect = .{ 10, 10, 80, 60 }, .radius = 0, .shape = 0, .spread = 0, .geo = .{ 0, 0, 0, 1 }, .focus = .{ 0, 0, 0 } },
+        .{ .rect = .{ 110, 10.5, 80, 60 }, .radius = 12, .shape = 0, .spread = 1, .geo = .{ 0, 0, 0.4, 0.4 }, .focus = .{ 0, 0, 0 } },
+        .{ .rect = .{ 210, 10, 80, 60 }, .radius = 30, .shape = 1, .spread = 2, .geo = .{ 0.5, 0.5, 0.3, 0 }, .focus = .{ 0, 0, 0 } },
+        // Radial with a focus, and conic with an angle.
+        .{ .rect = .{ 10, 110, 120, 80 }, .radius = 6, .shape = 1, .spread = 0, .geo = .{ 0.5, 0.5, 0.5, 0 }, .focus = .{ 0.3, 0.4, 1 } },
+        .{ .rect = .{ 160.25, 110, 120, 80 }, .radius = 0, .shape = 2, .spread = 0, .geo = .{ 0.5, 0.5, 30, 0 }, .focus = .{ 0, 0, 0 } },
+    };
+    for (cases) |cs| {
+        // Device to the unit box of the item.
+        const rc = cs.rect;
+        try s.quads.append(t.allocator, .{
+            .rect = rc,
+            .clip = .{ 0, 0, 300, 200 },
+            .radii = @splat(cs.radius),
+            .border = @splat(0),
+            .fill = .{ 1 / rc[2], 0, 0, 1 / rc[3] },
+            .fill2 = .{ -rc[0] / rc[2], -rc[1] / rc[3], cs.shape, cs.spread },
+            .border_color = cs.geo,
+            .uv = .{ uv[0], uv[1], 256, 1 },
+            .params = .{ cs.focus[0], cs.focus[1], cs.focus[2], 0.9 },
+            .kind = @backingInt(scene_mod.Kind.ramp),
+        });
+    }
+    try compare(v, "ramp", &s, &atlas);
+    // The same ramps in a node moved by (7, -3): the vertex shader moves
+    // the matrix of a ramp back, as `Scene.resolve` does for the CPU.
+    try s.nodes.append(t.allocator, .{});
+    try s.nodes.append(t.allocator, .{ .tx = 7, .ty = -3 });
+    for (s.quads.items) |*q| q.node = 1;
+    try compare(v, "ramp-node", &s, &atlas);
+    // The CPU renderer gave each case a color that is not the clear one.
+    var img = try newImage(300, 200);
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    for (cases) |cs| {
+        const x: usize = @intFromFloat(cs.rect[0] + 20);
+        const y: usize = @intFromFloat(cs.rect[1] + 20);
+        const at = (y * 300 + x) * 4;
+        try t.expect(!std.mem.eql(u8, img.pixels[at..][0..3], &.{ 255, 255, 255 }));
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: a node that moves draws what the same quads moved by hand draw" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
