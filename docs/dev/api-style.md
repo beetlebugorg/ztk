@@ -79,9 +79,9 @@ The name of a call is one snake case name, and each language spells it in its ow
 
 A Go getter keeps `Get`, so the three languages read the same. A word of Tk such as `xview` or `rootx` stays one word.
 
-## The breaks of today
+## The renames of 1.0.0-beta.15
 
-The renames of one PR fix these names. Each old name stays for one release in `.old` of the `Spec` of the call: api-gen writes a function of the old name in each language that calls the new one, marked deprecated (`ZTK_DEPRECATED` in C, `Deprecated:` in Go, `#[deprecated]` in Rust), and libztk exports the C symbol of the old name too.
+These calls have new names. Each old name stays for one release in `.old` of the `Spec` of the call: api-gen writes a function of the old name in each language that calls the new one, marked deprecated (`ZTK_DEPRECATED` in C, `Deprecated:` in Go, `#[deprecated]` in Rust), and libztk exports the C symbol of the old name too.
 
 | Now | Name | Rule |
 |---|---|---|
@@ -97,24 +97,30 @@ The renames of one PR fix these names. Each old name stays for one release in `.
 | `ttk_state`, `ttk_states`, `ttk_instate`, `identify` | `widget_set_state`, `widget_get_state`, `widget_instate`, `widget_identify` | a method of each widget |
 | `entry_icursor`, `entry_select_clear` | `entry_set_cursor`, `entry_clear_selection` | a setter; the verb before its object |
 | `notebook_tab` | `notebook_get_tab` | a value with a setter (`notebook_set_tab`) |
-| `notebook_tab_text`, `notebook_tab_state` (native) | `notebook_get_tab_text`, `notebook_get_tab_state` | a value with a setter |
-| `notebook_selected` (native) | `notebook_get_selected` | the pair of `notebook_select` |
 | `wm_title`, `wm_geometry`, `wm_state` | `wm_set_title`, `wm_set_geometry`, `wm_get_state` | a writer is `set_X` |
 | `grid_columnconfigure`, `grid_rowconfigure` | `grid_set_column`, `grid_set_row` | no `configure` |
 | `canvas_itemconfigure`, `canvas_itemcget` | `canvas_set_item`, `canvas_get_item` | no `configure`, no `cget` |
 | `font_configure`, `tray_configure` | `font_set`, `tray_set` | no `configure` |
 | `tray_destroy` | `tray_delete` | `destroy` is for widgets |
-| `debug_sources_on`, `debug_sources_off` | `debug_set_sources` | one setter with a boolean |
 | `classes`, `widget_tree` | `class_names`, `tree` | the group of `ztk::class`, `ztk::tree` |
 | `game_axis_value`, `game_seed` | `game_get_axis`, `game_set_seed` | a value with a setter |
 | `canvas_focus` | `canvas_get_focus` | a value with a setter |
-| `text_mark_gravity` | `text_get_mark_gravity`, `text_set_mark_gravity` | a value with a setter |
 | `ttk_style_configure` | `ttk_style_set` | no `configure` |
 | `text_image_cget`, `text_window_cget` | `text_get_image`, `text_get_window` | no `cget` |
 | `listbox_itemconfigure`, `listbox_itemcget` | `listbox_set_item`, `listbox_get_item` | no `configure`, no `cget` |
 | `menu_entryconfigure`, `menu_entrycget` | `menu_set_entry`, `menu_get_entry` | no `configure`, no `cget` |
 | `panedwindow_paneconfigure`, `panedwindow_panecget` | `panedwindow_set_pane`, `panedwindow_get_pane` | no `configure`, no `cget` |
-| `text_*` calls on a listbox or a menu, `listbox_activate` on a menu | `widget_*` | a method of kinds of no one family |
+| `canvas_icursor`, `canvas_select_clear` | `canvas_set_cursor`, `canvas_clear_selection` | the names of the entry |
+| `listbox_curselection`, `listbox_selection_set` | `listbox_get_selection`, `listbox_set_selection` | the names of the treeview |
+
+The Zig methods of `Ui` and `Widget` take the new names in camel case (`wmSetTitle`), and each old method stays as a `pub const` of the new one for one release. The ops of `ztk_batch` take the new names too (`ZTK_OP_ENTRY_SET_CURSOR`), with the old ones as deprecated aliases in C and Rust.
+
+Left for later PRs, because each needs more than a new name:
+
+- **The native calls of the notebook.** `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state`. The old names of a native call of a kind need the support that `.old` gives a call.
+- **`debug_sources_on`, `debug_sources_off`.** One call `debug_set_sources` with a boolean, when api-gen has a positional boolean.
+- **`text_mark_gravity`.** `text_get_mark_gravity`, with a new `text_set_mark_gravity`.
+- **The `text_*` calls on a listbox or a menu, and `listbox_activate` on a menu.** `widget_*`: a method of kinds of no one family.
 
 Not names, for later PRs:
 
@@ -135,6 +141,6 @@ Not names, for later PRs:
 3. **Get and set.** When `G_set_X` exists, `G_X` does not: the reader is `G_get_X`. The same for `G_select` and `G_selected`.
 4. **Verbs.** No `configure` or `cget` in a name, no `destroy` in the name of a call that frees no widget, and no pair `G_X_on`, `G_X_off`.
 
-Each break that the check finds today is in `known` of `style.zig`, so the check passes. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename, and the PR of the renames empties it. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. The other rows of the table of breaks need a reader: the check has no way to know that `wm_title` sets a value.
+Each break that the check finds today is in `known` of `style.zig`, so the check passes: the three of the list of later PRs above. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. Some rows of the table of renames needed a reader: the check has no way to know that `wm_title` sets a value.
 
 The docs job of CI also runs `tools/api-gen/coverage.tcl -max N`: the pages of the command reference with no native call. N is the count of today (9), and a PR that covers a page lowers it.

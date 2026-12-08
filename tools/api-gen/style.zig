@@ -28,23 +28,9 @@ const api = common.api;
 
 /// The breaks of today (docs/dev/api-style.md, "The breaks of today").
 pub const known = [_][]const u8{
-    // 2. Group
-    "pane_add",             "pane_insert",               "pane_forget",          "pane_options",
-    "pane_list",            "pane_sashpos",              "pane_set_sashpos",     "field_set_text",
-    "ttk_state",            "ttk_states",                "ttk_instate",          "identify",
-    "classes",              "widget_tree",
-    // 3. Get and set
-                  "tk_appname",           "tk_scaling",
-    "style_theme",          "style_scheme",              "style_cursors",        "taskbar_progress",
-    "taskbar_badge",        "combobox_current",          "treeview_focus",       "treeview_item",
-    "treeview_column",      "treeview_heading",          "notebook_tab",         "notebook_selected",
-    "canvas_focus",
-    // 4. Verbs
-            "ttk_style_configure",       "text_image_cget",      "text_window_cget",
-    "listbox_itemcget",     "listbox_itemconfigure",     "menu_entrycget",       "menu_entryconfigure",
-    "panedwindow_panecget", "panedwindow_paneconfigure", "grid_columnconfigure", "grid_rowconfigure",
-    "canvas_itemconfigure", "canvas_itemcget",           "font_configure",       "tray_configure",
-    "tray_destroy",         "debug_sources_on",          "debug_sources_off",
+    "notebook_selected",
+    "debug_sources_on",
+    "debug_sources_off",
 };
 
 /// One name of the API, with what the rules read of it.

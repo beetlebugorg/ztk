@@ -12,7 +12,9 @@ extern "C" {
 #endif
 
 /* The options of a tab and their values, as a list (tab). */
-int ztk_notebook_tab(ztk_ui *ui, ztk_widget w, const char *tab, const char **out, size_t *out_len);
+int ztk_notebook_get_tab(ztk_ui *ui, ztk_widget w, const char *tab, const char **out, size_t *out_len);
+/* The old name of ztk_notebook_get_tab, for one release. */
+ZTK_DEPRECATED("use ztk_notebook_get_tab") int ztk_notebook_tab(ztk_ui *ui, ztk_widget w, const char *tab, const char **out, size_t *out_len);
 
 /* The child widgets of the pages, in the order of their tabs (tabs). */
 int ztk_notebook_tabs(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

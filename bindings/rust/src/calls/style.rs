@@ -9,13 +9,19 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// The style classes of the widget, as a Tcl list, for the selectors of a stylesheet (ztk::class).
-    pub fn classes(&self) -> Result<String> {
+    pub fn class_names(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_classes(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_class_names(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `class_names`, for one release.
+    #[deprecated(note = "use class_names")]
+    pub fn classes(&self) -> Result<String> {
+        self.class_names()
     }
 
     /// Adds the style class name to the widget, so the selector .name matches it (ztk::class add).
@@ -87,12 +93,18 @@ impl Ztk {
     }
 
     /// The look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
-    pub fn style_theme(&self) -> Result<String> {
+    pub fn style_get_theme(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_theme(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_get_theme(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `style_get_theme`, for one release.
+    #[deprecated(note = "use style_get_theme")]
+    pub fn style_theme(&self) -> Result<String> {
+        self.style_get_theme()
     }
 
     /// Sets the look of the app to a name of style_themes, such as ember, modern, or classic (ztk::style theme).
@@ -113,12 +125,18 @@ impl Ztk {
     }
 
     /// The color scheme in use: light or dark (ztk::style scheme).
-    pub fn style_scheme(&self) -> Result<String> {
+    pub fn style_get_scheme(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_scheme(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_get_scheme(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `style_get_scheme`, for one release.
+    #[deprecated(note = "use style_get_scheme")]
+    pub fn style_scheme(&self) -> Result<String> {
+        self.style_get_scheme()
     }
 
     /// Sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme).
@@ -130,12 +148,18 @@ impl Ztk {
     }
 
     /// The default cursors: web or tk (ztk::style cursors).
-    pub fn style_cursors(&self) -> Result<String> {
+    pub fn style_get_cursors(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_style_cursors(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_style_get_cursors(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `style_get_cursors`, for one release.
+    #[deprecated(note = "use style_get_cursors")]
+    pub fn style_cursors(&self) -> Result<String> {
+        self.style_get_cursors()
     }
 
     /// Sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors).
@@ -156,13 +180,19 @@ impl Ztk {
     }
 
     /// Sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
-    pub fn ttk_style_configure(&self, style: &str, option: &str, value: &str) -> Result<()> {
+    pub fn ttk_style_set(&self, style: &str, option: &str, value: &str) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let style = keep.arg(style);
         let option = keep.arg(option);
         let value = keep.arg(value);
-        check(u, unsafe { ztk_ttk_style_configure(u, style, option, value) })
+        check(u, unsafe { ztk_ttk_style_set(u, style, option, value) })
+    }
+
+    /// The old name of `ttk_style_set`, for one release.
+    #[deprecated(note = "use ttk_style_set")]
+    pub fn ttk_style_configure(&self, style: &str, option: &str, value: &str) -> Result<()> {
+        self.ttk_style_set(style, option, value)
     }
 
     /// The value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup).
@@ -191,19 +221,19 @@ extern "C" {
     fn ztk_style_load(ui: *mut ZtkUi, file: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_remove(ui: *mut ZtkUi, id: *const c_char) -> c_int;
     fn ztk_style_diagnostics(ui: *mut ZtkUi, id: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_style_theme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_style_get_theme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_set_theme(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_style_themes(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_style_scheme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_style_get_scheme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_set_scheme(ui: *mut ZtkUi, name: *const c_char) -> c_int;
-    fn ztk_style_cursors(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_style_get_cursors(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_set_cursors(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_style_system(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_classes(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_class_names(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_class_add(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
     fn ztk_class_remove(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
     fn ztk_class_clear(ui: *mut ZtkUi, w: u64) -> c_int;
-    fn ztk_ttk_style_configure(ui: *mut ZtkUi, style: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
+    fn ztk_ttk_style_set(ui: *mut ZtkUi, style: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_ttk_style_lookup(ui: *mut ZtkUi, style: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_style_theme_use(ui: *mut ZtkUi, name: *const c_char) -> c_int;
 }

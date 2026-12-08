@@ -34,10 +34,14 @@ int ztk_treeview_children(ztk_ui *ui, ztk_widget w, const char *item, const char
 int ztk_treeview_set_cell(ztk_ui *ui, ztk_widget w, const char *item, const char *column, const char *value);
 
 /* The selected items of a treeview, as a Tcl list (selection). */
-int ztk_treeview_selection(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_treeview_get_selection(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_treeview_get_selection, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_get_selection") int ztk_treeview_selection(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Selects the items of a treeview, a Tcl list (selection set). */
-int ztk_treeview_select(ztk_ui *ui, ztk_widget w, const char *item);
+int ztk_treeview_set_selection(ztk_ui *ui, ztk_widget w, const char *item);
+/* The old name of ztk_treeview_set_selection, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_set_selection") int ztk_treeview_select(ztk_ui *ui, ztk_widget w, const char *item);
 
 /* Opens the parents of an item of a treeview and scrolls to it (see). */
 int ztk_treeview_see(ztk_ui *ui, ztk_widget w, const char *item);

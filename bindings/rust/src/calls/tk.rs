@@ -25,12 +25,18 @@ impl Widget {
 
 impl Ztk {
     /// The name of the app (tk appname).
-    pub fn tk_appname(&self) -> Result<String> {
+    pub fn tk_get_appname(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_tk_appname(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_tk_get_appname(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `tk_get_appname`, for one release.
+    #[deprecated(note = "use tk_get_appname")]
+    pub fn tk_appname(&self) -> Result<String> {
+        self.tk_get_appname()
     }
 
     /// Sets the name of the app, and gives the name, which Tk makes unique (tk appname).
@@ -45,12 +51,18 @@ impl Ztk {
     }
 
     /// The pixels of a point on the screen, as a decimal number (tk scaling).
-    pub fn tk_scaling(&self) -> Result<String> {
+    pub fn tk_get_scaling(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_tk_scaling(u, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_tk_get_scaling(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `tk_get_scaling`, for one release.
+    #[deprecated(note = "use tk_get_scaling")]
+    pub fn tk_scaling(&self) -> Result<String> {
+        self.tk_get_scaling()
     }
 
     /// Sets the pixels of a point, which scales the sizes in points (tk scaling).
@@ -78,9 +90,9 @@ impl Ztk {
 }
 
 extern "C" {
-    fn ztk_tk_appname(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_tk_get_appname(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_tk_set_appname(ui: *mut ZtkUi, name: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_tk_scaling(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_tk_get_scaling(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_tk_set_scaling(ui: *mut ZtkUi, factor: f64) -> c_int;
     fn ztk_tk_windowingsystem(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_tkwait_variable(ui: *mut ZtkUi, name: *const c_char) -> c_int;

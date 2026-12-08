@@ -13,7 +13,7 @@ static ztk_go_str ztk_go_canvas_find(ztk_ui *ui, ztk_widget w, const char *searc
 static ztk_go_str ztk_go_canvas_bbox(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_bbox(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_f64 ztk_go_canvas_canvasx(ztk_ui *ui, ztk_widget w, int64_t x) { ztk_go_f64 r; r.rc = ztk_canvas_canvasx(ui, w, x, &r.v); return r; }
 static ztk_go_f64 ztk_go_canvas_canvasy(ztk_ui *ui, ztk_widget w, int64_t y) { ztk_go_f64 r; r.rc = ztk_canvas_canvasy(ui, w, y, &r.v); return r; }
-static ztk_go_str ztk_go_canvas_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_focus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_focus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_gettags(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_gettags(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_canvas_index(ztk_ui *ui, ztk_widget w, const char *item, const char *index) { ztk_go_i64 r; r.rc = ztk_canvas_index(ui, w, item, index, &r.v); return r; }
 static ztk_go_str ztk_go_canvas_type(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_type(ui, w, item, &r.p, &r.n); return r; }
@@ -172,21 +172,28 @@ func (w Widget) CanvasDtag(item string, tagname string) error {
 	return err
 }
 
-// CanvasFocus the item with the keyboard focus of the canvas, or an empty text (focus).
-func (w Widget) CanvasFocus() (string, error) {
+// CanvasGetFocus the item with the keyboard focus of the canvas, or an empty text (focus).
+func (w Widget) CanvasGetFocus() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_canvas_focus_result, 2, uint64(h))
+		return "", u.queueResult(op_canvas_get_focus_result, 2, uint64(h))
 	}
-	r := C.ztk_go_canvas_focus(u.abi(), h)
+	r := C.ztk_go_canvas_get_focus(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasFocus is the old name of CanvasGetFocus, for one release.
+//
+// Deprecated: use CanvasGetFocus.
+func (w Widget) CanvasFocus() (string, error) {
+	return w.CanvasGetFocus()
 }
 
 // CanvasSetFocus gives the keyboard focus of the canvas to an item (focus).
@@ -226,8 +233,8 @@ func (w Widget) CanvasGettags(item string) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// CanvasIcursor puts the insertion cursor of a text item before the character at the index (icursor).
-func (w Widget) CanvasIcursor(item string, index string) error {
+// CanvasSetCursor puts the insertion cursor of a text item before the character at the index (icursor).
+func (w Widget) CanvasSetCursor(item string, index string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -238,10 +245,17 @@ func (w Widget) CanvasIcursor(item string, index string) error {
 	itemC := u.sc.str(item)
 	indexC := u.sc.str(index)
 	if u.bat != nil {
-		return u.queue(op_canvas_icursor, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(indexC))))
+		return u.queue(op_canvas_set_cursor, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(indexC))))
 	}
-	err = u.check(C.ztk_canvas_icursor(u.abi(), h, itemC, indexC))
+	err = u.check(C.ztk_canvas_set_cursor(u.abi(), h, itemC, indexC))
 	return err
+}
+
+// CanvasIcursor is the old name of CanvasSetCursor, for one release.
+//
+// Deprecated: use CanvasSetCursor.
+func (w Widget) CanvasIcursor(item string, index string) error {
+	return w.CanvasSetCursor(item, index)
 }
 
 // CanvasIndex the number of the character or the coordinate of an item at the index (index).
@@ -420,18 +434,25 @@ func (w Widget) CanvasSelectAdjust(item string, index string) error {
 	return err
 }
 
-// CanvasSelectClear clears the text selection of the canvas (select clear).
-func (w Widget) CanvasSelectClear() error {
+// CanvasClearSelection clears the text selection of the canvas (select clear).
+func (w Widget) CanvasClearSelection() error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_canvas_select_clear, uint64(h))
+		return u.queue(op_canvas_clear_selection, uint64(h))
 	}
-	err = u.check(C.ztk_canvas_select_clear(u.abi(), h))
+	err = u.check(C.ztk_canvas_clear_selection(u.abi(), h))
 	return err
+}
+
+// CanvasSelectClear is the old name of CanvasClearSelection, for one release.
+//
+// Deprecated: use CanvasClearSelection.
+func (w Widget) CanvasSelectClear() error {
+	return w.CanvasClearSelection()
 }
 
 // CanvasType the kind of the first item, such as rectangle (type).

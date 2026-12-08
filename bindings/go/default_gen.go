@@ -256,7 +256,14 @@ func StyleDiagnostics(id string) (string, error) {
 	return Default().StyleDiagnostics(id)
 }
 
-// StyleTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
+// StyleGetTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
+func StyleGetTheme() (string, error) {
+	return Default().StyleGetTheme()
+}
+
+// StyleTheme is the old name of StyleGetTheme, for one release.
+//
+// Deprecated: use StyleGetTheme.
 func StyleTheme() (string, error) {
 	return Default().StyleTheme()
 }
@@ -271,7 +278,14 @@ func StyleThemes() (string, error) {
 	return Default().StyleThemes()
 }
 
-// StyleScheme the color scheme in use: light or dark (ztk::style scheme).
+// StyleGetScheme the color scheme in use: light or dark (ztk::style scheme).
+func StyleGetScheme() (string, error) {
+	return Default().StyleGetScheme()
+}
+
+// StyleScheme is the old name of StyleGetScheme, for one release.
+//
+// Deprecated: use StyleGetScheme.
 func StyleScheme() (string, error) {
 	return Default().StyleScheme()
 }
@@ -281,7 +295,14 @@ func StyleSetScheme(name string) error {
 	return Default().StyleSetScheme(name)
 }
 
-// StyleCursors the default cursors: web or tk (ztk::style cursors).
+// StyleGetCursors the default cursors: web or tk (ztk::style cursors).
+func StyleGetCursors() (string, error) {
+	return Default().StyleGetCursors()
+}
+
+// StyleCursors is the old name of StyleGetCursors, for one release.
+//
+// Deprecated: use StyleGetCursors.
 func StyleCursors() (string, error) {
 	return Default().StyleCursors()
 }
@@ -296,7 +317,14 @@ func StyleSystem() (string, error) {
 	return Default().StyleSystem()
 }
 
-// TtkStyleConfigure sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
+// TtkStyleSet sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
+func TtkStyleSet(style string, option string, value string) error {
+	return Default().TtkStyleSet(style, option, value)
+}
+
+// TtkStyleConfigure is the old name of TtkStyleSet, for one release.
+//
+// Deprecated: use TtkStyleSet.
 func TtkStyleConfigure(style string, option string, value string) error {
 	return Default().TtkStyleConfigure(style, option, value)
 }
@@ -316,7 +344,14 @@ func FontCreate(name string, o FontSpec) (string, error) {
 	return Default().FontCreate(name, o)
 }
 
-// FontConfigure changes the look of a named font; each widget with the font changes (font configure).
+// FontSet changes the look of a named font; each widget with the font changes (font configure).
+func FontSet(name string, o FontSpec) error {
+	return Default().FontSet(name, o)
+}
+
+// FontConfigure is the old name of FontSet, for one release.
+//
+// Deprecated: use FontSet.
 func FontConfigure(name string, o FontSpec) error {
 	return Default().FontConfigure(name, o)
 }
@@ -391,7 +426,14 @@ func OptionClear() error {
 	return Default().OptionClear()
 }
 
-// TkAppname the name of the app (tk appname).
+// TkGetAppname the name of the app (tk appname).
+func TkGetAppname() (string, error) {
+	return Default().TkGetAppname()
+}
+
+// TkAppname is the old name of TkGetAppname, for one release.
+//
+// Deprecated: use TkGetAppname.
 func TkAppname() (string, error) {
 	return Default().TkAppname()
 }
@@ -401,7 +443,14 @@ func TkSetAppname(name string) (string, error) {
 	return Default().TkSetAppname(name)
 }
 
-// TkScaling the pixels of a point on the screen, as a decimal number (tk scaling).
+// TkGetScaling the pixels of a point on the screen, as a decimal number (tk scaling).
+func TkGetScaling() (string, error) {
+	return Default().TkGetScaling()
+}
+
+// TkScaling is the old name of TkGetScaling, for one release.
+//
+// Deprecated: use TkGetScaling.
 func TkScaling() (string, error) {
 	return Default().TkScaling()
 }
@@ -441,7 +490,14 @@ func RecentClear() error {
 	return Default().RecentClear()
 }
 
-// TaskbarProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
+// TaskbarGetProgress the progress on the button of the app in the taskbar or the Dock (ztk::taskbar progress).
+func TaskbarGetProgress() (string, error) {
+	return Default().TaskbarGetProgress()
+}
+
+// TaskbarProgress is the old name of TaskbarGetProgress, for one release.
+//
+// Deprecated: use TaskbarGetProgress.
 func TaskbarProgress() (string, error) {
 	return Default().TaskbarProgress()
 }
@@ -451,7 +507,14 @@ func TaskbarSetProgress(value string, o ProgressValue) error {
 	return Default().TaskbarSetProgress(value, o)
 }
 
-// TaskbarBadge the count of the badge on the button of the app (ztk::taskbar badge).
+// TaskbarGetBadge the count of the badge on the button of the app (ztk::taskbar badge).
+func TaskbarGetBadge() (string, error) {
+	return Default().TaskbarGetBadge()
+}
+
+// TaskbarBadge is the old name of TaskbarGetBadge, for one release.
+//
+// Deprecated: use TaskbarGetBadge.
 func TaskbarBadge() (string, error) {
 	return Default().TaskbarBadge()
 }
@@ -551,12 +614,26 @@ func TrayCreate(command func(w Widget, text string), o TrayArgs) (string, error)
 	return Default().TrayCreate(command, o)
 }
 
-// TrayConfigure changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
+// TraySet changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
+func TraySet(name string, o TrayOptions) error {
+	return Default().TraySet(name, o)
+}
+
+// TrayConfigure is the old name of TraySet, for one release.
+//
+// Deprecated: use TraySet.
 func TrayConfigure(name string, o TrayOptions) error {
 	return Default().TrayConfigure(name, o)
 }
 
-// TrayDestroy removes a tray icon (ztk::tray destroy).
+// TrayDelete removes a tray icon (ztk::tray destroy).
+func TrayDelete(name string) error {
+	return Default().TrayDelete(name)
+}
+
+// TrayDestroy is the old name of TrayDelete, for one release.
+//
+// Deprecated: use TrayDelete.
 func TrayDestroy(name string) error {
 	return Default().TrayDestroy(name)
 }
@@ -646,7 +723,14 @@ func GameAxis(name string, o AxisSources) error {
 	return Default().GameAxis(name, o)
 }
 
-// GameAxisValue the value of an axis, from -1 to 1 (ztk::game axis).
+// GameGetAxis the value of an axis, from -1 to 1 (ztk::game axis).
+func GameGetAxis(name string) (float64, error) {
+	return Default().GameGetAxis(name)
+}
+
+// GameAxisValue is the old name of GameGetAxis, for one release.
+//
+// Deprecated: use GameGetAxis.
 func GameAxisValue(name string) (float64, error) {
 	return Default().GameAxisValue(name)
 }
@@ -721,7 +805,14 @@ func GameRandomInt(min int, max int) (int, error) {
 	return Default().GameRandomInt(min, max)
 }
 
-// GameSeed starts the generator of the game again from a seed (ztk::game random -seed).
+// GameSetSeed starts the generator of the game again from a seed (ztk::game random -seed).
+func GameSetSeed(seed int) error {
+	return Default().GameSetSeed(seed)
+}
+
+// GameSeed is the old name of GameSetSeed, for one release.
+//
+// Deprecated: use GameSetSeed.
 func GameSeed(seed int) error {
 	return Default().GameSeed(seed)
 }

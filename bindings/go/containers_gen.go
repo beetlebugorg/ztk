@@ -9,14 +9,14 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_i64 ztk_go_combobox_current(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_combobox_current(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_combobox_get_current(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_combobox_get_current(ui, w, &r.v); return r; }
 */
 import "C"
 
 import "unsafe"
 
-// PaneAdd adds a child widget as a pane of a panedwindow (add).
-func (w Widget) PaneAdd(child Widget) error {
+// PanedwindowAdd adds a child widget as a pane of a panedwindow (add).
+func (w Widget) PanedwindowAdd(child Widget) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -27,25 +27,39 @@ func (w Widget) PaneAdd(child Widget) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_pane_add, uint64(h), uint64(childH))
+		return u.queue(op_panedwindow_add, uint64(h), uint64(childH))
 	}
-	err = u.check(C.ztk_pane_add(u.abi(), h, childH))
+	err = u.check(C.ztk_panedwindow_add(u.abi(), h, childH))
 	return err
 }
 
-// ComboboxCurrent the index of the value of a combobox in its values, or -1 (current).
-func (w Widget) ComboboxCurrent() (int, error) {
+// PaneAdd is the old name of PanedwindowAdd, for one release.
+//
+// Deprecated: use PanedwindowAdd.
+func (w Widget) PaneAdd(child Widget) error {
+	return w.PanedwindowAdd(child)
+}
+
+// ComboboxGetCurrent the index of the value of a combobox in its values, or -1 (current).
+func (w Widget) ComboboxGetCurrent() (int, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return 0, err
 	}
 	if u.prep != nil {
-		return 0, u.queueResult(op_combobox_current_result, 1, uint64(h))
+		return 0, u.queueResult(op_combobox_get_current_result, 1, uint64(h))
 	}
-	r := C.ztk_go_combobox_current(u.abi(), h)
+	r := C.ztk_go_combobox_get_current(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// ComboboxCurrent is the old name of ComboboxGetCurrent, for one release.
+//
+// Deprecated: use ComboboxGetCurrent.
+func (w Widget) ComboboxCurrent() (int, error) {
+	return w.ComboboxGetCurrent()
 }
 
 // ComboboxSetCurrent sets the value of a combobox to the value at an index of its values (current).

@@ -13,7 +13,9 @@ extern "C" {
 #endif
 
 /* The options of an item and their values, as a list (item). */
-int ztk_treeview_item(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
+int ztk_treeview_get_item(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
+/* The old name of ztk_treeview_get_item, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_get_item") int ztk_treeview_item(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
 
 /* Sets an option of an item, such as -text or -open (item). */
 int ztk_treeview_set_item(ztk_ui *ui, ztk_widget w, const char *item, const char *option, const char *value);
@@ -41,7 +43,9 @@ int ztk_treeview_move(ztk_ui *ui, ztk_widget w, const char *item, const char *pa
 int ztk_treeview_detach(ztk_ui *ui, ztk_widget w, const char *item);
 
 /* The item with the focus of the tree, or an empty text (focus). */
-int ztk_treeview_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_treeview_get_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_treeview_get_focus, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_get_focus") int ztk_treeview_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Gives the focus of the tree to an item (focus). */
 int ztk_treeview_set_focus(ztk_ui *ui, ztk_widget w, const char *item);
@@ -54,14 +58,18 @@ int ztk_treeview_bbox(ztk_ui *ui, ztk_widget w, const char *item, const char **o
 int ztk_treeview_identify(ztk_ui *ui, ztk_widget w, const char *component, int64_t x, int64_t y, const char **out, size_t *out_len);
 
 /* The options of a column and their values, as a list (column). */
-int ztk_treeview_column(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
+int ztk_treeview_get_column(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
+/* The old name of ztk_treeview_get_column, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_get_column") int ztk_treeview_column(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
 
 /* Sets an option of a column, such as -width (column). */
 int ztk_treeview_set_column(ztk_ui *ui, ztk_widget w, const char *column, const char *option, const char *value);
 
 /* The options of the heading of a column and their values, as a list
  * (heading). */
-int ztk_treeview_heading(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
+int ztk_treeview_get_heading(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
+/* The old name of ztk_treeview_get_heading, for one release. */
+ZTK_DEPRECATED("use ztk_treeview_get_heading") int ztk_treeview_heading(ztk_ui *ui, ztk_widget w, const char *column, const char **out, size_t *out_len);
 
 /* Sets an option of the heading of a column, such as -text (heading). */
 int ztk_treeview_set_heading(ztk_ui *ui, ztk_widget w, const char *column, const char *option, const char *value);

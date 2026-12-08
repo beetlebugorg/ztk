@@ -63,12 +63,18 @@ impl Ztk {
     }
 
     /// Changes the look of a named font; each widget with the font changes (font configure).
-    pub fn font_configure(&self, name: &str, o: FontSpec) -> Result<()> {
+    pub fn font_set(&self, name: &str, o: FontSpec) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let name = keep.arg(name);
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_font_configure(u, name, &c) })
+        check(u, unsafe { ztk_font_set(u, name, &c) })
+    }
+
+    /// The old name of `font_set`, for one release.
+    #[deprecated(note = "use font_set")]
+    pub fn font_configure(&self, name: &str, o: FontSpec) -> Result<()> {
+        self.font_set(name, o)
     }
 
     /// Deletes a named font (font delete).
@@ -125,7 +131,7 @@ impl Ztk {
 
 extern "C" {
     fn ztk_font_create(ui: *mut ZtkUi, name: *const c_char, o: *const CFontSpec, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_font_configure(ui: *mut ZtkUi, name: *const c_char, o: *const CFontSpec) -> c_int;
+    fn ztk_font_set(ui: *mut ZtkUi, name: *const c_char, o: *const CFontSpec) -> c_int;
     fn ztk_font_delete(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_font_measure(ui: *mut ZtkUi, font: *const c_char, text: *const c_char, out: *mut i64) -> c_int;
     fn ztk_font_families(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;

@@ -9,7 +9,7 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// The value of an option of a pane (panecget).
-    pub fn panedwindow_panecget(&self, pane: &str, option: &str) -> Result<String> {
+    pub fn panedwindow_get_pane(&self, pane: &str, option: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
@@ -17,19 +17,31 @@ impl Widget {
         let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_panedwindow_panecget(u, h, pane, option, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_panedwindow_get_pane(u, h, pane, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `panedwindow_get_pane`, for one release.
+    #[deprecated(note = "use panedwindow_get_pane")]
+    pub fn panedwindow_panecget(&self, pane: &str, option: &str) -> Result<String> {
+        self.panedwindow_get_pane(pane, option)
+    }
+
     /// Sets an option of a pane, such as -minsize (paneconfigure).
-    pub fn panedwindow_paneconfigure(&self, pane: &str, option: &str, value: &str) -> Result<()> {
+    pub fn panedwindow_set_pane(&self, pane: &str, option: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let pane = keep.arg(pane);
         let option = keep.arg(option);
         let value = keep.arg(value);
-        check(u, unsafe { ztk_panedwindow_paneconfigure(u, h, pane, option, value) })
+        check(u, unsafe { ztk_panedwindow_set_pane(u, h, pane, option, value) })
+    }
+
+    /// The old name of `panedwindow_set_pane`, for one release.
+    #[deprecated(note = "use panedwindow_set_pane")]
+    pub fn panedwindow_paneconfigure(&self, pane: &str, option: &str, value: &str) -> Result<()> {
+        self.panedwindow_set_pane(pane, option, value)
     }
 
     /// The point of the proxy of a sash, as a list x y (proxy coord).
@@ -54,8 +66,8 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_panedwindow_panecget(ui: *mut ZtkUi, w: u64, pane: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_panedwindow_paneconfigure(ui: *mut ZtkUi, w: u64, pane: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
+    fn ztk_panedwindow_get_pane(ui: *mut ZtkUi, w: u64, pane: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_panedwindow_set_pane(ui: *mut ZtkUi, w: u64, pane: *const c_char, option: *const c_char, value: *const c_char) -> c_int;
     fn ztk_panedwindow_proxy_coord(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_panedwindow_sash_coord(ui: *mut ZtkUi, w: u64, index: i64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

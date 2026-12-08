@@ -9,15 +9,15 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_notebook_tab(ztk_ui *ui, ztk_widget w, const char *tab) { ztk_go_str r; r.rc = ztk_notebook_tab(ui, w, tab, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_notebook_get_tab(ztk_ui *ui, ztk_widget w, const char *tab) { ztk_go_str r; r.rc = ztk_notebook_get_tab(ui, w, tab, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_notebook_tabs(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_notebook_tabs(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
 import "unsafe"
 
-// NotebookTab the options of a tab and their values, as a list (tab).
-func (w Widget) NotebookTab(tab string) (string, error) {
+// NotebookGetTab the options of a tab and their values, as a list (tab).
+func (w Widget) NotebookGetTab(tab string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -27,13 +27,20 @@ func (w Widget) NotebookTab(tab string) (string, error) {
 	defer u.sc.pop(m)
 	tabC := u.sc.str(tab)
 	if u.prep != nil {
-		return "", u.queueResult(op_notebook_tab_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(tabC))))
+		return "", u.queueResult(op_notebook_get_tab_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(tabC))))
 	}
-	r := C.ztk_go_notebook_tab(u.abi(), h, tabC)
+	r := C.ztk_go_notebook_get_tab(u.abi(), h, tabC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// NotebookTab is the old name of NotebookGetTab, for one release.
+//
+// Deprecated: use NotebookGetTab.
+func (w Widget) NotebookTab(tab string) (string, error) {
+	return w.NotebookGetTab(tab)
 }
 
 // NotebookTabs the child widgets of the pages, in the order of their tabs (tabs).

@@ -224,9 +224,12 @@ pub fn styleDiagnostics(ui: *Ui, id: []const u8) Error![]const u8 {
 
 /// The look of the app: a name of `styleThemes`, such as "ember",
 /// "modern", or "classic" (`ztk::style theme`).
-pub fn styleTheme(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.style_theme, .{});
+pub fn styleGetTheme(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_get_theme, .{});
 }
+
+/// The old name of `styleGetTheme`, for one release.
+pub const styleTheme = styleGetTheme;
 
 /// Sets the look of the app to a name of `styleThemes`.
 pub fn styleSetTheme(ui: *Ui, name: []const u8) Error!void {
@@ -239,9 +242,12 @@ pub fn styleThemes(ui: *Ui) Error![]const u8 {
 }
 
 /// The color scheme in use: "light" or "dark" (`ztk::style scheme`).
-pub fn styleScheme(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.style_scheme, .{});
+pub fn styleGetScheme(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_get_scheme, .{});
 }
+
+/// The old name of `styleGetScheme`, for one release.
+pub const styleScheme = styleGetScheme;
 
 /// Sets the color scheme: "light", "dark", or "system".
 pub fn styleSetScheme(ui: *Ui, name: []const u8) Error!void {
@@ -249,9 +255,12 @@ pub fn styleSetScheme(ui: *Ui, name: []const u8) Error!void {
 }
 
 /// The default cursors: "web" or "tk" (`ztk::style cursors`).
-pub fn styleCursors(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.style_cursors, .{});
+pub fn styleGetCursors(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.style_get_cursors, .{});
 }
+
+/// The old name of `styleGetCursors`, for one release.
+pub const styleCursors = styleGetCursors;
 
 /// Sets the default cursors: "web" or "tk".
 pub fn styleSetCursors(ui: *Ui, name: []const u8) Error!void {
@@ -266,9 +275,12 @@ pub fn styleSystem(ui: *Ui) Error![]const u8 {
 
 /// Sets `option` of the ttk style `style` to `value`, such as
 /// "TButton", "-foreground", and "red" (`ttk::style configure`).
-pub fn ttkStyleConfigure(ui: *Ui, style: []const u8, option: []const u8, value: []const u8) Error!void {
-    return ui.runCall(calls.ttk_style_configure, types.TtkConfigure{ .style = style, .option = option, .value = value });
+pub fn ttkStyleSet(ui: *Ui, style: []const u8, option: []const u8, value: []const u8) Error!void {
+    return ui.runCall(calls.ttk_style_set, types.TtkConfigure{ .style = style, .option = option, .value = value });
 }
+
+/// The old name of `ttkStyleSet`, for one release.
+pub const ttkStyleConfigure = ttkStyleSet;
 
 /// The value of `option` of the ttk style `style` (`ttk::style lookup`).
 pub fn ttkStyleLookup(ui: *Ui, style: []const u8, option: []const u8) Error![]const u8 {
@@ -344,9 +356,12 @@ pub fn recentClear(ui: *Ui) Error!void {
 }
 
 /// The progress on the button of the app (`ztk::taskbar progress`).
-pub fn taskbarProgress(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.taskbar_progress, .{});
+pub fn taskbarGetProgress(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.taskbar_get_progress, .{});
 }
+
+/// The old name of `taskbarGetProgress`, for one release.
+pub const taskbarProgress = taskbarGetProgress;
 
 /// Shows a progress on the button of the app (`ztk::taskbar progress`).
 pub fn taskbarSetProgress(ui: *Ui, p: types.ProgressValue) Error!void {
@@ -354,9 +369,12 @@ pub fn taskbarSetProgress(ui: *Ui, p: types.ProgressValue) Error!void {
 }
 
 /// The count of the badge of the app (`ztk::taskbar badge`).
-pub fn taskbarBadge(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.taskbar_badge, .{});
+pub fn taskbarGetBadge(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.taskbar_get_badge, .{});
 }
+
+/// The old name of `taskbarGetBadge`, for one release.
+pub const taskbarBadge = taskbarGetBadge;
 
 /// Shows a count on the button of the app (`ztk::taskbar badge`).
 pub fn taskbarSetBadge(ui: *Ui, count: i64) Error!void {
@@ -456,14 +474,20 @@ pub fn trayCreate(ui: *Ui, a: types.TrayArgs) Error![]const u8 {
 }
 
 /// Changes a tray icon (`ztk::tray configure`).
-pub fn trayConfigure(ui: *Ui, o: types.TrayOptions) Error!void {
-    return ui.runCall(calls.tray_configure, o);
+pub fn traySet(ui: *Ui, o: types.TrayOptions) Error!void {
+    return ui.runCall(calls.tray_set, o);
 }
 
+/// The old name of `traySet`, for one release.
+pub const trayConfigure = traySet;
+
 /// Removes a tray icon (`ztk::tray destroy`).
-pub fn trayDestroy(ui: *Ui, name: []const u8) Error!void {
-    return ui.runCall(calls.tray_destroy, types.Name{ .name = name });
+pub fn trayDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.tray_delete, types.Name{ .name = name });
 }
+
+/// The old name of `trayDelete`, for one release.
+pub const trayDestroy = trayDelete;
 
 /// The names of the tray icons (`ztk::tray names`).
 pub fn trayNames(ui: *Ui) Error![]const u8 {
@@ -551,9 +575,12 @@ pub fn gameAxis(ui: *Ui, a: types.AxisSources) Error!void {
 }
 
 /// The value of an axis, from -1 to 1 (`ztk::game axis`).
-pub fn gameAxisValue(ui: *Ui, name: []const u8) Error!f64 {
-    return ui.runCall(calls.game_axis_value, types.Name{ .name = name });
+pub fn gameGetAxis(ui: *Ui, name: []const u8) Error!f64 {
+    return ui.runCall(calls.game_get_axis, types.Name{ .name = name });
 }
+
+/// The old name of `gameGetAxis`, for one release.
+pub const gameAxisValue = gameGetAxis;
 
 /// True when the action was pressed in this step (`ztk::game pressed`).
 pub fn gamePressed(ui: *Ui, name: []const u8) Error!bool {
@@ -626,9 +653,12 @@ pub fn gameRandomInt(ui: *Ui, min: i64, max: i64) Error!i64 {
 }
 
 /// Starts the generator again from a seed (`ztk::game random -seed`).
-pub fn gameSeed(ui: *Ui, seed: i64) Error!void {
-    return ui.runCall(calls.game_seed, types.Seed{ .seed = seed });
+pub fn gameSetSeed(ui: *Ui, seed: i64) Error!void {
+    return ui.runCall(calls.game_set_seed, types.Seed{ .seed = seed });
 }
+
+/// The old name of `gameSetSeed`, for one release.
+pub const gameSeed = gameSetSeed;
 
 /// Writes a dict as a save (`ztk::game save`).
 pub fn gameSave(ui: *Ui, name: []const u8, dict: []const u8) Error!void {
@@ -656,9 +686,12 @@ pub fn fontCreate(ui: *Ui, spec: types.FontSpec) Error![]const u8 {
 }
 
 /// Changes the look of a named font (`font configure`).
-pub fn fontConfigure(ui: *Ui, spec: types.FontSpec) Error!void {
-    return ui.runCall(calls.font_configure, spec);
+pub fn fontSet(ui: *Ui, spec: types.FontSpec) Error!void {
+    return ui.runCall(calls.font_set, spec);
 }
+
+/// The old name of `fontSet`, for one release.
+pub const fontConfigure = fontSet;
 
 /// Deletes a named font (`font delete`).
 pub fn fontDelete(ui: *Ui, name: []const u8) Error!void {
@@ -793,9 +826,12 @@ pub fn optionClear(ui: *Ui) Error!void {
 }
 
 /// The name of the app (`tk appname`).
-pub fn tkAppname(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.tk_appname, .{});
+pub fn tkGetAppname(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_get_appname, .{});
 }
+
+/// The old name of `tkGetAppname`, for one release.
+pub const tkAppname = tkGetAppname;
 
 /// Sets the name of the app, and gives the unique name (`tk appname`).
 pub fn tkSetAppname(ui: *Ui, name: []const u8) Error![]const u8 {
@@ -803,9 +839,12 @@ pub fn tkSetAppname(ui: *Ui, name: []const u8) Error![]const u8 {
 }
 
 /// The pixels of a point, as a decimal number (`tk scaling`).
-pub fn tkScaling(ui: *Ui) Error![]const u8 {
-    return ui.runCall(calls.tk_scaling, .{});
+pub fn tkGetScaling(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.tk_get_scaling, .{});
 }
+
+/// The old name of `tkGetScaling`, for one release.
+pub const tkScaling = tkGetScaling;
 
 /// Sets the pixels of a point (`tk scaling`).
 pub fn tkSetScaling(ui: *Ui, factor: f64) Error!void {

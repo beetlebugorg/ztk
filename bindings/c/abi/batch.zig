@@ -49,8 +49,8 @@ extern fn ztk_pack(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_pack_forget(ui: *Ui, u64) c_int;
 extern fn ztk_grid(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_grid_forget(ui: *Ui, u64) c_int;
-extern fn ztk_grid_columnconfigure(ui: *Ui, u64, i64, *const anyopaque) c_int;
-extern fn ztk_grid_rowconfigure(ui: *Ui, u64, i64, *const anyopaque) c_int;
+extern fn ztk_grid_set_column(ui: *Ui, u64, i64, *const anyopaque) c_int;
+extern fn ztk_grid_set_row(ui: *Ui, u64, i64, *const anyopaque) c_int;
 extern fn ztk_place(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_place_forget(ui: *Ui, u64) c_int;
 extern fn ztk_raise(ui: *Ui, u64) c_int;
@@ -61,8 +61,8 @@ extern fn ztk_focus_force(ui: *Ui, u64) c_int;
 extern fn ztk_grab_set(ui: *Ui, u64) c_int;
 extern fn ztk_grab_release(ui: *Ui, u64) c_int;
 extern fn ztk_bindtags_set(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_title(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_geometry(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_title(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_geometry(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_wm_withdraw(ui: *Ui, u64) c_int;
 extern fn ztk_wm_deiconify(ui: *Ui, u64) c_int;
 extern fn ztk_wm_iconify(ui: *Ui, u64) c_int;
@@ -77,28 +77,28 @@ extern fn ztk_style_set_cursors(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_class_add(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_class_remove(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_class_clear(ui: *Ui, u64) c_int;
-extern fn ztk_ttk_style_configure(ui: *Ui, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_ttk_style_set(ui: *Ui, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_ttk_style_theme_use(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_entry_insert(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_entry_delete(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_entry_icursor(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_entry_set_cursor(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_entry_select(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_entry_select_clear(ui: *Ui, u64) c_int;
+extern fn ztk_entry_clear_selection(ui: *Ui, u64) c_int;
 extern fn ztk_canvas_coords(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_canvas_itemconfigure(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_canvas_set_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_move(ui: *Ui, u64, *const anyopaque, i64, i64) c_int;
 extern fn ztk_canvas_delete(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_canvas_raise(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_delete(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_set_cell(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_treeview_select(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_treeview_set_selection(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_see(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_pane_add(ui: *Ui, u64, u64) c_int;
+extern fn ztk_panedwindow_add(ui: *Ui, u64, u64) c_int;
 extern fn ztk_combobox_set_current(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_progressbar_start(ui: *Ui, u64, i64) c_int;
 extern fn ztk_progressbar_stop(ui: *Ui, u64) c_int;
 extern fn ztk_progressbar_step(ui: *Ui, u64, f64) c_int;
-extern fn ztk_font_configure(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_font_set(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_font_delete(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_image_delete(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_option_add(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
@@ -134,8 +134,8 @@ extern fn ztk_animate_resume(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_flex_container(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_flex_item(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_flex_forget(ui: *Ui, u64) c_int;
-extern fn ztk_tray_configure(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_tray_destroy(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_tray_set(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_tray_delete(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_dnd_drag(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_debug_click(ui: *Ui, u64) c_int;
 extern fn ztk_debug_sources_on(ui: *Ui) c_int;
@@ -151,7 +151,7 @@ extern fn ztk_game_stop(ui: *Ui) c_int;
 extern fn ztk_game_pause(ui: *Ui) c_int;
 extern fn ztk_game_resume(ui: *Ui) c_int;
 extern fn ztk_game_step(ui: *Ui, i64) c_int;
-extern fn ztk_game_seed(ui: *Ui, i64) c_int;
+extern fn ztk_game_set_seed(ui: *Ui, i64) c_int;
 extern fn ztk_game_view(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_game_save(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_scene_backdrop(ui: *Ui, u64, *const anyopaque) c_int;
@@ -175,13 +175,13 @@ extern fn ztk_button_deselect(ui: *Ui, u64) c_int;
 extern fn ztk_checkbutton_toggle(ui: *Ui, u64) c_int;
 extern fn ztk_entry_scan_mark(ui: *Ui, u64, i64) c_int;
 extern fn ztk_entry_scan_dragto(ui: *Ui, u64, i64) c_int;
-extern fn ztk_field_set_text(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_entry_set_text(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_spinbox_invoke(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_scale_set_value(ui: *Ui, u64, f64) c_int;
 extern fn ztk_scrollbar_set_view(ui: *Ui, u64, f64, f64) c_int;
 extern fn ztk_scrollbar_activate(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_pane_insert(ui: *Ui, u64, *const anyopaque, u64, *const anyopaque) c_int;
-extern fn ztk_pane_forget(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_ttk_panedwindow_insert(ui: *Ui, u64, *const anyopaque, u64, *const anyopaque) c_int;
+extern fn ztk_panedwindow_forget(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_set_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_treeview_move(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_treeview_detach(ui: *Ui, u64, *const anyopaque) c_int;
@@ -195,7 +195,7 @@ extern fn ztk_canvas_addtag(ui: *Ui, u64, *const anyopaque, *const anyopaque, *c
 extern fn ztk_canvas_dchars(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_dtag(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_set_focus(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_canvas_icursor(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_canvas_set_cursor(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_insert(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_lower(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_canvas_moveto(ui: *Ui, u64, *const anyopaque, f64, f64) c_int;
@@ -205,7 +205,7 @@ extern fn ztk_canvas_scale(ui: *Ui, u64, *const anyopaque, f64, f64, f64, f64) c
 extern fn ztk_canvas_rotate(ui: *Ui, u64, *const anyopaque, f64, f64, f64) c_int;
 extern fn ztk_canvas_scan_mark(ui: *Ui, u64, i64, i64) c_int;
 extern fn ztk_canvas_select_adjust(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_canvas_select_clear(ui: *Ui, u64) c_int;
+extern fn ztk_canvas_clear_selection(ui: *Ui, u64) c_int;
 extern fn ztk_canvas_image(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_text_delete(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_text_edit_undo(ui: *Ui, u64) c_int;
@@ -219,16 +219,16 @@ extern fn ztk_text_see(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_text_sync(ui: *Ui, u64) c_int;
 extern fn ztk_text_tag_add(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_listbox_activate(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_listbox_itemconfigure(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_listbox_selection_set(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_listbox_set_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_listbox_set_selection(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_menu_add(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_menu_insert(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_menu_clone(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_menu_entryconfigure(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_menu_set_entry(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_menu_post(ui: *Ui, u64, i64, i64) c_int;
 extern fn ztk_menu_postcascade(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_menu_unpost(ui: *Ui, u64) c_int;
-extern fn ztk_panedwindow_paneconfigure(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_panedwindow_set_pane(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_wm_aspect(ui: *Ui, u64, i64, i64, i64, i64) c_int;
 extern fn ztk_wm_focusmodel(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_wm_forget(ui: *Ui, u64) c_int;
@@ -284,7 +284,7 @@ extern fn ztk_win_fileassoc_remove(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_win_jumplist(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_win_thumbbar(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_bindtags_get(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_wm_state(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_wm_get_state(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_titlebar(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_winfo_width(ui: *Ui, u64, out: *i64) c_int;
 extern fn ztk_winfo_height(ui: *Ui, u64, out: *i64) c_int;
@@ -307,20 +307,20 @@ extern fn ztk_choose_directory(ui: *Ui, *const anyopaque, out: *[*]const u8, out
 extern fn ztk_style_add(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_style_load(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_style_diagnostics(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_style_theme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_style_get_theme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_style_themes(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_style_scheme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_style_cursors(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_style_get_scheme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_style_get_cursors(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_style_system(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_classes(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_class_names(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ttk_style_lookup(ui: *Ui, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_entry_get(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_create_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_canvas_itemcget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_canvas_get_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_insert(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_children(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_treeview_selection(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_combobox_current(ui: *Ui, u64, out: *i64) c_int;
+extern fn ztk_treeview_get_selection(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_combobox_get_current(ui: *Ui, u64, out: *i64) c_int;
 extern fn ztk_font_create(ui: *Ui, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_font_measure(ui: *Ui, *const anyopaque, *const anyopaque, out: *i64) c_int;
 extern fn ztk_font_families(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
@@ -334,15 +334,15 @@ extern fn ztk_image_type(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: 
 extern fn ztk_image_names(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_option_get(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_selection_get(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_tk_appname(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_tk_get_appname(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_tk_set_appname(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_tk_scaling(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_tk_get_scaling(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_tk_windowingsystem(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_clock_get(ui: *Ui, out: *i64) c_int;
 extern fn ztk_snapshot(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_widget_tree(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_taskbar_progress(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_taskbar_badge(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_tree(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_taskbar_get_progress(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_taskbar_get_badge(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_hotkey_names(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_limit_compute(ui: *Ui, i64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_limit_memory(ui: *Ui, i64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
@@ -365,7 +365,7 @@ extern fn ztk_debug_ran(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_debug_diff(ui: *Ui, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_debug_changes(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_debug_marks(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_game_axis_value(ui: *Ui, *const anyopaque, out: *f64) c_int;
+extern fn ztk_game_get_axis(ui: *Ui, *const anyopaque, out: *f64) c_int;
 extern fn ztk_game_pressed(ui: *Ui, *const anyopaque, out: *bool) c_int;
 extern fn ztk_game_held(ui: *Ui, *const anyopaque, out: *bool) c_int;
 extern fn ztk_game_released(ui: *Ui, *const anyopaque, out: *bool) c_int;
@@ -384,10 +384,10 @@ extern fn ztk_toast(ui: *Ui, *const anyopaque, *const anyopaque, out: *[*]const 
 extern fn ztk_has(ui: *Ui, *const anyopaque, out: *bool) c_int;
 extern fn ztk_platform_os(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_platform_form(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_ttk_state(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_ttk_states(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_ttk_instate(ui: *Ui, u64, *const anyopaque, out: *bool) c_int;
-extern fn ztk_identify(ui: *Ui, u64, i64, i64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_widget_set_state(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_widget_get_state(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_widget_instate(ui: *Ui, u64, *const anyopaque, out: *bool) c_int;
+extern fn ztk_widget_identify(ui: *Ui, u64, i64, i64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_button_invoke(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_entry_bbox(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_entry_index(ui: *Ui, u64, *const anyopaque, out: *i64) c_int;
@@ -398,23 +398,23 @@ extern fn ztk_scale_coords(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_i
 extern fn ztk_scrollbar_get(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_scrollbar_delta(ui: *Ui, u64, i64, i64, out: *f64) c_int;
 extern fn ztk_scrollbar_fraction(ui: *Ui, u64, i64, i64, out: *f64) c_int;
-extern fn ztk_notebook_tab(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_notebook_get_tab(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_notebook_tabs(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_pane_options(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_pane_list(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_pane_sashpos(ui: *Ui, u64, i64, out: *i64) c_int;
-extern fn ztk_pane_set_sashpos(ui: *Ui, u64, i64, i64, out: *i64) c_int;
-extern fn ztk_treeview_item(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_ttk_panedwindow_get_pane(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_panedwindow_panes(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_ttk_panedwindow_get_sashpos(ui: *Ui, u64, i64, out: *i64) c_int;
+extern fn ztk_ttk_panedwindow_set_sashpos(ui: *Ui, u64, i64, i64, out: *i64) c_int;
+extern fn ztk_treeview_get_item(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_parent(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_next(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_prev(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_index(ui: *Ui, u64, *const anyopaque, out: *i64) c_int;
 extern fn ztk_treeview_exists(ui: *Ui, u64, *const anyopaque, out: *bool) c_int;
-extern fn ztk_treeview_focus(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_treeview_get_focus(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_bbox(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_identify(ui: *Ui, u64, *const anyopaque, i64, i64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_treeview_column(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_treeview_heading(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_treeview_get_column(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_treeview_get_heading(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_xview(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_treeview_yview(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ttk_style_map(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
@@ -424,7 +424,7 @@ extern fn ztk_canvas_find(ui: *Ui, u64, *const anyopaque, *const anyopaque, out:
 extern fn ztk_canvas_bbox(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_canvasx(ui: *Ui, u64, i64, out: *f64) c_int;
 extern fn ztk_canvas_canvasy(ui: *Ui, u64, i64, out: *f64) c_int;
-extern fn ztk_canvas_focus(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_canvas_get_focus(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_gettags(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_index(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *i64) c_int;
 extern fn ztk_canvas_type(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
@@ -443,26 +443,26 @@ extern fn ztk_text_dlineinfo(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, 
 extern fn ztk_text_dump(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_edit_canredo(ui: *Ui, u64, out: *bool) c_int;
 extern fn ztk_text_get(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_text_image_cget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_text_get_image(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_index(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_mark_gravity(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_pendingsync(ui: *Ui, u64, out: *bool) c_int;
 extern fn ztk_text_search(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_text_window_cget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_text_get_window(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_xview(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_text_yview(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_listbox_curselection(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_listbox_get_selection(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_listbox_index(ui: *Ui, u64, *const anyopaque, out: *i64) c_int;
-extern fn ztk_listbox_itemcget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_listbox_get_item(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_listbox_nearest(ui: *Ui, u64, i64, out: *i64) c_int;
 extern fn ztk_listbox_size(ui: *Ui, u64, out: *i64) c_int;
-extern fn ztk_menu_entrycget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_menu_get_entry(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_menu_index(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_menu_invoke(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_menu_type(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_menu_xposition(ui: *Ui, u64, *const anyopaque, out: *i64) c_int;
 extern fn ztk_menu_yposition(ui: *Ui, u64, *const anyopaque, out: *i64) c_int;
-extern fn ztk_panedwindow_panecget(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_panedwindow_get_pane(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_panedwindow_proxy_coord(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_panedwindow_sash_coord(ui: *Ui, u64, i64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_wm_attributes(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
@@ -796,12 +796,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             42 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_grid_columnconfigure(ui, a[0], @bitCast(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_grid_set_column(ui, a[0], @bitCast(a[1]), @ptrFromInt(a[2]));
             },
             43 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_grid_rowconfigure(ui, a[0], @bitCast(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_grid_set_row(ui, a[0], @bitCast(a[1]), @ptrFromInt(a[2]));
             },
             44 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -856,12 +856,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             54 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_title(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_title(ui, a[0], @ptrFromInt(a[1]));
             },
             55 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_geometry(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_geometry(ui, a[0], @ptrFromInt(a[1]));
             },
             56 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -936,7 +936,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             70 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_ttk_style_configure(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_ttk_style_set(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
             71 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -956,7 +956,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             74 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_entry_icursor(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_entry_set_cursor(ui, a[0], @ptrFromInt(a[1]));
             },
             75 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
@@ -966,7 +966,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             76 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_entry_select_clear(ui, a[0]);
+                break :r ztk_entry_clear_selection(ui, a[0]);
             },
             77 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
@@ -976,7 +976,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             78 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
-                break :r ztk_canvas_itemconfigure(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
+                break :r ztk_canvas_set_item(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
             79 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
@@ -1006,7 +1006,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             84 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_treeview_select(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_treeview_set_selection(ui, a[0], @ptrFromInt(a[1]));
             },
             85 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1016,7 +1016,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             86 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_pane_add(ui, a[0], a[1]);
+                break :r ztk_panedwindow_add(ui, a[0], a[1]);
             },
             87 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1041,7 +1041,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             91 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_font_configure(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+                break :r ztk_font_set(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
             92 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -1221,12 +1221,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             127 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_tray_configure(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+                break :r ztk_tray_set(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
             128 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_tray_destroy(ui, @ptrFromInt(a[0]));
+                break :r ztk_tray_delete(ui, @ptrFromInt(a[0]));
             },
             129 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1306,7 +1306,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             144 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_game_seed(ui, @bitCast(a[0]));
+                break :r ztk_game_set_seed(ui, @bitCast(a[0]));
             },
             145 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1426,7 +1426,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             168 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_field_set_text(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_entry_set_text(ui, a[0], @ptrFromInt(a[1]));
             },
             169 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1451,12 +1451,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             173 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
-                break :r ztk_pane_insert(ui, a[0], @ptrFromInt(a[1]), a[2], @ptrFromInt(a[3]));
+                break :r ztk_ttk_panedwindow_insert(ui, a[0], @ptrFromInt(a[1]), a[2], @ptrFromInt(a[3]));
             },
             174 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_pane_forget(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_panedwindow_forget(ui, a[0], @ptrFromInt(a[1]));
             },
             175 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
@@ -1526,7 +1526,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             188 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_canvas_icursor(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_canvas_set_cursor(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
             189 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
@@ -1576,7 +1576,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             198 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_canvas_select_clear(ui, a[0]);
+                break :r ztk_canvas_clear_selection(ui, a[0]);
             },
             199 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1646,12 +1646,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             212 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
-                break :r ztk_listbox_itemconfigure(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
+                break :r ztk_listbox_set_item(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
             213 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_listbox_selection_set(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_listbox_set_selection(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
             214 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
@@ -1671,7 +1671,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             217 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
-                break :r ztk_menu_entryconfigure(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
+                break :r ztk_menu_set_entry(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
             218 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
@@ -1691,7 +1691,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             221 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
-                break :r ztk_panedwindow_paneconfigure(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
+                break :r ztk_panedwindow_set_pane(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
             222 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
@@ -1987,7 +1987,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_wm_state(ui, a[0], &out, &out_len);
+                const rc = ztk_wm_get_state(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2325,7 +2325,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_style_theme(ui, &out, &out_len);
+                const rc = ztk_style_get_theme(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2357,7 +2357,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_style_scheme(ui, &out, &out_len);
+                const rc = ztk_style_get_scheme(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2373,7 +2373,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_style_cursors(ui, &out, &out_len);
+                const rc = ztk_style_get_cursors(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2405,7 +2405,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_classes(ui, a[0], &out, &out_len);
+                const rc = ztk_class_names(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2469,7 +2469,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_canvas_itemcget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_canvas_get_item(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2517,7 +2517,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_treeview_selection(ui, a[0], &out, &out_len);
+                const rc = ztk_treeview_get_selection(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2532,7 +2532,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 1) return ui.fail(error.BadArgument);
                 var out: i64 = 0;
-                const rc = ztk_combobox_current(ui, a[0], &out);
+                const rc = ztk_combobox_get_current(ui, a[0], &out);
                 if (rc == 0) {
                     res[slot] = @bitCast(out);
                 }
@@ -2742,7 +2742,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_tk_appname(ui, &out, &out_len);
+                const rc = ztk_tk_get_appname(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2774,7 +2774,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_tk_scaling(ui, &out, &out_len);
+                const rc = ztk_tk_get_scaling(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2835,7 +2835,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_widget_tree(ui, a[0], &out, &out_len);
+                const rc = ztk_tree(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2851,7 +2851,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_taskbar_progress(ui, &out, &out_len);
+                const rc = ztk_taskbar_get_progress(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -2867,7 +2867,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_taskbar_badge(ui, &out, &out_len);
+                const rc = ztk_taskbar_get_badge(ui, &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3228,7 +3228,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 1) return ui.fail(error.BadArgument);
                 var out: f64 = 0;
-                const rc = ztk_game_axis_value(ui, @ptrFromInt(a[0]), &out);
+                const rc = ztk_game_get_axis(ui, @ptrFromInt(a[0]), &out);
                 if (rc == 0) {
                     res[slot] = @bitCast(out);
                 }
@@ -3509,7 +3509,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ttk_state(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_widget_set_state(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3525,7 +3525,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ttk_states(ui, a[0], &out, &out_len);
+                const rc = ztk_widget_get_state(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3540,7 +3540,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 1) return ui.fail(error.BadArgument);
                 var out: bool = false;
-                const rc = ztk_ttk_instate(ui, a[0], @ptrFromInt(a[1]), &out);
+                const rc = ztk_widget_instate(ui, a[0], @ptrFromInt(a[1]), &out);
                 if (rc == 0) {
                     res[slot] = @intFromBool(out);
                 }
@@ -3554,7 +3554,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_identify(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), &out, &out_len);
+                const rc = ztk_widget_identify(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3715,7 +3715,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_notebook_tab(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_notebook_get_tab(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3747,7 +3747,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_pane_options(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_ttk_panedwindow_get_pane(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3763,7 +3763,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_pane_list(ui, a[0], &out, &out_len);
+                const rc = ztk_panedwindow_panes(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3778,7 +3778,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 1) return ui.fail(error.BadArgument);
                 var out: i64 = 0;
-                const rc = ztk_pane_sashpos(ui, a[0], @bitCast(a[1]), &out);
+                const rc = ztk_ttk_panedwindow_get_sashpos(ui, a[0], @bitCast(a[1]), &out);
                 if (rc == 0) {
                     res[slot] = @bitCast(out);
                 }
@@ -3791,7 +3791,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 1) return ui.fail(error.BadArgument);
                 var out: i64 = 0;
-                const rc = ztk_pane_set_sashpos(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), &out);
+                const rc = ztk_ttk_panedwindow_set_sashpos(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), &out);
                 if (rc == 0) {
                     res[slot] = @bitCast(out);
                 }
@@ -3805,7 +3805,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_treeview_item(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_treeview_get_item(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3895,7 +3895,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_treeview_focus(ui, a[0], &out, &out_len);
+                const rc = ztk_treeview_get_focus(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3943,7 +3943,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_treeview_column(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_treeview_get_column(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -3959,7 +3959,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_treeview_heading(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
+                const rc = ztk_treeview_get_heading(ui, a[0], @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4113,7 +4113,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_canvas_focus(ui, a[0], &out, &out_len);
+                const rc = ztk_canvas_get_focus(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4402,7 +4402,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_text_image_cget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_text_get_image(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4479,7 +4479,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_text_window_cget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_text_get_window(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4527,7 +4527,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_listbox_curselection(ui, a[0], &out, &out_len);
+                const rc = ztk_listbox_get_selection(ui, a[0], &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4556,7 +4556,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_listbox_itemcget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_listbox_get_item(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4598,7 +4598,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_menu_entrycget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_menu_get_entry(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -4688,7 +4688,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_panedwindow_panecget(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
+                const rc = ztk_panedwindow_get_pane(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);

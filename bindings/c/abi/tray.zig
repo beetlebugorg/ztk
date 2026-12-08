@@ -60,12 +60,16 @@ fn tray_createRun(ui: *Ui, command: Ui.DataCallback, command_data: ?*anyopaque, 
     return ui.runText(out.items());
 }
 
-export fn ztk_tray_configure(ui: *Ui, name: [*:0]const u8, o: *const ztk_tray_options_options) c_int {
-    tray_configureRun(ui, name, o) catch |e| return ui.fail(e);
+export fn ztk_tray_set(ui: *Ui, name: [*:0]const u8, o: *const ztk_tray_options_options) c_int {
+    tray_setRun(ui, name, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn tray_configureRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_tray_options_options) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_tray_set, .{ .name = "ztk_tray_configure" });
+}
+
+fn tray_setRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_tray_options_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::tray" });
     try out.add(.{ .str = "configure" });
@@ -74,12 +78,16 @@ fn tray_configureRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_tray_options_op
     try ui.run(out.items());
 }
 
-export fn ztk_tray_destroy(ui: *Ui, name: [*:0]const u8) c_int {
-    tray_destroyRun(ui, name) catch |e| return ui.fail(e);
+export fn ztk_tray_delete(ui: *Ui, name: [*:0]const u8) c_int {
+    tray_deleteRun(ui, name) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn tray_destroyRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_tray_delete, .{ .name = "ztk_tray_destroy" });
+}
+
+fn tray_deleteRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::tray" });
     try out.add(.{ .str = "destroy" });

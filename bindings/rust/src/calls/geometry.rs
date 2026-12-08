@@ -318,21 +318,33 @@ impl Widget {
     }
 
     /// Sets the column index of the grid of this container (grid columnconfigure).
-    pub fn grid_columnconfigure(&self, index: i32, o: GridLine) -> Result<()> {
+    pub fn grid_set_column(&self, index: i32, o: GridLine) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_grid_columnconfigure(u, h, i64::from(index), &c) })
+        check(u, unsafe { ztk_grid_set_column(u, h, i64::from(index), &c) })
+    }
+
+    /// The old name of `grid_set_column`, for one release.
+    #[deprecated(note = "use grid_set_column")]
+    pub fn grid_columnconfigure(&self, index: i32, o: GridLine) -> Result<()> {
+        self.grid_set_column(index, o)
     }
 
     /// Sets the row index of the grid of this container (grid rowconfigure).
-    pub fn grid_rowconfigure(&self, index: i32, o: GridLine) -> Result<()> {
+    pub fn grid_set_row(&self, index: i32, o: GridLine) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_grid_rowconfigure(u, h, i64::from(index), &c) })
+        check(u, unsafe { ztk_grid_set_row(u, h, i64::from(index), &c) })
+    }
+
+    /// The old name of `grid_set_row`, for one release.
+    #[deprecated(note = "use grid_set_row")]
+    pub fn grid_rowconfigure(&self, index: i32, o: GridLine) -> Result<()> {
+        self.grid_set_row(index, o)
     }
 
     /// Places the widget in its container (place configure).
@@ -371,8 +383,8 @@ extern "C" {
     fn ztk_pack_forget(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_grid(ui: *mut ZtkUi, w: u64, o: *const CGrid) -> c_int;
     fn ztk_grid_forget(ui: *mut ZtkUi, w: u64) -> c_int;
-    fn ztk_grid_columnconfigure(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
-    fn ztk_grid_rowconfigure(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
+    fn ztk_grid_set_column(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
+    fn ztk_grid_set_row(ui: *mut ZtkUi, w: u64, index: i64, o: *const CGridLine) -> c_int;
     fn ztk_place(ui: *mut ZtkUi, w: u64, o: *const CPlace) -> c_int;
     fn ztk_place_forget(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_raise(ui: *mut ZtkUi, w: u64) -> c_int;

@@ -12,14 +12,20 @@ extern "C" {
 #endif
 
 /* Sets the title of the window of the toplevel widget (wm title). */
-int ztk_wm_title(ztk_ui *ui, ztk_widget w, const char *title);
+int ztk_wm_set_title(ztk_ui *ui, ztk_widget w, const char *title);
+/* The old name of ztk_wm_set_title, for one release. */
+ZTK_DEPRECATED("use ztk_wm_set_title") int ztk_wm_title(ztk_ui *ui, ztk_widget w, const char *title);
 
 /* Sets the size and the place of the window, such as 400x300 or +10+20 (wm
  * geometry). */
-int ztk_wm_geometry(ztk_ui *ui, ztk_widget w, const char *geometry);
+int ztk_wm_set_geometry(ztk_ui *ui, ztk_widget w, const char *geometry);
+/* The old name of ztk_wm_set_geometry, for one release. */
+ZTK_DEPRECATED("use ztk_wm_set_geometry") int ztk_wm_geometry(ztk_ui *ui, ztk_widget w, const char *geometry);
 
 /* The state of the window: normal, iconic, withdrawn, or zoomed (wm state). */
-int ztk_wm_state(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_wm_get_state(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_wm_get_state, for one release. */
+ZTK_DEPRECATED("use ztk_wm_get_state") int ztk_wm_state(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Hides the window (wm withdraw). */
 int ztk_wm_withdraw(ztk_ui *ui, ztk_widget w);

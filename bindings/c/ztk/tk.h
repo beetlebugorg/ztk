@@ -13,14 +13,18 @@ extern "C" {
 #endif
 
 /* The name of the app (tk appname). */
-int ztk_tk_appname(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_tk_get_appname(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_tk_get_appname, for one release. */
+ZTK_DEPRECATED("use ztk_tk_get_appname") int ztk_tk_appname(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Sets the name of the app, and gives the name, which Tk makes unique (tk
  * appname). */
 int ztk_tk_set_appname(ztk_ui *ui, const char *name, const char **out, size_t *out_len);
 
 /* The pixels of a point on the screen, as a decimal number (tk scaling). */
-int ztk_tk_scaling(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_tk_get_scaling(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_tk_get_scaling, for one release. */
+ZTK_DEPRECATED("use ztk_tk_get_scaling") int ztk_tk_scaling(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Sets the pixels of a point, which scales the sizes in points (tk scaling). */
 int ztk_tk_set_scaling(ztk_ui *ui, double factor);

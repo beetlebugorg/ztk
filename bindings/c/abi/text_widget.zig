@@ -169,14 +169,18 @@ fn text_getRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.a
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_text_image_cget(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = text_image_cgetRun(ui, w, index, option) catch |e| return ui.fail(e);
+export fn ztk_text_get_image(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = text_get_imageRun(ui, w, index, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn text_image_cgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_text_get_image, .{ .name = "ztk_text_image_cget" });
+}
+
+fn text_get_imageRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "image" });
@@ -359,14 +363,18 @@ fn text_tag_addRun(ui: *Ui, w: u64, tagname: [*:0]const u8, first: [*:0]const u8
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_text_window_cget(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = text_window_cgetRun(ui, w, index, option) catch |e| return ui.fail(e);
+export fn ztk_text_get_window(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = text_get_windowRun(ui, w, index, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn text_window_cgetRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_text_get_window, .{ .name = "ztk_text_window_cget" });
+}
+
+fn text_get_windowRun(ui: *Ui, w: u64, index: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "window" });

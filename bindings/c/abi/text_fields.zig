@@ -95,12 +95,16 @@ fn entry_scan_dragtoRun(ui: *Ui, w: u64, x: i64) ztk.abi.Error!void {
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_field_set_text(ui: *Ui, w: u64, text: [*:0]const u8) c_int {
-    field_set_textRun(ui, w, text) catch |e| return ui.fail(e);
+export fn ztk_entry_set_text(ui: *Ui, w: u64, text: [*:0]const u8) c_int {
+    entry_set_textRun(ui, w, text) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn field_set_textRun(ui: *Ui, w: u64, text: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_entry_set_text, .{ .name = "ztk_field_set_text" });
+}
+
+fn entry_set_textRun(ui: *Ui, w: u64, text: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "set" });

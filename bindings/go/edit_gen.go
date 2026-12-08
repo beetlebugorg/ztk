@@ -68,8 +68,8 @@ func (w Widget) EntryDelete(first string, last string) error {
 	return err
 }
 
-// EntryIcursor puts the insertion cursor of an entry before the character at the index (icursor).
-func (w Widget) EntryIcursor(index string) error {
+// EntrySetCursor puts the insertion cursor of an entry before the character at the index (icursor).
+func (w Widget) EntrySetCursor(index string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -79,10 +79,17 @@ func (w Widget) EntryIcursor(index string) error {
 	defer u.sc.pop(m)
 	indexC := u.sc.str(index)
 	if u.bat != nil {
-		return u.queue(op_entry_icursor, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))))
+		return u.queue(op_entry_set_cursor, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))))
 	}
-	err = u.check(C.ztk_entry_icursor(u.abi(), h, indexC))
+	err = u.check(C.ztk_entry_set_cursor(u.abi(), h, indexC))
 	return err
+}
+
+// EntryIcursor is the old name of EntrySetCursor, for one release.
+//
+// Deprecated: use EntrySetCursor.
+func (w Widget) EntryIcursor(index string) error {
+	return w.EntrySetCursor(index)
 }
 
 // EntrySelect selects the characters of an entry from first up to last (selection range).
@@ -103,16 +110,23 @@ func (w Widget) EntrySelect(first string, last string) error {
 	return err
 }
 
-// EntrySelectClear clears the selection of an entry (selection clear).
-func (w Widget) EntrySelectClear() error {
+// EntryClearSelection clears the selection of an entry (selection clear).
+func (w Widget) EntryClearSelection() error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_entry_select_clear, uint64(h))
+		return u.queue(op_entry_clear_selection, uint64(h))
 	}
-	err = u.check(C.ztk_entry_select_clear(u.abi(), h))
+	err = u.check(C.ztk_entry_clear_selection(u.abi(), h))
 	return err
+}
+
+// EntrySelectClear is the old name of EntryClearSelection, for one release.
+//
+// Deprecated: use EntryClearSelection.
+func (w Widget) EntrySelectClear() error {
+	return w.EntryClearSelection()
 }

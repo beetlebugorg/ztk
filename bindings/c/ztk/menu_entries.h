@@ -49,10 +49,14 @@ int ztk_menu_insert(ztk_ui *ui, ztk_widget w, const char *index, const char *kin
 int ztk_menu_clone(ztk_ui *ui, ztk_widget w, const char *newpath);
 
 /* The value of an option of the entry at the index (entrycget). */
-int ztk_menu_entrycget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+int ztk_menu_get_entry(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+/* The old name of ztk_menu_get_entry, for one release. */
+ZTK_DEPRECATED("use ztk_menu_get_entry") int ztk_menu_entrycget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
 
 /* Sets an option of the entry at the index, such as -label (entryconfigure). */
-int ztk_menu_entryconfigure(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char *value);
+int ztk_menu_set_entry(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char *value);
+/* The old name of ztk_menu_set_entry, for one release. */
+ZTK_DEPRECATED("use ztk_menu_set_entry") int ztk_menu_entryconfigure(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char *value);
 
 /* The number of the entry at the index, or none (index). */
 int ztk_menu_index(ztk_ui *ui, ztk_widget w, const char *index, const char **out, size_t *out_len);

@@ -33,71 +33,107 @@ impl PaneInsert {
 
 impl Widget {
     /// Puts a child widget as a pane of a ttk panedwindow at a position (insert).
-    pub fn pane_insert(&self, position: &str, child: &Widget, o: PaneInsert) -> Result<()> {
+    pub fn ttk_panedwindow_insert(&self, position: &str, child: &Widget, o: PaneInsert) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let position = keep.arg(position);
         let child = handle(u, child)?;
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_pane_insert(u, h, position, child, &c) })
+        check(u, unsafe { ztk_ttk_panedwindow_insert(u, h, position, child, &c) })
+    }
+
+    /// The old name of `ttk_panedwindow_insert`, for one release.
+    #[deprecated(note = "use ttk_panedwindow_insert")]
+    pub fn pane_insert(&self, position: &str, child: &Widget, o: PaneInsert) -> Result<()> {
+        self.ttk_panedwindow_insert(position, child, o)
     }
 
     /// Removes a pane from a panedwindow (forget).
-    pub fn pane_forget(&self, pane: &str) -> Result<()> {
+    pub fn panedwindow_forget(&self, pane: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let pane = keep.arg(pane);
-        check(u, unsafe { ztk_pane_forget(u, h, pane) })
+        check(u, unsafe { ztk_panedwindow_forget(u, h, pane) })
+    }
+
+    /// The old name of `panedwindow_forget`, for one release.
+    #[deprecated(note = "use panedwindow_forget")]
+    pub fn pane_forget(&self, pane: &str) -> Result<()> {
+        self.panedwindow_forget(pane)
     }
 
     /// The options of a pane of a ttk panedwindow and their values, as a list (pane).
-    pub fn pane_options(&self, pane: &str) -> Result<String> {
+    pub fn ttk_panedwindow_get_pane(&self, pane: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let pane = keep.arg(pane);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_pane_options(u, h, pane, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_ttk_panedwindow_get_pane(u, h, pane, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `ttk_panedwindow_get_pane`, for one release.
+    #[deprecated(note = "use ttk_panedwindow_get_pane")]
+    pub fn pane_options(&self, pane: &str) -> Result<String> {
+        self.ttk_panedwindow_get_pane(pane)
+    }
+
     /// The child widgets of the panes, in order (panes).
-    pub fn pane_list(&self) -> Result<String> {
+    pub fn panedwindow_panes(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_pane_list(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_panedwindow_panes(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The old name of `panedwindow_panes`, for one release.
+    #[deprecated(note = "use panedwindow_panes")]
+    pub fn pane_list(&self) -> Result<String> {
+        self.panedwindow_panes()
+    }
+
     /// The position of a sash of a ttk panedwindow, in pixels (sashpos).
-    pub fn pane_sashpos(&self, index: i32) -> Result<i64> {
+    pub fn ttk_panedwindow_get_sashpos(&self, index: i32) -> Result<i64> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out = 0i64;
-        check(u, unsafe { ztk_pane_sashpos(u, h, i64::from(index), &mut out) })?;
+        check(u, unsafe { ztk_ttk_panedwindow_get_sashpos(u, h, i64::from(index), &mut out) })?;
         Ok(out)
     }
 
+    /// The old name of `ttk_panedwindow_get_sashpos`, for one release.
+    #[deprecated(note = "use ttk_panedwindow_get_sashpos")]
+    pub fn pane_sashpos(&self, index: i32) -> Result<i64> {
+        self.ttk_panedwindow_get_sashpos(index)
+    }
+
     /// Moves a sash of a ttk panedwindow, and gives its new position (sashpos).
-    pub fn pane_set_sashpos(&self, index: i32, position: i32) -> Result<i64> {
+    pub fn ttk_panedwindow_set_sashpos(&self, index: i32, position: i32) -> Result<i64> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out = 0i64;
-        check(u, unsafe { ztk_pane_set_sashpos(u, h, i64::from(index), i64::from(position), &mut out) })?;
+        check(u, unsafe { ztk_ttk_panedwindow_set_sashpos(u, h, i64::from(index), i64::from(position), &mut out) })?;
         Ok(out)
+    }
+
+    /// The old name of `ttk_panedwindow_set_sashpos`, for one release.
+    #[deprecated(note = "use ttk_panedwindow_set_sashpos")]
+    pub fn pane_set_sashpos(&self, index: i32, position: i32) -> Result<i64> {
+        self.ttk_panedwindow_set_sashpos(index, position)
     }
 }
 
 extern "C" {
-    fn ztk_pane_insert(ui: *mut ZtkUi, w: u64, position: *const c_char, child: u64, o: *const CPaneInsert) -> c_int;
-    fn ztk_pane_forget(ui: *mut ZtkUi, w: u64, pane: *const c_char) -> c_int;
-    fn ztk_pane_options(ui: *mut ZtkUi, w: u64, pane: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_pane_list(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_pane_sashpos(ui: *mut ZtkUi, w: u64, index: i64, out: *mut i64) -> c_int;
-    fn ztk_pane_set_sashpos(ui: *mut ZtkUi, w: u64, index: i64, position: i64, out: *mut i64) -> c_int;
+    fn ztk_ttk_panedwindow_insert(ui: *mut ZtkUi, w: u64, position: *const c_char, child: u64, o: *const CPaneInsert) -> c_int;
+    fn ztk_panedwindow_forget(ui: *mut ZtkUi, w: u64, pane: *const c_char) -> c_int;
+    fn ztk_ttk_panedwindow_get_pane(ui: *mut ZtkUi, w: u64, pane: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_panedwindow_panes(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_ttk_panedwindow_get_sashpos(ui: *mut ZtkUi, w: u64, index: i64, out: *mut i64) -> c_int;
+    fn ztk_ttk_panedwindow_set_sashpos(ui: *mut ZtkUi, w: u64, index: i64, position: i64, out: *mut i64) -> c_int;
 }

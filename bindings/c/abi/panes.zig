@@ -23,12 +23,16 @@ pub fn pane_insertPairs(ui: *Ui, o: *const ztk_pane_insert_options, ws: *Words) 
     if (o.set_weight) try ws.pair("-weight", .{ .int = o.weight });
 }
 
-export fn ztk_pane_insert(ui: *Ui, w: u64, position: [*:0]const u8, child: u64, o: *const ztk_pane_insert_options) c_int {
-    pane_insertRun(ui, w, position, child, o) catch |e| return ui.fail(e);
+export fn ztk_ttk_panedwindow_insert(ui: *Ui, w: u64, position: [*:0]const u8, child: u64, o: *const ztk_pane_insert_options) c_int {
+    ttk_panedwindow_insertRun(ui, w, position, child, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pane_insertRun(ui: *Ui, w: u64, position: [*:0]const u8, child: u64, o: *const ztk_pane_insert_options) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_ttk_panedwindow_insert, .{ .name = "ztk_pane_insert" });
+}
+
+fn ttk_panedwindow_insertRun(ui: *Ui, w: u64, position: [*:0]const u8, child: u64, o: *const ztk_pane_insert_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "insert" });
@@ -38,12 +42,16 @@ fn pane_insertRun(ui: *Ui, w: u64, position: [*:0]const u8, child: u64, o: *cons
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_pane_forget(ui: *Ui, w: u64, pane: [*:0]const u8) c_int {
-    pane_forgetRun(ui, w, pane) catch |e| return ui.fail(e);
+export fn ztk_panedwindow_forget(ui: *Ui, w: u64, pane: [*:0]const u8) c_int {
+    panedwindow_forgetRun(ui, w, pane) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pane_forgetRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_panedwindow_forget, .{ .name = "ztk_pane_forget" });
+}
+
+fn panedwindow_forgetRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "forget" });
@@ -51,14 +59,18 @@ fn pane_forgetRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error!void {
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_pane_options(ui: *Ui, w: u64, pane: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = pane_optionsRun(ui, w, pane) catch |e| return ui.fail(e);
+export fn ztk_ttk_panedwindow_get_pane(ui: *Ui, w: u64, pane: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ttk_panedwindow_get_paneRun(ui, w, pane) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn pane_optionsRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_ttk_panedwindow_get_pane, .{ .name = "ztk_pane_options" });
+}
+
+fn ttk_panedwindow_get_paneRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "pane" });
@@ -66,26 +78,34 @@ fn pane_optionsRun(ui: *Ui, w: u64, pane: [*:0]const u8) ztk.abi.Error![]const u
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_pane_list(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = pane_listRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_panedwindow_panes(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = panedwindow_panesRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn pane_listRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_panedwindow_panes, .{ .name = "ztk_pane_list" });
+}
+
+fn panedwindow_panesRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "panes" });
     return ui.runWidgetText(w, out.items());
 }
 
-export fn ztk_pane_sashpos(ui: *Ui, w: u64, index: i64, out: *i64) c_int {
-    out.* = pane_sashposRun(ui, w, index) catch |e| return ui.fail(e);
+export fn ztk_ttk_panedwindow_get_sashpos(ui: *Ui, w: u64, index: i64, out: *i64) c_int {
+    out.* = ttk_panedwindow_get_sashposRun(ui, w, index) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pane_sashposRun(ui: *Ui, w: u64, index: i64) ztk.abi.Error!i64 {
+comptime {
+    @export(&ztk_ttk_panedwindow_get_sashpos, .{ .name = "ztk_pane_sashpos" });
+}
+
+fn ttk_panedwindow_get_sashposRun(ui: *Ui, w: u64, index: i64) ztk.abi.Error!i64 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "sashpos" });
@@ -93,12 +113,16 @@ fn pane_sashposRun(ui: *Ui, w: u64, index: i64) ztk.abi.Error!i64 {
     return root.parseInt(try ui.runWidgetText(w, out.items()));
 }
 
-export fn ztk_pane_set_sashpos(ui: *Ui, w: u64, index: i64, position: i64, out: *i64) c_int {
-    out.* = pane_set_sashposRun(ui, w, index, position) catch |e| return ui.fail(e);
+export fn ztk_ttk_panedwindow_set_sashpos(ui: *Ui, w: u64, index: i64, position: i64, out: *i64) c_int {
+    out.* = ttk_panedwindow_set_sashposRun(ui, w, index, position) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pane_set_sashposRun(ui: *Ui, w: u64, index: i64, position: i64) ztk.abi.Error!i64 {
+comptime {
+    @export(&ztk_ttk_panedwindow_set_sashpos, .{ .name = "ztk_pane_set_sashpos" });
+}
+
+fn ttk_panedwindow_set_sashposRun(ui: *Ui, w: u64, index: i64, position: i64) ztk.abi.Error!i64 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "sashpos" });

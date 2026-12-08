@@ -116,8 +116,8 @@ func (w Widget) EntryScanDragto(x int) error {
 	return err
 }
 
-// FieldSetText sets the text of a combobox or a spinbox (set).
-func (w Widget) FieldSetText(text string) error {
+// EntrySetText sets the text of a combobox or a spinbox (set).
+func (w Widget) EntrySetText(text string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -127,10 +127,17 @@ func (w Widget) FieldSetText(text string) error {
 	defer u.sc.pop(m)
 	textC := u.sc.str(text)
 	if u.bat != nil {
-		return u.queue(op_field_set_text, uint64(h), uint64(uintptr(unsafe.Pointer(textC))))
+		return u.queue(op_entry_set_text, uint64(h), uint64(uintptr(unsafe.Pointer(textC))))
 	}
-	err = u.check(C.ztk_field_set_text(u.abi(), h, textC))
+	err = u.check(C.ztk_entry_set_text(u.abi(), h, textC))
 	return err
+}
+
+// FieldSetText is the old name of EntrySetText, for one release.
+//
+// Deprecated: use EntrySetText.
+func (w Widget) FieldSetText(text string) error {
+	return w.EntrySetText(text)
 }
 
 // SpinboxInvoke runs the action of an arrow of a spinbox, buttonup or buttondown, as a click does (invoke).

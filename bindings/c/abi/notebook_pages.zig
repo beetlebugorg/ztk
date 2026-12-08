@@ -13,14 +13,18 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_notebook_tab(ui: *Ui, w: u64, tab: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = notebook_tabRun(ui, w, tab) catch |e| return ui.fail(e);
+export fn ztk_notebook_get_tab(ui: *Ui, w: u64, tab: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = notebook_get_tabRun(ui, w, tab) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn notebook_tabRun(ui: *Ui, w: u64, tab: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_notebook_get_tab, .{ .name = "ztk_notebook_tab" });
+}
+
+fn notebook_get_tabRun(ui: *Ui, w: u64, tab: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "tab" });

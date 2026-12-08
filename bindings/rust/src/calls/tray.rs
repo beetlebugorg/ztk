@@ -89,20 +89,32 @@ impl Ztk {
     }
 
     /// Changes the image, the tooltip, or the menu of a tray icon (ztk::tray configure).
-    pub fn tray_configure(&self, name: &str, o: TrayOptions) -> Result<()> {
+    pub fn tray_set(&self, name: &str, o: TrayOptions) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let name = keep.arg(name);
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_tray_configure(u, name, &c) })
+        check(u, unsafe { ztk_tray_set(u, name, &c) })
+    }
+
+    /// The old name of `tray_set`, for one release.
+    #[deprecated(note = "use tray_set")]
+    pub fn tray_configure(&self, name: &str, o: TrayOptions) -> Result<()> {
+        self.tray_set(name, o)
     }
 
     /// Removes a tray icon (ztk::tray destroy).
-    pub fn tray_destroy(&self, name: &str) -> Result<()> {
+    pub fn tray_delete(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let name = keep.arg(name);
-        check(u, unsafe { ztk_tray_destroy(u, name) })
+        check(u, unsafe { ztk_tray_delete(u, name) })
+    }
+
+    /// The old name of `tray_delete`, for one release.
+    #[deprecated(note = "use tray_delete")]
+    pub fn tray_destroy(&self, name: &str) -> Result<()> {
+        self.tray_delete(name)
     }
 
     /// The names of the tray icons, as a Tcl list (ztk::tray names).
@@ -117,7 +129,7 @@ impl Ztk {
 
 extern "C" {
     fn ztk_tray_create(ui: *mut ZtkUi, command: CDataCallback, command_data: *mut c_void, o: *const CTrayArgs, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_tray_configure(ui: *mut ZtkUi, name: *const c_char, o: *const CTrayOptions) -> c_int;
-    fn ztk_tray_destroy(ui: *mut ZtkUi, name: *const c_char) -> c_int;
+    fn ztk_tray_set(ui: *mut ZtkUi, name: *const c_char, o: *const CTrayOptions) -> c_int;
+    fn ztk_tray_delete(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_tray_names(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

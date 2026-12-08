@@ -10,7 +10,7 @@ package ztk
 #include "ztk.h"
 #include "ztkgo.h"
 static ztk_go_str ztk_go_canvas_create_item(ztk_ui *ui, ztk_widget w, const char *kind, const char *coords, const ztk_canvas_item_options *opts) { ztk_go_str r; r.rc = ztk_canvas_create_item(ui, w, kind, coords, opts, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_canvas_itemcget(ztk_ui *ui, ztk_widget w, const char *item, const char *option) { ztk_go_str r; r.rc = ztk_canvas_itemcget(ui, w, item, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_item(ztk_ui *ui, ztk_widget w, const char *item, const char *option) { ztk_go_str r; r.rc = ztk_canvas_get_item(ui, w, item, option, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -93,8 +93,8 @@ func (w Widget) CanvasCoords(item string, coords string) error {
 	return err
 }
 
-// CanvasItemconfigure sets an option of an item of a canvas, such as -fill and red (itemconfigure).
-func (w Widget) CanvasItemconfigure(item string, option string, value string) error {
+// CanvasSetItem sets an option of an item of a canvas, such as -fill and red (itemconfigure).
+func (w Widget) CanvasSetItem(item string, option string, value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -106,14 +106,21 @@ func (w Widget) CanvasItemconfigure(item string, option string, value string) er
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_canvas_itemconfigure, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_canvas_set_item, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_canvas_itemconfigure(u.abi(), h, itemC, optionC, valueC))
+	err = u.check(C.ztk_canvas_set_item(u.abi(), h, itemC, optionC, valueC))
 	return err
 }
 
-// CanvasItemcget the value of an option of an item of a canvas, such as -fill (itemcget).
-func (w Widget) CanvasItemcget(item string, option string) (string, error) {
+// CanvasItemconfigure is the old name of CanvasSetItem, for one release.
+//
+// Deprecated: use CanvasSetItem.
+func (w Widget) CanvasItemconfigure(item string, option string, value string) error {
+	return w.CanvasSetItem(item, option, value)
+}
+
+// CanvasGetItem the value of an option of an item of a canvas, such as -fill (itemcget).
+func (w Widget) CanvasGetItem(item string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -124,13 +131,20 @@ func (w Widget) CanvasItemcget(item string, option string) (string, error) {
 	itemC := u.sc.str(item)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_canvas_itemcget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_canvas_get_item_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_canvas_itemcget(u.abi(), h, itemC, optionC)
+	r := C.ztk_go_canvas_get_item(u.abi(), h, itemC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasItemcget is the old name of CanvasGetItem, for one release.
+//
+// Deprecated: use CanvasGetItem.
+func (w Widget) CanvasItemcget(item string, option string) (string, error) {
+	return w.CanvasGetItem(item, option)
 }
 
 // CanvasMove moves the items of an id or a tag of a canvas by dx and dy (move).

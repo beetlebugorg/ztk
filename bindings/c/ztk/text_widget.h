@@ -49,7 +49,9 @@ int ztk_text_edit_redo(ztk_ui *ui, ztk_widget w);
 int ztk_text_get(ztk_ui *ui, ztk_widget w, const char *first, const char *last, const char **out, size_t *out_len);
 
 /* The value of an option of the embedded image at the index (image cget). */
-int ztk_text_image_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+int ztk_text_get_image(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+/* The old name of ztk_text_get_image, for one release. */
+ZTK_DEPRECATED("use ztk_text_get_image") int ztk_text_image_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
 
 /* The index in the form line.char, such as 1.0 (index). */
 int ztk_text_index(ztk_ui *ui, ztk_widget w, const char *index, const char **out, size_t *out_len);
@@ -89,7 +91,9 @@ int ztk_text_sync(ztk_ui *ui, ztk_widget w);
 int ztk_text_tag_add(ztk_ui *ui, ztk_widget w, const char *tagname, const char *first, const char *last);
 
 /* The value of an option of the embedded window at the index (window cget). */
-int ztk_text_window_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+int ztk_text_get_window(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
+/* The old name of ztk_text_get_window, for one release. */
+ZTK_DEPRECATED("use ztk_text_get_window") int ztk_text_window_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);
 
 /* The first and the last fraction of the width that the widget shows
  * (xview). */

@@ -9,20 +9,32 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// Adds a child widget as a pane of a panedwindow (add).
-    pub fn pane_add(&self, child: &Widget) -> Result<()> {
+    pub fn panedwindow_add(&self, child: &Widget) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let child = handle(u, child)?;
-        check(u, unsafe { ztk_pane_add(u, h, child) })
+        check(u, unsafe { ztk_panedwindow_add(u, h, child) })
+    }
+
+    /// The old name of `panedwindow_add`, for one release.
+    #[deprecated(note = "use panedwindow_add")]
+    pub fn pane_add(&self, child: &Widget) -> Result<()> {
+        self.panedwindow_add(child)
     }
 
     /// The index of the value of a combobox in its values, or -1 (current).
-    pub fn combobox_current(&self) -> Result<i64> {
+    pub fn combobox_get_current(&self) -> Result<i64> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out = 0i64;
-        check(u, unsafe { ztk_combobox_current(u, h, &mut out) })?;
+        check(u, unsafe { ztk_combobox_get_current(u, h, &mut out) })?;
         Ok(out)
+    }
+
+    /// The old name of `combobox_get_current`, for one release.
+    #[deprecated(note = "use combobox_get_current")]
+    pub fn combobox_current(&self) -> Result<i64> {
+        self.combobox_get_current()
     }
 
     /// Sets the value of a combobox to the value at an index of its values (current).
@@ -57,8 +69,8 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_pane_add(ui: *mut ZtkUi, w: u64, child: u64) -> c_int;
-    fn ztk_combobox_current(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_panedwindow_add(ui: *mut ZtkUi, w: u64, child: u64) -> c_int;
+    fn ztk_combobox_get_current(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_combobox_set_current(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
     fn ztk_progressbar_start(ui: *mut ZtkUi, w: u64, interval: i64) -> c_int;
     fn ztk_progressbar_stop(ui: *mut ZtkUi, w: u64) -> c_int;

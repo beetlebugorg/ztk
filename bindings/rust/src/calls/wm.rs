@@ -9,31 +9,49 @@ use std::ffi::{c_char, c_int};
 
 impl Widget {
     /// Sets the title of the window of the toplevel widget (wm title).
-    pub fn wm_title(&self, title: &str) -> Result<()> {
+    pub fn wm_set_title(&self, title: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let title = keep.arg(title);
-        check(u, unsafe { ztk_wm_title(u, h, title) })
+        check(u, unsafe { ztk_wm_set_title(u, h, title) })
+    }
+
+    /// The old name of `wm_set_title`, for one release.
+    #[deprecated(note = "use wm_set_title")]
+    pub fn wm_title(&self, title: &str) -> Result<()> {
+        self.wm_set_title(title)
     }
 
     /// Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry).
-    pub fn wm_geometry(&self, geometry: &str) -> Result<()> {
+    pub fn wm_set_geometry(&self, geometry: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let geometry = keep.arg(geometry);
-        check(u, unsafe { ztk_wm_geometry(u, h, geometry) })
+        check(u, unsafe { ztk_wm_set_geometry(u, h, geometry) })
+    }
+
+    /// The old name of `wm_set_geometry`, for one release.
+    #[deprecated(note = "use wm_set_geometry")]
+    pub fn wm_geometry(&self, geometry: &str) -> Result<()> {
+        self.wm_set_geometry(geometry)
     }
 
     /// The state of the window: normal, iconic, withdrawn, or zoomed (wm state).
-    pub fn wm_state(&self) -> Result<String> {
+    pub fn wm_get_state(&self) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_wm_state(u, h, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_wm_get_state(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `wm_get_state`, for one release.
+    #[deprecated(note = "use wm_get_state")]
+    pub fn wm_state(&self) -> Result<String> {
+        self.wm_get_state()
     }
 
     /// Hides the window (wm withdraw).
@@ -69,9 +87,9 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_wm_title(ui: *mut ZtkUi, w: u64, title: *const c_char) -> c_int;
-    fn ztk_wm_geometry(ui: *mut ZtkUi, w: u64, geometry: *const c_char) -> c_int;
-    fn ztk_wm_state(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_wm_set_title(ui: *mut ZtkUi, w: u64, title: *const c_char) -> c_int;
+    fn ztk_wm_set_geometry(ui: *mut ZtkUi, w: u64, geometry: *const c_char) -> c_int;
+    fn ztk_wm_get_state(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_wm_withdraw(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_deiconify(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_iconify(ui: *mut ZtkUi, w: u64) -> c_int;

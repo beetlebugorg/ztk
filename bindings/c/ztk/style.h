@@ -30,7 +30,9 @@ int ztk_style_diagnostics(ztk_ui *ui, const char *id, const char **out, size_t *
 
 /* The look of the app: a name of style_themes, such as ember, modern, or
  * classic (ztk::style theme). */
-int ztk_style_theme(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_style_get_theme(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_style_get_theme, for one release. */
+ZTK_DEPRECATED("use ztk_style_get_theme") int ztk_style_theme(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Sets the look of the app to a name of style_themes, such as ember,
  * modern, or classic (ztk::style theme). */
@@ -40,14 +42,18 @@ int ztk_style_set_theme(ztk_ui *ui, const char *name);
 int ztk_style_themes(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* The color scheme in use: light or dark (ztk::style scheme). */
-int ztk_style_scheme(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_style_get_scheme(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_style_get_scheme, for one release. */
+ZTK_DEPRECATED("use ztk_style_get_scheme") int ztk_style_scheme(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Sets the color scheme: light, dark, or system, which follows the system
  * again (ztk::style scheme). */
 int ztk_style_set_scheme(ztk_ui *ui, const char *name);
 
 /* The default cursors: web or tk (ztk::style cursors). */
-int ztk_style_cursors(ztk_ui *ui, const char **out, size_t *out_len);
+int ztk_style_get_cursors(ztk_ui *ui, const char **out, size_t *out_len);
+/* The old name of ztk_style_get_cursors, for one release. */
+ZTK_DEPRECATED("use ztk_style_get_cursors") int ztk_style_cursors(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* Sets the default cursors: web, with the hand over a button, or tk, with
  * the arrow (ztk::style cursors). */
@@ -59,7 +65,9 @@ int ztk_style_system(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* The style classes of the widget, as a Tcl list, for the selectors of a
  * stylesheet (ztk::class). */
-int ztk_classes(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_class_names(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_class_names, for one release. */
+ZTK_DEPRECATED("use ztk_class_names") int ztk_classes(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Adds the style class name to the widget, so the selector .name matches it
  * (ztk::class add). */
@@ -73,7 +81,9 @@ int ztk_class_clear(ztk_ui *ui, ztk_widget w);
 
 /* Sets an option of a style of ttk, such as TButton, -foreground, and red
  * (ttk::style configure). */
-int ztk_ttk_style_configure(ztk_ui *ui, const char *style, const char *option, const char *value);
+int ztk_ttk_style_set(ztk_ui *ui, const char *style, const char *option, const char *value);
+/* The old name of ztk_ttk_style_set, for one release. */
+ZTK_DEPRECATED("use ztk_ttk_style_set") int ztk_ttk_style_configure(ztk_ui *ui, const char *style, const char *option, const char *value);
 
 /* The value of an option of a style of ttk, such as TButton and -foreground
  * (ttk::style lookup). */

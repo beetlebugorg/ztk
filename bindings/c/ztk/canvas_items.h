@@ -39,7 +39,9 @@ int ztk_canvas_dchars(ztk_ui *ui, ztk_widget w, const char *item, const char *fi
 int ztk_canvas_dtag(ztk_ui *ui, ztk_widget w, const char *item, const char *tagname);
 
 /* The item with the keyboard focus of the canvas, or an empty text (focus). */
-int ztk_canvas_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_canvas_get_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_canvas_get_focus, for one release. */
+ZTK_DEPRECATED("use ztk_canvas_get_focus") int ztk_canvas_focus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Gives the keyboard focus of the canvas to an item (focus). */
 int ztk_canvas_set_focus(ztk_ui *ui, ztk_widget w, const char *item);
@@ -49,7 +51,9 @@ int ztk_canvas_gettags(ztk_ui *ui, ztk_widget w, const char *item, const char **
 
 /* Puts the insertion cursor of a text item before the character at the
  * index (icursor). */
-int ztk_canvas_icursor(ztk_ui *ui, ztk_widget w, const char *item, const char *index);
+int ztk_canvas_set_cursor(ztk_ui *ui, ztk_widget w, const char *item, const char *index);
+/* The old name of ztk_canvas_set_cursor, for one release. */
+ZTK_DEPRECATED("use ztk_canvas_set_cursor") int ztk_canvas_icursor(ztk_ui *ui, ztk_widget w, const char *item, const char *index);
 
 /* The number of the character or the coordinate of an item at the index
  * (index). */
@@ -87,7 +91,9 @@ int ztk_canvas_scan_mark(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y);
 int ztk_canvas_select_adjust(ztk_ui *ui, ztk_widget w, const char *item, const char *index);
 
 /* Clears the text selection of the canvas (select clear). */
-int ztk_canvas_select_clear(ztk_ui *ui, ztk_widget w);
+int ztk_canvas_clear_selection(ztk_ui *ui, ztk_widget w);
+/* The old name of ztk_canvas_clear_selection, for one release. */
+ZTK_DEPRECATED("use ztk_canvas_clear_selection") int ztk_canvas_select_clear(ztk_ui *ui, ztk_widget w);
 
 /* The kind of the first item, such as rectangle (type). */
 int ztk_canvas_type(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);

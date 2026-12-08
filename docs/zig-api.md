@@ -143,7 +143,7 @@ The `ztk::` commands of the animation clock, the pictures, the taskbar, the rece
 | `flex $w -grow 1` | `w.flexItem(.{ .grow = 1 })` | `w.FlexItem(FlexItem{Grow: ztk.Ptr(1.0)})` | `w.flex_item(FlexItem { grow: Some(1.0), ..Default::default() })` |
 | `ztk::tray create -command $cb` | `ui.trayCreate(.{ .command = cb })` | `app.TrayCreate(func(w Widget, action string) {...}, TrayArgs{})` | `ztk.tray_create(cb, TrayArgs::default())` |
 | `ztk::game step 3` | `ui.gameStep(3)` | `app.GameStep(3)` | `ztk.game_step(3)` |
-| `ztk::game axis x` | `ui.gameAxisValue("x")` | `app.GameAxisValue("x")` | `ztk.game_axis_value("x")` |
+| `ztk::game axis x` | `ui.gameGetAxis("x")` | `app.GameGetAxis("x")` | `ztk.game_get_axis("x")` |
 | `ztk::scene paint .sky navy 0 0 9 9` | `ui.window(".sky").scenePaint(.{ ... })` | `app.Window(".sky").ScenePaint("navy", 0, 0, 9, 9)` | `ztk.window(".sky").scene_paint("navy", 0.0, 0.0, 9.0, 9.0)` |
 | `ztk::debug why $w -text` | `w.debugWhyOption("-text")` | `w.DebugWhyOption("-text")` | `w.debug_why_option("-text")` |
 

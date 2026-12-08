@@ -86,7 +86,7 @@ func BenchmarkBatchIcursor(b *testing.B) {
 	for i := 0; i < b.N; i += 100 {
 		u.Batch(func() {
 			for j := 0; j < 100; j++ {
-				e.EntryIcursor("2")
+				e.EntrySetCursor("2")
 			}
 		})
 	}
@@ -97,7 +97,7 @@ func BenchmarkIcursor(b *testing.B) {
 	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
 	e.EntryInsert("end", "hello")
 	for i := 0; i < b.N; i++ {
-		e.EntryIcursor("2")
+		e.EntrySetCursor("2")
 	}
 }
 
@@ -147,7 +147,7 @@ func BenchmarkCanvasItemconfigure(b *testing.B) {
 	c := benchCanvas(b)
 	colors := [2]string{"red", "blue"}
 	for i := 0; i < b.N; i++ {
-		c.CanvasItemconfigure("1", "-fill", colors[i&1])
+		c.CanvasSetItem("1", "-fill", colors[i&1])
 	}
 }
 
@@ -175,7 +175,7 @@ func BenchmarkPreparedEntryGet(b *testing.B) {
 	e.EntryInsert("end", "hello")
 	p, _ := u.Prepare(func() {
 		for j := 0; j < 50; j++ {
-			e.EntryIcursor("2")
+			e.EntrySetCursor("2")
 			e.EntryGet()
 		}
 	})
@@ -197,7 +197,7 @@ func BenchmarkBatchEntryGet(b *testing.B) {
 	for i := 0; i < b.N; i += 100 {
 		u.Batch(func() {
 			for j := 0; j < 50; j++ {
-				e.EntryIcursor("2")
+				e.EntrySetCursor("2")
 				e.EntryGet()
 			}
 		})

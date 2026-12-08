@@ -13,12 +13,16 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_wm_title(ui: *Ui, w: u64, title: [*:0]const u8) c_int {
-    wm_titleRun(ui, w, title) catch |e| return ui.fail(e);
+export fn ztk_wm_set_title(ui: *Ui, w: u64, title: [*:0]const u8) c_int {
+    wm_set_titleRun(ui, w, title) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_titleRun(ui: *Ui, w: u64, title: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_wm_set_title, .{ .name = "ztk_wm_title" });
+}
+
+fn wm_set_titleRun(ui: *Ui, w: u64, title: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "title" });
@@ -27,12 +31,16 @@ fn wm_titleRun(ui: *Ui, w: u64, title: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_geometry(ui: *Ui, w: u64, geometry: [*:0]const u8) c_int {
-    wm_geometryRun(ui, w, geometry) catch |e| return ui.fail(e);
+export fn ztk_wm_set_geometry(ui: *Ui, w: u64, geometry: [*:0]const u8) c_int {
+    wm_set_geometryRun(ui, w, geometry) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_geometryRun(ui: *Ui, w: u64, geometry: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_wm_set_geometry, .{ .name = "ztk_wm_geometry" });
+}
+
+fn wm_set_geometryRun(ui: *Ui, w: u64, geometry: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "geometry" });
@@ -41,14 +49,18 @@ fn wm_geometryRun(ui: *Ui, w: u64, geometry: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_state(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
-    const r = wm_stateRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_wm_get_state(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = wm_get_stateRun(ui, w) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn wm_stateRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_wm_get_state, .{ .name = "ztk_wm_state" });
+}
+
+fn wm_get_stateRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "state" });

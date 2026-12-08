@@ -59,7 +59,9 @@ int ztk_game_action(ztk_ui *ui, const char *name, const ztk_action_sources_optio
 int ztk_game_axis(ztk_ui *ui, const char *name, const ztk_axis_sources_options *opts);
 
 /* The value of an axis, from -1 to 1 (ztk::game axis). */
-int ztk_game_axis_value(ztk_ui *ui, const char *name, double *out);
+int ztk_game_get_axis(ztk_ui *ui, const char *name, double *out);
+/* The old name of ztk_game_get_axis, for one release. */
+ZTK_DEPRECATED("use ztk_game_get_axis") int ztk_game_axis_value(ztk_ui *ui, const char *name, double *out);
 
 /* True when the action was pressed in this step (ztk::game pressed). */
 int ztk_game_pressed(ztk_ui *ui, const char *name, bool *out);
@@ -110,7 +112,9 @@ int ztk_game_random_int(ztk_ui *ui, int64_t min, int64_t max, int64_t *out);
 
 /* Starts the generator of the game again from a seed (ztk::game random
  * -seed). */
-int ztk_game_seed(ztk_ui *ui, int64_t seed);
+int ztk_game_set_seed(ztk_ui *ui, int64_t seed);
+/* The old name of ztk_game_set_seed, for one release. */
+ZTK_DEPRECATED("use ztk_game_set_seed") int ztk_game_seed(ztk_ui *ui, int64_t seed);
 
 /* Fits the game into the toplevel with its zoom (ztk::game view). */
 int ztk_game_view(ztk_ui *ui, ztk_widget w, const ztk_game_view_options *opts);

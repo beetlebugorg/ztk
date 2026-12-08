@@ -39,12 +39,18 @@ impl Widget {
     }
 
     /// Puts the insertion cursor of an entry before the character at the index (icursor).
-    pub fn entry_icursor(&self, index: &str) -> Result<()> {
+    pub fn entry_set_cursor(&self, index: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let index = keep.arg(index);
-        check(u, unsafe { ztk_entry_icursor(u, h, index) })
+        check(u, unsafe { ztk_entry_set_cursor(u, h, index) })
+    }
+
+    /// The old name of `entry_set_cursor`, for one release.
+    #[deprecated(note = "use entry_set_cursor")]
+    pub fn entry_icursor(&self, index: &str) -> Result<()> {
+        self.entry_set_cursor(index)
     }
 
     /// Selects the characters of an entry from first up to last (selection range).
@@ -58,10 +64,16 @@ impl Widget {
     }
 
     /// Clears the selection of an entry (selection clear).
-    pub fn entry_select_clear(&self) -> Result<()> {
+    pub fn entry_clear_selection(&self) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_entry_select_clear(u, h) })
+        check(u, unsafe { ztk_entry_clear_selection(u, h) })
+    }
+
+    /// The old name of `entry_clear_selection`, for one release.
+    #[deprecated(note = "use entry_clear_selection")]
+    pub fn entry_select_clear(&self) -> Result<()> {
+        self.entry_clear_selection()
     }
 }
 
@@ -69,7 +81,7 @@ extern "C" {
     fn ztk_entry_get(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_entry_insert(ui: *mut ZtkUi, w: u64, index: *const c_char, text: *const c_char) -> c_int;
     fn ztk_entry_delete(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char) -> c_int;
-    fn ztk_entry_icursor(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
+    fn ztk_entry_set_cursor(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
     fn ztk_entry_select(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char) -> c_int;
-    fn ztk_entry_select_clear(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_entry_clear_selection(ui: *mut ZtkUi, w: u64) -> c_int;
 }

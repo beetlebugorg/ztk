@@ -62,12 +62,16 @@ fn canvas_coordsRun(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]const u8)
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_canvas_itemconfigure(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
-    canvas_itemconfigureRun(ui, w, item, option, value) catch |e| return ui.fail(e);
+export fn ztk_canvas_set_item(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
+    canvas_set_itemRun(ui, w, item, option, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn canvas_itemconfigureRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_canvas_set_item, .{ .name = "ztk_canvas_itemconfigure" });
+}
+
+fn canvas_set_itemRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemconfigure" });
@@ -77,14 +81,18 @@ fn canvas_itemconfigureRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]co
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_canvas_itemcget(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = canvas_itemcgetRun(ui, w, item, option) catch |e| return ui.fail(e);
+export fn ztk_canvas_get_item(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_get_itemRun(ui, w, item, option) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn canvas_itemcgetRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+comptime {
+    @export(&ztk_canvas_get_item, .{ .name = "ztk_canvas_itemcget" });
+}
+
+fn canvas_get_itemRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "itemcget" });

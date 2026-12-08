@@ -210,12 +210,16 @@ fn grid_forgetRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_grid_columnconfigure(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
-    grid_columnconfigureRun(ui, w, index, o) catch |e| return ui.fail(e);
+export fn ztk_grid_set_column(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
+    grid_set_columnRun(ui, w, index, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn grid_columnconfigureRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_grid_set_column, .{ .name = "ztk_grid_columnconfigure" });
+}
+
+fn grid_set_columnRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "columnconfigure" });
@@ -225,12 +229,16 @@ fn grid_columnconfigureRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_
     try ui.run(out.items());
 }
 
-export fn ztk_grid_rowconfigure(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
-    grid_rowconfigureRun(ui, w, index, o) catch |e| return ui.fail(e);
+export fn ztk_grid_set_row(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) c_int {
+    grid_set_rowRun(ui, w, index, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn grid_rowconfigureRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_grid_set_row, .{ .name = "ztk_grid_rowconfigure" });
+}
+
+fn grid_set_rowRun(ui: *Ui, w: u64, index: i64, o: *const ztk_grid_line_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "rowconfigure" });

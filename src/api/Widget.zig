@@ -153,19 +153,25 @@ pub fn gridForget(w: Widget) Error!void {
 
 /// Sets the column `index` of the grid of this container (`grid
 /// columnconfigure`).
-pub fn gridColumnconfigure(w: Widget, index: i32, opts: types.GridLine) Error!void {
+pub fn gridSetColumn(w: Widget, index: i32, opts: types.GridLine) Error!void {
     try w.alive();
     var buf: [16]u8 = undefined;
     try w.command(&.{ "grid", "columnconfigure", w.path, std.fmt.bufPrint(&buf, "{d}", .{index}) catch unreachable }, opts);
 }
 
+/// The old name of `gridSetColumn`, for one release.
+pub const gridColumnconfigure = gridSetColumn;
+
 /// Sets the row `index` of the grid of this container (`grid
 /// rowconfigure`).
-pub fn gridRowconfigure(w: Widget, index: i32, opts: types.GridLine) Error!void {
+pub fn gridSetRow(w: Widget, index: i32, opts: types.GridLine) Error!void {
     try w.alive();
     var buf: [16]u8 = undefined;
     try w.command(&.{ "grid", "rowconfigure", w.path, std.fmt.bufPrint(&buf, "{d}", .{index}) catch unreachable }, opts);
 }
+
+/// The old name of `gridSetRow`, for one release.
+pub const gridRowconfigure = gridSetRow;
 
 /// Calls `cb` on each event of `sequence` in the widget, such as
 /// "<Button-1>" or "<Key-Return>" (`bind`). It takes the place of the
@@ -321,17 +327,26 @@ pub fn clipboardGet(w: Widget) Error![]const u8 {
     return w.run(calls.clipboard_get, .{});
 }
 /// Sets the title of the window of a toplevel (`wm title`).
-pub fn wmTitle(w: Widget, title: []const u8) Error!void {
-    return w.run(calls.wm_title, types.Title{ .title = title });
+pub fn wmSetTitle(w: Widget, title: []const u8) Error!void {
+    return w.run(calls.wm_set_title, types.Title{ .title = title });
 }
+
+/// The old name of `wmSetTitle`, for one release.
+pub const wmTitle = wmSetTitle;
 /// Sets the size and the place of the window (`wm geometry`).
-pub fn wmGeometry(w: Widget, geometry: []const u8) Error!void {
-    return w.run(calls.wm_geometry, types.Geometry{ .geometry = geometry });
+pub fn wmSetGeometry(w: Widget, geometry: []const u8) Error!void {
+    return w.run(calls.wm_set_geometry, types.Geometry{ .geometry = geometry });
 }
+
+/// The old name of `wmSetGeometry`, for one release.
+pub const wmGeometry = wmSetGeometry;
 /// The state of the window (`wm state`).
-pub fn wmState(w: Widget) Error![]const u8 {
-    return w.run(calls.wm_state, .{});
+pub fn wmGetState(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_get_state, .{});
 }
+
+/// The old name of `wmGetState`, for one release.
+pub const wmState = wmGetState;
 /// Hides the window (`wm withdraw`).
 pub fn wmWithdraw(w: Widget) Error!void {
     return w.run(calls.wm_withdraw, .{});
@@ -461,9 +476,12 @@ pub fn snapshot(w: Widget) Error![]const u8 {
     return w.run(calls.snapshot, .{});
 }
 /// The widget and each widget under it, as a Tcl list (`ztk::tree`).
-pub fn widgetTree(w: Widget) Error![]const u8 {
-    return w.run(calls.widget_tree, .{});
+pub fn tree(w: Widget) Error![]const u8 {
+    return w.run(calls.tree, .{});
 }
+
+/// The old name of `tree`, for one release.
+pub const widgetTree = tree;
 /// The binding tags of the widget, as a Tcl list (`bindtags`).
 pub fn bindtagsGet(w: Widget) Error![]const u8 {
     return w.run(calls.bindtags_get, .{});
@@ -543,9 +561,12 @@ pub fn winfoManager(w: Widget) Error![]const u8 {
 }
 
 /// The style classes of the widget, as a Tcl list (`ztk::class`).
-pub fn classes(w: Widget) Error![]const u8 {
-    return w.run(calls.classes, .{});
+pub fn classNames(w: Widget) Error![]const u8 {
+    return w.run(calls.class_names, .{});
 }
+
+/// The old name of `classNames`, for one release.
+pub const classes = classNames;
 /// Adds the style class `name`, so the selector `.name` matches the
 /// widget (`ztk::class add`).
 pub fn classAdd(w: Widget, name: []const u8) Error!void {
@@ -642,9 +663,12 @@ pub fn entryDelete(w: Widget, first: []const u8, last: []const u8) Error!void {
 }
 
 /// Puts the insertion cursor of an entry before the character at the index (icursor).
-pub fn entryIcursor(w: Widget, index: []const u8) Error!void {
-    return w.run(calls.entry_icursor, types.IndexArg{ .index = index });
+pub fn entrySetCursor(w: Widget, index: []const u8) Error!void {
+    return w.run(calls.entry_set_cursor, types.IndexArg{ .index = index });
 }
+
+/// The old name of `entrySetCursor`, for one release.
+pub const entryIcursor = entrySetCursor;
 
 /// Selects the characters of an entry from first up to last (selection range).
 pub fn entrySelect(w: Widget, first: []const u8, last: []const u8) Error!void {
@@ -652,9 +676,12 @@ pub fn entrySelect(w: Widget, first: []const u8, last: []const u8) Error!void {
 }
 
 /// Clears the selection of an entry (selection clear).
-pub fn entrySelectClear(w: Widget) Error!void {
-    return w.run(calls.entry_select_clear, {});
+pub fn entryClearSelection(w: Widget) Error!void {
+    return w.run(calls.entry_clear_selection, {});
 }
+
+/// The old name of `entryClearSelection`, for one release.
+pub const entrySelectClear = entryClearSelection;
 
 /// Makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create).
 pub fn canvasCreateItem(w: Widget, o: types.CanvasItem) Error![]const u8 {
@@ -667,14 +694,20 @@ pub fn canvasCoords(w: Widget, item: []const u8, coords: []const u8) Error!void 
 }
 
 /// Sets an option of an item of a canvas, such as -fill and red (itemconfigure).
-pub fn canvasItemconfigure(w: Widget, item: []const u8, option: []const u8, value: []const u8) Error!void {
-    return w.run(calls.canvas_itemconfigure, types.ItemOption{ .item = item, .option = option, .value = value });
+pub fn canvasSetItem(w: Widget, item: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.canvas_set_item, types.ItemOption{ .item = item, .option = option, .value = value });
 }
 
+/// The old name of `canvasSetItem`, for one release.
+pub const canvasItemconfigure = canvasSetItem;
+
 /// The value of an option of an item of a canvas, such as -fill (itemcget).
-pub fn canvasItemcget(w: Widget, item: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.canvas_itemcget, types.ItemLookup{ .item = item, .option = option });
+pub fn canvasGetItem(w: Widget, item: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_get_item, types.ItemLookup{ .item = item, .option = option });
 }
+
+/// The old name of `canvasGetItem`, for one release.
+pub const canvasItemcget = canvasGetItem;
 
 /// Moves the items of an id or a tag of a canvas by dx and dy (move).
 pub fn canvasMove(w: Widget, item: []const u8, dx: i32, dy: i32) Error!void {
@@ -712,14 +745,20 @@ pub fn treeviewSetCell(w: Widget, item: []const u8, column: []const u8, value: [
 }
 
 /// The selected items of a treeview, as a Tcl list (selection).
-pub fn treeviewSelection(w: Widget) Error![]const u8 {
-    return w.run(calls.treeview_selection, {});
+pub fn treeviewGetSelection(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_get_selection, {});
 }
 
+/// The old name of `treeviewGetSelection`, for one release.
+pub const treeviewSelection = treeviewGetSelection;
+
 /// Selects the items of a treeview, a Tcl list (selection set).
-pub fn treeviewSelect(w: Widget, item: []const u8) Error!void {
-    return w.run(calls.treeview_select, types.Item{ .item = item });
+pub fn treeviewSetSelection(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_set_selection, types.Item{ .item = item });
 }
+
+/// The old name of `treeviewSetSelection`, for one release.
+pub const treeviewSelect = treeviewSetSelection;
 
 /// Opens the parents of an item of a treeview and scrolls to it (see).
 pub fn treeviewSee(w: Widget, item: []const u8) Error!void {
@@ -727,9 +766,12 @@ pub fn treeviewSee(w: Widget, item: []const u8) Error!void {
 }
 
 /// The index of the value of a combobox in its values, or -1 (current).
-pub fn comboboxCurrent(w: Widget) Error!i64 {
-    return w.run(calls.combobox_current, {});
+pub fn comboboxGetCurrent(w: Widget) Error!i64 {
+    return w.run(calls.combobox_get_current, {});
 }
+
+/// The old name of `comboboxGetCurrent`, for one release.
+pub const comboboxCurrent = comboboxGetCurrent;
 
 /// Sets the value of a combobox to the value at an index of its values (current).
 pub fn comboboxSetCurrent(w: Widget, index: []const u8) Error!void {
@@ -752,29 +794,44 @@ pub fn progressbarStep(w: Widget, amount: f64) Error!void {
 }
 
 /// Adds a child widget as a pane of a panedwindow (add).
-pub fn paneAdd(w: Widget, child: Widget) Error!void {
-    return w.run(calls.pane_add, types.Child{ .child = child });
+pub fn panedwindowAdd(w: Widget, child: Widget) Error!void {
+    return w.run(calls.panedwindow_add, types.Child{ .child = child });
 }
+
+/// The old name of `panedwindowAdd`, for one release.
+pub const paneAdd = panedwindowAdd;
 
 /// Changes the state flags of a ttk widget, such as disabled or !pressed, and gives the old flags (state).
-pub fn ttkState(w: Widget, statespec: []const u8) Error![]const u8 {
-    return w.run(calls.ttk_state, types.StateSpec{ .statespec = statespec });
+pub fn widgetSetState(w: Widget, statespec: []const u8) Error![]const u8 {
+    return w.run(calls.widget_set_state, types.StateSpec{ .statespec = statespec });
 }
+
+/// The old name of `widgetSetState`, for one release.
+pub const ttkState = widgetSetState;
 
 /// The state flags of a ttk widget that are on (state).
-pub fn ttkStates(w: Widget) Error![]const u8 {
-    return w.run(calls.ttk_states, .{});
+pub fn widgetGetState(w: Widget) Error![]const u8 {
+    return w.run(calls.widget_get_state, .{});
 }
+
+/// The old name of `widgetGetState`, for one release.
+pub const ttkStates = widgetGetState;
 
 /// True when the state of a ttk widget matches the state spec (instate).
-pub fn ttkInstate(w: Widget, statespec: []const u8) Error!bool {
-    return w.run(calls.ttk_instate, types.StateSpec{ .statespec = statespec });
+pub fn widgetInstate(w: Widget, statespec: []const u8) Error!bool {
+    return w.run(calls.widget_instate, types.StateSpec{ .statespec = statespec });
 }
 
+/// The old name of `widgetInstate`, for one release.
+pub const ttkInstate = widgetInstate;
+
 /// The name of the element at the point x y of the widget, or an empty text (identify).
-pub fn identify(w: Widget, x: i32, y: i32) Error![]const u8 {
-    return w.run(calls.identify, types.Xy{ .x = x, .y = y });
+pub fn widgetIdentify(w: Widget, x: i32, y: i32) Error![]const u8 {
+    return w.run(calls.widget_identify, types.Xy{ .x = x, .y = y });
 }
+
+/// The old name of `widgetIdentify`, for one release.
+pub const identify = widgetIdentify;
 
 /// Runs the command of a button, as a click does, and gives its result (invoke).
 pub fn buttonInvoke(w: Widget) Error![]const u8 {
@@ -832,9 +889,12 @@ pub fn entryScanDragto(w: Widget, x: i32) Error!void {
 }
 
 /// Sets the text of a combobox or a spinbox (set).
-pub fn fieldSetText(w: Widget, text: []const u8) Error!void {
-    return w.run(calls.field_set_text, types.TextArg{ .text = text });
+pub fn entrySetText(w: Widget, text: []const u8) Error!void {
+    return w.run(calls.entry_set_text, types.TextArg{ .text = text });
 }
+
+/// The old name of `entrySetText`, for one release.
+pub const fieldSetText = entrySetText;
 
 /// Runs the action of an arrow of a spinbox, buttonup or buttondown, as a click does (invoke).
 pub fn spinboxInvoke(w: Widget, element: []const u8) Error!void {
@@ -881,18 +941,13 @@ pub fn scrollbarActivate(w: Widget, element: []const u8) Error!void {
     return w.run(calls.scrollbar_activate, types.Element{ .element = element });
 }
 
-
-
-
-
-
-
-
 /// The options of a tab and their values, as a list (tab).
-pub fn notebookTab(w: Widget, tab: []const u8) Error![]const u8 {
-    return w.run(calls.notebook_tab, types.Tab{ .tab = tab });
+pub fn notebookGetTab(w: Widget, tab: []const u8) Error![]const u8 {
+    return w.run(calls.notebook_get_tab, types.Tab{ .tab = tab });
 }
 
+/// The old name of `notebookGetTab`, for one release.
+pub const notebookTab = notebookGetTab;
 
 /// The child widgets of the pages, in the order of their tabs (tabs).
 pub fn notebookTabs(w: Widget) Error![]const u8 {
@@ -900,39 +955,60 @@ pub fn notebookTabs(w: Widget) Error![]const u8 {
 }
 
 /// Puts a child widget as a pane of a ttk panedwindow at a position (insert).
-pub fn paneInsert(w: Widget, o: types.PaneInsert) Error!void {
-    return w.run(calls.pane_insert, o);
+pub fn ttkPanedwindowInsert(w: Widget, o: types.PaneInsert) Error!void {
+    return w.run(calls.ttk_panedwindow_insert, o);
 }
+
+/// The old name of `ttkPanedwindowInsert`, for one release.
+pub const paneInsert = ttkPanedwindowInsert;
 
 /// Removes a pane from a panedwindow (forget).
-pub fn paneForget(w: Widget, pane: []const u8) Error!void {
-    return w.run(calls.pane_forget, types.Pane{ .pane = pane });
+pub fn panedwindowForget(w: Widget, pane: []const u8) Error!void {
+    return w.run(calls.panedwindow_forget, types.Pane{ .pane = pane });
 }
+
+/// The old name of `panedwindowForget`, for one release.
+pub const paneForget = panedwindowForget;
 
 /// The options of a pane of a ttk panedwindow and their values, as a list (pane).
-pub fn paneOptions(w: Widget, pane: []const u8) Error![]const u8 {
-    return w.run(calls.pane_options, types.Pane{ .pane = pane });
+pub fn ttkPanedwindowGetPane(w: Widget, pane: []const u8) Error![]const u8 {
+    return w.run(calls.ttk_panedwindow_get_pane, types.Pane{ .pane = pane });
 }
+
+/// The old name of `ttkPanedwindowGetPane`, for one release.
+pub const paneOptions = ttkPanedwindowGetPane;
 
 /// The child widgets of the panes, in order (panes).
-pub fn paneList(w: Widget) Error![]const u8 {
-    return w.run(calls.pane_list, .{});
+pub fn panedwindowPanes(w: Widget) Error![]const u8 {
+    return w.run(calls.panedwindow_panes, .{});
 }
+
+/// The old name of `panedwindowPanes`, for one release.
+pub const paneList = panedwindowPanes;
 
 /// The position of a sash of a ttk panedwindow, in pixels (sashpos).
-pub fn paneSashpos(w: Widget, index: i32) Error!i64 {
-    return w.run(calls.pane_sashpos, types.SashIndex{ .index = index });
+pub fn ttkPanedwindowGetSashpos(w: Widget, index: i32) Error!i64 {
+    return w.run(calls.ttk_panedwindow_get_sashpos, types.SashIndex{ .index = index });
 }
+
+/// The old name of `ttkPanedwindowGetSashpos`, for one release.
+pub const paneSashpos = ttkPanedwindowGetSashpos;
 
 /// Moves a sash of a ttk panedwindow, and gives its new position (sashpos).
-pub fn paneSetSashpos(w: Widget, index: i32, position: i32) Error!i64 {
-    return w.run(calls.pane_set_sashpos, types.SashPos{ .index = index, .position = position });
+pub fn ttkPanedwindowSetSashpos(w: Widget, index: i32, position: i32) Error!i64 {
+    return w.run(calls.ttk_panedwindow_set_sashpos, types.SashPos{ .index = index, .position = position });
 }
 
+/// The old name of `ttkPanedwindowSetSashpos`, for one release.
+pub const paneSetSashpos = ttkPanedwindowSetSashpos;
+
 /// The options of an item and their values, as a list (item).
-pub fn treeviewItem(w: Widget, item: []const u8) Error![]const u8 {
-    return w.run(calls.treeview_item, types.Item{ .item = item });
+pub fn treeviewGetItem(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_get_item, types.Item{ .item = item });
 }
+
+/// The old name of `treeviewGetItem`, for one release.
+pub const treeviewItem = treeviewGetItem;
 
 /// Sets an option of an item, such as -text or -open (item).
 pub fn treeviewSetItem(w: Widget, item: []const u8, option: []const u8, value: []const u8) Error!void {
@@ -975,9 +1051,12 @@ pub fn treeviewDetach(w: Widget, item: []const u8) Error!void {
 }
 
 /// The item with the focus of the tree, or an empty text (focus).
-pub fn treeviewFocus(w: Widget) Error![]const u8 {
-    return w.run(calls.treeview_focus, .{});
+pub fn treeviewGetFocus(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_get_focus, .{});
 }
+
+/// The old name of `treeviewGetFocus`, for one release.
+pub const treeviewFocus = treeviewGetFocus;
 
 /// Gives the focus of the tree to an item (focus).
 pub fn treeviewSetFocus(w: Widget, item: []const u8) Error!void {
@@ -995,9 +1074,12 @@ pub fn treeviewIdentify(w: Widget, component: []const u8, x: i32, y: i32) Error!
 }
 
 /// The options of a column and their values, as a list (column).
-pub fn treeviewColumn(w: Widget, column: []const u8) Error![]const u8 {
-    return w.run(calls.treeview_column, types.Column{ .column = column });
+pub fn treeviewGetColumn(w: Widget, column: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_get_column, types.Column{ .column = column });
 }
+
+/// The old name of `treeviewGetColumn`, for one release.
+pub const treeviewColumn = treeviewGetColumn;
 
 /// Sets an option of a column, such as -width (column).
 pub fn treeviewSetColumn(w: Widget, column: []const u8, option: []const u8, value: []const u8) Error!void {
@@ -1005,9 +1087,12 @@ pub fn treeviewSetColumn(w: Widget, column: []const u8, option: []const u8, valu
 }
 
 /// The options of the heading of a column and their values, as a list (heading).
-pub fn treeviewHeading(w: Widget, column: []const u8) Error![]const u8 {
-    return w.run(calls.treeview_heading, types.Column{ .column = column });
+pub fn treeviewGetHeading(w: Widget, column: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_get_heading, types.Column{ .column = column });
 }
+
+/// The old name of `treeviewGetHeading`, for one release.
+pub const treeviewHeading = treeviewGetHeading;
 
 /// Sets an option of the heading of a column, such as -text (heading).
 pub fn treeviewSetHeading(w: Widget, column: []const u8, option: []const u8, value: []const u8) Error!void {
@@ -1080,9 +1165,12 @@ pub fn canvasDtag(w: Widget, item: []const u8, tagname: []const u8) Error!void {
 }
 
 /// The item with the keyboard focus of the canvas, or an empty text (focus).
-pub fn canvasFocus(w: Widget) Error![]const u8 {
-    return w.run(calls.canvas_focus, .{});
+pub fn canvasGetFocus(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_get_focus, .{});
 }
+
+/// The old name of `canvasGetFocus`, for one release.
+pub const canvasFocus = canvasGetFocus;
 
 /// Gives the keyboard focus of the canvas to an item (focus).
 pub fn canvasSetFocus(w: Widget, item: []const u8) Error!void {
@@ -1095,9 +1183,12 @@ pub fn canvasGettags(w: Widget, item: []const u8) Error![]const u8 {
 }
 
 /// Puts the insertion cursor of a text item before the character at the index (icursor).
-pub fn canvasIcursor(w: Widget, item: []const u8, index: []const u8) Error!void {
-    return w.run(calls.canvas_icursor, types.ItemIndex{ .item = item, .index = index });
+pub fn canvasSetCursor(w: Widget, item: []const u8, index: []const u8) Error!void {
+    return w.run(calls.canvas_set_cursor, types.ItemIndex{ .item = item, .index = index });
 }
+
+/// The old name of `canvasSetCursor`, for one release.
+pub const canvasIcursor = canvasSetCursor;
 
 /// The number of the character or the coordinate of an item at the index (index).
 pub fn canvasIndex(w: Widget, item: []const u8, index: []const u8) Error!i64 {
@@ -1150,9 +1241,12 @@ pub fn canvasSelectAdjust(w: Widget, item: []const u8, index: []const u8) Error!
 }
 
 /// Clears the text selection of the canvas (select clear).
-pub fn canvasSelectClear(w: Widget) Error!void {
-    return w.run(calls.canvas_select_clear, .{});
+pub fn canvasClearSelection(w: Widget) Error!void {
+    return w.run(calls.canvas_clear_selection, .{});
 }
+
+/// The old name of `canvasClearSelection`, for one release.
+pub const canvasSelectClear = canvasClearSelection;
 
 /// The kind of the first item, such as rectangle (type).
 pub fn canvasType(w: Widget, item: []const u8) Error![]const u8 {
@@ -1255,9 +1349,12 @@ pub fn textGet(w: Widget, first: []const u8, last: []const u8) Error![]const u8 
 }
 
 /// The value of an option of the embedded image at the index (image cget).
-pub fn textImageCget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.text_image_cget, types.IndexOption{ .index = index, .option = option });
+pub fn textGetImage(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.text_get_image, types.IndexOption{ .index = index, .option = option });
 }
+
+/// The old name of `textGetImage`, for one release.
+pub const textImageCget = textGetImage;
 
 /// The index in the form line.char, such as 1.0 (index).
 pub fn textIndex(w: Widget, index: []const u8) Error![]const u8 {
@@ -1320,9 +1417,12 @@ pub fn textTagAdd(w: Widget, tagname: []const u8, first: []const u8, last: []con
 }
 
 /// The value of an option of the embedded window at the index (window cget).
-pub fn textWindowCget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.text_window_cget, types.IndexOption{ .index = index, .option = option });
+pub fn textGetWindow(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.text_get_window, types.IndexOption{ .index = index, .option = option });
 }
+
+/// The old name of `textGetWindow`, for one release.
+pub const textWindowCget = textGetWindow;
 
 /// The first and the last fraction of the width that the widget shows (xview).
 pub fn textXview(w: Widget) Error![]const u8 {
@@ -1340,9 +1440,12 @@ pub fn listboxActivate(w: Widget, index: []const u8) Error!void {
 }
 
 /// The indexes of the selected items, as a list (curselection).
-pub fn listboxCurselection(w: Widget) Error![]const u8 {
-    return w.run(calls.listbox_curselection, .{});
+pub fn listboxGetSelection(w: Widget) Error![]const u8 {
+    return w.run(calls.listbox_get_selection, .{});
 }
+
+/// The old name of `listboxGetSelection`, for one release.
+pub const listboxCurselection = listboxGetSelection;
 
 /// The number of the item at the index, such as end or active (index).
 pub fn listboxIndex(w: Widget, index: []const u8) Error!i64 {
@@ -1350,14 +1453,20 @@ pub fn listboxIndex(w: Widget, index: []const u8) Error!i64 {
 }
 
 /// The value of an option of the item at the index (itemcget).
-pub fn listboxItemcget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.listbox_itemcget, types.IndexOption{ .index = index, .option = option });
+pub fn listboxGetItem(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.listbox_get_item, types.IndexOption{ .index = index, .option = option });
 }
 
+/// The old name of `listboxGetItem`, for one release.
+pub const listboxItemcget = listboxGetItem;
+
 /// Sets an option of the item at the index, such as -background (itemconfigure).
-pub fn listboxItemconfigure(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
-    return w.run(calls.listbox_itemconfigure, types.IndexOptionValue{ .index = index, .option = option, .value = value });
+pub fn listboxSetItem(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.listbox_set_item, types.IndexOptionValue{ .index = index, .option = option, .value = value });
 }
+
+/// The old name of `listboxSetItem`, for one release.
+pub const listboxItemconfigure = listboxSetItem;
 
 /// The index of the item nearest to the y of the window (nearest).
 pub fn listboxNearest(w: Widget, y: i32) Error!i64 {
@@ -1365,9 +1474,12 @@ pub fn listboxNearest(w: Widget, y: i32) Error!i64 {
 }
 
 /// Selects the items from first to last (selection set).
-pub fn listboxSelectionSet(w: Widget, first: []const u8, last: []const u8) Error!void {
-    return w.run(calls.listbox_selection_set, types.Range{ .first = first, .last = last });
+pub fn listboxSetSelection(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.listbox_set_selection, types.Range{ .first = first, .last = last });
 }
+
+/// The old name of `listboxSetSelection`, for one release.
+pub const listboxSelectionSet = listboxSetSelection;
 
 /// The count of the items (size).
 pub fn listboxSize(w: Widget) Error!i64 {
@@ -1390,14 +1502,20 @@ pub fn menuClone(w: Widget, newpath: []const u8) Error!void {
 }
 
 /// The value of an option of the entry at the index (entrycget).
-pub fn menuEntrycget(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.menu_entrycget, types.IndexOption{ .index = index, .option = option });
+pub fn menuGetEntry(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.menu_get_entry, types.IndexOption{ .index = index, .option = option });
 }
 
+/// The old name of `menuGetEntry`, for one release.
+pub const menuEntrycget = menuGetEntry;
+
 /// Sets an option of the entry at the index, such as -label (entryconfigure).
-pub fn menuEntryconfigure(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
-    return w.run(calls.menu_entryconfigure, types.IndexOptionValue{ .index = index, .option = option, .value = value });
+pub fn menuSetEntry(w: Widget, index: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.menu_set_entry, types.IndexOptionValue{ .index = index, .option = option, .value = value });
 }
+
+/// The old name of `menuSetEntry`, for one release.
+pub const menuEntryconfigure = menuSetEntry;
 
 /// The number of the entry at the index, or none (index).
 pub fn menuIndex(w: Widget, index: []const u8) Error![]const u8 {
@@ -1440,14 +1558,20 @@ pub fn menuYposition(w: Widget, index: []const u8) Error!i64 {
 }
 
 /// The value of an option of a pane (panecget).
-pub fn panedwindowPanecget(w: Widget, pane: []const u8, option: []const u8) Error![]const u8 {
-    return w.run(calls.panedwindow_panecget, types.PaneOption{ .pane = pane, .option = option });
+pub fn panedwindowGetPane(w: Widget, pane: []const u8, option: []const u8) Error![]const u8 {
+    return w.run(calls.panedwindow_get_pane, types.PaneOption{ .pane = pane, .option = option });
 }
 
+/// The old name of `panedwindowGetPane`, for one release.
+pub const panedwindowPanecget = panedwindowGetPane;
+
 /// Sets an option of a pane, such as -minsize (paneconfigure).
-pub fn panedwindowPaneconfigure(w: Widget, pane: []const u8, option: []const u8, value: []const u8) Error!void {
-    return w.run(calls.panedwindow_paneconfigure, types.PaneSet{ .pane = pane, .option = option, .value = value });
+pub fn panedwindowSetPane(w: Widget, pane: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.panedwindow_set_pane, types.PaneSet{ .pane = pane, .option = option, .value = value });
 }
+
+/// The old name of `panedwindowSetPane`, for one release.
+pub const panedwindowPaneconfigure = panedwindowSetPane;
 
 /// The point of the proxy of a sash, as a list x y (proxy coord).
 pub fn panedwindowProxyCoord(w: Widget) Error![]const u8 {

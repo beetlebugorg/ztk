@@ -171,13 +171,19 @@ impl Ztk {
     }
 
     /// The value of an axis, from -1 to 1 (ztk::game axis).
-    pub fn game_axis_value(&self, name: &str) -> Result<f64> {
+    pub fn game_get_axis(&self, name: &str) -> Result<f64> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let name = keep.arg(name);
         let mut out = 0f64;
-        check(u, unsafe { ztk_game_axis_value(u, name, &mut out) })?;
+        check(u, unsafe { ztk_game_get_axis(u, name, &mut out) })?;
         Ok(out)
+    }
+
+    /// The old name of `game_get_axis`, for one release.
+    #[deprecated(note = "use game_get_axis")]
+    pub fn game_axis_value(&self, name: &str) -> Result<f64> {
+        self.game_get_axis(name)
     }
 
     /// True when the action was pressed in this step (ztk::game pressed).
@@ -293,9 +299,15 @@ impl Ztk {
     }
 
     /// Starts the generator of the game again from a seed (ztk::game random -seed).
-    pub fn game_seed(&self, seed: i32) -> Result<()> {
+    pub fn game_set_seed(&self, seed: i32) -> Result<()> {
         let u = ui_of(self.interp);
-        check(u, unsafe { ztk_game_seed(u, i64::from(seed)) })
+        check(u, unsafe { ztk_game_set_seed(u, i64::from(seed)) })
+    }
+
+    /// The old name of `game_set_seed`, for one release.
+    #[deprecated(note = "use game_set_seed")]
+    pub fn game_seed(&self, seed: i32) -> Result<()> {
+        self.game_set_seed(seed)
     }
 
     /// Writes a dict as a save of the game (ztk::game save).
@@ -323,7 +335,7 @@ impl Ztk {
 extern "C" {
     fn ztk_game_action(ui: *mut ZtkUi, name: *const c_char, o: *const CActionSources) -> c_int;
     fn ztk_game_axis(ui: *mut ZtkUi, name: *const c_char, o: *const CAxisSources) -> c_int;
-    fn ztk_game_axis_value(ui: *mut ZtkUi, name: *const c_char, out: *mut f64) -> c_int;
+    fn ztk_game_get_axis(ui: *mut ZtkUi, name: *const c_char, out: *mut f64) -> c_int;
     fn ztk_game_pressed(ui: *mut ZtkUi, name: *const c_char, out: *mut bool) -> c_int;
     fn ztk_game_held(ui: *mut ZtkUi, name: *const c_char, out: *mut bool) -> c_int;
     fn ztk_game_released(ui: *mut ZtkUi, name: *const c_char, out: *mut bool) -> c_int;
@@ -338,7 +350,7 @@ extern "C" {
     fn ztk_game_pointers(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_game_random(ui: *mut ZtkUi, out: *mut f64) -> c_int;
     fn ztk_game_random_int(ui: *mut ZtkUi, min: i64, max: i64, out: *mut i64) -> c_int;
-    fn ztk_game_seed(ui: *mut ZtkUi, seed: i64) -> c_int;
+    fn ztk_game_set_seed(ui: *mut ZtkUi, seed: i64) -> c_int;
     fn ztk_game_view(ui: *mut ZtkUi, w: u64, o: *const CGameView) -> c_int;
     fn ztk_game_save(ui: *mut ZtkUi, name: *const c_char, dict: *const c_char) -> c_int;
     fn ztk_game_load(ui: *mut ZtkUi, name: *const c_char, defaults: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;

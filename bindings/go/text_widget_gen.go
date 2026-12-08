@@ -17,12 +17,12 @@ static ztk_go_str ztk_go_text_dlineinfo(ztk_ui *ui, ztk_widget w, const char *in
 static ztk_go_str ztk_go_text_dump(ztk_ui *ui, ztk_widget w, const char *first, const char *last) { ztk_go_str r; r.rc = ztk_text_dump(ui, w, first, last, &r.p, &r.n); return r; }
 static ztk_go_bool ztk_go_text_edit_canredo(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_text_edit_canredo(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_text_get(ztk_ui *ui, ztk_widget w, const char *first, const char *last) { ztk_go_str r; r.rc = ztk_text_get(ui, w, first, last, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_text_image_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_image_cget(ui, w, index, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_text_get_image(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_get_image(ui, w, index, option, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_index(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_text_index(ui, w, index, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark) { ztk_go_str r; r.rc = ztk_text_mark_gravity(ui, w, mark, &r.p, &r.n); return r; }
 static ztk_go_bool ztk_go_text_pendingsync(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_text_pendingsync(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_text_search(ztk_ui *ui, ztk_widget w, const char *pattern, const char *index) { ztk_go_str r; r.rc = ztk_text_search(ui, w, pattern, index, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_text_window_cget(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_window_cget(ui, w, index, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_text_get_window(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_get_window(ui, w, index, option, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_xview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_text_xview(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_yview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_text_yview(ui, w, &r.p, &r.n); return r; }
 */
@@ -227,8 +227,8 @@ func (w Widget) TextGet(first string, last string) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// TextImageCget the value of an option of the embedded image at the index (image cget).
-func (w Widget) TextImageCget(index string, option string) (string, error) {
+// TextGetImage the value of an option of the embedded image at the index (image cget).
+func (w Widget) TextGetImage(index string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -239,13 +239,20 @@ func (w Widget) TextImageCget(index string, option string) (string, error) {
 	indexC := u.sc.str(index)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_text_image_cget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_text_get_image_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_text_image_cget(u.abi(), h, indexC, optionC)
+	r := C.ztk_go_text_get_image(u.abi(), h, indexC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TextImageCget is the old name of TextGetImage, for one release.
+//
+// Deprecated: use TextGetImage.
+func (w Widget) TextImageCget(index string, option string) (string, error) {
+	return w.TextGetImage(index, option)
 }
 
 // TextIndex the index in the form line.char, such as 1.0 (index).
@@ -460,8 +467,8 @@ func (w Widget) TextTagAdd(tagname string, first string, last string) error {
 	return err
 }
 
-// TextWindowCget the value of an option of the embedded window at the index (window cget).
-func (w Widget) TextWindowCget(index string, option string) (string, error) {
+// TextGetWindow the value of an option of the embedded window at the index (window cget).
+func (w Widget) TextGetWindow(index string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -472,13 +479,20 @@ func (w Widget) TextWindowCget(index string, option string) (string, error) {
 	indexC := u.sc.str(index)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_text_window_cget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_text_get_window_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_text_window_cget(u.abi(), h, indexC, optionC)
+	r := C.ztk_go_text_get_window(u.abi(), h, indexC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TextWindowCget is the old name of TextGetWindow, for one release.
+//
+// Deprecated: use TextGetWindow.
+func (w Widget) TextWindowCget(index string, option string) (string, error) {
+	return w.TextGetWindow(index, option)
 }
 
 // TextXview the first and the last fraction of the width that the widget shows (xview).

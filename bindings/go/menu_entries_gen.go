@@ -9,7 +9,7 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
-static ztk_go_str ztk_go_menu_entrycget(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_menu_entrycget(ui, w, index, option, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_entry(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_menu_get_entry(ui, w, index, option, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_menu_index(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_menu_index(ui, w, index, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_menu_invoke(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_menu_invoke(ui, w, index, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_menu_type(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_menu_type(ui, w, index, &r.p, &r.n); return r; }
@@ -168,8 +168,8 @@ func (w Widget) MenuClone(newpath string) error {
 	return err
 }
 
-// MenuEntrycget the value of an option of the entry at the index (entrycget).
-func (w Widget) MenuEntrycget(index string, option string) (string, error) {
+// MenuGetEntry the value of an option of the entry at the index (entrycget).
+func (w Widget) MenuGetEntry(index string, option string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -180,17 +180,24 @@ func (w Widget) MenuEntrycget(index string, option string) (string, error) {
 	indexC := u.sc.str(index)
 	optionC := u.sc.str(option)
 	if u.prep != nil {
-		return "", u.queueResult(op_menu_entrycget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
+		return "", u.queueResult(op_menu_get_entry_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))))
 	}
-	r := C.ztk_go_menu_entrycget(u.abi(), h, indexC, optionC)
+	r := C.ztk_go_menu_get_entry(u.abi(), h, indexC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// MenuEntryconfigure sets an option of the entry at the index, such as -label (entryconfigure).
-func (w Widget) MenuEntryconfigure(index string, option string, value string) error {
+// MenuEntrycget is the old name of MenuGetEntry, for one release.
+//
+// Deprecated: use MenuGetEntry.
+func (w Widget) MenuEntrycget(index string, option string) (string, error) {
+	return w.MenuGetEntry(index, option)
+}
+
+// MenuSetEntry sets an option of the entry at the index, such as -label (entryconfigure).
+func (w Widget) MenuSetEntry(index string, option string, value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -202,10 +209,17 @@ func (w Widget) MenuEntryconfigure(index string, option string, value string) er
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_menu_entryconfigure, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_menu_set_entry, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_menu_entryconfigure(u.abi(), h, indexC, optionC, valueC))
+	err = u.check(C.ztk_menu_set_entry(u.abi(), h, indexC, optionC, valueC))
 	return err
+}
+
+// MenuEntryconfigure is the old name of MenuSetEntry, for one release.
+//
+// Deprecated: use MenuSetEntry.
+func (w Widget) MenuEntryconfigure(index string, option string, value string) error {
+	return w.MenuSetEntry(index, option, value)
 }
 
 // MenuIndex the number of the entry at the index, or none (index).

@@ -13,12 +13,16 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_pane_add(ui: *Ui, w: u64, child: u64) c_int {
-    pane_addRun(ui, w, child) catch |e| return ui.fail(e);
+export fn ztk_panedwindow_add(ui: *Ui, w: u64, child: u64) c_int {
+    panedwindow_addRun(ui, w, child) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pane_addRun(ui: *Ui, w: u64, child: u64) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_panedwindow_add, .{ .name = "ztk_pane_add" });
+}
+
+fn panedwindow_addRun(ui: *Ui, w: u64, child: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "add" });
@@ -26,12 +30,16 @@ fn pane_addRun(ui: *Ui, w: u64, child: u64) ztk.abi.Error!void {
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_combobox_current(ui: *Ui, w: u64, out: *i64) c_int {
-    out.* = combobox_currentRun(ui, w) catch |e| return ui.fail(e);
+export fn ztk_combobox_get_current(ui: *Ui, w: u64, out: *i64) c_int {
+    out.* = combobox_get_currentRun(ui, w) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn combobox_currentRun(ui: *Ui, w: u64) ztk.abi.Error!i64 {
+comptime {
+    @export(&ztk_combobox_get_current, .{ .name = "ztk_combobox_current" });
+}
+
+fn combobox_get_currentRun(ui: *Ui, w: u64) ztk.abi.Error!i64 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "current" });

@@ -104,12 +104,16 @@ fn game_axisRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_axis_sources_options
     try ui.run(out.items());
 }
 
-export fn ztk_game_axis_value(ui: *Ui, name: [*:0]const u8, out: *f64) c_int {
-    out.* = game_axis_valueRun(ui, name) catch |e| return ui.fail(e);
+export fn ztk_game_get_axis(ui: *Ui, name: [*:0]const u8, out: *f64) c_int {
+    out.* = game_get_axisRun(ui, name) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn game_axis_valueRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!f64 {
+comptime {
+    @export(&ztk_game_get_axis, .{ .name = "ztk_game_axis_value" });
+}
+
+fn game_get_axisRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!f64 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::game" });
     try out.add(.{ .str = "axis" });
@@ -300,12 +304,16 @@ fn game_random_intRun(ui: *Ui, min: i64, max: i64) ztk.abi.Error!i64 {
     return root.parseInt(try ui.runText(out.items()));
 }
 
-export fn ztk_game_seed(ui: *Ui, seed: i64) c_int {
-    game_seedRun(ui, seed) catch |e| return ui.fail(e);
+export fn ztk_game_set_seed(ui: *Ui, seed: i64) c_int {
+    game_set_seedRun(ui, seed) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn game_seedRun(ui: *Ui, seed: i64) ztk.abi.Error!void {
+comptime {
+    @export(&ztk_game_set_seed, .{ .name = "ztk_game_seed" });
+}
+
+fn game_set_seedRun(ui: *Ui, seed: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::game" });
     try out.add(.{ .str = "random" });

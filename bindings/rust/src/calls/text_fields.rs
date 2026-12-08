@@ -65,12 +65,18 @@ impl Widget {
     }
 
     /// Sets the text of a combobox or a spinbox (set).
-    pub fn field_set_text(&self, text: &str) -> Result<()> {
+    pub fn entry_set_text(&self, text: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let text = keep.arg(text);
-        check(u, unsafe { ztk_field_set_text(u, h, text) })
+        check(u, unsafe { ztk_entry_set_text(u, h, text) })
+    }
+
+    /// The old name of `entry_set_text`, for one release.
+    #[deprecated(note = "use entry_set_text")]
+    pub fn field_set_text(&self, text: &str) -> Result<()> {
+        self.entry_set_text(text)
     }
 
     /// Runs the action of an arrow of a spinbox, buttonup or buttondown, as a click does (invoke).
@@ -90,6 +96,6 @@ extern "C" {
     fn ztk_entry_validate(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
     fn ztk_entry_scan_mark(ui: *mut ZtkUi, w: u64, x: i64) -> c_int;
     fn ztk_entry_scan_dragto(ui: *mut ZtkUi, w: u64, x: i64) -> c_int;
-    fn ztk_field_set_text(ui: *mut ZtkUi, w: u64, text: *const c_char) -> c_int;
+    fn ztk_entry_set_text(ui: *mut ZtkUi, w: u64, text: *const c_char) -> c_int;
     fn ztk_spinbox_invoke(ui: *mut ZtkUi, w: u64, element: *const c_char) -> c_int;
 }

@@ -12,12 +12,12 @@ package ztk
 static ztk_go_str ztk_go_style_add(ztk_ui *ui, const char *css) { ztk_go_str r; r.rc = ztk_style_add(ui, css, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_load(ztk_ui *ui, const char *file) { ztk_go_str r; r.rc = ztk_style_load(ui, file, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_diagnostics(ztk_ui *ui, const char *id) { ztk_go_str r; r.rc = ztk_style_diagnostics(ui, id, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_style_theme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_theme(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_get_theme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_get_theme(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_themes(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_themes(ui, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_style_scheme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_scheme(ui, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_style_cursors(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_cursors(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_get_scheme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_get_scheme(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_get_cursors(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_get_cursors(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_system(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_system(ui, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_classes(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_classes(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_class_names(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_class_names(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ttk_style_lookup(ztk_ui *ui, const char *style, const char *option) { ztk_go_str r; r.rc = ztk_ttk_style_lookup(ui, style, option, &r.p, &r.n); return r; }
 */
 import "C"
@@ -85,17 +85,24 @@ func (u *App) StyleDiagnostics(id string) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// StyleTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
-func (u *App) StyleTheme() (string, error) {
+// StyleGetTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
+func (u *App) StyleGetTheme() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_style_theme_result, 2)
+		return "", u.queueResult(op_style_get_theme_result, 2)
 	}
-	r := C.ztk_go_style_theme(u.abi())
+	r := C.ztk_go_style_get_theme(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// StyleTheme is the old name of StyleGetTheme, for one release.
+//
+// Deprecated: use StyleGetTheme.
+func (u *App) StyleTheme() (string, error) {
+	return u.StyleGetTheme()
 }
 
 // StyleSetTheme sets the look of the app to a name of style_themes, such as ember, modern, or classic (ztk::style theme).
@@ -124,17 +131,24 @@ func (u *App) StyleThemes() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// StyleScheme the color scheme in use: light or dark (ztk::style scheme).
-func (u *App) StyleScheme() (string, error) {
+// StyleGetScheme the color scheme in use: light or dark (ztk::style scheme).
+func (u *App) StyleGetScheme() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_style_scheme_result, 2)
+		return "", u.queueResult(op_style_get_scheme_result, 2)
 	}
-	r := C.ztk_go_style_scheme(u.abi())
+	r := C.ztk_go_style_get_scheme(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// StyleScheme is the old name of StyleGetScheme, for one release.
+//
+// Deprecated: use StyleGetScheme.
+func (u *App) StyleScheme() (string, error) {
+	return u.StyleGetScheme()
 }
 
 // StyleSetScheme sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme).
@@ -150,17 +164,24 @@ func (u *App) StyleSetScheme(name string) error {
 	return err
 }
 
-// StyleCursors the default cursors: web or tk (ztk::style cursors).
-func (u *App) StyleCursors() (string, error) {
+// StyleGetCursors the default cursors: web or tk (ztk::style cursors).
+func (u *App) StyleGetCursors() (string, error) {
 	var err error
 	if u.prep != nil {
-		return "", u.queueResult(op_style_cursors_result, 2)
+		return "", u.queueResult(op_style_get_cursors_result, 2)
 	}
-	r := C.ztk_go_style_cursors(u.abi())
+	r := C.ztk_go_style_get_cursors(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// StyleCursors is the old name of StyleGetCursors, for one release.
+//
+// Deprecated: use StyleGetCursors.
+func (u *App) StyleCursors() (string, error) {
+	return u.StyleGetCursors()
 }
 
 // StyleSetCursors sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors).
@@ -189,21 +210,28 @@ func (u *App) StyleSystem() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// Classes the style classes of the widget, as a Tcl list, for the selectors of a stylesheet (ztk::class).
-func (w Widget) Classes() (string, error) {
+// ClassNames the style classes of the widget, as a Tcl list, for the selectors of a stylesheet (ztk::class).
+func (w Widget) ClassNames() (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return "", err
 	}
 	if u.prep != nil {
-		return "", u.queueResult(op_classes_result, 2, uint64(h))
+		return "", u.queueResult(op_class_names_result, 2, uint64(h))
 	}
-	r := C.ztk_go_classes(u.abi(), h)
+	r := C.ztk_go_class_names(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// Classes is the old name of ClassNames, for one release.
+//
+// Deprecated: use ClassNames.
+func (w Widget) Classes() (string, error) {
+	return w.ClassNames()
 }
 
 // ClassAdd adds the style class name to the widget, so the selector .name matches it (ztk::class add).
@@ -254,8 +282,8 @@ func (w Widget) ClassClear() error {
 	return err
 }
 
-// TtkStyleConfigure sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
-func (u *App) TtkStyleConfigure(style string, option string, value string) error {
+// TtkStyleSet sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
+func (u *App) TtkStyleSet(style string, option string, value string) error {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
@@ -263,10 +291,17 @@ func (u *App) TtkStyleConfigure(style string, option string, value string) error
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_ttk_style_configure, uint64(uintptr(unsafe.Pointer(styleC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_ttk_style_set, uint64(uintptr(unsafe.Pointer(styleC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_ttk_style_configure(u.abi(), styleC, optionC, valueC))
+	err = u.check(C.ztk_ttk_style_set(u.abi(), styleC, optionC, valueC))
 	return err
+}
+
+// TtkStyleConfigure is the old name of TtkStyleSet, for one release.
+//
+// Deprecated: use TtkStyleSet.
+func (u *App) TtkStyleConfigure(style string, option string, value string) error {
+	return u.TtkStyleSet(style, option, value)
 }
 
 // TtkStyleLookup the value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup).

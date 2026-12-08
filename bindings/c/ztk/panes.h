@@ -18,23 +18,35 @@ typedef struct {
 } ztk_pane_insert_options;
 
 /* Puts a child widget as a pane of a ttk panedwindow at a position (insert). */
-int ztk_pane_insert(ztk_ui *ui, ztk_widget w, const char *position, ztk_widget child, const ztk_pane_insert_options *opts);
+int ztk_ttk_panedwindow_insert(ztk_ui *ui, ztk_widget w, const char *position, ztk_widget child, const ztk_pane_insert_options *opts);
+/* The old name of ztk_ttk_panedwindow_insert, for one release. */
+ZTK_DEPRECATED("use ztk_ttk_panedwindow_insert") int ztk_pane_insert(ztk_ui *ui, ztk_widget w, const char *position, ztk_widget child, const ztk_pane_insert_options *opts);
 
 /* Removes a pane from a panedwindow (forget). */
-int ztk_pane_forget(ztk_ui *ui, ztk_widget w, const char *pane);
+int ztk_panedwindow_forget(ztk_ui *ui, ztk_widget w, const char *pane);
+/* The old name of ztk_panedwindow_forget, for one release. */
+ZTK_DEPRECATED("use ztk_panedwindow_forget") int ztk_pane_forget(ztk_ui *ui, ztk_widget w, const char *pane);
 
 /* The options of a pane of a ttk panedwindow and their values, as a list
  * (pane). */
-int ztk_pane_options(ztk_ui *ui, ztk_widget w, const char *pane, const char **out, size_t *out_len);
+int ztk_ttk_panedwindow_get_pane(ztk_ui *ui, ztk_widget w, const char *pane, const char **out, size_t *out_len);
+/* The old name of ztk_ttk_panedwindow_get_pane, for one release. */
+ZTK_DEPRECATED("use ztk_ttk_panedwindow_get_pane") int ztk_pane_options(ztk_ui *ui, ztk_widget w, const char *pane, const char **out, size_t *out_len);
 
 /* The child widgets of the panes, in order (panes). */
-int ztk_pane_list(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_panedwindow_panes(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+/* The old name of ztk_panedwindow_panes, for one release. */
+ZTK_DEPRECATED("use ztk_panedwindow_panes") int ztk_pane_list(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* The position of a sash of a ttk panedwindow, in pixels (sashpos). */
-int ztk_pane_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t *out);
+int ztk_ttk_panedwindow_get_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t *out);
+/* The old name of ztk_ttk_panedwindow_get_sashpos, for one release. */
+ZTK_DEPRECATED("use ztk_ttk_panedwindow_get_sashpos") int ztk_pane_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t *out);
 
 /* Moves a sash of a ttk panedwindow, and gives its new position (sashpos). */
-int ztk_pane_set_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t position, int64_t *out);
+int ztk_ttk_panedwindow_set_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t position, int64_t *out);
+/* The old name of ztk_ttk_panedwindow_set_sashpos, for one release. */
+ZTK_DEPRECATED("use ztk_ttk_panedwindow_set_sashpos") int ztk_pane_set_sashpos(ztk_ui *ui, ztk_widget w, int64_t index, int64_t position, int64_t *out);
 
 #ifdef __cplusplus
 }
