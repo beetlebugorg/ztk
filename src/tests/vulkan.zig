@@ -16,7 +16,6 @@ const r = @import("../render/renderer.zig");
 const atlas_mod = @import("../text/atlas.zig");
 const vk = @import("../render/vulkan.zig");
 const scene_tests = @import("scene.zig");
-const draw = @import("../draw/draw.zig");
 const text_tests = @import("text.zig");
 const testing_h = @import("../testing.zig");
 const t = std.testing;
@@ -258,107 +257,6 @@ test "vulkan: ramp quads of each shape and spread equal the CPU renderer" {
         const at = (y * 300 + x) * 4;
         try t.expect(!std.mem.eql(u8, img.pixels[at..][0..3], &.{ 255, 255, 255 }));
     }
-    try t.expectEqual(@as(u32, 0), v.validation_messages);
-}
-
-/// A convex polygon of N corners around (cx, cy) as a fill mesh: a fan.
-fn polygonMesh(m: *draw.Mesh, cx: f32, cy: f32, rx: f32, ry: f32, n: usize) !void {
-    m.clear();
-    for (0..n) |k| {
-        const a = 2 * std.math.pi * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n)) + 0.3;
-        try m.verts.append(t.allocator, .{ .x = cx + rx * @cos(a), .y = cy + ry * @sin(a), .ox = 0, .oy = 0 });
-    }
-    for (1..n - 1) |k| try m.indices.appendSlice(t.allocator, &.{ 0, @intCast(k), @intCast(k + 1) });
-}
-
-test "vulkan: meshes with a ramp or a tile paint are near the CPU renderer" {
-    const v = open() orelse return error.SkipZigTest;
-    defer v.deinit();
-    var atlas = atlas_mod.Atlas.init(t.allocator);
-    defer atlas.deinit();
-    var ramp: [256 * 4]u8 = undefined;
-    for (0..256) |i| {
-        const u: u8 = @intCast(i);
-        ramp[i * 4 ..][0..4].* = if (i < 128) .{ 255 - 2 * u, 2 * u, 0, 255 } else .{ 0, 255 - 2 * (u - 128), 2 * (u - 128) + 1, 255 - (u - 128) };
-    }
-    const row = (try atlas.image(0x7a3b0002, 256, 1, &ramp)).?;
-    // A tile of 5 by 3 texels: a checker of two colors, one translucent.
-    var tile: [5 * 3 * 4]u8 = undefined;
-    for (0..15) |i| tile[i * 4 ..][0..4].* = if (i % 2 == 0) .{ 200, 30, 40, 255 } else .{ 20, 90, 220, 128 };
-    const place = (try atlas.image(0x7a3b0003, 5, 3, &tile)).?;
-    var s: Scene = .{};
-    defer s.deinit(t.allocator);
-    s.reset(300, 200);
-    s.clear = .{ 1, 1, 1, 1 };
-    var b = scene_mod.Builder.init(t.allocator, &s, 1);
-    var m: draw.Mesh = .{};
-    defer m.deinit(t.allocator);
-    const clip: [4]f32 = .{ 0, 0, 300, 200 };
-    const raster = @import("raster");
-    // Linear with pad, radial with a focus and reflect, and conic with repeat.
-    const Case = struct { c: [2]f32, shape: f32, spread: f32, geo: [4]f32, focus: ?[2]f32 };
-    const cases = [_]Case{
-        .{ .c = .{ 50, 50 }, .shape = 0, .spread = 0, .geo = .{ 0, 0, 1, 1 }, .focus = null },
-        .{ .c = .{ 150, 50 }, .shape = 1, .spread = 2, .geo = .{ 0.5, 0.5, 0.3, 0 }, .focus = .{ 0.35, 0.4 } },
-        .{ .c = .{ 250, 50 }, .shape = 2, .spread = 1, .geo = .{ 0.5, 0.5, 30, 0 }, .focus = null },
-    };
-    for (cases) |cs| {
-        try polygonMesh(&m, cs.c[0], cs.c[1], 44, 38, 7);
-        // Device to the unit box around the polygon.
-        const x0 = cs.c[0] - 44;
-        const y0 = cs.c[1] - 38;
-        try b.meshPaint(&m, .{
-            .kind = @backingInt(raster.MeshPaint.ramp),
-            .radii = .{ 1.0 / 88.0, 0, 0, 1.0 / 76.0 },
-            .border = .{ -x0 / 88, -y0 / 76, cs.shape, cs.spread },
-            .border_color = cs.geo,
-            .uv = .{ row[0], row[1], if (cs.focus != null) 1 else 0 },
-            .focus = cs.focus orelse .{ 0, 0 },
-        }, 0.9, clip);
-    }
-    // A tile of 2 device pixels a texel, and a stipple: white texels
-    // times the color of the item.
-    try polygonMesh(&m, 60, 150, 50, 40, 9);
-    try b.meshPaint(&m, .{
-        .kind = @backingInt(raster.MeshPaint.tile),
-        .radii = .{ 0.5, 0, 0, 0.5 },
-        .border = .{ 0.25, 0.75, 0, 0 },
-        .border_color = .{ place[0], place[1], 5, 3 },
-    }, 1, clip);
-    var bits: [3 * 3 * 4]u8 = undefined;
-    for (0..9) |i| @memset(bits[i * 4 ..][0..4], if (i % 4 == 0) 255 else 0);
-    const stip = (try atlas.image(0x7a3b0004, 3, 3, &bits)).?;
-    try polygonMesh(&m, 200, 150, 60, 40, 5);
-    try b.meshPaint(&m, .{
-        .kind = @backingInt(raster.MeshPaint.tile),
-        .radii = .{ 1, 0, 0, 1 },
-        .border = .{ -0.5, -0.5, 0, 0 },
-        .border_color = .{ stip[0], stip[1], 3, 3 },
-        .color = .{ 0.1, 0.6, 0.2, 1 },
-    }, 0.8, clip);
-    try t.expectEqual(@as(usize, cases.len + 2), s.quads.items.len);
-    try compareWith(v, "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
-    {
-        // Each paint gives more than one color inside its mesh.
-        var img = try newImage(300, 200);
-        defer t.allocator.free(img.pixels);
-        cpu.render(&s, &atlas, &img);
-        for ([_][2]usize{ .{ 50, 50 }, .{ 150, 50 }, .{ 250, 50 }, .{ 60, 150 }, .{ 200, 150 } }) |c| {
-            var colors: usize = 0;
-            var last: [3]u8 = .{ 255, 255, 255 };
-            for (c[0] - 20..c[0] + 20) |x| {
-                const px = img.pixels[(c[1] * 300 + x) * 4 ..][0..3].*;
-                if (!std.mem.eql(u8, &px, &last)) colors += 1;
-                last = px;
-            }
-            try t.expect(colors > 3);
-        }
-    }
-    // The same in a node moved by (7, -3): the paint moves with the mesh.
-    try s.nodes.append(t.allocator, .{});
-    try s.nodes.append(t.allocator, .{ .tx = 7, .ty = -3 });
-    for (s.quads.items) |*q| q.node = 1;
-    try compareWith(v, "mesh-paint-node", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
@@ -695,4 +593,21 @@ test "vulkan: a card of the display takes an exported target as a framebuffer" {
     }
     if (tried == 0) return error.SkipZigTest;
     try t.expect(took > 0);
+}
+
+test "vulkan: meshes with a ramp or a tile paint are near the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The edges as in the meshes of the drawing API; the paint inside
+    // reads the image page as the CPU does. Then the same in a node that
+    // moves: the paint moves with the mesh.
+    for ([_]bool{ false, true }) |moved| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, moved);
+        try compareWith(v, if (moved) "mesh-paint-node" else "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
 }

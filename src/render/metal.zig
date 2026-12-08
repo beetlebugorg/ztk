@@ -277,7 +277,9 @@ const shader_source =
     \\// and mesh.frag of Vulkan).
     \\struct MeshVert {
     \\    float2 pos; float2 off; float2 ext; float hw; float cov;
-    \\    float4 color; float4 clip; uint quad; uint paint;
+    \\    // packed: meshgpu.Vert is 72 bytes, and a float4 would align the
+    \\    // struct to 16 and make it 80.
+    \\    packed_float4 color; packed_float4 clip; uint quad; uint paint;
     \\};
     \\
     \\struct MeshOut {
