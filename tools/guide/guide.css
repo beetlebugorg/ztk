@@ -104,7 +104,7 @@ table.pal td:nth-child(-n+3) { white-space: nowrap; }
 .states .lt { background: #ffffff; } .states .dk { background: #17181b; }
 .states { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
 h4 .sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
-ol.toc { columns: 4; column-gap: 24px; margin: 0 0 16px; padding-left: 24px; font-size: 9pt; } ol.toc li { margin: 0 0 4px; }
+ol.toc { columns: 4; column-gap: 24px; margin: 0 0 16px; padding-left: 24px; font-size: 9pt; } ol.toc li { margin: 0 0 4px; } ol.toc a { color: inherit; text-decoration: none; }
 
 /* The wall poster: each widget card has the width of the widest widget
    page of the letter guide, and every picture keeps its one scale. The
