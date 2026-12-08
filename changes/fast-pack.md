@@ -1,0 +1,1 @@
+- The typed `pack` and `grid` of the C ABI are faster: an integer pad needs no text, and the command of the fast path stays found for one epoch of the interp. A `pack` from C takes 58 ns in place of 95 ns (46% fewer instructions).

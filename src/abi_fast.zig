@@ -27,6 +27,7 @@ const canvas = @import("canvas/canvas.zig");
 const canvas_cmds = @import("canvas/subcommands.zig");
 const canvas_search = @import("canvas/search.zig");
 const options = @import("options.zig");
+const num = @import("base/num.zig");
 const api_types = @import("api/types.zig");
 
 const Ui = abi.Ui;
@@ -121,7 +122,7 @@ pub fn pack(ui: *Ui, h: u64, o: anytype) Error!bool {
     if (o.in_ != 0 or o.before != 0 or o.after != 0) return false;
     const app = ui.app;
     const it = app.it;
-    if (!ownCommand(it, "pack", &pack_mod.command)) return false;
+    if (!ownCommand(it, &ui.pack_cmd, "pack", &pack_mod.command)) return false;
     var p: pack_mod.Opts = .{};
     if (o.set_side) p.side = switch (std.enums.fromInt(api_types.Side, o.side) orelse return false) {
         inline else => |t| @field(pack_mod.Side, @tagName(t)),
@@ -159,9 +160,11 @@ pub fn pack(ui: *Ui, h: u64, o: anytype) Error!bool {
 /// A pad of a call in pixels, as `-padx` of Tcl gives it from the word of
 /// the integer, or null for a value that Tcl refuses.
 fn pixels(app: anytype, v: i64) ?i32 {
-    var buf: [24]u8 = undefined;
-    const text = std.fmt.bufPrint(&buf, "{d}", .{v}) catch return null;
-    const px = options.parsePixels(text, app.scaling) orelse return null;
+    // An integer with no unit is a count of pixels: parsePixels of its
+    // text gives the same number, clamped to the same bound, so the call
+    // needs no text.
+    _ = app;
+    const px = num.px(v);
     return if (px < 0) null else px;
 }
 
@@ -193,8 +196,15 @@ pub fn canvas_coords(ui: *Ui, h: u64, item: [*:0]const u8, coords: [*:0]const u8
 
 /// True when the command `name` is the native command `f` of ztk with no
 /// trace, so a typed path does what a call of it through Tcl does.
-fn ownCommand(it: anytype, name: []const u8, f: anytype) bool {
-    const cmd = it.findCommand(name) orelse return false;
+fn ownCommand(it: anytype, cache: *abi.CommandCache, name: []const u8, f: anytype) bool {
+    // The command of the name stays the same for one epoch of the
+    // interp: the epoch changes when a command is added, renamed, or
+    // deleted, as for the command sites of the VM.
+    if (cache.epoch != it.epoch) {
+        cache.cmd = it.findCommand(name);
+        cache.epoch = it.epoch;
+    }
+    const cmd = cache.cmd orelse return false;
     if (cmd.traces != null or it.exec_hooks.items.len != 0) return false;
     return switch (cmd.impl) {
         .native => |g| g == f,
@@ -211,7 +221,7 @@ pub fn grid(ui: *Ui, h: u64, o: anytype) Error!bool {
     if (o.in_ != 0) return false;
     const app = ui.app;
     const it = app.it;
-    if (!ownCommand(it, "grid", &grid_mod.command)) return false;
+    if (!ownCommand(it, &ui.grid_cmd, "grid", &grid_mod.command)) return false;
     var g: grid_mod.Opts = .{};
     if (o.set_row) g.row = gridIndex(o.row, 0) orelse return false;
     if (o.set_column) g.column = gridIndex(o.column, 0) orelse return false;
