@@ -53,7 +53,7 @@ Take each picture of a real window with its frame, at the scale of the display (
 
 Take each picture from the screen of a simulator, an emulator, or a device, with no frame of the device. Use the light and the dark mode of the system for `-light.png` and `-dark.png`. The phone is an iPhone of about 390 by 844 points, or an Android phone of about 412 by 915 dp.
 
-Make the app of a state with the file `gallery.state`:
+`tools/gallery-shots.tcl ios` and `tools/gallery-shots.tcl android` take each picture of the table below, in both schemes: they make the app of each state, start it in the booted Simulator or on the device of adb, and scale the screen to the size of the other pictures. The top of the file has the options. By hand, make the app of a state with the file `gallery.state`:
 
 ```sh
 printf 'tab=tree\n' > examples/gallery.state
