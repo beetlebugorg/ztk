@@ -117,6 +117,11 @@ The Ember guide is in `tools/guide`. One spec makes the theme, the coded rules, 
 - `ztk::titlebar` works on Wayland when ztk draws the title bar: the frame takes the row of the bar, and the window buttons stay at the right.
 - The WebGL 2 and WebGPU renderers draw the inset shadows of Ember fields and the bands of corner flares: the fields and buttons of the web build were gray where the native build is white.
 - `tests/web.sh` gives a result on a slow host: the timing loops of the page stop after a time budget, and the draw loop waits for the GPU each 10 draws. Each check of the gallery ran out of time with WebGPU on SwiftShader.
+- **Ember: one corner radius.** The list of a combobox has the 3-pixel corners of its field, the border of a menu, and its ring, in place of the 8-pixel corners of the modern theme. The curve where a tab meets its panel has the 3-pixel radius of the top corners of the tab, in place of 4.
+- Fixed: the tabs Desktop app, iOS, and Android of the gallery of the home page show their pictures again. tools/showcase-shots.tcl had replaced the three slides along with the picture of the widgets.
+- Fixed: the iOS runtime of the x86_64 simulator builds again: the test hook of the caret reads its CGRect with objc_msgSend_stret.
+- The action `setup-ztk` (`.github/actions/setup-ztk`) puts the `ztk` program of a release on the PATH of a GitHub runner, with the check of its SHA-256 and a cache; the docs workflow uses it.
+- The samples of a page of the widget reference show the widget once, in the default look, with a button Run that starts it live in the page; a phone picture shows only when the widget has another size there, and up to five states follow. The cells of Windows and macOS are gone: Ember is the same on each desktop.
 
 ## v1.0.0-beta.13 (2026-12-07)
 
