@@ -1,0 +1,11 @@
+scene 400x240 clear #ffffffff
+box rect (0.00,0.00,400.00,240.00) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #ffffffff fill2 #ffffffff bcolor #000000ff params (0.00,1.00,0.00,1.00)
+box rect (4.00,4.00,112.00,112.00) clip (0.00,0.00,400.00,240.00) radii (16.00,16.00,16.00,16.00) border (4.00,4.00,4.00,4.00) fill #f2efe6ff fill2 #f2efe6ff bcolor #8a6d3bff params (0.00,1.00,0.00,1.00) node 1
+mesh rect (14.35,14.00,91.30,86.83) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #3366ccff fill2 #3366ccff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 8 node 1
+mesh rect (12.37,12.03,95.26,90.79) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,2.00,1.00) triangles 70 node 1
+box rect (4.00,4.00,112.00,112.00) clip (0.00,0.00,400.00,240.00) radii (16.00,16.00,16.00,16.00) border (4.00,4.00,4.00,4.00) fill #f2efe6ff fill2 #f2efe6ff bcolor #8a6d3bff params (0.00,1.00,0.00,1.00) node 2
+mesh rect (14.35,14.00,91.30,86.83) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #3366ccff fill2 #3366ccff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 8 node 2
+mesh rect (12.37,12.03,95.26,90.79) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,2.00,1.00) triangles 70 node 2
+box rect (4.00,4.00,112.00,112.00) clip (0.00,0.00,400.00,240.00) radii (16.00,16.00,16.00,16.00) border (4.00,4.00,4.00,4.00) fill #f2efe6ff fill2 #f2efe6ff bcolor #8a6d3bff params (0.00,1.00,0.00,1.00) node 3
+mesh rect (14.35,14.00,91.30,86.83) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #3366ccff fill2 #3366ccff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 8 node 3
+mesh rect (12.37,12.03,95.26,90.79) clip (0.00,0.00,400.00,240.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,2.00,1.00) triangles 70 node 3

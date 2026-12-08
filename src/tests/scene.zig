@@ -276,7 +276,7 @@ test "scene: golden shadow-smooth" {
 // The GPU renderers draw no mesh yet (docs/dev/drawing-api.md, step 3),
 // so these scenes are not in `names`, which the GPU tests compare.
 
-pub const draw_names = [_][]const u8{ "draw-fill", "draw-stroke", "draw-transform" };
+pub const draw_names = [_][]const u8{ "draw-fill", "draw-stroke", "draw-transform", "draw-zoom" };
 
 fn rgba(rgb: u24, a: f32) [4]f32 {
     return .{ @as(f32, @floatFromInt(rgb >> 16)) / 255, @as(f32, @floatFromInt((rgb >> 8) & 0xff)) / 255, @as(f32, @floatFromInt(rgb & 0xff)) / 255, a };
@@ -345,8 +345,42 @@ pub fn buildDraw(gpa: std.mem.Allocator, s: *Scene, which: usize, scale: f32) !v
             try b.picture(&pic, draw.Mat.translate(100, 60).mul(draw.Mat.rotate(std.math.pi / 6.0)));
             try b.picture(&pic, draw.Mat.translate(165, 60).mul(draw.Mat.scale(1.5, 1.5)));
         },
+        // One picture in three nodes of the scene, at the scales 1, 0.5,
+        // and 2 of the node (`Node.s`), the last cut by the clip of its
+        // node. The triangles are made once, at scale 1: the node moves
+        // their points, and the stroke, the radii, and the border get
+        // wider with it.
+        3 => {
+            try buildZoomPicture(gpa, &pic, &p);
+            const k = b.scale;
+            const zooms = [_][3]f32{ .{ 1, 4, 4 }, .{ 0.5, 70, 30 }, .{ 2, 100, -4 } };
+            for (zooms, 0..) |z, i| {
+                const clip: [4]f32 = if (i == 2) .{ 100 * k, 6 * k, 94 * k, 108 * k } else scene_mod.no_clip;
+                const n = try b.pushNode(@round(z[1] * k), @round(z[2] * k), clip);
+                s.nodes.items[n].s = z[0];
+                try b.picture(&pic, .identity);
+                b.popNode();
+            }
+        },
         else => unreachable,
     }
+}
+
+/// The picture of the golden draw-zoom, about 60 by 60 units: a round
+/// rect with a border, a star, and a stroke of 2 pixels around it.
+fn buildZoomPicture(gpa: std.mem.Allocator, pic: *draw.Picture, p: *draw.Path) !void {
+    try pic.rect(gpa, .{ 2, 2, 56, 56 }, .{ .color = rgba(0xf2efe6, 1), .radii = @splat(8), .border_width = 2, .border_color = rgba(0x8a6d3b, 1) });
+    p.segs.clearRetainingCapacity();
+    for (0..10) |k| {
+        const a = std.math.pi * (@as(f64, @floatFromInt(k)) / 5.0 - 0.5);
+        const rad: f64 = if (k % 2 == 0) 24 else 10;
+        const x = 30 + rad * @cos(a);
+        const y = 31 + rad * @sin(a);
+        if (k == 0) try p.moveTo(gpa, x, y) else try p.lineTo(gpa, x, y);
+    }
+    try p.close(gpa);
+    try pic.fill(gpa, p, .{ .color = rgba(0x3366cc, 1) });
+    try pic.stroke(gpa, p, .{ .width_px = 2, .join = .round }, .{ .color = rgba(0x222222, 1) });
 }
 
 fn drawGolden(which: usize, scale: f32, suffix: []const u8) !void {
@@ -371,6 +405,10 @@ test "scene: golden draw-stroke" {
 }
 test "scene: golden draw-transform" {
     try drawGolden(2, 1, "");
+}
+test "scene: golden draw-zoom at scale 1 and 2" {
+    try drawGolden(3, 1, "");
+    try drawGolden(3, 2, "@2");
 }
 
 // ---- the commands of a picture: rects, states, pictures, texts, images ----
