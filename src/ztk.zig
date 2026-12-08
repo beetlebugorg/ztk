@@ -77,6 +77,9 @@ pub const x11 = if (@import("build_options").wayland) @import("platform/x11.zig"
 pub const windows_enabled = @import("builtin").os.tag == .windows;
 pub const windows = if (windows_enabled) @import("platform/windows.zig") else struct {};
 pub const scene = @import("scene.zig");
+/// The drawing API: paths, pictures, paints, strokes, and transforms
+/// (docs/dev/drawing-api.md).
+pub const draw = @import("draw/draw.zig");
 pub const png = @import("base/png.zig");
 pub const image = @import("image.zig");
 pub const cpu = @import("render/cpu.zig");
@@ -149,6 +152,8 @@ pub const EntryState = api.EntryState;
 pub const Justify = api.Justify;
 pub const Orient = api.Orient;
 pub const EditState = api.EditState;
+pub const DrawCap = api.DrawCap;
+pub const DrawJoin = api.DrawJoin;
 pub const SelectMode = api.SelectMode;
 pub const Wrap = api.Wrap;
 pub const Pack = api.Pack;

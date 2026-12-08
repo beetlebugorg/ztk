@@ -889,6 +889,41 @@ pub const App = struct {
         if (app.root) |r| app.virtualEvent(r, "AccessibilityChanged");
     }
 
+    /// The picture of `ztk::draw` with the name, or null.
+    pub fn picture(app: *App, name: []const u8) ?*@import("draw/draw.zig").Picture {
+        return app.pictures.get(name);
+    }
+
+    /// Makes an empty picture with the name. error.PictureExists when the
+    /// app has one with the name.
+    pub fn createPicture(app: *App, name: []const u8) !*@import("draw/draw.zig").Picture {
+        if (app.pictures.contains(name)) return error.PictureExists;
+        const key = try app.gpa.dupe(u8, name);
+        errdefer app.gpa.free(key);
+        const pic = try app.gpa.create(@import("draw/draw.zig").Picture);
+        pic.* = .{};
+        errdefer app.gpa.destroy(pic);
+        try app.pictures.put(app.gpa, key, pic);
+        return pic;
+    }
+
+    /// Removes the picture with the name; false when there is none.
+    pub fn deletePicture(app: *App, name: []const u8) bool {
+        const kv = app.pictures.fetchSwapRemove(name) orelse return false;
+        kv.value.deinit(app.gpa);
+        app.gpa.destroy(kv.value);
+        app.gpa.free(kv.key);
+        app.picturesChanged();
+        return true;
+    }
+
+    /// Paints each canvas again after a change of a picture: an item of
+    /// a canvas can show it.
+    pub fn picturesChanged(app: *App) void {
+        var wi = app.widgets.valueIterator();
+        while (wi.next()) |w| if (std.mem.eql(u8, w.*.class.command, "canvas")) w.*.invalidate(.{ .paint = true });
+    }
+
     fn markAllStyle(app: *App) void {
         app.style_gen = app.styles.generation;
         var it = app.widgets.valueIterator();

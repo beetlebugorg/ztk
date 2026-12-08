@@ -824,3 +824,40 @@ func TestGameScene(t *testing.T) {
 		t.Fatalf("info %q", info)
 	}
 }
+
+// TestDraw makes a picture of the drawing API through libztk and shows it
+// in a canvas item.
+func TestDraw(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if n, err := u.DrawCreate("tri"); n != "tri" || err != nil {
+		t.Fatalf("DrawCreate gave %q, %v", n, err)
+	}
+	if err := u.DrawFill("tri", "M 0 0 L 20 0 L 10 16 Z", DrawFill{Color: Ptr("red"), Opacity: Ptr(0.5)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawStroke("tri", "M 0 20 h 20", DrawStroke{Width: Ptr(2.0), Cap: DrawCapRound, Join: DrawJoinBevel}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawFill("none", "M 0 0 h 1", DrawFill{}); err == nil {
+		t.Fatal("DrawFill of a picture that does not exist gave no error")
+	}
+	if _, err := u.Eval("canvas", ".c"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := u.Eval(".c", "create", "picture", "10", "10", "-picture", "tri", "-tags", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := u.Eval(".c", "bbox", "t"); b != "9 10 31 31" {
+		t.Fatalf("bbox %q", b)
+	}
+	if n, _ := u.DrawNames(); n != "tri" {
+		t.Fatalf("DrawNames gave %q", n)
+	}
+	if err := u.DrawDelete("tri"); err != nil {
+		t.Fatal(err)
+	}
+}

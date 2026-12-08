@@ -16,7 +16,6 @@ const App = @import("app.zig").App;
 const draw = @import("draw/draw.zig");
 const pathdata = @import("draw/pathdata.zig");
 const geom = @import("base/geom.zig");
-const canvas = @import("canvas/canvas.zig");
 
 const usage = "ztk::draw create|fill|stroke|clear|delete|names|info ?arg ...?";
 
@@ -41,23 +40,16 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (std.mem.eql(u8, sub, "create")) {
         if (argv.len != 3) return it.wrongArgs("ztk::draw create NAME");
         if (name.len == 0) return it.fail("a picture needs a name", .{});
-        if (app.pictures.contains(name)) return it.fail("picture \"{s}\" already exists", .{name});
-        const key = try gpa.dupe(u8, name);
-        errdefer gpa.free(key);
-        const pic = try gpa.create(draw.Picture);
-        pic.* = .{};
-        errdefer gpa.destroy(pic);
-        try app.pictures.put(gpa, key, pic);
+        _ = app.createPicture(name) catch |e| switch (e) {
+            error.PictureExists => return it.fail("picture \"{s}\" already exists", .{name}),
+            else => return error.OutOfMemory,
+        };
         return argv[2];
     }
-    const pic = app.pictures.get(name) orelse return it.fail("picture \"{s}\" does not exist", .{name});
+    const pic = app.picture(name) orelse return it.fail("picture \"{s}\" does not exist", .{name});
     if (std.mem.eql(u8, sub, "delete")) {
         if (argv.len != 3) return it.wrongArgs("ztk::draw delete NAME");
-        const kv = app.pictures.fetchSwapRemove(name).?;
-        kv.value.deinit(gpa);
-        gpa.destroy(kv.value);
-        gpa.free(kv.key);
-        repaint(app);
+        _ = app.deletePicture(name);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "clear")) {
@@ -138,8 +130,6 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return Value.empty;
 }
 
-/// Paints each canvas again: one of its items can show the picture.
 fn repaint(app: *App) void {
-    var wi = app.widgets.valueIterator();
-    while (wi.next()) |w| if (canvas.isCanvas(w.*)) w.*.invalidate(.{ .paint = true });
+    app.picturesChanged();
 }

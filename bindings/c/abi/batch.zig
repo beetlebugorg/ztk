@@ -157,6 +157,10 @@ extern fn ztk_game_save(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_scene_backdrop(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_scene_paint(ui: *Ui, u64, *const anyopaque, f64, f64, f64, f64) c_int;
 extern fn ztk_scene_stop(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_draw_fill(ui: *Ui, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_draw_stroke(ui: *Ui, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_draw_clear(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_draw_delete(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_bell(ui: *Ui, u64) c_int;
 extern fn ztk_tooltip(ui: *Ui, u64, *const anyopaque) c_int;
 
@@ -919,11 +923,31 @@ export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int
                 break :r ztk_scene_stop(ui, @ptrFromInt(a[0]));
             },
             150 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_draw_fill(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            151 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_draw_stroke(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            152 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_draw_clear(ui, @ptrFromInt(a[0]));
+            },
+            153 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_draw_delete(ui, @ptrFromInt(a[0]));
+            },
+            154 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_bell(ui, a[0]);
             },
-            151 => r: {
+            155 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tooltip(ui, a[0], @ptrFromInt(a[1]));

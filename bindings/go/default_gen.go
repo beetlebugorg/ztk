@@ -736,6 +736,36 @@ func SceneStop(id string) error {
 	return Default().SceneStop(id)
 }
 
+// DrawCreate makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create).
+func DrawCreate(name string) (string, error) {
+	return Default().DrawCreate(name)
+}
+
+// NewDrawFill adds the fill of a path, in the path data of SVG, to a picture (ztk::draw fill).
+func NewDrawFill(name string, d string, o DrawFill) error {
+	return Default().DrawFill(name, d, o)
+}
+
+// NewDrawStroke adds the stroke of a path, in the path data of SVG, to a picture (ztk::draw stroke).
+func NewDrawStroke(name string, d string, o DrawStroke) error {
+	return Default().DrawStroke(name, d, o)
+}
+
+// DrawClear removes each fill and stroke of a picture (ztk::draw clear).
+func DrawClear(name string) error {
+	return Default().DrawClear(name)
+}
+
+// DrawDelete removes a picture (ztk::draw delete).
+func DrawDelete(name string) error {
+	return Default().DrawDelete(name)
+}
+
+// DrawNames the names of the pictures, as a Tcl list (ztk::draw names).
+func DrawNames() (string, error) {
+	return Default().DrawNames()
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)

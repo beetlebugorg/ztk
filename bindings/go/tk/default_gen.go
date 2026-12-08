@@ -155,6 +155,12 @@ var (
 	GameLoad           = ztk.GameLoad
 	SceneCreate        = ztk.SceneCreate
 	SceneStop          = ztk.SceneStop
+	DrawCreate         = ztk.DrawCreate
+	NewDrawFill        = ztk.NewDrawFill
+	NewDrawStroke      = ztk.NewDrawStroke
+	DrawClear          = ztk.DrawClear
+	DrawDelete         = ztk.DrawDelete
+	DrawNames          = ztk.DrawNames
 	NewToast           = ztk.NewToast
 	Has                = ztk.Has
 	PlatformOs         = ztk.PlatformOs

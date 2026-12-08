@@ -30,6 +30,7 @@ mod dnd;
 mod debug;
 mod game;
 mod scene;
+mod draw;
 mod app;
 
 pub use geometry::*;
@@ -50,4 +51,5 @@ pub use dnd::*;
 pub use debug::*;
 pub use game::*;
 pub use scene::*;
+pub use draw::*;
 pub use app::*;

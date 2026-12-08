@@ -155,6 +155,10 @@ const (
 	op_scene_backdrop       = 147
 	op_scene_paint          = 148
 	op_scene_stop           = 149
-	op_bell                 = 150
-	op_tooltip              = 151
+	op_draw_fill            = 150
+	op_draw_stroke          = 151
+	op_draw_clear           = 152
+	op_draw_delete          = 153
+	op_bell                 = 154
+	op_tooltip              = 155
 )

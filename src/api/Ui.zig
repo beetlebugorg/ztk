@@ -149,6 +149,34 @@ pub fn runCall(ui: *Ui, comptime C: type, args: anytype) Error!C.Result {
 
 const calls = @import("calls.zig");
 
+/// The drawing API (docs/dev/drawing-api.md), which `ztk.draw` gives:
+/// `Path`, `Picture`, `Paint`, `Stroke`, and `Mat`.
+const draw_api = @import("../draw/draw.zig");
+pub const Draw = draw_api;
+
+/// The picture with the name, which a canvas item of the type picture
+/// shows (`-picture NAME`); the app makes an empty one when it has none.
+/// Fill and stroke it with the calls of `draw.Picture`, then call
+/// `pictureChanged`. The app owns the picture: use the allocator of the
+/// app (`ui.app.gpa`) for its calls.
+pub fn picture(ui: *Ui, name: []const u8) Error!*draw_api.Picture {
+    if (ui.app.picture(name)) |p| return p;
+    return ui.app.createPicture(name) catch |e| switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => error.Refused,
+    };
+}
+
+/// Paints each canvas again after a change of a picture.
+pub fn pictureChanged(ui: *Ui) void {
+    ui.app.picturesChanged();
+}
+
+/// Removes the picture with the name; false when there is none.
+pub fn deletePicture(ui: *Ui, name: []const u8) bool {
+    return ui.app.deletePicture(name);
+}
+
 /// Shows a short message at the bottom of the window (`ztk::toast`), and
 /// gives the path of its label.
 pub fn toast(ui: *Ui, opts: types.Toast) Error![]const u8 {
@@ -632,6 +660,39 @@ pub fn fontDelete(ui: *Ui, name: []const u8) Error!void {
 }
 
 /// The width in pixels of `text` in `font` (`font measure`).
+/// Makes an empty picture of `ztk::draw` with the name, and gives the
+/// name. `picture` gives the picture itself.
+pub fn drawCreate(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.draw_create, types.Name{ .name = name });
+}
+
+/// Adds the fill of a path, in the path data of SVG, to a picture
+/// (`ztk::draw fill`).
+pub fn drawFill(ui: *Ui, opts: types.DrawFill) Error!void {
+    return ui.runCall(calls.draw_fill, opts);
+}
+
+/// Adds the stroke of a path, in the path data of SVG, to a picture
+/// (`ztk::draw stroke`).
+pub fn drawStroke(ui: *Ui, opts: types.DrawStroke) Error!void {
+    return ui.runCall(calls.draw_stroke, opts);
+}
+
+/// Removes each fill and stroke of a picture (`ztk::draw clear`).
+pub fn drawClear(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.draw_clear, types.Name{ .name = name });
+}
+
+/// Removes a picture (`ztk::draw delete`).
+pub fn drawDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.draw_delete, types.Name{ .name = name });
+}
+
+/// The names of the pictures, as a Tcl list (`ztk::draw names`).
+pub fn drawNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.draw_names, .{});
+}
+
 pub fn fontMeasure(ui: *Ui, font: []const u8, text: []const u8) Error!i64 {
     return ui.runCall(calls.font_measure, types.FontText{ .font = font, .text = text });
 }
