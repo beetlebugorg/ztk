@@ -40,6 +40,7 @@ namespace eval z {
     variable commandPages {
         label widgets/basic/ frame widgets/basic/ checkbutton widgets/toggles/
         radiobutton widgets/toggles/ ttk::button widgets/ttk/ bind widgets/basic/
+        ztk::mac::titlebar commands/mac/titlebar/
     }
     variable redirects {
         npm/ web/#install-from-npm
@@ -638,17 +639,20 @@ proc z::looks {body at} {
 
 # The contact sheet of a page of the widget reference: a row of small
 # pictures right below the <h1>, so it shows in the first screen. The
-# pictures come from the sample of the page (docs/samples/SLUG.tcl of
-# ztk, drawn by tools/samples.tcl): in the look of Linux, light and dark,
-# on a phone, light and dark, and in the looks of Windows and macOS. Then
-# the first row of the states of the widget (or of the values of
-# -state), from the pictures of the reference. A picture of one look
-# follows the scheme of the page. Each picture links to its full size.
+# first picture is the sample of the page (docs/samples/SLUG.tcl of ztk,
+# drawn by tools/samples.tcl) in the default look, Ember, which is the
+# same on each desktop. The picture follows the scheme of the page.
+# A phone gets its own picture only when the widgets there have another
+# size (the touch sizes of Ember): `differs` compares the boxes of the
+# two looks in logical pixels. Then up to five states of the widget (or
+# values of -state), from the pictures of the reference. Each picture
+# links to its full size.
 # The summary of the page (<p class="ref-lead">) follows the sheet. A
 # page with no sample gets no sheet.
-# The cells that start live on a page: "one", the cell of Linux in the
+# The cells that start live on a page: "run", each cell at its button Run;
+# "one", the first cell in the
 # color scheme of the page, with the others on a tap; or "all".
-namespace eval z { variable sheetMode one }
+namespace eval z { variable sheetMode run }
 
 proc z::sheet {title body at} {
     variable sizes
@@ -695,23 +699,21 @@ proc z::sheet {title body at} {
         if {[regexp -line {^# dialog: 1$} $script]} { set script "" }
     }
     set cells {}
-    foreach {look scheme caption} {
-        linux light "Linux, light" linux dark "Linux, dark"
-        mobile light "Phone, light" mobile dark "Phone, dark"
-        windows "" "Windows" macos "" "macOS"
-    } {
-        set light samples/$slug/$look-[expr {$scheme eq "" ? "light" : $scheme}].png
-        set dark [expr {$scheme eq "" ? "samples/$slug/$look-dark.png" : ""}]
-        set name [dict get {linux Linux mobile "a phone" windows Windows macos macOS} $look]
-        set alt "A sample of $title in the look of $name[expr {$scheme eq "" ? "" : ", $scheme"}]."
+    set looks {linux Sample}
+    if {[differs $sampleBoxes $slug]} { lappend looks mobile Phone }
+    foreach {look caption} $looks {
+        set light samples/$slug/$look-light.png
+        set dark samples/$slug/$look-dark.png
+        set name [dict get {linux "the default look" mobile "a phone"} $look]
+        set alt "A sample of $title in $name."
         set box [expr {[dict exists $sampleBoxes $slug/$look] ? [dict get $sampleBoxes $slug/$look] : {}}]
         set live {}
-        if {$script ne "" && $look in {linux mobile}} {
-            set live [list $size $scheme [expr {$look eq "mobile"}]]
+        if {$script ne ""} {
+            set live [list $size "" [expr {$look eq "mobile"}]]
         }
-        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}] $box $live]
+        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}] $box $live 224 112]
     }
-    foreach {file value} [lrange $states 0 5] {
+    foreach {file value} [lrange $states 0 9] {
         set caption [expr {$value eq "" ? "normal" : $value}]
         set alt "$title in the state $caption."
         append cells [sheetCell $top looks/$file-light.png looks/$file-dark.png $alt $caption 2]
@@ -731,6 +733,16 @@ proc z::sheet {title body at} {
     return [string range $body 0 [expr {$at - 1}]]$sheet[string range $body $at end]
 }
 
+# True when the sample of SLUG has another size on a phone: the boxes of
+# the widgets (zig-out/fm/boxes.txt) of the looks linux (scale 2) and
+# mobile (scale 3) differ by more than 2 logical pixels.
+proc z::differs {boxes slug} {
+    if {![dict exists $boxes $slug/linux] || ![dict exists $boxes $slug/mobile]} { return 0 }
+    lassign [dict get $boxes $slug/linux] a0 b0 a1 b1
+    lassign [dict get $boxes $slug/mobile] c0 d0 c1 d1
+    expr {abs(($a1 - $a0) / 2.0 - ($c1 - $c0) / 3.0) > 2 || abs(($b1 - $b0) / 2.0 - ($d1 - $d0) / 3.0) > 2}
+}
+
 # One picture of a contact sheet: a link to FILE at its full size, with a
 # small picture of at most 112 by 56 CSS pixels, and its caption. DARK,
 # when it is given, is the picture for the dark scheme. SCALE is the
@@ -738,18 +750,18 @@ proc z::sheet {title body at} {
 # the box of the widgets in the picture (x0 y0 x1 y1 in its pixels, from
 # zig-out/fm/boxes.txt of tools/samples.tcl): the small picture shows
 # only the box, at the size that fills the thumbnail.
-proc z::sheetCell {top file dark alt caption scale {box {}} {live {}}} {
+proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {mh 56}} {
     variable sizes
     lassign [dict get $sizes zig-out/fm/$file] w h
     if {[llength $box] != 4} { set box [list 0 0 $w $h] }
     lassign $box x0 y0 x1 y1
     # The factor from pixels of the picture to CSS pixels: the box fills
     # 112 by 56, and a pixel of the picture is one CSS pixel at most.
-    set g [expr {min(1.0, 112.0 / ($x1 - $x0), 56.0 / ($y1 - $y0))}]
+    set g [expr {min(1.0, double($mw) / ($x1 - $x0), double($mh) / ($y1 - $y0))}]
     set cw [expr {max(1, round(($x1 - $x0) * $g))}]
     set ch [expr {max(1, round(($y1 - $y0) * $g))}]
     if {$box eq [list 0 0 $w $h]} {
-        set g [expr {min(1.0, 112.0 / ($w / double($scale)), 56.0 / ($h / double($scale)))}]
+        set g [expr {min(1.0, double($mw) / ($w / double($scale)), double($mh) / ($h / double($scale)))}]
         set cw [expr {max(1, round($w / double($scale) * $g))}]
         set ch [expr {max(1, round($h / double($scale) * $g))}]
         set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"
@@ -779,7 +791,11 @@ proc z::sheetCell {top file dark alt caption scale {box {}} {live {}}} {
     if {$dark ne ""} {
         set img "<picture><source srcset=\"[esc $top$dark]\" media=\"(prefers-color-scheme: dark)\">$img</picture>"
     }
-    return "<li$data><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span></li>"
+    # A live cell has a button Run: the sample starts in place of the
+    # picture, and the widgets take the pointer and the keys.
+    set run [expr {[llength $live] ? "<button type=\"button\" class=\"ztk-run\" aria-label=\"Run the sample: [esc $caption]\">Run</button>" : ""}]
+    set big [expr {$mw > 112 ? " class=\"big\"" : ""}]
+    return "<li$data$big><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span>$run</li>"
 }
 
 # ---- source
