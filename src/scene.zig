@@ -15,6 +15,7 @@ const atlas_mod = @import("text/atlas.zig");
 const shape_mod = @import("text/shape.zig");
 const easing = @import("base/easing.zig");
 const draw = @import("draw/draw.zig");
+pub const Recording = @import("record.zig").Recording;
 
 pub const Kind = @import("raster").Kind;
 pub const Quad = @import("raster").Quad;
@@ -351,6 +352,37 @@ pub const Builder = struct {
     node: u16 = 0,
     nodes: [max_depth]struct { node: u16, first: usize } = undefined,
     n_nodes: usize = 0,
+    /// The recording mode (`record.zig`): each call adds a command here
+    /// and adds its quads as before. A call made inside another call
+    /// (the commands of a picture) adds no command of its own.
+    record: ?*Recording = null,
+
+    /// The device point of the offset, the origin of the commands of a
+    /// recording in device pixels.
+    pub fn origin(b: *const Builder) [2]f32 {
+        return .{ @as(f32, @floatFromInt(b.off.x)) * b.scale, @as(f32, @floatFromInt(b.off.y)) * b.scale };
+    }
+
+    /// Adds a command to the recording, if there is one. A recording with
+    /// no memory for it is broken.
+    fn note(b: *Builder, op: Recording.Op) void {
+        if (b.record) |r| r.add(b.gpa, op) catch {
+            r.broken = true;
+        };
+    }
+
+    /// Marks the recording broken: a call that a replay cannot make.
+    fn unrecorded(b: *Builder) void {
+        if (b.record) |r| r.broken = true;
+    }
+
+    /// Takes the recording away for the calls inside a call; the caller
+    /// puts it back with `defer b.record = ...`.
+    fn hold(b: *Builder) ?*Recording {
+        const r = b.record;
+        b.record = null;
+        return r;
+    }
 
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
         return .{
@@ -363,6 +395,7 @@ pub const Builder = struct {
 
     /// Moves the origin for the quads that follow. Logical pixels.
     pub fn pushOffset(b: *Builder, dx: i32, dy: i32) void {
+        b.note(.{ .offset = .{ .dx = dx, .dy = dy } });
         if (b.n_offs == max_depth) {
             b.failed = true;
             return;
@@ -373,6 +406,7 @@ pub const Builder = struct {
     }
 
     pub fn popOffset(b: *Builder) void {
+        b.note(.pop_offset);
         if (b.n_offs == 0) return;
         b.n_offs -= 1;
         b.off = b.offs[b.n_offs];
@@ -385,6 +419,7 @@ pub const Builder = struct {
     /// its own translation. Returns the index of the node. A scene has at
     /// most 65,535 nodes besides the root (`Quad.node` has 16 bits).
     pub fn pushNode(b: *Builder, tx: f32, ty: f32, clip: [4]f32) !u32 {
+        b.unrecorded();
         if (b.n_nodes == max_depth) {
             b.failed = true;
             return error.NestingTooDeep;
@@ -430,6 +465,7 @@ pub const Builder = struct {
 
     /// Intersects the clip with a rectangle. Logical pixels.
     pub fn pushClip(b: *Builder, r: geom.Rect) void {
+        b.note(.{ .clip = r });
         if (b.n_clips == max_depth) {
             b.failed = true;
             return;
@@ -443,6 +479,7 @@ pub const Builder = struct {
     /// value of `clip`, in place of the current clip. `popClip` restores
     /// the current clip.
     pub fn pushClipIn(b: *Builder, outer: [4]f32, r: geom.Rect) void {
+        b.unrecorded();
         if (b.n_clips == max_depth) {
             b.failed = true;
             return;
@@ -453,6 +490,7 @@ pub const Builder = struct {
     }
 
     pub fn popClip(b: *Builder) void {
+        b.note(.pop_clip);
         if (b.n_clips == 0) return;
         b.n_clips -= 1;
         b.clip = b.clips[b.n_clips];
@@ -475,6 +513,7 @@ pub const Builder = struct {
 
     pub fn box(b: *Builder, r: geom.Rect, style: BoxStyle) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .box = .{ .r = r, .style = style } });
         try b.boxAt(b.deviceRect(r), style, b.scale);
     }
 
@@ -510,6 +549,7 @@ pub const Builder = struct {
     /// there, and adds it to the backdrops of the scene. Logical pixels.
     pub fn hole(b: *Builder, r: geom.Rect, radii: [4]f32, material: Material) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .hole = .{ .r = r, .radii = radii, .material = material } });
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0) return;
         if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
@@ -545,6 +585,9 @@ pub const Builder = struct {
     /// are left out.
     pub fn pictureWith(b: *Builder, pic: *draw.Picture, m: draw.Mat, res: ?*const PictureRes) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.unrecorded();
+        const rec = b.hold();
+        defer b.record = rec;
         const clip = b.clip;
         defer b.clip = clip;
         try b.replay(pic, m, 1, res, 0);
@@ -751,6 +794,17 @@ pub const Builder = struct {
     /// in the clip are more than `max_tiles` or the page cannot hold one.
     pub fn imageTiles(b: *Builder, atlas: *atlas_mod.Atlas, src: ImageSrc, rect: [4]f32, opacity: f32, nearest: bool) !bool {
         if (b.failed) return error.NestingTooDeep;
+        const rec = b.hold();
+        defer b.record = rec;
+        const done = try b.tiles(atlas, src, rect, opacity, nearest);
+        // A false call adds no quad, and the caller draws in its place.
+        if (done) if (rec) |r| r.add(b.gpa, .{ .image_tiles = .{ .src = src, .rect = rect, .opacity = opacity, .nearest = nearest, .origin = b.origin() } }) catch {
+            r.broken = true;
+        };
+        return done;
+    }
+
+    fn tiles(b: *Builder, atlas: *atlas_mod.Atlas, src: ImageSrc, rect: [4]f32, opacity: f32, nearest: bool) !bool {
         if (src.width == 0 or src.height == 0 or !(rect[2] > 0 and rect[3] > 0)) return true;
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return true;
@@ -827,6 +881,13 @@ pub const Builder = struct {
     /// for a fill. `clip` is the clip of the quad in device pixels.
     pub fn meshDevice(b: *Builder, mesh: *const draw.Mesh, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32) !void {
         if (b.failed) return error.NestingTooDeep;
+        if (b.record) |r| {
+            const spans = r.mesh(b.gpa, mesh) catch blk: {
+                r.broken = true;
+                break :blk null;
+            };
+            if (spans) |sp| b.note(.{ .mesh = .{ .verts = sp[0], .indices = sp[1], .color = color, .opacity = opacity, .hw = hw, .clip = clip, .origin = b.origin() } });
+        }
         if (mesh.indices.items.len == 0) return;
         const first_pt = b.scene.mesh_pts.items.len;
         var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
@@ -879,6 +940,9 @@ pub const Builder = struct {
 
     /// A fill of device points with a paint: a ramp or a tile of the image page.
     pub fn meshPaint(b: *Builder, mesh: *const draw.Mesh, paint: MeshPaintFields, opacity: f32, clip: [4]f32) !void {
+        b.unrecorded();
+        const rec = b.hold();
+        defer b.record = rec;
         const at = b.scene.quads.items.len;
         try b.meshDevice(mesh, paint.color, opacity, 0, clip);
         if (b.scene.quads.items.len == at) return;
@@ -896,6 +960,7 @@ pub const Builder = struct {
 
     pub fn image(b: *Builder, r: geom.Rect, uv: [4]f32, opacity: f32) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .image = .{ .r = r, .uv = uv, .opacity = opacity } });
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0 or uv[2] <= 0 or uv[3] <= 0) return;
         const vis = intersect(rect, b.clip);
@@ -931,6 +996,7 @@ pub const Builder = struct {
 
     pub fn shadow(b: *Builder, r: geom.Rect, radii: [4]f32, s: Shadow) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .shadow = .{ .r = r, .radii = radii, .s = s } });
         if (s.color.a == 0) return;
         var rect = b.deviceRect(r);
         const dx = s.dx * b.scale;
@@ -955,6 +1021,9 @@ pub const Builder = struct {
     /// `params[0]` is 1 for an inset shadow.
     pub fn insetShadow(b: *Builder, r: geom.Rect, radii: [4]f32, bw: [4]f32, s: Shadow) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .inset_shadow = .{ .r = r, .radii = radii, .bw = bw, .s = s } });
+        const rec = b.hold();
+        defer b.record = rec;
         if (s.color.a == 0) return;
         const k = b.scale;
         var rect = b.deviceRect(r);
@@ -979,6 +1048,7 @@ pub const Builder = struct {
     /// in device pixels.
     pub fn flareBand(b: *Builder, r: geom.Rect, c: [2]f32, r0: f32, r1: f32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .flare = .{ .r = r, .c = c, .r0 = r0, .r1 = r1, .color = color } });
         if (color.a == 0) return;
         const k = b.scale;
         const rect = b.deviceRect(r);
@@ -1000,6 +1070,9 @@ pub const Builder = struct {
     /// selects the image in the atlas. The baseline rounds to a whole pixel.
     pub fn text(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
+        if (b.record) |r| {
+            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .color = color } }) else |_| r.broken = true;
+        }
         const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
         const baseline = @round(@as(f32, @floatFromInt(y + b.off.y)) * b.scale);
         try b.textAt(atlas, run, ox, baseline, color);
@@ -1021,6 +1094,19 @@ pub const Builder = struct {
     /// turn: a font of the system, or a color glyph.
     pub fn textTurned(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, ox: f64, oy: f64, turn: u16, color: geom.Color) !bool {
         if (b.failed) return error.NestingTooDeep;
+        const rec = b.hold();
+        defer b.record = rec;
+        const done = try b.turnedRun(atlas, run, ox, oy, turn, color);
+        // A false call adds no quad, and the caller draws in its place.
+        if (done) if (rec) |r| {
+            if (r.run(b.gpa, run)) |rr| r.add(b.gpa, .{ .text_turned = .{ .run = rr, .ox = ox, .oy = oy, .turn = turn, .color = color, .origin = b.origin() } }) catch {
+                r.broken = true;
+            } else |_| r.broken = true;
+        };
+        return done;
+    }
+
+    fn turnedRun(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, ox: f64, oy: f64, turn: u16, color: geom.Color) !bool {
         for (run.glyphs) |g| {
             const font = glyphFont(run, g);
             if (font.system != null or font.face.hasColor()) return false;

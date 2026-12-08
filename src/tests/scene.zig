@@ -1112,3 +1112,150 @@ test "scene: each mesh paint gives more than one color inside its mesh" {
         try t.expect(colors > 3);
     }
 }
+
+// ---- the recording mode of the Builder (docs/dev/widget-recording.md) ----
+
+/// A paint with each command of a recording: offsets, clips, boxes with
+/// borders and gradients, shadows, an inset shadow, a hole, a flare
+/// band, an image of the page, an image larger than the page, a text, a
+/// turned text, and a fill mesh in device pixels.
+fn paintAll(b: *Builder, atlas: *atlas_mod.Atlas, fonts: *font_mod.Fonts, big: []const u8) !void {
+    b.pushOffset(6, 4);
+    defer b.popOffset();
+    b.pushClip(.{ .x = 0, .y = 0, .w = 180, .h = 110 });
+    defer b.popClip();
+    try b.box(.{ .x = 2, .y = 2, .w = 60, .h = 30 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .border = .{ 1, 2, 1, 2 }, .border_color = c(0x112233, 255), .radii = .{ 6, 6, 2, 2 }, .smooth = true });
+    try b.shadow(.{ .x = 70, .y = 4, .w = 40, .h = 20 }, .{ 4, 4, 4, 4 }, .{ .dy = 2, .blur = 6, .color = c(0x000000, 90) });
+    try b.insetShadow(.{ .x = 120, .y = 4, .w = 40, .h = 20 }, .{ 3, 3, 3, 3 }, .{ 1, 1, 1, 1 }, .{ .blur = 3, .color = c(0x000000, 120), .inset = true });
+    try b.hole(.{ .x = 4, .y = 40, .w = 30, .h = 16 }, .{ 2, 2, 2, 2 }, .sidebar);
+    try b.flareBand(.{ .x = 40, .y = 40, .w = 30, .h = 16 }, .{ 55, 48 }, 2, 6, c(0xcc8800, 255));
+    const texels = [16]u8{ 204, 51, 51, 255, 255, 255, 255, 255, 255, 255, 255, 255, 51, 102, 204, 255 };
+    const uv = (try atlas.image(0x51, 2, 2, &texels)).?;
+    try b.image(.{ .x = 80, .y = 40, .w = 16, .h = 16 }, uv, 0.8);
+    _ = try b.imageTiles(atlas, .{ .key = 0x52, .width = big_w, .height = big_h, .rgba = big }, b.deviceRect(.{ .x = 110, .y = 40, .w = 60, .h = 12 }), 1, false);
+    const f = try fonts.get(.{ .size = 13 }, b.scale);
+    const run = try shape_mod.cached(fonts, f, "Rec 7");
+    b.pushClip(.{ .x = 0, .y = 60, .w = 90, .h = 40 });
+    try b.text(atlas, &run, 4, 76, c(0x202020, 255));
+    b.popClip();
+    const o = b.origin();
+    _ = try b.textTurned(atlas, &run, o[0] + 100 * b.scale, o[1] + 96 * b.scale, Builder.turnOf(0.866, -0.5), c(0x204080, 255));
+    var mesh: draw.Mesh = .{};
+    defer mesh.deinit(t.allocator);
+    var path: draw.Path = .{};
+    defer path.deinit(t.allocator);
+    try path.moveTo(t.allocator, o[0] + 150 * b.scale, o[1] + 70 * b.scale);
+    try path.lineTo(t.allocator, o[0] + 175 * b.scale, o[1] + 100 * b.scale);
+    try path.lineTo(t.allocator, o[0] + 140 * b.scale, o[1] + 100 * b.scale);
+    try path.close(t.allocator);
+    try draw.fill(t.allocator, &path, 0.25, &mesh);
+    try b.meshDevice(&mesh, .{ 0.2, 0.6, 0.3, 1 }, 1, 0, b.clip);
+}
+
+fn expectSameScene(a: *const Scene, b: *const Scene) !void {
+    try t.expectEqual(a.quads.items.len, b.quads.items.len);
+    for (a.quads.items, b.quads.items, 0..) |qa, qb, i| if (!std.mem.eql(u8, std.mem.asBytes(&qa), std.mem.asBytes(&qb))) {
+        std.debug.print("quad {d} kind {d}\n{any}\n{any}\n", .{ i, qa.kind, qa, qb });
+        break;
+    };
+    try t.expectEqualSlices(u8, std.mem.sliceAsBytes(a.quads.items), std.mem.sliceAsBytes(b.quads.items));
+    try t.expectEqualSlices(u8, std.mem.sliceAsBytes(a.mesh_pts.items), std.mem.sliceAsBytes(b.mesh_pts.items));
+    try t.expectEqualSlices(u32, a.mesh_idx.items, b.mesh_idx.items);
+}
+
+test "record: a replay at the same place gives the quads of the paint, byte for byte" {
+    for ([_]f32{ 1, 1.5, 2 }) |scale| {
+        var atlas = atlas_mod.Atlas.init(t.allocator);
+        defer atlas.deinit();
+        var fonts = try font_mod.Fonts.init(t.allocator);
+        defer fonts.deinit();
+        const big = try bigImage(t.allocator);
+        defer t.allocator.free(big);
+        const w: u32 = @intFromFloat(200 * scale);
+        const h: u32 = @intFromFloat(120 * scale);
+
+        var painted: Scene = .{};
+        defer painted.deinit(t.allocator);
+        painted.reset(w, h);
+        var rec: scene_mod.Recording = .{};
+        defer rec.deinit(t.allocator);
+        var b = Builder.init(t.allocator, &painted, scale);
+        b.record = &rec;
+        try paintAll(&b, &atlas, &fonts, big);
+        b.record = null;
+        try t.expect(!rec.broken);
+        // Each kind of command is in the recording.
+        var kinds: std.EnumSet(std.meta.Tag(scene_mod.Recording.Op)) = .empty;
+        for (rec.ops.items) |op| kinds.insert(op);
+        try t.expectEqual(std.enums.values(std.meta.Tag(scene_mod.Recording.Op)).len, kinds.count());
+
+        var replayed: Scene = .{};
+        defer replayed.deinit(t.allocator);
+        replayed.reset(w, h);
+        var b2 = Builder.init(t.allocator, &replayed, scale);
+        var scratch: draw.Mesh = .{};
+        defer scratch.deinit(t.allocator);
+        try rec.replay(&b2, &atlas, &scratch);
+        try expectSameScene(&painted, &replayed);
+        try t.expectEqual(@as(usize, 0), b2.n_offs);
+        try t.expectEqual(@as(usize, 0), b2.n_clips);
+    }
+}
+
+test "record: a replay at another offset gives the quads of a paint there" {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const big = try bigImage(t.allocator);
+    defer t.allocator.free(big);
+    var rec: scene_mod.Recording = .{};
+    defer rec.deinit(t.allocator);
+    var first: Scene = .{};
+    defer first.deinit(t.allocator);
+    first.reset(400, 300);
+    var b = Builder.init(t.allocator, &first, 2);
+    b.record = &rec;
+    try paintAll(&b, &atlas, &fonts, big);
+
+    // The paint at an offset of 10, 20, and the replay there.
+    var painted: Scene = .{};
+    defer painted.deinit(t.allocator);
+    painted.reset(400, 300);
+    var bp = Builder.init(t.allocator, &painted, 2);
+    bp.pushOffset(10, 20);
+    try paintAll(&bp, &atlas, &fonts, big);
+    var replayed: Scene = .{};
+    defer replayed.deinit(t.allocator);
+    replayed.reset(400, 300);
+    var br = Builder.init(t.allocator, &replayed, 2);
+    br.pushOffset(10, 20);
+    var scratch: draw.Mesh = .{};
+    defer scratch.deinit(t.allocator);
+    try rec.replay(&br, &atlas, &scratch);
+    try expectSameScene(&painted, &replayed);
+}
+
+test "record: a node, a clip of the parent, a picture, or a mesh paint breaks a recording" {
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(50, 50);
+    var b = Builder.init(t.allocator, &s, 1);
+    var rec: scene_mod.Recording = .{};
+    defer rec.deinit(t.allocator);
+    b.record = &rec;
+    try b.box(.{ .x = 0, .y = 0, .w = 4, .h = 4 }, .{ .fill = c(0xff0000, 255) });
+    try t.expect(!rec.broken);
+    b.pushClipIn(b.clip, .{ .x = 0, .y = 0, .w = 10, .h = 10 });
+    b.popClip();
+    try t.expect(rec.broken);
+    rec.clear();
+    try t.expectEqual(@as(usize, 0), rec.ops.items.len);
+    var pic: draw.Picture = .{};
+    defer pic.deinit(t.allocator);
+    try pic.rect(t.allocator, .{ 0, 0, 4, 4 }, .{});
+    try b.pictureWith(&pic, .identity, null);
+    try t.expect(rec.broken);
+    // The commands of the picture add no command of their own.
+    try t.expectEqual(@as(usize, 0), rec.ops.items.len);
+}

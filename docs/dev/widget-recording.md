@@ -22,23 +22,26 @@ The commands of a recording are the calls of the Builder with their arguments as
 | `shadow`, `insetShadow` | `shadow`, `inset_shadow` | the rect, the radii, the border, the `Shadow` |
 | `hole` | `hole` | the rect, the radii, the material |
 | `flareBand` | `flare` | the rect, the center, the radii, the color |
-| `text` | `run` | the font, the bytes of the text, the point, the color |
-| `textTurned` | `run_turned` | the same, with the turn |
-| `image`, `imageTiles` | `photo` | the serial and the version of the photo, the rect, the opacity, the filter |
-| `meshDevice`, `meshPaint` | `mesh` | a copy of the mesh, the paint, the opacity, the half width |
+| `text` | `text` | the font and a copy of the glyphs of the run, the point, the color |
+| `textTurned` | `text_turned` | the same, with the turn and the origin in device pixels |
+| `image` | `image` | the rect, the place in the image page, the opacity |
+| `imageTiles` | `image_tiles` | the key, the size, and the pixels of the photo, the rect in device pixels, the opacity, the filter |
+| `meshDevice` | `mesh` | a copy of the mesh, the color, the opacity, the half width, the clip in device pixels |
 | `pushOffset`, `popOffset` | `offset`, `pop_offset` | the offset |
-| `pushClip`, `pushClipIn`, `popClip` | `clip`, `clip_in`, `pop_clip` | the rect |
-| `pictureWith` | `picture` | the picture and the matrix |
+| `pushClip`, `popClip` | `clip`, `pop_clip` | the rect |
 
-- The points are in logical pixels from the origin of the widget, so a widget that moves replays at its new place. A mesh is in device pixels from the device origin of the widget, so it needs the same scale.
+- The rects are in logical pixels from the offset of the Builder, as the calls have them, so a widget that moves replays at its new place.
+- The commands are in `src/record.zig` (`scene.Recording`), next to the Builder: they keep types of the scene, and `src/draw/` has none. A mesh, the rect of `imageTiles`, and the origin of `textTurned` are in device pixels; the command keeps them as they are, with the device origin at the call, and a replay at another origin moves them by the difference, so a replay at the same origin keeps each value.
 - The `BoxStyle` of a recording is the `BoxStyle` of the call. `Picture.rect` of the public API stays as it is.
-- A `run` keeps the font and the bytes; the replay shapes them again through `shape.cached`, a lookup in the cache of runs. A recording keeps no place in the atlas, so a restart of the atlas leaves each picture valid.
-- A `photo` keeps the serial of the photo. The replay finds the photo, and a new version of it makes the picture stale.
+- A `text` keeps the glyphs of the run, so a replay shapes no text. The font is a pointer into the cache of fonts (`text/font.zig`), which keeps each font until the app ends.
+- An `image` keeps a place in the image page, so a restart of the atlas (`Atlas.epoch`) makes it stale. An `image_tiles` keeps the pixels of the photo; a new version of the photo invalidates the widget that shows it.
+- A call that a replay cannot make (`pushNode`, `pushClipIn`, `pictureWith`, `meshPaint`) marks the recording broken, and a broken recording is no picture.
+- A call made inside another call (the commands of a picture, the tiles of an image) adds no command of its own.
 - These commands are for the widgets of ztk. `ztk::draw` and the bindings do not get them.
 
 ## When a picture is stale
 
-A widget keeps its picture with a key: `content_serial`, the size of the widget, the scale, and `app.styles.generation`. Each `invalidate` of the widget changes `content_serial`, except a scroll; a new stylesheet, scheme, or accent invalidates each widget (`Dirty.sheet`). A new font or a change of a named font (`fontcmd.changed`) changes `app.styles.generation`. A picture with another key is painted again.
+A widget keeps its picture with a key: `content_serial`, the size of the widget, the scale, `app.styles.generation`, and `Atlas.epoch`. Each `invalidate` of the widget changes `content_serial`, except a scroll; a new stylesheet, scheme, or accent invalidates each widget (`Dirty.sheet`). A new font or a change of a named font (`fontcmd.changed`) changes `app.styles.generation`. A picture with another key is painted again.
 
 Some paints read a state that `invalidate` does not cover: the time (the insert cursor, a spinner, a transition), `paint_override` of an animation, and the focus of another widget. A class with such a paint has `record = false` in its `Class`, and paints as today. A widget with a running animation (`paintOwn` with stops) paints as today and drops its picture.
 
@@ -50,6 +53,6 @@ Some paints read a state that `invalidate` does not cover: the time (the insert 
 
 Each step is one PR from main.
 
-1. The commands of the recording in `src/draw/draw.zig`, `Builder.record`, and the replay. A unit test for each command: the scene of a paint and the scene of its replay are equal. No widget records.
+1. The commands of the recording in `src/record.zig`, `Builder.record`, and the replay. A unit test for each command: the scene of a paint and the scene of its replay are equal. No widget records. Done (the ztk PR of the recording).
 2. The pictures of the widgets in `App.paintNode`, with the key above, off unless `ZTK_RECORD=1`. The check of `ZTK_RECORD_CHECK=1`, the `record` field of `Class`, and the full suite with the check on.
 3. The recording on by default. A benchmark `bench/widget-hover.tcl`: `examples/gallery.tcl` with a hover over one button, then a scroll of its text, each with its frame. The time of the paint (`app.stats`, the `paint` stage) before and after, on the CPU renderer, in [drawing-api.md](drawing-api.md).
