@@ -7,6 +7,9 @@
 # On macOS, python3 needs a _tkinter built against libztk: set TKINTER_DIR
 # to the folder of tools/libztk/build-tkinter.sh. With no such _tkinter,
 # only the C program runs.
+# The folder can have the libraries of each level of -Dtcl-api (8.6,
+# 9.0, 9.1, ztk#883): version.c runs on each level there, and the other
+# programs on 8.6.
 # Exit status: 0 passed, 1 failed, 77 when nothing could run.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,42 +19,68 @@ Darwin) ext=dylib; libvar=DYLD_LIBRARY_PATH ;;
 MINGW* | MSYS* | CYGWIN*) ext=dll ;;
 *) ext=so; libvar=LD_LIBRARY_PATH ;;
 esac
+fail=0
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+# The names of the Tcl and Tk libraries of a level, as _tkinter links them.
+names() { # level -> "tcl tk"
+    if [ "$ext" = dll ]; then
+        case "$1" in 8.6) echo "tcl86t tk86t" ;; 9.0) echo "tcl90 tcl9tk90" ;; 9.1) echo "tcl91 tcl9tk91" ;; esac
+    else
+        case "$1" in 8.6) echo "tcl8.6 tk8.6" ;; *) echo "tcl$1 tcl9tk$1" ;; esac
+    fi
+}
+# The line of version.c at a level: tk_version, tk_patchLevel, package
+# provide Tk, and info patchlevel.
+want_version() {
+    case "$1" in 8.6) echo "8.6 8.6.16 8.6.16 8.6.16" ;; 9.0) echo "9.0 9.0.4 9.0.4 9.0.4" ;; 9.1) echo "9.1 9.1.0 9.1.0 9.1.0" ;; esac
+}
+levels=""
+for v in 8.6 9.0 9.1; do
+    set -- $(names $v)
+    if [ "$ext" = dll ]; then f="$lib/$2.lib"; else f="$lib/lib$2.$ext"; fi
+    [ -e "$f" ] && levels="$levels $v"
+done
+[ -n "$levels" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
 if [ "$ext" = dll ]; then
-    # Windows: tcl86t.dll and tk86t.dll are in zig-out/bin, and their
-    # import libraries in zig-out/lib. zig cc builds the programs.
-    [ -e "$lib/tk86t.lib" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
+    # Windows: the DLLs are in zig-out/bin, and their import libraries in
+    # zig-out/lib. zig cc builds the programs.
     bin="$lib/../bin"
     cc="${CC:-zig cc}"
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
-    fail=0
-    for t in hello abi win; do
-        if $cc -o "$tmp/$t.exe" -I"$root/bindings/c" "$root/tests/libztk/$t.c" "$lib/tcl86t.lib" "$lib/tk86t.lib" 2>"$tmp/cc.log"; then
-            # win.c opens a Win32 window, withdrawn; the others run headless.
-            headless=1
-            [ "$t" = win ] && headless=0
-            got="$(cd "$bin" && ZTK_HEADLESS=$headless ZTK_NO_ANIMATION=1 timeout 60 "$tmp/$t.exe" 2>&1 | tr -d '\r')"
-            if [ "$got" = "$(cat "$root/tests/libztk/${t}_c.want")" ]; then
-                echo "PASS: $t.c"
-            else
-                echo "FAIL: $t.c"
-                printf '%s\n' "$got" | diff "$root/tests/libztk/${t}_c.want" - | head -20
-                fail=1
-            fi
+    run() { # name tcl tk headless
+        if $cc -o "$tmp/$1.exe" -I"$root/bindings/c" "$root/tests/libztk/$1.c" "$lib/$2.lib" "$lib/$3.lib" 2>"$tmp/cc.log"; then
+            (cd "$bin" && ZTK_HEADLESS=$4 ZTK_NO_ANIMATION=1 timeout 60 "$tmp/$1.exe" 2>&1 | tr -d '\r')
         else
-            echo "FAIL: $t.c does not build"; head -20 "$tmp/cc.log"; fail=1
+            echo "does not build"; head -20 "$tmp/cc.log"
+        fi
+    }
+    for v in $levels; do
+        set -- $(names $v)
+        got="$(run version "$1" "$2" 1)"
+        if [ "$got" = "$(want_version $v)" ]; then echo "PASS: version.c $v"; else echo "FAIL: version.c $v: $got"; fail=1; fi
+    done
+    case "$levels" in *8.6*) ;; *) exit $fail ;; esac
+    for t in hello abi win; do
+        # win.c opens a Win32 window, withdrawn; the others run headless.
+        headless=1
+        [ "$t" = win ] && headless=0
+        got="$(run $t tcl86t tk86t $headless)"
+        if [ "$got" = "$(cat "$root/tests/libztk/${t}_c.want")" ]; then
+            echo "PASS: $t.c"
+        else
+            echo "FAIL: $t.c"
+            printf '%s\n' "$got" | diff "$root/tests/libztk/${t}_c.want" - | head -20
+            fail=1
         fi
     done
     # The _tkinter of python.org loads the Tcl and Tk DLLs beside it (ztk#890).
     echo "SKIP: tkinter on Windows (ztk#890)"
     exit $fail
 fi
-[ -e "$lib/libtk8.6.$ext" ] || { echo "SKIP: build libztk first: zig build libztk"; exit 77; }
 # timeout is missing on macOS: perl stops a program after 60 s.
 limit() {
     if command -v timeout >/dev/null; then timeout 60 "$@"; else perl -e 'alarm 60; exec @ARGV' "$@"; fi
 }
-fail=0
 check() { # name want got
     if [ "$3" = "$(cat "$2")" ]; then
         echo "PASS: $1"
@@ -61,9 +90,17 @@ check() { # name want got
         fail=1
     fi
 }
+for v in $levels; do
+    set -- $(names $v)
+    if cc -o "$tmp/version" "$root/tests/libztk/version.c" "$lib/lib$1.$ext" "$lib/lib$2.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
+        got="$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/version" 2>&1)"
+        if [ "$got" = "$(want_version $v)" ]; then echo "PASS: version.c $v"; else echo "FAIL: version.c $v: $got"; fail=1; fi
+    else
+        echo "FAIL: version.c $v does not build"; head -20 "$tmp/cc.log"; fail=1
+    fi
+done
+case "$levels" in *8.6*) ;; *) exit $fail ;; esac
 # A C program that links libtcl8.6 and libtk8.6 by name.
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
 if cc -o "$tmp/hello" "$root/tests/libztk/hello.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
     check hello.c "$root/tests/libztk/hello_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/hello" 2>&1)"
 else
