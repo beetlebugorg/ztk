@@ -1,0 +1,1 @@
+- `scene.Builder` has a recording mode (`Builder.record`, `src/record.zig`): each call adds a command to a `Recording` and adds its quads as before, and `Recording.replay` makes the same quads again, byte for byte. No widget records yet (docs/dev/widget-recording.md).
