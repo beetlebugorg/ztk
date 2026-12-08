@@ -74,8 +74,14 @@ pub const Atlas = struct {
     /// The place of an RGBA image in the image page, in texels: x, y, w,
     /// h. `key` names the image and its version: the same key gives the
     /// same place without a copy. Null for an image larger than the page.
+    /// A full page starts again empty: the frame paints again
+    /// (`restarted`), as for the coverage page, so no quad of the frame
+    /// keeps the place of an image that is gone.
     pub fn image(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
-        return a.images.put(a.gpa, key, width, height, rgba);
+        const before = a.images.restarts;
+        const uv = try a.images.put(a.gpa, key, width, height, rgba);
+        if (a.images.restarts != before) a.restarted = true;
+        return uv;
     }
 
     /// The place of the image `key` in the image page, or null when the

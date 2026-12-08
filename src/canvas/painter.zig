@@ -3,8 +3,9 @@
 //! one box quad each; the other shapes go through the coverage rows of
 //! `path.zig`, with the dash pieces and the stipple masks of the item. A
 //! text uses the shaping and the glyph atlas of the text engine, also at an
-//! angle. An image or a bitmap is one box quad for each run of equal pixels
-//! in a row.
+//! angle. An image or a bitmap is one image quad of the image page of the
+//! atlas, with the nearest texel; one that the page cannot hold is one box
+//! quad for each run of equal pixels in a row.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -1072,6 +1073,7 @@ pub const Painter = struct {
                 // logical pixel, so it reaches a screen of that scale 1:1.
                 const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt(ph.logicalWidth()), @floatFromInt(ph.logicalHeight()));
                 const key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
+                if (try p.pixImage(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph }, o)) return;
                 const qs = try p.pixQuads(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph });
                 try p.blit(qs, o);
             },
@@ -1095,7 +1097,9 @@ pub const Painter = struct {
                 const bgk: geom.Color = bgc orelse .{ .r = 0, .g = 0, .b = 0, .a = 0 };
                 const seed = @as(u64, fgc.r) | @as(u64, fgc.g) << 8 | @as(u64, fgc.b) << 16 | @as(u64, fgc.a) << 24 | @as(u64, bgk.r) << 32 | @as(u64, bgk.g) << 40 | @as(u64, bgk.b) << 48 | @as(u64, bgk.a) << 56;
                 const key = std.hash.Wyhash.hash(seed, bm.name);
-                const qs = try p.pixQuads(key, bm.w, bm.h, 1, PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } });
+                const bsrc = PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } };
+                if (try p.pixImage(key, bm.w, bm.h, 1, bsrc, o)) return;
+                const qs = try p.pixQuads(key, bm.w, bm.h, 1, bsrc);
                 try p.blit(qs, o);
             },
             .window, .path => {},
@@ -1123,6 +1127,34 @@ pub const Painter = struct {
             }
         }
     };
+
+    /// Draws an image or a bitmap as one image quad of the image page of
+    /// the atlas, with the nearest texel for each pixel, so a pixel of the
+    /// image is a sharp block at each scale, as the runs of boxes were.
+    /// The pixels go in the page once for each key. False when the page
+    /// cannot hold the image: the caller draws the runs of boxes.
+    fn pixImage(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc, o: [2]f64) !bool {
+        const atlas = &p.w.app.atlas;
+        if (wd == 0 or ht == 0) return true;
+        if (wd + 2 > atlas_mod.Atlas.page_size or ht + 2 > atlas_mod.Atlas.page_size) return false;
+        const uv = atlas.imageAt(key) orelse blk: {
+            const buf = try p.gpa.alloc(u8, @as(usize, wd) * ht * 4);
+            defer p.gpa.free(buf);
+            var y: u32 = 0;
+            while (y < ht) : (y += 1) {
+                var x: u32 = 0;
+                while (x < wd) : (x += 1) buf[(@as(usize, y) * wd + x) * 4 ..][0..4].* = src.at(x, y);
+            }
+            break :blk (try atlas.image(key, wd, ht, buf)) orelse return false;
+        };
+        const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
+        var q = quad(.{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s }, p.xf.clip, .{ 0, 0, 0, 0 });
+        q.kind = @backingInt(scene.Kind.image);
+        q.uv = uv;
+        q.params = .{ 1, 0, 0, 1 };
+        try p.add(q);
+        return true;
+    }
 
     /// The quads of an image at the origin, from the cache: one for each run of equal pixels in a row.
     /// `density` is the count of source pixels in one logical pixel along

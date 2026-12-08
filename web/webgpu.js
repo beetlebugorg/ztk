@@ -284,12 +284,18 @@ fn rampColor(q: Quad, t: f32) -> vec4f {
     return vec4f(v.fill.rgb * a, a);
   }
   if (q.kind == 3u) {
-    // The bilinear filter of the CPU renderer, on four texels of the image page.
-    let uu = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, vec2f(0.0), vec2f(1022.0));
-    let f = uu - floor(uu);
-    let i = vec2i(floor(uu));
-    var c = mix(mix(textureLoad(images, i, 0), textureLoad(images, i + vec2i(1, 0), 0), f.x),
-                mix(textureLoad(images, i + vec2i(0, 1), 0), textureLoad(images, i + vec2i(1, 1), 0), f.x), f.y);
+    // The bilinear filter of the CPU renderer, on four texels of the image page;
+    // with params.x 1, the one texel under the pixel (nearest).
+    var c: vec4f;
+    if (q.params.x > 0.5) {
+      c = textureLoad(images, vec2i(clamp(floor(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw)), vec2f(0.0), vec2f(1023.0))), 0);
+    } else {
+      let uu = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, vec2f(0.0), vec2f(1022.0));
+      let f = uu - floor(uu);
+      let i = vec2i(floor(uu));
+      c = mix(mix(textureLoad(images, i, 0), textureLoad(images, i + vec2i(1, 0), 0), f.x),
+              mix(textureLoad(images, i + vec2i(0, 1), 0), textureLoad(images, i + vec2i(1, 1), 0), f.x), f.y);
+    }
     if (u.p3 != 0u) { c = toP3(c); }
     let a = c.a * opacity;
     return vec4f(c.rgb * a, a);

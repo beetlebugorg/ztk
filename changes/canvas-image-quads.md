@@ -1,0 +1,1 @@
+- A canvas image or bitmap item is one image quad of the GPU, with the nearest texel for each pixel, in place of one box for each run of pixels; it stays sharp at each scale.
