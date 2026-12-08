@@ -31,17 +31,18 @@ foreach ($name in $Names) {
     $hw = [IntPtr]::Zero
     for ($i = 0; $i -lt 40 -and $hw -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh(); $hw = $p.MainWindowHandle }
     if ($hw -eq [IntPtr]::Zero) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "no window of $run" }
-    Start-Sleep -Seconds 2
-    $r = New-Object TitlebarShot+RECT; [TitlebarShot]::GetWindowRect($hw, [ref]$r) | Out-Null
-    $f = New-Object TitlebarShot+RECT; [TitlebarShot]::DwmGetWindowAttribute($hw, 9, [ref]$f, 16) | Out-Null
-    $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
-    $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
-    [TitlebarShot]::PrintWindow($hw, $dc, 2) | Out-Null
-    $g.ReleaseHdc($dc); $g.Dispose()
-    $crop = New-Object System.Drawing.Rectangle ($f.L - $r.L), ($f.T - $r.T), ($f.R - $f.L), ($f.B - $f.T)
-    $out = Join-Path $root "docs\site\shots\windows-titlebar-$name-$scheme.png"
-    $c = $bmp.Clone($crop, $bmp.PixelFormat); $c.Save($out); $c.Dispose(); $bmp.Dispose()
-    Stop-Process -Id $p.Id -Force
-    $out
+    try {
+      Start-Sleep -Seconds 2
+      $r = New-Object TitlebarShot+RECT; [TitlebarShot]::GetWindowRect($hw, [ref]$r) | Out-Null
+      $f = New-Object TitlebarShot+RECT; [TitlebarShot]::DwmGetWindowAttribute($hw, 9, [ref]$f, 16) | Out-Null
+      $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+      $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
+      [TitlebarShot]::PrintWindow($hw, $dc, 2) | Out-Null
+      $g.ReleaseHdc($dc); $g.Dispose()
+      $crop = New-Object System.Drawing.Rectangle ($f.L - $r.L), ($f.T - $r.T), ($f.R - $f.L), ($f.B - $f.T)
+      $out = Join-Path $root "docs\site\shots\windows-titlebar-$name-$scheme.png"
+      $c = $bmp.Clone($crop, $bmp.PixelFormat); $c.Save($out); $c.Dispose(); $bmp.Dispose()
+      $out
+    } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
   }
 }
