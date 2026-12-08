@@ -6,6 +6,42 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_checkbutton_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_text(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_checkbutton_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_state(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_activeforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_activeforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_checkbutton_get_anchor(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_anchor(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_bitmap(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_bitmap(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_compound(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_compound(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_image(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_image(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_checkbutton_get_indicatoron(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_checkbutton_get_indicatoron(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_checkbutton_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_justify(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_checkbutton_get_offrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_offrelief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_offvalue(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_offvalue(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_onvalue(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_onvalue(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_checkbutton_get_overrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_overrelief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_pady(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_checkbutton_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_checkbutton_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_checkbutton_get_selectcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_selectcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_selectimage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_selectimage(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_tristateimage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_tristateimage(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_checkbutton_get_tristatevalue(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_checkbutton_get_tristatevalue(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_underline(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_width(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_checkbutton_get_wraplength(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_checkbutton_get_wraplength(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -238,12 +274,11 @@ func (x Checkbutton) GetText() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_text(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_text(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_checkbutton_get_state).
@@ -253,9 +288,9 @@ func (x Checkbutton) GetState() (State, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_state(u.abi(), a, &out))
-	return stateOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return stateOf(int(r.v)), err
 }
 
 // GetActivebackground gives the option activebackground (ztk_checkbutton_get_activebackground).
@@ -265,12 +300,11 @@ func (x Checkbutton) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActiveforeground gives the option activeforeground (ztk_checkbutton_get_activeforeground).
@@ -280,12 +314,11 @@ func (x Checkbutton) GetActiveforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_activeforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetAnchor gives the option anchor (ztk_checkbutton_get_anchor).
@@ -295,9 +328,9 @@ func (x Checkbutton) GetAnchor() (Anchor, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_anchor(u.abi(), a, &out))
-	return anchorOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_anchor(u.abi(), a)
+	err = u.check(r.rc)
+	return anchorOf(int(r.v)), err
 }
 
 // GetBackground gives the option background (ztk_checkbutton_get_background).
@@ -307,12 +340,11 @@ func (x Checkbutton) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBitmap gives the option bitmap (ztk_checkbutton_get_bitmap).
@@ -322,12 +354,11 @@ func (x Checkbutton) GetBitmap() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_bitmap(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_bitmap(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_checkbutton_get_borderwidth).
@@ -337,9 +368,9 @@ func (x Checkbutton) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCompound gives the option compound (ztk_checkbutton_get_compound).
@@ -349,12 +380,11 @@ func (x Checkbutton) GetCompound() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_compound(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_compound(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_checkbutton_get_cursor).
@@ -364,12 +394,11 @@ func (x Checkbutton) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_checkbutton_get_disabledforeground).
@@ -379,12 +408,11 @@ func (x Checkbutton) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFont gives the option font (ztk_checkbutton_get_font).
@@ -394,12 +422,11 @@ func (x Checkbutton) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_checkbutton_get_foreground).
@@ -409,12 +436,11 @@ func (x Checkbutton) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_checkbutton_get_height).
@@ -424,9 +450,9 @@ func (x Checkbutton) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_checkbutton_get_highlightbackground).
@@ -436,12 +462,11 @@ func (x Checkbutton) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_checkbutton_get_highlightcolor).
@@ -451,12 +476,11 @@ func (x Checkbutton) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_checkbutton_get_highlightthickness).
@@ -466,9 +490,9 @@ func (x Checkbutton) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetImage gives the option image (ztk_checkbutton_get_image).
@@ -478,12 +502,11 @@ func (x Checkbutton) GetImage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_image(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_image(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetIndicatoron gives the option indicatoron (ztk_checkbutton_get_indicatoron).
@@ -493,9 +516,9 @@ func (x Checkbutton) GetIndicatoron() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_checkbutton_get_indicatoron(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_checkbutton_get_indicatoron(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetJustify gives the option justify (ztk_checkbutton_get_justify).
@@ -505,9 +528,9 @@ func (x Checkbutton) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetOffrelief gives the option offrelief (ztk_checkbutton_get_offrelief).
@@ -517,9 +540,9 @@ func (x Checkbutton) GetOffrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_offrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_offrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetOffvalue gives the option offvalue (ztk_checkbutton_get_offvalue).
@@ -529,12 +552,11 @@ func (x Checkbutton) GetOffvalue() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_offvalue(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_offvalue(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetOnvalue gives the option onvalue (ztk_checkbutton_get_onvalue).
@@ -544,12 +566,11 @@ func (x Checkbutton) GetOnvalue() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_onvalue(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_onvalue(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetOverrelief gives the option overrelief (ztk_checkbutton_get_overrelief).
@@ -559,9 +580,9 @@ func (x Checkbutton) GetOverrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_overrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_overrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetPadx gives the option padx (ztk_checkbutton_get_padx).
@@ -571,9 +592,9 @@ func (x Checkbutton) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_checkbutton_get_pady).
@@ -583,9 +604,9 @@ func (x Checkbutton) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_checkbutton_get_relief).
@@ -595,9 +616,9 @@ func (x Checkbutton) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_checkbutton_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_checkbutton_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSelectcolor gives the option selectcolor (ztk_checkbutton_get_selectcolor).
@@ -607,12 +628,11 @@ func (x Checkbutton) GetSelectcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_selectcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_selectcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectimage gives the option selectimage (ztk_checkbutton_get_selectimage).
@@ -622,12 +642,11 @@ func (x Checkbutton) GetSelectimage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_selectimage(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_selectimage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_checkbutton_get_takefocus).
@@ -637,12 +656,11 @@ func (x Checkbutton) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTristateimage gives the option tristateimage (ztk_checkbutton_get_tristateimage).
@@ -652,12 +670,11 @@ func (x Checkbutton) GetTristateimage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_tristateimage(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_tristateimage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTristatevalue gives the option tristatevalue (ztk_checkbutton_get_tristatevalue).
@@ -667,12 +684,11 @@ func (x Checkbutton) GetTristatevalue() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_checkbutton_get_tristatevalue(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_checkbutton_get_tristatevalue(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetUnderline gives the option underline (ztk_checkbutton_get_underline).
@@ -682,9 +698,9 @@ func (x Checkbutton) GetUnderline() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_underline(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_underline(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetWidth gives the option width (ztk_checkbutton_get_width).
@@ -694,9 +710,9 @@ func (x Checkbutton) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetWraplength gives the option wraplength (ztk_checkbutton_get_wraplength).
@@ -706,7 +722,7 @@ func (x Checkbutton) GetWraplength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_checkbutton_get_wraplength(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_checkbutton_get_wraplength(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

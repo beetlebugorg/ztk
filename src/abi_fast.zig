@@ -1,0 +1,62 @@
+//! The precompiled paths of the C ABI: a typed function for a call of
+//! src/api/calls.zig, which the generated ABI function tries before it
+//! makes the words of Tcl (tools/api-gen/calls.zig).
+//!
+//! The method dispatch of objc_msgSend is the model. A function checks the
+//! class of the widget, as objc_msgSend checks the isa of the object, and
+//! then calls the code of the widget with typed arguments: no words of
+//! Tcl, no lookup of a command, no compare of a subcommand name, and no
+//! copy of a result that the widget owns. For a widget of another class,
+//! or when Tcl must see the call (a trace), it returns null, and the ABI
+//! function takes the path of Tcl, so both paths give the same result.
+//!
+//! A function has the name of its call, the handle of the widget and the
+//! positional arguments of the call in their C types, and gives
+//! `Error!?Result`, or `Error!bool` for a call with no result: true when
+//! it ran the call. `Ui.fastWidget` gives the widget and spends the one
+//! compute unit of the call, as the path of Tcl does.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const abi = @import("abi.zig");
+const entry = @import("widgets/entry.zig");
+
+const Ui = abi.Ui;
+const Error = abi.Error;
+
+/// The text of an entry (`$w get`), which the entry owns.
+pub fn entry_get(ui: *Ui, h: u64) Error!?[]const u8 {
+    const w = (try ui.fastWidget(h)) orelse return null;
+    if (!entry.isEntry(w)) return null;
+    return entry.dataOf(w).edit.text();
+}
+
+/// `$w insert index text` of an entry.
+pub fn entry_insert(ui: *Ui, h: u64, index: [*:0]const u8, text: [*:0]const u8) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!entry.isEntry(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    const at = entry.parseIndex(w, app.it, .{ .str = std.mem.span(index) }) catch |e| return abi.refused(e);
+    if (!entry.isNormal(w)) return true;
+    entry.forgetHistory(w);
+    entry.insertChars(w, at, std.mem.span(text));
+    return true;
+}
+
+/// `$w delete first last` of an entry.
+pub fn entry_delete(ui: *Ui, h: u64, first: [*:0]const u8, last: [*:0]const u8) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!entry.isEntry(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    const a = entry.parseIndex(w, app.it, .{ .str = std.mem.span(first) }) catch |e| return abi.refused(e);
+    const b = entry.parseIndex(w, app.it, .{ .str = std.mem.span(last) }) catch |e| return abi.refused(e);
+    if (!entry.isNormal(w)) return true;
+    entry.forgetHistory(w);
+    entry.deleteChars(w, a, b);
+    return true;
+}

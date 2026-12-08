@@ -8,6 +8,10 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_treeview_insert(ztk_ui *ui, ztk_widget w, const char *parent, const char *index, const ztk_tree_item_options *opts) { ztk_go_str r; r.rc = ztk_treeview_insert(ui, w, parent, index, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_children(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_children(ui, w, item, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_selection(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -51,12 +55,11 @@ func (w Widget) TreeviewInsert(parent string, index string, o TreeItem) (string,
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_treeview_insert(u.abi(), h, parentC, indexC, &c, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_insert(u.abi(), h, parentC, indexC, &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // TreeviewDelete deletes an item of a treeview and its children (delete).
@@ -79,12 +82,11 @@ func (w Widget) TreeviewChildren(item string) (string, error) {
 		return "", err
 	}
 	itemC := cstr(item)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_treeview_children(u.abi(), h, itemC, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_children(u.abi(), h, itemC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // TreeviewSetCell sets the value of a column of an item of a treeview (set).
@@ -108,12 +110,11 @@ func (w Widget) TreeviewSelection() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_treeview_selection(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_treeview_selection(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // TreeviewSelect selects the items of a treeview, a Tcl list (selection set).

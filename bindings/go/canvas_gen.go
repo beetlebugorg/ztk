@@ -6,6 +6,32 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_canvas_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_canvas_get_closeenough(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_canvas_get_closeenough(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_canvas_get_confine(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_canvas_get_confine(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_insertbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_insertbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_insertborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_insertborderwidth(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_canvas_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_insertofftime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_canvas_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_insertontime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_canvas_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_offset(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_offset(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_canvas_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_canvas_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_scrollregion(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_scrollregion(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_selectbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_selectborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_selectborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_get_selectforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_selectforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_canvas_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_width(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_canvas_get_xscrollincrement(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_xscrollincrement(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_canvas_get_yscrollincrement(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_yscrollincrement(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -192,12 +218,11 @@ func (x Canvas) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_canvas_get_borderwidth).
@@ -207,9 +232,9 @@ func (x Canvas) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCloseenough gives the option closeenough (ztk_canvas_get_closeenough).
@@ -219,9 +244,9 @@ func (x Canvas) GetCloseenough() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_canvas_get_closeenough(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_canvas_get_closeenough(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetConfine gives the option confine (ztk_canvas_get_confine).
@@ -231,9 +256,9 @@ func (x Canvas) GetConfine() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_canvas_get_confine(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_canvas_get_confine(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_canvas_get_cursor).
@@ -243,12 +268,11 @@ func (x Canvas) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_canvas_get_height).
@@ -258,9 +282,9 @@ func (x Canvas) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_canvas_get_highlightbackground).
@@ -270,12 +294,11 @@ func (x Canvas) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_canvas_get_highlightcolor).
@@ -285,12 +308,11 @@ func (x Canvas) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_canvas_get_highlightthickness).
@@ -300,9 +322,9 @@ func (x Canvas) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertbackground gives the option insertbackground (ztk_canvas_get_insertbackground).
@@ -312,12 +334,11 @@ func (x Canvas) GetInsertbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_insertbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_insertbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetInsertborderwidth gives the option insertborderwidth (ztk_canvas_get_insertborderwidth).
@@ -327,9 +348,9 @@ func (x Canvas) GetInsertborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_insertborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_insertborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertofftime gives the option insertofftime (ztk_canvas_get_insertofftime).
@@ -339,9 +360,9 @@ func (x Canvas) GetInsertofftime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_insertofftime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_insertofftime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertontime gives the option insertontime (ztk_canvas_get_insertontime).
@@ -351,9 +372,9 @@ func (x Canvas) GetInsertontime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_insertontime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_insertontime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertwidth gives the option insertwidth (ztk_canvas_get_insertwidth).
@@ -363,9 +384,9 @@ func (x Canvas) GetInsertwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_insertwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_insertwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetOffset gives the option offset (ztk_canvas_get_offset).
@@ -375,12 +396,11 @@ func (x Canvas) GetOffset() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_offset(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_offset(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_canvas_get_relief).
@@ -390,9 +410,9 @@ func (x Canvas) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_canvas_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_canvas_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetScrollregion gives the option scrollregion (ztk_canvas_get_scrollregion).
@@ -402,12 +422,11 @@ func (x Canvas) GetScrollregion() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_scrollregion(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_scrollregion(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectbackground gives the option selectbackground (ztk_canvas_get_selectbackground).
@@ -417,12 +436,11 @@ func (x Canvas) GetSelectbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_selectbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_selectbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectborderwidth gives the option selectborderwidth (ztk_canvas_get_selectborderwidth).
@@ -432,9 +450,9 @@ func (x Canvas) GetSelectborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_selectborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_selectborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectforeground gives the option selectforeground (ztk_canvas_get_selectforeground).
@@ -444,12 +462,11 @@ func (x Canvas) GetSelectforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_selectforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_selectforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_canvas_get_state).
@@ -459,12 +476,11 @@ func (x Canvas) GetState() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_state(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_state(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_canvas_get_takefocus).
@@ -474,12 +490,11 @@ func (x Canvas) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_canvas_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_canvas_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_canvas_get_width).
@@ -489,9 +504,9 @@ func (x Canvas) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetXscrollincrement gives the option xscrollincrement (ztk_canvas_get_xscrollincrement).
@@ -501,9 +516,9 @@ func (x Canvas) GetXscrollincrement() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_xscrollincrement(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_xscrollincrement(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetYscrollincrement gives the option yscrollincrement (ztk_canvas_get_yscrollincrement).
@@ -513,7 +528,7 @@ func (x Canvas) GetYscrollincrement() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_canvas_get_yscrollincrement(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_canvas_get_yscrollincrement(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

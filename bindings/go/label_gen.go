@@ -6,6 +6,33 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_label_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_text(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_label_get_anchor(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_label_get_anchor(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_label_get_wraplength(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_wraplength(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_label_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_activeforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_activeforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_bitmap(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_bitmap(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_label_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_label_get_compound(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_compound(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_label_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_label_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_label_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_label_get_image(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_image(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_label_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_label_get_justify(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_label_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_label_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_pady(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_label_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_label_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_label_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_label_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_label_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_underline(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_label_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -187,12 +214,11 @@ func (x Label) GetText() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_text(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_text(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetAnchor gives the option anchor (ztk_label_get_anchor).
@@ -202,9 +228,9 @@ func (x Label) GetAnchor() (Anchor, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_label_get_anchor(u.abi(), a, &out))
-	return anchorOf(int(out)), err
+	r := C.ztk_go_label_get_anchor(u.abi(), a)
+	err = u.check(r.rc)
+	return anchorOf(int(r.v)), err
 }
 
 // GetWraplength gives the option wraplength (ztk_label_get_wraplength).
@@ -214,9 +240,9 @@ func (x Label) GetWraplength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_wraplength(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_wraplength(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetForeground gives the option foreground (ztk_label_get_foreground).
@@ -226,12 +252,11 @@ func (x Label) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_label_get_background).
@@ -241,12 +266,11 @@ func (x Label) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActivebackground gives the option activebackground (ztk_label_get_activebackground).
@@ -256,12 +280,11 @@ func (x Label) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActiveforeground gives the option activeforeground (ztk_label_get_activeforeground).
@@ -271,12 +294,11 @@ func (x Label) GetActiveforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_activeforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBitmap gives the option bitmap (ztk_label_get_bitmap).
@@ -286,12 +308,11 @@ func (x Label) GetBitmap() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_bitmap(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_bitmap(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_label_get_borderwidth).
@@ -301,9 +322,9 @@ func (x Label) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCompound gives the option compound (ztk_label_get_compound).
@@ -313,12 +334,11 @@ func (x Label) GetCompound() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_compound(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_compound(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_label_get_cursor).
@@ -328,12 +348,11 @@ func (x Label) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_label_get_disabledforeground).
@@ -343,12 +362,11 @@ func (x Label) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFont gives the option font (ztk_label_get_font).
@@ -358,12 +376,11 @@ func (x Label) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_label_get_height).
@@ -373,9 +390,9 @@ func (x Label) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_label_get_highlightbackground).
@@ -385,12 +402,11 @@ func (x Label) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_label_get_highlightcolor).
@@ -400,12 +416,11 @@ func (x Label) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_label_get_highlightthickness).
@@ -415,9 +430,9 @@ func (x Label) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetImage gives the option image (ztk_label_get_image).
@@ -427,12 +442,11 @@ func (x Label) GetImage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_image(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_image(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetJustify gives the option justify (ztk_label_get_justify).
@@ -442,9 +456,9 @@ func (x Label) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_label_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_label_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetPadx gives the option padx (ztk_label_get_padx).
@@ -454,9 +468,9 @@ func (x Label) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_label_get_pady).
@@ -466,9 +480,9 @@ func (x Label) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_label_get_relief).
@@ -478,9 +492,9 @@ func (x Label) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_label_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_label_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetState gives the option state (ztk_label_get_state).
@@ -490,12 +504,11 @@ func (x Label) GetState() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_state(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_state(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_label_get_takefocus).
@@ -505,12 +518,11 @@ func (x Label) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_label_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_label_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetUnderline gives the option underline (ztk_label_get_underline).
@@ -520,9 +532,9 @@ func (x Label) GetUnderline() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_underline(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_underline(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetWidth gives the option width (ztk_label_get_width).
@@ -532,7 +544,7 @@ func (x Label) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_label_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_label_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

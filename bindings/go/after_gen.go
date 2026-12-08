@@ -8,6 +8,9 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_after(ztk_ui *ui, int64_t ms, ztk_callback command, void *command_data) { ztk_go_str r; r.rc = ztk_after(ui, ms, command, command_data, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_after_idle(ztk_ui *ui, ztk_callback command, void *command_data) { ztk_go_str r; r.rc = ztk_after_idle(ui, command, command_data, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -15,24 +18,22 @@ import "C"
 func (u *App) After(ms int, command func(w Widget)) (string, error) {
 	var err error
 	commandC, commandData := u.callback(command)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_after(u.abi(), C.int64_t(ms), commandC, commandData, &out, &n)); err != nil {
+	r := C.ztk_go_after(u.abi(), C.int64_t(ms), commandC, commandData)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // AfterIdle runs the command one time when the app has no events to run, and gives the id of the timer for after_cancel (after idle).
 func (u *App) AfterIdle(command func(w Widget)) (string, error) {
 	var err error
 	commandC, commandData := u.callback(command)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_after_idle(u.abi(), commandC, commandData, &out, &n)); err != nil {
+	r := C.ztk_go_after_idle(u.abi(), commandC, commandData)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // AfterCancel stops the timer of an id of after or after_idle before it runs (after cancel).

@@ -6,6 +6,23 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_frame_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_width(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_frame_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_height(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_frame_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_frame_get_relief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_frame_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_frame_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_colormap(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_colormap(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_frame_get_container(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_frame_get_container(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_frame_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_frame_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_frame_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_frame_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_pady(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_frame_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_visual(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_visual(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -140,9 +157,9 @@ func (x Frame) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHeight gives the option height (ztk_frame_get_height).
@@ -152,9 +169,9 @@ func (x Frame) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_frame_get_relief).
@@ -164,9 +181,9 @@ func (x Frame) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_frame_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_frame_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_frame_get_borderwidth).
@@ -176,9 +193,9 @@ func (x Frame) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetBackground gives the option background (ztk_frame_get_background).
@@ -188,12 +205,11 @@ func (x Frame) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_frame_get_class).
@@ -203,12 +219,11 @@ func (x Frame) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetColormap gives the option colormap (ztk_frame_get_colormap).
@@ -218,12 +233,11 @@ func (x Frame) GetColormap() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_colormap(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_colormap(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetContainer gives the option container (ztk_frame_get_container).
@@ -233,9 +247,9 @@ func (x Frame) GetContainer() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_frame_get_container(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_frame_get_container(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_frame_get_cursor).
@@ -245,12 +259,11 @@ func (x Frame) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_frame_get_highlightbackground).
@@ -260,12 +273,11 @@ func (x Frame) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_frame_get_highlightcolor).
@@ -275,12 +287,11 @@ func (x Frame) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_frame_get_highlightthickness).
@@ -290,9 +301,9 @@ func (x Frame) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPadx gives the option padx (ztk_frame_get_padx).
@@ -302,9 +313,9 @@ func (x Frame) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_frame_get_pady).
@@ -314,9 +325,9 @@ func (x Frame) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_frame_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_frame_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_frame_get_takefocus).
@@ -326,12 +337,11 @@ func (x Frame) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetVisual gives the option visual (ztk_frame_get_visual).
@@ -341,10 +351,9 @@ func (x Frame) GetVisual() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_frame_get_visual(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_frame_get_visual(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

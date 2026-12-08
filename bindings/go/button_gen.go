@@ -6,6 +6,37 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_button_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_text(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_button_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_button_get_state(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_width(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_button_get_anchor(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_button_get_anchor(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_button_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_activeforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_activeforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_bitmap(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_bitmap(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_button_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_button_get_compound(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_compound(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_default(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_default(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_button_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_button_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_button_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_button_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_button_get_image(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_image(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_button_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_button_get_justify(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_button_get_overrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_button_get_overrelief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_padx(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_pady(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_button_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_button_get_relief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_repeatdelay(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_repeatdelay(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_repeatinterval(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_repeatinterval(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_button_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_button_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_underline(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_button_get_wraplength(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_button_get_wraplength(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -214,12 +245,11 @@ func (x Button) GetText() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_text(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_text(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_button_get_state).
@@ -229,9 +259,9 @@ func (x Button) GetState() (State, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_button_get_state(u.abi(), a, &out))
-	return stateOf(int(out)), err
+	r := C.ztk_go_button_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return stateOf(int(r.v)), err
 }
 
 // The width in characters, or 0 for the width of the text.
@@ -243,9 +273,9 @@ func (x Button) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetAnchor gives the option anchor (ztk_button_get_anchor).
@@ -255,9 +285,9 @@ func (x Button) GetAnchor() (Anchor, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_button_get_anchor(u.abi(), a, &out))
-	return anchorOf(int(out)), err
+	r := C.ztk_go_button_get_anchor(u.abi(), a)
+	err = u.check(r.rc)
+	return anchorOf(int(r.v)), err
 }
 
 // GetActivebackground gives the option activebackground (ztk_button_get_activebackground).
@@ -267,12 +297,11 @@ func (x Button) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActiveforeground gives the option activeforeground (ztk_button_get_activeforeground).
@@ -282,12 +311,11 @@ func (x Button) GetActiveforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_activeforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_button_get_background).
@@ -297,12 +325,11 @@ func (x Button) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBitmap gives the option bitmap (ztk_button_get_bitmap).
@@ -312,12 +339,11 @@ func (x Button) GetBitmap() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_bitmap(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_bitmap(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_button_get_borderwidth).
@@ -327,9 +353,9 @@ func (x Button) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCompound gives the option compound (ztk_button_get_compound).
@@ -339,12 +365,11 @@ func (x Button) GetCompound() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_compound(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_compound(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_button_get_cursor).
@@ -354,12 +379,11 @@ func (x Button) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDefault gives the option default_ (ztk_button_get_default).
@@ -369,12 +393,11 @@ func (x Button) GetDefault() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_default(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_default(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_button_get_disabledforeground).
@@ -384,12 +407,11 @@ func (x Button) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFont gives the option font (ztk_button_get_font).
@@ -399,12 +421,11 @@ func (x Button) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_button_get_foreground).
@@ -414,12 +435,11 @@ func (x Button) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_button_get_height).
@@ -429,9 +449,9 @@ func (x Button) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_button_get_highlightbackground).
@@ -441,12 +461,11 @@ func (x Button) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_button_get_highlightcolor).
@@ -456,12 +475,11 @@ func (x Button) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_button_get_highlightthickness).
@@ -471,9 +489,9 @@ func (x Button) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetImage gives the option image (ztk_button_get_image).
@@ -483,12 +501,11 @@ func (x Button) GetImage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_image(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_image(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetJustify gives the option justify (ztk_button_get_justify).
@@ -498,9 +515,9 @@ func (x Button) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_button_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_button_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetOverrelief gives the option overrelief (ztk_button_get_overrelief).
@@ -510,9 +527,9 @@ func (x Button) GetOverrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_button_get_overrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_button_get_overrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetPadx gives the option padx (ztk_button_get_padx).
@@ -522,9 +539,9 @@ func (x Button) GetPadx() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_padx(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_padx(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetPady gives the option pady (ztk_button_get_pady).
@@ -534,9 +551,9 @@ func (x Button) GetPady() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_pady(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_pady(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_button_get_relief).
@@ -546,9 +563,9 @@ func (x Button) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_button_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_button_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetRepeatdelay gives the option repeatdelay (ztk_button_get_repeatdelay).
@@ -558,9 +575,9 @@ func (x Button) GetRepeatdelay() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_repeatdelay(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_repeatdelay(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRepeatinterval gives the option repeatinterval (ztk_button_get_repeatinterval).
@@ -570,9 +587,9 @@ func (x Button) GetRepeatinterval() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_repeatinterval(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_repeatinterval(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_button_get_takefocus).
@@ -582,12 +599,11 @@ func (x Button) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_button_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_button_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetUnderline gives the option underline (ztk_button_get_underline).
@@ -597,9 +613,9 @@ func (x Button) GetUnderline() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_underline(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_underline(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetWraplength gives the option wraplength (ztk_button_get_wraplength).
@@ -609,7 +625,7 @@ func (x Button) GetWraplength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_button_get_wraplength(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_button_get_wraplength(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

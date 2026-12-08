@@ -34,7 +34,7 @@ export fn ztk_widget_path(ui: *Ui, h: u64, out: *[*:0]const u8) c_int {
         return 0;
     }
     const w = ui.widget(h) catch |e| return ui.fail(e);
-    out.* = ui.paths.get(h).?.ptr[0..w.path.len :0];
+    out.* = ui.paths.get(h).?.path.ptr[0..w.path.len :0];
     return 0;
 }
 

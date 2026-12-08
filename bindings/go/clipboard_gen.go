@@ -8,6 +8,8 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_clipboard_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_clipboard_get(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -41,10 +43,9 @@ func (w Widget) ClipboardGet() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_clipboard_get(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_clipboard_get(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

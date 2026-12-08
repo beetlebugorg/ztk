@@ -6,6 +6,22 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_bool ztk_go_menu_get_tearoff(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_menu_get_tearoff(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_menu_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_menu_get_activeborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_menu_get_activeborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_menu_get_activeforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_activeforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_menu_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_menu_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_menu_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_menu_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_menu_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_menu_get_selectcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_selectcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_title(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_title(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_menu_get_type(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_type(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -148,9 +164,9 @@ func (x Menu) GetTearoff() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_menu_get_tearoff(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_menu_get_tearoff(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetActivebackground gives the option activebackground (ztk_menu_get_activebackground).
@@ -160,12 +176,11 @@ func (x Menu) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetActiveborderwidth gives the option activeborderwidth (ztk_menu_get_activeborderwidth).
@@ -175,9 +190,9 @@ func (x Menu) GetActiveborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_menu_get_activeborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_menu_get_activeborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetActiveforeground gives the option activeforeground (ztk_menu_get_activeforeground).
@@ -187,12 +202,11 @@ func (x Menu) GetActiveforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_activeforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_activeforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_menu_get_background).
@@ -202,12 +216,11 @@ func (x Menu) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_menu_get_borderwidth).
@@ -217,9 +230,9 @@ func (x Menu) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_menu_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_menu_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_menu_get_cursor).
@@ -229,12 +242,11 @@ func (x Menu) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_menu_get_disabledforeground).
@@ -244,12 +256,11 @@ func (x Menu) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetFont gives the option font (ztk_menu_get_font).
@@ -259,12 +270,11 @@ func (x Menu) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_menu_get_foreground).
@@ -274,12 +284,11 @@ func (x Menu) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_menu_get_relief).
@@ -289,9 +298,9 @@ func (x Menu) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_menu_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_menu_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSelectcolor gives the option selectcolor (ztk_menu_get_selectcolor).
@@ -301,12 +310,11 @@ func (x Menu) GetSelectcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_selectcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_selectcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_menu_get_takefocus).
@@ -316,12 +324,11 @@ func (x Menu) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTitle gives the option title (ztk_menu_get_title).
@@ -331,12 +338,11 @@ func (x Menu) GetTitle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_title(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_title(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetType gives the option type_ (ztk_menu_get_type).
@@ -346,10 +352,9 @@ func (x Menu) GetType() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_menu_get_type(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_menu_get_type(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

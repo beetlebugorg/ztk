@@ -6,6 +6,35 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_f64 ztk_go_scale_get_from(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_scale_get_from(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_scale_get_to(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_scale_get_to(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_scale_get_resolution(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_scale_get_resolution(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_scale_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scale_get_orient(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scale_get_length(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_length(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_scale_get_showvalue(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_scale_get_showvalue(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_label(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_label(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_scale_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scale_get_state(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_activebackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scale_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_f64 ztk_go_scale_get_bigincrement(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_scale_get_bigincrement(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scale_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scale_get_digits(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_digits(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scale_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scale_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_scale_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scale_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_scale_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scale_get_relief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scale_get_repeatdelay(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_repeatdelay(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scale_get_repeatinterval(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_repeatinterval(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_scale_get_sliderlength(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_sliderlength(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_scale_get_sliderrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_scale_get_sliderrelief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_f64 ztk_go_scale_get_tickinterval(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_scale_get_tickinterval(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_scale_get_troughcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_scale_get_troughcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_scale_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_scale_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -213,9 +242,9 @@ func (x Scale) GetFrom() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_scale_get_from(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_scale_get_from(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetTo gives the option to (ztk_scale_get_to).
@@ -225,9 +254,9 @@ func (x Scale) GetTo() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_scale_get_to(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_scale_get_to(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // The step of the number: 1 gives whole numbers, 0.1 one decimal.
@@ -239,9 +268,9 @@ func (x Scale) GetResolution() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_scale_get_resolution(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_scale_get_resolution(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetOrient gives the option orient (ztk_scale_get_orient).
@@ -251,9 +280,9 @@ func (x Scale) GetOrient() (Orient, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scale_get_orient(u.abi(), a, &out))
-	return orientOf(int(out)), err
+	r := C.ztk_go_scale_get_orient(u.abi(), a)
+	err = u.check(r.rc)
+	return orientOf(int(r.v)), err
 }
 
 // The length of the slider in pixels.
@@ -265,9 +294,9 @@ func (x Scale) GetLength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_length(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_length(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // True: the number shows next to the slider.
@@ -279,9 +308,9 @@ func (x Scale) GetShowvalue() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_scale_get_showvalue(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_scale_get_showvalue(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // A title over the slider.
@@ -293,12 +322,11 @@ func (x Scale) GetLabel() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_label(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_label(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_scale_get_state).
@@ -308,9 +336,9 @@ func (x Scale) GetState() (State, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scale_get_state(u.abi(), a, &out))
-	return stateOf(int(out)), err
+	r := C.ztk_go_scale_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return stateOf(int(r.v)), err
 }
 
 // GetActivebackground gives the option activebackground (ztk_scale_get_activebackground).
@@ -320,12 +348,11 @@ func (x Scale) GetActivebackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_activebackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_activebackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBackground gives the option background (ztk_scale_get_background).
@@ -335,12 +362,11 @@ func (x Scale) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBigincrement gives the option bigincrement (ztk_scale_get_bigincrement).
@@ -350,9 +376,9 @@ func (x Scale) GetBigincrement() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_scale_get_bigincrement(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_scale_get_bigincrement(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_scale_get_borderwidth).
@@ -362,9 +388,9 @@ func (x Scale) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_scale_get_cursor).
@@ -374,12 +400,11 @@ func (x Scale) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDigits gives the option digits (ztk_scale_get_digits).
@@ -389,9 +414,9 @@ func (x Scale) GetDigits() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_digits(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_digits(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetFont gives the option font (ztk_scale_get_font).
@@ -401,12 +426,11 @@ func (x Scale) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_scale_get_foreground).
@@ -416,12 +440,11 @@ func (x Scale) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_scale_get_highlightbackground).
@@ -431,12 +454,11 @@ func (x Scale) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_scale_get_highlightcolor).
@@ -446,12 +468,11 @@ func (x Scale) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_scale_get_highlightthickness).
@@ -461,9 +482,9 @@ func (x Scale) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRelief gives the option relief (ztk_scale_get_relief).
@@ -473,9 +494,9 @@ func (x Scale) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scale_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_scale_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetRepeatdelay gives the option repeatdelay (ztk_scale_get_repeatdelay).
@@ -485,9 +506,9 @@ func (x Scale) GetRepeatdelay() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_repeatdelay(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_repeatdelay(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetRepeatinterval gives the option repeatinterval (ztk_scale_get_repeatinterval).
@@ -497,9 +518,9 @@ func (x Scale) GetRepeatinterval() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_repeatinterval(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_repeatinterval(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSliderlength gives the option sliderlength (ztk_scale_get_sliderlength).
@@ -509,9 +530,9 @@ func (x Scale) GetSliderlength() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_sliderlength(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_sliderlength(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSliderrelief gives the option sliderrelief (ztk_scale_get_sliderrelief).
@@ -521,9 +542,9 @@ func (x Scale) GetSliderrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_scale_get_sliderrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_scale_get_sliderrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_scale_get_takefocus).
@@ -533,12 +554,11 @@ func (x Scale) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTickinterval gives the option tickinterval (ztk_scale_get_tickinterval).
@@ -548,9 +568,9 @@ func (x Scale) GetTickinterval() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.double
-	err = u.check(C.ztk_scale_get_tickinterval(u.abi(), a, &out))
-	return float64(out), err
+	r := C.ztk_go_scale_get_tickinterval(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetTroughcolor gives the option troughcolor (ztk_scale_get_troughcolor).
@@ -560,12 +580,11 @@ func (x Scale) GetTroughcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_scale_get_troughcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_scale_get_troughcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_scale_get_width).
@@ -575,7 +594,7 @@ func (x Scale) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_scale_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_scale_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

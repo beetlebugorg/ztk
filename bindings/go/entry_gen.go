@@ -6,6 +6,38 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_i64 ztk_go_entry_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_width(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_show(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_show(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_entry_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_entry_get_state(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_entry_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_entry_get_justify(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_entry_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_disabledbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_disabledbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_disabledforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_disabledforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_entry_get_exportselection(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_entry_get_exportselection(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_font(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_font(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_foreground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_foreground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_highlightbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_highlightbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_entry_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_highlightthickness(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_insertbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_insertbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_entry_get_insertborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertborderwidth(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_entry_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertofftime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_entry_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertontime(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_entry_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_readonlybackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_readonlybackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_entry_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_entry_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_selectbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_entry_get_selectborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_selectborderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_selectforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_selectforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_validate(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_validate(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_placeholder(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_placeholder(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_entry_get_placeholderforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_placeholderforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_entry_get_spellcheck(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_entry_get_spellcheck(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_spelllanguage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_spelllanguage(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -228,9 +260,9 @@ func (x Entry) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // A character that the entry shows in place of each character of
@@ -243,12 +275,11 @@ func (x Entry) GetShow() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_show(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_show(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetState gives the option state (ztk_entry_get_state).
@@ -258,9 +289,9 @@ func (x Entry) GetState() (EntryState, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_entry_get_state(u.abi(), a, &out))
-	return entryStateOf(int(out)), err
+	r := C.ztk_go_entry_get_state(u.abi(), a)
+	err = u.check(r.rc)
+	return entryStateOf(int(r.v)), err
 }
 
 // GetJustify gives the option justify (ztk_entry_get_justify).
@@ -270,9 +301,9 @@ func (x Entry) GetJustify() (Justify, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_entry_get_justify(u.abi(), a, &out))
-	return justifyOf(int(out)), err
+	r := C.ztk_go_entry_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetBackground gives the option background (ztk_entry_get_background).
@@ -282,12 +313,11 @@ func (x Entry) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_entry_get_borderwidth).
@@ -297,9 +327,9 @@ func (x Entry) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_entry_get_cursor).
@@ -309,12 +339,11 @@ func (x Entry) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledbackground gives the option disabledbackground (ztk_entry_get_disabledbackground).
@@ -324,12 +353,11 @@ func (x Entry) GetDisabledbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_disabledbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_disabledbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetDisabledforeground gives the option disabledforeground (ztk_entry_get_disabledforeground).
@@ -339,12 +367,11 @@ func (x Entry) GetDisabledforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_disabledforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_disabledforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetExportselection gives the option exportselection (ztk_entry_get_exportselection).
@@ -354,9 +381,9 @@ func (x Entry) GetExportselection() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_entry_get_exportselection(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_entry_get_exportselection(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetFont gives the option font (ztk_entry_get_font).
@@ -366,12 +393,11 @@ func (x Entry) GetFont() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_font(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_font(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetForeground gives the option foreground (ztk_entry_get_foreground).
@@ -381,12 +407,11 @@ func (x Entry) GetForeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_foreground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_foreground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightbackground gives the option highlightbackground (ztk_entry_get_highlightbackground).
@@ -396,12 +421,11 @@ func (x Entry) GetHighlightbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_highlightbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_highlightbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightcolor gives the option highlightcolor (ztk_entry_get_highlightcolor).
@@ -411,12 +435,11 @@ func (x Entry) GetHighlightcolor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_highlightcolor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_highlightcolor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHighlightthickness gives the option highlightthickness (ztk_entry_get_highlightthickness).
@@ -426,9 +449,9 @@ func (x Entry) GetHighlightthickness() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_highlightthickness(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_highlightthickness(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertbackground gives the option insertbackground (ztk_entry_get_insertbackground).
@@ -438,12 +461,11 @@ func (x Entry) GetInsertbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_insertbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_insertbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetInsertborderwidth gives the option insertborderwidth (ztk_entry_get_insertborderwidth).
@@ -453,9 +475,9 @@ func (x Entry) GetInsertborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_insertborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_insertborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertofftime gives the option insertofftime (ztk_entry_get_insertofftime).
@@ -465,9 +487,9 @@ func (x Entry) GetInsertofftime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_insertofftime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_insertofftime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertontime gives the option insertontime (ztk_entry_get_insertontime).
@@ -477,9 +499,9 @@ func (x Entry) GetInsertontime() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_insertontime(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_insertontime(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetInsertwidth gives the option insertwidth (ztk_entry_get_insertwidth).
@@ -489,9 +511,9 @@ func (x Entry) GetInsertwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_insertwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_insertwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetReadonlybackground gives the option readonlybackground (ztk_entry_get_readonlybackground).
@@ -501,12 +523,11 @@ func (x Entry) GetReadonlybackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_readonlybackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_readonlybackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_entry_get_relief).
@@ -516,9 +537,9 @@ func (x Entry) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_entry_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_entry_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSelectbackground gives the option selectbackground (ztk_entry_get_selectbackground).
@@ -528,12 +549,11 @@ func (x Entry) GetSelectbackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_selectbackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_selectbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSelectborderwidth gives the option selectborderwidth (ztk_entry_get_selectborderwidth).
@@ -543,9 +563,9 @@ func (x Entry) GetSelectborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_entry_get_selectborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_entry_get_selectborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSelectforeground gives the option selectforeground (ztk_entry_get_selectforeground).
@@ -555,12 +575,11 @@ func (x Entry) GetSelectforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_selectforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_selectforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetTakefocus gives the option takefocus (ztk_entry_get_takefocus).
@@ -570,12 +589,11 @@ func (x Entry) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetValidate gives the option validate (ztk_entry_get_validate).
@@ -585,12 +603,11 @@ func (x Entry) GetValidate() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_validate(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_validate(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholder gives the option placeholder (ztk_entry_get_placeholder).
@@ -600,12 +617,11 @@ func (x Entry) GetPlaceholder() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_placeholder(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_placeholder(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetPlaceholderforeground gives the option placeholderforeground (ztk_entry_get_placeholderforeground).
@@ -615,12 +631,11 @@ func (x Entry) GetPlaceholderforeground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_placeholderforeground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_placeholderforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSpellcheck gives the option spellcheck (ztk_entry_get_spellcheck).
@@ -630,9 +645,9 @@ func (x Entry) GetSpellcheck() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_entry_get_spellcheck(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_entry_get_spellcheck(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetSpelllanguage gives the option spelllanguage (ztk_entry_get_spelllanguage).
@@ -642,10 +657,9 @@ func (x Entry) GetSpelllanguage() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_entry_get_spelllanguage(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_entry_get_spelllanguage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

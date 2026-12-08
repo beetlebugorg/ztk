@@ -6,6 +6,25 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_panedwindow_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_get_background(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_borderwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_panedwindow_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_handlepad(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_handlepad(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_handlesize(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_handlesize(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_height(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_panedwindow_get_opaqueresize(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_panedwindow_get_opaqueresize(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_panedwindow_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_get_orient(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_panedwindow_get_proxybackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_get_proxybackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_proxyborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_proxyborderwidth(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_panedwindow_get_proxyrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_panedwindow_get_proxyrelief(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_panedwindow_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_panedwindow_get_relief(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_panedwindow_get_sashcursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_panedwindow_get_sashcursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_sashpad(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_sashpad(ui, w, &r.v); return r; }
+static ztk_go_int ztk_go_panedwindow_get_sashrelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_panedwindow_get_sashrelief(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_sashwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_sashwidth(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_panedwindow_get_showhandle(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_panedwindow_get_showhandle(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_panedwindow_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_panedwindow_get_width(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -155,12 +174,11 @@ func (x Panedwindow) GetBackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_panedwindow_get_background(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_panedwindow_get_background(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_panedwindow_get_borderwidth).
@@ -170,9 +188,9 @@ func (x Panedwindow) GetBorderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_borderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_borderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetCursor gives the option cursor (ztk_panedwindow_get_cursor).
@@ -182,12 +200,11 @@ func (x Panedwindow) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_panedwindow_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_panedwindow_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHandlepad gives the option handlepad (ztk_panedwindow_get_handlepad).
@@ -197,9 +214,9 @@ func (x Panedwindow) GetHandlepad() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_handlepad(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_handlepad(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHandlesize gives the option handlesize (ztk_panedwindow_get_handlesize).
@@ -209,9 +226,9 @@ func (x Panedwindow) GetHandlesize() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_handlesize(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_handlesize(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHeight gives the option height (ztk_panedwindow_get_height).
@@ -221,9 +238,9 @@ func (x Panedwindow) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetOpaqueresize gives the option opaqueresize (ztk_panedwindow_get_opaqueresize).
@@ -233,9 +250,9 @@ func (x Panedwindow) GetOpaqueresize() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_panedwindow_get_opaqueresize(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_panedwindow_get_opaqueresize(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetOrient gives the option orient (ztk_panedwindow_get_orient).
@@ -245,12 +262,11 @@ func (x Panedwindow) GetOrient() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_panedwindow_get_orient(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_panedwindow_get_orient(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetProxybackground gives the option proxybackground (ztk_panedwindow_get_proxybackground).
@@ -260,12 +276,11 @@ func (x Panedwindow) GetProxybackground() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_panedwindow_get_proxybackground(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_panedwindow_get_proxybackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetProxyborderwidth gives the option proxyborderwidth (ztk_panedwindow_get_proxyborderwidth).
@@ -275,9 +290,9 @@ func (x Panedwindow) GetProxyborderwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_proxyborderwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_proxyborderwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetProxyrelief gives the option proxyrelief (ztk_panedwindow_get_proxyrelief).
@@ -287,9 +302,9 @@ func (x Panedwindow) GetProxyrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_panedwindow_get_proxyrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_panedwindow_get_proxyrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetRelief gives the option relief (ztk_panedwindow_get_relief).
@@ -299,9 +314,9 @@ func (x Panedwindow) GetRelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_panedwindow_get_relief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_panedwindow_get_relief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSashcursor gives the option sashcursor (ztk_panedwindow_get_sashcursor).
@@ -311,12 +326,11 @@ func (x Panedwindow) GetSashcursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_panedwindow_get_sashcursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_panedwindow_get_sashcursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetSashpad gives the option sashpad (ztk_panedwindow_get_sashpad).
@@ -326,9 +340,9 @@ func (x Panedwindow) GetSashpad() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_sashpad(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_sashpad(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetSashrelief gives the option sashrelief (ztk_panedwindow_get_sashrelief).
@@ -338,9 +352,9 @@ func (x Panedwindow) GetSashrelief() (Relief, error) {
 	if err != nil {
 		return "", err
 	}
-	var out C.int
-	err = u.check(C.ztk_panedwindow_get_sashrelief(u.abi(), a, &out))
-	return reliefOf(int(out)), err
+	r := C.ztk_go_panedwindow_get_sashrelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetSashwidth gives the option sashwidth (ztk_panedwindow_get_sashwidth).
@@ -350,9 +364,9 @@ func (x Panedwindow) GetSashwidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_sashwidth(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_sashwidth(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetShowhandle gives the option showhandle (ztk_panedwindow_get_showhandle).
@@ -362,9 +376,9 @@ func (x Panedwindow) GetShowhandle() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var out C.bool
-	err = u.check(C.ztk_panedwindow_get_showhandle(u.abi(), a, &out))
-	return bool(out), err
+	r := C.ztk_go_panedwindow_get_showhandle(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // GetWidth gives the option width (ztk_panedwindow_get_width).
@@ -374,7 +388,7 @@ func (x Panedwindow) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_panedwindow_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_panedwindow_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }

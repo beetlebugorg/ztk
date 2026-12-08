@@ -6,6 +6,14 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_ttk_panedwindow_get_orient(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_orient(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_ttk_panedwindow_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_panedwindow_get_width(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_ttk_panedwindow_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_panedwindow_get_height(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_ttk_panedwindow_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_panedwindow_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_cursor(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_panedwindow_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_style(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_panedwindow_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_panedwindow_get_class(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -99,12 +107,11 @@ func (x TtkPanedwindow) GetOrient() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_panedwindow_get_orient(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_panedwindow_get_orient(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetWidth gives the option width (ztk_ttk_panedwindow_get_width).
@@ -114,9 +121,9 @@ func (x TtkPanedwindow) GetWidth() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_ttk_panedwindow_get_width(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_ttk_panedwindow_get_width(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetHeight gives the option height (ztk_ttk_panedwindow_get_height).
@@ -126,9 +133,9 @@ func (x TtkPanedwindow) GetHeight() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var out C.int64_t
-	err = u.check(C.ztk_ttk_panedwindow_get_height(u.abi(), a, &out))
-	return int(out), err
+	r := C.ztk_go_ttk_panedwindow_get_height(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_ttk_panedwindow_get_takefocus).
@@ -138,12 +145,11 @@ func (x TtkPanedwindow) GetTakefocus() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_panedwindow_get_takefocus(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_panedwindow_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetCursor gives the option cursor (ztk_ttk_panedwindow_get_cursor).
@@ -153,12 +159,11 @@ func (x TtkPanedwindow) GetCursor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_panedwindow_get_cursor(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_panedwindow_get_cursor(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetStyle gives the option style (ztk_ttk_panedwindow_get_style).
@@ -168,12 +173,11 @@ func (x TtkPanedwindow) GetStyle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_panedwindow_get_style(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_panedwindow_get_style(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetClass gives the option class_ (ztk_ttk_panedwindow_get_class).
@@ -183,10 +187,9 @@ func (x TtkPanedwindow) GetClass() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err := u.check(C.ztk_ttk_panedwindow_get_class(u.abi(), a, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_panedwindow_get_class(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

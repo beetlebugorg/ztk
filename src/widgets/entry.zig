@@ -276,7 +276,7 @@ pub fn placeholderColor(w: *const Widget, c: geom.Color) geom.Color {
     return @import("../style.zig").readableOn(w.style.background, c, 160, 4.5);
 }
 
-fn isNormal(w: *const Widget) bool {
+pub fn isNormal(w: *const Widget) bool {
     // A `ttk::entry` reads its state flags, which `state` changes too.
     if (w.class.ttk) return !w.state.disabled and !w.state.readonly;
     const st = options.get(w, "-state").value;
@@ -1109,7 +1109,7 @@ fn record(w: *Widget, typing: bool) void {
 }
 
 /// A change by a script ends the history of the user.
-fn forgetHistory(w: *Widget) void {
+pub fn forgetHistory(w: *Widget) void {
     const d = dataOf(w);
     freeSnaps(w.app.gpa, &d.undo);
     freeSnaps(w.app.gpa, &d.redo);

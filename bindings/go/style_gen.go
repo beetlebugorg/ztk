@@ -8,6 +8,16 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_style_add(ztk_ui *ui, const char *css) { ztk_go_str r; r.rc = ztk_style_add(ui, css, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_load(ztk_ui *ui, const char *file) { ztk_go_str r; r.rc = ztk_style_load(ui, file, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_diagnostics(ztk_ui *ui, const char *id) { ztk_go_str r; r.rc = ztk_style_diagnostics(ui, id, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_theme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_theme(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_scheme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_scheme(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_cursors(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_cursors(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_system(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_system(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_classes(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_classes(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_style_lookup(ztk_ui *ui, const char *style, const char *option) { ztk_go_str r; r.rc = ztk_ttk_style_lookup(ui, style, option, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -15,24 +25,22 @@ import "C"
 func (u *App) StyleAdd(css string) (string, error) {
 	var err error
 	cssC := cstr(css)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_add(u.abi(), cssC, &out, &n)); err != nil {
+	r := C.ztk_go_style_add(u.abi(), cssC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleLoad adds the stylesheet of a file of the folder of the main script, and gives its id (ztk::style load).
 func (u *App) StyleLoad(file string) (string, error) {
 	var err error
 	fileC := cstr(file)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_load(u.abi(), fileC, &out, &n)); err != nil {
+	r := C.ztk_go_style_load(u.abi(), fileC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleRemove removes the stylesheet of the id of style_add or style_load (ztk::style remove).
@@ -47,23 +55,21 @@ func (u *App) StyleRemove(id string) error {
 func (u *App) StyleDiagnostics(id string) (string, error) {
 	var err error
 	idC := cstr(id)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_diagnostics(u.abi(), idC, &out, &n)); err != nil {
+	r := C.ztk_go_style_diagnostics(u.abi(), idC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleTheme the look of the app: modern or classic (ztk::style theme).
 func (u *App) StyleTheme() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_theme(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_style_theme(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleSetTheme sets the look of the app: modern or classic (ztk::style theme).
@@ -77,12 +83,11 @@ func (u *App) StyleSetTheme(name string) error {
 // StyleScheme the color scheme in use: light or dark (ztk::style scheme).
 func (u *App) StyleScheme() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_scheme(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_style_scheme(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleSetScheme sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme).
@@ -96,12 +101,11 @@ func (u *App) StyleSetScheme(name string) error {
 // StyleCursors the default cursors: web or tk (ztk::style cursors).
 func (u *App) StyleCursors() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_cursors(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_style_cursors(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleSetCursors sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors).
@@ -115,12 +119,11 @@ func (u *App) StyleSetCursors(name string) error {
 // StyleSystem the settings of the system that the styles follow, as a Tcl dict: scheme, contrast, transparency, motion, and text-scale (ztk::style system).
 func (u *App) StyleSystem() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_style_system(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_style_system(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // Classes the style classes of the widget, as a Tcl list, for the selectors of a stylesheet (ztk::class).
@@ -130,12 +133,11 @@ func (w Widget) Classes() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_classes(u.abi(), h, &out, &n)); err != nil {
+	r := C.ztk_go_classes(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // ClassAdd adds the style class name to the widget, so the selector .name matches it (ztk::class add).
@@ -188,12 +190,11 @@ func (u *App) TtkStyleLookup(style string, option string) (string, error) {
 	var err error
 	styleC := cstr(style)
 	optionC := cstr(option)
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_ttk_style_lookup(u.abi(), styleC, optionC, &out, &n)); err != nil {
+	r := C.ztk_go_ttk_style_lookup(u.abi(), styleC, optionC)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // TtkStyleThemeUse sets the theme of ttk, such as default or classic (ttk::style theme use).

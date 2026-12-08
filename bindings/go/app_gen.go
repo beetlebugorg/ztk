@@ -8,6 +8,11 @@ package ztk
 /*
 #include <stdlib.h>
 #include "ztk.h"
+#include "ztkgo.h"
+static ztk_go_str ztk_go_toast(ztk_ui *ui, const char *text, const ztk_toast_options *opts) { ztk_go_str r; r.rc = ztk_toast(ui, text, opts, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_has(ztk_ui *ui, const char *feature) { ztk_go_bool r; r.rc = ztk_has(ui, feature, &r.v); return r; }
+static ztk_go_str ztk_go_platform_os(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_platform_os(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_platform_form(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_platform_form(ui, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -48,12 +53,11 @@ func (u *App) Toast(text string, o Toast) (string, error) {
 		return "", err
 	}
 	defer free()
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_toast(u.abi(), textC, &c, &out, &n)); err != nil {
+	r := C.ztk_go_toast(u.abi(), textC, &c)
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // Tooltip shows text in a tip when the pointer rests on the widget; an empty text takes the tip away (ztk::tooltip).
@@ -72,29 +76,27 @@ func (w Widget) Tooltip(text string) error {
 func (u *App) Has(feature string) (bool, error) {
 	var err error
 	featureC := cstr(feature)
-	var out C.bool
-	err = u.check(C.ztk_has(u.abi(), featureC, &out))
-	return bool(out), err
+	r := C.ztk_go_has(u.abi(), featureC)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }
 
 // PlatformOs the system of the program: linux, macos, windows, ios, android, or web (ztk::platform os).
 func (u *App) PlatformOs() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_platform_os(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_platform_os(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // PlatformForm the form of the device: desktop, phone, or tablet (ztk::platform form).
 func (u *App) PlatformForm() (string, error) {
 	var err error
-	var out *C.char
-	var n C.size_t
-	if err = u.check(C.ztk_platform_form(u.abi(), &out, &n)); err != nil {
+	r := C.ztk_go_platform_form(u.abi())
+	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
-	return C.GoStringN(out, C.int(n)), nil
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

@@ -56,7 +56,7 @@ pub fn main(init: std.process.Init) !void {
     var written: std.StringHashMapUnmanaged(void) = .empty;
     for (g.files.items) |f| {
         if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);
-        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, f.out.written()))) else f.out.written();
+        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, try moveCWraps(arena, f.out.written())))) else f.out.written();
         try root.writeFile(io, .{ .sub_path = f.path, .data = data });
         try written.put(arena, f.path, {});
     }
@@ -175,4 +175,31 @@ fn dropUnusedUnsafe(a: std.mem.Allocator, text: []const u8) ![]const u8 {
     const at = std.mem.indexOf(u8, text, line) orelse return text;
     if (std.mem.indexOf(u8, text, "unsafe.") != null) return text;
     return std.mem.concat(a, u8, &.{ text[0..at], text[at + line.len ..] });
+}
+
+/// The Go file `text` with each line `//cwrap C` of its body moved into
+/// its cgo preamble, before the line `*/` above `import "C"`, after an
+/// include of ztkgo.h: the C wrappers of the methods, which a generator
+/// writes beside the method that calls it.
+fn moveCWraps(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    const tag = "//cwrap ";
+    if (std.mem.indexOf(u8, text, "\n" ++ tag) == null) return text;
+    const end = "*/\nimport \"C\"";
+    const at = std.mem.indexOf(u8, text, end) orelse return text;
+    var wraps: std.ArrayList(u8) = .empty;
+    var body: std.ArrayList(u8) = .empty;
+    try wraps.appendSlice(a, "#include \"ztkgo.h\"\n");
+    var lines = std.mem.splitScalar(u8, text[at..], '\n');
+    var first = true;
+    while (lines.next()) |l| {
+        if (std.mem.startsWith(u8, l, tag)) {
+            try wraps.appendSlice(a, l[tag.len..]);
+            try wraps.append(a, '\n');
+            continue;
+        }
+        if (!first) try body.append(a, '\n');
+        first = false;
+        try body.appendSlice(a, l);
+    }
+    return std.mem.concat(a, u8, &.{ text[0..at], wraps.items, body.items });
 }
