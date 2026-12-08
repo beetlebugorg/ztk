@@ -1,0 +1,1 @@
+- **Fixed:** `winfo ismapped` and `winfo viewable` of a menu give 1 while it is posted and 0 when it is not, as in Tk. Before, they gave 0 always.

@@ -710,3 +710,15 @@ test "menu: winfo reqwidth gives the size of the drawn menu" {
     _ = try h.eval("menu .m -tearoff 0; .m add command -label Open; .m add command -label {Save as}; update");
     try t.expectEqualStrings("1 1", try h.eval("list [expr {[winfo reqwidth .m] >= 80}] [expr {[winfo reqheight .m] > 20}]"));
 }
+
+test "menu: winfo ismapped and viewable follow post and unpost, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m -tearoff 0; .m add command -label Open; update");
+    try t.expectEqualStrings("0 0", try h.eval("list [winfo ismapped .m] [winfo viewable .m]"));
+    _ = try h.eval(".m post 20 20; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .m] [winfo viewable .m]"));
+    _ = try h.eval(".m unpost; update");
+    try t.expectEqualStrings("0 0", try h.eval("list [winfo ismapped .m] [winfo viewable .m]"));
+}
