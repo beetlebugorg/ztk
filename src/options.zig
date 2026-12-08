@@ -451,7 +451,7 @@ pub fn findFor(w: *Widget, it: *ztcl.Interp, name: []const u8) ztcl.Error!usize 
     const specs = w.class.specs;
     const sp = @intFromPtr(specs.ptr);
     const np = @intFromPtr(name.ptr);
-    const slot = &w.app.opt_cache[((sp ^ (np *% 0x9E3779B97F4A7C15)) >> 7) % opt_cache_len];
+    const slot = &w.app.opt_cache[((sp ^ (np *% @as(usize, @truncate(@as(u64, 0x9E3779B97F4A7C15))))) >> 7) % opt_cache_len];
     if (slot.specs == sp and slot.name == np) {
         const s = specs[slot.found].name;
         if (s.len == name.len and std.mem.eql(u8, s, name)) return slot.real;
