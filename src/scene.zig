@@ -14,6 +14,7 @@ const geom = @import("base/geom.zig");
 const atlas_mod = @import("text/atlas.zig");
 const shape_mod = @import("text/shape.zig");
 const easing = @import("base/easing.zig");
+const draw = @import("draw/draw.zig");
 
 pub const Kind = @import("raster").Kind;
 pub const Quad = @import("raster").Quad;
@@ -39,6 +40,10 @@ pub const Scene = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
     /// The holes of the scene with their materials, in paint order.
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
+    /// The points of the triangles of the mesh quads, in device pixels,
+    /// and three indices into them for each triangle (`Quad.mesh`).
+    mesh_pts: std.ArrayListUnmanaged([2]f32) = .empty,
+    mesh_idx: std.ArrayListUnmanaged(u32) = .empty,
     /// Device pixels.
     width: u32 = 0,
     height: u32 = 0,
@@ -47,6 +52,8 @@ pub const Scene = struct {
     pub fn reset(s: *Scene, width: u32, height: u32) void {
         s.quads.clearRetainingCapacity();
         s.backdrops.clearRetainingCapacity();
+        s.mesh_pts.clearRetainingCapacity();
+        s.mesh_idx.clearRetainingCapacity();
         s.width = width;
         s.height = height;
     }
@@ -54,6 +61,8 @@ pub const Scene = struct {
     pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
         s.quads.deinit(gpa);
         s.backdrops.deinit(gpa);
+        s.mesh_pts.deinit(gpa);
+        s.mesh_idx.deinit(gpa);
     }
 
     /// One line for each quad, with fixed number formats.
@@ -66,12 +75,15 @@ pub const Scene = struct {
                 .glyph => "glyph",
                 .image => "image",
                 .hole => "hole",
+                .mesh => "mesh",
             };
             try w.print("{s} rect {f} clip {f} radii {f} border {f} fill {s} fill2 {s} bcolor {s} params {f}", .{
                 name,             N4{ .v = q.rect }, N4{ .v = q.clip },        N4{ .v = q.radii },  N4{ .v = q.border },
                 hex(q.fill)[0..], hex(q.fill2)[0..], hex(q.border_color)[0..], N4{ .v = q.params },
             });
-            if (q.kind >= @backingInt(Kind.glyph)) try w.print(" uv {f}", .{N4{ .v = q.uv }});
+            if (q.kind == @backingInt(Kind.mesh)) {
+                try w.print(" triangles {d}", .{q.mesh[1] / 3});
+            } else if (q.kind >= @backingInt(Kind.glyph)) try w.print(" uv {f}", .{N4{ .v = q.uv }});
             try w.writeByte('\n');
         }
     }
@@ -310,6 +322,52 @@ pub const Builder = struct {
 
     /// An image of the image page of the atlas, stretched to `r` with a
     /// filter. `uv` is its place in the page (`Atlas.image`), in texels.
+    /// Adds each fill and stroke of `pic`, with the transform `m` from
+    /// the units of its paths to the logical pixels of the widget. Each
+    /// one is one quad of the kind mesh. The width of a stroke is in
+    /// logical pixels, whatever the transform.
+    pub fn picture(b: *Builder, pic: *draw.Picture, m: draw.Mat) !void {
+        if (b.failed) return error.NestingTooDeep;
+        const ox: f64 = @floatFromInt(b.off.x);
+        const oy: f64 = @floatFromInt(b.off.y);
+        const sc: f64 = b.scale;
+        for (pic.cmds.items, 0..) |cmd, i| {
+            const mesh = try pic.meshOf(b.gpa, i, m.unit() * sc);
+            if (mesh.indices.items.len == 0) continue;
+            const first_pt = b.scene.mesh_pts.items.len;
+            var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+            var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+            var hash = std.hash.Fnv1a_32.init();
+            try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
+            for (mesh.verts.items) |v| {
+                const a = m.apply(v.x, v.y);
+                const p: [2]f32 = .{ @floatCast((a[0] + ox + v.ox) * sc), @floatCast((a[1] + oy + v.oy) * sc) };
+                lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+                hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+                hash.update(std.mem.asBytes(&p));
+                b.scene.mesh_pts.appendAssumeCapacity(p);
+            }
+            const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
+            const vis = intersect(rect, b.clip);
+            if (!(std.math.isFinite(rect[2]) and std.math.isFinite(rect[3])) or (b.cull and (vis[2] <= 0 or vis[3] <= 0))) {
+                b.scene.mesh_pts.shrinkRetainingCapacity(first_pt);
+                continue;
+            }
+            const first_idx = b.scene.mesh_idx.items.len;
+            try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
+            const base_pt: u32 = @intCast(first_pt);
+            for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
+            hash.update(std.mem.sliceAsBytes(mesh.indices.items));
+            var q = b.base(.mesh, rect);
+            q.fill = cmd.paint.color;
+            q.fill2 = cmd.paint.color;
+            q.params[3] = cmd.paint.opacity;
+            q.uv[0] = @bitCast(hash.final());
+            q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
+            try b.scene.quads.append(b.gpa, q);
+        }
+    }
+
     pub fn image(b: *Builder, r: geom.Rect, uv: [4]f32, opacity: f32) !void {
         if (b.failed) return error.NestingTooDeep;
         const rect = b.deviceRect(r);

@@ -14,6 +14,7 @@ const testing_h = @import("../testing.zig");
 const Scene = scene_mod.Scene;
 const Builder = scene_mod.Builder;
 const Quad = scene_mod.Quad;
+const draw = @import("../draw/draw.zig");
 const t = std.testing;
 
 fn c(rgb: u24, a: u8) geom.Color {
@@ -264,6 +265,123 @@ test "scene: golden box-smooth" {
 }
 test "scene: golden shadow-smooth" {
     try goldenCase(7, 1, "");
+}
+
+// ---- golden scenes of the drawing API ----
+//
+// The GPU renderers draw no mesh yet (docs/dev/drawing-api.md, step 3),
+// so these scenes are not in `names`, which the GPU tests compare.
+
+pub const draw_names = [_][]const u8{ "draw-fill", "draw-stroke", "draw-transform" };
+
+fn rgba(rgb: u24, a: f32) [4]f32 {
+    return .{ @as(f32, @floatFromInt(rgb >> 16)) / 255, @as(f32, @floatFromInt((rgb >> 8) & 0xff)) / 255, @as(f32, @floatFromInt(rgb & 0xff)) / 255, a };
+}
+
+pub fn buildDraw(gpa: std.mem.Allocator, s: *Scene, which: usize, scale: f32) !void {
+    s.reset(@intFromFloat(200 * scale), @intFromFloat(120 * scale));
+    var b = Builder.init(gpa, s, scale);
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255) });
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    switch (which) {
+        // A concave star, a ring with a hole, and an ellipse at half
+        // alpha over both.
+        0 => {
+            for (0..10) |k| {
+                const a = std.math.pi * (@as(f64, @floatFromInt(k)) / 5.0 - 0.5);
+                const rad: f64 = if (k % 2 == 0) 48 else 20;
+                const x = 50 + rad * @cos(a);
+                const y = 58 + rad * @sin(a);
+                if (k == 0) try p.moveTo(gpa, x, y) else try p.lineTo(gpa, x, y);
+            }
+            try p.close(gpa);
+            try pic.fill(gpa, &p, .{ .color = rgba(0x3366cc, 1) });
+            p.segs.clearRetainingCapacity();
+            try p.ellipse(gpa, 145, 55, 45, 45);
+            try p.ellipse(gpa, 145, 55, 20, 20);
+            try pic.fill(gpa, &p, .{ .color = rgba(0xcc6633, 1) });
+            p.segs.clearRetainingCapacity();
+            try p.ellipse(gpa, 100, 60, 60, 25);
+            try pic.fill(gpa, &p, .{ .color = rgba(0x339966, 0.5) });
+            try b.picture(&pic, .identity);
+        },
+        // Strokes of 1, 3, and 8 pixels with each join and cap, a dashed
+        // curve, and a closed curve.
+        1 => {
+            const joins = [_]draw.Join{ .miter, .round, .bevel };
+            const caps = [_]draw.Cap{ .butt, .round, .square };
+            const widths = [_]f32{ 1, 3, 8 };
+            for (0..3) |k| {
+                const x: f64 = 15 + @as(f64, @floatFromInt(k)) * 45;
+                p.segs.clearRetainingCapacity();
+                try p.moveTo(gpa, x, 50);
+                try p.lineTo(gpa, x + 15, 12);
+                try p.lineTo(gpa, x + 30, 50);
+                try pic.stroke(gpa, &p, .{ .width_px = widths[k], .join = joins[k], .cap = caps[k] }, .{ .color = rgba(0x222222, 1) });
+            }
+            p.segs.clearRetainingCapacity();
+            try p.moveTo(gpa, 15, 100);
+            try p.cubicTo(gpa, 50, 60, 90, 120, 130, 80);
+            try pic.stroke(gpa, &p, .{ .width_px = 3, .cap = .round, .dasharray = &.{ 3, 2 } }, .{ .color = rgba(0x3366cc, 1) });
+            p.segs.clearRetainingCapacity();
+            try p.ellipse(gpa, 165, 70, 25, 35);
+            try pic.stroke(gpa, &p, .{ .width_px = 4, .join = .round }, .{ .color = rgba(0xcc3333, 0.8) });
+            try b.picture(&pic, .identity);
+        },
+        // One square drawn 3 times: moved, turned, and scaled. The stroke
+        // keeps its width of 2 pixels.
+        2 => {
+            try p.rect(gpa, -15, -15, 30, 30);
+            try pic.fill(gpa, &p, .{ .color = rgba(0x3366cc, 1) });
+            try pic.stroke(gpa, &p, .{ .width_px = 2 }, .{ .color = rgba(0x000000, 1) });
+            try b.picture(&pic, draw.Mat.translate(35, 60));
+            try b.picture(&pic, draw.Mat.translate(100, 60).mul(draw.Mat.rotate(std.math.pi / 6.0)));
+            try b.picture(&pic, draw.Mat.translate(165, 60).mul(draw.Mat.scale(1.5, 1.5)));
+        },
+        else => unreachable,
+    }
+}
+
+fn drawGolden(which: usize, scale: f32, suffix: []const u8) !void {
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try buildDraw(t.allocator, &s, which, scale);
+    var img = try newImage(t.allocator, s.width, s.height);
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, null, &img);
+    var nbuf: [64]u8 = undefined;
+    const name = try std.fmt.bufPrint(&nbuf, "{s}{s}", .{ draw_names[which], suffix });
+    try testing_h.expectGolden(name, img, .{});
+    try testing_h.expectScene(name, &s);
+}
+
+test "scene: golden draw-fill at scale 1 and 2" {
+    try drawGolden(0, 1, "");
+    try drawGolden(0, 2, "@2");
+}
+test "scene: golden draw-stroke" {
+    try drawGolden(1, 1, "");
+}
+test "scene: golden draw-transform" {
+    try drawGolden(2, 1, "");
+}
+
+test "scene: a mesh quad changes with its points" {
+    var s1: Scene = .{};
+    defer s1.deinit(t.allocator);
+    var s2: Scene = .{};
+    defer s2.deinit(t.allocator);
+    try buildDraw(t.allocator, &s1, 2, 1);
+    try buildDraw(t.allocator, &s2, 2, 1);
+    // The same build gives the same quads, byte for byte.
+    try t.expectEqualSlices(u8, std.mem.sliceAsBytes(s1.quads.items), std.mem.sliceAsBytes(s2.quads.items));
+    // Quad 0 is the background; 1 and 3 are the fills of the moved and
+    // the turned square: other points, another hash.
+    try t.expectEqual(scene_mod.Kind.mesh, @as(scene_mod.Kind, @fromBackingInt(@intCast(s1.quads.items[1].kind))));
+    try t.expect(@as(u32, @bitCast(s1.quads.items[1].uv[0])) != @as(u32, @bitCast(s1.quads.items[3].uv[0])));
 }
 
 test "scene: expectGolden fails on a changed pixel and writes the extra files" {

@@ -1,0 +1,5 @@
+scene 200x120 clear #ffffffff
+box rect (0.00,0.00,200.00,120.00) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #ffffffff fill2 #ffffffff bcolor #000000ff params (0.00,1.00,0.00,1.00)
+mesh rect (4.35,10.00,91.30,86.83) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #3366ccff fill2 #3366ccff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 8
+mesh rect (100.00,10.25,90.00,89.51) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #cc6633ff fill2 #cc6633ff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 50
+mesh rect (40.00,35.00,120.00,50.00) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #33996680 fill2 #33996680 bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 34

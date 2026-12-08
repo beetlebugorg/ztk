@@ -29,10 +29,12 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
 /// pixels keep their values.
 pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
     const atlas: ?*const Atlas = if (atlas_ptr) |p| @ptrCast(@alignCast(p)) else null;
-    const pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
+    var pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
+    pages.mesh_pts = scene.mesh_pts.items;
+    pages.mesh_idx = scene.mesh_idx.items;
     if (raster_lib) {
         const q = scene.quads.items;
-        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, out.pixels.ptr, out.width, out.height, &region);
+        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, out.pixels.ptr, out.width, out.height, &region);
     } else {
         raster.renderRegion(scene.quads.items, scene.clear, pages, out.*, region);
     }
@@ -77,6 +79,10 @@ extern fn ztk_raster_render(
     images: [*]const u8,
     images_len: usize,
     page_size: usize,
+    mesh_pts: [*]const [2]f32,
+    mesh_pts_len: usize,
+    mesh_idx: [*]const u32,
+    mesh_idx_len: usize,
     pixels: [*]u8,
     width: u32,
     height: u32,

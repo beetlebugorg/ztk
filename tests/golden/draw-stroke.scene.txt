@@ -1,0 +1,7 @@
+scene 200x120 clear #ffffffff
+box rect (0.00,0.00,200.00,120.00) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #ffffffff fill2 #ffffffff bcolor #000000ff params (0.00,1.00,0.00,1.00)
+mesh rect (14.53,11.82,30.93,38.37) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 5
+mesh rect (58.50,10.50,33.00,41.00) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 26
+mesh rect (99.81,10.53,40.38,44.66) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #222222ff fill2 #222222ff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 9
+mesh rect (13.50,78.50,118.00,23.00) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #3366ccff fill2 #3366ccff bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 226
+mesh rect (137.99,32.98,54.01,74.05) clip (0.00,0.00,200.00,120.00) radii (0.00,0.00,0.00,0.00) border (0.00,0.00,0.00,0.00) fill #cc3333cc fill2 #cc3333cc bcolor #00000000 params (0.00,0.00,0.00,1.00) triangles 112

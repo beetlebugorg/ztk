@@ -29,7 +29,7 @@ const std = @import("std");
 
 /// `hole` erases: each pixel under the rounded rect keeps 1 - coverage of
 /// itself, so a material of the system under the window shows there.
-pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4 };
+pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4, mesh = 5 };
 
 pub const Quad = extern struct {
     /// x, y, w, h
@@ -53,7 +53,10 @@ pub const Quad = extern struct {
     /// The shape of the corners of a box: 0 round, 1 smooth (a
     /// superellipse of degree 4; `corner-shape: smooth`).
     shape: u32 = 0,
-    _pad: [2]u32 = .{ 0, 0 },
+    /// A mesh: the first index and the count of indices of its triangles
+    /// in `Pages.mesh_idx`. `uv[0]` has the bits of a hash of its points,
+    /// so two meshes with other points are two other quads.
+    mesh: [2]u32 = .{ 0, 0 },
 };
 
 /// The largest pixel value, as base/num.zig has it.
@@ -89,6 +92,10 @@ pub const Pages = struct {
     glyphs: []const u8 = &.{},
     images: []const u8 = &.{},
     size: usize = 0,
+    /// The points of the triangles of the mesh quads, in device pixels,
+    /// and three indices into them for each triangle.
+    mesh_pts: []const [2]f32 = &.{},
+    mesh_idx: []const u32 = &.{},
 };
 
 /// The distance from a point to a rounded rectangle. Negative inside.
@@ -537,6 +544,123 @@ fn drawGlyph(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
     }
 }
 
+/// The most columns of one pass of `drawMesh`.
+const mesh_cols = 1024;
+
+/// Draws the triangles of a mesh quad with the color of a box (a flat
+/// color or the gradient of `boxColor`). For each row of pixels, each
+/// edge of each triangle adds its signed area to a row of cells, and a
+/// running sum along the row gives the coverage of each pixel, as in
+/// the glyph rasterizer (text/raster.zig). Each triangle counts as
+/// counterclockwise, so an edge between two triangles of a mesh adds
+/// nothing, and the coverage of a pixel under two triangles that
+/// overlap (the joins of a stroke) is at most 1.
+fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void {
+    const b = bounds(q, 0, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
+    const first: usize = q.mesh[0];
+    const count: usize = q.mesh[1];
+    if (first + count > pages.mesh_idx.len) return;
+    const idx = pages.mesh_idx[first..][0..count];
+    const pts = pages.mesh_pts;
+    const stride: usize = @as(usize, img.width) * 4;
+    const flat = sameColor(q);
+    var cells: [mesh_cols + 2]f32 = undefined;
+    var x0 = b[0];
+    while (x0 < b[2]) : (x0 += mesh_cols) {
+        const x1 = @min(x0 + mesh_cols, b[2]);
+        const w: usize = @intCast(x1 - x0);
+        const fx0: f32 = @floatFromInt(x0);
+        var y = b[1];
+        while (y < b[3]) : (y += 1) {
+            const fy: f32 = @floatFromInt(y);
+            @memset(cells[0 .. w + 2], 0);
+            var any = false;
+            var t: usize = 0;
+            while (t + 2 < idx.len) : (t += 3) {
+                if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) continue;
+                var p0 = pts[idx[t]];
+                var p1 = pts[idx[t + 1]];
+                const p2 = pts[idx[t + 2]];
+                if (@min(p0[1], p1[1], p2[1]) >= fy + 1 or @max(p0[1], p1[1], p2[1]) <= fy) continue;
+                const cross = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
+                if (cross == 0) continue;
+                if (cross < 0) std.mem.swap([2]f32, &p0, &p1);
+                any = true;
+                meshEdge(&cells, w, fx0, fy, p0, p1);
+                meshEdge(&cells, w, fx0, fy, p1, p2);
+                meshEdge(&cells, w, fx0, fy, p2, p0);
+            }
+            if (!any) continue;
+            const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+            var sum: f32 = cells[0];
+            for (0..w) |i| {
+                sum += cells[i + 1];
+                const cov = @min(@abs(sum), 1);
+                if (cov < 1.0 / 512.0) continue;
+                const x: i32 = x0 + @as(i32, @intCast(i));
+                const px = @as(f32, @floatFromInt(x)) + 0.5;
+                const col = if (flat) q.fill else boxColor(q, px, fy + 0.5);
+                blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(col), col[3] * cov * q.params[3]);
+            }
+        }
+    }
+}
+
+/// Adds the signed area of the edge from `a` to `b` inside the row from
+/// `fy` to `fy + 1` to the cells. Cell 0 is the sum of all that is left
+/// of the first column, and cell i + 1 is column i.
+fn meshEdge(cells: *[mesh_cols + 2]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32, b0: [2]f32) void {
+    if (a0[1] == b0[1]) return;
+    const dir: f32 = if (a0[1] < b0[1]) 1 else -1;
+    const a = if (a0[1] < b0[1]) a0 else b0;
+    const b = if (a0[1] < b0[1]) b0 else a0;
+    const top = @max(a[1], fy);
+    const bot = @min(b[1], fy + 1);
+    if (bot <= top) return;
+    const slope = (b[0] - a[0]) / (b[1] - a[1]);
+    const xa = a[0] + (top - a[1]) * slope - fx0;
+    const xb = a[0] + (bot - a[1]) * slope - fx0;
+    const dy = dir * (bot - top);
+    const lo = @min(xa, xb);
+    const hi = @max(xa, xb);
+    const wf: f32 = @floatFromInt(w);
+    if (hi <= 0) {
+        cells[0] += dy;
+        return;
+    }
+    if (lo >= wf) return;
+    const c0: i64 = @intFromFloat(@floor(lo));
+    const c1: i64 = @intFromFloat(@floor(hi));
+    if (c0 == c1 or hi - lo < 1e-6) {
+        const xm = (lo + hi) * 0.5;
+        meshCell(cells, w, @intFromFloat(@floor(xm)), dy, xm - @floor(xm));
+        return;
+    }
+    var i = c0;
+    while (i <= c1) : (i += 1) {
+        const fi: f32 = @floatFromInt(i);
+        const l = @max(lo, fi);
+        const h = @min(hi, fi + 1);
+        if (h <= l) continue;
+        const xm = (l + h) * 0.5;
+        meshCell(cells, w, i, dy * (h - l) / (hi - lo), xm - fi);
+    }
+}
+
+/// Puts `dy` in column `c`: the part `1 - frac` covers column c, and the
+/// rest starts at column c + 1.
+fn meshCell(cells: *[mesh_cols + 2]f32, w: usize, c: i64, dy: f32, frac: f32) void {
+    if (c < 0) {
+        cells[0] += dy;
+        return;
+    }
+    const u: usize = @intCast(c);
+    if (u >= w) return;
+    cells[u + 1] += dy * (1 - frac);
+    cells[u + 2] += dy * frac;
+}
+
 fn isWhole(v: f32) bool {
     return @floor(v) == v and @abs(v) < 1 << 20;
 }
@@ -776,6 +900,7 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: 
             .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
             .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
             .hole => drawHole(q, out),
+            .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
         }
     }
 }
@@ -812,5 +937,6 @@ pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
         .shadow => bounds(q, @max(q.params[2], 1) + 1, img),
         .glyph, .image => bounds(q, 0, img),
         .hole => bounds(q, 1, img),
+        .mesh => bounds(q, 1, img),
     };
 }

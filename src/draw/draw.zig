@@ -17,11 +17,23 @@
 //!    hole of its parent. This is the even-odd rule for rings that do
 //!    not cross each other.
 //! 4. `earcut.zig` makes the triangles of each outer ring with its holes.
-//!    Its last stages repair a ring that crosses itself.
+//!    Its last stages repair a ring that crosses itself, so the fill
+//!    covers no point twice, but it is not the even-odd or the nonzero
+//!    fill of such a ring. A split of the rings at their crossings is a
+//!    later step.
 //!
 //! The stroke flattens each subpath the same way, and `stroke.zig` makes
 //! the triangles of each one: a closed subpath gets a join at its seam,
 //! and an open one gets a cap at each end.
+//!
+//! A `Picture` is a retained list of fills and strokes. It keeps the mesh
+//! of each one after the first draw, and makes it again only when the
+//! pixels of one unit change by more than a factor of 2, for the
+//! tolerance of the curves and the length of the dashes. A transform
+//! (`Mat`) moves the anchors of a mesh at each draw, and the width of a
+//! stroke stays in pixels, so a move, a rotation, or a zoom makes no new
+//! triangles. `scene.zig` (`Builder.picture`) puts each mesh in the
+//! scene as one quad of the kind mesh.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -35,6 +47,61 @@ pub const Vertex = strokes.Vertex;
 pub const Stroke = strokes.Options;
 pub const Cap = strokes.Cap;
 pub const Join = strokes.Join;
+
+/// An affine transform: x' = a x + c y + e, y' = b x + d y + f.
+pub const Mat = struct {
+    a: f64 = 1,
+    b: f64 = 0,
+    c: f64 = 0,
+    d: f64 = 1,
+    e: f64 = 0,
+    f: f64 = 0,
+
+    pub const identity: Mat = .{};
+
+    pub fn translate(x: f64, y: f64) Mat {
+        return .{ .e = x, .f = y };
+    }
+
+    pub fn scale(sx: f64, sy: f64) Mat {
+        return .{ .a = sx, .d = sy };
+    }
+
+    /// A rotation by `rad` radians, clockwise on a screen where y goes down.
+    pub fn rotate(rad: f64) Mat {
+        const co = @cos(rad);
+        const si = @sin(rad);
+        return .{ .a = co, .b = si, .c = -si, .d = co };
+    }
+
+    /// The transform that applies `n` first and then `m`.
+    pub fn mul(m: Mat, n: Mat) Mat {
+        return .{
+            .a = m.a * n.a + m.c * n.b,
+            .b = m.b * n.a + m.d * n.b,
+            .c = m.a * n.c + m.c * n.d,
+            .d = m.b * n.c + m.d * n.d,
+            .e = m.a * n.e + m.c * n.f + m.e,
+            .f = m.b * n.e + m.d * n.f + m.f,
+        };
+    }
+
+    pub fn apply(m: Mat, x: f64, y: f64) [2]f64 {
+        return .{ m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f };
+    }
+
+    /// The scale of a unit length: the square root of the determinant.
+    pub fn unit(m: Mat) f64 {
+        return @sqrt(@abs(m.a * m.d - m.b * m.c));
+    }
+};
+
+/// The paint of a fill or a stroke: an sRGB color with straight alpha,
+/// and an opacity.
+pub const Paint = struct {
+    color: [4]f32 = .{ 0, 0, 0, 1 },
+    opacity: f32 = 1,
+};
 
 /// Vertices and the indices of their triangles, three for each triangle.
 pub const Mesh = struct {
@@ -116,6 +183,84 @@ pub const Path = struct {
         try p.arcTo(gpa, rx, ry, 0, false, true, cx - rx, cy);
         try p.arcTo(gpa, rx, ry, 0, false, true, cx + rx, cy);
         try p.close(gpa);
+    }
+};
+
+// The names of the functions of the file inside `Picture`, which has
+// methods of the same names.
+const fillMesh = fill;
+const strokeMesh = stroke;
+
+/// A retained list of fills and strokes, and their meshes.
+pub const Picture = struct {
+    cmds: std.ArrayList(Cmd) = .empty,
+
+    pub const Cmd = struct {
+        /// A copy of the path of the call.
+        path: Path,
+        op: enum { fill, stroke },
+        /// The dashes are a copy of the dashes of the call.
+        stroke: Stroke = .{ .width_px = 1 },
+        paint: Paint,
+        mesh: Mesh = .{},
+        /// The pixels of one unit of the mesh; 0 before the first mesh.
+        ppu: f64 = 0,
+    };
+
+    pub fn deinit(pic: *Picture, gpa: Allocator) void {
+        for (pic.cmds.items) |*c| freeCmd(gpa, c);
+        pic.cmds.deinit(gpa);
+    }
+
+    pub fn clear(pic: *Picture, gpa: Allocator) void {
+        for (pic.cmds.items) |*c| freeCmd(gpa, c);
+        pic.cmds.clearRetainingCapacity();
+    }
+
+    fn freeCmd(gpa: Allocator, c: *Cmd) void {
+        c.path.deinit(gpa);
+        c.mesh.deinit(gpa);
+        gpa.free(c.stroke.dasharray);
+    }
+
+    fn copyPath(gpa: Allocator, path: *const Path) !Path {
+        var p: Path = .{};
+        try p.segs.appendSlice(gpa, path.segs.items);
+        return p;
+    }
+
+    pub fn fill(pic: *Picture, gpa: Allocator, path: *const Path, paint: Paint) !void {
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        try pic.cmds.append(gpa, .{ .path = p, .op = .fill, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
+    }
+
+    pub fn stroke(pic: *Picture, gpa: Allocator, path: *const Path, st: Stroke, paint: Paint) !void {
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        var o = st;
+        o.dasharray = try gpa.dupe(f32, st.dasharray);
+        errdefer gpa.free(o.dasharray);
+        try pic.cmds.append(gpa, .{ .path = p, .op = .stroke, .stroke = o, .paint = paint });
+    }
+
+    /// The mesh of command `i` at `ppu` pixels for each unit of the path.
+    /// It makes the mesh again only when `ppu` is more than 2 times, or
+    /// less than half, the `ppu` of the mesh that it has.
+    pub fn meshOf(pic: *Picture, gpa: Allocator, i: usize, ppu: f64) !*const Mesh {
+        const c = &pic.cmds.items[i];
+        const want = if (ppu > 0 and std.math.isFinite(ppu)) ppu else 1;
+        if (c.ppu == 0 or want > c.ppu * 2 or want < c.ppu / 2) {
+            c.mesh.clear();
+            // A quarter of a pixel from the curve.
+            const tol = 0.25 / want;
+            switch (c.op) {
+                .fill => try fillMesh(gpa, &c.path, tol, &c.mesh),
+                .stroke => try strokeMesh(gpa, &c.path, tol, want, c.stroke, &c.mesh),
+            }
+            c.ppu = want;
+        }
+        return &c.mesh;
     }
 };
 
@@ -226,6 +371,36 @@ fn inside(r: []const pathdata.P, p: pathdata.P) bool {
 }
 
 // ---- tests ----
+
+test "a picture keeps its mesh until the scale changes by more than 2" {
+    const gpa = testing.allocator;
+    var p: Path = .{};
+    defer p.deinit(gpa);
+    try p.ellipse(gpa, 0, 0, 10, 10);
+    var pic: Picture = .{};
+    defer pic.deinit(gpa);
+    try pic.fill(gpa, &p, .{});
+    try pic.stroke(gpa, &p, .{ .width_px = 2, .dasharray = &.{ 2, 1 } }, .{});
+    const m1 = try pic.meshOf(gpa, 0, 1);
+    const n1 = m1.indices.items.len;
+    _ = try pic.meshOf(gpa, 0, 1.9);
+    try testing.expectEqual(n1, pic.cmds.items[0].mesh.indices.items.len);
+    _ = try pic.meshOf(gpa, 0, 8);
+    try testing.expect(pic.cmds.items[0].mesh.indices.items.len > n1);
+    _ = try pic.meshOf(gpa, 1, 1);
+    try testing.expect(pic.cmds.items[1].mesh.indices.items.len > 0);
+}
+
+test "the transforms compose in order" {
+    const m = Mat.translate(10, 0).mul(Mat.scale(2, 2));
+    const q = m.apply(1, 1);
+    try testing.expectEqual(@as(f64, 12), q[0]);
+    try testing.expectEqual(@as(f64, 2), q[1]);
+    const r = Mat.rotate(std.math.pi / 2.0).apply(1, 0);
+    try testing.expectApproxEqAbs(@as(f64, 0), r[0], 1e-12);
+    try testing.expectApproxEqAbs(@as(f64, 1), r[1], 1e-12);
+    try testing.expectApproxEqAbs(@as(f64, 2), Mat.scale(2, 2).unit(), 1e-12);
+}
 
 const testing = std.testing;
 
