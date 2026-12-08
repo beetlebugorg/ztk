@@ -1002,9 +1002,16 @@ fn mainHost(init: std.process.Init) !void {
     // The policy of --net is the answer in advance of the question.
     const cli_net = net_text;
     if (run_net) |n| net_text = n;
+    // `--allow` of `ztk run` answers the question of the capabilities in
+    // advance, as in `ztcl run`. The run still gets only the `allow` of
+    // the project file.
+    var run_given_allow: u32 = 0;
     if (run_payload) |bytes| {
         // The capabilities are the `allow` of the project file, and no other.
-        if (allow_text != null) fail(err, "ztk run: the capabilities come from allow of ztcl.project: give no --allow\n", .{});
+        if (allow_text) |t| {
+            var names = std.mem.tokenizeScalar(u8, t, ',');
+            while (names.next()) |n| run_given_allow |= ztcl.interp.Capability.parse(n) orelse 0;
+        }
         const app = ztk.appbin.mount(&it, arena, bytes) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)});
         script = app.main;
         allow_bits = app.allow;
@@ -1361,7 +1368,7 @@ fn mainHost(init: std.process.Init) !void {
         const home = init.environ_map.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME");
         const given_net = cli_net;
         if (!headless and !mcp) {
-            if (try ztk.runperm.pending(io, arena, home, prep.allow, prep.net, given_net, prep.code)) |p| {
+            if (try ztk.runperm.pending(io, arena, home, prep.allow & ~run_given_allow, prep.net, given_net, prep.code)) |p| {
                 _ = try it.eval(ztk.runperm.dialog_script);
                 _ = try it.eval(try ztk.runperm.showCommand(arena, prep.name, p));
                 app.runScript("tkwait variable ::ztk::priv::perm::answer\n::ztk::priv::perm::done") catch {};
@@ -1388,7 +1395,7 @@ fn mainHost(init: std.process.Init) !void {
             const outcome = try ztcl.consent.askProject(
                 .{ .io = io, .a = arena, .in = &in.interface, .out = err, .home = home, .cmd = "ztk run" },
                 .{ .allow = names.items, .net = prep.net, .code = prep.code },
-                .{ .net = given_net },
+                .{ .allow = run_given_allow, .net = given_net },
             );
             if (outcome != .run) {
                 err.flush() catch {};
