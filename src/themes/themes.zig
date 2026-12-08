@@ -21,6 +21,9 @@ pub const Theme = struct {
 pub const list = [_]Theme{
     .{ .name = "ember", .label = "Ember", .css = @embedFile("ember.css") },
     .{ .name = "pixel", .label = "Pixel", .css = @embedFile("pixel.css") },
+    .{ .name = "mono", .label = "Mono", .css = @embedFile("mono.css") },
+    .{ .name = "phosphor", .label = "Phosphor", .css = @embedFile("phosphor.css") },
+    .{ .name = "blueprint", .label = "Blueprint", .css = @embedFile("blueprint.css") },
 };
 
 /// The name of each theme for `ztk::style themes`: Ember, modern,
