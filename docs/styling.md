@@ -101,9 +101,9 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 
 | Theme | Look |
 |---|---|
-| `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme. `ttk::style theme use default`, `clam`, and `alt` select it. |
+| `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme, with the native touches of the platform (Fluent on Windows, Aqua on macOS). `ttk::style theme use default`, `clam`, and `alt` select it. |
 | `classic` | The reliefs and the gray of Tk on X11, with square corners. |
-| `ember` | The modern widgets in the design of Ember (below). It looks the same on each platform. |
+| `ember` | The default. The modern widgets in the design of Ember (below). It looks the same on each platform. |
 
 The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
 

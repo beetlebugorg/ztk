@@ -1225,6 +1225,12 @@ const Ctx = struct {
                     st.outline_color = src.outline_color;
                 },
                 .outline_offset => st.outline_offset = src.outline_offset,
+                .outline_color => st.outline_color = src.outline_color,
+                .outline_width => st.outline_width = src.outline_width,
+                .border_top_width => st.border_width[0] = src.border_width[0],
+                .border_right_width => st.border_width[1] = src.border_width[1],
+                .border_bottom_width => st.border_width[2] = src.border_width[2],
+                .border_left_width => st.border_width[3] = src.border_width[3],
                 .corner_flare => {
                     st.flare = src.flare;
                     st.flare_off = src.flare_off;
@@ -1336,6 +1342,22 @@ const Ctx = struct {
             },
             .outline_offset => if (c.single(v)) |l| {
                 st.outline_offset = c.lengthPx(l, em);
+            },
+            .outline_color => if (c.color(st, v)) |x| {
+                st.outline_color = x;
+            },
+            .outline_width => if (c.single(v)) |l| {
+                st.outline_width = @max(c.lengthPx(l, em), 0);
+            },
+            // One side of `border-width`: top, right, bottom, left.
+            .border_top_width, .border_right_width, .border_bottom_width, .border_left_width => if (c.single(v)) |l| {
+                const side: usize = switch (d.prop) {
+                    .border_top_width => 0,
+                    .border_right_width => 1,
+                    .border_bottom_width => 2,
+                    else => 3,
+                };
+                st.border_width[side] = @max(c.lengthPx(l, em), 0);
             },
             .min_width => if (c.single(v)) |l| {
                 st.min_width = num.pxRound(@max(c.lengthPx(l, em), 0));

@@ -21,7 +21,7 @@ fn lengthKeywords(prop: parse.Prop) ?[]const []const u8 {
         .width, .height, .flex_basis, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left => &.{"auto"},
         .max_width, .max_height => &.{"none"},
         .row_gap, .column_gap, .gap => &.{"normal"},
-        .min_width, .min_height, .padding, .padding_top, .padding_right, .padding_bottom, .padding_left, .border_width, .outline_offset => &.{},
+        .min_width, .min_height, .padding, .padding_top, .padding_right, .padding_bottom, .padding_left, .border_width, .outline_offset, .outline_width, .border_top_width, .border_right_width, .border_bottom_width, .border_left_width => &.{},
         else => null,
     };
 }

@@ -10,7 +10,7 @@ proc cls {w args} {
 }
 
 label .title -text "Widget gallery"
-label .sub -text "Every widget of ztk, with the modern theme."
+label .sub -text "Every widget of ztk, in the default look, Ember."
 pack .title -anchor w -padx 20 -pady {18 0}
 pack .sub -anchor w -padx 20 -pady {2 10}
 cls .sub muted

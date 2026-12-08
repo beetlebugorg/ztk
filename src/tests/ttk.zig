@@ -281,3 +281,18 @@ test "ttk: the classic paddings, the combobox margin, and the Treeview cells fro
     };
     for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(c[0]));
 }
+
+test "ttk: an app starts in ember" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_ember = true;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::button .s -text S -default active; ttk::entry .e; pack .s .e; ztk::style scheme light; focus -force .e; update");
+    try t.expectEqualStrings("ember", try h.eval("ztk::style theme"));
+    try t.expectEqualStrings("ember", try h.eval("ttk::style theme use"));
+    const C = @import("../base/geom.zig").Color;
+    try t.expect(std.meta.eql(C{ .r = 0x2f, .g = 0x6b, .b = 0x3a, .a = 0xff }, h.app.find(".s").?.style.background));
+    // The focus ring of Ember is the ember accent (outline-color).
+    try t.expect(std.meta.eql(C{ .r = 0xa3, .g = 0x36, .b = 0x0e, .a = 0xff }, h.app.find(".e").?.style.outline_color));
+    for ([_]u32{ 1, 2, 3 }) |id| try t.expectEqual(@as(usize, 0), h.app.styles.diagnostics(id).len);
+}
