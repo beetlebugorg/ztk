@@ -355,6 +355,53 @@ test "vulkan: an exported target maps as a linear dma-buf" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+test "vulkan: a draw of the damage alone gives the bytes of a full draw" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    for (0..4) |variant| {
+        var a: Scene = .{};
+        defer a.deinit(t.allocator);
+        try buildShortcutScene(t.allocator, &a, variant);
+        var b: Scene = .{};
+        defer b.deinit(t.allocator);
+        try buildShortcutScene(t.allocator, &b, variant);
+        // A new color, a box moved by a part of a pixel, a quad gone, and
+        // the node moved: changes in several places, some translucent.
+        const q = b.quads.items;
+        q[q.len / 3].fill = .{ 0.2, 0.7, 0.3, 0.6 };
+        q[q.len / 2].rect[0] += 7.5;
+        _ = b.quads.orderedRemove(q.len * 2 / 3);
+        if (variant >= 2) b.nodes.items[1].ty += 3;
+        const target = try v.createOffscreen(400, 300);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var part = try newImage(400, 300);
+        defer t.allocator.free(part.pixels);
+        var full = try newImage(400, 300);
+        defer t.allocator.free(full.pixels);
+        try v.draw(&a, &atlas);
+        try t.expect(v.damage == null);
+        // PART holds A, and gets only the damage of B.
+        try v.readPixels(target, &part);
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage != null and v.damage.?.n > 0);
+        const part_kept = v.kept.items.len;
+        try v.readDamage(target, &part);
+        // The same scene again changes nothing.
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage != null and v.damage.?.n == 0);
+        target.history.forget();
+        try v.draw(&b, &atlas);
+        try t.expect(v.damage == null);
+        try v.readPixels(target, &full);
+        try t.expect(part_kept < v.kept.items.len);
+        try t.expectEqualSlices(u8, full.pixels, part.pixels);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 /// Opaque boxes with round corners, borders, fractional and whole edges,
 /// clips, a moved node, and boxes that hide others: what `cull` splits and
 /// leaves out.
@@ -415,6 +462,8 @@ test "vulkan: hidden quads left out and split boxes draw the same bytes" {
         try v.draw(&s, &atlas);
         try v.readPixels(target, &off);
         v.shortcuts = true;
+        // The target holds this scene: forget it, so the draw is a full one.
+        target.history.forget();
         try v.draw(&s, &atlas);
         try t.expect(v.stats.culled > 0 or v.kept.items.len > s.quads.items.len);
         try t.expect(v.stats.drawn[1] > 0 and v.stats.drawn[2] > 0);

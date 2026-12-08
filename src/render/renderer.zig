@@ -316,3 +316,79 @@ pub fn changedRows(prev: Image, cur: Image, out: []RowRange) []RowRange {
     }
     return out[0..n];
 }
+
+/// What a render target of a GPU holds, for its damage: the flat quads
+/// (no nodes) and the clear color of its last draw, its size, and the key
+/// of the atlas it read. A GPU backend keeps one for each image it draws
+/// into, so an image that is several frames old (a swapchain, or buffers
+/// that the compositor or the display hold) is compared with what it
+/// holds: the age of the buffer comes with it. A new glyph in the atlas
+/// changes no pixel of an old quad, so the key is the epoch of the atlas
+/// and the generation of its image page, which an update of a photo in
+/// place changes.
+pub const History = struct {
+    quads: std.ArrayListUnmanaged(scene.Quad) = .empty,
+    clear: [4]f32 = .{ 0, 0, 0, 0 },
+    width: u32 = 0,
+    height: u32 = 0,
+    key: u64 = 0,
+    valid: bool = false,
+
+    pub fn deinit(h: *History, gpa: std.mem.Allocator) void {
+        h.quads.deinit(gpa);
+        h.* = .{};
+    }
+
+    /// The key of an atlas for `damage`: its epoch and the generation of its image page.
+    pub fn atlasKey(epoch: u32, image_generation: u32) u64 {
+        return (@as(u64, epoch) << 32) | image_generation;
+    }
+
+    /// Fills OUT with the pixels that differ between what the target holds
+    /// and FLAT, a scene with no nodes. True when the target must draw all:
+    /// it holds nothing, or the size, the clear color, or the atlas changed.
+    pub fn damage(h: *const History, flat: *const scene.Scene, key: u64, out: *Damage) bool {
+        out.* = .{};
+        if (!h.valid or h.width != flat.width or h.height != flat.height or h.key != key or
+            !std.mem.eql(f32, &h.clear, &flat.clear)) return true;
+        sceneDamage(h.quads.items, flat.quads.items, flat.width, flat.height, out);
+        return false;
+    }
+
+    /// Records that the target now holds FLAT.
+    pub fn remember(h: *History, gpa: std.mem.Allocator, flat: *const scene.Scene, key: u64) !void {
+        h.valid = false;
+        try h.quads.resize(gpa, flat.quads.items.len);
+        @memcpy(h.quads.items, flat.quads.items);
+        h.clear = flat.clear;
+        h.width = flat.width;
+        h.height = flat.height;
+        h.key = key;
+        h.valid = true;
+    }
+
+    /// Records that the target holds the quads of SCRATCH, the list that
+    /// `Scene.flattened` filled, by a swap of the lists: no copy. SCRATCH
+    /// gets the old list, for the next flatten.
+    pub fn take(h: *History, scratch: *std.ArrayListUnmanaged(scene.Quad), flat: *const scene.Scene, key: u64) void {
+        std.mem.swap(std.ArrayListUnmanaged(scene.Quad), &h.quads, scratch);
+        h.clear = flat.clear;
+        h.width = flat.width;
+        h.height = flat.height;
+        h.key = key;
+        h.valid = true;
+    }
+
+    /// True when the boxes of D cover half the area of a W by H target or
+    /// more: a full draw then costs less than a draw of each box.
+    pub fn mostly(d: *const Damage, w: u32, h: u32) bool {
+        var sum: i64 = 0;
+        for (d.items()) |r| sum += Damage.area(r);
+        return 2 * sum >= @as(i64, w) * h;
+    }
+
+    /// Forgets what the target holds, after a failed draw: the next draws all.
+    pub fn forget(h: *History) void {
+        h.valid = false;
+    }
+};

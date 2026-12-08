@@ -224,6 +224,7 @@ const DeviceFns = struct {
     vkCmdPushConstants: c.PFN_vkCmdPushConstants = null,
     vkCmdSetViewport: c.PFN_vkCmdSetViewport = null,
     vkCmdSetScissor: c.PFN_vkCmdSetScissor = null,
+    vkCmdClearAttachments: c.PFN_vkCmdClearAttachments = null,
     vkCmdDraw: c.PFN_vkCmdDraw = null,
     vkCmdCopyImageToBuffer: c.PFN_vkCmdCopyImageToBuffer = null,
     vkCmdCopyBufferToImage: c.PFN_vkCmdCopyBufferToImage = null,
@@ -286,6 +287,8 @@ pub const Target = struct {
     offset: u32 = 0,
     /// The DRM format modifier of the memory layout of an exported target.
     modifier: u64 = 0,
+    /// What the image holds, for the damage of the next draw.
+    history: renderer_mod.History = .{},
 };
 
 /// The DRM format of an exported target: bytes R, G, B, X in memory (XB24).
@@ -371,6 +374,14 @@ pub const Vulkan = struct {
     /// Signals the end of the command buffer of a frame. The CPU waits for it, not for the whole queue.
     fence: c.VkFence = null,
     render_pass: c.VkRenderPass = null,
+    /// The render pass that keeps the image and draws the damage (`draw`).
+    load_pass: c.VkRenderPass = null,
+    /// The flat quads of the last draw, for the damage.
+    flat: Scene.Flat = .{},
+    /// The damage of the last draw to a target: null when it drew all.
+    damage: ?renderer_mod.Damage = null,
+    /// The image and the damage of the draw being recorded with `load_pass`.
+    load: ?Load = null,
     set_layout: c.VkDescriptorSetLayout = null,
     desc_pool: c.VkDescriptorPool = null,
     desc_set: c.VkDescriptorSet = null,
@@ -522,6 +533,8 @@ pub const Vulkan = struct {
             if (v.desc_pool != null) v.dfn.vkDestroyDescriptorPool.?(v.device, v.desc_pool, null);
             if (v.set_layout != null) v.dfn.vkDestroyDescriptorSetLayout.?(v.device, v.set_layout, null);
             if (v.render_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.render_pass, null);
+            if (v.load_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.load_pass, null);
+            v.flat.deinit(v.gpa);
             if (v.fence != null) v.dfn.vkDestroyFence.?(v.device, v.fence, null);
             if (v.pool != null) v.dfn.vkDestroyCommandPool.?(v.device, v.pool, null);
             v.dfn.vkDestroyDevice.?(v.device, null);
@@ -953,6 +966,13 @@ pub const Vulkan = struct {
         rp.subpassCount = 1;
         rp.pSubpasses = &sub;
         try check(v.dfn.vkCreateRenderPass.?(v.device, &rp, null, &v.render_pass));
+        // The same pass with the image kept: a draw of the damage alone. The
+        // image comes in the attachment layout, after a barrier.
+        att.loadOp = c.VK_ATTACHMENT_LOAD_OP_LOAD;
+        att.initialLayout = c.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        try check(v.dfn.vkCreateRenderPass.?(v.device, &rp, null, &v.load_pass));
+        att.loadOp = c.VK_ATTACHMENT_LOAD_OP_CLEAR;
+        att.initialLayout = c.VK_IMAGE_LAYOUT_UNDEFINED;
         if (v.swapchain_on) {
             // The same attachment, so the pipeline fits both passes.
             att.finalLayout = c.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
@@ -1329,6 +1349,7 @@ pub const Vulkan = struct {
     pub fn destroyTarget(v: *Vulkan, t: *Target) void {
         _ = v.dfn.vkDeviceWaitIdle.?(v.device);
         if (t.fd >= 0) _ = std.os.linux.close(t.fd);
+        t.history.deinit(v.gpa);
         v.dfn.vkDestroyFramebuffer.?(v.device, t.framebuffer, null);
         v.dfn.vkDestroyImageView.?(v.device, t.view, null);
         v.dfn.vkDestroyImage.?(v.device, t.image, null);
@@ -1415,14 +1436,56 @@ pub const Vulkan = struct {
         seen.* = generation;
     }
 
-    /// Draws a scene to the current target.
+    /// Draws a scene to the current target. The target remembers what it
+    /// holds (`Target.history`), so a draw of a scene that differs from it in
+    /// a few places keeps the image and draws only the damage: the render
+    /// area, the clear, and the scissor are the damaged boxes, and `cull`
+    /// keeps only the quads that reach them. Each pixel of a box gets the
+    /// clear color and then every quad over it in paint order, so it has the
+    /// bytes of a full draw. A scene with no change submits nothing.
+    /// `damage` has the boxes of the last draw, or null when it drew all.
     pub fn draw(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
-        try v.record(scene, atlas, v.render_pass, t.framebuffer, .{ .width = t.width, .height = t.height }, 0);
+        const flat = try scene.flattened(v.gpa, &v.flat);
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        var dmg: renderer_mod.Damage = .{};
+        // A damage of half the target or more draws in full: a draw of
+        // each box redraws the quads that cross several boxes.
+        const whole = !v.shortcuts or t.history.damage(&flat, key, &dmg) or
+            renderer_mod.History.mostly(&dmg, t.width, t.height);
+        t.history.forget();
+        const extent: c.VkExtent2D = .{ .width = t.width, .height = t.height };
+        const held: c.VkImageLayout = if (t.fd >= 0) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        if (whole) {
+            v.damage = null;
+            try v.record(scene, atlas, v.render_pass, t.framebuffer, extent, 0);
+        } else {
+            v.damage = dmg;
+            if (dmg.n == 0) {
+                v.stats = .{};
+                try v.keep(t, &flat, key);
+                return;
+            }
+            v.load = .{ .image = t.image, .layout = held, .damage = dmg };
+            defer v.load = null;
+            try v.record(scene, atlas, v.load_pass, t.framebuffer, extent, 0);
+        }
         // An exported image goes to the compositor in the general layout.
         if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         try v.submitAndWait();
+        try v.keep(t, &flat, key);
     }
+
+    /// Records that T holds FLAT. A list that `flattened` made moves to the
+    /// history with no copy; the quads of a scene with no nodes are copied.
+    fn keep(v: *Vulkan, t: *Target, flat: *const Scene, key: u64) !void {
+        if (flat.quads.items.ptr == v.flat.quads.items.ptr) {
+            t.history.take(&v.flat.quads, flat, key);
+        } else try t.history.remember(v.gpa, flat, key);
+    }
+
+    /// The image and the damage of a draw with `load_pass`, for `record`.
+    const Load = struct { image: c.VkImage, layout: c.VkImageLayout, damage: renderer_mod.Damage };
 
     /// True when the quad is a box with a whole-pixel rectangle, square corners, no border, and
     /// one color. Its pixels inside the rectangle have full coverage and the pixels around it
@@ -1501,6 +1564,43 @@ pub const Vulkan = struct {
     /// Small boxes hide little and would make the test longer.
     const occluder_area: f32 = 128 * 128;
 
+    /// True when the box R (x0, y0, x1, y1) of a quad meets a box of the damage D.
+    fn reachesDamage(r: [4]f32, d: renderer_mod.Damage) bool {
+        for (d.items()) |b| {
+            if (r[0] < @as(f32, @floatFromInt(b[2])) and r[2] > @as(f32, @floatFromInt(b[0])) and
+                r[1] < @as(f32, @floatFromInt(b[3])) and r[3] > @as(f32, @floatFromInt(b[1]))) return true;
+        }
+        return false;
+    }
+
+    /// The box R of the damage cut to the target, or null when nothing is left.
+    fn clipBox(r: renderer_mod.Rect, extent: c.VkExtent2D) ?c.VkRect2D {
+        const w: i32 = @intCast(extent.width);
+        const h: i32 = @intCast(extent.height);
+        const x0 = @max(r[0], 0);
+        const y0 = @max(r[1], 0);
+        const x1 = @min(r[2], w);
+        const y1 = @min(r[3], h);
+        if (x1 <= x0 or y1 <= y0) return null;
+        return .{ .offset = .{ .x = x0, .y = y0 }, .extent = .{ .width = @intCast(x1 - x0), .height = @intCast(y1 - y0) } };
+    }
+
+    /// The smallest box that holds the boxes B: the render area of a draw of the damage.
+    fn boundsOf(b: []const c.VkRect2D) c.VkRect2D {
+        if (b.len == 0) return .{ .offset = .{ .x = 0, .y = 0 }, .extent = .{ .width = 0, .height = 0 } };
+        var x0 = b[0].offset.x;
+        var y0 = b[0].offset.y;
+        var x1 = x0 + @as(i32, @intCast(b[0].extent.width));
+        var y1 = y0 + @as(i32, @intCast(b[0].extent.height));
+        for (b[1..]) |e| {
+            x0 = @min(x0, e.offset.x);
+            y0 = @min(y0, e.offset.y);
+            x1 = @max(x1, e.offset.x + @as(i32, @intCast(e.extent.width)));
+            y1 = @max(y1, e.offset.y + @as(i32, @intCast(e.extent.height)));
+        }
+        return .{ .offset = .{ .x = x0, .y = y0 }, .extent = .{ .width = @intCast(x1 - x0), .height = @intCast(y1 - y0) } };
+    }
+
     /// Fills `kept` with the quads of the scene that can change a pixel:
     /// a quad that touches no pixel, or whose pixels all lie inside a
     /// later opaque solid box, is left out. Blending a color of alpha 1
@@ -1530,6 +1630,8 @@ pub const Vulkan = struct {
             while (first < occ.len and occ[first].index <= i) first += 1;
             const r = reach(q, nodes);
             if (r[2] <= r[0] or r[3] <= r[1]) continue;
+            // A draw of the damage keeps only the quads that reach its boxes.
+            if (v.load) |ld| if (!reachesDamage(r, ld.damage)) continue;
             const hidden = for (occ[first..]) |o| {
                 if (o.r[0] <= r[0] and o.r[1] <= r[1] and o.r[2] >= r[2] and o.r[3] >= r[3]) break true;
             } else false;
@@ -1761,19 +1863,32 @@ pub const Vulkan = struct {
             v.dfn.vkCmdWriteTimestamp.?(v.cmd, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, v.query_pool, 0);
         }
         v.syncAtlas(atlas);
+        // A draw of the damage keeps the image: it comes from the layout it
+        // was left in to the attachment layout of `load_pass`.
+        if (v.load) |ld| v.barrier(ld.image, ld.layout, c.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT | c.VK_ACCESS_MEMORY_READ_BIT, c.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
         var clear = c.VkClearValue{ .color = .{ .float32 = scene.clear } };
         var rb = zero(c.VkRenderPassBeginInfo, c.VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
         rb.renderPass = pass;
         rb.framebuffer = fb;
-        rb.renderArea = .{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
+        const full = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
+        // The boxes to draw: the whole target, or each box of the damage.
+        var boxes: [4]c.VkRect2D = @splat(full);
+        var nb: usize = 1;
+        if (v.load) |ld| {
+            nb = 0;
+            for (ld.damage.items()) |r| if (clipBox(r, extent)) |b| {
+                boxes[nb] = b;
+                nb += 1;
+            };
+        }
+        rb.renderArea = if (v.load != null) boundsOf(boxes[0..nb]) else full;
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
         v.dfn.vkCmdBeginRenderPass.?(v.cmd, &rb, c.VK_SUBPASS_CONTENTS_INLINE);
-        if (n > 0) {
+        v.stats.drawn = .{ 0, 0, 0 };
+        if (n > 0 or v.load != null) {
             const viewport = c.VkViewport{ .x = 0, .y = 0, .width = @floatFromInt(extent.width), .height = @floatFromInt(extent.height), .minDepth = 0, .maxDepth = 1 };
             v.dfn.vkCmdSetViewport.?(v.cmd, 0, 1, &viewport);
-            const sc = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
-            v.dfn.vkCmdSetScissor.?(v.cmd, 0, 1, &sc);
             v.dfn.vkCmdBindDescriptorSets.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipe_layout, 0, 1, &v.desc_set, 0, null);
             const offset: u64 = 0;
             v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
@@ -1785,39 +1900,48 @@ pub const Vulkan = struct {
                 .rot = rot,
             };
             v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
-            // In paint order: a mesh quad draws its triangles with the mesh
-            // pipeline, and each run of quads of one pipeline (solid,
-            // gradient, or main) is one draw.
+            // Each box gets the clear color and then every quad over it, in
+            // paint order. A pixel in two boxes is cleared again before the
+            // second, so it is drawn once in the end. A mesh quad draws its
+            // triangles with the mesh pipeline, and each run of quads of one
+            // pipeline (solid, gradient, or main) is one draw.
             const quads = v.kept.items;
             const mesh_kind: u32 = @backingInt(scene_mod.Kind.mesh);
-            v.stats.drawn = .{ 0, 0, 0 };
-            var mr: usize = 0;
-            var i: usize = 0;
-            while (i < n) {
-                if (quads[i].kind == mesh_kind) {
-                    const run = v.mesh_runs.items[mr];
-                    mr += 1;
-                    if (run.count > 0) {
-                        v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.mesh_pipeline);
-                        v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.mesh_buf.buf, &offset);
-                        v.dfn.vkCmdDraw.?(v.cmd, run.count, 1, run.first, 0);
-                    }
-                    i += 1;
-                    continue;
+            for (boxes[0..nb]) |*box| {
+                if (v.load != null) {
+                    const ca = c.VkClearAttachment{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = 0, .clearValue = clear };
+                    const cr = c.VkClearRect{ .rect = box.*, .baseArrayLayer = 0, .layerCount = 1 };
+                    v.dfn.vkCmdClearAttachments.?(v.cmd, 1, &ca, 1, &cr);
                 }
-                const kind = if (v.shortcuts) pipelineOf(&quads[i]) else 0;
-                var j = i + 1;
-                while (j < n and quads[j].kind != mesh_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
-                const pipe = switch (kind) {
-                    1 => v.solid_pipeline,
-                    2 => v.grad_pipeline,
-                    else => v.pipeline,
-                };
-                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-                v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
-                v.stats.drawn[kind] += j - i;
-                v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(j - i), 0, @intCast(i));
-                i = j;
+                v.dfn.vkCmdSetScissor.?(v.cmd, 0, 1, box);
+                var mr: usize = 0;
+                var i: usize = 0;
+                while (i < n) {
+                    if (quads[i].kind == mesh_kind) {
+                        const run = v.mesh_runs.items[mr];
+                        mr += 1;
+                        if (run.count > 0) {
+                            v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.mesh_pipeline);
+                            v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.mesh_buf.buf, &offset);
+                            v.dfn.vkCmdDraw.?(v.cmd, run.count, 1, run.first, 0);
+                        }
+                        i += 1;
+                        continue;
+                    }
+                    const kind = if (v.shortcuts) pipelineOf(&quads[i]) else 0;
+                    var j = i + 1;
+                    while (j < n and quads[j].kind != mesh_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
+                    const pipe = switch (kind) {
+                        1 => v.solid_pipeline,
+                        2 => v.grad_pipeline,
+                        else => v.pipeline,
+                    };
+                    v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+                    v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
+                    v.stats.drawn[kind] += j - i;
+                    v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(j - i), 0, @intCast(i));
+                    i = j;
+                }
             }
         }
         v.dfn.vkCmdEndRenderPass.?(v.cmd);
@@ -2046,6 +2170,56 @@ pub const Vulkan = struct {
         @memcpy(out.pixels[0..bytes], v.readback.mapped.?[0..bytes]);
         out.width = t.width;
         out.height = t.height;
+    }
+
+    /// Copies the pixels that the last `draw` to the target T changed into
+    /// OUT, an image that holds what an earlier `readPixels` or
+    /// `readDamage` of T gave: the boxes of the damage, or all after a full draw.
+    pub fn readDamage(v: *Vulkan, t: *Target, out: *Image) !void {
+        const d = v.damage orelse return v.readPixels(t, out);
+        return v.readBoxes(t, out, d.items());
+    }
+
+    /// Copies the boxes B of the target T into OUT, an image of its size.
+    pub fn readBoxes(v: *Vulkan, t: *Target, out: *Image, b: []const renderer_mod.Rect) !void {
+        if (b.len == 0) return;
+        const bytes: u64 = @as(u64, t.width) * t.height * 4;
+        if (v.readback.size < bytes) {
+            v.destroyBuffer(&v.readback);
+            try v.createBuffer(&v.readback, bytes, c.VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        }
+        const extent: c.VkExtent2D = .{ .width = t.width, .height = t.height };
+        var regions: [4]c.VkBufferImageCopy = undefined;
+        var boxes: [4]c.VkRect2D = undefined;
+        var n: u32 = 0;
+        for (b[0..@min(b.len, 4)]) |r| {
+            const box = clipBox(r, extent) orelse continue;
+            boxes[n] = box;
+            // Each box goes to its place in a buffer laid out as the image.
+            var region = std.mem.zeroes(c.VkBufferImageCopy);
+            region.bufferOffset = (@as(u64, @intCast(box.offset.y)) * t.width + @as(u64, @intCast(box.offset.x))) * 4;
+            region.bufferRowLength = t.width;
+            region.imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
+            region.imageOffset = .{ .x = box.offset.x, .y = box.offset.y, .z = 0 };
+            region.imageExtent = .{ .width = box.extent.width, .height = box.extent.height, .depth = 1 };
+            regions[n] = region;
+            n += 1;
+        }
+        if (n == 0) return;
+        try v.begin();
+        const layout: c.VkImageLayout = if (t.fd >= 0) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        v.dfn.vkCmdCopyImageToBuffer.?(v.cmd, t.image, layout, v.readback.buf, n, &regions);
+        try v.submitAndWait();
+        const stride: usize = @as(usize, t.width) * 4;
+        for (boxes[0..n]) |box| {
+            const x0: usize = @intCast(box.offset.x);
+            const y0: usize = @intCast(box.offset.y);
+            for (y0..y0 + box.extent.height) |y| {
+                const at = y * stride + x0 * 4;
+                const len = @as(usize, box.extent.width) * 4;
+                @memcpy(out.pixels[at..][0..len], v.readback.mapped.?[at..][0..len]);
+            }
+        }
     }
 
     // ---- The Renderer interface ----
