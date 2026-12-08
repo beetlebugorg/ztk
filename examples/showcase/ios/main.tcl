@@ -3,7 +3,7 @@
 # class of its own file. tools/showcase-shots.tcl takes its pictures in
 # the iOS Simulator with ztk::snapshot.
 set dir [file dirname [file normalize [info script]]]
-foreach f {data.tcl trails.tcl form.tcl} { source [file join $dir $f] }
+foreach f {data.tcl map.tcl trails.tcl form.tcl} { source [file join $dir $f] }
 
 set list [TrailList new]
 set tabs [ztk::ios::TabScreen new]
