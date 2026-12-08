@@ -16,7 +16,8 @@ pub fn evOf(comptime FT: type) Ev {
     return switch (Child(FT).Of) {
         api.Press => .press,
         api.Scroll => .scroll,
-        api.Data => .data,
+        // An Action is a Data with the field %a: one type in each language.
+        api.Data, api.Action => .data,
         api.Validate => .validate,
         api.Event => .event,
         else => @compileError("api-gen: no event " ++ @typeName(Child(FT).Of)),
@@ -37,6 +38,7 @@ pub fn evPrefix(comptime FT: type) []const u8 {
 
 /// The type of the event of a callback field: "Press", "Scroll", ...
 pub fn evType(comptime FT: type) []const u8 {
+    if (Child(FT).Of == api.Action) return "Action";
     return switch (evOf(FT)) {
         .press => "Press",
         .scroll => "Scroll",

@@ -156,6 +156,12 @@ comptime {
     _ = @import("abi/selection.zig");
     _ = @import("abi/tk.zig");
     _ = @import("abi/system.zig");
+    _ = @import("abi/inject.zig");
+    _ = @import("abi/photo.zig");
+    _ = @import("abi/animate.zig");
+    _ = @import("abi/flex.zig");
+    _ = @import("abi/tray.zig");
+    _ = @import("abi/dnd.zig");
     _ = @import("abi/app.zig");
     _ = @import("abi/batch.zig");
 }

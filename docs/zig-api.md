@@ -137,8 +137,13 @@ The `ztk::` commands of the animation clock, the pictures, the taskbar, the rece
 | `ztk::clock set 1000` | `ui.clockSet(1000)` | `app.ClockSet(1000)` | `ztk.clock_set(1000)` |
 | `ztk::taskbar badge 3` | `ui.taskbarSetBadge(3)` | `app.TaskbarSetBadge(3)` | `ztk.taskbar_set_badge(3)` |
 | `ztk::limit -compute 1000 $script` | `ui.limitCompute(1000, script)` | `app.LimitCompute(1000, script)` | `ztk.limit_compute(1000, script)` |
+| `ztk::inject . press 1 $x $y` | `root.injectPress(.{ .button = 1, .x = x, .y = y })` | `root.InjectPress(1, x, y, ButtonArgs{})` | `root.inject_press(1, x, y, ButtonArgs::default())` |
+| `ztk::photo resize a b 100 0` | `ui.photoResize(.{ .src = "a", .dst = "b", .width = 100, .height = 0 })` | `app.PhotoResize("a", "b", 100, 0, ResizeArgs{})` | `ztk.photo_resize("a", "b", 100, 0, ResizeArgs::default())` |
+| `ztk::animate $w -background red` | `w.animate(.{ .option = "-background", .value = "red" })` | `w.Animate("-background", "red", AnimateArgs{})` | `w.animate("-background", "red", AnimateArgs::default())` |
+| `flex $w -grow 1` | `w.flexItem(.{ .grow = 1 })` | `w.FlexItem(FlexItem{Grow: ztk.Ptr(1.0)})` | `w.flex_item(FlexItem { grow: Some(1.0), ..Default::default() })` |
+| `ztk::tray create -command $cb` | `ui.trayCreate(.{ .command = cb })` | `app.TrayCreate(func(w Widget, action string) {...}, TrayArgs{})` | `ztk.tray_create(cb, TrayArgs::default())` |
 
-The groups `font`, `image`, `option`, `selection`, `tk`, and `system` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
+The command of a tray icon gets the action of the user: `click`, `double`, or `menu`. The groups `font`, `image`, `option`, `selection`, `tk`, `system`, `inject`, `photo`, `animate`, `flex`, `tray`, and `dnd` of `src/api/calls.zig` list each call. A list, such as the result of `font families`, is the text of a Tcl list. The C ABI copies each string of a call, so a command can keep it after the call returns.
 
 ## Variables
 

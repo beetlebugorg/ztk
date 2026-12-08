@@ -1,0 +1,1 @@
+- **Added:** `ztk::inject`, `ztk::photo`, `ztk::animate`, `flex`, `ztk::tray`, and `ztk::dnd` in the Zig API, the C ABI, Go, and Rust: 29 calls, such as `injectPress`, `photoResize`, `animate`, `flexItem`, `trayCreate`, and `dndDrag`. The command of a tray icon gets its action (`click`, `double`, or `menu`) as text.

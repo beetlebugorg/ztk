@@ -103,7 +103,7 @@ pub const Ui = struct {
         return switch (E) {
             api_types.Press => Callback,
             api_types.Scroll => ScrollCallback,
-            api_types.Data => DataCallback,
+            api_types.Data, api_types.Action => DataCallback,
             api_types.Validate => ValidateCallback,
             api_types.Event => EventCallback,
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
@@ -426,7 +426,7 @@ fn Trampoline(comptime E: type) type {
             switch (E) {
                 api_types.Press => f(h.data, h.h),
                 api_types.Scroll => f(h.data, h.h, ev.first, ev.last),
-                api_types.Data => f(h.data, h.h, ev.data.ptr, ev.data.len),
+                api_types.Data, api_types.Action => f(h.data, h.h, ev.data.ptr, ev.data.len),
                 api_types.Validate => {
                     const a = it.alloc();
                     const v: Ui.Validate = .{

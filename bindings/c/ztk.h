@@ -62,6 +62,12 @@
 #include "ztk/selection.h"
 #include "ztk/tk.h"
 #include "ztk/system.h"
+#include "ztk/inject.h"
+#include "ztk/photo.h"
+#include "ztk/animate.h"
+#include "ztk/flex.h"
+#include "ztk/tray.h"
+#include "ztk/dnd.h"
 #include "ztk/app.h"
 #include "ztk/batch.h"
 #endif
