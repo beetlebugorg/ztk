@@ -103,6 +103,8 @@ set covers {
     styleAdd ztk::style classAdd ztk::class ttkStyleConfigure ttk::style
     bindtagsGet bindtags fontCreate font imageCreatePhoto image optionAdd option
     selectionGet selection tkAppname tk tkwaitVariable tkwait
+    clockGet ztk::clock snapshot ztk::snapshot widgetTree ztk::tree recentAdd ztk::recent
+    taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
 }
 set zigcmds {}
 foreach {fn cmd} $covers {

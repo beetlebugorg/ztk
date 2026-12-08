@@ -844,8 +844,13 @@ pub const Headless = struct {
         h.cursor_calls += 1;
     }
 
+    /// `ztk::clock set`: the clock stops at `us`, and a real clock (an
+    /// app of libztk, or --real-clock) becomes a manual one, so the time
+    /// stays as the script set it.
     fn vSetTime(ptr: *anyopaque, us: i64) void {
-        self(ptr).now_us = us;
+        const h = self(ptr);
+        h.real_clock = false;
+        h.now_us = us;
     }
 
     fn self(ptr: *anyopaque) *Headless {

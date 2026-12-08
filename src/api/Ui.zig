@@ -283,6 +283,78 @@ pub fn chooseDirectory(ui: *Ui, opts: types.ChooseDirectory) Error![]const u8 {
     return ui.runCall(calls.choose_directory, opts);
 }
 
+/// The time of the animation clock in milliseconds (`ztk::clock get`).
+pub fn clockGet(ui: *Ui) Error!i64 {
+    return ui.runCall(calls.clock_get, .{});
+}
+
+/// Sets the animation clock on the headless backend (`ztk::clock set`).
+pub fn clockSet(ui: *Ui, ms: i64) Error!void {
+    return ui.runCall(calls.clock_set, types.Ms{ .ms = ms });
+}
+
+/// Puts a file in the recent documents of the system (`ztk::recent add`).
+pub fn recentAdd(ui: *Ui, file: []const u8) Error!void {
+    return ui.runCall(calls.recent_add, types.FileArg{ .file = file });
+}
+
+/// Empties the recent documents of the app (`ztk::recent clear`).
+pub fn recentClear(ui: *Ui) Error!void {
+    return ui.runCall(calls.recent_clear, .{});
+}
+
+/// The progress on the button of the app (`ztk::taskbar progress`).
+pub fn taskbarProgress(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.taskbar_progress, .{});
+}
+
+/// Shows a progress on the button of the app (`ztk::taskbar progress`).
+pub fn taskbarSetProgress(ui: *Ui, p: types.ProgressValue) Error!void {
+    return ui.runCall(calls.taskbar_set_progress, p);
+}
+
+/// The count of the badge of the app (`ztk::taskbar badge`).
+pub fn taskbarBadge(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.taskbar_badge, .{});
+}
+
+/// Shows a count on the button of the app (`ztk::taskbar badge`).
+pub fn taskbarSetBadge(ui: *Ui, count: i64) Error!void {
+    return ui.runCall(calls.taskbar_set_badge, types.Count{ .count = count });
+}
+
+/// Asks the user to look at the app (`ztk::taskbar attention`).
+pub fn taskbarAttention(ui: *Ui) Error!void {
+    return ui.runCall(calls.taskbar_attention, .{});
+}
+
+/// Registers a global shortcut and gives its name (`ztk::hotkey add`).
+pub fn hotkeyAdd(ui: *Ui, sequence: []const u8, command: types.Callback(types.Press)) Error![]const u8 {
+    return ui.runCall(calls.hotkey_add, types.Hotkey{ .sequence = sequence, .command = command });
+}
+
+/// Removes a global shortcut (`ztk::hotkey remove`).
+pub fn hotkeyRemove(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.hotkey_remove, types.Name{ .name = name });
+}
+
+/// The names of the global shortcuts, as a Tcl list (`ztk::hotkey names`).
+pub fn hotkeyNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.hotkey_names, .{});
+}
+
+/// Runs a Tcl script with at most `limit` compute units, and gives its
+/// result (`ztk::limit -compute`).
+pub fn limitCompute(ui: *Ui, limit: i64, script: []const u8) Error![]const u8 {
+    return ui.runCall(calls.limit_compute, types.Limited{ .limit = limit, .script = script });
+}
+
+/// Runs a Tcl script that can allocate at most `limit` bytes, and gives
+/// its result (`ztk::limit -memory`).
+pub fn limitMemory(ui: *Ui, limit: i64, script: []const u8) Error![]const u8 {
+    return ui.runCall(calls.limit_memory, types.Limited{ .limit = limit, .script = script });
+}
+
 /// Makes a named font and gives its name (`font create`).
 pub fn fontCreate(ui: *Ui, spec: types.FontSpec) Error![]const u8 {
     return ui.runCall(calls.font_create, spec);

@@ -105,6 +105,13 @@ const (
 	op_tkwait_variable      = 97
 	op_tkwait_window        = 98
 	op_tkwait_visibility    = 99
-	op_bell                 = 100
-	op_tooltip              = 101
+	op_clock_set            = 100
+	op_recent_add           = 101
+	op_recent_clear         = 102
+	op_taskbar_set_progress = 103
+	op_taskbar_set_badge    = 104
+	op_taskbar_attention    = 105
+	op_hotkey_remove        = 106
+	op_bell                 = 107
+	op_tooltip              = 108
 )

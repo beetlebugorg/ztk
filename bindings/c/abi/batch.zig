@@ -107,6 +107,13 @@ extern fn ztk_tk_set_scaling(ui: *Ui, f64) c_int;
 extern fn ztk_tkwait_variable(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_tkwait_window(ui: *Ui, u64) c_int;
 extern fn ztk_tkwait_visibility(ui: *Ui, u64) c_int;
+extern fn ztk_clock_set(ui: *Ui, i64) c_int;
+extern fn ztk_recent_add(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_recent_clear(ui: *Ui) c_int;
+extern fn ztk_taskbar_set_progress(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_taskbar_set_badge(ui: *Ui, i64) c_int;
+extern fn ztk_taskbar_attention(ui: *Ui) c_int;
+extern fn ztk_hotkey_remove(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_bell(ui: *Ui, u64) c_int;
 extern fn ztk_tooltip(ui: *Ui, u64, *const anyopaque) c_int;
 
@@ -621,9 +628,44 @@ export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int
             100 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_bell(ui, a[0]);
+                break :r ztk_clock_set(ui, @bitCast(a[0]));
             },
             101 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_recent_add(ui, @ptrFromInt(a[0]));
+            },
+            102 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_recent_clear(ui);
+            },
+            103 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_taskbar_set_progress(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+            },
+            104 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_taskbar_set_badge(ui, @bitCast(a[0]));
+            },
+            105 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_taskbar_attention(ui);
+            },
+            106 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_hotkey_remove(ui, @ptrFromInt(a[0]));
+            },
+            107 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_bell(ui, a[0]);
+            },
+            108 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tooltip(ui, a[0], @ptrFromInt(a[1]));

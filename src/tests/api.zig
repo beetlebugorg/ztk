@@ -754,3 +754,27 @@ test "api: font, image, option, bindtags, selection, tk, and tkwait" {
     try b.widget.tkwaitWindow();
     try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "winfo exists {s}", .{b.widget.path}))));
 }
+
+test "api: ztk::clock, snapshot, tree, hotkey, and limit" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    const l = try api.Label.create(&ui, root, .{ .text = "pic" });
+    try l.widget.pack(.{});
+    try ui.update();
+    try ui.clockSet(1000);
+    try t.expectEqual(@as(i64, 1000), try ui.clockGet());
+    const png = try ui.arena.allocator().dupe(u8, try l.widget.snapshot());
+    try t.expect(std.mem.startsWith(u8, png, "iVBORw0KGgo"));
+    try t.expect(std.mem.indexOf(u8, try root.widgetTree(), l.widget.path) != null);
+    try t.expectEqualStrings("", try ui.hotkeyNames());
+    // A shortcut of the system needs the grant of the embedder.
+    const Nop = struct {
+        fn press(_: *@This(), _: api.Press) void {}
+    };
+    var nop: Nop = .{};
+    try t.expectError(error.Refused, ui.hotkeyAdd("Control-Alt-k", .from(&nop, Nop.press)));
+    try t.expectEqualStrings("4", try ui.limitCompute(1000, "expr {2 + 2}"));
+    try t.expectError(error.Refused, ui.limitCompute(50, "while 1 {}"));
+}

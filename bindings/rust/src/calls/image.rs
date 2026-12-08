@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// A photo image and where its picture comes from (`image create
 /// photo`): a file, or the data of a PNG or a GIF as base64.
@@ -31,12 +31,12 @@ pub(crate) struct CPhoto {
 }
 
 impl Photo {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CPhoto> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CPhoto> {
         let _ = u;
         Ok(CPhoto {
-            file: opt_cstr(&self.file, keep),
-            data: opt_cstr(&self.data, keep),
-            format: opt_cstr(&self.format, keep),
+            file: keep.opt(&self.file),
+            data: keep.opt(&self.data),
+            format: keep.opt(&self.format),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
             set_height: self.height.is_some(),
@@ -49,47 +49,51 @@ impl Ztk {
     /// Makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo).
     pub fn image_create_photo(&self, name: &str, o: Photo) -> Result<String> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_image_create_photo(u, name.as_ptr(), &c, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_image_create_photo(u, name, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// Deletes an image (image delete).
     pub fn image_delete(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_image_delete(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_image_delete(u, name) })
     }
 
     /// The width of an image in pixels (image width).
     pub fn image_width(&self, name: &str) -> Result<i64> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let mut out = 0i64;
-        check(u, unsafe { ztk_image_width(u, name.as_ptr(), &mut out) })?;
+        check(u, unsafe { ztk_image_width(u, name, &mut out) })?;
         Ok(out)
     }
 
     /// The height of an image in pixels (image height).
     pub fn image_height(&self, name: &str) -> Result<i64> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let mut out = 0i64;
-        check(u, unsafe { ztk_image_height(u, name.as_ptr(), &mut out) })?;
+        check(u, unsafe { ztk_image_height(u, name, &mut out) })?;
         Ok(out)
     }
 
     /// The type of an image, such as photo or bitmap (image type).
     pub fn image_type(&self, name: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_image_type(u, name.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_image_type(u, name, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 

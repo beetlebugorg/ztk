@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// A named font and its look (`font create`, `font configure`).
 /// A `None` field keeps its value.
@@ -33,14 +33,14 @@ pub(crate) struct CFontSpec {
 }
 
 impl FontSpec {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CFontSpec> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CFontSpec> {
         let _ = u;
         Ok(CFontSpec {
-            family: opt_cstr(&self.family, keep),
+            family: keep.opt(&self.family),
             set_size: self.size.is_some(),
             size: self.size.map_or(0, i64::from),
-            weight: opt_cstr(&self.weight, keep),
-            slant: opt_cstr(&self.slant, keep),
+            weight: keep.opt(&self.weight),
+            slant: keep.opt(&self.slant),
             set_underline: self.underline.is_some(),
             underline: self.underline.unwrap_or(false),
             set_overstrike: self.overstrike.is_some(),
@@ -53,38 +53,40 @@ impl Ztk {
     /// Makes a named font, which the option font of a widget can name, and gives its name (font create).
     pub fn font_create(&self, name: &str, o: FontSpec) -> Result<String> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_font_create(u, name.as_ptr(), &c, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_font_create(u, name, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// Changes the look of a named font; each widget with the font changes (font configure).
     pub fn font_configure(&self, name: &str, o: FontSpec) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_font_configure(u, name.as_ptr(), &c) })
+        check(u, unsafe { ztk_font_configure(u, name, &c) })
     }
 
     /// Deletes a named font (font delete).
     pub fn font_delete(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_font_delete(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_font_delete(u, name) })
     }
 
     /// The width in pixels of the text in the font (font measure).
     pub fn font_measure(&self, font: &str, text: &str) -> Result<i64> {
         let u = ui_of(self.interp);
-        let font = cstr(font);
-        let text = cstr(text);
+        let mut keep = Keep::new();
+        let font = keep.arg(font);
+        let text = keep.arg(text);
         let mut out = 0i64;
-        check(u, unsafe { ztk_font_measure(u, font.as_ptr(), text.as_ptr(), &mut out) })?;
+        check(u, unsafe { ztk_font_measure(u, font, text, &mut out) })?;
         Ok(out)
     }
 
@@ -100,21 +102,23 @@ impl Ztk {
     /// The value of an option of the font that the system gives, such as -family or -size (font actual).
     pub fn font_actual(&self, font: &str, option: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let font = cstr(font);
-        let option = cstr(option);
+        let mut keep = Keep::new();
+        let font = keep.arg(font);
+        let option = keep.arg(option);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_font_actual(u, font.as_ptr(), option.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_font_actual(u, font, option, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// A metric of the font in pixels: -ascent, -descent, -linespace, or -fixed (font metrics).
     pub fn font_metrics(&self, font: &str, option: &str) -> Result<i64> {
         let u = ui_of(self.interp);
-        let font = cstr(font);
-        let option = cstr(option);
+        let mut keep = Keep::new();
+        let font = keep.arg(font);
+        let option = keep.arg(option);
         let mut out = 0i64;
-        check(u, unsafe { ztk_font_metrics(u, font.as_ptr(), option.as_ptr(), &mut out) })?;
+        check(u, unsafe { ztk_font_metrics(u, font, option, &mut out) })?;
         Ok(out)
     }
 }

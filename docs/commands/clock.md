@@ -14,7 +14,7 @@ ztk::clock set MS
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `get` | subcommand | | Gives the time of the animation clock in milliseconds. |
-| `set MS` | subcommand | | Sets the clock to `MS` milliseconds and asks for a new frame, so each [animation](animate.md) moves to that time. |
+| `set MS` | subcommand | | Sets the clock to `MS` milliseconds and asks for a new frame, so each [animation](animate.md) moves to that time. A real clock, as in an app of libztk or with `--real-clock`, stops: from then on the clock moves only with `set`. |
 
 ## Return value
 

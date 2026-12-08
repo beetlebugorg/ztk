@@ -36,10 +36,11 @@ impl Ztk {
     /// Sets the name of the app, and gives the name, which Tk makes unique (tk appname).
     pub fn tk_set_appname(&self, name: &str) -> Result<String> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_tk_set_appname(u, name.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_tk_set_appname(u, name, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -70,8 +71,9 @@ impl Ztk {
     /// Runs the events of the app until a script or a callback sets the global variable (tkwait variable).
     pub fn tkwait_variable(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let name = cstr(name);
-        check(u, unsafe { ztk_tkwait_variable(u, name.as_ptr()) })
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_tkwait_variable(u, name) })
     }
 }
 
