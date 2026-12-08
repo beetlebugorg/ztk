@@ -76,10 +76,19 @@ const WRITABLE: c_int = 1 << 2;
 const EXCEPTION: c_int = 1 << 3;
 
 extern fn fflush(f: ?*anyopaque) callconv(.c) c_int;
-extern fn Tcl_SetResult(ip: *Shadow, text: ?[*:0]const u8, free: ?*const anyopaque) callconv(.c) void;
 extern fn Tcl_Free(p: ?*anyopaque) callconv(.c) void;
-extern fn Tcl_NewStringObj(bytes: [*]const u8, len: c_int) callconv(.c) *anyopaque;
-extern fn Tcl_GetStringFromObj(o: *anyopaque, len: ?*c_int) callconv(.c) [*:0]const u8;
+extern fn Tcl_NewStringObj(bytes: [*]const u8, len: Size) callconv(.c) *anyopaque;
+extern fn Tcl_GetStringFromObj(o: *anyopaque, len: ?*Size) callconv(.c) [*:0]const u8;
+extern fn Tcl_SetObjResult(ip: *Shadow, o: *anyopaque) callconv(.c) void;
+
+/// `Tcl_Size` of the level: `int` at 8.6, `ptrdiff_t` at 9.0 and 9.1.
+const Size = @typeInfo(@TypeOf(lib.obj.Tcl_NewStringObj)).@"fn".param_types[1].?;
+
+/// The result of `sh` becomes a copy of `text`. Tcl 9 has no function
+/// `Tcl_SetResult`, only a macro of `Tcl_SetObjResult`.
+fn setResult(sh: *Shadow, text: [*:0]const u8) void {
+    Tcl_SetObjResult(sh, Tcl_NewStringObj(text, -1));
+}
 extern fn Tcl_CreateObjCommand(ip: *Shadow, name: [*:0]const u8, proc: *const ObjProc, data: ?*anyopaque, del: ?*const DeleteProc) callconv(.c) ?*anyopaque;
 
 const ObjProc = fn (?*anyopaque, *Shadow, c_int, [*]const *anyopaque) callconv(.c) c_int;
@@ -223,7 +232,7 @@ fn classOf(buf: []u8, name: []const u8) []const u8 {
 }
 
 fn fail(sh: *Shadow, msg: [*:0]const u8) c_int {
-    Tcl_SetResult(sh, msg, null);
+    setResult(sh, msg);
     return ERROR;
 }
 
@@ -652,7 +661,7 @@ fn putBlock(sh: ?*Shadow, h: ?*anyopaque, b: *const PhotoBlock, x: c_int, y: c_i
     const app = appOfPhoto(p) orelse return ERROR;
     const px = b.pixels orelse return OK;
     image.putBlock(app, p, .{ .pixels = px, .width = b.width, .height = b.height, .pitch = b.pitch, .pixel_size = b.pixel_size, .offset = b.offset }, x, y, w, hh, rule == COMPOSITE_OVERLAY) catch {
-        if (sh) |ip| Tcl_SetResult(ip, "not enough free memory for image buffer", null);
+        if (sh) |ip| setResult(ip, "not enough free memory for image buffer");
         return ERROR;
     };
     return OK;
@@ -670,11 +679,11 @@ const first = struct {
     /// The token of ".", or null when the interp has no main window.
     pub fn Tk_MainWindow(sh: *Shadow) callconv(.c) ?*anyopaque {
         const app = appOf(sh.it) orelse {
-            Tcl_SetResult(sh, "this isn't a Tk application", null);
+            setResult(sh, "this isn't a Tk application");
             return null;
         };
         const r = app.root orelse {
-            Tcl_SetResult(sh, "this isn't a Tk application", null);
+            setResult(sh, "this isn't a Tk application");
             return null;
         };
         return @ptrCast(r);
@@ -694,7 +703,7 @@ const first = struct {
         const list = ztcl.value.newList(sh.it.alloc(), &vals) catch return null;
         const text = sh.it.str(list) catch return null;
         _ = sh.it.eval(text) catch {
-            Tcl_SetResult(sh, "can't create window", null);
+            setResult(sh, "can't create window");
             return null;
         };
         return @ptrCast(app.find(path) orelse return null);
@@ -754,7 +763,7 @@ const first = struct {
         const p = photoOf(h) orelse return ERROR;
         const app = appOfPhoto(p) orelse return ERROR;
         image.setSize(app, p, @intCast(@max(w, 0)), @intCast(@max(hh, 0))) catch {
-            if (sh) |ip| Tcl_SetResult(ip, "not enough free memory for image buffer", null);
+            if (sh) |ip| setResult(ip, "not enough free memory for image buffer");
             return ERROR;
         };
         return OK;
@@ -764,7 +773,7 @@ const first = struct {
         const p = photoOf(h) orelse return ERROR;
         const app = appOfPhoto(p) orelse return ERROR;
         image.expand(app, p, @intCast(@max(w, 0)), @intCast(@max(hh, 0))) catch {
-            if (sh) |ip| Tcl_SetResult(ip, "not enough free memory for image buffer", null);
+            if (sh) |ip| setResult(ip, "not enough free memory for image buffer");
             return ERROR;
         };
         return OK;
@@ -856,7 +865,7 @@ const first = struct {
     }
 
     pub fn Tcl_GetBignumFromObj(sh: ?*Shadow, o: *anyopaque, a: *MpInt) callconv(.c) c_int {
-        var len: c_int = 0;
+        var len: Size = 0;
         const s = Tcl_GetStringFromObj(o, &len);
         const text = std.mem.trim(u8, s[0..@intCast(len)], " \t\n");
         a.* = .{ .used = 0, .alloc = 0, .sign = 0, .dp = null };
@@ -880,7 +889,7 @@ const first = struct {
         if (sh) |ip| {
             var mbuf: [200]u8 = undefined;
             const msg = std.fmt.bufPrintSentinel(&mbuf, "expected integer but got \"{s}\"", .{text[0..@min(text.len, 100)]}, 0) catch "expected integer";
-            Tcl_SetResult(ip, msg, @ptrFromInt(1));
+            setResult(ip, msg);
         }
         return ERROR;
     }
