@@ -746,8 +746,8 @@ test "scene: a mesh in a node that moves draws as it does at its place" {
     defer vb.deinit(gpa);
     for (a.quads.items, b.quads.items) |*qa, *qb| {
         if (qa.kind != @backingInt(scene_mod.Kind.mesh)) continue;
-        try meshgpu.append(gpa, &a, qa, &va);
-        try meshgpu.append(gpa, &b, qb, &vb);
+        try meshgpu.append(gpa, &a, qa, 0, &va);
+        try meshgpu.append(gpa, &b, qb, 0, &vb);
     }
     try t.expect(va.items.len > 0);
     try t.expectEqual(va.items.len, vb.items.len);

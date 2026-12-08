@@ -44,14 +44,23 @@ pub const Vert = extern struct {
     color: [4]f32,
     /// x, y, w, h in device pixels.
     clip: [4]f32,
+    /// The index of the quad in the buffer of quads that the renderer
+    /// draws: a mesh with a paint (`MeshPaint` of the raster) reads it there.
+    quad: u32 = 0,
+    /// The paint of the quad: 0 for a color, which reads no quad.
+    paint: u32 = 0,
 };
 
 /// Appends the vertices of the mesh quad `q` of `scene` to `out`. A quad
 /// in a node gets the translation and the clip of the node
 /// (`Scene.resolve`), as a renderer that reads the node table draws it.
-pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: *std.ArrayList(Vert)) !void {
+pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index: u32, out: *std.ArrayList(Vert)) !void {
     const start = out.items.len;
     try appendFlat(gpa, scene, q, out);
+    for (out.items[start..]) |*v| {
+        v.quad = index;
+        v.paint = q.shape;
+    }
     if (q.node == 0 or q.node >= scene.nodes.items.len) return;
     const nd = scene.nodes.items[q.node];
     const clip = scene.resolve(q.*).clip;
@@ -160,7 +169,7 @@ fn moved(p: [6]f32, sum: ?[2][2]f32, dir: f32) [2]f32 {
 
 comptime {
     // web/ztk.js (MESH_BYTES) and web/webgpu.js read this layout.
-    std.debug.assert(@sizeOf(Vert) == 64);
+    std.debug.assert(@sizeOf(Vert) == 72);
     std.debug.assert(@offsetOf(Vert, "ext") == 16 and @offsetOf(Vert, "color") == 32 and @offsetOf(Vert, "clip") == 48);
 }
 
@@ -180,7 +189,7 @@ test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by hal
     q.mesh = .{ 0, 6 };
     var out: std.ArrayList(Vert) = .empty;
     defer out.deinit(gpa);
-    try append(gpa, &s, &q, &out);
+    try append(gpa, &s, &q, 0, &out);
     try std.testing.expectEqual(@as(usize, 6 + 4 * 6), out.items.len);
     // The inside is the square moved in by half a pixel.
     for ([_][2]f32{ out.items[0].pos, .{ 10 - out.items[2].pos[0], 10 - out.items[2].pos[1] } }) |p| {
@@ -197,7 +206,7 @@ test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by hal
     out.clearRetainingCapacity();
     s.mesh_pts.items[1] = .{ 10, 0, 0, 2, 0, 0 };
     q.params[2] = 2;
-    try append(gpa, &s, &q, &out);
+    try append(gpa, &s, &q, 0, &out);
     try std.testing.expectEqual(@as(usize, 6), out.items.len);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].off[1]);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].pos[1]);
