@@ -30,6 +30,10 @@ int ztk_wm_deiconify(ztk_ui *ui, ztk_widget w);
 /* Makes the window an icon (wm iconify). */
 int ztk_wm_iconify(ztk_ui *ui, ztk_widget w);
 
+/* Gives the path of a frame in the title bar of the toplevel, for widgets
+ * in the bar, as the unified toolbar of macOS (ztk::titlebar). */
+int ztk_titlebar(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
 #ifdef __cplusplus
 }
 #endif

@@ -503,6 +503,27 @@ pub const Titlebar = struct {
     title: bool = true,
 };
 
+/// The widgets in the title bar of a window (`ztk::titlebar`): the height
+/// that the content asks for, and the boxes of the widgets in it, in
+/// logical pixels of the window. A press on the bar outside the boxes
+/// moves the window, and a double click there does what the system does.
+pub const TitlebarArea = struct {
+    /// The height that the widgets ask for. A negative height gives the
+    /// bar back to the system.
+    height: f32,
+    holes: []const geom.Rect = &.{},
+};
+
+/// The room of the widgets in the title bar: the height of the bar, at
+/// least the height of the title bar of the system, and the room that the
+/// parts of the system keep at the left and the right, such as the window
+/// buttons of macOS, in logical pixels.
+pub const TitlebarSlots = struct {
+    height: f32 = 0,
+    left: f32 = 0,
+    right: f32 = 0,
+};
+
 /// The orientations of the screen that a phone can keep.
 pub const Orientation = enum { any, landscape, portrait };
 
@@ -903,6 +924,9 @@ pub const Platform = struct {
         /// Sets the title bar of a window, and gives the height in points of
         /// the title bar over the content: 0 unless the content is full size.
         macTitlebar: ?*const fn (ptr: *anyopaque, w: *Window, tb: Titlebar) f32 = null,
+        /// Puts the content of a window in its title bar, with the widgets
+        /// of `area` in it (`ztk::titlebar`), and gives their room.
+        titlebarArea: ?*const fn (ptr: *anyopaque, w: *Window, area: TitlebarArea) TitlebarSlots = null,
         /// Shows the definition of a word in the popover of Look Up, with
         /// the start of its baseline at x, y of the window, in points.
         macLookUp: ?*const fn (ptr: *anyopaque, w: *Window, text: []const u8, x: f32, y: f32) void = null,
@@ -1178,6 +1202,13 @@ pub const Platform = struct {
         if (p.vtable.spellLearn) |f| f(p.ptr, lang, word, add);
     }
     /// The frame that the core draws for a window. The default has no frame.
+    pub fn hasTitlebarArea(p: Platform) bool {
+        return p.vtable.titlebarArea != null;
+    }
+    pub fn titlebarArea(p: Platform, w: *Window, area: TitlebarArea) TitlebarSlots {
+        const f = p.vtable.titlebarArea orelse return .{};
+        return f(p.ptr, w, area);
+    }
     pub fn decorations(p: Platform, w: *Window) Decorations {
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);

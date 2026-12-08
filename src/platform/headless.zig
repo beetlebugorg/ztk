@@ -123,6 +123,13 @@ pub const Headless = struct {
     /// The frame that the core draws for each window (`decorations`), and
     /// the requests of that frame (`windowAction`), for the tests.
     decor: plat.Decorations = .{},
+    /// The last area of `titlebarArea`: the height asked for, or -1 when
+    /// the system has the bar, the boxes of its widgets, and the count of
+    /// the calls. The bar of the system is 28 high, with 78 at the left
+    /// for the window buttons, as on macOS.
+    tb_height: f32 = -1,
+    tb_holes: std.ArrayListUnmanaged(geom.Rect) = .empty,
+    tb_calls: u32 = 0,
     actions: std.ArrayListUnmanaged(plat.WindowAction) = .empty,
     /// The last dark mode of a window from `setWindowDark`, or null.
     window_dark: ?bool = null,
@@ -310,6 +317,7 @@ pub const Headless = struct {
     }
 
     pub fn deinit(h: *Headless) void {
+        h.tb_holes.deinit(h.gpa);
         if (h.wake) |w| w.deinit();
         for (h.windows.items) |r| {
             freeSurface(h, r.surface);
@@ -347,6 +355,7 @@ pub const Headless = struct {
     const web = @import("builtin").cpu.arch.isWasm();
 
     const vtable: Platform.VTable = .{
+        .titlebarArea = vTitlebarArea,
         .name = if (@import("builtin").cpu.arch.isWasm()) "web" else "headless",
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
@@ -791,6 +800,25 @@ pub const Headless = struct {
         w.size = size;
         h.push(.{ .resize = .{ .window = w, .size = size } });
         h.push(.{ .scale = .{ .window = w, .scale = f } });
+    }
+
+    fn vTitlebarArea(ptr: *anyopaque, _: *Window, area: plat.TitlebarArea) plat.TitlebarSlots {
+        const h = self(ptr);
+        h.tb_calls += 1;
+        h.tb_height = area.height;
+        h.tb_holes.clearRetainingCapacity();
+        h.tb_holes.appendSlice(h.gpa, area.holes) catch {};
+        if (area.height < 0) return .{};
+        return .{ .height = @max(area.height, 28), .left = 78, .right = 0 };
+    }
+
+    /// True when a press at x, y of the window moves it: on the bar of
+    /// `titlebarArea`, outside the boxes of its widgets.
+    pub fn dragsAt(h: *const Headless, x: i32, y: i32) bool {
+        if (h.tb_height < 0) return false;
+        if (y < 0 or y >= @as(i32, @intFromFloat(@max(h.tb_height, 28)))) return false;
+        for (h.tb_holes.items) |r| if (x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h) return false;
+        return true;
     }
 
     fn vDecorations(ptr: *anyopaque, _: *Window) plat.Decorations {

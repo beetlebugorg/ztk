@@ -248,6 +248,7 @@ test {
     _ = @import("tests/headless.zig");
     _ = @import("tests/cursor.zig");
     _ = @import("tests/titlebar.zig");
+    _ = @import("tests/titlebar_content.zig");
     _ = @import("titlebar.zig");
     _ = @import("tests/sysclip.zig");
     _ = @import("tests/ime.zig");

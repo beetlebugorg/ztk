@@ -101,6 +101,7 @@ The pages of `docs/platforms/macos/` name these pictures. Run the script of the 
 | `macos-opendialog-light.png` | features.md, The dialogs of macOS | The window with the open panel as a sheet, after a click on "Open...". |
 | `macos-alert-light.png` | features.md, The dialogs of macOS | The window with the alert as a sheet, after a click on "Delete...". |
 | `macos-tabs-light.png` | features.md, Window tabs | The window with two tabs, from the script of the section with `-mode preferred`. |
+| `macos-titlebar-light.png` | commands/titlebar.md | The window of `examples/titlebar.tcl` with the widgets in its title bar. |
 
 ## The other pictures of Windows
 

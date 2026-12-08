@@ -10,6 +10,7 @@ package ztk
 #include "ztk.h"
 #include "ztkgo.h"
 static ztk_go_str ztk_go_wm_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_wm_state(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_titlebar(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_titlebar(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -106,4 +107,21 @@ func (w Widget) WmIconify() error {
 	}
 	err = u.check(C.ztk_wm_iconify(u.abi(), h))
 	return err
+}
+
+// Titlebar gives the path of a frame in the title bar of the toplevel, for widgets in the bar, as the unified toolbar of macOS (ztk::titlebar).
+func (w Widget) Titlebar() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_titlebar_result, 2, uint64(h))
+	}
+	r := C.ztk_go_titlebar(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

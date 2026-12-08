@@ -89,6 +89,7 @@ pub const wm_state = Call(.{ .name = "wm_state", .head = &.{ "wm", "state", "$w"
 pub const wm_withdraw = Call(.{ .name = "wm_withdraw", .head = &.{ "wm", "withdraw", "$w" }, .doc = "Hides the window (wm withdraw)." });
 pub const wm_deiconify = Call(.{ .name = "wm_deiconify", .head = &.{ "wm", "deiconify", "$w" }, .doc = "Shows the window (wm deiconify)." });
 pub const wm_iconify = Call(.{ .name = "wm_iconify", .head = &.{ "wm", "iconify", "$w" }, .doc = "Makes the window an icon (wm iconify)." });
+pub const titlebar = Call(.{ .name = "titlebar", .head = &.{ "ztk::titlebar", "$w" }, .Result = []const u8, .doc = "Gives the path of a frame in the title bar of the toplevel, for widgets in the bar, as the unified toolbar of macOS (ztk::titlebar)." });
 
 // winfo
 
@@ -360,7 +361,7 @@ pub const draw_names = Call(.{ .name = "draw_names", .head = &.{ "ztk::draw", "n
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
     Group("event", "bind and event generate, and the keyboard focus and the grab of the events.", .{ bind, event_generate, focus, focus_force, grab_set, grab_release, bindtags_get, bindtags_set }),
-    Group("wm", "The window manager: the title, the size, and the state of a toplevel window.", .{ wm_title, wm_geometry, wm_state, wm_withdraw, wm_deiconify, wm_iconify }),
+    Group("wm", "The window manager: the title, the size, and the state of a toplevel window.", .{ wm_title, wm_geometry, wm_state, wm_withdraw, wm_deiconify, wm_iconify, titlebar }),
     Group("winfo", "The facts of a widget: its size, its place, and its state on the screen.", .{ winfo_width, winfo_height, winfo_x, winfo_y, winfo_rootx, winfo_rooty, winfo_reqwidth, winfo_reqheight, winfo_ismapped, winfo_viewable, winfo_class, winfo_manager }),
     Group("clipboard", "The clipboard of the system.", .{ clipboard_clear, clipboard_append, clipboard_get }),
     Group("popup", "A menu at a place on the screen, as the menu of a right click.", .{popup}),

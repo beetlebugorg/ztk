@@ -106,7 +106,7 @@ set covers {
     clockGet ztk::clock snapshot ztk::snapshot widgetTree ztk::tree recentAdd ztk::recent
     taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
-    trayCreate ztk::tray dndDrag ztk::dnd
+    trayCreate ztk::tray dndDrag ztk::dnd titlebar ztk::titlebar
     debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene drawCreate ztk::draw
 }
 set zigcmds {}
