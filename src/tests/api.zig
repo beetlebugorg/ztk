@@ -700,6 +700,69 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
     try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
 }
 
+test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
+    const abi = @import("../abi.zig");
+    const fast = abi.fast;
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    // The fields of ztk_grid_options (bindings/c/abi/geometry.zig).
+    const Opts = struct {
+        set_row: bool = false,
+        row: i64 = 0,
+        set_column: bool = false,
+        column: i64 = 0,
+        set_rowspan: bool = false,
+        rowspan: i64 = 0,
+        set_columnspan: bool = false,
+        columnspan: i64 = 0,
+        sticky: ?[*:0]const u8 = null,
+        set_padx: bool = false,
+        padx: i64 = 0,
+        set_padx_right: bool = false,
+        padx_right: i64 = 0,
+        set_pady: bool = false,
+        pady: i64 = 0,
+        set_pady_bottom: bool = false,
+        pady_bottom: i64 = 0,
+        set_ipadx: bool = false,
+        ipadx: i64 = 0,
+        set_ipady: bool = false,
+        ipady: i64 = 0,
+        in_: u64 = 0,
+    };
+    _ = try ui.it.eval("frame .p; frame .p.a; frame .p.b; frame .q; frame .q.a; frame .q.b");
+    const o: Opts = .{ .set_row = true, .row = 2, .set_column = true, .column = 1, .set_columnspan = true, .columnspan = 2, .sticky = "nsew", .set_padx = true, .padx = 2, .set_padx_right = true, .padx_right = 5, .set_pady = true, .pady = 3, .set_ipady = true, .ipady = 4 };
+    const before = ui.it.compute_limit;
+    try t.expect(try fast.grid(&c, try c.handle(".p.a"), o));
+    try t.expectEqual(before - 1, ui.it.compute_limit);
+    try t.expect(try fast.grid(&c, try c.handle(".p.b"), Opts{}));
+    _ = try ui.it.eval("grid .q.a -row 2 -column 1 -columnspan 2 -sticky nsew -padx {2 5} -pady 3 -ipady 4; grid .q.b");
+    inline for (.{ "a", "b" }) |n| {
+        const x = try ui.it.str(try ui.it.eval("string map {.p .q} [grid info .p." ++ n ++ "]"));
+        const y = try ui.it.str(try ui.it.eval("grid info .q." ++ n));
+        try t.expectEqualStrings(y, x);
+    }
+    // A second call changes only the options that it sets.
+    try t.expect(try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = 0 }));
+    try t.expectEqualStrings("-in .p -column 1 -row 0 -columnspan 2 -rowspan 1 -ipadx 0 -ipady 4 -padx {2 5} -pady 3 -sticky nesw", try ui.it.str(try ui.it.eval("grid info .p.a")));
+    // A bad sticky or a toplevel is the error of Tcl.
+    try t.expectError(error.Refused, fast.grid(&c, try c.handle(".p.a"), Opts{ .sticky = "q" }));
+    try t.expectError(error.Refused, fast.grid(&c, try c.handle("."), Opts{}));
+    // Values that Tcl refuses and -in take the path of Tcl.
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = -1 }));
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_rowspan = true, .rowspan = 0 }));
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_ipadx = true, .ipadx = -2 }));
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p") }));
+    // A trace on grid, or another grid: the path of Tcl.
+    _ = try ui.it.eval("proc saw args {}; trace add execution grid enter saw");
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{}));
+    _ = try ui.it.eval("trace remove execution grid enter saw; rename grid tk_grid; proc grid args {}");
+    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{}));
+}
+
 test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
     const abi = @import("../abi.zig");
     const fast = abi.fast;

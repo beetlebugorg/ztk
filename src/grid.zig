@@ -625,7 +625,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     };
 }
 
-const Opts = struct {
+pub const Opts = struct {
     column: ?i64 = null,
     row: ?i64 = null,
     columnspan: ?i64 = null,
@@ -641,7 +641,7 @@ const Opts = struct {
 const opt_names = [_][]const u8{ "-column", "-columnspan", "-in", "-ipadx", "-ipady", "-padx", "-pady", "-row", "-rowspan", "-sticky" };
 const opt_list = "-column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky";
 
-fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!Sticky {
+pub fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!Sticky {
     var s: Sticky = .{};
     for (text) |ch| switch (ch) {
         'n', 'N' => s.n = true,
@@ -776,8 +776,15 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
             if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{s});
         }
     }
-    const o = try parseOpts(it, app, opt_args);
-    const container = o.in orelse (first_window.?.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.?.path}));
+    return place(it, app, words, first_window.?, try parseOpts(it, app, opt_args));
+}
+
+/// Grids the windows and the relative words (`x`, `-`, `^`) of `words`
+/// with the options `o`: the work of `grid configure` after its checks of
+/// the words. `first_window` is the first window of `words`. The typed
+/// path of the C ABI calls it too (src/abi_fast.zig).
+pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *Widget, o: Opts) ztcl.Error!Value {
+    const container = o.in orelse (first_window.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.path}));
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] != '.') continue;

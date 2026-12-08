@@ -188,6 +188,7 @@ export fn ztk_grid(ui: *Ui, w: u64, o: *const ztk_grid_options) c_int {
 }
 
 fn gridRun(ui: *Ui, w: u64, o: *const ztk_grid_options) ztk.abi.Error!void {
+    if (try ztk.abi.fast.grid(ui, w, o)) return;
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "configure" });
