@@ -124,6 +124,8 @@ const shader_source =
     \\    float qy = abs(dy) - hh + r;
     \\    float mx = max(qx, 0.0);
     \\    float my = max(qy, 0.0);
+    \\    // A stepped corner (corner-shape: step): cells of s device pixels, in or out by the circle at the center of the cell.
+    \\    if ((shape & 0xffu) == 2u && mx > 0.0 && my > 0.0) { float s = float((shape >> 8u) & 0xffu); float sx = (floor(mx / s) + 0.5) * s; float sy = (floor(my / s) + 0.5) * s; return (sx * sx + sy * sy <= r * r) ? -1.0 : 1.0; }
     \\    return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
     \\}
     \\

@@ -364,6 +364,14 @@ pub const Fonts = struct {
         return f.app_faces.items[first].family;
     }
 
+    /// Marks each face of the font files of the app with the family
+    /// `family` as a pixel font (`ttf.Face.pixel`).
+    pub fn markPixel(f: *Fonts, family: []const u8) void {
+        for (f.app_faces.items) |af| {
+            if (std.ascii.eqlIgnoreCase(af.family, family)) f.faces.items[af.idx].pixel = true;
+        }
+    }
+
     /// The face of a font file of the app for a description: the face of
     /// the family with the same slant and the nearest weight, or null.
     fn appFace(f: *const Fonts, desc: FontDesc) ?*const AppFace {

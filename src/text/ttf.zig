@@ -285,6 +285,10 @@ pub const Face = struct {
     line_gap: i16,
     /// `sCapHeight` of `OS/2` (version 2 and later), or 0.
     cap_height: i16 = 0,
+    /// A pixel font (`font-smooth: never` of `@font-face`): each glyph
+    /// image has only full and empty pixels, and its origin is a whole
+    /// pixel.
+    pixel: bool = false,
     glyph_count: u16,
     num_hmetrics: u16,
     loca_long: bool,

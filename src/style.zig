@@ -165,6 +165,10 @@ pub const Style = struct {
     /// `corner-shape: squircle`: the corners are superellipses of degree
     /// 4 (Quad.shape 1) with the same radius.
     corner_smooth: bool = false,
+    /// `corner-shape: step ?LENGTH?`: the corners are stairs of LENGTH
+    /// logical pixels (2 by default), on the circle of the radius. 0 for
+    /// no steps.
+    corner_step: f32 = 0,
     padding: geom.Insets = .{},
     font: font_mod.FontDesc = .{},
     opacity: f32 = 1,
@@ -1216,7 +1220,10 @@ const Ctx = struct {
                 .border_color => st.border_color = src.border_color,
                 .border_style => st.relief = src.relief,
                 .border_radius => st.radius = src.radius,
-                .corner_shape => st.corner_smooth = src.corner_smooth,
+                .corner_shape => {
+                    st.corner_smooth = src.corner_smooth;
+                    st.corner_step = src.corner_step;
+                },
                 .padding => st.padding = src.padding,
                 .padding_top => st.padding.top = src.padding.top,
                 .padding_right => st.padding.right = src.padding.right,
@@ -1278,9 +1285,23 @@ const Ctx = struct {
                 if (reliefOf(v[0].ident)) |r| st.relief = r;
             },
             .border_radius => c.applyRadius(st, v),
-            .corner_shape => if (v.len == 1 and v[0] == .ident) {
-                if (std.ascii.eqlIgnoreCase(v[0].ident, "squircle")) st.corner_smooth = true;
-                if (std.ascii.eqlIgnoreCase(v[0].ident, "round")) st.corner_smooth = false;
+            .corner_shape => if (v.len >= 1 and v[0] == .ident) {
+                const id = v[0].ident;
+                if (v.len == 1 and std.ascii.eqlIgnoreCase(id, "squircle")) {
+                    st.corner_smooth = true;
+                    st.corner_step = 0;
+                }
+                if (v.len == 1 and std.ascii.eqlIgnoreCase(id, "round")) {
+                    st.corner_smooth = false;
+                    st.corner_step = 0;
+                }
+                if (std.ascii.eqlIgnoreCase(id, "step") and v.len <= 3) {
+                    const len: f32 = if (v.len == 1) 2 else if (css_value.parseLength(v[v.len - 1])) |l| c.lengthPx(l, em) else 0;
+                    if (len > 0) {
+                        st.corner_smooth = false;
+                        st.corner_step = len;
+                    }
+                }
             },
             .padding => if (css_value.parseSides(v)) |sides| {
                 st.padding = .{
@@ -2042,6 +2063,7 @@ fn loadFontFaces(app: *@import("app.zig").App, id: u32, dir: []const u8) ztcl.Er
                 why = try std.fmt.allocPrint(a, "\"{s}\" is not a font file that ztk reads", .{src});
                 continue;
             };
+            if (ff.pixel) app.fonts.markPixel(ff.family);
             break true;
         } else false;
         if (!loaded) app.styles.addDiagnostic(id, ff.line, try std.fmt.allocPrint(a, "@font-face {s}: {s}", .{ ff.family, why })) catch return error.OutOfMemory;

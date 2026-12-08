@@ -186,6 +186,13 @@ fn roundedDistance(p: vec2f, rect: vec4f, radii: vec4f, shape: u32) -> f32 {
   let qy = abs(dy) - hh + r;
   let mx = max(qx, 0.0);
   let my = max(qy, 0.0);
+  // A stepped corner (corner-shape: step): cells of s device pixels, in or out by the circle at the center of the cell.
+  if ((shape & 0xffu) == 2u && mx > 0.0 && my > 0.0) {
+    let s = f32((shape >> 8u) & 0xffu);
+    let sx = (floor(mx / s) + 0.5) * s;
+    let sy = (floor(my / s) + 0.5) * s;
+    return select(1.0, -1.0, sx * sx + sy * sy <= r * r);
+  }
   return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
 }
 
