@@ -382,8 +382,8 @@ spec::widget badge name Badge cmd ztk::badge \
         danger {} Badge.danger {background-color danger color danger-fg box-shadow none}
     } \
     parts {{"pill" radius.full {line l} l} {"warn fill" color.warn {gap r} r}} \
-    measure {padx 8 pady 0} \
-    behavior {"A badge states a fact the user must see; it has no action. Keep it to 3 words." "It is flat: no line and no shade, and shorter than a control, so it does not look like a button." "-tone names the colors: neutral, accent, warning, or danger."}
+    measure {padx 12 pady 4} \
+    behavior {"A badge states a fact the user must see; it has no action. Keep it to 3 words." "It is flat: no line and no shade, so it does not look like a button." "-tone names the colors: neutral, accent, warning, or danger."}
 
 spec::widget terminal name Terminal cmd ztk::terminal \
     make {

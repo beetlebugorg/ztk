@@ -60,8 +60,8 @@ proc theme::controls {} {
     rule Checkbutton::indicator "border-radius: [rd s]"
     rule Frame.panel "border: [ln line] solid var(--line)" "border-radius: [rd m]"
     rule "Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame" "background-color: transparent"
-    # A badge is flat and shorter than a control: a fact, not an action.
-    rule Badge "padding: 0 [sp 2]" "border-width: 0" "border-radius: [rd full]" \
+    # A badge is flat: a fact, not an action. It keeps the space of a control.
+    rule Badge "padding: $pad" "border-width: 0" "border-radius: [rd full]" \
         "font-size: [lindex [dict get $::spec::type caption] 0]px" "font-weight: [headingWeight]"
 }
 
