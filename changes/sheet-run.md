@@ -1,0 +1,1 @@
+- The samples of a page of the widget reference show the widget once, in the default look, with a button Run that starts it live in the page; a phone picture shows only when the widget has another size there, and up to five states follow. The cells of Windows and macOS are gone: Ember is the same on each desktop.
