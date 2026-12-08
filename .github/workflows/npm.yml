@@ -1,6 +1,6 @@
 name: npm
 
-# Builds and tests the npm package. On main, the job ends with
+# Builds and tests the npm package. A run by hand on main ends with
 # `npm publish --dry-run`. A pull request does not run it: the job is
 # too slow for the quick checks of a pull request. On a version tag, it publishes
 # the package to npmjs.com. See docs/dev/npm.md.
@@ -10,11 +10,9 @@ name: npm
 # The secret NPM_TOKEN, when set, is used instead. To publish a tag
 # again, run the workflow on main with the input tag.
 on:
-  # A push of a tag does not start this workflow: the release of the tag
-  # starts it with the input tag when its archives are out, and the
-  # package takes the web files of the release archive (ztk#1536).
-  push:
-    branches: [main]
+  # A push to main does not start it: the job failed there too often for
+  # its worth. The release starts it with the input tag, and a run by hand
+  # checks main.
   workflow_dispatch:
     inputs:
       tag:

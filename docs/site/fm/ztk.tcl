@@ -102,6 +102,9 @@ proc z::page {page html} {
 # The link of the sub-bar to mark on the page P: the link whose path is
 # the longest start of P, as Widgets on a page of widgets/, or Docs.
 proc z::section {p} {
+    # The commands of the ztk module (commands/) are in the rail of the
+    # reference.
+    if {[string match commands/* $p]} { set p reference/ }
     set best Docs
     set len 0
     foreach {href name -} [headerLinks] {
@@ -586,7 +589,13 @@ proc z::nav {page nav} {
     set at [string first $link $nav]
     if {$at < 0} { return $nav }
     incr at [string length $link]
-    return [string range $nav 0 [expr {$at - 1}]]$out[string range $nav $at end]
+    set nav [string range $nav 0 [expr {$at - 1}]]$out[string range $nav $at end]
+    # A page of the rail out of reference/, such as commands/terminal/,
+    # is in another group of the menu: the group of the rail opens too.
+    if {$open ne ""} {
+        set nav [string map {"<details><summary>Command reference</summary>" "<details open><summary>Command reference</summary>"} $nav]
+    }
+    return $nav
 }
 
 # The href of a link of a page of the widget reference (build-docs.py
@@ -1356,7 +1365,11 @@ proc z::langs {p body} {
             dict set langWidgets [dict get $w command] $w
         }
     }
-    if {![regexp {^reference/([^/]+)/$} $p -> slug]} { return $body }
+    if {[regexp {^reference/([^/]+)/([^/]+)/$} $p -> slug sub]} { return [langSub $p $slug $sub $body] }
+    # A page of a command of the ztk module, such as commands/terminal/.
+    if {[regexp {^commands/([a-z]+)/$} $p -> n]} {
+        set slug ztk-$n
+    } elseif {![regexp {^reference/([^/]+)/$} $p -> slug]} { return $body }
     set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
     if {![dict exists $langWidgets $cmd]} { return $body }
     set w [dict get $langWidgets $cmd]
@@ -1383,8 +1396,10 @@ proc z::langs {p body} {
         set body [string replace $body {*}$m [langTabs opt$slug $tabs]]
     }
     # The pages of the reference get no hook html, so the script of the
-    # tab groups comes here.
-    append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
+    # tab groups comes here. z::html adds it to the other pages.
+    if {[string match reference/* $p]} {
+        append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
+    }
     return $body
 }
 
@@ -1402,6 +1417,72 @@ proc z::langCall {lang w} {
         go { return "$v, err := [dict get $w go](parent, [dict get $w go_options]{\n    Field: VALUE,\n    ...\n})" }
         rust { return "let $v = [dict get $w rust](&parent, [dict get $w rust_options] {\n    field: VALUE,\n    ..Default::default()\n})?;" }
     }
+}
+
+# The signatures of each call of src/api/calls.zig in each language, from
+# the generated bindings: a dict NAME -> {head HEAD zig .. c .. go .. rust ..}.
+proc z::langCallIndex {} {
+    variable langCalls
+    if {[info exists langCalls]} { return $langCalls }
+    set langCalls {}
+    foreach {- name head} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", \.head = &\.\{ ([^\}]*)\}} [fm::read src/api/calls.zig]] {
+        dict set langCalls $name head [regexp -all -inline {[^", ]+} $head]
+    }
+    # The first line of each function, by its name and the open paren.
+    set sigs {}
+    foreach {lang dir pat re} {
+        zig src/api Widget.zig {^pub fn ([a-zA-Z0-9]+\()}
+        zig src/api Ui.zig {^pub fn ([a-zA-Z0-9]+\()}
+        c bindings/c/ztk *.h {^int (ztk_[a-z0-9_]+\()}
+        go bindings/go *_gen.go {^func \([a-z]+ [A-Za-z]+\) ([A-Za-z0-9]+\()}
+        rust bindings/rust/src/calls *.rs {^    pub fn ([a-z0-9_]+\()}
+    } {
+        foreach f [fm::files $dir] {
+            if {![string match $pat [lindex [split $f /] end]]} continue
+            foreach line [split [fm::read $f] \n] {
+                if {[regexp $re $line -> key]} {
+                    dict set sigs $lang $key [string trimright [string trim $line] " \{"]
+                }
+            }
+        }
+    }
+    dict for {name d} $langCalls {
+        set parts [split $name _]
+        set lower [lindex $parts 0]
+        foreach x [lrange $parts 1 end] { append lower [string totitle $x] }
+        set upper [string totitle [string index $lower 0]][string range $lower 1 end]
+        foreach {lang key} [list zig ${lower}( c ztk_${name}( go ${upper}( rust ${name}(] {
+            if {[dict exists $sigs $lang $key]} { dict set langCalls $name $lang [dict get $sigs $lang $key] }
+        }
+    }
+    return $langCalls
+}
+
+# A page of a subcommand, such as reference/canvas/create/: the synopsis
+# gets the calls of the native API in each language.
+proc z::langSub {p slug sub body} {
+    set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
+    set pre [string map {- _ ::  _} $slug]_
+    set found {}
+    dict for {name d} [langCallIndex] {
+        set head [dict get $d head]
+        if {([lindex $head 0] eq $cmd && [lindex $head 1] eq $sub) ||
+            ([lindex $head 0] eq {$w} && [lindex $head 1] eq $sub && [string match $pre* $name])} {
+            lappend found $d
+        }
+    }
+    if {![llength $found]} { return $body }
+    if {![regexp -indices {<pre class="ref-syn"><code>.*?</code></pre>} $body m]} { return $body }
+    set tabs [list Tcl [string range $body {*}$m]]
+    foreach {name lang} {C c Zig zig Go go Rust rust} {
+        set lines {}
+        foreach d $found { if {[dict exists $d $lang]} { lappend lines [dict get $d $lang] } }
+        if {[llength $lines]} { lappend tabs $name [langPre $lang [join $lines \n]] }
+    }
+    if {[llength $tabs] == 2} { return $body }
+    set body [string replace $body {*}$m [langTabs syn[string map {/ -} $slug-$sub] $tabs]]
+    append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
+    return $body
 }
 
 proc z::langPre {lang code} {
@@ -1440,6 +1521,7 @@ proc z::html {page body} {
     }
     set body $out[string range $body $at end]
     set body [tabs $src $body]
+    set body [langs $p $body]
     # The window around a shot of an example (build-docs.py example_shots).
     set out ""
     set at 0
