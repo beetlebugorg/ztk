@@ -27,6 +27,7 @@ const std = @import("std");
 const objc = @import("../sys/objc.zig");
 const scene_mod = @import("../scene.zig");
 const renderer_mod = @import("renderer.zig");
+const batch_mod = @import("batch.zig");
 const Kind = scene_mod.Kind;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
@@ -51,6 +52,7 @@ const usage_shader_read = 1; // MTLTextureUsageShaderRead
 const usage_render_target = 4; // MTLTextureUsageRenderTarget
 const storage_private = 2; // MTLStorageModePrivate
 const resource_shared = 0; // MTLResourceStorageModeShared
+const load_load = 1; // MTLLoadActionLoad
 const load_clear = 2; // MTLLoadActionClear
 const store_store = 1; // MTLStoreActionStore
 const primitive_triangle = 3; // MTLPrimitiveTypeTriangle
@@ -58,6 +60,7 @@ const primitive_triangle_strip = 4; // MTLPrimitiveTypeTriangleStrip
 const status_completed = 4; // MTLCommandBufferStatusCompleted
 
 const ClearColor = extern struct { r: f64, g: f64, b: f64, a: f64 };
+const ScissorRect = extern struct { x: usize, y: usize, width: usize, height: usize };
 const Origin = extern struct { x: usize, y: usize, z: usize };
 const Size = extern struct { w: usize, h: usize, d: usize };
 const Region = extern struct { origin: Origin, size: Size };
@@ -315,6 +318,54 @@ const shader_source =
 
 /// A mesh quad of a scene and its vertices in the mesh buffer.
 const MeshRun = struct { quad: u32, first: u32, count: u32 };
+/// The functions of the cheap pipelines, compiled after `shader_source` in
+/// a second library: they call its functions, so a pixel has the
+/// arithmetic of `quad_fragment`. The vertex function covers the
+/// rectangle cut to the clip, with no padding: a quad of these pipelines
+/// has full coverage on each pixel of it (`Batch.pipelineOf`).
+const fast_source =
+    \\
+    \\vertex Out fast_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+    \\                       const device Quad *quads [[buffer(0)]],
+    \\                       constant float2 &target [[buffer(1)]]) {
+    \\    Quad q = quads[iid];
+    \\    float2 lo = max(q.rect.xy, q.clip.xy);
+    \\    float2 hi = min(q.rect.xy + q.rect.zw, q.clip.xy + q.clip.zw);
+    \\    hi = max(hi, lo);
+    \\    float2 corner = float2(float(vid & 1u), float(vid >> 1u));
+    \\    float2 p = mix(lo, hi, corner) / target * 2.0 - 1.0;
+    \\    Out o;
+    \\    o.pos = float4(p.x, -p.y, 0.0, 1.0);
+    \\    o.index = iid;
+    \\    return o;
+    \\}
+    \\
+    \\fragment float4 solid_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]]) {
+    \\    Quad q = quads[in.index];
+    \\    float fa = q.fill.a * 1.0 * q.params.w;
+    \\    return float4(q.fill.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
+    \\}
+    \\
+    \\fragment float4 grad_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]]) {
+    \\    Quad q = quads[in.index];
+    \\    float4 col = (all(q.fill == q.fill2) && !(q.uv.w > 0.0)) ? q.fill : boxColor(in.pos.xy, q);
+    \\    float fa = col.a * 1.0 * q.params.w;
+    \\    return float4(col.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
+    \\}
+    \\
+    \\fragment float4 ramp_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]],
+    \\                              texture2d<float, access::read> images [[texture(1)]]) {
+    \\    Quad q = quads[in.index];
+    \\    float4 col = rampColor(rampT(in.pos.xy, q), q, images);
+    \\    float a = col.a * 1.0 * q.params.w;
+    \\    return float4(col.rgb * a, a);
+    \\}
+    \\
+    \\// The clear of a box of the damage: the color as it is, with no blend.
+    \\fragment float4 clear_fragment(Out in [[stage_in]], const device Quad *quads [[buffer(0)]]) {
+    \\    return quads[in.index].fill;
+    \\}
+;
 
 pub const Options = struct {};
 
@@ -322,6 +373,40 @@ pub const Target = struct {
     texture: Id,
     width: u32,
     height: u32,
+    /// What the texture holds, for the damage of the next draw.
+    history: renderer_mod.History = .{},
+};
+
+/// The pipelines of one pixel format. The cheap ones are null when their
+/// library did not compile: every quad then draws with `main`.
+const Pipes = struct {
+    main: Id,
+    /// The holes (Kind.hole): "destination out".
+    hole: Id,
+    /// The meshes of the drawing API (Kind.mesh).
+    mesh: Id,
+    solid: ?Id = null,
+    grad: ?Id = null,
+    ramp: ?Id = null,
+    /// No blend: the clear of a box of the damage.
+    clear: ?Id = null,
+
+    fn release(p: *const Pipes) void {
+        objc.release(p.main);
+        objc.release(p.hole);
+        objc.release(p.mesh);
+        inline for (.{ p.solid, p.grad, p.ramp, p.clear }) |o| if (o) |x| objc.release(x);
+    }
+
+    /// The pipeline of the run of quads with pipeline K of `Batch.pipelineOf`.
+    fn of(p: *const Pipes, k: u2) Id {
+        return switch (k) {
+            1 => p.solid.?,
+            2 => p.grad.?,
+            3 => p.ramp.?,
+            0 => p.main,
+        };
+    }
 };
 
 pub const Metal = struct {
@@ -329,14 +414,17 @@ pub const Metal = struct {
     device: Id,
     queue: Id,
     /// The pipelines for an RGBA8 target and for a BGRA8 drawable.
-    pipeline: Id,
-    /// The pipelines of the holes (Kind.hole): "destination out".
-    pipeline_hole: Id,
-    pipeline_hole_bgra: Id,
-    pipeline_bgra: Id,
-    /// The pipelines of the meshes of the drawing API (Kind.mesh).
-    pipeline_mesh: Id,
-    pipeline_mesh_bgra: Id,
+    rgba: Pipes,
+    bgra: Pipes,
+    /// The quads that a draw keeps (`Batch.build`).
+    batch: batch_mod.Batch,
+    /// Whether a draw takes the shortcuts: it leaves out hidden quads,
+    /// splits boxes for the cheap pipelines, and draws only the damage of
+    /// an offscreen target. The tests draw both ways.
+    shortcuts: bool = true,
+    /// The boxes of the last draw to an offscreen target, or null when it
+    /// drew all.
+    damage: ?renderer_mod.Damage = null,
     atlas_texture: Id,
     atlas_generation: ?u32 = null,
     /// The RGBA image page of the atlas.
@@ -377,14 +465,6 @@ pub const Metal = struct {
         const ffn = call(Id, lib, "newFunctionWithName:", .{fname});
         defer objc.release(ffn);
 
-        const pipeline = try makePipeline(device, vfn, ffn, pixel_rgba8, false);
-        errdefer objc.release(pipeline);
-        const pipeline_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8, false);
-        errdefer objc.release(pipeline_bgra);
-        const pipeline_hole = try makePipeline(device, vfn, ffn, pixel_rgba8, true);
-        errdefer objc.release(pipeline_hole);
-        const pipeline_hole_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8, true);
-        errdefer objc.release(pipeline_hole_bgra);
         const mvname = objc.nsString("mesh_vertex");
         defer objc.release(mvname);
         const mfname = objc.nsString("mesh_fragment");
@@ -393,10 +473,21 @@ pub const Metal = struct {
         defer objc.release(mvfn);
         const mffn = call(Id, lib, "newFunctionWithName:", .{mfname});
         defer objc.release(mffn);
-        const pipeline_mesh = try makePipeline(device, mvfn, mffn, pixel_rgba8, false);
-        errdefer objc.release(pipeline_mesh);
-        const pipeline_mesh_bgra = try makePipeline(device, mvfn, mffn, pixel_bgra8, false);
-        errdefer objc.release(pipeline_mesh_bgra);
+
+        var rgba: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_rgba8, .over), .hole = undefined, .mesh = undefined };
+        errdefer objc.release(rgba.main);
+        rgba.hole = try makePipeline(device, vfn, ffn, pixel_rgba8, .hole);
+        errdefer objc.release(rgba.hole);
+        rgba.mesh = try makePipeline(device, mvfn, mffn, pixel_rgba8, .over);
+        errdefer objc.release(rgba.mesh);
+        var bgra: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_bgra8, .over), .hole = undefined, .mesh = undefined };
+        errdefer objc.release(bgra.main);
+        bgra.hole = try makePipeline(device, vfn, ffn, pixel_bgra8, .hole);
+        errdefer objc.release(bgra.hole);
+        bgra.mesh = try makePipeline(device, mvfn, mffn, pixel_bgra8, .over);
+        errdefer objc.release(bgra.mesh);
+        addFast(device, &rgba, pixel_rgba8);
+        addFast(device, &bgra, pixel_bgra8);
 
         const tdesc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_r8, atlas_size, atlas_size, false });
         callVoid(tdesc, "setUsage:", .{@as(usize, usage_shader_read)});
@@ -407,8 +498,52 @@ pub const Metal = struct {
         const image_texture = call(Id, device, "newTextureWithDescriptor:", .{idesc});
 
         const m = try gpa.create(Metal);
-        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .pipeline = pipeline, .pipeline_bgra = pipeline_bgra, .pipeline_hole = pipeline_hole, .pipeline_hole_bgra = pipeline_hole_bgra, .pipeline_mesh = pipeline_mesh, .pipeline_mesh_bgra = pipeline_mesh_bgra, .atlas_texture = atlas_texture, .image_texture = image_texture };
+        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .rgba = rgba, .bgra = bgra, .batch = .init(gpa), .atlas_texture = atlas_texture, .image_texture = image_texture };
         return m;
+    }
+
+    /// Makes the cheap pipelines of P from the library of `fast_source`.
+    /// A failure leaves them null, with a line on stderr.
+    fn addFast(device: Id, p: *Pipes, format: usize) void {
+        var err: ?Id = null;
+        const src = objc.nsString(shader_source ++ fast_source);
+        defer objc.release(src);
+        const lib = objc.call(fn (Id, Sel, Id, ?Id, *?Id) callconv(.c) ?Id, device, "newLibraryWithSource:options:error:", .{ src, null, &err }) orelse {
+            if (err) |e| logError("Metal shader of the cheap pipelines", e);
+            return;
+        };
+        defer objc.release(lib);
+        const names = [_][:0]const u8{ "fast_vertex", "solid_fragment", "grad_fragment", "ramp_fragment", "clear_fragment" };
+        var fns: [names.len]Id = undefined;
+        for (names, 0..) |name, i| {
+            const s = objc.nsString(name);
+            defer objc.release(s);
+            fns[i] = call(?Id, lib, "newFunctionWithName:", .{s}) orelse {
+                for (fns[0..i]) |f| objc.release(f);
+                return;
+            };
+        }
+        defer for (fns) |f| objc.release(f);
+        const solid = makePipeline(device, fns[0], fns[1], format, .over) catch return;
+        const grad = makePipeline(device, fns[0], fns[2], format, .over) catch {
+            objc.release(solid);
+            return;
+        };
+        const ramp = makePipeline(device, fns[0], fns[3], format, .over) catch {
+            objc.release(solid);
+            objc.release(grad);
+            return;
+        };
+        const clear = makePipeline(device, fns[0], fns[4], format, .copy) catch {
+            objc.release(solid);
+            objc.release(grad);
+            objc.release(ramp);
+            return;
+        };
+        p.solid = solid;
+        p.grad = grad;
+        p.ramp = ramp;
+        p.clear = clear;
     }
 
     pub fn deinit(m: *Metal) void {
@@ -416,15 +551,12 @@ pub const Metal = struct {
         if (m.mesh_buf) |b| objc.release(b);
         m.mesh_verts.deinit(m.gpa);
         m.mesh_runs.deinit(m.gpa);
-        objc.release(m.pipeline_mesh);
-        objc.release(m.pipeline_mesh_bgra);
         if (m.readback) |b| objc.release(b);
         objc.release(m.atlas_texture);
         objc.release(m.image_texture);
-        objc.release(m.pipeline);
-        objc.release(m.pipeline_bgra);
-        objc.release(m.pipeline_hole);
-        objc.release(m.pipeline_hole_bgra);
+        m.rgba.release();
+        m.bgra.release();
+        m.batch.deinit();
         objc.release(m.queue);
         objc.release(m.device);
         m.gpa.destroy(m);
@@ -447,6 +579,7 @@ pub const Metal = struct {
 
     pub fn destroyTarget(m: *Metal, t: *Target) void {
         if (m.target == t) m.target = null;
+        t.history.deinit(m.gpa);
         objc.release(t.texture);
         m.gpa.destroy(t);
     }
@@ -491,7 +624,7 @@ pub const Metal = struct {
         const t = m.target orelse return error.NoTarget;
         const pool = objc.Pool.push();
         defer pool.pop();
-        try m.encode(t.texture, t.width, t.height, .{ m.pipeline, m.pipeline_hole, m.pipeline_mesh }, null, scene, atlas);
+        try m.encode(t.texture, t.width, t.height, &m.rgba, null, scene, atlas, &t.history);
     }
 
     /// Draws a scene into the next drawable of a `CAMetalLayer` of the
@@ -507,29 +640,73 @@ pub const Metal = struct {
         // Null when no drawable is free within one second.
         const drawable = call(?Id, layer, "nextDrawable", .{}) orelse return error.NoDrawable;
         const tex = call(Id, drawable, "texture", .{});
-        try m.encode(tex, scene.width, scene.height, .{ m.pipeline_bgra, m.pipeline_hole_bgra, m.pipeline_mesh_bgra }, drawable, scene, atlas);
+        // A drawable does not keep its pixels from a frame to the next: it draws all.
+        try m.encode(tex, scene.width, scene.height, &m.bgra, drawable, scene, atlas, null);
     }
 
-    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [3]Id, drawable: ?Id, scene_in: *const Scene, atlas: *const Atlas) !void {
+    /// Draws a scene into TEXTURE with the pipelines P. With HISTORY (an
+    /// offscreen target), a scene that differs from what the texture holds
+    /// in a few places keeps the texture and draws only the damage: each
+    /// box of it gets the clear color and every quad over it, with a
+    /// scissor, so it has the bytes of a full draw.
+    fn encode(m: *Metal, texture: Id, width: u32, height: u32, p: *const Pipes, drawable: ?Id, scene_in: *const Scene, atlas: *const Atlas, history: ?*renderer_mod.History) !void {
         // The shader reads no node table yet: apply the nodes on the CPU.
         var flat_quads: Scene.Flat = .{};
-        defer flat_quads.deinit(std.heap.page_allocator);
-        const flat = try scene_in.flattened(std.heap.page_allocator, &flat_quads);
+        defer flat_quads.deinit(m.gpa);
+        const flat = try scene_in.flattened(m.gpa, &flat_quads);
         const scene = &flat;
-        const n = scene.quads.items.len;
-        const need = @max(n * @sizeOf(Quad), @sizeOf(Quad));
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        var dmg: renderer_mod.Damage = .{};
+        const whole = if (history) |h|
+            !m.shortcuts or h.damage(scene, key, &dmg) or renderer_mod.History.mostly(&dmg, width, height)
+        else
+            true;
+        if (history) |h| h.forget();
+        m.damage = if (history != null and !whole) dmg else null;
+        if (!whole and dmg.n == 0) {
+            try history.?.remember(m.gpa, scene, key);
+            return;
+        }
+        const fast = p.solid != null and (whole or p.clear != null);
+        // Without the clear pipeline a damage cannot clear its boxes: draw all.
+        const all = whole or !fast;
+        try m.batch.build(scene, .{ .shortcuts = m.shortcuts, .damage = if (all) null else &dmg, .split = fast });
+        const kept = m.batch.kept.items;
+        const n = kept.len;
+        // After the quads, one quad for each box of the damage: its clear.
+        var boxes: [renderer_mod.Damage.capacity]renderer_mod.Rect = undefined;
+        var nb: usize = 0;
+        if (!all) for (dmg.items()) |r| {
+            const x0 = @max(r[0], 0);
+            const y0 = @max(r[1], 0);
+            const x1 = @min(r[2], @as(i32, @intCast(width)));
+            const y1 = @min(r[3], @as(i32, @intCast(height)));
+            if (x1 <= x0 or y1 <= y0) continue;
+            boxes[nb] = .{ x0, y0, x1, y1 };
+            nb += 1;
+        };
+        const total = n + nb;
+        const need = @max(total * @sizeOf(Quad), @sizeOf(Quad));
         const buf = try m.ensureBuffer(&m.instances, &m.instances_size, need);
-        if (n > 0) {
-            const dst: [*]u8 = @ptrCast(call(*anyopaque, buf, "contents", .{}));
-            @memcpy(dst[0 .. n * @sizeOf(Quad)], std.mem.sliceAsBytes(scene.quads.items));
+        const dst: [*]Quad = @ptrCast(@alignCast(call(*anyopaque, buf, "contents", .{})));
+        if (n > 0) @memcpy(dst[0..n], kept);
+        for (boxes[0..nb], 0..) |r, i| {
+            const fr: [4]f32 = .{ @floatFromInt(r[0]), @floatFromInt(r[1]), @floatFromInt(r[2] - r[0]), @floatFromInt(r[3] - r[1]) };
+            var cq = std.mem.zeroes(Quad);
+            cq.rect = fr;
+            cq.clip = fr;
+            cq.fill = scene.clear;
+            cq.fill2 = scene.clear;
+            cq.params = .{ 0, 0, 0, 1 };
+            dst[n + i] = cq;
         }
         m.syncAtlas(atlas);
 
-        // The vertices of the mesh quads, and where each one is.
+        // The vertices of the mesh quads that the batch kept, and where each one is.
         m.mesh_verts.clearRetainingCapacity();
         m.mesh_runs.clearRetainingCapacity();
         const mesh_kind: u32 = @backingInt(Kind.mesh);
-        for (scene.quads.items, 0..) |*q, i| {
+        for (kept, 0..) |*q, i| {
             if (q.kind != mesh_kind) continue;
             const first = m.mesh_verts.items.len;
             try meshgpu.append(m.gpa, scene, q, &m.mesh_verts);
@@ -538,8 +715,8 @@ pub const Metal = struct {
         const mesh_need = m.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
         const mesh_buf: ?Id = if (mesh_need == 0) null else blk: {
             const b = try m.ensureBuffer(&m.mesh_buf, &m.mesh_buf_size, mesh_need);
-            const dst: [*]u8 = @ptrCast(call(*anyopaque, b, "contents", .{}));
-            @memcpy(dst[0..mesh_need], std.mem.sliceAsBytes(m.mesh_verts.items));
+            const mdst: [*]u8 = @ptrCast(call(*anyopaque, b, "contents", .{}));
+            @memcpy(mdst[0..mesh_need], std.mem.sliceAsBytes(m.mesh_verts.items));
             break :blk b;
         };
 
@@ -547,14 +724,14 @@ pub const Metal = struct {
         const atts = call(Id, pass, "colorAttachments", .{});
         const att = objc.call(fn (Id, Sel, usize) callconv(.c) Id, atts, "objectAtIndexedSubscript:", .{0});
         callVoid(att, "setTexture:", .{texture});
-        callVoid(att, "setLoadAction:", .{@as(usize, load_clear)});
+        callVoid(att, "setLoadAction:", .{@as(usize, if (all) load_clear else load_load)});
         callVoid(att, "setStoreAction:", .{@as(usize, store_store)});
         const cc = scene.clear;
         objc.call(fn (Id, Sel, ClearColor) callconv(.c) void, att, "setClearColor:", .{ClearColor{ .r = cc[0], .g = cc[1], .b = cc[2], .a = cc[3] }});
 
         const cmd = call(Id, m.queue, "commandBuffer", .{});
         const enc = call(Id, cmd, "renderCommandEncoderWithDescriptor:", .{pass});
-        if (n > 0) {
+        if (total > 0) {
             objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ buf, 0, 0 });
             objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setFragmentBuffer:offset:atIndex:", .{ buf, 0, 0 });
             const size = [2]f32{ @floatFromInt(width), @floatFromInt(height) };
@@ -562,29 +739,47 @@ pub const Metal = struct {
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.atlas_texture, 0 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.image_texture, 1 });
             if (mesh_buf) |b| objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ b, 0, 2 });
-            // One draw for each run of quads of one pipeline, in paint
-            // order: a hole erases with its own blend, and a mesh is
-            // triangles of its own vertices.
-            var start: usize = 0;
-            var run: usize = 0;
-            while (start < n) {
-                const which = pipeOf(scene.quads.items[start].kind);
-                var end = start + 1;
-                while (end < n and pipeOf(scene.quads.items[end].kind) == which) end += 1;
-                callVoid(enc, "setRenderPipelineState:", .{pipelines[which]});
-                if (which == 2) {
-                    // The vertices of the meshes of one run follow each other.
-                    const first = m.mesh_runs.items[run].first;
-                    var count: usize = 0;
-                    while (run < m.mesh_runs.items.len and m.mesh_runs.items[run].quad < end) : (run += 1) count += m.mesh_runs.items[run].count;
-                    if (count > 0) objc.call(fn (Id, Sel, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:", .{ primitive_triangle, first, count });
-                } else objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
-                start = end;
+            if (all) {
+                m.encodeRuns(enc, p, kept, fast);
+            } else for (boxes[0..nb], 0..) |r, i| {
+                objc.call(fn (Id, Sel, ScissorRect) callconv(.c) void, enc, "setScissorRect:", .{ScissorRect{ .x = @intCast(r[0]), .y = @intCast(r[1]), .width = @intCast(r[2] - r[0]), .height = @intCast(r[3] - r[1]) }});
+                callVoid(enc, "setRenderPipelineState:", .{p.clear.?});
+                objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, 1, n + i });
+                m.encodeRuns(enc, p, kept, fast);
             }
         }
         callVoid(enc, "endEncoding", .{});
         if (drawable) |d| callVoid(cmd, "presentDrawable:", .{d});
         try commitAndWait(cmd);
+        if (history) |h| try h.remember(m.gpa, scene, key);
+    }
+
+    /// One draw for each run of QUADS of one pipeline: a hole erases with
+    /// its own blend, a mesh is triangles of its own vertices, and with
+    /// FAST the cheap pipelines draw the quads of `Batch.pipelineOf`.
+    fn encodeRuns(m: *const Metal, enc: Id, p: *const Pipes, quads: []const Quad, fast: bool) void {
+        var start: usize = 0;
+        var run: usize = 0;
+        while (start < quads.len) {
+            const pipe = pipeOf(p, &quads[start], fast);
+            var end = start + 1;
+            while (end < quads.len and pipeOf(p, &quads[end], fast) == pipe) end += 1;
+            callVoid(enc, "setRenderPipelineState:", .{pipe});
+            if (pipe == p.mesh) {
+                // The vertices of the meshes of one run follow each other.
+                const first = m.mesh_runs.items[run].first;
+                var count: usize = 0;
+                while (run < m.mesh_runs.items.len and m.mesh_runs.items[run].quad < end) : (run += 1) count += m.mesh_runs.items[run].count;
+                if (count > 0) objc.call(fn (Id, Sel, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:", .{ primitive_triangle, first, count });
+            } else objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
+            start = end;
+        }
+    }
+
+    fn pipeOf(p: *const Pipes, q: *const Quad, fast: bool) Id {
+        if (q.kind == @backingInt(Kind.hole)) return p.hole;
+        if (q.kind == @backingInt(Kind.mesh)) return p.mesh;
+        return if (fast) p.of(batch_mod.Batch.pipelineOf(q)) else p.main;
     }
 
     /// Copies the pixels of an offscreen target to an image of the same size.
@@ -626,15 +821,11 @@ pub const Metal = struct {
     }
 };
 
-/// The pipeline of a quad of the kind `kind`: 0 for a quad, 1 for a
-/// hole, 2 for a mesh.
-fn pipeOf(kind: u32) usize {
-    if (kind == @backingInt(Kind.hole)) return 1;
-    if (kind == @backingInt(Kind.mesh)) return 2;
-    return 0;
-}
+/// The blend of a pipeline: premultiplied "source over", "destination
+/// out" for a hole, or none.
+const Blend = enum { over, hole, copy };
 
-fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize, hole: bool) !Id {
+fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize, blend: Blend) !Id {
     const desc = objc.new(objc.class("MTLRenderPipelineDescriptor").?);
     defer objc.release(desc);
     callVoid(desc, "setVertexFunction:", .{vfn});
@@ -642,10 +833,10 @@ fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize, hole: bool) !Id {
     const attachments = call(Id, desc, "colorAttachments", .{});
     const color = objc.call(fn (Id, Sel, usize) callconv(.c) Id, attachments, "objectAtIndexedSubscript:", .{0});
     callVoid(color, "setPixelFormat:", .{format});
-    callVoid(color, "setBlendingEnabled:", .{true});
+    callVoid(color, "setBlendingEnabled:", .{blend != .copy});
     // Premultiplied "source over", as in the Vulkan renderer.
     // A hole: "destination out", the source adds nothing.
-    const src: usize = if (hole) blend_zero else blend_one;
+    const src: usize = if (blend == .hole) blend_zero else blend_one;
     callVoid(color, "setSourceRGBBlendFactor:", .{src});
     callVoid(color, "setDestinationRGBBlendFactor:", .{@as(usize, blend_one_minus_src_alpha)});
     callVoid(color, "setSourceAlphaBlendFactor:", .{src});

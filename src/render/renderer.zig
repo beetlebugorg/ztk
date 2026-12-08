@@ -61,7 +61,8 @@ pub fn unionRect(a: ?Rect, b: Rect) ?Rect {
 /// one of the list joins it, and a fifth rectangle joins the one that
 /// grows the least. Two small changes far apart stay two small rectangles.
 pub const Damage = struct {
-    rects: [4]Rect = undefined,
+    pub const capacity = 4;
+    rects: [capacity]Rect = undefined,
     n: usize = 0,
 
     fn area(r: Rect) i64 {
