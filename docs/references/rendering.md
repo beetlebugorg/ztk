@@ -97,3 +97,9 @@ The matrix from linear sRGB to linear Display P3 comes from the primaries and th
 **License:** Specification
 
 **How ztk uses it:** the WebGPU renderer converts each color of the scene to P3 on a `display-p3` canvas.
+
+## The triangles of a fill and of a stroke
+
+`src/draw/earcut.zig` makes the triangles of a polygon with holes. It comes from `src/layout/earcut.zig` of [charttable](https://github.com/beetlebugorg/charttable) (MIT, the same author), a port of [earcut](https://github.com/mapbox/earcut) by Mapbox (ISC license): rings as linked lists, the hole bridges of David Eberly ("Triangulation by Ear Clipping", Geometric Tools, 2002), a z-order hash for the ear test, and three stages that repair a ring that crosses itself.
+
+`src/draw/stroke.zig` makes the triangles of a stroke. It comes from `src/layout/line.zig` of charttable, with the joins, the caps, and the dash cuts of [lookout-marine](https://github.com/beetlebugorg/lookout-marine) (MIT, the same author). A vertex has an anchor on the line and an offset in pixels, so a transform of the anchors keeps the width of the line.

@@ -372,7 +372,7 @@ pub const Attr = struct {
 fn checkPath(text: []const u8) ?void {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
-    _ = @import("pathdata.zig").parse(arena.allocator(), text) catch return null;
+    _ = @import("../draw/pathdata.zig").parse(arena.allocator(), text) catch return null;
 }
 
 /// The parse error of an option: the message of `wish`.

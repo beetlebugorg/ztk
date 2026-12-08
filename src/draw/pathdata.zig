@@ -1,4 +1,4 @@
-//! The path data of a canvas path item (ticket C1 and C5 of
+//! The path data of a path of the drawing API and of a canvas path item (ticket C1 and C5 of
 //! docs/dev/canvas-scene.md, ztk#1252): the commands of SVG, made
 //! absolute, and the work on them.
 //!

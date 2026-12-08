@@ -7,7 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const pathdata = @import("pathdata.zig");
+const pathdata = @import("../draw/pathdata.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
