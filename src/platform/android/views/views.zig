@@ -195,6 +195,13 @@ var picker_cls: Obj = null;
 /// The views of the process, for `fire`.
 var active: ?*Views = null;
 
+/// True while the native views of `ztk::android` show in place of the Tk
+/// surface, on the main thread: a Tk widget there has no keyboard.
+pub fn coversTk() bool {
+    const v = active orelse return false;
+    return v.native_root and v.dialog != null;
+}
+
 pub const Views = struct {
     gpa: std.mem.Allocator,
     sink: Sink,

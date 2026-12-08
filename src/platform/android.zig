@@ -1314,6 +1314,8 @@ pub const Android = struct {
         const imm = j.object(act.clazz, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &.{.{ .l = name }});
         defer j.delete(imm);
         if (decor == null or imm == null) return;
+        // The native views cover the Tk surface: the focus of Tk is hidden.
+        if (on and android_views.coversTk()) return;
         if (on) {
             // The view of the keyboard (android/ime.zig) is a text editor;
             // the decor view, for an APK with no dex, gives key events only.
