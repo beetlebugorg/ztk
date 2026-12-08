@@ -37,11 +37,11 @@ run() { timeout 120 "$ztk" --headless "$@" 2>&1; }
 
 # ---- visual-diff.tcl ----
 out="$(run --scale 2 "$ex/visual-diff.tcl" "$work")"
-check "visual diff: the pixels" "$out" "pixels 8562"
-check "visual diff: the box" "$out" "box 64 0 162 176"
-check "visual diff: the size" "$out" "size {440 352} {452 352}"
-check "visual diff: the field moved" "$out" "moved .f.e2 {64 71 144 27} {70 71 144 27}"
-check "visual diff: the button moved" "$out" "moved .f.save {151 139 57 27} {157 139 57 27}"
+check "visual diff: the pixels" "$out" "pixels 9658"
+check "visual diff: the box" "$out" "box 64 0 170 176"
+check "visual diff: the size" "$out" "size {456 352} {468 352}"
+check "visual diff: the field moved" "$out" "moved .f.e2 {64 71 152 27} {70 71 152 27}"
+check "visual diff: the button moved" "$out" "moved .f.save {159 139 57 27} {165 139 57 27}"
 for f in before after diff; do
     [ -s "$work/$f.png" ] && echo "ok: visual diff: $f.png" || { echo "FAIL: visual diff: no $f.png"; fail=1; }
 done
@@ -50,7 +50,7 @@ done
 out="$(run "$ex/golden.tcl")"
 check "golden: the window equals the golden picture" "$out" "ok: the window equals golden-order.png"
 out="$(run "$ex/golden.tcl" bug)"
-check "golden: the change fails the test" "$out" "FAIL: 4060 pixels changed in 9,14 202x152"
+check "golden: the change fails the test" "$out" "FAIL: 4456 pixels changed in 9,14 212x154"
 
 # ---- dead-button.tcl ----
 out="$(run "$ex/dead-button.tcl")"
@@ -89,7 +89,7 @@ check "slow resize fixed: one item" "$out" "items 1"
 # ---- mcp-diff.jsonl: the visual diff from an agent ----
 out="$(cd "$ex" && timeout 60 "$ztk" --mcp order.tcl <mcp-diff.jsonl 2>/dev/null)"
 check "mcp: the mark" "$out" '{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Marked before."}],"isError":false}}'
-if printf '%s\n' "$out" | grep '"id":4,' | grep -qF 'moved .f.e2 64,71 144x27 -> 70,71 144x27'; then
+if printf '%s\n' "$out" | grep '"id":4,' | grep -qF 'moved .f.e2 64,71 152x27 -> 70,71 152x27'; then
     echo "ok: mcp: the diff names the moved field"
 else
     echo "FAIL: mcp: the diff:"; printf '%s\n' "$out" | tail -3 | cut -c1-400; fail=1

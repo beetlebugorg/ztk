@@ -145,7 +145,7 @@ async function load(file) {
   for (const imp of WebAssembly.Module.imports(mod)) {
     if (imp.kind === "function" && !(imp.name in env)) env[imp.name] = () => 0;
   }
-  const instance = await WebAssembly.instantiate(mod, { env });
+  const instance = await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 } });
   return { ex: instance.exports, setNow: (t) => (now = t) };
 }
 
