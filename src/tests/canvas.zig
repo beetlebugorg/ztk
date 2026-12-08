@@ -1861,3 +1861,34 @@ test "canvas: a scroll inside the margin moves a node and draws what a full pain
         }
     }
 }
+
+test "canvas: changes records each change of an item once, and sends one CanvasChanged at idle" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; update; set n 0; bind .c <<CanvasChanged>> {incr n}");
+    // Off by default: nothing is recorded and no event comes.
+    _ = try h.eval(".c create rectangle 0 0 10 10 -tags a; update");
+    try t.expectEqualStrings("0", try h.eval(".c changes"));
+    try t.expectEqualStrings("", try h.eval(".c changes get"));
+    try t.expectEqualStrings("0", try h.eval("set n"));
+    _ = try h.eval(".c changes on");
+    try t.expectEqualStrings("1", try h.eval(".c changes"));
+    _ = try h.eval(".c create oval 0 0 5 5 -tags b; .c move a 1 1; .c move a 2 2; .c itemconfigure b -fill red; .c raise a; .c create text 0 0 -text hi -tags t; .c insert t end x; .c create line 0 0 9 9 -tags l; .c insert l end {20 20}");
+    // Queries change nothing.
+    _ = try h.eval(".c coords a; .c itemconfigure b; .c itemcget b -fill; .c bbox all; .c find all; .c transform a");
+    try t.expectEqualStrings("0", try h.eval("set n"));
+    _ = try h.eval("update");
+    try t.expectEqualStrings("1", try h.eval("set n"));
+    try t.expectEqualStrings("{2 create} {1 coords} {2 config} {1 order} {3 create} {3 config} {4 create} {4 coords}", try h.eval(".c changes get"));
+    try t.expectEqualStrings("", try h.eval(".c changes get"));
+    _ = try h.eval(".c addtag x withtag a; .c dtag b; .c transform 2 translate 3 0; .c delete a nothing; update");
+    try t.expectEqualStrings("2", try h.eval("set n"));
+    try t.expectEqualStrings("{1 config} {2 config} {2 coords} {1 delete}", try h.eval(".c changes get"));
+    // A failed subcommand records nothing; off empties the list.
+    _ = h.eval(".c move b x 0") catch {};
+    try t.expectEqualStrings("", try h.eval(".c changes get"));
+    _ = try h.eval(".c move b 1 1; .c changes off; update");
+    try t.expectEqualStrings("", try h.eval(".c changes get"));
+    try t.expectError(error.TclError, h.eval(".c changes maybe"));
+}

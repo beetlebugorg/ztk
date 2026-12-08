@@ -63,6 +63,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "transform")) return try tcmd.command(w, it, args);
     if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "changes")) return try @import("changes.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     if (std.mem.eql(u8, sub, "coords")) {

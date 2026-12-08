@@ -75,7 +75,11 @@ const paintAnimated = @import("anims.zig").paintAnimated;
 const pick = @import("events.zig").pick;
 const reportViews = @import("view.zig").reportViews;
 const shownOrigin = @import("view.zig").shownOrigin;
-const subcommand = @import("subcommands.zig").subcommand;
+const changes_mod = @import("changes.zig");
+/// The subcommands, with `CANVAS changes` recording what they change.
+fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
+    return changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
+}
 const syncViews = @import("view.zig").syncViews;
 const textLayout = @import("extent.zig").textLayout;
 pub const tickAnims = @import("anims.zig").tickAnims;
@@ -388,6 +392,8 @@ pub const Data = struct {
     pix_cache: std.ArrayListUnmanaged(PixCache) = .empty,
     /// The paint of the items for the view and a margin (`paintCanvas`).
     retained: Retained = .{},
+    /// `CANVAS changes` (changes.zig).
+    changes: changes_mod.Changes = .{},
 };
 
 /// The quads of the items of a canvas, painted for the view with a margin
@@ -468,6 +474,7 @@ pub fn deinit(w: *Widget) void {
     freePix(gpa, d);
     d.pix_cache.deinit(gpa);
     d.retained.quads.deinit(gpa);
+    d.changes.deinit(gpa);
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     gpa.destroy(d);
