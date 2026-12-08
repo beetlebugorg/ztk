@@ -24,13 +24,13 @@ set d [ztk::debug diff before -image]
 `ztk --headless --scale 2 examples/debug/visual-diff.tcl out` prints these lines and writes the three pictures into the folder `out`. The script prints each item of `moved` on its own line:
 
 ```text
-pixels 8562
-box 64 0 162 176
-size {440 352} {452 352}
-moved . {0 0 220 176} {0 0 226 176}
-moved .f {0 0 220 176} {0 0 226 176}
-moved .f.e2 {64 71 144 27} {70 71 144 27}
-moved .f.save {151 139 57 27} {157 139 57 27}
+pixels 9658
+box 64 0 170 176
+size {456 352} {468 352}
+moved . {0 0 228 176} {0 0 234 176}
+moved .f {0 0 228 176} {0 0 234 176}
+moved .f.e2 {64 71 152 27} {70 71 152 27}
+moved .f.save {159 139 57 27} {165 139 57 27}
 ```
 
 <!-- figure: debug-diff-before | The order form before the change | Before: the mark. -->
@@ -63,12 +63,12 @@ The answer has only the keys with a change. The answer `pixels 0` with no other 
 `ztk::debug mark name ?path?` keeps the image of the toplevel of `path` (default `.`) and the state of each widget in it: the class, the box, the map state, and the text of each option. `ztk::debug changes name` gives the same answer as `diff`, as lines for a person. This answer is from a run at `--scale 1`:
 
 ```text
-size 220x176 -> 226x176
-2251 pixels changed in 64,0 162x176
-moved . 0,0 220x176 -> 0,0 226x176
-moved .f 0,0 220x176 -> 0,0 226x176
-moved .f.e2 64,71 144x27 -> 70,71 144x27
-moved .f.save 151,139 57x27 -> 157,139 57x27
+size 228x176 -> 234x176
+2547 pixels changed in 64,0 170x176
+moved . 0,0 228x176 -> 0,0 234x176
+moved .f 0,0 228x176 -> 0,0 234x176
+moved .f.e2 64,71 152x27 -> 70,71 152x27
+moved .f.save 159,139 57x27 -> 165,139 57x27
 ```
 
 To save the diff picture, decode the `image` key:
@@ -108,7 +108,7 @@ if {[dict get $d pixels] == 0 && ![dict exists $d size]} {
 }
 ```
 
-`ztk --headless examples/debug/golden.tcl` prints `ok: the window equals golden-order.png`. With the change of padding (the argument `bug`), it prints `FAIL: 4060 pixels changed in 9,14 202x152` and exits with 1. The argument `update` writes the golden picture again.
+`ztk --headless examples/debug/golden.tcl` prints `ok: the window equals golden-order.png`. With the change of padding (the argument `bug`), it prints `FAIL: 4456 pixels changed in 9,14 212x154` and exits with 1. The argument `update` writes the golden picture again.
 
 Choose the tolerance with care:
 
