@@ -56,6 +56,9 @@ func (w Widget) WmState() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_wm_state_result, 2, uint64(h))
+	}
 	r := C.ztk_go_wm_state(u.abi(), h)
 	if err = u.check(r.rc); err != nil {
 		return "", err

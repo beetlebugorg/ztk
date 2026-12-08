@@ -801,6 +801,16 @@ func Batch(f func()) error {
 	return Default().Batch(f)
 }
 
+// Prepare records the calls of f in a Prepared, and runs none of them.
+// Each call of f with no callback argument goes in the list in its
+// order, and a call with a result gives a zero value in f: its result
+// is the next slot of the Prepared, from 0. A call with a callback
+// argument does not go in the list. The strings and the options of the
+// calls stay in the C memory of the Prepared until Close.
+func Prepare(f func()) (*Prepared, error) {
+	return Default().Prepare(f)
+}
+
 // Close frees the app.
 func Close() {
 	Default().Close()

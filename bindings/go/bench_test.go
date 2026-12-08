@@ -150,3 +150,56 @@ func BenchmarkCanvasItemconfigure(b *testing.B) {
 		c.CanvasItemconfigure("1", "-fill", colors[i&1])
 	}
 }
+
+// CanvasMove in a Prepared of 100 calls, run again with a new dx each
+// time, and 50 pairs of EntryIcursor and EntryGet in a Prepared: one
+// call into C for each 100 calls. The time is for one call.
+func BenchmarkPreparedMove(b *testing.B) {
+	c := benchCanvas(b)
+	p, _ := c.ui.Prepare(func() {
+		for j := 0; j < 100; j++ {
+			c.CanvasMove("1", 1, 0)
+		}
+	})
+	defer p.Close()
+	b.ResetTimer()
+	for i := 0; i < b.N; i += 100 {
+		p.SetInt(0, 2, i&1)
+		p.Run()
+	}
+}
+
+func BenchmarkPreparedEntryGet(b *testing.B) {
+	u := benchApp(b)
+	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	e.EntryInsert("end", "hello")
+	p, _ := u.Prepare(func() {
+		for j := 0; j < 50; j++ {
+			e.EntryIcursor("2")
+			e.EntryGet()
+		}
+	})
+	defer p.Close()
+	b.ResetTimer()
+	for i := 0; i < b.N; i += 100 {
+		p.Run()
+		_ = p.String(49)
+	}
+}
+
+// The same 50 pairs in a Batch: each get runs the calls before it and
+// crosses on its own.
+func BenchmarkBatchEntryGet(b *testing.B) {
+	u := benchApp(b)
+	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	e.EntryInsert("end", "hello")
+	b.ResetTimer()
+	for i := 0; i < b.N; i += 100 {
+		u.Batch(func() {
+			for j := 0; j < 50; j++ {
+				e.EntryIcursor("2")
+				e.EntryGet()
+			}
+		})
+	}
+}

@@ -63,6 +63,9 @@ pub const Ui = struct {
     names: u64 = 0,
     /// A buffer for the name of a variable or a callback.
     name_buf: [64]u8 = undefined,
+    /// The copies of the texts of the results of `ztk_batch_run`, until
+    /// the next run.
+    batch_texts: std.ArrayListUnmanaged([]u8) = .empty,
 
     /// A C callback: `f(data, handle)`.
     pub const Callback = ?*const fn (data: ?*anyopaque, w: u64) callconv(.c) void;
@@ -132,7 +135,24 @@ pub const Ui = struct {
         return .{ .app = app, .gpa = gpa };
     }
 
+    /// Frees the texts of the results of the last `ztk_batch_run`.
+    pub fn batchReset(ui: *Ui) void {
+        for (ui.batch_texts.items) |s| ui.gpa.free(s);
+        ui.batch_texts.clearRetainingCapacity();
+    }
+
+    /// A copy of `text` for a result of `ztk_batch_run`, which lives
+    /// until the next run.
+    pub fn batchText(ui: *Ui, text: []const u8) error{OutOfMemory}![]const u8 {
+        try ui.batch_texts.ensureUnusedCapacity(ui.gpa, 1);
+        const copy = try ui.gpa.dupe(u8, text);
+        ui.batch_texts.appendAssumeCapacity(copy);
+        return copy;
+    }
+
     pub fn deinit(ui: *Ui) void {
+        ui.batchReset();
+        ui.batch_texts.deinit(ui.gpa);
         var it = ui.paths.valueIterator();
         while (it.next()) |p| ui.gpa.free(p.path);
         ui.paths.deinit(ui.gpa);

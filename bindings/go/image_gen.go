@@ -63,6 +63,9 @@ func (u *App) ImageCreatePhoto(name string, o Photo) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_image_create_photo_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_image_create_photo(u.abi(), nameC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -89,6 +92,9 @@ func (u *App) ImageWidth(name string) (int, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return 0, u.queueResult(op_image_width_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_image_width(u.abi(), nameC)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -100,6 +106,9 @@ func (u *App) ImageHeight(name string) (int, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return 0, u.queueResult(op_image_height_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_image_height(u.abi(), nameC)
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -111,6 +120,9 @@ func (u *App) ImageType(name string) (string, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_image_type_result, 2, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_image_type(u.abi(), nameC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -121,6 +133,9 @@ func (u *App) ImageType(name string) (string, error) {
 // ImageNames the names of the images, as a Tcl list (image names).
 func (u *App) ImageNames() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_image_names_result, 2)
+	}
 	r := C.ztk_go_image_names(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err

@@ -17,6 +17,8 @@ static ztk_go_str ztk_go_choose_directory(ztk_ui *ui, const ztk_choose_directory
 */
 import "C"
 
+import "unsafe"
+
 // The options of `tk_messageBox`.
 // A nil field keeps its value.
 type MessageBox struct {
@@ -167,6 +169,9 @@ func (u *App) MessageBox(o MessageBox) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_message_box_result, 2, uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_message_box(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -182,6 +187,9 @@ func (u *App) ChooseColor(o ChooseColor) (string, error) {
 	c, err := o.c(u)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_choose_color_result, 2, uint64(uintptr(unsafe.Pointer(c))))
 	}
 	r := C.ztk_go_choose_color(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
@@ -199,6 +207,9 @@ func (u *App) GetOpenFile(o FileDialog) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_get_open_file_result, 2, uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_get_open_file(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -215,6 +226,9 @@ func (u *App) GetSaveFile(o FileDialog) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_get_save_file_result, 2, uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_get_save_file(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -230,6 +244,9 @@ func (u *App) ChooseDirectory(o ChooseDirectory) (string, error) {
 	c, err := o.c(u)
 	if err != nil {
 		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_choose_directory_result, 2, uint64(uintptr(unsafe.Pointer(c))))
 	}
 	r := C.ztk_go_choose_directory(u.abi(), c)
 	if err = u.check(r.rc); err != nil {

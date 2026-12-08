@@ -63,6 +63,9 @@ func (w Widget) SelectionGet(o SelectionGet) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_selection_get_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_selection_get(u.abi(), h, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err

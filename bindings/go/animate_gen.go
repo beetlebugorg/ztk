@@ -63,6 +63,9 @@ func (w Widget) Animate(option string, value string, o AnimateArgs) (string, err
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_animate_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_animate(u.abi(), h, optionC, valueC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -112,6 +115,9 @@ func (u *App) AnimateResume(id string) error {
 // AnimateInfo the ids of the running animations, as a Tcl list (ztk::animate info).
 func (u *App) AnimateInfo() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_animate_info_result, 2)
+	}
 	r := C.ztk_go_animate_info(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -122,6 +128,9 @@ func (u *App) AnimateInfo() (string, error) {
 // AnimateReduce true when the animations are short, as the system setting to reduce motion asks (ztk::animate reduce).
 func (u *App) AnimateReduce() (bool, error) {
 	var err error
+	if u.prep != nil {
+		return false, u.queueResult(op_animate_reduce_result, 1)
+	}
 	r := C.ztk_go_animate_reduce(u.abi())
 	err = u.check(r.rc)
 	return bool(r.v), err

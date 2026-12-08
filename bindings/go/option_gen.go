@@ -40,6 +40,9 @@ func (w Widget) OptionGet(name string, class string) (string, error) {
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
 	classC := u.sc.str(class)
+	if u.prep != nil {
+		return "", u.queueResult(op_option_get_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(classC))))
+	}
 	r := C.ztk_go_option_get(u.abi(), h, nameC, classC)
 	if err = u.check(r.rc); err != nil {
 		return "", err

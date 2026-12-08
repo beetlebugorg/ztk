@@ -177,6 +177,9 @@ func (u *App) GameAxisValue(name string) (float64, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return 0, u.queueResult(op_game_axis_value_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_game_axis_value(u.abi(), nameC)
 	err = u.check(r.rc)
 	return float64(r.v), err
@@ -188,6 +191,9 @@ func (u *App) GamePressed(name string) (bool, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return false, u.queueResult(op_game_pressed_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_game_pressed(u.abi(), nameC)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -199,6 +205,9 @@ func (u *App) GameHeld(name string) (bool, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return false, u.queueResult(op_game_held_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_game_held(u.abi(), nameC)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -210,6 +219,9 @@ func (u *App) GameReleased(name string) (bool, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return false, u.queueResult(op_game_released_result, 1, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	r := C.ztk_go_game_released(u.abi(), nameC)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -280,6 +292,9 @@ func (u *App) GameStep(count int) error {
 // GameTime the count of steps since the start of the loop (ztk::game time).
 func (u *App) GameTime() (int, error) {
 	var err error
+	if u.prep != nil {
+		return 0, u.queueResult(op_game_time_result, 1)
+	}
 	r := C.ztk_go_game_time(u.abi())
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -288,6 +303,9 @@ func (u *App) GameTime() (int, error) {
 // GameInfo the state of the loop, as a dict (ztk::game info).
 func (u *App) GameInfo() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_game_info_result, 2)
+	}
 	r := C.ztk_go_game_info(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -298,6 +316,9 @@ func (u *App) GameInfo() (string, error) {
 // GamePointers the mouse and the fingers, as a list of dicts {id x y state} (ztk::game pointers).
 func (u *App) GamePointers() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_game_pointers_result, 2)
+	}
 	r := C.ztk_go_game_pointers(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -308,6 +329,9 @@ func (u *App) GamePointers() (string, error) {
 // GameRandom a number of the generator of the game, from 0 to 1 (ztk::game random).
 func (u *App) GameRandom() (float64, error) {
 	var err error
+	if u.prep != nil {
+		return 0, u.queueResult(op_game_random_result, 1)
+	}
 	r := C.ztk_go_game_random(u.abi())
 	err = u.check(r.rc)
 	return float64(r.v), err
@@ -316,6 +340,9 @@ func (u *App) GameRandom() (float64, error) {
 // GameRandomInt an integer of the generator of the game, from min to max (ztk::game random).
 func (u *App) GameRandomInt(min int, max int) (int, error) {
 	var err error
+	if u.prep != nil {
+		return 0, u.queueResult(op_game_random_int_result, 1, uint64(int64(min)), uint64(int64(max)))
+	}
 	r := C.ztk_go_game_random_int(u.abi(), C.int64_t(min), C.int64_t(max))
 	err = u.check(r.rc)
 	return int(r.v), err
@@ -372,6 +399,9 @@ func (u *App) GameLoad(name string, defaults string) (string, error) {
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
 	defaultsC := u.sc.str(defaults)
+	if u.prep != nil {
+		return "", u.queueResult(op_game_load_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(defaultsC))))
+	}
 	r := C.ztk_go_game_load(u.abi(), nameC, defaultsC)
 	if err = u.check(r.rc); err != nil {
 		return "", err

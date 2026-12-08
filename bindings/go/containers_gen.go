@@ -40,6 +40,9 @@ func (w Widget) ComboboxCurrent() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u.prep != nil {
+		return 0, u.queueResult(op_combobox_current_result, 1, uint64(h))
+	}
 	r := C.ztk_go_combobox_current(u.abi(), h)
 	err = u.check(r.rc)
 	return int(r.v), err

@@ -65,6 +65,9 @@ func (w Widget) CanvasCreateItem(kind string, coords string, o CanvasItem) (stri
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_create_item_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(kindC))), uint64(uintptr(unsafe.Pointer(coordsC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_canvas_create_item(u.abi(), h, kindC, coordsC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -120,6 +123,9 @@ func (w Widget) CanvasItemcget(item string, option string) (string, error) {
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
 	optionC := u.sc.str(option)
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_itemcget_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))))
+	}
 	r := C.ztk_go_canvas_itemcget(u.abi(), h, itemC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err

@@ -11,6 +11,17 @@
 //! (bindings/c/ztk/batch.h), and the numbers for Go
 //! (bindings/go/batch_gen.go), from one list, so they agree.
 //!
+//! A call that gives a result, an int, a float, a bool, or a text, and
+//! has no callback argument has an op too, after the ops with no
+//! result, so their numbers stay. Its arguments end with one more word,
+//! the index of its slot in the array of results of `ztk_batch_run`. The
+//! call writes its result there: an int, the bits of a double, 0 or 1,
+//! or for a text two words, its address and its length. The text is a
+//! copy that lives until the next `ztk_batch_run` of the same app. So a
+//! binding can run a list of calls with results in one call into C, and
+//! run the same list again with new argument words (a prepared batch).
+//! Rust gets the numbers in bindings/rust/src/batch_gen.rs.
+//!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -25,9 +36,12 @@ const kindName = common.kindName;
 /// The type of an argument of an op.
 const Arg = enum { handle, ptr, int, float, boolean };
 
-/// An op: the name of its C function without `ztk_`, and its arguments
-/// after the ui.
-const Op = struct { name: []const u8, args: []const Arg };
+/// The type of the result of an op: none, or the type of its slot.
+pub const Res = enum { none, int, float, boolean, text };
+
+/// An op: the name of its C function without `ztk_`, its arguments
+/// after the ui, and its result.
+const Op = struct { name: []const u8, args: []const Arg, res: Res = .none };
 
 /// The ops, in the order of their numbers.
 pub const ops: []const Op = blk: {
@@ -39,8 +53,40 @@ pub const ops: []const Op = blk: {
             if (batchable(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c) }};
         }
     }
+    // The calls with a result, after the others.
+    for (api.call_groups) |G| {
+        for (G.calls) |c| {
+            if (resultOp(c)) list = list ++ [_]Op{.{ .name = c.name, .args = argsOf(c), .res = resOf(c) }};
+        }
+    }
     break :blk list;
 };
+
+/// True when the call `c` gives a result and has no callback argument:
+/// it has an op that writes its result into a slot.
+pub fn resultOp(comptime c: type) bool {
+    if (c.Result == void) return false;
+    return !calls.hasPos(c, .callback);
+}
+
+pub fn resOf(comptime c: type) Res {
+    return switch (c.Result) {
+        i64 => .int,
+        f64 => .float,
+        bool => .boolean,
+        []const u8 => .text,
+        else => unreachable,
+    };
+}
+
+/// The words of the slot of a result.
+pub fn slotWords(r: Res) usize {
+    return switch (r) {
+        .none => 0,
+        .text => 2,
+        else => 1,
+    };
+}
 
 /// True when the call `c` can go in a batch: it gives no result and has
 /// no callback argument.
@@ -71,6 +117,7 @@ pub fn write(g: *Gen) !void {
     try zigFile(try g.file("c/abi/batch.zig", .{}));
     try header(try g.file("c/ztk/batch.h", .{}));
     try goFile(try g.file("go/batch_gen.go", .{}));
+    try rustFile(try g.file("rust/src/batch_gen.rs", .{}));
 }
 
 fn zigType(a: Arg) []const u8 {
@@ -101,11 +148,23 @@ fn zigFile(w: *Writer) !void {
     inline for (ops) |op| {
         try w.print("extern fn ztk_{s}(ui: *Ui", .{op.name});
         inline for (op.args) |a| try w.print(", {s}", .{zigType(a)});
+        try w.writeAll(switch (op.res) {
+            .none => "",
+            .int => ", out: *i64",
+            .float => ", out: *f64",
+            .boolean => ", out: *bool",
+            .text => ", out: *[*]const u8, out_len: *usize",
+        });
         try w.writeAll(") c_int;\n");
     }
     try w.writeAll(
         \\
         \\export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int {
+        \\    return ztk_batch_run(ui, list, len, done, null, 0);
+        \\}
+        \\
+        \\export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, results: ?[*]u64, n_results: usize) c_int {
+        \\    ui.batchReset();
         \\    var i: usize = 0;
         \\    var n: usize = 0;
         \\    defer done.* = n;
@@ -116,14 +175,43 @@ fn zigFile(w: *Writer) !void {
         \\
     );
     inline for (ops, 0..) |op, id| {
-        try w.print("            {d} => r: {{\n                if (a.len < {d}) return ui.fail(error.BadArgument);\n                i += {d};\n                break :r ztk_{s}(ui", .{ id, op.args.len, op.args.len + 1, op.name });
+        const nargs = op.args.len + @intFromBool(op.res != .none);
+        try w.print("            {d} => r: {{\n                if (a.len < {d}) return ui.fail(error.BadArgument);\n                i += {d};\n", .{ id, nargs, nargs + 1 });
+        if (op.res != .none) {
+            // The slot of the result: in the array, with room for its words.
+            try w.print("                const slot = a[{d}];\n                const res = results orelse return ui.fail(error.BadArgument);\n                if (slot >= n_results or n_results - slot < {d}) return ui.fail(error.BadArgument);\n", .{ op.args.len, slotWords(op.res) });
+            try w.writeAll(switch (op.res) {
+                .int => "                var out: i64 = 0;\n",
+                .float => "                var out: f64 = 0;\n",
+                .boolean => "                var out: bool = false;\n",
+                .text => "                var out: [*]const u8 = undefined;\n                var out_len: usize = 0;\n",
+                .none => unreachable,
+            });
+            try w.writeAll("                const rc = ");
+        } else try w.writeAll("                break :r ");
+        try w.print("ztk_{s}(ui", .{op.name});
         inline for (op.args, 0..) |arg, j| try w.print(", {s}", .{switch (arg) {
             .handle => std.fmt.comptimePrint("a[{d}]", .{j}),
             .ptr => std.fmt.comptimePrint("@ptrFromInt(a[{d}])", .{j}),
             .int, .float => std.fmt.comptimePrint("@bitCast(a[{d}])", .{j}),
             .boolean => std.fmt.comptimePrint("a[{d}] != 0", .{j}),
         }});
-        try w.writeAll(");\n            },\n");
+        try w.writeAll(switch (op.res) {
+            .none => ");\n",
+            .text => ", &out, &out_len);\n",
+            else => ", &out);\n",
+        });
+        if (op.res != .none) {
+            try w.writeAll("                if (rc == 0) {\n");
+            try w.writeAll(switch (op.res) {
+                .int, .float => "                    res[slot] = @bitCast(out);\n",
+                .boolean => "                    res[slot] = @intFromBool(out);\n",
+                .text => "                    const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);\n                    res[slot] = @intFromPtr(copy.ptr);\n                    res[slot + 1] = copy.len;\n",
+                .none => unreachable,
+            });
+            try w.writeAll("                }\n                break :r rc;\n");
+        }
+        try w.writeAll("            },\n");
     }
     try w.writeAll(
         \\            else => return ui.fail(error.BadArgument),
@@ -160,11 +248,20 @@ fn header(w: *Writer) !void {
     );
     inline for (ops, 0..) |op, id| {
         var up: [96]u8 = undefined;
-        try w.print("#define ZTK_OP_{s} {d}\n", .{ std.ascii.upperString(&up, op.name), id });
+        try w.print("#define ZTK_OP_{s}{s} {d}\n", .{ std.ascii.upperString(&up, op.name), if (op.res != .none) "_RESULT" else "", id });
     }
     try w.writeAll(
         \\
         \\int ztk_batch(ztk_ui *ui, const uint64_t *list, size_t len, size_t *done);
+        \\
+        \\/* ztk_batch with the calls that give a result (ZTK_OP_..._RESULT ops):
+        \\ * the last argument word of such a call is the index of its slot in
+        \\ * results, which has n_results words. A call writes an int64_t, the
+        \\ * bits of a double, or 0 or 1 to its slot, or for a text two words:
+        \\ * its address and its length. The text is a copy that lives until the
+        \\ * next ztk_batch_run or ztk_batch of the same ui. A slot out of the
+        \\ * array, or a call with a result in ztk_batch, is ZTK_BAD_ARGUMENT. */
+        \\int ztk_batch_run(ztk_ui *ui, const uint64_t *list, size_t len, size_t *done, uint64_t *results, size_t n_results);
         \\
         \\#ifdef __cplusplus
         \\}
@@ -186,6 +283,35 @@ fn goFile(w: *Writer) !void {
         \\const (
         \\
     );
-    inline for (ops, 0..) |op, id| try w.print("    op_{s} = {d}\n", .{ op.name, id });
+    inline for (ops, 0..) |op, id| try w.print("    op_{s}{s} = {d}\n", .{ op.name, if (op.res != .none) "_result" else "", id });
     try w.writeAll(")\n");
+}
+
+fn rustFile(w: *Writer) !void {
+    @setEvalBranchQuota(1_000_000);
+    try w.writeAll(
+        \\// Code generated by tools/api-gen.zig. DO NOT EDIT.
+        \\// SPDX-License-Identifier: BSD-2-Clause
+        \\
+        \\//! The ops of `ztk_batch_run` (bindings/c/ztk/batch.h), for `Prepared`.
+        \\//! An op of a call with a result ends in `_RESULT`.
+        \\
+        \\
+    );
+    inline for (ops, 0..) |op, id| {
+        var up: [96]u8 = undefined;
+        try w.print("pub const {s}{s}: u64 = {d};\n", .{ std.ascii.upperString(&up, op.name), if (op.res != .none) "_RESULT" else "", id });
+    }
+    // The type of the result of each op, and its count of arguments.
+    try w.writeAll("\n/// The result of the op `op` and the count of its argument words, with\n/// no slot; `None` for no such op.\npub(crate) fn shape_of(op: u64) -> Option<(crate::batch::Res, usize)> {\n    use crate::batch::Res;\n    Some(match op {\n");
+    inline for (ops, 0..) |op, id| {
+        try w.print("        {d} => (Res::{s}, {d}),\n", .{ id, switch (op.res) {
+            .none => "None",
+            .int => "Int",
+            .float => "Float",
+            .boolean => "Bool",
+            .text => "Text",
+        }, op.args.len });
+    }
+    try w.writeAll("        _ => return None,\n    })\n}\n");
 }

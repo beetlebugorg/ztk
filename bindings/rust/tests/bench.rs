@@ -55,6 +55,27 @@ fn bench() {
     time("CanvasCoords", n, || {
         c.w.canvas_coords("1", "10 10 20 20").unwrap();
     });
+    // 100 moves in a Prepared, run again with a new dx: the time is for
+    // one call.
+    let mut p = ztk.prepare();
+    for _ in 0..100 {
+        p.call(ops::CANVAS_MOVE, &[Arg::Widget(&c.w), Arg::Str("1"), Arg::Int(1), Arg::Int(0)]).unwrap();
+    }
+    let mut dx = 0;
+    time("PrepMove x100", n / 100, || {
+        dx ^= 1;
+        p.set_int(0, 2, dx);
+        p.run().unwrap();
+    });
+    // 50 pairs of icursor and get in a Prepared.
+    let mut q = ztk.prepare();
+    for _ in 0..50 {
+        q.call(ops::ENTRY_ICURSOR, &[Arg::Widget(&e.w), Arg::Str("2")]).unwrap();
+        q.call(ops::ENTRY_GET_RESULT, &[Arg::Widget(&e.w)]).unwrap();
+    }
+    time("PrepGet x100", n / 100, || {
+        q.run().unwrap();
+    });
     let mut k = 0;
     time("CanvasItemcfg", n, || {
         k += 1;

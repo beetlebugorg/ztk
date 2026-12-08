@@ -94,6 +94,9 @@ func (u *App) PhotoOrientation(data string) (int, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	dataC := u.sc.str(data)
+	if u.prep != nil {
+		return 0, u.queueResult(op_photo_orientation_result, 1, uint64(uintptr(unsafe.Pointer(dataC))))
+	}
 	r := C.ztk_go_photo_orientation(u.abi(), dataC)
 	err = u.check(r.rc)
 	return int(r.v), err

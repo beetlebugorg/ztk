@@ -57,6 +57,9 @@ func (u *App) Toast(text string, o Toast) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if u.prep != nil {
+		return "", u.queueResult(op_toast_result, 2, uint64(uintptr(unsafe.Pointer(textC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	r := C.ztk_go_toast(u.abi(), textC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -87,6 +90,9 @@ func (u *App) Has(feature string) (bool, error) {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	featureC := u.sc.str(feature)
+	if u.prep != nil {
+		return false, u.queueResult(op_has_result, 1, uint64(uintptr(unsafe.Pointer(featureC))))
+	}
 	r := C.ztk_go_has(u.abi(), featureC)
 	err = u.check(r.rc)
 	return bool(r.v), err
@@ -95,6 +101,9 @@ func (u *App) Has(feature string) (bool, error) {
 // PlatformOs the system of the program: linux, macos, windows, ios, android, or web (ztk::platform os).
 func (u *App) PlatformOs() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_platform_os_result, 2)
+	}
 	r := C.ztk_go_platform_os(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -105,6 +114,9 @@ func (u *App) PlatformOs() (string, error) {
 // PlatformForm the form of the device: desktop, phone, or tablet (ztk::platform form).
 func (u *App) PlatformForm() (string, error) {
 	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_platform_form_result, 2)
+	}
 	r := C.ztk_go_platform_form(u.abi())
 	if err = u.check(r.rc); err != nil {
 		return "", err
