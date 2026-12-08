@@ -1,1 +1,0 @@
-- **`watch` and `unwatch` of a variable in the Zig API and the bindings.** `watch` calls a callback after each write of a `Var`, by a widget, by `set`, or by a script (`trace add variable NAME write`), and gives an id; `unwatch` ends it and frees the callback. Zig `v.watch(cb)`, C `ztk_var_watch` and `ztk_var_unwatch`, Go `v.Watch(f)`, and Rust `v.watch(f)`.

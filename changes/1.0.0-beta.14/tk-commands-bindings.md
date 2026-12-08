@@ -1,3 +1,0 @@
-- **Added:** The commands `font`, `image`, `option`, `selection`, `bindtags`, `tk`, and `tkwait` in the Zig API, the C ABI, Go, and Rust: 31 calls, such as `fontCreate`, `imageCreatePhoto`, `optionAdd`, and `tkwaitWindow`.
-- **Fixed:** A string argument of a call of the C ABI is copied into the heap of the interpreter. A command that kept the word, as `tk appname NAME` does in a variable, read the memory of the caller after the call returned.
-- **Fixed:** `tools/api-parity.tcl` finds the makers of the Go binding on `App`, so its Go column is no longer empty.

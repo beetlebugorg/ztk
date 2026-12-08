@@ -1,1 +1,0 @@
-- **Fixed:** on iOS, swipe typing, autocorrect, and the marked text of an input method reach a Tk entry or text. The view adopts `UITextInput`: the keyboard reads the text around the insert cursor and edits it with typed text and the keys BackSpace, Left, and Right.

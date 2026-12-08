@@ -1,1 +1,0 @@
-- **Changed:** the lead picture of the home page is one app window with the common widgets of ztk: a toolbar, a tree, tabs, a form with each kind of input, a chart on a canvas, a table, and a status bar (`docs/site/hero-app.tcl`). It was the game Lamplighter.

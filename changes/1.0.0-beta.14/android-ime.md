@@ -1,1 +1,0 @@
-- **The soft keyboard of Android edits the text of a widget.** The composition of an input method, a word from a swipe, and the corrections of the keyboard reach a Tk widget, as on iOS (ztk#1538). The keyboard reads the text around the insert cursor through an `InputConnection` of the `classes.dex` of `ztk bundle`.

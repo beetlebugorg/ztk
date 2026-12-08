@@ -1,1 +1,0 @@
-`ZTK_POPUPS=0` draws menus and lists in the window, not in a popup surface. A snapshot of the window then shows a posted menu. `winfo reqwidth` and `winfo reqheight` of a menu now give the size of the drawn menu, as in Tk.

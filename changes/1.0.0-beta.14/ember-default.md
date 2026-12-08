@@ -1,2 +1,0 @@
-- Ember is the default look of ztk. `ztk::style theme modern` (or `ttk::style theme use default`, or `ztk --theme modern`) gives the modern look with the native touches of the platform.
-- ztk now applies `outline-color`, `outline-width`, and `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width`. Before, a sheet with them got a diagnostic, and the focus ring of Ember kept the color of the modern look.
