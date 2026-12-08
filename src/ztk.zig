@@ -258,6 +258,7 @@ test {
     _ = @import("tests/spell.zig");
     _ = @import("tests/materials.zig");
     _ = @import("tests/inset_shadow.zig");
+    _ = @import("tests/corner_flare.zig");
     _ = @import("tests/tray.zig");
     _ = @import("tests/dnd.zig");
     _ = @import("tests/aqua_look.zig");

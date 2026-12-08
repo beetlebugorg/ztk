@@ -265,7 +265,7 @@ const short_cmds = [_]struct { name: []const u8, usage: []const u8, min: usize, 
     .{ .name = "tree", .usage = "ztk::debug tree ?pathName?", .min = 0, .max = 1 },
 };
 
-const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
+const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | style pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
 
 fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 2) return it.wrongArgs(usage);
@@ -313,7 +313,11 @@ fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         if (argv.len != 3) return it.wrongArgs("ztk::debug geometry pathName");
         return cmdGeometry(it, app, try it.str(argv[2]));
     }
-    return it.fail("bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, trace, tree, type, or why", .{sub});
+    if (std.mem.eql(u8, sub, "style")) {
+        if (argv.len != 3) return it.wrongArgs("ztk::debug style pathName");
+        return cmdStyle(it, app, try it.str(argv[2]));
+    }
+    return it.fail("bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
 }
 
 fn widgetOf(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
@@ -492,6 +496,50 @@ fn cmdGeometry(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
         if (w.isToplevel()) break;
     }
     return ztcl.value.wrapList(a, levels.items);
+}
+
+/// The style that a widget shows now, after the cascade and the
+/// transitions: the sizes of its box (border, padding, radius, outline,
+/// shadow, and the margin inside its window, top right bottom left) in
+/// logical pixels, and its colors as #rrggbbaa. A tool that
+/// draws the box of a widget reads its numbers here, not from a sheet.
+fn cmdStyle(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
+    _ = try widgetOf(it, app, path);
+    try app.flush();
+    const w = try widgetOf(it, app, path);
+    const st = @import("anim.zig").shown(app, w);
+    const a = it.alloc();
+    const f4 = struct {
+        fn list(al: std.mem.Allocator, v: [4]f32) !Value {
+            var items: [4]Value = undefined;
+            for (v, 0..) |x, i| items[i] = .{ .double = x };
+            return ztcl.value.newList(al, &items);
+        }
+    }.list;
+    const pad = st.padding;
+    const mg = st.flex.margin;
+    var d: std.ArrayList(Value) = .empty;
+    try d.appendSlice(a, &.{
+        .{ .str = "border" },       try f4(a, st.border_width),
+        .{ .str = "padding" },      try f4(a, .{ @floatFromInt(pad.top), @floatFromInt(pad.right), @floatFromInt(pad.bottom), @floatFromInt(pad.left) }),
+        .{ .str = "margin" },       try f4(a, .{ @floatFromInt(mg.top), @floatFromInt(mg.right), @floatFromInt(mg.bottom), @floatFromInt(mg.left) }),
+        .{ .str = "radius" },       try f4(a, st.radius),
+        .{ .str = "outline" },      try ztcl.value.newList(a, &.{ .{ .double = st.outline_width }, .{ .double = st.outline_offset }, try colorValue(a, st.outline_color) }),
+        .{ .str = "background" },   try colorValue(a, st.background),
+        .{ .str = "color" },        try colorValue(a, st.color),
+        .{ .str = "border-color" }, try colorValue(a, st.border_color),
+        .{ .str = "font" },         try ztcl.value.newList(a, &.{ .{ .str = try a.dupe(u8, st.font.family) }, .{ .double = st.font.size }, .{ .int = st.font.weight } }),
+        .{ .str = "opacity" },      .{ .double = st.opacity },
+    });
+    try d.append(a, .{ .str = "shadow" });
+    if (st.shadow) |sh| {
+        try d.append(a, try ztcl.value.newList(a, &.{ .{ .double = sh.dx }, .{ .double = sh.dy }, .{ .double = sh.blur }, .{ .double = sh.spread }, try colorValue(a, sh.color), .{ .int = @intFromBool(sh.inset) } }));
+    } else try d.append(a, Value.empty);
+    return ztcl.value.wrapList(a, d.items);
+}
+
+fn colorValue(a: std.mem.Allocator, c: geom.Color) !Value {
+    return .{ .str = try std.fmt.allocPrint(a, "#{x:0>2}{x:0>2}{x:0>2}{x:0>2}", .{ c.r, c.g, c.b, c.a }) };
 }
 
 fn level(it: *ztcl.Interp, w: *Widget) ztcl.Error!Value {

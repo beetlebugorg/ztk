@@ -202,8 +202,16 @@ pub const class: widget.Class = .{
     .created = created,
     .configured = configured,
     .subcommand = subcommand,
+    .measure = measure,
     .bad_option_list = "activate, add, cget, clone, configure, delete, entrycget, entryconfigure, index, insert, invoke, post, postcascade, type, unpost, xposition, or yposition",
 };
+
+/// The requested size of a menu is the size of the drawn menu, as in Tk,
+/// where `winfo reqwidth` of a menu gives its width when it is posted.
+fn measure(w: *Widget) geom.Size {
+    w.app.ensureStyle(w);
+    return drawn.size(w);
+}
 
 fn init(w: *Widget) anyerror!void {
     const d = try w.app.gpa.create(Data);

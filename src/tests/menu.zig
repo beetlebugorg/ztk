@@ -702,3 +702,11 @@ test "menu: with native lists, a combobox posts a native menu of its values" {
     try h.update();
     try expectEval(&h, "list $log [.c get] [.c current]", "{post Plums} Plums 2");
 }
+
+test "menu: winfo reqwidth gives the size of the drawn menu" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m -tearoff 0; .m add command -label Open; .m add command -label {Save as}; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {[winfo reqwidth .m] >= 80}] [expr {[winfo reqheight .m] > 20}]"));
+}

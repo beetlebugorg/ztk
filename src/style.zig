@@ -169,6 +169,13 @@ pub const Style = struct {
     outline_width: f32 = 0,
     outline_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     outline_offset: f32 = 0,
+    /// `corner-flare: R ?OFFSET?`, a ztk property: at each bottom corner
+    /// the box flares outward into the surface below it with a concave
+    /// curve of radius R. The surface edge is OFFSET above the bottom of
+    /// the box; with no OFFSET it is the width of the side border, so the
+    /// line of the box turns into the line of the surface (a folder tab).
+    flare: f32 = 0,
+    flare_off: f32 = -1,
     min_width: i32 = 0,
     min_height: i32 = 0,
     transition: Transition = .{},
@@ -1212,6 +1219,10 @@ const Ctx = struct {
                     st.outline_color = src.outline_color;
                 },
                 .outline_offset => st.outline_offset = src.outline_offset,
+                .corner_flare => {
+                    st.flare = src.flare;
+                    st.flare_off = src.flare_off;
+                },
                 .min_width => st.min_width = src.min_width,
                 .min_height => st.min_height = src.min_height,
                 .transition => st.transition = src.transition,
@@ -1308,6 +1319,15 @@ const Ctx = struct {
             },
             .box_shadow => c.applyShadow(st, v),
             .outline => c.applyOutline(st, v),
+            .corner_flare => {
+                if (c.single(v)) |l| {
+                    st.flare = std.math.clamp(c.lengthPx(l, em), 0, @as(f32, num.max_px));
+                    st.flare_off = -1;
+                } else if (css_value.parseSides(v)) |sides| {
+                    st.flare = std.math.clamp(c.lengthPx(sides[0], em), 0, @as(f32, num.max_px));
+                    st.flare_off = std.math.clamp(c.lengthPx(sides[1], em), 0, @as(f32, num.max_px));
+                }
+            },
             .outline_offset => if (c.single(v)) |l| {
                 st.outline_offset = c.lengthPx(l, em);
             },

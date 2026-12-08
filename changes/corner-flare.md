@@ -1,0 +1,1 @@
+A new ztk property, `corner-flare: R ?OFFSET?`, flares the bottom corners of a box outward into the surface below with a concave curve. The ring of a spread `box-shadow` and the side border follow the same curve, so a folder tab joins its page with no sharp notch.
