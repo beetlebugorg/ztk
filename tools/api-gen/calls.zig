@@ -289,6 +289,13 @@ fn base(w: *Writer) !void {
         \\    }
         \\};
         \\
+        \\/// A string of the caller as a word, in the heap of the interpreter: a
+        \\/// command can keep a word, as `set` keeps a value in a variable, and
+        \\/// the memory of the caller goes away when the call returns.
+        \\pub fn own(ui: *Ui, s: [*:0]const u8) ztk.abi.Error!Value {
+        \\    return .{ .str = try ui.app.it.alloc().dupe(u8, std.mem.span(s)) };
+        \\}
+        \\
         \\/// The path of the widget of the handle `h`.
         \\pub fn path(ui: *Ui, h: u64) ztk.abi.Error!Value {
         \\    return .{ .str = (try ui.widget(h)).path };
@@ -339,7 +346,7 @@ fn glue(w: *Writer, comptime G: type) !void {
             }
         }
         try w.print("}};\n\npub fn {s}Pairs(ui: *Ui, o: *const ztk_{s}_options, ws: *Words) ztk.abi.Error!void {{\n", .{ cn, cn });
-        if (comptime !hasWidget(O)) try w.writeAll("    _ = ui;\n");
+        if (comptime !hasWidget(O) and !hasKind(Rest(O), .string)) try w.writeAll("    _ = ui;\n");
         inline for (@typeInfo(Rest(O)).@"struct".field_names) |n| {
             const t = comptime tkName(n);
             if (comptime padBase(n) != null) continue;
@@ -348,7 +355,7 @@ fn glue(w: *Writer, comptime G: type) !void {
                 try w.print("    if (o.set_{s}) {{\n        try ws.pair(\"-{s}\", try pad(ui, o.{s}, o.{s}));\n    }} else ", .{ s, t, n, s });
             } else try w.writeAll("    ");
             switch (comptime kindOf(@FieldType(Rest(O), n))) {
-                .string => try w.print("if (o.{s}) |s| try ws.pair(\"-{s}\", .{{ .str = std.mem.span(s) }});\n", .{ n, t }),
+                .string => try w.print("if (o.{s}) |s| try ws.pair(\"-{s}\", try words.own(ui, s));\n", .{ n, t }),
                 .int => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .int = o.{s} }});\n", .{ n, t, n }),
                 .float => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .double = o.{s} }});\n", .{ n, t, n }),
                 .boolean => try w.print("if (o.set_{s}) try ws.pair(\"-{s}\", .{{ .int = @intFromBool(o.{s}) }});\n", .{ n, t, n }),
@@ -419,7 +426,7 @@ fn glue(w: *Writer, comptime G: type) !void {
         inline for (comptime posNames(c)) |n| {
             const FT = @FieldType(c.Options, n);
             switch (comptime kindOf(FT)) {
-                .string => try w.print("    try out.add(.{{ .str = std.mem.span({s}) }});\n", .{n}),
+                .string => try w.print("    try out.add(try words.own(ui, {s}));\n", .{n}),
                 .int => try w.print("    try out.add(.{{ .int = {s} }});\n", .{n}),
                 .float => try w.print("    try out.add(.{{ .double = {s} }});\n", .{n}),
                 .widget => try w.print("    try out.add(try path(ui, {s}));\n", .{n}),

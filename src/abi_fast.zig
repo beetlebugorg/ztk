@@ -42,7 +42,9 @@ pub fn entry_insert(ui: *Ui, h: u64, index: [*:0]const u8, text: [*:0]const u8) 
     const at = entry.parseIndex(w, app.it, .{ .str = std.mem.span(index) }) catch |e| return abi.refused(e);
     if (!entry.isNormal(w)) return true;
     entry.forgetHistory(w);
-    entry.insertChars(w, at, std.mem.span(text));
+    // The text goes in the heap of the interpreter, as in the path of
+    // Tcl: a validation script can keep it.
+    entry.insertChars(w, at, app.it.alloc().dupe(u8, std.mem.span(text)) catch return error.OutOfMemory);
     return true;
 }
 

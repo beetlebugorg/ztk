@@ -186,6 +186,57 @@ pub const TtkLookup = struct { style: []const u8, option: []const u8 };
 /// A feature of `ztk::has`, such as "tray" or "native-menus".
 pub const Feature = struct { feature: []const u8 };
 
+/// The binding tags of a widget, as a Tcl list in their order, such as
+/// ".b Button . all" (`bindtags`).
+pub const Tags = struct { tags: []const u8 };
+
+/// A named font and its look (`font create`, `font configure`).
+pub const FontSpec = struct {
+    name: []const u8,
+    /// The family, such as "Helvetica" or "Courier".
+    family: ?[]const u8 = null,
+    /// The size in points, or in pixels when it is negative.
+    size: ?i64 = null,
+    /// normal or bold.
+    weight: ?[]const u8 = null,
+    /// roman or italic.
+    slant: ?[]const u8 = null,
+    underline: ?bool = null,
+    overstrike: ?bool = null,
+};
+/// A font and a text to measure (`font measure`).
+pub const FontText = struct { font: []const u8, text: []const u8 };
+/// A font and an option of it, such as "-size" or "-ascent".
+pub const FontQuery = struct { font: []const u8, option: []const u8 };
+
+/// A photo image and where its picture comes from (`image create
+/// photo`): a file, or the data of a PNG or a GIF as base64.
+pub const Photo = struct {
+    name: []const u8,
+    file: ?[]const u8 = null,
+    data: ?[]const u8 = null,
+    /// The format of the file or the data, such as "png".
+    format: ?[]const u8 = null,
+    width: ?i64 = null,
+    height: ?i64 = null,
+};
+
+/// An entry of the option database, such as "*Button.background" and
+/// "gray90" (`option add`).
+pub const OptionAdd = struct { pattern: []const u8, value: []const u8 };
+/// The name and the class of an option of the database, such as
+/// "background" and "Background" (`option get`).
+pub const OptionQuery = struct { name: []const u8, class: []const u8 };
+
+/// A selection, such as PRIMARY or CLIPBOARD, and the type of its data,
+/// such as STRING (`selection get`).
+pub const SelectionGet = struct { selection: ?[]const u8 = null, type_: ?[]const u8 = null };
+/// A selection, such as PRIMARY or CLIPBOARD (`selection clear`).
+pub const SelectionName = struct { selection: ?[]const u8 = null };
+
+/// The pixels of a point (`tk scaling`).
+pub const Scaling = struct { factor: f64 };
+
 /// The place of `tk_popup` on the screen.
 pub const Popup = struct { x: i32, y: i32 };
 

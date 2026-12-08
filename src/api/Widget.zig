@@ -343,6 +343,35 @@ pub fn wmDeiconify(w: Widget) Error!void {
 pub fn wmIconify(w: Widget) Error!void {
     return w.run(calls.wm_iconify, .{});
 }
+/// The binding tags of the widget, as a Tcl list (`bindtags`).
+pub fn bindtagsGet(w: Widget) Error![]const u8 {
+    return w.run(calls.bindtags_get, .{});
+}
+/// Sets the binding tags of the widget (`bindtags`).
+pub fn bindtagsSet(w: Widget, tags: []const u8) Error!void {
+    return w.run(calls.bindtags_set, types.Tags{ .tags = tags });
+}
+/// The value of the option database for the widget (`option get`).
+pub fn optionGet(w: Widget, name: []const u8, class: []const u8) Error![]const u8 {
+    return w.run(calls.option_get, types.OptionQuery{ .name = name, .class = class });
+}
+/// The data of a selection of the display (`selection get`).
+pub fn selectionGet(w: Widget, opts: types.SelectionGet) Error![]const u8 {
+    return w.run(calls.selection_get, opts);
+}
+/// Clears a selection of the display (`selection clear`).
+pub fn selectionClear(w: Widget, opts: types.SelectionName) Error!void {
+    return w.run(calls.selection_clear, opts);
+}
+/// Runs the events until the widget is destroyed (`tkwait window`).
+pub fn tkwaitWindow(w: Widget) Error!void {
+    return w.run(calls.tkwait_window, .{});
+}
+/// Runs the events until the visibility of the widget changes
+/// (`tkwait visibility`).
+pub fn tkwaitVisibility(w: Widget) Error!void {
+    return w.run(calls.tkwait_visibility, .{});
+}
 /// The width of the widget on the screen (`winfo width`).
 pub fn winfoWidth(w: Widget) Error!i64 {
     return w.run(calls.winfo_width, .{});

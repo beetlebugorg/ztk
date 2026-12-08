@@ -52,6 +52,6 @@ fn after_cancelRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "after" });
     try out.add(.{ .str = "cancel" });
-    try out.add(.{ .str = std.mem.span(id) });
+    try out.add(try words.own(ui, id));
     try ui.run(out.items());
 }

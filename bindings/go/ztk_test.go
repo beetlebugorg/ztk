@@ -681,3 +681,46 @@ func TestBatch(t *testing.T) {
 		t.Fatalf("batch state left: top %d bat %v err %v", u.sc.top, u.bat, u.batErr)
 	}
 }
+
+// The calls of font, image, option, bindtags, and tk.
+func TestTkCommands(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if n, err := u.FontCreate("big", FontSpec{Size: Ptr(20), Weight: Ptr("bold")}); n != "big" || err != nil {
+		t.Fatalf("FontCreate gave %q, %v", n, err)
+	}
+	if w, _ := u.FontActual("big", "-weight"); w != "bold" {
+		t.Fatalf("weight %q", w)
+	}
+	if px, _ := u.FontMeasure("big", "hello"); px <= 0 {
+		t.Fatalf("width %d", px)
+	}
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	if _, err := u.ImageCreatePhoto("dot", Photo{Data: &png}); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := u.ImageWidth("dot"); w != 1 {
+		t.Fatalf("image width %d", w)
+	}
+	u.OptionAdd("*Label.background", "gray90")
+	l, _ := u.Label(u.Root(), LabelOptions{Text: Ptr("x")})
+	if v, _ := l.OptionGet("background", "Background"); v != "gray90" {
+		t.Fatalf("option %q", v)
+	}
+	if err := l.BindtagsSet("mytag all"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := l.BindtagsGet(); v != "mytag all" {
+		t.Fatalf("bindtags %q", v)
+	}
+	name, _ := u.TkSetAppname("demo")
+	if got, _ := u.TkAppname(); got != name {
+		t.Fatalf("appname %q, want %q", got, name)
+	}
+	if _, err := u.FontActual("no-such-font-at-all", "-bogus"); err == nil {
+		t.Fatal("a bad option of font actual gave no error")
+	}
+}

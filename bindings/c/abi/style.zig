@@ -24,7 +24,7 @@ fn style_addRun(ui: *Ui, css: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "add" });
-    try out.add(.{ .str = std.mem.span(css) });
+    try out.add(try words.own(ui, css));
     return ui.runText(out.items());
 }
 
@@ -39,7 +39,7 @@ fn style_loadRun(ui: *Ui, file: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "load" });
-    try out.add(.{ .str = std.mem.span(file) });
+    try out.add(try words.own(ui, file));
     return ui.runText(out.items());
 }
 
@@ -52,7 +52,7 @@ fn style_removeRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "remove" });
-    try out.add(.{ .str = std.mem.span(id) });
+    try out.add(try words.own(ui, id));
     try ui.run(out.items());
 }
 
@@ -67,7 +67,7 @@ fn style_diagnosticsRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "diagnostics" });
-    try out.add(.{ .str = std.mem.span(id) });
+    try out.add(try words.own(ui, id));
     return ui.runText(out.items());
 }
 
@@ -94,7 +94,7 @@ fn style_set_themeRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "theme" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }
 
@@ -121,7 +121,7 @@ fn style_set_schemeRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "scheme" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }
 
@@ -148,7 +148,7 @@ fn style_set_cursorsRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::style" });
     try out.add(.{ .str = "cursors" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }
 
@@ -190,7 +190,7 @@ fn class_addRun(ui: *Ui, w: u64, name: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "ztk::class" });
     try out.add(try path(ui, w));
     try out.add(.{ .str = "add" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }
 
@@ -204,7 +204,7 @@ fn class_removeRun(ui: *Ui, w: u64, name: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "ztk::class" });
     try out.add(try path(ui, w));
     try out.add(.{ .str = "remove" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }
 
@@ -230,9 +230,9 @@ fn ttk_style_configureRun(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8, 
     var out: Words = .{};
     try out.add(.{ .str = "ttk::style" });
     try out.add(.{ .str = "configure" });
-    try out.add(.{ .str = std.mem.span(style) });
-    try out.add(.{ .str = std.mem.span(option) });
-    try out.add(.{ .str = std.mem.span(value) });
+    try out.add(try words.own(ui, style));
+    try out.add(try words.own(ui, option));
+    try out.add(try words.own(ui, value));
     try ui.run(out.items());
 }
 
@@ -247,8 +247,8 @@ fn ttk_style_lookupRun(ui: *Ui, style: [*:0]const u8, option: [*:0]const u8) ztk
     var out: Words = .{};
     try out.add(.{ .str = "ttk::style" });
     try out.add(.{ .str = "lookup" });
-    try out.add(.{ .str = std.mem.span(style) });
-    try out.add(.{ .str = std.mem.span(option) });
+    try out.add(try words.own(ui, style));
+    try out.add(try words.own(ui, option));
     return ui.runText(out.items());
 }
 
@@ -262,6 +262,6 @@ fn ttk_style_theme_useRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "ttk::style" });
     try out.add(.{ .str = "theme" });
     try out.add(.{ .str = "use" });
-    try out.add(.{ .str = std.mem.span(name) });
+    try out.add(try words.own(ui, name));
     try ui.run(out.items());
 }

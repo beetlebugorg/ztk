@@ -40,19 +40,18 @@ pub const ztk_event_generate_options = extern struct {
 };
 
 pub fn event_generatePairs(ui: *Ui, o: *const ztk_event_generate_options, ws: *Words) ztk.abi.Error!void {
-    _ = ui;
     if (o.set_x) try ws.pair("-x", .{ .int = o.x });
     if (o.set_y) try ws.pair("-y", .{ .int = o.y });
     if (o.set_rootx) try ws.pair("-rootx", .{ .int = o.rootx });
     if (o.set_rooty) try ws.pair("-rooty", .{ .int = o.rooty });
     if (o.set_button) try ws.pair("-button", .{ .int = o.button });
-    if (o.keysym) |s| try ws.pair("-keysym", .{ .str = std.mem.span(s) });
+    if (o.keysym) |s| try ws.pair("-keysym", try words.own(ui, s));
     if (o.set_delta) try ws.pair("-delta", .{ .int = o.delta });
     if (o.set_state) try ws.pair("-state", .{ .int = o.state });
     if (o.set_width) try ws.pair("-width", .{ .int = o.width });
     if (o.set_height) try ws.pair("-height", .{ .int = o.height });
-    if (o.data) |s| try ws.pair("-data", .{ .str = std.mem.span(s) });
-    if (o.when) |s| try ws.pair("-when", .{ .str = std.mem.span(s) });
+    if (o.data) |s| try ws.pair("-data", try words.own(ui, s));
+    if (o.when) |s| try ws.pair("-when", try words.own(ui, s));
     if (o.set_warp) try ws.pair("-warp", .{ .int = @intFromBool(o.warp) });
 }
 
@@ -65,7 +64,7 @@ fn bindRun(ui: *Ui, w: u64, sequence: [*:0]const u8, command: Ui.EventCallback, 
     var out: Words = .{};
     try out.add(.{ .str = "bind" });
     try out.add(try path(ui, w));
-    try out.add(.{ .str = std.mem.span(sequence) });
+    try out.add(try words.own(ui, sequence));
     try out.add(try ui.callbackOf(ztk.Event, command, command_data, w));
     try ui.run(out.items());
 }
@@ -80,7 +79,7 @@ fn event_generateRun(ui: *Ui, w: u64, sequence: [*:0]const u8, o: *const ztk_eve
     try out.add(.{ .str = "event" });
     try out.add(.{ .str = "generate" });
     try out.add(try path(ui, w));
-    try out.add(.{ .str = std.mem.span(sequence) });
+    try out.add(try words.own(ui, sequence));
     try event_generatePairs(ui, o, &out);
     try ui.run(out.items());
 }
@@ -133,5 +132,32 @@ fn grab_releaseRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try out.add(.{ .str = "grab" });
     try out.add(.{ .str = "release" });
     try out.add(try path(ui, w));
+    try ui.run(out.items());
+}
+
+export fn ztk_bindtags_get(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = bindtags_getRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn bindtags_getRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "bindtags" });
+    try out.add(try path(ui, w));
+    return ui.runText(out.items());
+}
+
+export fn ztk_bindtags_set(ui: *Ui, w: u64, tags: [*:0]const u8) c_int {
+    bindtags_setRun(ui, w, tags) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn bindtags_setRun(ui: *Ui, w: u64, tags: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "bindtags" });
+    try out.add(try path(ui, w));
+    try out.add(try words.own(ui, tags));
     try ui.run(out.items());
 }

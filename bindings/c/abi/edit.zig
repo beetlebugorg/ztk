@@ -38,8 +38,8 @@ fn entry_insertRun(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8) z
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "insert" });
-    try out.add(.{ .str = std.mem.span(index) });
-    try out.add(.{ .str = std.mem.span(text) });
+    try out.add(try words.own(ui, index));
+    try out.add(try words.own(ui, text));
     try ui.runWidget(w, out.items());
 }
 
@@ -53,8 +53,8 @@ fn entry_deleteRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });
-    try out.add(.{ .str = std.mem.span(first) });
-    try out.add(.{ .str = std.mem.span(last) });
+    try out.add(try words.own(ui, first));
+    try out.add(try words.own(ui, last));
     try ui.runWidget(w, out.items());
 }
 
@@ -68,7 +68,7 @@ fn entry_icursorRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "icursor" });
-    try out.add(.{ .str = std.mem.span(index) });
+    try out.add(try words.own(ui, index));
     try ui.runWidget(w, out.items());
 }
 
@@ -83,8 +83,8 @@ fn entry_selectRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) z
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
     try out.add(.{ .str = "range" });
-    try out.add(.{ .str = std.mem.span(first) });
-    try out.add(.{ .str = std.mem.span(last) });
+    try out.add(try words.own(ui, first));
+    try out.add(try words.own(ui, last));
     try ui.runWidget(w, out.items());
 }
 

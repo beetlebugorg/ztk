@@ -62,6 +62,14 @@ int ztk_grab_set(ztk_ui *ui, ztk_widget w);
 /* Ends the grab of the widget (grab release). */
 int ztk_grab_release(ztk_ui *ui, ztk_widget w);
 
+/* The binding tags of the widget, as a Tcl list in the order that their
+ * bindings run (bindtags). */
+int ztk_bindtags_get(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* Sets the binding tags of the widget, a Tcl list; an empty list sets the
+ * default tags (bindtags). */
+int ztk_bindtags_set(ztk_ui *ui, ztk_widget w, const char *tags);
+
 #ifdef __cplusplus
 }
 #endif
