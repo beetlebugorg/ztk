@@ -90,9 +90,9 @@ type CheckbuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o CheckbuttonOptions) c(u *App) (C.ztk_checkbutton_options, func()) {
-	var c C.ztk_checkbutton_options
-	ps := new(pins)
+func (o CheckbuttonOptions) c(u *App) *C.ztk_checkbutton_options {
+	c := (*C.ztk_checkbutton_options)(u.sc.alloc(C.sizeof_ztk_checkbutton_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -230,7 +230,7 @@ func (o CheckbuttonOptions) c(u *App) (C.ztk_checkbutton_options, func()) {
 		c.set_wraplength = true
 		c.wraplength = C.int64_t(*o.Wraplength)
 	}
-	return c, ps.free
+	return c
 }
 
 // Checkbutton is a checkbutton.
@@ -245,10 +245,11 @@ func (u *App) Checkbutton(parent Widget, o CheckbuttonOptions) (Checkbutton, err
 	if err != nil {
 		return Checkbutton{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_checkbutton_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_checkbutton_create(u.abi(), p, c, &h)); err != nil {
 		return Checkbutton{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -262,9 +263,9 @@ func (x Checkbutton) Set(o CheckbuttonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_checkbutton_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_checkbutton_set(u.abi(), a, o.c(u)))
 }
 
 // GetText gives the option text (ztk_checkbutton_get_text).

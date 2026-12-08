@@ -41,9 +41,9 @@ type TtkButtonOptions struct {
 	Class        *string
 }
 
-func (o TtkButtonOptions) c(u *App) (C.ztk_ttk_button_options, func()) {
-	var c C.ztk_ttk_button_options
-	ps := new(pins)
+func (o TtkButtonOptions) c(u *App) *C.ztk_ttk_button_options {
+	c := (*C.ztk_ttk_button_options)(u.sc.alloc(C.sizeof_ztk_ttk_button_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -95,7 +95,7 @@ func (o TtkButtonOptions) c(u *App) (C.ztk_ttk_button_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkButton is a ttk_button.
@@ -111,10 +111,11 @@ func (u *App) TtkButton(parent Widget, o TtkButtonOptions) (TtkButton, error) {
 	if err != nil {
 		return TtkButton{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_button_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_button_create(u.abi(), p, c, &h)); err != nil {
 		return TtkButton{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -128,9 +129,9 @@ func (x TtkButton) Set(o TtkButtonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_button_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_button_set(u.abi(), a, o.c(u)))
 }
 
 // GetDefault gives the option default_ (ztk_ttk_button_get_default).

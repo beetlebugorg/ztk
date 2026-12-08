@@ -36,9 +36,9 @@ type ProgressbarOptions struct {
 	Class     *string
 }
 
-func (o ProgressbarOptions) c(u *App) (C.ztk_progressbar_options, func()) {
-	var c C.ztk_progressbar_options
-	ps := new(pins)
+func (o ProgressbarOptions) c(u *App) *C.ztk_progressbar_options {
+	c := (*C.ztk_progressbar_options)(u.sc.alloc(C.sizeof_ztk_progressbar_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -84,7 +84,7 @@ func (o ProgressbarOptions) c(u *App) (C.ztk_progressbar_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // Progressbar is a progressbar.
@@ -100,10 +100,11 @@ func (u *App) Progressbar(parent Widget, o ProgressbarOptions) (Progressbar, err
 	if err != nil {
 		return Progressbar{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_progressbar_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_progressbar_create(u.abi(), p, c, &h)); err != nil {
 		return Progressbar{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -117,9 +118,9 @@ func (x Progressbar) Set(o ProgressbarOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_progressbar_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_progressbar_set(u.abi(), a, o.c(u)))
 }
 
 // GetOrient gives the option orient (ztk_progressbar_get_orient).

@@ -51,9 +51,9 @@ type PanedwindowOptions struct {
 	Width            *int
 }
 
-func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
-	var c C.ztk_panedwindow_options
-	ps := new(pins)
+func (o PanedwindowOptions) c(u *App) *C.ztk_panedwindow_options {
+	c := (*C.ztk_panedwindow_options)(u.sc.alloc(C.sizeof_ztk_panedwindow_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -129,7 +129,7 @@ func (o PanedwindowOptions) c(u *App) (C.ztk_panedwindow_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, ps.free
+	return c
 }
 
 // Panedwindow is a panedwindow.
@@ -145,10 +145,11 @@ func (u *App) Panedwindow(parent Widget, o PanedwindowOptions) (Panedwindow, err
 	if err != nil {
 		return Panedwindow{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_panedwindow_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_panedwindow_create(u.abi(), p, c, &h)); err != nil {
 		return Panedwindow{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -162,9 +163,9 @@ func (x Panedwindow) Set(o PanedwindowOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_panedwindow_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_panedwindow_set(u.abi(), a, o.c(u)))
 }
 
 // GetBackground gives the option background (ztk_panedwindow_get_background).

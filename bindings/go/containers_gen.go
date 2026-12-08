@@ -47,7 +47,9 @@ func (w Widget) ComboboxSetCurrent(index string) error {
 	if err != nil {
 		return err
 	}
-	indexC := cstr(index)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	indexC := u.sc.str(index)
 	err = u.check(C.ztk_combobox_set_current(u.abi(), h, indexC))
 	return err
 }

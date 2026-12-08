@@ -129,6 +129,8 @@ type App struct {
 	// The buffers of Eval, kept from call to call. Tk runs on one thread,
 	// and C makes the words into Tcl objects before the command runs, so
 	// an Eval in a callback of an Eval can take them.
+	// sc holds the arguments of the calls into C (abi_gen.go).
+	sc       scratch
 	evalBuf  []byte
 	evalLens []C.ztk_size
 }
@@ -157,7 +159,10 @@ func New(o Options) (*App, error) {
 }
 
 // Close frees the app.
-func (u *App) Close() { C.Tcl_DeleteInterp(u.in) }
+func (u *App) Close() {
+	C.Tcl_DeleteInterp(u.in)
+	u.sc.release()
+}
 
 // Eval runs one Tcl command. Each word is one word of the command, with
 // no substitution. It gives the result of the command.

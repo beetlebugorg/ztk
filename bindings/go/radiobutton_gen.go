@@ -89,9 +89,9 @@ type RadiobuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o RadiobuttonOptions) c(u *App) (C.ztk_radiobutton_options, func()) {
-	var c C.ztk_radiobutton_options
-	ps := new(pins)
+func (o RadiobuttonOptions) c(u *App) *C.ztk_radiobutton_options {
+	c := (*C.ztk_radiobutton_options)(u.sc.alloc(C.sizeof_ztk_radiobutton_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -226,7 +226,7 @@ func (o RadiobuttonOptions) c(u *App) (C.ztk_radiobutton_options, func()) {
 		c.set_wraplength = true
 		c.wraplength = C.int64_t(*o.Wraplength)
 	}
-	return c, ps.free
+	return c
 }
 
 // Radiobutton is a radiobutton.
@@ -242,10 +242,11 @@ func (u *App) Radiobutton(parent Widget, o RadiobuttonOptions) (Radiobutton, err
 	if err != nil {
 		return Radiobutton{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_radiobutton_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_radiobutton_create(u.abi(), p, c, &h)); err != nil {
 		return Radiobutton{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -259,9 +260,9 @@ func (x Radiobutton) Set(o RadiobuttonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_radiobutton_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_radiobutton_set(u.abi(), a, o.c(u)))
 }
 
 // GetText gives the option text (ztk_radiobutton_get_text).

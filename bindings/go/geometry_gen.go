@@ -32,9 +32,8 @@ type Pack struct {
 	After      *Widget
 }
 
-func (o Pack) c(u *App) (C.ztk_pack_options, func(), error) {
-	var c C.ztk_pack_options
-	free := func() {}
+func (o Pack) c(u *App) (*C.ztk_pack_options, error) {
+	c := (*C.ztk_pack_options)(u.sc.alloc(C.sizeof_ztk_pack_options))
 	if i, ok := o.Side.index(); ok {
 		c.set_side = true
 		c.side = C.int(i)
@@ -78,28 +77,25 @@ func (o Pack) c(u *App) (C.ztk_pack_options, func(), error) {
 	if o.In != nil {
 		h, err := u.handle(*o.In)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.in_ = h
 	}
 	if o.Before != nil {
 		h, err := u.handle(*o.Before)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.before = h
 	}
 	if o.After != nil {
 		h, err := u.handle(*o.After)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.after = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of `grid`. The pads are as in `Pack`.
@@ -119,10 +115,9 @@ type Grid struct {
 	In         *Widget
 }
 
-func (o Grid) c(u *App) (C.ztk_grid_options, func(), error) {
-	var c C.ztk_grid_options
-	ps := new(pins)
-	free := ps.free
+func (o Grid) c(u *App) (*C.ztk_grid_options, error) {
+	c := (*C.ztk_grid_options)(u.sc.alloc(C.sizeof_ztk_grid_options))
+	ps := &u.sc
 	if o.Row != nil {
 		c.set_row = true
 		c.row = C.int64_t(*o.Row)
@@ -169,12 +164,11 @@ func (o Grid) c(u *App) (C.ztk_grid_options, func(), error) {
 	if o.In != nil {
 		h, err := u.handle(*o.In)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.in_ = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of a column or a row of a grid (`grid columnconfigure`
@@ -187,11 +181,9 @@ type GridLine struct {
 	Uniform *string
 }
 
-func (o GridLine) c(u *App) (C.ztk_grid_line_options, func(), error) {
-	var c C.ztk_grid_line_options
-	ps := new(pins)
-	free := ps.free
-	_ = u
+func (o GridLine) c(u *App) (*C.ztk_grid_line_options, error) {
+	c := (*C.ztk_grid_line_options)(u.sc.alloc(C.sizeof_ztk_grid_line_options))
+	ps := &u.sc
 	if o.Weight != nil {
 		c.set_weight = true
 		c.weight = C.int64_t(*o.Weight)
@@ -207,7 +199,7 @@ func (o GridLine) c(u *App) (C.ztk_grid_line_options, func(), error) {
 	if o.Uniform != nil {
 		c.uniform = ps.str(*o.Uniform)
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // The options of `place`: a place in pixels (`x`, `width`), as a part
@@ -227,9 +219,8 @@ type Place struct {
 	In         *Widget
 }
 
-func (o Place) c(u *App) (C.ztk_place_options, func(), error) {
-	var c C.ztk_place_options
-	free := func() {}
+func (o Place) c(u *App) (*C.ztk_place_options, error) {
+	c := (*C.ztk_place_options)(u.sc.alloc(C.sizeof_ztk_place_options))
 	if o.X != nil {
 		c.set_x = true
 		c.x = C.int64_t(*o.X)
@@ -273,12 +264,11 @@ func (o Place) c(u *App) (C.ztk_place_options, func(), error) {
 	if o.In != nil {
 		h, err := u.handle(*o.In)
 		if err != nil {
-			free()
-			return c, nil, err
+			return c, err
 		}
 		c.in_ = h
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // Pack packs the widget in its container (pack configure).
@@ -288,12 +278,13 @@ func (w Widget) Pack(o Pack) error {
 	if err != nil {
 		return err
 	}
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_pack(u.abi(), h, &c))
+	err = u.check(C.ztk_pack(u.abi(), h, c))
 	return err
 }
 
@@ -315,12 +306,13 @@ func (w Widget) Grid(o Grid) error {
 	if err != nil {
 		return err
 	}
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_grid(u.abi(), h, &c))
+	err = u.check(C.ztk_grid(u.abi(), h, c))
 	return err
 }
 
@@ -342,12 +334,13 @@ func (w Widget) GridColumnconfigure(index int, o GridLine) error {
 	if err != nil {
 		return err
 	}
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_grid_columnconfigure(u.abi(), h, C.int64_t(index), &c))
+	err = u.check(C.ztk_grid_columnconfigure(u.abi(), h, C.int64_t(index), c))
 	return err
 }
 
@@ -358,12 +351,13 @@ func (w Widget) GridRowconfigure(index int, o GridLine) error {
 	if err != nil {
 		return err
 	}
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_grid_rowconfigure(u.abi(), h, C.int64_t(index), &c))
+	err = u.check(C.ztk_grid_rowconfigure(u.abi(), h, C.int64_t(index), c))
 	return err
 }
 
@@ -374,12 +368,13 @@ func (w Widget) Place(o Place) error {
 	if err != nil {
 		return err
 	}
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_place(u.abi(), h, &c))
+	err = u.check(C.ztk_place(u.abi(), h, c))
 	return err
 }
 

@@ -25,9 +25,9 @@ type SeparatorOptions struct {
 	Class     *string
 }
 
-func (o SeparatorOptions) c(u *App) (C.ztk_separator_options, func()) {
-	var c C.ztk_separator_options
-	ps := new(pins)
+func (o SeparatorOptions) c(u *App) *C.ztk_separator_options {
+	c := (*C.ztk_separator_options)(u.sc.alloc(C.sizeof_ztk_separator_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -51,7 +51,7 @@ func (o SeparatorOptions) c(u *App) (C.ztk_separator_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // Separator is a separator.
@@ -66,10 +66,11 @@ func (u *App) Separator(parent Widget, o SeparatorOptions) (Separator, error) {
 	if err != nil {
 		return Separator{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_separator_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_separator_create(u.abi(), p, c, &h)); err != nil {
 		return Separator{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -83,9 +84,9 @@ func (x Separator) Set(o SeparatorOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_separator_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_separator_set(u.abi(), a, o.c(u)))
 }
 
 // GetOrient gives the option orient (ztk_separator_get_orient).

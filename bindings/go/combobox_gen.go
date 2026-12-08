@@ -54,9 +54,9 @@ type ComboboxOptions struct {
 	Placeholderforeground *string
 }
 
-func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
-	var c C.ztk_combobox_options
-	ps := new(pins)
+func (o ComboboxOptions) c(u *App) *C.ztk_combobox_options {
+	c := (*C.ztk_combobox_options)(u.sc.alloc(C.sizeof_ztk_combobox_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -134,7 +134,7 @@ func (o ComboboxOptions) c(u *App) (C.ztk_combobox_options, func()) {
 	if o.Placeholderforeground != nil {
 		c.placeholderforeground = ps.str(*o.Placeholderforeground)
 	}
-	return c, ps.free
+	return c
 }
 
 // Combobox is a combobox.
@@ -150,10 +150,11 @@ func (u *App) Combobox(parent Widget, o ComboboxOptions) (Combobox, error) {
 	if err != nil {
 		return Combobox{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_combobox_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_combobox_create(u.abi(), p, c, &h)); err != nil {
 		return Combobox{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -167,9 +168,9 @@ func (x Combobox) Set(o ComboboxOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_combobox_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_combobox_set(u.abi(), a, o.c(u)))
 }
 
 // GetHeight gives the option height (ztk_combobox_get_height).

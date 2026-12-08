@@ -20,7 +20,9 @@ func (w Widget) WmTitle(title string) error {
 	if err != nil {
 		return err
 	}
-	titleC := cstr(title)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	titleC := u.sc.str(title)
 	err = u.check(C.ztk_wm_title(u.abi(), h, titleC))
 	return err
 }
@@ -32,7 +34,9 @@ func (w Widget) WmGeometry(geometry string) error {
 	if err != nil {
 		return err
 	}
-	geometryC := cstr(geometry)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	geometryC := u.sc.str(geometry)
 	err = u.check(C.ztk_wm_geometry(u.abi(), h, geometryC))
 	return err
 }

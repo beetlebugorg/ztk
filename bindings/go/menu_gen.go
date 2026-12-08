@@ -49,9 +49,9 @@ type MenuOptions struct {
 	Type               *string
 }
 
-func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
-	var c C.ztk_menu_options
-	ps := new(pins)
+func (o MenuOptions) c(u *App) *C.ztk_menu_options {
+	c := (*C.ztk_menu_options)(u.sc.alloc(C.sizeof_ztk_menu_options))
+	ps := &u.sc
 	if o.Tearoff != nil {
 		c.set_tearoff = true
 		c.tearoff = C.bool(*o.Tearoff)
@@ -115,7 +115,7 @@ func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
 	if o.Type != nil {
 		c.type_ = ps.str(*o.Type)
 	}
-	return c, ps.free
+	return c
 }
 
 // Menu is a menu.
@@ -132,10 +132,11 @@ func (u *App) Menu(parent Widget, o MenuOptions) (Menu, error) {
 	if err != nil {
 		return Menu{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_menu_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_menu_create(u.abi(), p, c, &h)); err != nil {
 		return Menu{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -149,9 +150,9 @@ func (x Menu) Set(o MenuOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_menu_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_menu_set(u.abi(), a, o.c(u)))
 }
 
 // True: the menu has a dashed line at the top that tears it off

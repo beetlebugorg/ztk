@@ -30,11 +30,9 @@ type EventGenerate struct {
 	Warp   *bool
 }
 
-func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
-	var c C.ztk_event_generate_options
-	ps := new(pins)
-	free := ps.free
-	_ = u
+func (o EventGenerate) c(u *App) (*C.ztk_event_generate_options, error) {
+	c := (*C.ztk_event_generate_options)(u.sc.alloc(C.sizeof_ztk_event_generate_options))
+	ps := &u.sc
 	if o.X != nil {
 		c.set_x = true
 		c.x = C.int64_t(*o.X)
@@ -84,7 +82,7 @@ func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
 		c.set_warp = true
 		c.warp = C.bool(*o.Warp)
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // Bind calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence.
@@ -94,7 +92,9 @@ func (w Widget) Bind(sequence string, command func(w Widget, e Event)) error {
 	if err != nil {
 		return err
 	}
-	sequenceC := cstr(sequence)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	sequenceC := u.sc.str(sequence)
 	commandC, commandData := u.eventCallback(command)
 	err = u.check(C.ztk_bind(u.abi(), h, sequenceC, commandC, commandData))
 	return err
@@ -107,13 +107,14 @@ func (w Widget) EventGenerate(sequence string, o EventGenerate) error {
 	if err != nil {
 		return err
 	}
-	sequenceC := cstr(sequence)
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	sequenceC := u.sc.str(sequence)
+	c, err := o.c(u)
 	if err != nil {
 		return err
 	}
-	defer free()
-	err = u.check(C.ztk_event_generate(u.abi(), h, sequenceC, &c))
+	err = u.check(C.ztk_event_generate(u.abi(), h, sequenceC, c))
 	return err
 }
 

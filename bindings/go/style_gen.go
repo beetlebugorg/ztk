@@ -24,7 +24,9 @@ import "C"
 // StyleAdd adds a stylesheet from the text css, and gives its id, such as style1 (ztk::style add).
 func (u *App) StyleAdd(css string) (string, error) {
 	var err error
-	cssC := cstr(css)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	cssC := u.sc.str(css)
 	r := C.ztk_go_style_add(u.abi(), cssC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -35,7 +37,9 @@ func (u *App) StyleAdd(css string) (string, error) {
 // StyleLoad adds the stylesheet of a file of the folder of the main script, and gives its id (ztk::style load).
 func (u *App) StyleLoad(file string) (string, error) {
 	var err error
-	fileC := cstr(file)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	fileC := u.sc.str(file)
 	r := C.ztk_go_style_load(u.abi(), fileC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -46,7 +50,9 @@ func (u *App) StyleLoad(file string) (string, error) {
 // StyleRemove removes the stylesheet of the id of style_add or style_load (ztk::style remove).
 func (u *App) StyleRemove(id string) error {
 	var err error
-	idC := cstr(id)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	idC := u.sc.str(id)
 	err = u.check(C.ztk_style_remove(u.abi(), idC))
 	return err
 }
@@ -54,7 +60,9 @@ func (u *App) StyleRemove(id string) error {
 // StyleDiagnostics the problems of the stylesheet of the id, as a Tcl list of {LINE MESSAGE} pairs (ztk::style diagnostics).
 func (u *App) StyleDiagnostics(id string) (string, error) {
 	var err error
-	idC := cstr(id)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	idC := u.sc.str(id)
 	r := C.ztk_go_style_diagnostics(u.abi(), idC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -75,7 +83,9 @@ func (u *App) StyleTheme() (string, error) {
 // StyleSetTheme sets the look of the app: modern or classic (ztk::style theme).
 func (u *App) StyleSetTheme(name string) error {
 	var err error
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_style_set_theme(u.abi(), nameC))
 	return err
 }
@@ -93,7 +103,9 @@ func (u *App) StyleScheme() (string, error) {
 // StyleSetScheme sets the color scheme: light, dark, or system, which follows the system again (ztk::style scheme).
 func (u *App) StyleSetScheme(name string) error {
 	var err error
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_style_set_scheme(u.abi(), nameC))
 	return err
 }
@@ -111,7 +123,9 @@ func (u *App) StyleCursors() (string, error) {
 // StyleSetCursors sets the default cursors: web, with the hand over a button, or tk, with the arrow (ztk::style cursors).
 func (u *App) StyleSetCursors(name string) error {
 	var err error
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_style_set_cursors(u.abi(), nameC))
 	return err
 }
@@ -147,7 +161,9 @@ func (w Widget) ClassAdd(name string) error {
 	if err != nil {
 		return err
 	}
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_class_add(u.abi(), h, nameC))
 	return err
 }
@@ -159,7 +175,9 @@ func (w Widget) ClassRemove(name string) error {
 	if err != nil {
 		return err
 	}
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_class_remove(u.abi(), h, nameC))
 	return err
 }
@@ -178,9 +196,11 @@ func (w Widget) ClassClear() error {
 // TtkStyleConfigure sets an option of a style of ttk, such as TButton, -foreground, and red (ttk::style configure).
 func (u *App) TtkStyleConfigure(style string, option string, value string) error {
 	var err error
-	styleC := cstr(style)
-	optionC := cstr(option)
-	valueC := cstr(value)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	styleC := u.sc.str(style)
+	optionC := u.sc.str(option)
+	valueC := u.sc.str(value)
 	err = u.check(C.ztk_ttk_style_configure(u.abi(), styleC, optionC, valueC))
 	return err
 }
@@ -188,8 +208,10 @@ func (u *App) TtkStyleConfigure(style string, option string, value string) error
 // TtkStyleLookup the value of an option of a style of ttk, such as TButton and -foreground (ttk::style lookup).
 func (u *App) TtkStyleLookup(style string, option string) (string, error) {
 	var err error
-	styleC := cstr(style)
-	optionC := cstr(option)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	styleC := u.sc.str(style)
+	optionC := u.sc.str(option)
 	r := C.ztk_go_ttk_style_lookup(u.abi(), styleC, optionC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -200,7 +222,9 @@ func (u *App) TtkStyleLookup(style string, option string) (string, error) {
 // TtkStyleThemeUse sets the theme of ttk, such as default or classic (ttk::style theme use).
 func (u *App) TtkStyleThemeUse(name string) error {
 	var err error
-	nameC := cstr(name)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
 	err = u.check(C.ztk_ttk_style_theme_use(u.abi(), nameC))
 	return err
 }

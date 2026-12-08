@@ -79,9 +79,9 @@ type ButtonOptions struct {
 	Wraplength          *int
 }
 
-func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
-	var c C.ztk_button_options
-	ps := new(pins)
+func (o ButtonOptions) c(u *App) *C.ztk_button_options {
+	c := (*C.ztk_button_options)(u.sc.alloc(C.sizeof_ztk_button_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -201,7 +201,7 @@ func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 		c.set_wraplength = true
 		c.wraplength = C.int64_t(*o.Wraplength)
 	}
-	return c, ps.free
+	return c
 }
 
 // Button is a button.
@@ -216,10 +216,11 @@ func (u *App) Button(parent Widget, o ButtonOptions) (Button, error) {
 	if err != nil {
 		return Button{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_button_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_button_create(u.abi(), p, c, &h)); err != nil {
 		return Button{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -233,9 +234,9 @@ func (x Button) Set(o ButtonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_button_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_button_set(u.abi(), a, o.c(u)))
 }
 
 // GetText gives the option text (ztk_button_get_text).

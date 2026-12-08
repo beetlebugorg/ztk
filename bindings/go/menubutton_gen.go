@@ -74,9 +74,9 @@ type MenubuttonOptions struct {
 	Wraplength          *int
 }
 
-func (o MenubuttonOptions) c(u *App) (C.ztk_menubutton_options, func()) {
-	var c C.ztk_menubutton_options
-	ps := new(pins)
+func (o MenubuttonOptions) c(u *App) *C.ztk_menubutton_options {
+	c := (*C.ztk_menubutton_options)(u.sc.alloc(C.sizeof_ztk_menubutton_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -187,7 +187,7 @@ func (o MenubuttonOptions) c(u *App) (C.ztk_menubutton_options, func()) {
 		c.set_wraplength = true
 		c.wraplength = C.int64_t(*o.Wraplength)
 	}
-	return c, ps.free
+	return c
 }
 
 // Menubutton is a menubutton.
@@ -202,10 +202,11 @@ func (u *App) Menubutton(parent Widget, o MenubuttonOptions) (Menubutton, error)
 	if err != nil {
 		return Menubutton{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_menubutton_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_menubutton_create(u.abi(), p, c, &h)); err != nil {
 		return Menubutton{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -219,9 +220,9 @@ func (x Menubutton) Set(o MenubuttonOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_menubutton_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_menubutton_set(u.abi(), a, o.c(u)))
 }
 
 // GetActivebackground gives the option activebackground (ztk_menubutton_get_activebackground).

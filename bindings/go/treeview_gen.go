@@ -41,9 +41,9 @@ type TreeviewOptions struct {
 	Emptytext      *string
 }
 
-func (o TreeviewOptions) c(u *App) (C.ztk_treeview_options, func()) {
-	var c C.ztk_treeview_options
-	ps := new(pins)
+func (o TreeviewOptions) c(u *App) *C.ztk_treeview_options {
+	c := (*C.ztk_treeview_options)(u.sc.alloc(C.sizeof_ztk_treeview_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -92,7 +92,7 @@ func (o TreeviewOptions) c(u *App) (C.ztk_treeview_options, func()) {
 	if o.Emptytext != nil {
 		c.emptytext = ps.str(*o.Emptytext)
 	}
-	return c, ps.free
+	return c
 }
 
 // Treeview is a treeview.
@@ -107,10 +107,11 @@ func (u *App) Treeview(parent Widget, o TreeviewOptions) (Treeview, error) {
 	if err != nil {
 		return Treeview{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_treeview_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_treeview_create(u.abi(), p, c, &h)); err != nil {
 		return Treeview{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -124,9 +125,9 @@ func (x Treeview) Set(o TreeviewOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_treeview_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_treeview_set(u.abi(), a, o.c(u)))
 }
 
 // GetColumns gives the option columns (ztk_treeview_get_columns).

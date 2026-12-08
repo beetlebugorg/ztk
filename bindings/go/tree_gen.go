@@ -23,11 +23,9 @@ type TreeItem struct {
 	Open   *bool
 }
 
-func (o TreeItem) c(u *App) (C.ztk_tree_item_options, func(), error) {
-	var c C.ztk_tree_item_options
-	ps := new(pins)
-	free := ps.free
-	_ = u
+func (o TreeItem) c(u *App) (*C.ztk_tree_item_options, error) {
+	c := (*C.ztk_tree_item_options)(u.sc.alloc(C.sizeof_ztk_tree_item_options))
+	ps := &u.sc
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
 	}
@@ -38,7 +36,7 @@ func (o TreeItem) c(u *App) (C.ztk_tree_item_options, func(), error) {
 		c.set_open = true
 		c.open = C.bool(*o.Open)
 	}
-	return c, free, nil
+	return c, nil
 }
 
 // TreeviewInsert makes an item of a treeview under parent (empty for the top) at index, such as end, and gives its id (insert).
@@ -48,14 +46,15 @@ func (w Widget) TreeviewInsert(parent string, index string, o TreeItem) (string,
 	if err != nil {
 		return "", err
 	}
-	parentC := cstr(parent)
-	indexC := cstr(index)
-	c, free, err := o.c(u)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	parentC := u.sc.str(parent)
+	indexC := u.sc.str(index)
+	c, err := o.c(u)
 	if err != nil {
 		return "", err
 	}
-	defer free()
-	r := C.ztk_go_treeview_insert(u.abi(), h, parentC, indexC, &c)
+	r := C.ztk_go_treeview_insert(u.abi(), h, parentC, indexC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
@@ -69,7 +68,9 @@ func (w Widget) TreeviewDelete(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_treeview_delete(u.abi(), h, itemC))
 	return err
 }
@@ -81,7 +82,9 @@ func (w Widget) TreeviewChildren(item string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	r := C.ztk_go_treeview_children(u.abi(), h, itemC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
@@ -96,9 +99,11 @@ func (w Widget) TreeviewSetCell(item string, column string, value string) error 
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
-	columnC := cstr(column)
-	valueC := cstr(value)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	columnC := u.sc.str(column)
+	valueC := u.sc.str(value)
 	err = u.check(C.ztk_treeview_set_cell(u.abi(), h, itemC, columnC, valueC))
 	return err
 }
@@ -124,7 +129,9 @@ func (w Widget) TreeviewSelect(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_treeview_select(u.abi(), h, itemC))
 	return err
 }
@@ -136,7 +143,9 @@ func (w Widget) TreeviewSee(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := cstr(item)
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
 	err = u.check(C.ztk_treeview_see(u.abi(), h, itemC))
 	return err
 }

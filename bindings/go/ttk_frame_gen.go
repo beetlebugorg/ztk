@@ -33,9 +33,9 @@ type TtkFrameOptions struct {
 	Class       *string
 }
 
-func (o TtkFrameOptions) c(u *App) (C.ztk_ttk_frame_options, func()) {
-	var c C.ztk_ttk_frame_options
-	ps := new(pins)
+func (o TtkFrameOptions) c(u *App) *C.ztk_ttk_frame_options {
+	c := (*C.ztk_ttk_frame_options)(u.sc.alloc(C.sizeof_ztk_ttk_frame_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -75,7 +75,7 @@ func (o TtkFrameOptions) c(u *App) (C.ztk_ttk_frame_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkFrame is a ttk_frame.
@@ -90,10 +90,11 @@ func (u *App) TtkFrame(parent Widget, o TtkFrameOptions) (TtkFrame, error) {
 	if err != nil {
 		return TtkFrame{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_frame_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_frame_create(u.abi(), p, c, &h)); err != nil {
 		return TtkFrame{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -107,9 +108,9 @@ func (x TtkFrame) Set(o TtkFrameOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_frame_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_frame_set(u.abi(), a, o.c(u)))
 }
 
 // GetBorderwidth gives the option borderwidth (ztk_ttk_frame_get_borderwidth).

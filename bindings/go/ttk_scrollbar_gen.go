@@ -26,9 +26,9 @@ type TtkScrollbarOptions struct {
 	Class     *string
 }
 
-func (o TtkScrollbarOptions) c(u *App) (C.ztk_ttk_scrollbar_options, func()) {
-	var c C.ztk_ttk_scrollbar_options
-	ps := new(pins)
+func (o TtkScrollbarOptions) c(u *App) *C.ztk_ttk_scrollbar_options {
+	c := (*C.ztk_ttk_scrollbar_options)(u.sc.alloc(C.sizeof_ztk_ttk_scrollbar_options))
+	ps := &u.sc
 	for _, a := range []struct {
 		s *string
 		p **C.char
@@ -55,7 +55,7 @@ func (o TtkScrollbarOptions) c(u *App) (C.ztk_ttk_scrollbar_options, func()) {
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
 	}
-	return c, ps.free
+	return c
 }
 
 // TtkScrollbar is a ttk_scrollbar.
@@ -70,10 +70,11 @@ func (u *App) TtkScrollbar(parent Widget, o TtkScrollbarOptions) (TtkScrollbar, 
 	if err != nil {
 		return TtkScrollbar{}, err
 	}
-	c, free := o.c(u)
-	defer free()
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c := o.c(u)
 	var h C.ztk_widget
-	if err := u.check(C.ztk_ttk_scrollbar_create(u.abi(), p, &c, &h)); err != nil {
+	if err := u.check(C.ztk_ttk_scrollbar_create(u.abi(), p, c, &h)); err != nil {
 		return TtkScrollbar{}, err
 	}
 	w, err := u.widgetOf(h)
@@ -87,9 +88,9 @@ func (x TtkScrollbar) Set(o TtkScrollbarOptions) error {
 	if err != nil {
 		return err
 	}
-	c, free := o.c(u)
-	defer free()
-	return u.check(C.ztk_ttk_scrollbar_set(u.abi(), a, &c))
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	return u.check(C.ztk_ttk_scrollbar_set(u.abi(), a, o.c(u)))
 }
 
 // GetOrient gives the option orient (ztk_ttk_scrollbar_get_orient).

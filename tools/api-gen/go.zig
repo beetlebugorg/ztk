@@ -160,8 +160,9 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
     }
     try w.writeAll("}\n");
     // The C struct of the options.
-    try w.print("\nfunc (o {s}Options) c(u *App) (C.ztk_{s}_options, func()) {{\n    var c C.ztk_{s}_options\n", .{ T, kn, kn });
-    if (comptime hasStrings(k)) try w.writeAll("    ps := new(pins)\n");
+    // The struct is in the scratch of u, above the mark of the caller.
+    try w.print("\nfunc (o {s}Options) c(u *App) *C.ztk_{s}_options {{\n    c := (*C.ztk_{s}_options)(u.sc.alloc(C.sizeof_ztk_{s}_options))\n", .{ T, kn, kn, kn });
+    if (comptime hasStrings(k)) try w.writeAll("    ps := &u.sc\n");
     inline for (info.field_names, info.field_types) |f, FT| {
         var cb: [64]u8 = undefined;
         var cw: Writer = .fixed(&cb);
@@ -189,7 +190,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         }
     }
     if (comptime hasStrings(k))
-        try w.writeAll("    return c, ps.free\n}\n")
+        try w.writeAll("    return c\n}\n")
     else
         try w.writeAll("    return c, func() {}\n}\n");
     var kdoc: Writer.Allocating = .init(g.arena);
@@ -210,10 +211,11 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    if err != nil {{
         \\        return {s}{{}}, err
         \\    }}
-        \\    c, free := o.c(u)
-        \\    defer free()
+        \\    m := u.sc.mark()
+        \\    defer u.sc.pop(m)
+        \\    c := o.c(u)
         \\    var h C.ztk_widget
-        \\    if err := u.check(C.ztk_{s}_create(u.abi(), p, &c, &h)); err != nil {{
+        \\    if err := u.check(C.ztk_{s}_create(u.abi(), p, c, &h)); err != nil {{
         \\        return {s}{{}}, err
         \\    }}
         \\    w, err := u.widgetOf(h)
@@ -227,9 +229,9 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    if err != nil {{
         \\        return err
         \\    }}
-        \\    c, free := o.c(u)
-        \\    defer free()
-        \\    return u.check(C.ztk_{s}_set(u.abi(), a, &c))
+        \\    m := u.sc.mark()
+        \\    defer u.sc.pop(m)
+        \\    return u.check(C.ztk_{s}_set(u.abi(), a, o.c(u)))
         \\}}
         \\
     , .{ kdoc.written(), T, T, kn, kn, T, T, T, T, kn, T, T, kn, T, T, kn });
@@ -334,32 +336,89 @@ fn abiShared(w: *Writer) !void {
         \\    "errors"
         \\    "fmt"
         \\    "os"
-        \\    "runtime"
         \\    "runtime/cgo"
         \\    "unsafe"
         \\)
         \\
-        \\// cstr gives s as a C string in Go memory, for an argument of a call
-        \\// into C: the C ABI copies each string before it returns, so a string
-        \\// costs no call of C malloc and free.
+        \\// cstr gives s as a C string in Go memory, for a call that has no App.
         \\func cstr(s string) *C.char {
         \\    b := make([]byte, len(s)+1)
         \\    copy(b, s)
         \\    return (*C.char)(unsafe.Pointer(&b[0]))
         \\}
         \\
-        \\// pins holds the strings of a C options struct in Go memory, pinned
-        \\// until free, as cgo needs for a Go pointer in memory that C reads.
-        \\type pins struct{ p runtime.Pinner }
-        \\
-        \\func (ps *pins) str(s string) *C.char {
-        \\    b := make([]byte, len(s)+1)
-        \\    copy(b, s)
-        \\    ps.p.Pin(&b[0])
-        \\    return (*C.char)(unsafe.Pointer(&b[0]))
+        \\// scratch is the C memory of the arguments of the calls into C of an
+        \\// App: the options structs and the strings. It is a stack. A call
+        \\// takes a mark, puts its arguments above it, and pops back to the
+        \\// mark at its end, so a call in a callback puts its arguments above
+        \\// the ones of the outer call. C memory holds no Go pointer, so cgo
+        \\// checks no argument, and a call allocates no Go memory. The C ABI
+        \\// copies each string that it keeps before it returns.
+        \\type scratch struct {
+        \\    buf  unsafe.Pointer
+        \\    top  uintptr
+        \\    big  []unsafe.Pointer // the pieces too big for buf, freed at the pop
         \\}
         \\
-        \\func (ps *pins) free() { ps.p.Unpin() }
+        \\// scratchSize is the size of the buffer of a scratch.
+        \\const scratchSize = 64 << 10
+        \\
+        \\// mark is a place of a scratch to pop back to.
+        \\type mark struct {
+        \\    top uintptr
+        \\    big int
+        \\}
+        \\
+        \\func (s *scratch) mark() mark { return mark{s.top, len(s.big)} }
+        \\
+        \\func (s *scratch) pop(m mark) {
+        \\    s.top = m.top
+        \\    for _, p := range s.big[m.big:] {
+        \\        C.free(p)
+        \\    }
+        \\    s.big = s.big[:m.big]
+        \\}
+        \\
+        \\// raw gives n bytes of the scratch, aligned to 8, not cleared.
+        \\func (s *scratch) raw(n uintptr) unsafe.Pointer {
+        \\    n = (n + 7) &^ 7
+        \\    if s.buf == nil {
+        \\        s.buf = C.malloc(scratchSize)
+        \\    }
+        \\    if s.top+n <= scratchSize {
+        \\        p := unsafe.Add(s.buf, s.top)
+        \\        s.top += n
+        \\        return p
+        \\    }
+        \\    p := C.malloc(C.size_t(n))
+        \\    s.big = append(s.big, p)
+        \\    return p
+        \\}
+        \\
+        \\// alloc gives n bytes of the scratch, cleared.
+        \\func (s *scratch) alloc(n uintptr) unsafe.Pointer {
+        \\    p := s.raw(n)
+        \\    clear(unsafe.Slice((*byte)(p), n))
+        \\    return p
+        \\}
+        \\
+        \\// str gives v as a C string in the scratch.
+        \\func (s *scratch) str(v string) *C.char {
+        \\    p := s.raw(uintptr(len(v)) + 1)
+        \\    b := unsafe.Slice((*byte)(p), len(v)+1)
+        \\    copy(b, v)
+        \\    b[len(v)] = 0
+        \\    return (*C.char)(p)
+        \\}
+        \\
+        \\// release frees the buffer of the scratch.
+        \\func (s *scratch) release() {
+        \\    s.pop(mark{})
+        \\    if s.buf != nil {
+        \\        C.free(s.buf)
+        \\        s.buf = nil
+        \\    }
+        \\}
         \\
         \\// The errors of the native calls, in the order of the codes of ztk.h.
         \\var (
@@ -411,7 +470,9 @@ fn abiShared(w: *Writer) !void {
         \\    if w.h != 0 {
         \\        return C.ztk_widget(w.h), nil
         \\    }
-        \\    p := cstr(w.Path)
+        \\    m := u.sc.mark()
+        \\    defer u.sc.pop(m)
+        \\    p := u.sc.str(w.Path)
         \\    var h C.ztk_widget
         \\    err := u.check(C.ztk_widget_of(u.abi(), p, &h))
         \\    if errors.Is(err, ErrNoWidget) {
@@ -603,11 +664,13 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         }
         try w.writeAll("}\n\nfunc (o ");
         try goABIName(w, k, O);
-        try w.print(") c() (C.ztk_{s}_", .{kn});
+        try w.print(") c(u *App) *C.ztk_{s}_", .{kn});
         try snake(w, comptime shortName(O));
-        try w.print(", func()) {{\n    var c C.ztk_{s}_", .{kn});
+        try w.print(" {{\n    c := (*C.ztk_{s}_", .{kn});
         try snake(w, comptime shortName(O));
-        try w.writeAll("\n    ps := new(pins)\n");
+        try w.print(")(u.sc.alloc(C.sizeof_ztk_{s}_", .{kn});
+        try snake(w, comptime shortName(O));
+        try w.writeAll("))\n    ps := &u.sc\n");
         inline for (@typeInfo(O).@"struct".field_names) |n| {
             switch (comptime optFieldOf(@FieldType(O, n))) {
                 .skip => {},
@@ -627,7 +690,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
                 },
             }
         }
-        try w.writeAll("    return c, ps.free\n}\n");
+        try w.writeAll("    return c\n}\n");
     }
     inline for (k.c_calls) |c| {
         const f = @field(k.Native, c[0]);
@@ -677,7 +740,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
                     try w.print("    if err != nil {{\n        return {s}err\n    }}\n", .{zero});
                 },
                 .size => try w.print("    a{d} := C.size_t({s})\n", .{ i, n }),
-                .options => try w.print("    c{d}, free{d} := {s}.c()\n    defer free{d}()\n    a{d} := &c{d}\n", .{ i, i, n, i, i, i }),
+                .options => try w.print("    m{d} := u.sc.mark()\n    defer u.sc.pop(m{d})\n    a{d} := {s}.c(u)\n", .{ i, i, i, n }),
             }
         }
         switch (comptime retOf(R)) {
