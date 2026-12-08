@@ -32,6 +32,7 @@ static ztk_go_str ztk_go_canvas_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go
 static ztk_go_i64 ztk_go_canvas_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_width(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_canvas_get_xscrollincrement(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_xscrollincrement(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_canvas_get_yscrollincrement(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_canvas_get_yscrollincrement(ui, w, &r.v); return r; }
+static ztk_go_f64 ztk_go_canvas_get_zoom(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_canvas_get_zoom(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -67,6 +68,7 @@ type CanvasOptions struct {
 	Xscrollincrement    *int
 	Yscrollcommand      func(w Widget, first, last float64)
 	Yscrollincrement    *int
+	Zoom                *float64
 }
 
 func (o CanvasOptions) c(u *App) *C.ztk_canvas_options {
@@ -174,6 +176,10 @@ func (o CanvasOptions) c(u *App) *C.ztk_canvas_options {
 	if o.Yscrollincrement != nil {
 		c.set_yscrollincrement = true
 		c.yscrollincrement = C.int64_t(*o.Yscrollincrement)
+	}
+	if o.Zoom != nil {
+		c.set_zoom = true
+		c.zoom = C.double(*o.Zoom)
 	}
 	return c
 }
@@ -537,4 +543,16 @@ func (x Canvas) GetYscrollincrement() (int, error) {
 	r := C.ztk_go_canvas_get_yscrollincrement(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// GetZoom gives the option zoom (ztk_canvas_get_zoom).
+func (x Canvas) GetZoom() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_canvas_get_zoom(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }

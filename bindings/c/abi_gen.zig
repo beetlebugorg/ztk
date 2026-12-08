@@ -172,5 +172,13 @@ comptime {
     _ = @import("abi/scene.zig");
     _ = @import("abi/draw.zig");
     _ = @import("abi/app.zig");
+    _ = @import("abi/ttk.zig");
+    _ = @import("abi/buttons.zig");
+    _ = @import("abi/text_fields.zig");
+    _ = @import("abi/scales.zig");
+    _ = @import("abi/notebook_pages.zig");
+    _ = @import("abi/panes.zig");
+    _ = @import("abi/treeview_items.zig");
+    _ = @import("abi/ttk_style.zig");
     _ = @import("abi/batch.zig");
 }

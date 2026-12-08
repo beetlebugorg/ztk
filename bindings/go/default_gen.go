@@ -816,6 +816,21 @@ func PlatformForm() (string, error) {
 	return Default().PlatformForm()
 }
 
+// TtkStyleMap the values of the options of a style for each state, as a list (ttk::style map).
+func TtkStyleMap(style string) (string, error) {
+	return Default().TtkStyleMap(style)
+}
+
+// TtkStyleLayout the layout of a style: its elements and their places, as a list (ttk::style layout).
+func TtkStyleLayout(style string) (string, error) {
+	return Default().TtkStyleLayout(style)
+}
+
+// TtkStyleElementNames the names of the elements of the current theme (ttk::style element names).
+func TtkStyleElementNames() (string, error) {
+	return Default().TtkStyleElementNames()
+}
+
 // Batch runs f, and runs the calls of f that give no result, such as
 // Set, Pack, or Insert, together in one call into C at its end, in their
 // order. A call of f that gives a result, such as GetText, first runs

@@ -1100,3 +1100,51 @@ test "api: the pictures of ztk::draw, native and through the calls" {
     try t.expectEqualStrings("", try ui.drawNames());
 }
 
+
+test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+
+    const b = (try api.TtkButton.create(&ui, ui.root(), .{ .text = "Go" })).widget;
+    _ = try b.ttkState("disabled");
+    try t.expect(try b.ttkInstate("disabled"));
+    try eq("disabled", try b.ttkStates());
+
+    const e = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
+    try e.entryInsert("end", "hello");
+    try t.expectEqual(@as(i64, 5), try e.entryIndex("end"));
+    try t.expect(try e.entryValidate());
+
+    const sb = (try api.TtkSpinbox.create(&ui, ui.root(), .{})).widget;
+    try sb.fieldSetText("7");
+    try eq("7", try sb.entryGet());
+
+    const s = (try api.TtkScale.create(&ui, ui.root(), .{ .to = 10 })).widget;
+    try s.scaleSetValue(4);
+    try t.expectEqual(@as(f64, 4), try s.scaleGet());
+
+    const sc = (try api.TtkScrollbar.create(&ui, ui.root(), .{})).widget;
+    try sc.scrollbarSetView(0.25, 0.75);
+    try eq("0.25 0.75", try sc.scrollbarGet());
+
+    const tv = (try api.Treeview.create(&ui, ui.root(), .{})).widget;
+    const a = try tv.treeviewInsert(.{ .parent = "", .index = "end", .text = "A" });
+    const c = try tv.treeviewInsert(.{ .parent = "", .index = "end", .text = "B" });
+    try t.expect(try tv.treeviewExists(a));
+    try eq(c, try tv.treeviewNext(a));
+    try tv.treeviewMove(c, "", "0");
+    try t.expectEqual(@as(i64, 0), try tv.treeviewIndex(c));
+    try tv.treeviewSetFocus(a);
+    try eq(a, try tv.treeviewFocus());
+
+    const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
+    const f1 = (try api.TtkFrame.create(&ui, pw, .{})).widget;
+    try pw.paneAdd(f1);
+    try eq(f1.path, try pw.paneList());
+    try pw.paneForget("0");
+    try eq("", try pw.paneList());
+
+    try t.expect((try ui.ttkStyleElementNames()).len > 0);
+}

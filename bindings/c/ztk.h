@@ -74,5 +74,13 @@
 #include "ztk/scene.h"
 #include "ztk/draw.h"
 #include "ztk/app.h"
+#include "ztk/ttk.h"
+#include "ztk/buttons.h"
+#include "ztk/text_fields.h"
+#include "ztk/scales.h"
+#include "ztk/notebook_pages.h"
+#include "ztk/panes.h"
+#include "ztk/treeview_items.h"
+#include "ztk/ttk_style.h"
 #include "ztk/batch.h"
 #endif

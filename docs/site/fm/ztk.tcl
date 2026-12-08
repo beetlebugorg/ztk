@@ -1368,14 +1368,20 @@ proc z::langs {p body} {
         }
     }
     if {[regexp {^reference/([^/]+)/([^/]+)/$} $p -> slug sub]} { return [langSub $p $slug $sub $body] }
-    # A page of a command of the ztk module, such as commands/terminal/.
-    if {[regexp {^commands/([a-z]+)/$} $p -> n]} {
-        set slug ztk-$n
-    } elseif {![regexp {^reference/([^/]+)/$} $p -> slug]} { return $body }
-    set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
-    if {![dict exists $langWidgets $cmd]} { return $body }
+    # A page of a command of the ztk module, such as commands/terminal/ or
+    # commands/win/jumplist/.
+    if {[regexp {^commands/([a-z_]+(?:/[a-z_]+)?)/$} $p -> n]} {
+        set cmd ztk::[string map {/ ::} $n]
+        set slug ztk-[string map {/ -} $n]
+        # The title of the page names the command, such as `flex`.
+        if {![catch {fm::read docs/commands/$n.md} md]} { regexp {^# `([^`]+)`} $md -> cmd }
+    } elseif {[regexp {^reference/([^/]+)/$} $p -> slug]} {
+        set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
+    } else { return $body }
+    if {![dict exists $langWidgets $cmd]} { return [langCmd $p $slug $cmd $body] }
     set w [dict get $langWidgets $cmd]
-    if {[regexp -indices {<pre class="ref-syn"><code>.*?</code></pre>} $body m]} {
+    set m [langSynAt $body]
+    if {[llength $m]} {
         set syn [string range $body {*}$m]
         set body [string replace $body {*}$m [langTabs syn$slug [list Tcl $syn \
             C [langPre c [langCall c $w]] Zig [langPre zig [langCall zig $w]] \
@@ -1397,12 +1403,54 @@ proc z::langs {p body} {
         }
         set body [string replace $body {*}$m [langTabs opt$slug $tabs]]
     }
-    # The pages of the reference get no hook html, so the script of the
-    # tab groups comes here. z::html adds it to the other pages.
-    if {[string match reference/* $p]} {
+    return [langScript $p $body]
+}
+
+# The script of the tab groups. The pages of the reference get no hook
+# html, so it comes here. z::html adds it to the other pages.
+proc z::langScript {p body} {
+    if {[string match reference/* $p] && ![string match *assets/tabs.js* $body]} {
         append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
     }
     return $body
+}
+
+# The indices of the synopsis of a page: the block ref-syn of a page of
+# the reference, or the first code block after the heading Synopsis of a
+# page of commands/. An empty list for none.
+proc z::langSynAt {body} {
+    if {[regexp -indices {<pre class="ref-syn"><code>.*?</code></pre>} $body m]} { return $m }
+    if {[regexp -indices {>Synopsis</h2>} $body h] &&
+        [regexp -indices -start [lindex $h 1] {<pre[^>]*><code[^>]*>.*?</code></pre>} $body m]} { return $m }
+    return {}
+}
+
+# A page of a command that does not make a widget, such as reference/pack/
+# or commands/toast/: the synopsis gets each call with the command as the
+# first word of its head.
+proc z::langCmd {p slug cmd body} {
+    set found {}
+    dict for {name d} [langCallIndex] {
+        if {[lindex [dict get $d head] 0] eq $cmd} { lappend found $d }
+    }
+    return [langFound $p $slug $found $body]
+}
+
+# Puts the calls of the list FOUND as the tabs C, Zig, Go, and Rust after
+# the tab Tcl of the synopsis.
+proc z::langFound {p group found body} {
+    if {![llength $found]} { return $body }
+    set m [langSynAt $body]
+    if {![llength $m]} { return $body }
+    set tabs [list Tcl [string range $body {*}$m]]
+    foreach {name lang} {C c Zig zig Go go Rust rust} {
+        set lines {}
+        foreach d $found { if {[dict exists $d $lang]} { lappend lines [dict get $d $lang] } }
+        if {[llength $lines]} { lappend tabs $name [langPre $lang [join $lines \n]] }
+    }
+    if {[llength $tabs] == 2} { return $body }
+    set body [string replace $body {*}$m [langTabs syn[string map {/ - :: -} $group] $tabs]]
+    return [langScript $p $body]
 }
 
 # The call that makes the widget W in the language LANG, with the fields
@@ -1422,13 +1470,15 @@ proc z::langCall {lang w} {
 }
 
 # The signatures of each call of src/api/calls.zig in each language, from
-# the generated bindings: a dict NAME -> {head HEAD zig .. c .. go .. rust ..}.
+# the generated bindings: a dict NAME -> {head HEAD on ON zig .. c .. go ..
+# rust ..}. ON is the list of the widget commands of `.on`.
 proc z::langCallIndex {} {
     variable langCalls
     if {[info exists langCalls]} { return $langCalls }
     set langCalls {}
-    foreach {- name head} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", \.head = &\.\{ ([^\}]*)\}} [fm::read src/api/calls.zig]] {
+    foreach {- name head on} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", \.head = &\.\{ ?([^\}]*)\}(?:, \.on = &\.\{ ?([^\}]*)\})?} [fm::read src/api/calls.zig]] {
         dict set langCalls $name head [regexp -all -inline {[^", ]+} $head]
+        dict set langCalls $name on [regexp -all -inline {[^", ]+} $on]
     }
     # The first line of each function, by its name and the open paren.
     set sigs {}
@@ -1436,7 +1486,7 @@ proc z::langCallIndex {} {
         zig src/api Widget.zig {^pub fn ([a-zA-Z0-9]+\()}
         zig src/api Ui.zig {^pub fn ([a-zA-Z0-9]+\()}
         c bindings/c/ztk *.h {^int (ztk_[a-z0-9_]+\()}
-        go bindings/go *_gen.go {^func \([a-z]+ [A-Za-z]+\) ([A-Za-z0-9]+\()}
+        go bindings/go *_gen.go {^func \([a-z]+ \*?(?:Widget|App)\) ([A-Za-z0-9]+\()}
         rust bindings/rust/src/calls *.rs {^    pub fn ([a-z0-9_]+\()}
     } {
         foreach f [fm::files $dir] {
@@ -1460,31 +1510,100 @@ proc z::langCallIndex {} {
     return $langCalls
 }
 
+# The `set` (WHICH set) or the getters (WHICH get) of the kind of the
+# widget W in each language: a dict LANG -> line, from the generated code
+# of the kind.
+proc z::langKind {w which} {
+    set k [dict get $w kind]
+    set t [dict get $w type]
+    set out {}
+    if {$which eq "set"} {
+        dict set out zig "pub fn set(h: ztk.$t, opts: ztk.$t.Options) Error!void"
+        set re(c) "^int ztk_${k}_set\\("
+        set re(go) "^func \\(x $t\\) Set\\("
+        set re(rust) {^    pub fn set\(}
+    } else {
+        dict set out zig "pub fn get(h: ztk.$t, comptime field: ztk.$t.Field) Error!ztk.$t.Value(field)"
+        set re(c) "^int ztk_${k}_get_"
+        set re(go) "^func \\(x $t\\) Get"
+        set re(rust) {^    pub fn get_}
+    }
+    foreach {lang f} [list c bindings/c/ztk/$k.h go bindings/go/${k}_gen.go rust bindings/rust/src/widgets/$k.rs] {
+        if {[catch {fm::read $f} text]} continue
+        set lines {}
+        foreach line [split $text \n] {
+            if {[regexp $re($lang) $line]} { lappend lines [string trimright [string trim $line] " \{"] }
+        }
+        if {[llength $lines]} { dict set out $lang [join $lines \n] }
+    }
+    return $out
+}
+
+# The native methods of the kind of the widget W for the subcommand SUB,
+# in each language: a dict LANG -> lines. A method is the subcommand of its
+# name: SUB, SUBed, SUB_X, or X_SUB, such as ztk_notebook_set_tab for tab.
+proc z::langNative {w sub} {
+    set k [dict get $w kind]
+    set t [dict get $w type]
+    if {[catch {fm::read bindings/c/ztk/$k.h} h]} { return {} }
+    set ms {}
+    foreach {- m} [regexp -all -inline -line "^int ztk_${k}_(\\w+)\\(" $h] {
+        if {$m in {create set} || [string match get_* $m]} continue
+        if {$m eq $sub || $m eq "${sub}ed" || [string match ${sub}_* $m] || [string match *_$sub $m]} { lappend ms $m }
+    }
+    if {![llength $ms]} { return {} }
+    set out {}
+    foreach {lang f fmt} [list c bindings/c/ztk/$k.h {^int ztk_%s_%s\(} \
+            zig src/api/widgets/$k.zig {^    pub fn %2$s\(} \
+            go bindings/go/${k}_gen.go {^func \(x %3$s\) %4$s\(} \
+            rust bindings/rust/src/widgets/$k.rs {^    pub fn %2$s\(}] {
+        if {[catch {fm::read $f} text]} continue
+        set lines {}
+        foreach m $ms {
+            set parts [split $m _]
+            set camel [lindex $parts 0]
+            foreach x [lrange $parts 1 end] { append camel [string totitle $x] }
+            set name [expr {$lang eq "zig" ? $camel : $m}]
+            set re [format $fmt $k $name $t [string totitle [string index $camel 0]][string range $camel 1 end]]
+            foreach line [split $text \n] {
+                if {[regexp $re $line]} { lappend lines [string trimright [string trim $line] " \{"]; break }
+            }
+        }
+        if {[llength $lines]} { dict set out $lang [join $lines \n] }
+    }
+    return $out
+}
+
 # A page of a subcommand, such as reference/canvas/create/: the synopsis
-# gets the calls of the native API in each language.
+# gets the calls of the native API in each language. A call matches with
+# the head {CMD SUB} or {CMD $w SUB}, or with {$w SUB} when its name starts
+# with the kind of the widget or its `.on` names the command. `configure`
+# and `cget` of a widget get the `set` and the getters of its kind.
 proc z::langSub {p slug sub body} {
+    variable langWidgets
     set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
-    set pre [string map {- _ ::  _} $slug]_
+    set pres [list [string map {- _ ::  _} $slug]_]
+    if {[dict exists $langWidgets $cmd]} { lappend pres [dict get $langWidgets $cmd kind]_ }
     set found {}
+    if {[dict exists $langWidgets $cmd]} {
+        set w [dict get $langWidgets $cmd]
+        if {$sub in {configure cget}} {
+            lappend found [langKind $w [expr {$sub eq "configure" ? "set" : "get"}]]
+        }
+        set native [langNative $w $sub]
+        if {[dict size $native]} { lappend found $native }
+    }
     dict for {name d} [langCallIndex] {
         set head [dict get $d head]
-        if {([lindex $head 0] eq $cmd && [lindex $head 1] eq $sub) ||
-            ([lindex $head 0] eq {$w} && [lindex $head 1] eq $sub && [string match $pre* $name])} {
-            lappend found $d
+        set ok [expr {[lindex $head 0] eq $cmd && ([lindex $head 1] eq $sub ||
+            ([lindex $head 1] eq {$w} && [lindex $head 2] eq $sub))}]
+        if {!$ok && [lindex $head 0] eq {$w} && [lindex $head 1] eq $sub} {
+            if {$cmd in [dict get $d on]} { set ok 1 }
+            foreach pre $pres { if {[string match $pre* $name]} { set ok 1 } }
         }
+        if {$ok} { lappend found $d }
     }
-    if {![llength $found]} { return $body }
-    if {![regexp -indices {<pre class="ref-syn"><code>.*?</code></pre>} $body m]} { return $body }
-    set tabs [list Tcl [string range $body {*}$m]]
-    foreach {name lang} {C c Zig zig Go go Rust rust} {
-        set lines {}
-        foreach d $found { if {[dict exists $d $lang]} { lappend lines [dict get $d $lang] } }
-        if {[llength $lines]} { lappend tabs $name [langPre $lang [join $lines \n]] }
-    }
-    if {[llength $tabs] == 2} { return $body }
-    set body [string replace $body {*}$m [langTabs syn[string map {/ -} $slug-$sub] $tabs]]
-    append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
-    return $body
+    return [langFound $p $slug-$sub $found $body]
 }
 
 proc z::langPre {lang code} {

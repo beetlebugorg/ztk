@@ -64,6 +64,8 @@ pub const ztk_canvas_options = extern struct {
     yscrollcommand_data: ?*anyopaque = null,
     set_yscrollincrement: bool = false,
     yscrollincrement: i64 = 0,
+    set_zoom: bool = false,
+    zoom: f64 = 0,
 };
 
 fn canvas_pairs(ui: *Ui, o: *const ztk_canvas_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -229,6 +231,12 @@ fn canvas_pairs(ui: *Ui, o: *const ztk_canvas_options, h: u64, buf: []Value) ztk
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-yscrollincrement" };
         buf[n + 1] = .{ .int = o.yscrollincrement };
+        n += 2;
+    }
+    if (o.set_zoom) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-zoom" };
+        buf[n + 1] = .{ .double = o.zoom };
         n += 2;
     }
     return buf[0..n];
@@ -412,5 +420,11 @@ export fn ztk_canvas_get_xscrollincrement(ui: *Ui, w: u64, out: *i64) c_int {
 export fn ztk_canvas_get_yscrollincrement(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-yscrollincrement") catch |e| return ui.fail(e);
     out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_canvas_get_zoom(ui: *Ui, w: u64, out: *f64) c_int {
+    const r = ui.cget(w, "-zoom") catch |e| return ui.fail(e);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
     return 0;
 }
