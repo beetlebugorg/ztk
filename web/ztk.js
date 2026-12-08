@@ -125,6 +125,40 @@ void main() {
 }`;
 
 const QUAD_BYTES = 160;
+
+// The meshes of the drawing API (src/render/meshgpu.zig, Vert): pos, off,
+// ext, hw, cov, color, clip. The wasm makes the vertices; these shaders
+// follow src/render/shaders/mesh.vert and mesh.frag.
+const MESH_BYTES = 64;
+const MESH_VS = `#version 300 es
+layout(location=0) in vec2 a_pos;
+layout(location=1) in vec2 a_off;
+layout(location=2) in vec2 a_ext;
+layout(location=3) in float a_hw;
+layout(location=4) in float a_cov;
+layout(location=5) in vec4 a_color;
+layout(location=6) in vec4 a_clip;
+uniform vec2 u_target;
+out vec2 f_off; out vec2 f_ext; flat out float f_hw; out float f_cov; flat out vec4 f_color; flat out vec4 f_clip;
+void main() {
+  vec2 ndc = a_pos / u_target * 2.0 - 1.0;
+  gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+  f_off = a_off; f_ext = a_ext; f_hw = a_hw; f_cov = a_cov; f_color = a_color; f_clip = a_clip;
+}`;
+const MESH_FS = `#version 300 es
+precision highp float;
+uniform vec2 u_target;
+in vec2 f_off; in vec2 f_ext; flat in float f_hw; in float f_cov; flat in vec4 f_color; flat in vec4 f_clip;
+out vec4 o;
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, u_target.y - gl_FragCoord.y);
+  if (p.x < f_clip.x || p.y < f_clip.y || p.x >= f_clip.x + f_clip.z || p.y >= f_clip.y + f_clip.w) discard;
+  float cov = f_hw > 0.0
+    ? min(clamp(f_hw + 0.5 - length(f_off), 0.0, 1.0), clamp(f_hw + 0.5 - length(f_ext), 0.0, 1.0))
+    : clamp(f_cov, 0.0, 1.0);
+  if (cov <= 0.0) discard;
+  o = f_color * cov;
+}`;
 const ATLAS = 1024;
 
 const KEYS = {
@@ -252,6 +286,25 @@ function webgl2(canvas, ex, alpha = false) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     return s;
   };
+  const link = (vs, fs) => {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  };
+  // The mesh program and its vertex array (the meshes of the drawing API).
+  const meshProg = link(MESH_VS, MESH_FS);
+  const meshTarget = gl.getUniformLocation(meshProg, "u_target");
+  const meshVao = gl.createVertexArray();
+  gl.bindVertexArray(meshVao);
+  const meshBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+  for (const [loc, size, off] of [[0, 2, 0], [1, 2, 8], [2, 2, 16], [3, 1, 24], [4, 1, 28], [5, 4, 32], [6, 4, 48]]) {
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, MESH_BYTES, off);
+  }
   const prog = gl.createProgram();
   gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
   gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
@@ -261,17 +314,23 @@ function webgl2(canvas, ex, alpha = false) {
   gl.bindVertexArray(vao);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  for (let i = 0; i < 9; i++) {
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, QUAD_BYTES, i * 16);
-    gl.vertexAttribDivisor(i, 1);
-  }
-  gl.enableVertexAttribArray(9);
-  gl.vertexAttribIPointer(9, 1, gl.UNSIGNED_INT, QUAD_BYTES, 144);
-  gl.vertexAttribDivisor(9, 1);
-  gl.enableVertexAttribArray(10);
-  gl.vertexAttribIPointer(10, 1, gl.UNSIGNED_INT, QUAD_BYTES, 148);
-  gl.vertexAttribDivisor(10, 1);
+  // The attributes of the quads from quad `first` on: WebGL 2 has no first
+  // instance, so a run of quads after a mesh starts at an offset.
+  const quadAttrs = (first) => {
+    const base = first * QUAD_BYTES;
+    for (let i = 0; i < 9; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, QUAD_BYTES, base + i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.enableVertexAttribArray(9);
+    gl.vertexAttribIPointer(9, 1, gl.UNSIGNED_INT, QUAD_BYTES, base + 144);
+    gl.vertexAttribDivisor(9, 1);
+    gl.enableVertexAttribArray(10);
+    gl.vertexAttribIPointer(10, 1, gl.UNSIGNED_INT, QUAD_BYTES, base + 148);
+    gl.vertexAttribDivisor(10, 1);
+  };
+  quadAttrs(0);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -323,7 +382,40 @@ function webgl2(canvas, ex, alpha = false) {
         gl.uniform2f(uTarget, w, h);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+        if (runs === 0) {
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        } else {
+          // The quads in runs between the mesh quads, in paint order.
+          const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+          gl.bindVertexArray(meshVao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
+          gl.useProgram(meshProg);
+          gl.uniform2f(meshTarget, w, h);
+          let start = 0;
+          const quadRun = (end) => {
+            if (end <= start) return;
+            gl.useProgram(prog);
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            quadAttrs(start);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
+          };
+          for (let i = 0; i < runs; i++) {
+            quadRun(r[i * 3]);
+            if (r[i * 3 + 2] > 0) {
+              gl.useProgram(meshProg);
+              gl.bindVertexArray(meshVao);
+              gl.drawArrays(gl.TRIANGLES, r[i * 3 + 1], r[i * 3 + 2]);
+            }
+            start = r[i * 3] + 1;
+          }
+          quadRun(n);
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          quadAttrs(0);
+        }
       }
     },
     destroy() {
@@ -332,6 +424,9 @@ function webgl2(canvas, ex, alpha = false) {
       gl.deleteTexture(imgTex);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
+      gl.deleteBuffer(meshBuf);
+      gl.deleteVertexArray(meshVao);
+      gl.deleteProgram(meshProg);
     },
   };
 }

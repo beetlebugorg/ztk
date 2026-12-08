@@ -1,0 +1,1 @@
+- WebGL 2 and WebGPU draw the meshes of the drawing API: the fills and strokes of widget shapes, canvas items, and `ztk::draw` pictures show in the web build.

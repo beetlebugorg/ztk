@@ -143,6 +143,12 @@ fn moved(p: [6]f32, sum: ?[2][2]f32, dir: f32) [2]f32 {
     return .{ p[0] + m[0] * k, p[1] + m[1] * k };
 }
 
+comptime {
+    // web/ztk.js (MESH_BYTES) and web/webgpu.js read this layout.
+    std.debug.assert(@sizeOf(Vert) == 64);
+    std.debug.assert(@offsetOf(Vert, "ext") == 16 and @offsetOf(Vert, "color") == 32 and @offsetOf(Vert, "clip") == 48);
+}
+
 fn vert(pos: [2]f32, cov: f32, color: [4]f32, clip: [4]f32) Vert {
     return .{ .pos = pos, .off = .{ 0, 0 }, .hw = 0, .cov = cov, .color = color, .clip = clip };
 }
