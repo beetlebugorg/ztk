@@ -28,6 +28,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [native-look.md](native-look.md) | The plan of a native look and feel on each platform (ztk#154): the native themes, the text of the system, the window chrome, the behavior, accessibility, and the pixel tests against native reference apps. |
 | [ios-first-class.md](ios-first-class.md) | The plan to make iOS a first-class platform of ztk: what "first-class" means, the state, the changes of iOS 27, the APIs that need Swift, and the work in six phases. |
 | [native-mobile-ui.md](native-mobile-ui.md) | The design of the native views of iOS and Android (`ztk::ios`, `ztk::android`): the object model, threads, lists, lifetime, the developer path of one app on five platforms, the outliner as the example, and the documentation plan. |
+| [mobile-widgets.md](mobile-widgets.md) | The plan of the widgets of Tk on a phone (Q265): the look and the behavior of each widget by touch, what changes on a phone and a tablet, the five biggest gaps, and the names `ztk::mobile::ios` and `ztk::mobile::android` of the native views. |
 
 The user page [Differences from Tk](../differences.md) has the short form of the limits.
 
