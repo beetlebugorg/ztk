@@ -46,9 +46,11 @@ src/platform/platform.zig iface
 # base: types with no widget in them.
 src/base/ base
 
-# scene: the quads of a frame and the shapes of a quad.
+# scene: the quads of a frame, the shapes of a quad, and the drawing API
+# (src/draw/: paths and their triangles).
 src/scene.zig scene
 src/path.zig scene
+src/draw/ scene
 
 # core: the app, the widget tree, options, the computed style, events,
 # layout, and the loop.

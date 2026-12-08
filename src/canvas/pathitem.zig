@@ -10,7 +10,7 @@
 
 const std = @import("std");
 const items = @import("items.zig");
-const pathdata = @import("pathdata.zig");
+const pathdata = @import("../draw/pathdata.zig");
 const ItemT = @import("canvas.zig").ItemT;
 
 /// The tolerance of the box and of the hit test, in item units.

@@ -1,0 +1,1 @@
+- **The first part of the drawing API: paths, fills, and strokes as triangles** (docs/dev/drawing-api.md). `src/draw/` has a `Path` of lines, curves, and arcs; `fill` makes the triangles of its inside by the even-odd rule, with holes; `stroke` makes the triangles of its outline, with joins, caps, and dashes. No renderer draws them yet.
