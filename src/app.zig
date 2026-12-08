@@ -1518,7 +1518,12 @@ pub const App = struct {
             b.materials = app.platform.vtable.setMaterials != null and
                 if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, win) else true;
             app.anim_more = false;
+            // The keyboard and the sheet of a combobox move the widgets up.
+            @import("lift.zig").update(app, top, now);
+            const lift = @import("lift.zig").paint(app, top);
+            b.pushOffset(0, -lift);
             try app.paintNode(top, &b);
+            b.popOffset();
             try @import("titlebar.zig").paintBar(app, top, &b);
             try @import("titlebar_content.zig").paintSlots(top, &b);
             try @import("widgets/menudraw.zig").paintBar(app, top, &b);
@@ -1750,11 +1755,14 @@ pub const App = struct {
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
+                // Above the keyboard the widgets show higher (lift.zig).
+                const e = @import("lift.zig").shift(app, top, ev);
                 // An in-app drag sees the event first (dnd.zig).
-                if (app.dnd.session != null) @import("dnd.zig").pointer(app, ev, top);
-                if (top.alive()) dispatch.handleIn(app, ev, top);
+                if (app.dnd.session != null) @import("dnd.zig").pointer(app, e, top);
+                if (top.alive()) dispatch.handleIn(app, e, top);
             },
-            .touch => |t| {
+            .touch => {
+                const t = @import("lift.zig").shift(app, top, ev).touch;
                 dispatch.touchFinger(app, t, top);
                 @import("gesture.zig").feed(app, t, top);
             },
@@ -1763,6 +1771,8 @@ pub const App = struct {
                 if (std.meta.eql(st.insets, in.safe) and st.keyboard == in.keyboard) return;
                 st.insets = in.safe;
                 st.keyboard = in.keyboard;
+                // The widgets move above the keyboard (lift.zig).
+                top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
                 app.virtualEvent(top, "Insets");
             },
             .lifecycle => {},

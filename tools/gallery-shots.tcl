@@ -38,7 +38,9 @@ set pictures {
     tree     tab=tree     {light dark} phone  portrait
     canvas   tab=canvas   {light dark} phone  portrait
     menu     menu=1       {}           phone  portrait
+    combo    combo=1      {light dark} phone  portrait
     keyboard focus=entry  {}           phone  portrait
+    keyboard-text focus=text {}        phone  portrait
     landscape {}          {light dark} phone  landscape
     tablet   {}           {light dark} tablet portrait
 }

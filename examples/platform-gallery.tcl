@@ -16,7 +16,9 @@
 # picture:
 #   tab=general|tree|canvas|about   the tab of the notebook (default general)
 #   menu=1                          open the menu of the menubutton
+#   combo=1                         open the list of the combobox
 #   focus=entry                     put the keyboard focus in the entry
+#   focus=text                      put the keyboard focus in the text
 #   size=WxH                        the size of the window on a desktop
 #                                   (default 760x460)
 # The words come from three places, and a later word wins:
@@ -28,7 +30,7 @@
 #      tk appdata. A phone app reads no argument, so give it the file:
 #      ztk --ios examples/platform-gallery.tcl examples/gallery.state
 
-set state [dict create tab general menu 0 focus "" size ""]
+set state [dict create tab general menu 0 combo 0 focus "" size ""]
 set words $argv
 catch {lappend words {*}$::env(ZTK_GALLERY)}
 set dirs {}
@@ -50,7 +52,7 @@ foreach dir $dirs {
     }
 }
 foreach word $words {
-    if {[regexp {^(tab|menu|focus|size)=(.*)$} $word -> key value]} {
+    if {[regexp {^(tab|menu|combo|focus|size)=(.*)$} $word -> key value]} {
         dict set state $key $value
     }
 }
@@ -249,13 +251,13 @@ proc layout {} {
     }
 }
 
-# Keep the widgets inside the insets and above the keyboard. A desktop
-# has no insets.
+# Keep the widgets inside the insets. A desktop has no insets. The
+# keyboard needs no room here: ztk moves the widgets up to show the
+# widget that has the focus.
 proc insets {} {
     if {[catch {tk insets .} i]} return
-    set bottom [expr {max([dict get $i bottom], [dict get $i keyboard])}]
     pack configure .main -padx [list [dict get $i left] [dict get $i right]] \
-        -pady [list [dict get $i top] $bottom]
+        -pady [list [dict get $i top] [dict get $i bottom]]
 }
 bind . <Configure> {if {"%W" eq "."} layout}
 bind . <<Insets>> insets
@@ -270,12 +272,17 @@ if {$tab in {general tree canvas about}} {
 if {[dict get $state focus] eq "entry"} {
     focus $a.name
     $a.name icursor end
+} elseif {[dict get $state focus] eq "text"} {
+    focus $b.notes
+    $b.notes mark set insert end
 }
-if {[dict get $state menu] eq "1" && [llength [info commands ::ztk::inject]]} {
-    # Click the menubutton through the hit test, as a pointer does.
+foreach {key target} [list menu $b.pick.fruit combo $b.pick.color] {
+    if {[dict get $state $key] ne "1" || ![llength [info commands ::ztk::inject]]} continue
+    # Click the menubutton or the combobox through the hit test, as a
+    # pointer does.
     update
     update
-    set mb $b.pick.fruit
+    set mb $target
     set x [expr {[winfo rootx $mb] - [winfo rootx .] + [winfo width $mb] / 2}]
     set y [expr {[winfo rooty $mb] - [winfo rooty .] + [winfo height $mb] / 2}]
     ztk::inject . motion $x $y

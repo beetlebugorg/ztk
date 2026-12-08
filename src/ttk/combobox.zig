@@ -15,6 +15,19 @@
 //! the frame until the end of its move, and a native timer removes it.
 //! Only one list is open in the program at a time.
 //!
+//! On a phone (`ztk::platform form` gives `phone`) the list is a sheet:
+//! it rises from the bottom edge of the window at the full width of the
+//! window (part `::sheet`), over a scrim that dims the window (part
+//! `::scrim`), with rows of the height of `::item`, `min-height`
+//! included. A tap on a row selects it, and a tap on the scrim closes the
+//! sheet, as a press outside the list closes it on a desktop. The sheet
+//! takes at most 60 percent of the window and scrolls as the list does
+//! (docs/dev/mobile-widgets.md). When the sheet would cover the combobox,
+//! the widgets of the window move up with the sheet (`lift`), so the
+//! field stays in view above it, and move back down when it closes. The
+//! sheet, the scrim, and the widgets paint at each frame of the move from
+//! one clock, so they move together.
+//!
 //! With `Platform.hasNativeLists` (Android) the list is a native menu in
 //! place of the popover: `::ztk::priv::combo_list` makes the menu
 //! `.ztk_combo_list` with a radio entry for each value, the current one
@@ -166,7 +179,14 @@ const Geo = struct {
     rows: i32,
     pad: i32,
     above: bool,
+    /// The list is the sheet of a phone.
+    sheet: bool = false,
 };
+
+/// True when the list opens as a sheet: on a phone.
+fn sheetMode(app: *App) bool {
+    return std.mem.eql(u8, @import("../wm.zig").formName(app), "phone");
+}
 
 /// The offset of a widget in its toplevel.
 fn offsetIn(w: *Widget) geom.Point {
@@ -189,15 +209,25 @@ fn rowsWanted(w: *Widget, count: usize) i32 {
 fn geo(w: *Widget, count: usize) Geo {
     const app = w.app;
     app.ensureStyle(w);
-    const st = app.styles.compute(w, "popdown", &w.style, app.env);
+    const sheet = sheetMode(app);
+    const st = app.styles.compute(w, if (sheet) "sheet" else "popdown", &w.style, app.env);
     const item = app.styles.compute(w, "item", &w.style, app.env);
     const ins = paint.insets(&st);
     const item_ins = paint.insets(&item);
-    const row_h = paint.lineHeight(app, item.font) + item_ins.vertical();
-    const rows = rowsWanted(w, count);
-    const h = rows * row_h + ins.vertical();
+    // `min-height` of the rows: 44 on a touch screen.
+    const row_h = @max(paint.lineHeight(app, item.font) + item_ins.vertical(), item.min_height, 1);
+    var rows = rowsWanted(w, count);
     const top = w.toplevel();
     const off = offsetIn(w);
+    if (sheet) {
+        // The sheet: the full width of the window, on its bottom edge,
+        // with at most 60 percent of its height.
+        const most = @max(@divTrunc(@divTrunc(top.geom.h * 6, 10) - ins.vertical(), row_h), 1);
+        rows = @min(rows, most);
+        const sh = rows * row_h + ins.vertical();
+        return .{ .box = .{ .x = -off.x, .y = top.geom.h - off.y - sh, .w = top.geom.w, .h = sh }, .row_h = row_h, .rows = rows, .pad = ins.top, .above = true, .sheet = true };
+    }
+    const h = rows * row_h + ins.vertical();
     const gap: i32 = 4;
     // The list goes under the field, inside the margin of the combobox.
     const f = entry.frameRect(w);
@@ -264,7 +294,8 @@ fn post(w: *Widget) ztcl.Error!void {
     if (!w.alive()) return;
     const count = (try values(w)).len;
     if (count == 0) return;
-    if (app.platform.hasNativeLists()) {
+    // A phone gets the sheet, also where the platform has native lists.
+    if (app.platform.hasNativeLists() and !sheetMode(app)) {
         const script = try std.fmt.allocPrint(app.gpa, "::ztk::priv::combo_list {s}", .{w.path});
         defer app.gpa.free(script);
         app.callback(script);
@@ -350,22 +381,69 @@ pub fn openness(pd: *const Popdown, now: i64) f32 {
     return easing.Timing.ease_out.eval(if (pd.closing) 1 - t else t);
 }
 
+/// The room between the field and the top of the sheet, in logical pixels.
+const lift_gap: i32 = 8;
+
+/// The openness of the open list now: of the time of the frame in a frame.
+fn opennessNow(app: *App) f32 {
+    const pd = &app.popdown;
+    if (anim.reduced(app)) return if (pd.closing) 0 else 1;
+    const now = if (app.anim_frame) |fr| fr.time_us else app.platform.nowUs();
+    return openness(pd, now);
+}
+
+/// How far the widgets of the toplevel `top` move up, in logical pixels,
+/// so that the open sheet leaves the field of its combobox in view: 0 when
+/// the sheet does not cover it, and a part of it during the move.
+pub fn lift(app: *App, top: *Widget) i32 {
+    const w = app.popdown.widget orelse return 0;
+    if (!w.alive() or w.toplevel() != top or !sheetMode(app)) return 0;
+    const list = values(w) catch return 0;
+    if (list.len == 0) return 0;
+    const g = geo(w, list.len);
+    const f = entry.frameRect(w);
+    // Both in the coordinates of the combobox: the bottom of the field and
+    // the top of the sheet.
+    const need = f.y + f.h + lift_gap - g.box.y;
+    if (need <= 0) return 0;
+    // The top of the field stays in the window.
+    const most = @max(offsetIn(w).y + f.y - lift_gap, 0);
+    const full: f32 = @floatFromInt(@min(need, most));
+    return @intFromFloat(@round(full * opennessNow(app)));
+}
+
 /// Paints the list with the openness `p`.
 fn paintList(w: *Widget, b: *scene.Builder, g: Geo, list: []const Value, p: f32) !void {
     const app = w.app;
     const pd = &app.popdown;
     const off = offsetIn(w);
-    const dy = num.pxRound(@as(f64, (1 - p) * slide * @as(f32, if (g.above) 1 else -1)));
-    var box = app.styles.compute(w, "popdown", &w.style, app.env);
-    box.opacity *= p;
+    // A sheet slides its full height from below the window.
+    const dist: f32 = if (g.sheet) @floatFromInt(g.box.h) else slide;
+    const dy = num.pxRound(@as(f64, (1 - p) * dist * @as(f32, if (g.above) 1 else -1)));
+    if (g.sheet) {
+        var scrim = app.styles.compute(w, "scrim", &w.style, app.env);
+        scrim.opacity *= p;
+        const top = w.toplevel();
+        try paint.styledBox(b, .{ .x = 0, .y = 0, .w = top.geom.w, .h = top.geom.h }, &scrim);
+        // The combobox again over the scrim, at its lifted place: the
+        // field of the choice stays bright.
+        b.pushOffset(off.x - w.geom.x, off.y - w.geom.y - lift(app, top));
+        defer b.popOffset();
+        try app.paintNode(w, b);
+    }
+    var box = app.styles.compute(w, if (g.sheet) "sheet" else "popdown", &w.style, app.env);
+    // The sheet moves and stays opaque; the popover fades.
+    if (!g.sheet) box.opacity *= p;
     var r = g.box;
     r.x += off.x;
     r.y += off.y + dy;
     try paint.styledBox(b, r, &box);
     var item = app.styles.compute(w, "item", &w.style, app.env);
     var active = app.styles.compute(w, "item-active", &w.style, app.env);
-    item.opacity *= p;
-    active.opacity *= p;
+    if (!g.sheet) {
+        item.opacity *= p;
+        active.opacity *= p;
+    }
     const ins = paint.insets(&box);
     var k: i32 = 0;
     while (k < g.rows) : (k += 1) {
@@ -382,7 +460,8 @@ fn paintList(w: *Widget, b: *scene.Builder, g: Geo, list: []const Value, p: f32)
 /// `Platform.popovers` it asks for the popup of the list in its place.
 pub fn paintPopdown(app: *App, top: *Widget, b: *scene.Builder) !void {
     const pd = &app.popdown;
-    if (popover.active(app)) return wantPopover(app, top);
+    // A sheet paints in the window, never as a popup.
+    if (popover.active(app) and !sheetMode(app)) return wantPopover(app, top);
     const w = pd.widget orelse return;
     if (!w.alive() or w.toplevel() != top) return;
     return paintBody(app, w, b);
@@ -423,7 +502,14 @@ fn paintBody(app: *App, w: *Widget, b: *scene.Builder) !void {
     if (list.len == 0) return;
     const g = geo(w, list.len);
     const now = if (app.anim_frame) |fr| fr.time_us else app.platform.nowUs();
-    const p = if (anim.reduced(app)) (if (pd.closing) @as(f32, 0) else 1) else openness(pd, now);
+    const p = opennessNow(app);
+    if (g.sheet) {
+        // The sheet moves with the widgets that `lift` moves: both paint
+        // at each frame of the move.
+        try paintList(w, b, g, list, p);
+        if (now - pd.move_us < move_dur_us and !anim.reduced(app)) app.anim_more = true;
+        return;
+    }
     const quads = &b.scene.quads;
     const at = quads.items.len;
     try paintList(w, b, g, list, p);
@@ -495,7 +581,8 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 if (w.state.disabled or !in_widget) return .{ .int = 0 };
                 if (onArrow(w, x, y) or w.state.readonly) {
                     try post(w);
-                    if (app.popdown.widget == w) app.popdown.drag = true;
+                    // A finger lifts where the sheet now shows: no drag select.
+                    if (app.popdown.widget == w and !sheetMode(app)) app.popdown.drag = true;
                     return .{ .int = 1 };
                 }
                 return .{ .int = 0 };

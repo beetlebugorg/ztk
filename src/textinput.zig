@@ -69,8 +69,9 @@ pub fn isTextWidget(w: *const Widget) bool {
     return std.mem.eql(u8, r, "text field") or std.mem.eql(u8, r, "spin button") or std.mem.eql(u8, r, "combo box") or std.mem.eql(u8, r, "text area");
 }
 
-/// The box of a widget in logical pixels of its toplevel.
-fn boxInWindow(w: *const Widget) geom.Rect {
+/// The box of a widget in logical pixels of its toplevel, where the
+/// widget is in the layout. `shownBox` gives where it shows.
+pub fn boxInWindow(w: *const Widget) geom.Rect {
     var r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
     var cur: ?*const Widget = w;
     while (cur) |c| : (cur = c.parent) {
@@ -78,6 +79,13 @@ fn boxInWindow(w: *const Widget) geom.Rect {
         r.x += c.geom.x;
         r.y += c.geom.y;
     }
+    return r;
+}
+
+/// The box of a widget where it shows: above the keyboard (`lift.zig`).
+fn shownBox(app: *App, w: *Widget) geom.Rect {
+    var r = boxInWindow(w);
+    r.y -= @import("lift.zig").paint(app, w.toplevel());
     return r;
 }
 
@@ -95,7 +103,7 @@ pub fn sync(app: *App) void {
     }
     const target = win orelse return;
     syncContext(app, f.?, target);
-    const rect = boxInWindow(f.?);
+    const rect = shownBox(app, f.?);
     syncCaret(app, f.?, target, rect);
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.

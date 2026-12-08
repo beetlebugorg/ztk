@@ -91,11 +91,11 @@ What changes with the form:
 
 By the use in scripts and the distance from a usable phone control:
 
-1. **`ttk::combobox`** → the picker sheet.
+1. **`ttk::combobox`** → the picker sheet. Done: a list sheet with 44-high rows over a scrim, in the core for iOS and Android. A tap on a row selects it and closes the sheet, so it needs no Done button; a tap on the scrim closes it with no change. A wheel picker of iOS can come later; the list fits values of any count and both systems. When the sheet covers the combobox, the window moves up (`src/lift.zig`), as it does when the soft keyboard covers the focused text widget.
 2. **`menubutton` and `tk_optionMenu`** → the action sheet, which also gives the sheet to `menu`.
 3. **`scrollbar`** → the overlay scrollbar.
 4. **`spinbox`** → the stepper.
-5. **The sizes of touch** for `button`, `checkbutton`, `radiobutton`, `entry`, `listbox`, and `treeview` rows, in one PR of Ember rules.
+5. Done: **the sizes of touch** for `button`, `checkbutton`, `radiobutton`, `entry`, `listbox`, and `treeview` rows, in one PR of Ember rules.
 
 `ttk::notebook` (the tab bar), `toplevel` (the sheet), and the menu bar come after them: they change the structure of the screen, not one widget, and need the sheet of item 2 first.
 
