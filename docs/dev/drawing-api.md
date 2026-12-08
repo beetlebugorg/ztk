@@ -87,7 +87,7 @@ The paint index reads a color or a gradient from stream B.
 |---|---|---|
 | CPU | `src/render/raster/` | A triangle fill with the same edge blend. It is the reference for the goldens. |
 | Vulkan | `src/render/vulkan.zig`, `shaders/` | A pipeline from charttable `gpu_vk.zig`. |
-| Metal | `src/render/metal.zig` | A pipeline from charttable `gpu_metal.zig`. |
+| Metal | `src/render/metal.zig` | The shaders of Vulkan in MSL, on the vertices of `meshgpu.zig` (done). |
 | Direct3D 12 | `src/render/d3d12.zig`, `mesh.hlsl` | A third pipeline with the vertices of `render/meshgpu.zig` and the shaders of `mesh.hlsl`, a port of `mesh.vert` and `mesh.frag` (step 4). |
 | WebGL and WebGPU | `web/ztk.js`, `web/webgpu.js` | The same buffers. |
 
@@ -107,7 +107,7 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
 1. `src/draw/`: `Path`, flatten of curves to a tolerance, earcut fill and the stroke tessellator from charttable. Unit tests: triangle counts, areas, holes, self-crossing paths, joins, caps, dashes.
 2. `Picture` and the triangle draw in the scene and the CPU renderer. Goldens of fills, strokes, gradients, and transforms.
 3. The triangle pipeline in Vulkan, and the check against the CPU (done: ztk PR of step 3).
-4. Metal, Direct3D 12, WebGL, and WebGPU. Direct3D 12 is done (ztk PR of the Direct3D 12 meshes). Until the others are done they get no mesh quad, and only the goldens make one.
+4. Metal, Direct3D 12, WebGL, and WebGPU. Metal and Direct3D 12 are done (the ztk PRs of their meshes). Until the others are done they get no mesh quad, and only the goldens make one. On Metal (Apple M-series Mac, 2026-12-08, `ZTK_GPU_STATS=1 zig build test -Dtest-filter=metal`), of 24,000 pixels: draw-fill has 362 more than 2 levels off and none more than 32; draw-stroke 724 and 17; draw-transform 160 and 16.
 5. The Zig API, the C ABI, Go, Rust, and `ztk::draw`, with their pages in `docs/`.
 6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after.
 7. The widget paint through `ztk.draw`. The goldens do not change.

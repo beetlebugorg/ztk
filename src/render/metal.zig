@@ -15,6 +15,12 @@
 //! `readPixels` copies it to a shared buffer. A window draws into the
 //! drawable of a `CAMetalLayer`, a BGRA8 texture, with a second pipeline
 //! of the same shaders, and presents it with the command buffer.
+//!
+//! A mesh quad of the drawing API (`Kind.mesh`) is a list of triangles
+//! from `meshgpu.zig`, three vertices each, in a second shared buffer,
+//! with the shaders of `shaders/mesh.vert` and `mesh.frag` of Vulkan. The
+//! quads draw in runs of one kind, in paint order: the quads, the holes,
+//! and the meshes, each run with its own pipeline.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -25,6 +31,7 @@ const Kind = scene_mod.Kind;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
+const meshgpu = @import("meshgpu.zig");
 const Image = renderer_mod.Image;
 const Id = objc.Id;
 const Sel = objc.Sel;
@@ -46,6 +53,7 @@ const storage_private = 2; // MTLStorageModePrivate
 const resource_shared = 0; // MTLResourceStorageModeShared
 const load_clear = 2; // MTLLoadActionClear
 const store_store = 1; // MTLStoreActionStore
+const primitive_triangle = 3; // MTLPrimitiveTypeTriangle
 const primitive_triangle_strip = 4; // MTLPrimitiveTypeTriangleStrip
 const status_completed = 4; // MTLCommandBufferStatusCompleted
 
@@ -200,7 +208,52 @@ const shader_source =
     \\    discard_fragment();
     \\    return float4(0.0);
     \\}
+    \\
+    \\// The meshes of the drawing API (render/meshgpu.zig, shaders/mesh.vert
+    \\// and mesh.frag of Vulkan).
+    \\struct MeshVert {
+    \\    float2 pos; float2 off; float2 ext; float hw; float cov;
+    \\    float4 color; float4 clip;
+    \\};
+    \\
+    \\struct MeshOut {
+    \\    float4 pos [[position]];
+    \\    float2 off;
+    \\    float2 ext;
+    \\    float cov;
+    \\    float hw [[flat]];
+    \\    float4 color [[flat]];
+    \\    float4 clip [[flat]];
+    \\};
+    \\
+    \\vertex MeshOut mesh_vertex(uint vid [[vertex_id]], const device MeshVert *verts [[buffer(2)]],
+    \\                           constant float2 &target [[buffer(1)]]) {
+    \\    MeshVert v = verts[vid];
+    \\    float2 p = v.pos / target * 2.0 - 1.0;
+    \\    MeshOut o;
+    \\    o.pos = float4(p.x, -p.y, 0.0, 1.0);
+    \\    o.off = v.off;
+    \\    o.ext = v.ext;
+    \\    o.cov = v.cov;
+    \\    o.hw = v.hw;
+    \\    o.color = v.color;
+    \\    o.clip = v.clip;
+    \\    return o;
+    \\}
+    \\
+    \\fragment float4 mesh_fragment(MeshOut in [[stage_in]]) {
+    \\    float2 p = in.pos.xy;
+    \\    if (p.x < in.clip.x || p.y < in.clip.y || p.x >= in.clip.x + in.clip.z || p.y >= in.clip.y + in.clip.w) discard_fragment();
+    \\    float cov = in.hw > 0.0
+    \\        ? min(clamp(in.hw + 0.5 - length(in.off), 0.0, 1.0), clamp(in.hw + 0.5 - length(in.ext), 0.0, 1.0))
+    \\        : clamp(in.cov, 0.0, 1.0);
+    \\    if (cov <= 0.0) discard_fragment();
+    \\    return in.color * cov;
+    \\}
 ;
+
+/// A mesh quad of a scene and its vertices in the mesh buffer.
+const MeshRun = struct { quad: u32, first: u32, count: u32 };
 
 pub const Options = struct {};
 
@@ -220,6 +273,9 @@ pub const Metal = struct {
     pipeline_hole: Id,
     pipeline_hole_bgra: Id,
     pipeline_bgra: Id,
+    /// The pipelines of the meshes of the drawing API (Kind.mesh).
+    pipeline_mesh: Id,
+    pipeline_mesh_bgra: Id,
     atlas_texture: Id,
     atlas_generation: ?u32 = null,
     /// The RGBA image page of the atlas.
@@ -227,6 +283,10 @@ pub const Metal = struct {
     image_generation: ?u32 = null,
     instances: ?Id = null,
     instances_size: usize = 0,
+    mesh_buf: ?Id = null,
+    mesh_buf_size: usize = 0,
+    mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
+    mesh_runs: std.ArrayList(MeshRun) = .empty,
     readback: ?Id = null,
     readback_size: usize = 0,
     target: ?*Target = null,
@@ -264,6 +324,18 @@ pub const Metal = struct {
         errdefer objc.release(pipeline_hole);
         const pipeline_hole_bgra = try makePipeline(device, vfn, ffn, pixel_bgra8, true);
         errdefer objc.release(pipeline_hole_bgra);
+        const mvname = objc.nsString("mesh_vertex");
+        defer objc.release(mvname);
+        const mfname = objc.nsString("mesh_fragment");
+        defer objc.release(mfname);
+        const mvfn = call(Id, lib, "newFunctionWithName:", .{mvname});
+        defer objc.release(mvfn);
+        const mffn = call(Id, lib, "newFunctionWithName:", .{mfname});
+        defer objc.release(mffn);
+        const pipeline_mesh = try makePipeline(device, mvfn, mffn, pixel_rgba8, false);
+        errdefer objc.release(pipeline_mesh);
+        const pipeline_mesh_bgra = try makePipeline(device, mvfn, mffn, pixel_bgra8, false);
+        errdefer objc.release(pipeline_mesh_bgra);
 
         const tdesc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_r8, atlas_size, atlas_size, false });
         callVoid(tdesc, "setUsage:", .{@as(usize, usage_shader_read)});
@@ -274,12 +346,17 @@ pub const Metal = struct {
         const image_texture = call(Id, device, "newTextureWithDescriptor:", .{idesc});
 
         const m = try gpa.create(Metal);
-        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .pipeline = pipeline, .pipeline_bgra = pipeline_bgra, .pipeline_hole = pipeline_hole, .pipeline_hole_bgra = pipeline_hole_bgra, .atlas_texture = atlas_texture, .image_texture = image_texture };
+        m.* = .{ .gpa = gpa, .device = device, .queue = queue, .pipeline = pipeline, .pipeline_bgra = pipeline_bgra, .pipeline_hole = pipeline_hole, .pipeline_hole_bgra = pipeline_hole_bgra, .pipeline_mesh = pipeline_mesh, .pipeline_mesh_bgra = pipeline_mesh_bgra, .atlas_texture = atlas_texture, .image_texture = image_texture };
         return m;
     }
 
     pub fn deinit(m: *Metal) void {
         if (m.instances) |b| objc.release(b);
+        if (m.mesh_buf) |b| objc.release(b);
+        m.mesh_verts.deinit(m.gpa);
+        m.mesh_runs.deinit(m.gpa);
+        objc.release(m.pipeline_mesh);
+        objc.release(m.pipeline_mesh_bgra);
         if (m.readback) |b| objc.release(b);
         objc.release(m.atlas_texture);
         objc.release(m.image_texture);
@@ -353,7 +430,7 @@ pub const Metal = struct {
         const t = m.target orelse return error.NoTarget;
         const pool = objc.Pool.push();
         defer pool.pop();
-        try m.encode(t.texture, t.width, t.height, .{ m.pipeline, m.pipeline_hole }, null, scene, atlas);
+        try m.encode(t.texture, t.width, t.height, .{ m.pipeline, m.pipeline_hole, m.pipeline_mesh }, null, scene, atlas);
     }
 
     /// Draws a scene into the next drawable of a `CAMetalLayer` of the
@@ -369,10 +446,10 @@ pub const Metal = struct {
         // Null when no drawable is free within one second.
         const drawable = call(?Id, layer, "nextDrawable", .{}) orelse return error.NoDrawable;
         const tex = call(Id, drawable, "texture", .{});
-        try m.encode(tex, scene.width, scene.height, .{ m.pipeline_bgra, m.pipeline_hole_bgra }, drawable, scene, atlas);
+        try m.encode(tex, scene.width, scene.height, .{ m.pipeline_bgra, m.pipeline_hole_bgra, m.pipeline_mesh_bgra }, drawable, scene, atlas);
     }
 
-    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [2]Id, drawable: ?Id, scene: *const Scene, atlas: *const Atlas) !void {
+    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [3]Id, drawable: ?Id, scene: *const Scene, atlas: *const Atlas) !void {
         const n = scene.quads.items.len;
         const need = @max(n * @sizeOf(Quad), @sizeOf(Quad));
         const buf = try m.ensureBuffer(&m.instances, &m.instances_size, need);
@@ -381,6 +458,24 @@ pub const Metal = struct {
             @memcpy(dst[0 .. n * @sizeOf(Quad)], std.mem.sliceAsBytes(scene.quads.items));
         }
         m.syncAtlas(atlas);
+
+        // The vertices of the mesh quads, and where each one is.
+        m.mesh_verts.clearRetainingCapacity();
+        m.mesh_runs.clearRetainingCapacity();
+        const mesh_kind: u32 = @backingInt(Kind.mesh);
+        for (scene.quads.items, 0..) |*q, i| {
+            if (q.kind != mesh_kind) continue;
+            const first = m.mesh_verts.items.len;
+            try meshgpu.append(m.gpa, scene, q, &m.mesh_verts);
+            try m.mesh_runs.append(m.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(m.mesh_verts.items.len - first) });
+        }
+        const mesh_need = m.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
+        const mesh_buf: ?Id = if (mesh_need == 0) null else blk: {
+            const b = try m.ensureBuffer(&m.mesh_buf, &m.mesh_buf_size, mesh_need);
+            const dst: [*]u8 = @ptrCast(call(*anyopaque, b, "contents", .{}));
+            @memcpy(dst[0..mesh_need], std.mem.sliceAsBytes(m.mesh_verts.items));
+            break :blk b;
+        };
 
         const pass = objc.call(fn (objc.Class, Sel) callconv(.c) Id, objc.class("MTLRenderPassDescriptor").?, "renderPassDescriptor", .{});
         const atts = call(Id, pass, "colorAttachments", .{});
@@ -400,16 +495,24 @@ pub const Metal = struct {
             objc.call(fn (Id, Sel, *const anyopaque, usize, usize) callconv(.c) void, enc, "setVertexBytes:length:atIndex:", .{ &size, @sizeOf([2]f32), 1 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.atlas_texture, 0 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.image_texture, 1 });
-            // One draw for each run of quads of one pipeline: a hole
-            // erases with its own blend.
-            const hole: u32 = @backingInt(Kind.hole);
+            if (mesh_buf) |b| objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ b, 0, 2 });
+            // One draw for each run of quads of one pipeline, in paint
+            // order: a hole erases with its own blend, and a mesh is
+            // triangles of its own vertices.
             var start: usize = 0;
+            var run: usize = 0;
             while (start < n) {
-                const is_hole = scene.quads.items[start].kind == hole;
+                const which = pipeOf(scene.quads.items[start].kind);
                 var end = start + 1;
-                while (end < n and (scene.quads.items[end].kind == hole) == is_hole) end += 1;
-                callVoid(enc, "setRenderPipelineState:", .{pipelines[@intFromBool(is_hole)]});
-                objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
+                while (end < n and pipeOf(scene.quads.items[end].kind) == which) end += 1;
+                callVoid(enc, "setRenderPipelineState:", .{pipelines[which]});
+                if (which == 2) {
+                    // The vertices of the meshes of one run follow each other.
+                    const first = m.mesh_runs.items[run].first;
+                    var count: usize = 0;
+                    while (run < m.mesh_runs.items.len and m.mesh_runs.items[run].quad < end) : (run += 1) count += m.mesh_runs.items[run].count;
+                    if (count > 0) objc.call(fn (Id, Sel, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:", .{ primitive_triangle, first, count });
+                } else objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
                 start = end;
             }
         }
@@ -456,6 +559,14 @@ pub const Metal = struct {
         return .{ .ptr = m, .vtable = &vtable };
     }
 };
+
+/// The pipeline of a quad of the kind `kind`: 0 for a quad, 1 for a
+/// hole, 2 for a mesh.
+fn pipeOf(kind: u32) usize {
+    if (kind == @backingInt(Kind.hole)) return 1;
+    if (kind == @backingInt(Kind.mesh)) return 2;
+    return 0;
+}
 
 fn makePipeline(device: Id, vfn: Id, ffn: Id, format: usize, hole: bool) !Id {
     const desc = objc.new(objc.class("MTLRenderPipelineDescriptor").?);

@@ -1,0 +1,1 @@
+- **The Metal renderer draws the triangles of the drawing API** (docs/dev/drawing-api.md, step 4), as the Vulkan renderer does: the shaders of Vulkan in Metal Shading Language, on the same vertices, with a third pipeline that draws the mesh quads between the runs of the other quads, in paint order.
