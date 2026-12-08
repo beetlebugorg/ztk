@@ -41,18 +41,22 @@ The commands of a recording are the calls of the Builder with their arguments as
 
 ## When a picture is stale
 
-A widget keeps its picture with a key: `content_serial`, the size of the widget, the scale, `app.styles.generation`, and `Atlas.epoch`. Each `invalidate` of the widget changes `content_serial`, except a scroll; a new stylesheet, scheme, or accent invalidates each widget (`Dirty.sheet`). A new font or a change of a named font (`fontcmd.changed`) changes `app.styles.generation`. A picture with another key is painted again.
+A widget keeps its picture with a key (`record.Key`): `paint_serial`, the size of the widget, the scale, `app.styles.generation`, `Atlas.epoch`, the clip at the start of the paint from the device origin of the widget, `Builder.cull`, and `Class.paint_key`. Each `invalidate` of the widget changes `paint_serial`, a scroll too; a new stylesheet, scheme, or accent invalidates each widget (`Dirty.sheet`). A new font or a change of a named font (`fontcmd.changed`) changes `app.styles.generation`. A picture with another key is painted again.
 
-Some paints read a state that `invalidate` does not cover: the time (the insert cursor, a spinner, a transition), `paint_override` of an animation, and the focus of another widget. A class with such a paint has `record = false` in its `Class`, and paints as today. A widget with a running animation (`paintOwn` with stops) paints as today and drops its picture.
+- `Class.paint_key` is a part of the key for a paint that reads another widget: a segmented radiobutton rounds its corners by the places of its neighbors (`check.segmentJoins`).
+- A paint that asks for the next frame (`app.anim_more`: a spring of an elastic edge, a spinner, a move) reads the clock, and keeps no picture. So does a paint that moves a part (`part_move`).
+- The peers of a text share the text, the tags, and the embeds, so a change through one invalidates each peer (`text.repaint`).
+
+A class whose paint reads another state that `invalidate` does not cover has `record = false` in its `Class`, and paints as today; no class needs it after step 2. A widget with a running animation (`paintOwn` with stops) paints as today.
 
 ## The check
 
-`ZTK_RECORD_CHECK=1` paints each widget two times, once with the picture and once without, and compares the quads byte for byte. A difference fails the frame with the name of the widget and the first quad that differs. The full suite runs with the check on, on Linux and on Windows, before the recording is the default. A widget that fails the check gets `record = false` or a fix of its key.
+`ZTK_RECORD_CHECK=1` paints each widget two times, once with the picture and once without, and compares the quads, the mesh points, and the indices byte for byte. A difference prints the path and the class of the widget and the first quad that differs, and fails the frame in a test build (`error.RecordMismatch`). The paint stays in the scene. The full suite runs with the check on, on Linux and on Windows, before the recording is the default. A widget that fails the check gets `record = false` or a fix of its key.
 
 ## Steps
 
 Each step is one PR from main.
 
 1. The commands of the recording in `src/record.zig`, `Builder.record`, and the replay. A unit test for each command: the scene of a paint and the scene of its replay are equal. No widget records. Done (the ztk PR of the recording).
-2. The pictures of the widgets in `App.paintNode`, with the key above, off unless `ZTK_RECORD=1`. The check of `ZTK_RECORD_CHECK=1`, the `record` field of `Class`, and the full suite with the check on.
+2. The pictures of the widgets in `App.paintOwn`, with the key above, off unless `ZTK_RECORD=1`. The check of `ZTK_RECORD_CHECK=1`, the `record` field of `Class`, and the full suite with the check on. Done (the ztk PR of the pictures of the widgets): on Windows the suite passes with `ZTK_RECORD_CHECK=1`, with no difference. The check found three causes, each fixed: a scroll changed no serial (now `paint_serial`), the corners of a segmented radiobutton (`paint_key`), and an embed or a tag of a text through one peer (each peer is invalidated); and a spring of an elastic edge reads the clock (no picture with `anim_more`).
 3. The recording on by default. A benchmark `bench/widget-hover.tcl`: `examples/gallery.tcl` with a hover over one button, then a scroll of its text, each with its frame. The time of the paint (`app.stats`, the `paint` stage) before and after, on the CPU renderer, in [drawing-api.md](drawing-api.md).

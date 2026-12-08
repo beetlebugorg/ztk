@@ -80,6 +80,7 @@ pub const scene = @import("scene.zig");
 /// The drawing API: paths, pictures, paints, strokes, and transforms
 /// (docs/dev/drawing-api.md).
 pub const draw = @import("draw/draw.zig");
+pub const record = @import("record.zig");
 pub const png = @import("base/png.zig");
 pub const image = @import("image.zig");
 pub const cpu = @import("render/cpu.zig");
@@ -243,6 +244,7 @@ test {
     _ = @import("text/vary.zig");
     _ = @import("text/morx.zig");
     _ = @import("tests/scene.zig");
+    _ = @import("tests/record.zig");
     _ = @import("render/cpu.zig");
     _ = @import("render/cpuframe.zig");
     _ = @import("tests/headless.zig");
