@@ -1,6 +1,34 @@
-# Apps in Rust, Go, or JavaScript
+# Apps in Rust, Go, C, or JavaScript
 
-A ztk window does not need an app in Tcl. ztk has `ztcl::wasm`, the WebAssembly engine of ztcl, so a program in a language that compiles to WebAssembly can make the widgets and get the events. The window is a native ztk window: the same widgets, the same renderer, and the same platform code as for a Tcl script.
+A ztk window does not need an app in Tcl. An app in Rust, Go, C, or Zig can make the widgets and get the events in two ways: as a native program that links libztk, or as a WebAssembly module that ztk runs. In both ways the window is a native ztk window, with the same widgets, the same renderer, and the same platform code as for a Tcl script.
+
+## Native or WebAssembly
+
+| | Native | WebAssembly |
+|---|---|---|
+| How | The program links libztk and calls its C ABI (`bindings/c/ztk.h`). | ztk runs the module with `ztcl::wasm`, the WebAssembly engine of ztcl. The module calls the import module `tk`. |
+| Languages | C, Zig, Go (cgo), Rust | Rust, Go (TinyGo), JavaScript (QuickJS) |
+| Bindings | `bindings/c`, `bindings/go`, and `bindings/rust` of the ztk repository. The Zig API is `src/api/`. | [ztk-rust](https://github.com/beetlebugorg/ztk-rust), [ztk-go](https://github.com/beetlebugorg/ztk-go), and [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos) |
+| Speed | A call goes into the widget code, with no conversion to and from strings. | A call crosses the boundary of the module. It is a typed call, but slower than a native call. |
+| What the app can reach | Each thing that a program of the user can reach: files, sockets, processes, and the libraries of the system. | Only the imports of `tk`. The module gets no file, socket, or process, and the compute and memory limits of the interpreter apply. |
+| One program for each platform | Build the program for each target, with libztk for that target. | Build the module one time. `ztk bundle` puts it in a program file for each target, and the same module runs in a web page. |
+
+Use native code for a full app that needs the system, or for the most speed. Use WebAssembly for an app that runs in a sandbox, for plugins and scripts from other people, or for one build that runs on each platform and in the browser.
+
+### Native
+
+Build libztk with `zig build libztk`. Then give its folder to the toolchain:
+
+- C: include `bindings/c/ztk.h`, and link with the libraries of libztk: `-ltcl8.6 -ltk8.6` (on Windows, `tcl86t.lib` and `tk86t.lib`).
+- Go: import `github.com/beetlebugorg/ztk/bindings/go`, and set `CGO_LDFLAGS="-L/path/to/zig-out/lib"`. The build tag `tcl9` gives the ABI of Tcl 9.
+- Rust: add the crate `bindings/rust`, and set `ZTK_LIB_DIR` to the folder of libztk. The feature `tcl9` gives the ABI of Tcl 9.
+- Zig: import the module `ztk` of the package, and call the API of `src/api/` ([Embed in Zig](embedding.md)).
+
+Each page of the [command reference](reference/README.md) shows the native call of each command and option in C, Zig, Go, and Rust: select the language in the menu at the top of the page.
+
+The rest of this page is about the WebAssembly way.
+
+### WebAssembly
 
 Each language has a binding: a library that puts the Tk API in the form of the language. Select a language, and each example of this page shows it.
 

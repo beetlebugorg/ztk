@@ -1,0 +1,1 @@
+- **The page of apps in other languages tells about native apps too.** An app in C, Zig, Go, or Rust can link libztk and call its C ABI, or run as a WebAssembly module. A table compares the two ways, and the page gives the setup of each native binding.

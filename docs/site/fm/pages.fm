@@ -26,7 +26,7 @@ docs/game-loop.md game-loop/ "Games: the loop and actions"
 docs/drag-and-drop.md drag-and-drop/ "Drag and drop"
 docs/i18n.md i18n/ Translations
 SECURITY.md security/ "Security model"
-docs/wasm-apps.md wasm-apps/ "Rust, Go, or JavaScript"
+docs/wasm-apps.md wasm-apps/ "Rust, Go, C, or JavaScript"
 docs/wasm/abi.md wasm/abi/ "The tk interface of wasm"
 docs/wasm/native.md wasm/native/ "The native interface of wasm"
 docs/python-tkinter.md python-tkinter/ "Python tkinter"
