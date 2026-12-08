@@ -1124,11 +1124,18 @@ pub const Builder = struct {
     /// `text` with the baseline `lift` logical pixels higher, a fraction
     /// of a pixel too: the baseline is on the nearest device pixel.
     pub fn textLifted(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, lift: f32, color: geom.Color) !void {
+        return b.textPlaced(atlas, run, x, y, 0, lift, color);
+    }
+
+    /// `textLifted` with the run `dx` logical pixels to the right, a
+    /// fraction of a pixel too: a piece of a line that starts at a
+    /// fraction keeps its glyphs where the whole line has them.
+    pub fn textPlaced(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, dx: f32, lift: f32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .lift = lift, .color = color } }) else |_| r.broken = true;
+            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .dx = dx, .lift = lift, .color = color } }) else |_| r.broken = true;
         }
-        const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
+        const ox = (@as(f32, @floatFromInt(x + b.off.x)) + dx) * b.scale;
         const baseline = @round((@as(f32, @floatFromInt(y + b.off.y)) - lift) * b.scale);
         try b.textAt(atlas, run, ox, baseline, color);
     }

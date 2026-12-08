@@ -309,11 +309,17 @@ pub fn charXs(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_mod.
 
 /// Draws one line of text with its baseline at `baseline`.
 pub fn textAt(app: *App, b: *scene.Builder, x: i32, baseline: i32, text: []const u8, desc: font_mod.FontDesc, color: geom.Color) !void {
+    return textAtFrac(app, b, x, 0, baseline, text, desc, color);
+}
+
+/// `textAt` with the text `dx` logical pixels to the right, a fraction of
+/// a pixel too.
+pub fn textAtFrac(app: *App, b: *scene.Builder, x: i32, dx: f32, baseline: i32, text: []const u8, desc: font_mod.FontDesc, color: geom.Color) !void {
     if (text.len == 0) return;
     const pfont = try app.fonts.get(desc, b.scale);
     var run = try shape.shape(app.gpa, pfont, text);
     defer run.deinit(app.gpa);
-    try b.text(&app.atlas, &run, x, baseline, color);
+    try b.textPlaced(&app.atlas, &run, x, baseline, dx, 0, color);
 }
 
 /// The size of lines of text in a font. A newline starts a new line.

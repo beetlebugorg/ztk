@@ -809,3 +809,54 @@ test "textw: tk::TextInsert and tk::GetSelection, as apps call them" {
         .{ "clipboard clear; ::tk::GetSelection .t CLIPBOARD", "could not find default selection" },
     });
 }
+
+/// The places of the glyph quads of the last scene, sorted.
+fn glyphPlaces(h: *Harness) ![][2]f32 {
+    var list: std.ArrayList([2]f32) = .empty;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind != @backingInt(@import("../scene.zig").Kind.glyph)) continue;
+        try list.append(t.allocator, .{ q.rect[0], q.rect[1] });
+    }
+    const items = try list.toOwnedSlice(t.allocator);
+    std.mem.sort([2]f32, items, {}, struct {
+        fn lt(_: void, x: [2]f32, y: [2]f32) bool {
+            return x[1] < y[1] or (x[1] == y[1] and x[0] < y[0]);
+        }
+    }.lt);
+    return items;
+}
+
+test "text: a selection leaves each glyph of its lines in its place" {
+    // Q286: the edge of the selection split a line into pieces, each
+    // piece started on a whole pixel and was shaped apart, so the glyphs
+    // after the edge moved a pixel left or right as a drag went on.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 460x300
+        \\text .t -font TkDefaultFont -wrap word -padx 12 -pady 8
+        \\.t tag configure title -font {TkDefaultFont 14 bold} -spacing3 6
+        \\.t tag configure link -foreground #3b82f6 -underline 1
+        \\.t tag configure step -lmargin1 4 -lmargin2 22 -spacing1 2
+        \\.t insert end "ztk 1.2\n" title
+        \\.t insert end "This release makes text faster. Read the " {} "full changelog" link ".\n\n"
+        \\.t insert end "1. Type here: Control-z undoes a change.\n" step
+        \\.t insert end "2. A double click selects a word.\n" step
+        \\.t insert end "3. The wheel scrolls by pixels, with momentum on a touchpad.\n" step
+        \\pack .t -fill both -expand 1
+        \\update
+    );
+    try h.update();
+    const base = try glyphPlaces(&h);
+    defer t.allocator.free(base);
+    try t.expect(base.len > 100);
+    for ([_][]const u8{ "2.24 2.30", "6.20 6.30", "6.20 7.0", "4.10 6.30", "2.10 6.30", "1.2 6.30" }) |r| {
+        var cmd: [96]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&cmd, ".t tag remove sel 1.0 end; .t tag add sel {s}; update", .{r}));
+        try h.update();
+        const now = try glyphPlaces(&h);
+        defer t.allocator.free(now);
+        try t.expectEqualSlices([2]f32, base, now);
+    }
+}
