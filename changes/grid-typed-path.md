@@ -1,0 +1,1 @@
+- **`ztk_grid` runs with no words of Tcl.** A call of `ztk_grid` (`Grid` of Go and Rust) with no `-in` grids the widget with its options as they are, after a check that `grid` is the command of ztk with no trace. It takes 118 ns in place of 275 ns from C on an Apple M1 Mac (2026-12-08, a C loop of 500,000 calls on a ReleaseFast `zig build libztk`).
