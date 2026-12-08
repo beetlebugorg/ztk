@@ -13,7 +13,7 @@ const widget = @import("../widget.zig");
 const scroll = @import("../scroll.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
-const changed = @import("canvas.zig").changed;
+const scrolled = @import("canvas.zig").scrolled;
 const dataOf = @import("canvas.zig").dataOf;
 const dbl = @import("subcommands.zig").dbl;
 const optInt = @import("canvas.zig").optInt;
@@ -107,7 +107,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             _ = try scroll.command(w, it, argv, &tmp, st, false);
         }
         reportViews(w, true);
-        changed(w);
+        scrolled(w);
         return Value.empty;
     }
     syncViews(w);
@@ -119,7 +119,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             if (v.moving) v.pos = p else v.jump(p);
         }
         reportViews(w, true);
-        changed(w);
+        scrolled(w);
     }
     return r orelse Value.empty;
 }
@@ -158,5 +158,5 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
         d.free_y = y;
     }
     reportViews(w, true);
-    changed(w);
+    scrolled(w);
 }

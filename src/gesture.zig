@@ -400,7 +400,7 @@ fn pan(s: *State) void {
         if (v.total <= v.visible) continue;
         v.jump(s.base[a] - @as(f64, s.last[a] - s.start[a]));
     }
-    w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true });
+    w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true, .scroll = true });
 }
 
 /// The glide after the lift, from the speed of the last samples.
@@ -428,7 +428,7 @@ fn fling(s: *State) void {
         v.moveTo(w, v.pos - speed[a] * fling_tau, fling_us);
         moved = true;
     }
-    if (moved) w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true });
+    if (moved) w.invalidate(.{ .style = false, .measure = false, .layout = s.layout, .paint = true, .scroll = true });
 }
 
 /// A slow drag that ends in a burst: the finger lifts and the panel gives
@@ -499,7 +499,7 @@ fn stopGlides(w: *Widget) bool {
         for ([2]*scroll.View{ p.x, p.y }) |v| if (v.moving) {
             v.jump(v.shown(c));
             stopped = true;
-            c.invalidate(.{ .style = false, .measure = false, .layout = p.layout, .paint = true });
+            c.invalidate(.{ .style = false, .measure = false, .layout = p.layout, .paint = true, .scroll = true });
         };
     }
     return stopped;

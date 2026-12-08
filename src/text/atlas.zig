@@ -44,6 +44,9 @@ pub const Atlas = struct {
     cursor_x: u32 = 1,
     /// Counts up at each change of the page.
     generation: u32 = 0,
+    /// Counts up when the page starts again: the places of the glyphs
+    /// that quads hold are then stale. Adding a glyph does not change it.
+    restarts: u32 = 0,
     /// The regions of the page that changed since `takePatches`: x, y, w, h.
     pending: std.ArrayListUnmanaged([4]u32) = .empty,
     /// Counts the takes that gave patches. `takePatchesFor` compares it
@@ -142,6 +145,7 @@ pub const Atlas = struct {
     /// Starts the page again with no glyph. The bytes stay; no glyph
     /// points to them.
     fn empty(a: *Atlas) void {
+        a.restarts +%= 1;
         a.map.clearRetainingCapacity();
         a.pending.clearRetainingCapacity();
         a.shelf_y = 1;
@@ -205,6 +209,11 @@ pub const Atlas = struct {
         a.generation += 1;
     }
 
+    /// Counts the restarts of both pages (`restarts`).
+    pub fn epoch(a: *const Atlas) u32 {
+        return a.restarts +% a.images.restarts;
+    }
+
     /// 1024 by 1024, one byte of coverage for each texel.
     pub fn page(a: *const Atlas) []const u8 {
         return a.pixels;
@@ -220,6 +229,7 @@ pub const ImagePage = struct {
     shelf_h: u32 = 0,
     cursor_x: u32 = 0,
     generation: u32 = 0,
+    restarts: u32 = 0,
     pending: std.ArrayListUnmanaged([4]u32) = .empty,
 
     fn deinit(p: *ImagePage, gpa: std.mem.Allocator) void {
@@ -236,6 +246,7 @@ pub const ImagePage = struct {
 
     /// Starts the page again with no image.
     fn empty(p: *ImagePage) void {
+        p.restarts +%= 1;
         p.map.clearRetainingCapacity();
         p.shelf_y = 0;
         p.shelf_h = 0;

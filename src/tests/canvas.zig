@@ -635,8 +635,13 @@ test "canvas: raise and lower of one item by its ID give the order of the tag fo
 }
 
 /// The bytes of the quads of the last scene, owned by the caller.
+/// The quads of the last scene with the nodes applied: a canvas that
+/// scrolls paints a margin that the clip of its node hides.
 fn sceneBytes(h: *Harness) ![]u8 {
-    return t.allocator.dupe(u8, std.mem.sliceAsBytes(h.app.lastScene().quads.items));
+    var scratch: @import("../scene.zig").Scene.Flat = .{};
+    defer scratch.deinit(t.allocator);
+    const flat = try h.app.lastScene().flattened(t.allocator, &scratch);
+    return t.allocator.dupe(u8, std.mem.sliceAsBytes(flat.quads.items));
 }
 
 fn hasFill(h: *Harness, rgb: [3]f32) bool {
@@ -1675,4 +1680,58 @@ test "canvas: paints, paint layers, and opacity" {
         .{ ".c itemconfigure 1 -opacity x", "expected floating-point number but got \"x\"" },
         .{ ".c paint spin x", "bad paint command \"spin\": must be cget, configure, create, delete, or names" },
     });
+}
+
+fn canvasCopy(h: *Harness, gpa: std.mem.Allocator) ![]u8 {
+    const img = h.head.image(h.win).?;
+    return gpa.dupe(u8, img.pixels);
+}
+
+test "canvas: a scroll inside the margin moves a node and draws what a full paint draws" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -background #f4f0e8 -yscrollincrement 1; pack .c -fill both -expand 1");
+    var script: std.ArrayListUnmanaged(u8) = .empty;
+    defer script.deinit(t.allocator);
+    var i: usize = 0;
+    while (i < 40) : (i += 1) {
+        const y = i * 70;
+        try script.print(t.allocator, ".c create rectangle 10 {d} 190 {d} -fill #{x:0>2}88cc -outline #223344 -width 2\n", .{ y + 4, y + 60, (i * 23) % 256 });
+        try script.print(t.allocator, ".c create oval 200 {d} 260 {d} -fill #cc{x:0>2}44 -outline black\n", .{ y + 8, y + 56, (i * 41) % 256 });
+        try script.print(t.allocator, ".c create text 20 {d} -anchor nw -text {{Card number {d}}} -fill #112233\n", .{ y + 14, i });
+        try script.print(t.allocator, ".c create line 270 {d} 390 {d} -width 3 -fill #884400\n", .{ y + 10, y + 50 });
+        try script.print(t.allocator, ".c create polygon 280 {d} 330 {d} 380 {d} -fill #66aa66 -smooth 1\n", .{ y + 60, y + 20, y + 62 });
+    }
+    _ = try h.eval(script.items);
+    _ = try h.eval(".c configure -scrollregion {0 0 400 2800}; update");
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    const steps = [_]i32{ 1, 3, 40, 40, 100, -17, 250, -250, 299, 5, -5, 700, 40, 40, 40, -1000, 1, 2, 3, 1500, -2, 7 };
+    var fast: [steps.len][]u8 = undefined;
+    var at: [steps.len]i32 = undefined;
+    var pos: i32 = 0;
+    // The frames of the scrolls in a row, which keep their paint when the view stays in the margin.
+    for (steps, 0..) |st, k| {
+        pos = std.math.clamp(pos + st, 0, 2500);
+        at[k] = pos;
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c yview moveto [expr {{{d}.0 / 2800}}]; update", .{pos}));
+        fast[k] = try canvasCopy(&h, t.allocator);
+    }
+    defer for (fast) |f| t.allocator.free(f);
+    // Most scrolls moved the node.
+    try t.expect(d.retained.hits > 8);
+    try t.expect(d.retained.paints > 2);
+    // Each position again, with a paint of the items at that position.
+    for (steps, 0..) |_, k| {
+        var buf: [64]u8 = undefined;
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c yview moveto [expr {{{d}.0 / 2800}}]; update", .{at[k]}));
+        const full = h.head.image(h.win).?;
+        t.expectEqualSlices(u8, full.pixels, fast[k]) catch |e| {
+            std.debug.print("scroll to {d}: the frames differ\n", .{at[k]});
+            return e;
+        };
+    }
 }

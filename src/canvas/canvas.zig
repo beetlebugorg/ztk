@@ -386,6 +386,29 @@ pub const Data = struct {
     windows: u32 = 0,
     /// The quads of each image and bitmap at a scale, by name and version.
     pix_cache: std.ArrayListUnmanaged(PixCache) = .empty,
+    /// The paint of the items for the view and a margin (`paintCanvas`).
+    retained: Retained = .{},
+};
+
+/// The quads of the items of a canvas, painted for the view with a margin
+/// of one view on each side, in the coordinates of a node (see
+/// `scene.Node`): a scroll inside the margin moves the node and paints
+/// nothing. `region` is the painted part of the canvas, and `origin` the
+/// origin of the paint in device pixels.
+const Retained = struct {
+    quads: std.ArrayListUnmanaged(scene.Quad) = .empty,
+    valid: bool = false,
+    /// The key below is of the last paint.
+    seen: bool = false,
+    serial: u32 = 0,
+    scale: f32 = 0,
+    epoch: u32 = 0,
+    fg: [4]u8 = .{ 0, 0, 0, 0 },
+    region: [4]f64 = .{ 0, 0, 0, 0 },
+    origin: [2]f64 = .{ 0, 0 },
+    /// The paints that moved the node and the paints that made new quads.
+    hits: u32 = 0,
+    paints: u32 = 0,
 };
 
 const PixCache = struct {
@@ -439,6 +462,7 @@ pub fn deinit(w: *Widget) void {
     gpa.free(d.region_text);
     freePix(gpa, d);
     d.pix_cache.deinit(gpa);
+    d.retained.quads.deinit(gpa);
     gpa.destroy(d);
     w.data = null;
 }
@@ -449,6 +473,12 @@ fn teardown(w: *Widget) void {
 
 pub fn changed(w: *Widget) void {
     w.invalidate(.{ .style = false, .measure = false, .layout = d_layout(w), .paint = true });
+}
+
+/// A change of the view only: the paint of the items stays valid for a
+/// view inside its margin (`Retained`).
+pub fn scrolled(w: *Widget) void {
+    w.invalidate(.{ .style = false, .measure = false, .layout = d_layout(w), .paint = true, .scroll = true });
 }
 
 fn d_layout(w: *Widget) bool {
@@ -606,18 +636,60 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     defer b.popClip();
     const s: f64 = b.scale;
     // The origin rounds to a whole device pixel, so a scroll does not blur the items.
-    const ox = @round((-o[0] + @as(f64, @floatFromInt(b.off.x))) * s) / s;
-    const oy = @round((-o[1] + @as(f64, @floatFromInt(b.off.y))) * s) / s;
-    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = b.clip }, .fg = st.color, .gpa = app.gpa };
+    const ox_dev = @round((-o[0] + @as(f64, @floatFromInt(b.off.x))) * s);
+    const oy_dev = @round((-o[1] + @as(f64, @floatFromInt(b.off.y))) * s);
+    const ox = ox_dev / s;
+    const oy = oy_dev / s;
     // The visible part of the canvas, in canvas points.
     const vx0 = o[0] + @as(f64, @floatFromInt(i));
     const vy0 = o[1] + @as(f64, @floatFromInt(i));
     const vx1 = vx0 + @as(f64, @floatFromInt(content.w));
     const vy1 = vy0 + @as(f64, @floatFromInt(content.h));
+    // The items paint into a node when a scroll by whole device pixels
+    // keeps their pixels: a whole scale, no window item (the widget moves
+    // in a layout), and no animation of an item or of the paint.
+    const ret = &d.retained;
+    const world_clip = b.clip;
+    const retain = d.windows == 0 and s == @round(s) and app.paint_override == null and !app.part_end and !hasItemAnim(app, w);
+    var region: [4]f64 = .{ vx0, vy0, vx1, vy1 };
+    var again = false;
+    var item_clip = b.clip;
+    if (retain) {
+        if (ret.valid and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and
+            std.mem.eql(u8, &ret.fg, &colorBytes(st.color)) and
+            vx0 >= ret.region[0] and vy0 >= ret.region[1] and vx1 <= ret.region[2] and vy1 <= ret.region[3])
+        {
+            // The paint still covers the view: move the node.
+            _ = try b.pushNode(@floatCast(ox_dev - ret.origin[0]), @floatCast(oy_dev - ret.origin[1]), world_clip);
+            try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+            b.popNode();
+            ret.hits +%= 1;
+            if (app.part_move != .blocked) app.part_move = .mixed;
+            try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
+            try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
+            return;
+        }
+        // The first paint of a content is for the view alone and keeps
+        // no copy: a canvas that is painted again with the same content
+        // is scrolling, and paints for the view and one view on each
+        // side, and keeps the quads of that paint.
+        again = ret.seen and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and std.mem.eql(u8, &ret.fg, &colorBytes(st.color));
+        const mw: f64 = if (again) @floatFromInt(content.w) else 0;
+        const mh: f64 = if (again) @floatFromInt(content.h) else 0;
+        region = .{ vx0 - mw, vy0 - mh, vx1 + mw, vy1 + mh };
+        const dx0 = @floor(region[0] * s + ox_dev);
+        const dy0 = @floor(region[1] * s + oy_dev);
+        item_clip = .{ @floatCast(dx0), @floatCast(dy0), @floatCast(@ceil(region[2] * s + ox_dev) - dx0), @floatCast(@ceil(region[3] * s + oy_dev) - dy0) };
+        ret.valid = false;
+    }
+    const node_first = b.scene.quads.items.len;
+    if (retain) _ = try b.pushNode(0, 0, world_clip);
+    b.clip = item_clip;
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
-    const cands = @import("search.zig").near(w, app.gpa, .{ vx0, vy0, vx1, vy1 }, .paint);
+    const cands = @import("search.zig").near(w, app.gpa, region, .paint);
     // With no index: the count of the items in view tells the next
     // paint to build the index.
     var in_view: usize = 0;
@@ -632,7 +704,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         } else oi2.next() orelse break;
         if (effState(w, item) == .hidden) continue;
         const bx = itemBox(w, item) orelse continue;
-        if (@as(f64, @floatFromInt(bx[2])) < vx0 or @as(f64, @floatFromInt(bx[0])) > vx1 or @as(f64, @floatFromInt(bx[3])) < vy0 or @as(f64, @floatFromInt(bx[1])) > vy1) continue;
+        if (@as(f64, @floatFromInt(bx[2])) < region[0] or @as(f64, @floatFromInt(bx[0])) > region[2] or @as(f64, @floatFromInt(bx[3])) < region[1] or @as(f64, @floatFromInt(bx[1])) > region[3]) continue;
         in_view += 1;
         if (can_anim) if (findItemAnim(app, w, item.id)) |ia| {
             if (try paintAnimated(&pt, item, ia, now)) continue;
@@ -640,12 +712,43 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         try pt.item(item);
     }
     if (cands == null) d.spatial.want = in_view * 8 < d.order.count;
+    b.clip = world_clip;
+    if (retain) {
+        b.popNode();
+        ret.paints +%= 1;
+        const fg = colorBytes(st.color);
+        ret.seen = true;
+        ret.serial = w.content_serial;
+        ret.scale = b.scale;
+        ret.epoch = app.atlas.epoch();
+        ret.fg = fg;
+        if (again) {
+            const mine = b.scene.quads.items[node_first..];
+            try ret.quads.resize(app.gpa, mine.len);
+            @memcpy(ret.quads.items, mine);
+            // The cache holds the quads of the node as the paint made them, with node 0.
+            for (ret.quads.items) |*q| q.node = 0;
+            ret.valid = true;
+            ret.region = region;
+            ret.origin = .{ ox_dev, oy_dev };
+        } else ret.quads.clearAndFree(app.gpa);
+    }
     if (d.windows > 0 and (d.vx.moving or d.vy.moving)) w.dirty.layout = true;
     // The items in the window differ at the start and at the end of a smooth
     // scroll, so the canvas paints once and the UI thread moves the view.
     if (app.part_move != .blocked) app.part_move = .mixed;
     try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
     try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
+}
+
+fn colorBytes(c: anytype) [4]u8 {
+    return .{ c.r, c.g, c.b, c.a };
+}
+
+/// True when an animation of an item of the canvas exists.
+fn hasItemAnim(app: *App, w: *Widget) bool {
+    for (app.opt_anims.items.items) |a| if (a.canvas == w) return true;
+    return false;
 }
 
 pub fn register(app: *App) !void {

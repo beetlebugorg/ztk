@@ -64,7 +64,10 @@ pub const Dirty = packed struct(u8) {
     /// added or removed, or the scheme, the accent, or the scale of the
     /// system changed. The new style shows at once, with no transition.
     sheet: bool = false,
-    _pad: u3 = 0,
+    /// The change moves a view and no content: a widget that keeps its
+    /// paint for a scroll (the canvas) keeps it.
+    scroll: bool = false,
+    _pad: u2 = 0,
 
     pub const none: Dirty = .{ .style = false, .measure = false, .layout = false, .paint = false };
 
@@ -112,6 +115,9 @@ pub const Widget = struct {
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,
     dirty: Dirty = .{},
+    /// Counts up at each change of the content of the widget: each
+    /// `invalidate` that is not a scroll (`Dirty.scroll`).
+    content_serial: u32 = 0,
     /// The state of the life of the widget. See the top of this file.
     life: Life = .alive,
     /// The `ctx` of the command of the widget.
@@ -262,6 +268,7 @@ pub const Widget = struct {
     pub fn invalidate(w: *Widget, d: Dirty) void {
         if (w.app.dbg.trace.mask != 0) @import("debug.zig").dirty(w, d);
         w.dirty = w.dirty.merge(d);
+        if (!d.scroll) w.content_serial +%= 1;
         // The App keeps a style flag, so a frame with no change can return at once.
         if (d.style) w.app.style_pending = true;
         if (d.measure) {
