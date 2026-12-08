@@ -52,5 +52,6 @@ ok same-colors [expr {[list [.lists.todo cget -background] [.lists.done cget -ba
 
 # The box gets the height of the window below the lists.
 wm geometry . 500x420; update
-ok box-fills [expr {[winfo height .box] > 200}]
+# The space below the lists, less the pady of 12 above and below the box.
+ok box-fills [expr {[winfo height .box] >= [winfo height .] - [winfo height .lists] - 24 && [winfo height .box] > 100}]
 if {$::failed} { exit 1 }
