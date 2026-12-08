@@ -442,7 +442,7 @@ fn barY(w: *Widget) i32 {
 /// The extra top inset of a toplevel with a drawn menu bar: the height of
 /// the row, and the height of the title bar that the core draws.
 pub fn barInsets(top: *Widget) geom.Insets {
-    const tb = titlebar.height(top);
+    const tb = titlebar.height(top) + @import("../titlebar_content.zig").height(top);
     const m = barOf(top) orelse return .{ .top = tb };
     return .{ .top = tb + barHeight(m) };
 }

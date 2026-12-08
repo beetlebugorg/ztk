@@ -120,6 +120,7 @@ docs/commands/animate.md commands/animate/ ztk::animate
 docs/commands/style.md commands/style/ ztk::style
 docs/commands/class.md commands/class/ ztk::class
 docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
+docs/commands/titlebar.md commands/titlebar/ ztk::titlebar
 docs/commands/toast.md commands/toast/ ztk::toast
 docs/commands/badge.md commands/badge/ ztk::badge
 docs/commands/accessible.md commands/accessible/ ztk::accessible

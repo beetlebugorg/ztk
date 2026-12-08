@@ -344,6 +344,12 @@ pub fn wmDeiconify(w: Widget) Error!void {
 pub fn wmIconify(w: Widget) Error!void {
     return w.run(calls.wm_iconify, .{});
 }
+/// The frame in the title bar of the toplevel, for widgets in the bar, as
+/// the unified toolbar of macOS (`ztk::titlebar`).
+pub fn titlebar(w: Widget) Error!Widget {
+    const p = try w.run(calls.titlebar, .{});
+    return .{ .ui = w.ui, .path = try w.ui.arena.allocator().dupe(u8, p) };
+}
 /// Moves the pointer to x y of the toplevel (`ztk::inject motion`).
 pub fn injectMotion(w: Widget, a: types.PointerArgs) Error!void {
     return w.run(calls.inject_motion, a);

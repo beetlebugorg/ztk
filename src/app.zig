@@ -1470,6 +1470,8 @@ pub const App = struct {
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
+        // The widgets in the title bar: a new room lays out again below.
+        @import("titlebar_content.zig").sync(app, top);
         app.reportGeometry(top);
         // A Configure or Map binding can change the geometry, as a game
         // that packs its panel beside or under its canvas by the shape of

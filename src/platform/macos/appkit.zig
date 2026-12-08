@@ -129,6 +129,13 @@ pub const Win = struct {
     /// the backdrops that they show.
     effects: std.ArrayListUnmanaged(Id) = .empty,
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
+    /// The widgets in the title bar (`ztk::titlebar`): the height of the
+    /// bar in points, 0 when the system has it, the height of the title
+    /// bar of the system, and the boxes of the widgets, where a press
+    /// goes to the widgets and not to a move of the window.
+    tb_h: f64 = 0,
+    tb_sys: f64 = 0,
+    tb_holes: std.ArrayListUnmanaged(geom.Rect) = .empty,
 };
 
 /// The name of the app in the menu bar, the Dock, and the items About,
@@ -311,6 +318,7 @@ pub const AppKit = struct {
         .macDockMenu = vDockMenu,
         .macTabbing = vTabbing,
         .macTitlebar = vTitlebar,
+        .titlebarArea = vTitlebarArea,
         .macLookUp = vLookUp,
         .setMaterials = vSetMaterials,
         .trayCreate = vTrayCreate,
@@ -469,6 +477,104 @@ pub const AppKit = struct {
         const frame = objc.callStruct(NSRect, w.view, "frame");
         const layout = objc.callStruct(NSRect, w.ns_window, "contentLayoutRect");
         return @floatCast(@max(frame.size.h - layout.size.h, 0));
+    }
+
+    fn vTitlebarArea(_: *anyopaque, win: *Window, area: plat.TitlebarArea) plat.TitlebarSlots {
+        const w = winOf(win);
+        // NSWindowStyleMaskFullSizeContentView.
+        const full: usize = 1 << 15;
+        const mask = objc.call(fn (Id, Sel) callconv(.c) usize, w.ns_window, "styleMask", .{});
+        const on = area.height >= 0;
+        objc.send(w.ns_window, "setStyleMask:", .{if (on) mask | full else mask & ~full});
+        objc.send(w.ns_window, "setTitlebarAppearsTransparent:", .{on});
+        // NSWindowTitleVisible 0, NSWindowTitleHidden 1.
+        objc.send(w.ns_window, "setTitleVisibility:", .{@as(isize, if (on) 1 else 0)});
+        w.tb_holes.clearRetainingCapacity();
+        if (!on) {
+            w.tb_h = 0;
+            w.tb_sys = 0;
+            onResize(w.delegate, undefined, undefined);
+            return .{};
+        }
+        w.tb_holes.appendSlice(w.owner.gpa, area.holes) catch {};
+        // The title bar of the system: the content view less the content
+        // layout rect.
+        const frame = objc.callStruct(NSRect, w.view, "frame");
+        const lay = objc.callStruct(NSRect, w.ns_window, "contentLayoutRect");
+        w.tb_sys = @max(frame.size.h - lay.size.h, 0);
+        w.tb_h = @max(w.tb_sys, area.height);
+        placeWindowButtons(w);
+        onResize(w.delegate, undefined, undefined);
+        // The widgets start after the zoom button.
+        var left: f64 = 0;
+        if (windowButton(w, 2)) |zoom| {
+            const r = objc.callStruct(NSRect, zoom, "frame");
+            left = r.origin.x + r.size.w + 8;
+        }
+        return .{ .height = @floatCast(w.tb_h), .left = @floatCast(left), .right = 0 };
+    }
+
+    /// The button close (0), minimize (1), or zoom (2) of a window.
+    fn windowButton(w: *Win, which: usize) ?Id {
+        return objc.call(fn (Id, Sel, usize) callconv(.c) ?Id, w.ns_window, "standardWindowButton:", .{which});
+    }
+
+    /// In a bar taller than the title bar of the system, the window
+    /// buttons go to the middle of its height. AppKit lays them out again
+    /// at a resize, so `onResize` calls this again.
+    fn placeWindowButtons(w: *Win) void {
+        if (w.tb_h <= w.tb_sys) return;
+        const close = windowButton(w, 0) orelse return;
+        const bar_view = objc.call(fn (Id, Sel) callconv(.c) ?Id, close, "superview", .{}) orelse return;
+        const container = objc.call(fn (Id, Sel) callconv(.c) ?Id, bar_view, "superview", .{}) orelse return;
+        const win_frame = objc.callStruct(NSRect, w.ns_window, "frame");
+        // The container of the title bar, with the full height of the bar,
+        // at the top of the window (AppKit counts y from the bottom).
+        var c = objc.callStruct(NSRect, container, "frame");
+        c.size.h = w.tb_h;
+        c.origin.y = win_frame.size.h - w.tb_h;
+        objc.call(fn (Id, Sel, NSRect) callconv(.c) void, container, "setFrame:", .{c});
+        var b = objc.callStruct(NSRect, bar_view, "frame");
+        b.size.h = w.tb_h;
+        b.origin.y = 0;
+        objc.call(fn (Id, Sel, NSRect) callconv(.c) void, bar_view, "setFrame:", .{b});
+        for (0..3) |i| {
+            const btn = windowButton(w, i) orelse continue;
+            var r = objc.callStruct(NSRect, btn, "frame");
+            r.origin.y = @round((w.tb_h - r.size.h) / 2);
+            objc.call(fn (Id, Sel, NSRect) callconv(.c) void, btn, "setFrame:", .{r});
+        }
+    }
+
+    /// A press of the left button on the bar of `ztk::titlebar`, outside
+    /// its widgets: it moves the window, and a double click zooms or
+    /// minimizes it, as the setting "Double-click a window's title bar
+    /// to" says. True when the press was on the bar.
+    fn barPress(w: *Win, ev: Id) bool {
+        if (w.tb_h <= 0) return false;
+        if (objc.call(fn (Id, Sel) callconv(.c) isize, ev, "buttonNumber", .{}) != 0) return false;
+        const p = pointIn(w, ev);
+        if (p.y < 0 or p.y >= w.tb_h) return false;
+        const x: f32 = @floatCast(p.x);
+        const y: f32 = @floatCast(p.y);
+        for (w.tb_holes.items) |r| {
+            const rx: f32 = @floatFromInt(r.x);
+            const ry: f32 = @floatFromInt(r.y);
+            if (x >= rx and x < rx + @as(f32, @floatFromInt(r.w)) and y >= ry and y < ry + @as(f32, @floatFromInt(r.h))) return false;
+        }
+        if (objc.call(fn (Id, Sel) callconv(.c) isize, ev, "clickCount", .{}) == 2) {
+            const defaults = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSUserDefaults").?, "standardUserDefaults", .{});
+            const v = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, defaults, "stringForKey:", .{objc.tempString("AppleActionOnDoubleClick")});
+            const action = if (v) |s| objc.utf8(s) else "Maximize";
+            if (std.mem.eql(u8, action, "Minimize")) {
+                objc.send(w.ns_window, "performMiniaturize:", .{@as(?Id, null)});
+            } else if (!std.mem.eql(u8, action, "None")) {
+                objc.send(w.ns_window, "performZoom:", .{@as(?Id, null)});
+            }
+            return true;
+        }
+        objc.send(w.ns_window, "performWindowDragWithEvent:", .{ev});
+        return true;
     }
 
     /// The NSVisualEffectMaterial of each material of the scene.
@@ -804,6 +910,7 @@ pub const AppKit = struct {
         w.effects.deinit(a.gpa);
         w.backdrops.deinit(a.gpa);
         w.sel_text.deinit(a.gpa);
+        w.tb_holes.deinit(a.gpa);
         objc.release(w.container);
         objc.release(w.layer);
         w.renderer.deinit();
@@ -1585,6 +1692,9 @@ pub const AppKit = struct {
         b.method("isFlipped", @ptrCast(&yes), "c@:");
         b.method("accessibilityChildren", @ptrCast(&onAccessChildren), "@@:");
         b.method("acceptsFirstResponder", @ptrCast(&yes), "c@:");
+        // A press in the title bar goes to the view; `barPress` moves the
+        // window on the bar of `ztk::titlebar` outside its widgets.
+        b.method("mouseDownCanMoveWindow", @ptrCast(&no), "c@:");
         b.method("ztkTick:", @ptrCast(&onTick), "v@:@");
         // "v@:@": no result and one object, the NSEvent.
         b.method("keyDown:", @ptrCast(&onKeyDown), "v@:@");
@@ -1639,6 +1749,10 @@ pub const AppKit = struct {
         return true;
     }
 
+    fn no(_: Id, _: Sel) callconv(.c) bool {
+        return false;
+    }
+
     fn yesFor(_: Id, _: Sel, _: ?Id) callconv(.c) bool {
         return true;
     }
@@ -1662,7 +1776,9 @@ pub const AppKit = struct {
     }
 
     fn onDown(view: Id, _: Sel, ev: Id) callconv(.c) void {
-        if (dataOf(view)) |w| buttonEvent(w, ev, true);
+        const w = dataOf(view) orelse return;
+        if (barPress(w, ev)) return;
+        buttonEvent(w, ev, true);
     }
 
     fn onUp(view: Id, _: Sel, ev: Id) callconv(.c) void {
@@ -1698,6 +1814,7 @@ pub const AppKit = struct {
 
     fn onResize(delegate: Id, _: Sel, _: Id) callconv(.c) void {
         const w = dataOf(delegate) orelse return;
+        placeWindowButtons(w);
         const bounds = objc.callStruct(NSRect, w.view, "bounds");
         const size = geom.Size{ .w = @intFromFloat(@round(bounds.size.w)), .h = @intFromFloat(@round(bounds.size.h)) };
         if (size.w == w.window.size.w and size.h == w.window.size.h) return;

@@ -1,0 +1,164 @@
+//! The widgets in the title bar of a window (`ztk::titlebar`), as the
+//! unified toolbar of macOS. The command makes a frame, the bar, as a
+//! child of the toplevel; pack, grid, place, and flex work in it as in any
+//! frame. The backend puts the content of the window under the title bar
+//! (`Platform.titlebarArea`) and gives the room of the bar: its height, at
+//! least the height of the title bar of the system, and the room that the
+//! parts of the system keep at the left and the right, such as the window
+//! buttons of macOS.
+//!
+//! The layout pass gives the bar the top row of the toplevel between those
+//! parts (`arrange`), with the height of the system or the requested
+//! height of the bar, the larger, and the other content of the toplevel
+//! goes below it (`height` is part of the extra insets of the toplevel).
+//! After each layout `sync` gives the backend the requested height and the
+//! boxes of the mapped children of the bar. A press on the bar outside
+//! those boxes moves the window, and a double click there zooms or
+//! minimizes it as the system does: the backend does it at the press,
+//! before the event reaches the widgets.
+//!
+//! The bar has the manager "titlebar". `destroy`, or another manager,
+//! ends it, and the backend gets the bar back.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const Value = ztcl.Value;
+const geom = @import("base/geom.zig");
+const plat = @import("platform/platform.zig");
+const layout = @import("layout.zig");
+const widget = @import("widget.zig");
+const App = @import("app.zig").App;
+const Widget = widget.Widget;
+
+/// The state of the bar of one toplevel, in its `wm` state.
+pub const State = struct {
+    /// The frame in the title bar, or null.
+    bar: ?*Widget = null,
+    /// The room that the backend gave at the last `sync`.
+    slots: plat.TitlebarSlots = .{},
+    /// The hash of the area of the last `sync`, to send only a change.
+    sent: u64 = 0,
+};
+
+/// The most boxes that the backend gets: the children of the bar.
+const max_holes = 64;
+
+/// The manager of the bar, for `winfo manager`. It places the bar from
+/// the layout of the toplevel (`arrange`), so its functions do little.
+const manager: layout.Manager = .{
+    .name = "titlebar",
+    .measure = noop,
+    .arrange = noop,
+    .forget = forget,
+    .release = noop,
+};
+
+fn noop(_: *Widget) void {}
+
+/// The toplevel of a bar.
+fn topOf(bar: *Widget) ?*Widget {
+    const top = bar.parent orelse return null;
+    return if (top.class.is_toplevel) top else null;
+}
+
+/// The bar ends: destroy, or another manager. The backend gets its title
+/// bar back.
+fn forget(bar: *Widget) void {
+    const top = topOf(bar) orelse return;
+    const app = bar.app;
+    const st = &app.wmOf(top).content;
+    if (st.bar != bar) return;
+    st.* = .{};
+    bar.manager = null;
+    if (app.winOf(top)) |win| _ = app.platform.titlebarArea(win, .{ .height = -1 });
+    top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// The bar of a toplevel, made at the first call. Null when the backend
+/// cannot put widgets in its title bar.
+pub fn barOf(app: *App, top: *Widget) ztcl.Error!?*Widget {
+    const st = &app.wmOf(top).content;
+    if (st.bar) |b| return b;
+    if (!app.platform.hasTitlebarArea()) return null;
+    const win = app.winOf(top) orelse return null;
+    var buf: [256]u8 = undefined;
+    const name = if (top == app.root) ".titlebar" else std.fmt.bufPrint(&buf, "{s}.titlebar", .{top.path}) catch return error.OutOfMemory;
+    // A widget of the script with that name stays: the bar gets a number.
+    var n: u32 = 0;
+    var path_buf: [280]u8 = undefined;
+    var path = name;
+    while (app.find(path) != null) : (n += 1) path = std.fmt.bufPrint(&path_buf, "{s}{d}", .{ name, n + 2 }) catch return error.OutOfMemory;
+    _ = try app.it.evalWords(&.{ .{ .str = "frame" }, .{ .str = path }, .{ .str = "-class" }, .{ .str = "Titlebar" }, .{ .str = "-borderwidth" }, .{ .str = "0" }, .{ .str = "-highlightthickness" }, .{ .str = "0" } });
+    const bar = app.find(path) orelse return null;
+    bar.manager = &manager;
+    st.bar = bar;
+    st.slots = app.platform.titlebarArea(win, .{ .height = 0 });
+    st.sent = 0;
+    top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    return bar;
+}
+
+/// The height of the bar of a toplevel, or 0 when it has none: the
+/// height of the system or the requested height of the bar, the larger.
+pub fn height(top: *Widget) i32 {
+    const st = &top.app.wmOf(top).content;
+    const bar = st.bar orelse return 0;
+    return @max(@as(i32, @intFromFloat(@ceil(st.slots.height))), bar.req.h);
+}
+
+/// Gives the bar of a toplevel its box: the top row, between the parts
+/// of the system.
+pub fn arrange(top: *Widget) void {
+    const st = &top.app.wmOf(top).content;
+    const bar = st.bar orelse return;
+    const left: i32 = @intFromFloat(@ceil(st.slots.left));
+    const right: i32 = @intFromFloat(@ceil(st.slots.right));
+    _ = layout.setGeom(bar, .{ .x = left, .y = 0, .w = @max(top.geom.w - left - right, 1), .h = @max(height(top), 1) }, true);
+}
+
+/// The boxes of the mapped children of the bar, in the window.
+pub fn holes(bar: *Widget, out: []geom.Rect) []geom.Rect {
+    var n: usize = 0;
+    for (bar.children.items) |c| {
+        if (n == out.len) break;
+        if (!c.mapped or c.class.is_toplevel) continue;
+        out[n] = .{ .x = bar.geom.x + c.geom.x, .y = bar.geom.y + c.geom.y, .w = c.geom.w, .h = c.geom.h };
+        n += 1;
+    }
+    return out[0..n];
+}
+
+/// After a layout: gives the backend the requested height of the bar and
+/// the boxes of its children, when they changed. A change of the room of
+/// the bar lays out the toplevel again.
+pub fn sync(app: *App, top: *Widget) void {
+    const st = &app.wmOf(top).content;
+    const bar = st.bar orelse return;
+    if (!bar.alive()) return;
+    const win = app.winOf(top) orelse return;
+    var buf: [max_holes]geom.Rect = undefined;
+    const hs = holes(bar, &buf);
+    const want: f32 = @floatFromInt(bar.req.h);
+    var hash = std.hash.Wyhash.init(1);
+    hash.update(std.mem.asBytes(&want));
+    hash.update(std.mem.sliceAsBytes(hs));
+    const h = hash.final();
+    if (h == st.sent) return;
+    st.sent = h;
+    const slots = app.platform.titlebarArea(win, .{ .height = want, .holes = hs });
+    if (std.meta.eql(slots, st.slots)) return;
+    st.slots = slots;
+    top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// `ztk::titlebar window`: the bar of the toplevel, made at the first call.
+pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    if (argv.len != 2) return it.wrongArgs("ztk::titlebar window");
+    const path = try it.str(argv[1]);
+    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
+    const bar = try barOf(app, top) orelse return it.failCode("ZTK TITLEBAR UNAVAILABLE", "the title bar of this platform takes no widgets", .{});
+    return .{ .str = try it.alloc().dupe(u8, bar.path) };
+}

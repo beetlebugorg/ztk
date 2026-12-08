@@ -165,6 +165,7 @@ fn arrangeNode(w: *Widget, changed: *bool) void {
             place.arrange(w);
             changed.* = true;
         }
+        if (w.class.is_toplevel) @import("titlebar_content.zig").arrange(w);
     }
     for (w.children.items) |c| arrangeNode(c, changed);
 }

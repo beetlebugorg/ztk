@@ -94,3 +94,17 @@ fn wm_iconifyRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try ui.run(out.items());
 }
+
+export fn ztk_titlebar(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = titlebarRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn titlebarRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::titlebar" });
+    try out.add(try path(ui, w));
+    return ui.runText(out.items());
+}

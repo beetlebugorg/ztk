@@ -23,6 +23,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::style`](style.md): adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
 - [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.
 - [`ztk::tooltip`](tooltip.md): sets, reads, or removes the text that shows below a widget when the pointer rests on it.
+- [`ztk::titlebar`](titlebar.md): puts widgets in the title bar of a toplevel, as the unified toolbar of macOS.
 - [`ztk::toast`](toast.md): shows a short message at the bottom of the main window for a time.
 - [`ztk::terminal`](terminal.md): makes a terminal widget: a screen of cells on libghostty-vt that shows text from a script, the shell of ztcl, or a program on a pseudo terminal.
 - [`ztk::dnd`](dnd.md): drags files or text from a widget to a drop target, and reads the bytes of a dropped file.

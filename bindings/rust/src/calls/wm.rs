@@ -56,6 +56,16 @@ impl Widget {
         let h = handle(u, self)?;
         check(u, unsafe { ztk_wm_iconify(u, h) })
     }
+
+    /// Gives the path of a frame in the title bar of the toplevel, for widgets in the bar, as the unified toolbar of macOS (ztk::titlebar).
+    pub fn titlebar(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_titlebar(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -65,4 +75,5 @@ extern "C" {
     fn ztk_wm_withdraw(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_deiconify(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_iconify(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_titlebar(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

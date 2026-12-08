@@ -1,0 +1,72 @@
+# `ztk::titlebar`
+
+Puts widgets in the title bar of a toplevel, as the unified toolbar of macOS.
+
+## Synopsis
+
+```tcl
+ztk::titlebar WINDOW
+```
+
+## Arguments
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `WINDOW` | window path | | A toplevel, such as `.`. |
+
+The command makes a frame of the class `Titlebar` in the title bar of `WINDOW`, at the first call, and gives its path. `pack`, `grid`, `place`, and [`ztk::flex`](flex.md) work in it as in any frame. The content of the window goes up under the title bar, and the other content of `WINDOW` goes below the frame.
+
+The parts of the system keep their place: on macOS the window buttons stay at the left, and the frame starts after them. The frame has the height of the title bar of the system, or the height that its content asks for, the larger. In a taller bar the window buttons go to the middle of its height.
+
+A press on the empty part of the bar, where no child of the frame is, moves the window. A double click there does what the setting "Double-click a window's title bar to" of macOS says: zoom, minimize, or nothing. A press on a child goes to the child.
+
+`destroy` of the frame gives the title bar back to the system. `winfo manager` of the frame is `titlebar`.
+
+## Return value
+
+The path of the frame, such as `.titlebar`, or `.top.titlebar` for a toplevel `.top`. When a widget of that name exists, the name gets a number, such as `.titlebar2`. A second call gives the same frame.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `bad window path name "X"` | No widget has the path. |
+| `"X" is not a toplevel` | The widget is not a toplevel. |
+| `the title bar of this platform takes no widgets` | The platform has no widgets in its title bar yet. The error code is `ZTK TITLEBAR UNAVAILABLE`. |
+| `wrong # args: should be "ztk::titlebar window"` | No window, or more than one argument. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Windows | Not yet |
+| macOS | Yes |
+| Linux, Wayland | Not yet |
+| Linux, X11 | Not yet |
+| Web | No |
+| iOS, Android | No |
+| Headless | Yes, with a title bar 28 pixels high and 78 pixels at the left for the window buttons, as on macOS |
+
+| Light | Dark |
+|---|---|
+| ![A window Mail on macOS with the window buttons, the label Inbox, a switch Sync, and a button New message in its title bar, above a list of messages](../site/shots/macos-titlebar-light.png) | ![The same window in the dark appearance](../site/shots/macos-titlebar-dark.png) |
+
+## Example
+
+```tcl
+wm title . Mail
+set tb [ztk::titlebar .]
+ttk::label $tb.title -text Inbox -font {-size 13 -weight bold}
+ttk::checkbutton $tb.sync -text Sync -style Switch.TCheckbutton -variable sync
+ttk::button $tb.new -text "New message"
+pack $tb.title -side left -padx 8
+pack $tb.new $tb.sync -side right -padx 8
+listbox .list
+pack .list -fill both -expand 1
+```
+
+## See also
+
+- [`ztk::mac::titlebar`](mac/titlebar.md)
+- [`ztk::flex`](flex.md)
+- [`wm`](../reference/wm.tcl)

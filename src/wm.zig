@@ -45,6 +45,8 @@ pub const State = struct {
     keyboard: i32 = 0,
     /// The title bar that the core draws (`titlebar.zig`).
     titlebar: @import("titlebar.zig").State = .{},
+    /// The widgets in the title bar (`titlebar_content.zig`).
+    content: @import("titlebar_content.zig").State = .{},
     /// The values of the subcommands that the window manager of ztk
     /// stores and gives back but does not use: iconname, group,
     /// transient, attributes, and the others. The keys are static, and
