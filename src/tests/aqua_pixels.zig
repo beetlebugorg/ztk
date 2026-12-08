@@ -240,7 +240,16 @@ test "pixel harness: the controls of the macOS look against AppKit" {
             h.head.setScale(h.win, @floatCast(fr.scale));
             _ = try h.eval("wm geometry . 300x160");
             _ = try h.eval(cs.script);
-            const place = try std.fmt.allocPrint(gpa, "place .c -x 20 -y 20 -width {d} -height {d}", .{ @round(fr.w), @round(fr.h) });
+            // A ttk check or radio button keeps its indicator and label at
+            // the left of its box, as in Tk (-anchor w), and ztk asks for
+            // 9 points more than the frame of AppKit. The box gets the
+            // width that ztk asks for, centered on that frame, so the
+            // indicator falls where it fell with a centered anchor.
+            const left = std.mem.eql(u8, cs.kind, "check") or std.mem.eql(u8, cs.kind, "radio");
+            const place = if (left)
+                try std.fmt.allocPrint(gpa, "set r [expr {{max({d}, [winfo reqwidth .c])}}]; place .c -x [expr {{20 - ($r - {d}) / 2.0}}] -y 20 -width $r -height {d}", .{ @round(fr.w), @round(fr.w), @round(fr.h) })
+            else
+                try std.fmt.allocPrint(gpa, "place .c -x 20 -y 20 -width {d} -height {d}", .{ @round(fr.w), @round(fr.h) });
             defer gpa.free(place);
             _ = try h.eval(place);
             try h.update();
