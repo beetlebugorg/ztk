@@ -64,6 +64,7 @@ export fn ztk_entry_icursor(ui: *Ui, w: u64, index: [*:0]const u8) c_int {
 }
 
 fn entry_icursorRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_icursor(ui, w, index)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "icursor" });
@@ -77,6 +78,7 @@ export fn ztk_entry_select(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]con
 }
 
 fn entry_selectRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_select(ui, w, first, last)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
@@ -92,6 +94,7 @@ export fn ztk_entry_select_clear(ui: *Ui, w: u64) c_int {
 }
 
 fn entry_select_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    if (try ztk.abi.fast.entry_select_clear(ui, w)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
