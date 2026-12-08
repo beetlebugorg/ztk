@@ -68,6 +68,42 @@ test "cpu: an opaque box covers exactly its pixels" {
     try t.expectEqual(@as(u32, 16), red);
 }
 
+test "cpu: stepped corners are stairs of whole pixels at scale 1 and 2" {
+    // corner-shape: step 2px with a radius of 8: each pixel of the box is
+    // full or empty, and the stairs of the top left corner are these rows.
+    for ([_]f32{ 1, 2 }) |scale| {
+        const n: u32 = @intFromFloat(40 * scale);
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        s.reset(n, n);
+        var b = Builder.init(t.allocator, &s, scale);
+        try b.box(.{ .x = 0, .y = 0, .w = 40, .h = 20 }, .{ .fill = c(0x000000, 255), .border = .{ 2, 2, 2, 2 }, .border_color = c(0xff0000, 255), .radii = .{ 8, 8, 8, 8 }, .step = 2 });
+        const img = try newImage(t.allocator, n, n);
+        defer t.allocator.free(img.pixels);
+        var out = img;
+        cpu.render(&s, null, &out);
+        const k: u32 = @intFromFloat(scale);
+        for (0..20 * k) |y| for (0..40 * k) |x| {
+            const p = px(img, @intCast(x), @intCast(y));
+            const clean = std.meta.eql(p, [4]u8{ 255, 255, 255, 255 }) or std.meta.eql(p, [4]u8{ 255, 0, 0, 255 }) or std.meta.eql(p, [4]u8{ 0, 0, 0, 255 });
+            if (!clean) {
+                std.debug.print("pixel {d},{d} at scale {d}: {any}\n", .{ x, y, scale, p });
+                return error.TestUnexpectedResult;
+            }
+        };
+        // The first empty columns of rows 0, 2, 4, and 6 in logical pixels.
+        const first = [_]u32{ 4, 2, 0, 0 };
+        for (first, 0..) |f, row| {
+            const y: u32 = @intCast(row * 2 * k);
+            if (f > 0) try t.expectEqual([4]u8{ 255, 255, 255, 255 }, px(img, f * k - 1, y));
+            try t.expectEqual([4]u8{ 255, 0, 0, 255 }, px(img, f * k, y));
+        }
+        // The border is a stair of the same steps: inside it, the fill.
+        try t.expectEqual([4]u8{ 0, 0, 0, 255 }, px(img, 4 * k, 2 * k));
+        try t.expectEqual([4]u8{ 255, 0, 0, 255 }, px(img, 2 * k, 2 * k));
+    }
+}
+
 test "cpu: a half transparent black box on white gives 128" {
     var s: Scene = .{};
     defer s.deinit(t.allocator);

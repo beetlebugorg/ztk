@@ -1488,6 +1488,37 @@ test "@font-face loads the font files of a sheet, and its family selects them (#
     try t.expect(std.mem.indexOf(u8, diags, "@font-face has no font-family") != null);
 }
 
+test "@font-face with font-smooth: never draws a pixel font: full and empty pixels only" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.createDirPath(t.io, "app");
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "app/px.ttf", .data = regular });
+    var buf: [512]u8 = undefined;
+    const n = try tmp.dir.realPathFile(t.io, "app", &buf);
+    var h: testing_h.Harness = undefined;
+    try h.initWith(buf[0..n]);
+    defer h.deinit();
+    const id = try h.eval("ztk::style add {@font-face { font-family: Px; src: url(px.ttf); font-smooth: never }\n@font-face { font-family: Soft; src: url(px.ttf); font-smooth: auto }}");
+    var cmd: [64]u8 = undefined;
+    try t.expectEqualStrings("", try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{id})));
+    const px_font = try h.app.fonts.get(.{ .family = "Px", .size = 13 }, 1);
+    const soft = try h.app.fonts.get(.{ .family = "Soft", .size = 13 }, 1);
+    try t.expect(px_font.face.pixel);
+    try t.expect(!soft.face.pixel);
+    const g = px_font.face.glyphIndex('o');
+    const hard = try atlas_mod.Atlas.glyphBitmap(t.allocator, px_font, g, 0.25);
+    defer hard.deinit(t.allocator);
+    for (hard.pixels) |p| try t.expect(p == 0 or p == 255);
+    const smooth = try atlas_mod.Atlas.glyphBitmap(t.allocator, soft, g, 0.25);
+    defer smooth.deinit(t.allocator);
+    var mid: usize = 0;
+    for (smooth.pixels) |p| mid += @intFromBool(p != 0 and p != 255);
+    try t.expect(mid > 0);
+    const bad = try h.eval("ztk::style add {@font-face { font-family: B; src: url(px.ttf); font-smooth: crisp }}");
+    const diags = try h.eval(try std.fmt.bufPrint(&cmd, "ztk::style diagnostics {s}", .{bad}));
+    try t.expect(std.mem.indexOf(u8, diags, "bad font-smooth") != null);
+}
+
 const variable = @embedFile("inter_variable");
 
 /// The box of the points of an outline, in font units.

@@ -115,7 +115,13 @@ pub const Atlas = struct {
         if (font.system) |s| return s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x);
         const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
         defer o.deinit(gpa);
-        return raster.rasterize(gpa, o, font.unitScale(), sub_x);
+        const bm = try raster.rasterize(gpa, o, font.unitScale(), sub_x);
+        // A pixel font has no anti-aliasing: a pixel is full when the
+        // outline covers half of it or more.
+        if (font.face.pixel) for (bm.pixels) |*p| {
+            p.* = if (p.* >= 128) 255 else 0;
+        };
+        return bm;
     }
 
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.

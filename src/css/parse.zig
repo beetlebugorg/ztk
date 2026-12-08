@@ -182,6 +182,9 @@ pub const FontFace = struct {
     srcs: []const []const u8,
     weight: ?u16 = null,
     italic: ?bool = null,
+    /// `font-smooth: never`: a pixel font. Each glyph draws with whole
+    /// pixels, on whole pixels, and with no anti-aliasing.
+    pixel: bool = false,
     line: u32,
 };
 
@@ -441,6 +444,11 @@ const Parser = struct {
             } else if (std.ascii.eqlIgnoreCase(prop, "font-style")) {
                 face.italic = if (value.len == 1 and value[0] == .ident) (if (std.ascii.eqlIgnoreCase(value[0].ident, "italic") or std.ascii.eqlIgnoreCase(value[0].ident, "oblique")) true else if (std.ascii.eqlIgnoreCase(value[0].ident, "normal")) false else null) else null;
                 if (face.italic == null) try p.diag(dline, "bad font-style in @font-face", .{});
+            } else if (std.ascii.eqlIgnoreCase(prop, "font-smooth")) {
+                const never = value.len == 1 and value[0] == .ident and std.ascii.eqlIgnoreCase(value[0].ident, "never");
+                const auto = value.len == 1 and value[0] == .ident and (std.ascii.eqlIgnoreCase(value[0].ident, "auto") or std.ascii.eqlIgnoreCase(value[0].ident, "always"));
+                if (!never and !auto) try p.diag(dline, "bad font-smooth in @font-face: must be auto, always, or never", .{});
+                face.pixel = never;
             } else {
                 try p.diag(dline, "unsupported property {s} in @font-face", .{prop});
             }

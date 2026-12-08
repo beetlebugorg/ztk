@@ -52,7 +52,9 @@ pub const Quad = extern struct {
     params: [4]f32,
     kind: u32,
     /// The shape of the corners of a box: 0 round, 1 smooth (a
-    /// superellipse of degree 4; `corner-shape: smooth`).
+    /// superellipse of degree 4; `corner-shape: squircle`), 2 stepped
+    /// (`corner-shape: step`) with the step in device pixels in the
+    /// high 8 bits.
     shape: u16 = 0,
     /// The index of the node of the quad in the node table of the scene
     /// (`Scene.nodes`). Node 0 is the root, with no change. A shader reads
@@ -112,7 +114,7 @@ pub fn roundedDistance(px: f32, py: f32, rect: [4]f32, radii: [4]f32) f32 {
 
 /// The length of the part of a point past the start of a corner: a
 /// circle for a round corner, a superellipse of degree 4 for a smooth
-/// one. Each renderer has the same function.
+/// one. A stepped corner (shape 2) is a test in `shapedDistance`. Each renderer has the same function.
 fn cornerLen(mx: f32, my: f32, shape: u32) f32 {
     if (shape == 1) {
         const a = mx * mx;
@@ -137,6 +139,14 @@ pub fn shapedDistance(px: f32, py: f32, rect: [4]f32, radii: [4]f32, shape: u32)
     const qy = @abs(dy) - hh + r;
     const mx = @max(qx, 0);
     const my = @max(qy, 0);
+    // A stepped corner (corner-shape: step): cells of s device pixels,
+    // in or out by the circle at the center of the cell.
+    if (shape & 0xff == 2 and mx > 0 and my > 0) {
+        const s: f32 = @floatFromInt((shape >> 8) & 0xff);
+        const sx = (@floor(mx / s) + 0.5) * s;
+        const sy = (@floor(my / s) + 0.5) * s;
+        return if (sx * sx + sy * sy <= r * r) -1 else 1;
+    }
     return @min(@max(qx, qy), 0) + cornerLen(mx, my, shape) - r;
 }
 

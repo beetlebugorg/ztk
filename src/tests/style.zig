@@ -77,6 +77,18 @@ test "select: the child and descendant combinators" {
     try t.expectEqualStrings("#020202", styleOf(&h, ".a.b").color.formatTk(&buf));
 }
 
+test "style: corner-shape step gives stairs of 2 pixels or of its length" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .a; frame .b; frame .c; ztk::class .b add big; ztk::class .c add soft");
+    _ = try h.eval("ztk::style add {Frame { corner-shape: step } Frame.big { corner-shape: step 4px } Frame.soft { corner-shape: squircle }}");
+    try t.expectEqual(@as(f32, 2), styleOf(&h, ".a").corner_step);
+    try t.expectEqual(@as(f32, 4), styleOf(&h, ".b").corner_step);
+    try t.expectEqual(@as(f32, 0), styleOf(&h, ".c").corner_step);
+    try t.expect(styleOf(&h, ".c").corner_smooth);
+}
+
 test "style: an option of the widget wins over each sheet" {
     var h: Harness = undefined;
     try h.init();

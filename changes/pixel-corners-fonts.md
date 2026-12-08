@@ -1,0 +1,1 @@
+- **Stepped corners and pixel fonts**: `corner-shape: step ?LENGTH?` draws each corner as stairs of whole device pixels on the arc of the radius, with the border on the same stairs. `font-smooth: never` in an `@font-face` rule marks a pixel font: each glyph has only full and empty pixels and starts on a whole device pixel.
