@@ -1269,7 +1269,7 @@ command canvas {
             With a `-scrollregion`, the view stays inside the region.
         }
         returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
-        see {{canvas -zoom} {canvas canvasx} {canvas xview}}
+        see {{canvas canvasx} {canvas xview}}
         example {
             canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
             .vw view zoom 2 100 100
