@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a progressbar. A `None` field keeps its value.
 #[derive(Default)]
@@ -49,15 +49,15 @@ struct CProgressbarOptions {
 }
 
 impl ProgressbarOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CProgressbarOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CProgressbarOptions {
         let _ = interp;
         CProgressbarOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            orient: opt_cstr(&self.orient, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            orient: keep.opt(&self.orient),
             set_length: self.length.is_some(),
             length: self.length.map_or(0, i64::from),
-            mode: opt_cstr(&self.mode, keep),
+            mode: keep.opt(&self.mode),
             set_maximum: self.maximum.is_some(),
             maximum: self.maximum.unwrap_or(0.0),
             variable: self.variable.as_ref().map_or(0, |v| v.h),
@@ -65,10 +65,10 @@ impl ProgressbarOptions {
             value: self.value.unwrap_or(0.0),
             set_phase: self.phase.is_some(),
             phase: self.phase.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -84,7 +84,7 @@ impl Ztk {
     pub fn progressbar(&self, parent: &Widget, o: ProgressbarOptions) -> Result<Progressbar> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_progressbar_create(u, p, &c, &mut h) })?;
@@ -97,7 +97,7 @@ impl Progressbar {
     pub fn set(&self, o: ProgressbarOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_progressbar_set(u, a, &c) })
     }

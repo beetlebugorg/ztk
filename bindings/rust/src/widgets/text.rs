@@ -8,7 +8,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a text. A `None` field keeps its value.
 #[derive(Default)]
@@ -141,7 +141,7 @@ struct CTextOptions {
 }
 
 impl TextOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTextOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTextOptions {
         let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CTextOptions {
@@ -155,35 +155,35 @@ impl TextOptions {
             state: self.state.map_or(0, |v| v.c()),
             set_undo: self.undo.is_some(),
             undo: self.undo.unwrap_or(false),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             set_autoseparators: self.autoseparators.is_some(),
             autoseparators: self.autoseparators.unwrap_or(false),
-            background: opt_cstr(&self.background, keep),
+            background: keep.opt(&self.background),
             set_blockcursor: self.blockcursor.is_some(),
             blockcursor: self.blockcursor.unwrap_or(false),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
+            cursor: keep.opt(&self.cursor),
             set_endline: self.endline.is_some(),
             endline: self.endline.map_or(0, i64::from),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            inactiveselectbackground: opt_cstr(&self.inactiveselectbackground, keep),
-            insertbackground: opt_cstr(&self.insertbackground, keep),
+            inactiveselectbackground: keep.opt(&self.inactiveselectbackground),
+            insertbackground: keep.opt(&self.insertbackground),
             set_insertborderwidth: self.insertborderwidth.is_some(),
             insertborderwidth: self.insertborderwidth.map_or(0, i64::from),
             set_insertofftime: self.insertofftime.is_some(),
             insertofftime: self.insertofftime.map_or(0, i64::from),
             set_insertontime: self.insertontime.is_some(),
             insertontime: self.insertontime.map_or(0, i64::from),
-            insertunfocussed: opt_cstr(&self.insertunfocussed, keep),
+            insertunfocussed: keep.opt(&self.insertunfocussed),
             set_insertwidth: self.insertwidth.is_some(),
             insertwidth: self.insertwidth.map_or(0, i64::from),
             set_maxundo: self.maxundo.is_some(),
@@ -194,10 +194,10 @@ impl TextOptions {
             pady: self.pady.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            selectbackground: opt_cstr(&self.selectbackground, keep),
+            selectbackground: keep.opt(&self.selectbackground),
             set_selectborderwidth: self.selectborderwidth.is_some(),
             selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
-            selectforeground: opt_cstr(&self.selectforeground, keep),
+            selectforeground: keep.opt(&self.selectforeground),
             set_setgrid: self.setgrid.is_some(),
             setgrid: self.setgrid.unwrap_or(false),
             set_spacing1: self.spacing1.is_some(),
@@ -208,16 +208,16 @@ impl TextOptions {
             spacing3: self.spacing3.map_or(0, i64::from),
             set_startline: self.startline.is_some(),
             startline: self.startline.map_or(0, i64::from),
-            tabs: opt_cstr(&self.tabs, keep),
-            tabstyle: opt_cstr(&self.tabstyle, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            tabs: keep.opt(&self.tabs),
+            tabstyle: keep.opt(&self.tabstyle),
+            takefocus: keep.opt(&self.takefocus),
             xscrollcommand,
             xscrollcommand_data,
             yscrollcommand,
             yscrollcommand_data,
             set_spellcheck: self.spellcheck.is_some(),
             spellcheck: self.spellcheck.unwrap_or(false),
-            spelllanguage: opt_cstr(&self.spelllanguage, keep),
+            spelllanguage: keep.opt(&self.spelllanguage),
         }
     }
 }
@@ -233,7 +233,7 @@ impl Ztk {
     pub fn text(&self, parent: &Widget, o: TextOptions) -> Result<Text> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_text_create(u, p, &c, &mut h) })?;
@@ -246,7 +246,7 @@ impl Text {
     pub fn set(&self, o: TextOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_text_set(u, a, &c) })
     }

@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a sizegrip. A `None` field keeps its value.
 #[derive(Default)]
@@ -31,15 +31,15 @@ struct CSizegripOptions {
 }
 
 impl SizegripOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CSizegripOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CSizegripOptions {
         let _ = interp;
         CSizegripOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -55,7 +55,7 @@ impl Ztk {
     pub fn sizegrip(&self, parent: &Widget, o: SizegripOptions) -> Result<Sizegrip> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_sizegrip_create(u, p, &c, &mut h) })?;
@@ -68,7 +68,7 @@ impl Sizegrip {
     pub fn set(&self, o: SizegripOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_sizegrip_set(u, a, &c) })
     }

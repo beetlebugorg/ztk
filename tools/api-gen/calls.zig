@@ -641,7 +641,6 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
     if (comptime groupHas(G, .string)) try w.writeAll("c_char, ");
     try w.writeAll("c_int");
     if (comptime groupHas(G, .callback)) try w.writeAll(", c_void");
-    if (comptime optionTypes(G).len > 0) try w.writeAll(", CString");
     try w.writeAll("};\n");
     inline for (comptime optionTypes(G)) |O| {
         const T = comptime shortName(O);
@@ -674,13 +673,13 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .callback => unreachable,
             }
         }
-        try w.print("}}\n\nimpl {s} {{\n    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<C{s}> {{\n", .{ T, T });
+        try w.print("}}\n\nimpl {s} {{\n    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<C{s}> {{\n", .{ T, T });
         if (comptime !hasKind(O, .widget)) try w.writeAll("        let _ = u;\n");
         if (comptime !hasKind(O, .string)) try w.writeAll("        let _ = keep;\n");
         try w.print("        Ok(C{s} {{\n", .{T});
         inline for (info.field_names, info.field_types) |n, FT| {
             switch (comptime kindOf(FT)) {
-                .string => try w.print("            {s}: opt_cstr(&self.{s}, keep),\n", .{ n, n }),
+                .string => try w.print("            {s}: keep.opt(&self.{s}),\n", .{ n, n }),
                 .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, i64::from),\n", .{ n, n, n, n }),
                 .float => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0.0),\n", .{ n, n, n, n }),
                 .boolean => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(false),\n", .{ n, n, n, n }),
@@ -761,17 +760,18 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         try w.writeAll("        let u = ui(self);\n        let h = handle(u, self)?;\n")
     else
         try w.writeAll("        let u = ui_of(self.interp);\n");
+    if (comptime hasOpts(c) or hasPos(c, .string)) try w.writeAll("        let mut keep = Keep::new();\n");
     inline for (comptime posNames(c)) |n| {
         const FT = @FieldType(c.Options, n);
         switch (comptime kindOf(FT)) {
-            .string => try w.print("        let {s} = cstr({s});\n", .{ n, n }),
+            .string => try w.print("        let {s} = keep.arg({s});\n", .{ n, n }),
             .int, .float => {},
             .widget => try w.print("        let {s} = handle(u, {s})?;\n", .{ n, n }),
             .callback => try w.print("        let ({s}, {s}_data) = {s}callback(self.interp, {s});\n", .{ n, n, comptime common.evSnake(FT), n }),
             else => unreachable,
         }
     }
-    if (comptime hasOpts(c)) try w.writeAll("        let mut keep = Vec::new();\n        let c = o.c(u, &mut keep)?;\n");
+    if (comptime hasOpts(c)) try w.writeAll("        let c = o.c(u, &mut keep)?;\n");
     try w.writeAll(switch (c.Result) {
         void => "",
         []const u8 => "        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n",
@@ -784,7 +784,7 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
     if (c.index) try w.writeAll(", i64::from(index)");
     inline for (comptime posNames(c)) |n| {
         switch (comptime posKind(c, n)) {
-            .string => try w.print(", {s}.as_ptr()", .{n}),
+            .string => try w.print(", {s}", .{n}),
             .int => try w.print(", i64::from({s})", .{n}),
             .float, .widget => try w.print(", {s}", .{n}),
             .callback => try w.print(", {s}, {s}_data", .{ n, n }),

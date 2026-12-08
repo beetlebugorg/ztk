@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of `pack`. `padx` is the space on the left and the right;
 /// with `padx_right`, `padx` is the space on the left only (Tk `-padx
@@ -57,7 +57,7 @@ pub(crate) struct CPack {
 }
 
 impl Pack {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CPack> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CPack> {
         let _ = keep;
         Ok(CPack {
             set_side: self.side.is_some(),
@@ -141,7 +141,7 @@ pub(crate) struct CGrid {
 }
 
 impl Grid {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CGrid> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CGrid> {
         Ok(CGrid {
             set_row: self.row.is_some(),
             row: self.row.map_or(0, i64::from),
@@ -151,7 +151,7 @@ impl Grid {
             rowspan: self.rowspan.map_or(0, i64::from),
             set_columnspan: self.columnspan.is_some(),
             columnspan: self.columnspan.map_or(0, i64::from),
-            sticky: opt_cstr(&self.sticky, keep),
+            sticky: keep.opt(&self.sticky),
             set_padx: self.padx.is_some(),
             padx: self.padx.map_or(0, i64::from),
             set_padx_right: self.padx_right.is_some(),
@@ -195,7 +195,7 @@ pub(crate) struct CGridLine {
 }
 
 impl GridLine {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CGridLine> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CGridLine> {
         let _ = u;
         Ok(CGridLine {
             set_weight: self.weight.is_some(),
@@ -204,7 +204,7 @@ impl GridLine {
             minsize: self.minsize.map_or(0, i64::from),
             set_pad: self.pad.is_some(),
             pad: self.pad.map_or(0, i64::from),
-            uniform: opt_cstr(&self.uniform, keep),
+            uniform: keep.opt(&self.uniform),
         })
     }
 }
@@ -253,7 +253,7 @@ pub(crate) struct CPlace {
 }
 
 impl Place {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CPlace> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CPlace> {
         let _ = keep;
         Ok(CPlace {
             set_x: self.x.is_some(),
@@ -289,7 +289,7 @@ impl Widget {
     pub fn pack(&self, o: Pack) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_pack(u, h, &c) })
     }
@@ -305,7 +305,7 @@ impl Widget {
     pub fn grid(&self, o: Grid) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_grid(u, h, &c) })
     }
@@ -321,7 +321,7 @@ impl Widget {
     pub fn grid_columnconfigure(&self, index: i32, o: GridLine) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_grid_columnconfigure(u, h, i64::from(index), &c) })
     }
@@ -330,7 +330,7 @@ impl Widget {
     pub fn grid_rowconfigure(&self, index: i32, o: GridLine) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_grid_rowconfigure(u, h, i64::from(index), &c) })
     }
@@ -339,7 +339,7 @@ impl Widget {
     pub fn place(&self, o: Place) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
         check(u, unsafe { ztk_place(u, h, &c) })
     }

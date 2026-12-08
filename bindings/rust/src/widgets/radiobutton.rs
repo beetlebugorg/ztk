@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a radiobutton. A `None` field keeps its value.
 #[derive(Default)]
@@ -116,38 +116,38 @@ struct CRadiobuttonOptions {
 }
 
 impl RadiobuttonOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CRadiobuttonOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CRadiobuttonOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CRadiobuttonOptions {
-            text: opt_cstr(&self.text, keep),
-            value: opt_cstr(&self.value, keep),
+            text: keep.opt(&self.text),
+            value: keep.opt(&self.value),
             variable: self.variable.as_ref().map_or(0, |v| v.h),
             command,
             command_data,
             set_state: self.state.is_some(),
             state: self.state.map_or(0, |v| v.c()),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
-            activeforeground: opt_cstr(&self.activeforeground, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
+            activeforeground: keep.opt(&self.activeforeground),
             set_anchor: self.anchor.is_some(),
             anchor: self.anchor.map_or(0, |v| v.c()),
-            background: opt_cstr(&self.background, keep),
-            bitmap: opt_cstr(&self.bitmap, keep),
+            background: keep.opt(&self.background),
+            bitmap: keep.opt(&self.bitmap),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            compound: opt_cstr(&self.compound, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
+            compound: keep.opt(&self.compound),
+            cursor: keep.opt(&self.cursor),
+            disabledforeground: keep.opt(&self.disabledforeground),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            image: opt_cstr(&self.image, keep),
+            image: keep.opt(&self.image),
             set_indicatoron: self.indicatoron.is_some(),
             indicatoron: self.indicatoron.unwrap_or(false),
             set_justify: self.justify.is_some(),
@@ -162,12 +162,12 @@ impl RadiobuttonOptions {
             pady: self.pady.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            selectcolor: opt_cstr(&self.selectcolor, keep),
-            selectimage: opt_cstr(&self.selectimage, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            selectcolor: keep.opt(&self.selectcolor),
+            selectimage: keep.opt(&self.selectimage),
+            takefocus: keep.opt(&self.takefocus),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
-            tristateimage: opt_cstr(&self.tristateimage, keep),
-            tristatevalue: opt_cstr(&self.tristatevalue, keep),
+            tristateimage: keep.opt(&self.tristateimage),
+            tristatevalue: keep.opt(&self.tristatevalue),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
             set_width: self.width.is_some(),
@@ -189,7 +189,7 @@ impl Ztk {
     pub fn radiobutton(&self, parent: &Widget, o: RadiobuttonOptions) -> Result<Radiobutton> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_radiobutton_create(u, p, &c, &mut h) })?;
@@ -202,7 +202,7 @@ impl Radiobutton {
     pub fn set(&self, o: RadiobuttonOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_radiobutton_set(u, a, &c) })
     }

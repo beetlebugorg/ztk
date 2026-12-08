@@ -8,7 +8,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a menu. A `None` field keeps its value.
 #[derive(Default)]
@@ -66,35 +66,35 @@ struct CMenuOptions {
 }
 
 impl MenuOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CMenuOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CMenuOptions {
         let (postcommand, postcommand_data) = self.postcommand.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         let (tearoffcommand, tearoffcommand_data) = self.tearoffcommand.map_or((None, std::ptr::null_mut()), |f| data_callback(interp, f));
         CMenuOptions {
             set_tearoff: self.tearoff.is_some(),
             tearoff: self.tearoff.unwrap_or(false),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
             set_activeborderwidth: self.activeborderwidth.is_some(),
             activeborderwidth: self.activeborderwidth.map_or(0, i64::from),
-            activeforeground: opt_cstr(&self.activeforeground, keep),
-            background: opt_cstr(&self.background, keep),
+            activeforeground: keep.opt(&self.activeforeground),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
+            cursor: keep.opt(&self.cursor),
+            disabledforeground: keep.opt(&self.disabledforeground),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
             postcommand,
             postcommand_data,
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            selectcolor: opt_cstr(&self.selectcolor, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            selectcolor: keep.opt(&self.selectcolor),
+            takefocus: keep.opt(&self.takefocus),
             tearoffcommand,
             tearoffcommand_data,
-            title: opt_cstr(&self.title, keep),
-            type_: opt_cstr(&self.type_, keep),
+            title: keep.opt(&self.title),
+            type_: keep.opt(&self.type_),
         }
     }
 }
@@ -110,7 +110,7 @@ impl Ztk {
     pub fn menu(&self, parent: &Widget, o: MenuOptions) -> Result<Menu> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_menu_create(u, p, &c, &mut h) })?;
@@ -123,7 +123,7 @@ impl Menu {
     pub fn set(&self, o: MenuOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_menu_set(u, a, &c) })
     }

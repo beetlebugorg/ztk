@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a label. A `None` field keeps its value.
 #[derive(Default)]
@@ -86,34 +86,34 @@ struct CLabelOptions {
 }
 
 impl LabelOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CLabelOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CLabelOptions {
         let _ = interp;
         CLabelOptions {
-            text: opt_cstr(&self.text, keep),
+            text: keep.opt(&self.text),
             set_anchor: self.anchor.is_some(),
             anchor: self.anchor.map_or(0, |v| v.c()),
             set_wraplength: self.wraplength.is_some(),
             wraplength: self.wraplength.map_or(0, i64::from),
-            foreground: opt_cstr(&self.foreground, keep),
-            background: opt_cstr(&self.background, keep),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
-            activeforeground: opt_cstr(&self.activeforeground, keep),
-            bitmap: opt_cstr(&self.bitmap, keep),
+            foreground: keep.opt(&self.foreground),
+            background: keep.opt(&self.background),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
+            activeforeground: keep.opt(&self.activeforeground),
+            bitmap: keep.opt(&self.bitmap),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            compound: opt_cstr(&self.compound, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
-            font: opt_cstr(&self.font, keep),
+            compound: keep.opt(&self.compound),
+            cursor: keep.opt(&self.cursor),
+            disabledforeground: keep.opt(&self.disabledforeground),
+            font: keep.opt(&self.font),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            image: opt_cstr(&self.image, keep),
+            image: keep.opt(&self.image),
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
             set_padx: self.padx.is_some(),
@@ -122,8 +122,8 @@ impl LabelOptions {
             pady: self.pady.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            state: opt_cstr(&self.state, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            state: keep.opt(&self.state),
+            takefocus: keep.opt(&self.takefocus),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
@@ -144,7 +144,7 @@ impl Ztk {
     pub fn label(&self, parent: &Widget, o: LabelOptions) -> Result<Label> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_label_create(u, p, &c, &mut h) })?;
@@ -157,7 +157,7 @@ impl Label {
     pub fn set(&self, o: LabelOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_label_set(u, a, &c) })
     }

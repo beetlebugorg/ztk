@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a ttk_label. A `None` field keeps its value.
 #[derive(Default)]
@@ -68,14 +68,14 @@ struct CTtkLabelOptions {
 }
 
 impl TtkLabelOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkLabelOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkLabelOptions {
         let _ = interp;
         CTtkLabelOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            background: opt_cstr(&self.background, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            font: opt_cstr(&self.font, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            background: keep.opt(&self.background),
+            foreground: keep.opt(&self.foreground),
+            font: keep.opt(&self.font),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
             set_relief: self.relief.is_some(),
@@ -86,19 +86,19 @@ impl TtkLabelOptions {
             justify: self.justify.map_or(0, |v| v.c()),
             set_wraplength: self.wraplength.is_some(),
             wraplength: self.wraplength.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            text: opt_cstr(&self.text, keep),
+            takefocus: keep.opt(&self.takefocus),
+            text: keep.opt(&self.text),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
-            width: opt_cstr(&self.width, keep),
-            image: opt_cstr(&self.image, keep),
-            compound: opt_cstr(&self.compound, keep),
-            padding: opt_cstr(&self.padding, keep),
-            state: opt_cstr(&self.state, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            width: keep.opt(&self.width),
+            image: keep.opt(&self.image),
+            compound: keep.opt(&self.compound),
+            padding: keep.opt(&self.padding),
+            state: keep.opt(&self.state),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -114,7 +114,7 @@ impl Ztk {
     pub fn ttk_label(&self, parent: &Widget, o: TtkLabelOptions) -> Result<TtkLabel> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_label_create(u, p, &c, &mut h) })?;
@@ -127,7 +127,7 @@ impl TtkLabel {
     pub fn set(&self, o: TtkLabelOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_label_set(u, a, &c) })
     }

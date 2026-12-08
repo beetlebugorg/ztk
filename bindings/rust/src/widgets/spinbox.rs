@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a spinbox. A `None` field keeps its value.
 #[derive(Default)]
@@ -143,7 +143,7 @@ struct CSpinboxOptions {
 }
 
 impl SpinboxOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CSpinboxOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CSpinboxOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         let (invalidcommand, invalidcommand_data) = self.invalidcommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
         let (validatecommand, validatecommand_data) = self.validatecommand.map_or((None, std::ptr::null_mut()), |f| validate_callback(interp, f));
@@ -166,31 +166,31 @@ impl SpinboxOptions {
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             command,
             command_data,
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            buttonbackground: opt_cstr(&self.buttonbackground, keep),
-            buttoncursor: opt_cstr(&self.buttoncursor, keep),
+            buttonbackground: keep.opt(&self.buttonbackground),
+            buttoncursor: keep.opt(&self.buttoncursor),
             set_buttondownrelief: self.buttondownrelief.is_some(),
             buttondownrelief: self.buttondownrelief.map_or(0, |v| v.c()),
             set_buttonuprelief: self.buttonuprelief.is_some(),
             buttonuprelief: self.buttonuprelief.map_or(0, |v| v.c()),
-            cursor: opt_cstr(&self.cursor, keep),
-            disabledbackground: opt_cstr(&self.disabledbackground, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
+            cursor: keep.opt(&self.cursor),
+            disabledbackground: keep.opt(&self.disabledbackground),
+            disabledforeground: keep.opt(&self.disabledforeground),
             set_exportselection: self.exportselection.is_some(),
             exportselection: self.exportselection.unwrap_or(false),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
-            format: opt_cstr(&self.format, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
+            format: keep.opt(&self.format),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            insertbackground: opt_cstr(&self.insertbackground, keep),
+            insertbackground: keep.opt(&self.insertbackground),
             set_insertborderwidth: self.insertborderwidth.is_some(),
             insertborderwidth: self.insertborderwidth.map_or(0, i64::from),
             set_insertofftime: self.insertofftime.is_some(),
@@ -203,24 +203,24 @@ impl SpinboxOptions {
             invalidcommand_data,
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            readonlybackground: opt_cstr(&self.readonlybackground, keep),
+            readonlybackground: keep.opt(&self.readonlybackground),
             set_repeatdelay: self.repeatdelay.is_some(),
             repeatdelay: self.repeatdelay.map_or(0, i64::from),
             set_repeatinterval: self.repeatinterval.is_some(),
             repeatinterval: self.repeatinterval.map_or(0, i64::from),
-            selectbackground: opt_cstr(&self.selectbackground, keep),
+            selectbackground: keep.opt(&self.selectbackground),
             set_selectborderwidth: self.selectborderwidth.is_some(),
             selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
-            selectforeground: opt_cstr(&self.selectforeground, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            validate: opt_cstr(&self.validate, keep),
+            selectforeground: keep.opt(&self.selectforeground),
+            takefocus: keep.opt(&self.takefocus),
+            validate: keep.opt(&self.validate),
             validatecommand,
             validatecommand_data,
-            values: opt_cstr(&self.values, keep),
+            values: keep.opt(&self.values),
             xscrollcommand,
             xscrollcommand_data,
-            placeholder: opt_cstr(&self.placeholder, keep),
-            placeholderforeground: opt_cstr(&self.placeholderforeground, keep),
+            placeholder: keep.opt(&self.placeholder),
+            placeholderforeground: keep.opt(&self.placeholderforeground),
         }
     }
 }
@@ -236,7 +236,7 @@ impl Ztk {
     pub fn spinbox(&self, parent: &Widget, o: SpinboxOptions) -> Result<Spinbox> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_spinbox_create(u, p, &c, &mut h) })?;
@@ -249,7 +249,7 @@ impl Spinbox {
     pub fn set(&self, o: SpinboxOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_spinbox_set(u, a, &c) })
     }

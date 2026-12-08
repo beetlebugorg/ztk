@@ -31,8 +31,9 @@ impl Ztk {
     /// Stops the timer of an id of after or after_idle before it runs (after cancel).
     pub fn after_cancel(&self, id: &str) -> Result<()> {
         let u = ui_of(self.interp);
-        let id = cstr(id);
-        check(u, unsafe { ztk_after_cancel(u, id.as_ptr()) })
+        let mut keep = Keep::new();
+        let id = keep.arg(id);
+        check(u, unsafe { ztk_after_cancel(u, id) })
     }
 }
 

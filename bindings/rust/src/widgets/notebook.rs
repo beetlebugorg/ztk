@@ -12,7 +12,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a notebook. A `None` field keeps its value.
 #[derive(Default)]
@@ -46,20 +46,20 @@ struct CNotebookOptions {
 }
 
 impl NotebookOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CNotebookOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CNotebookOptions {
         let _ = interp;
         CNotebookOptions {
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            padding: opt_cstr(&self.padding, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            padding: keep.opt(&self.padding),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -75,7 +75,7 @@ impl Ztk {
     pub fn notebook(&self, parent: &Widget, o: NotebookOptions) -> Result<Notebook> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_notebook_create(u, p, &c, &mut h) })?;
@@ -88,7 +88,7 @@ impl Notebook {
     pub fn set(&self, o: NotebookOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_notebook_set(u, a, &c) })
     }
@@ -237,15 +237,15 @@ struct CNotebookTabOptions {
 }
 
 impl NotebookTabOptions {
-    fn c(&self, keep: &mut Vec<CString>) -> CNotebookTabOptions {
+    fn c(&self, keep: &mut Keep) -> CNotebookTabOptions {
         CNotebookTabOptions {
-            text: opt_cstr(&self.text, keep),
+            text: keep.opt(&self.text),
             set_state: self.state.is_some(),
             state: self.state.map_or(0, |v| v as c_int),
             set_sticky: self.sticky.is_some(),
             sticky: self.sticky.unwrap_or(0),
-            image: opt_cstr(&self.image, keep),
-            compound: opt_cstr(&self.compound, keep),
+            image: keep.opt(&self.image),
+            compound: keep.opt(&self.compound),
             set_underline: self.underline.is_some(),
             underline: self.underline.unwrap_or(0),
         }
@@ -262,7 +262,7 @@ impl crate::Notebook {
         let u = ui(&self.w);
         let a0 = handle(u, &self.w)?;
         let a1 = handle(u, page)?;
-        let mut keep2 = Vec::new();
+        let mut keep2 = Keep::new();
         let a2 = opts.c(&mut keep2);
         check(u, unsafe { ztk_notebook_add(u, a0, a1, &a2) })?;
         Ok(())
@@ -277,7 +277,7 @@ impl crate::Notebook {
         let a0 = handle(u, &self.w)?;
         let a1 = at;
         let a2 = handle(u, page)?;
-        let mut keep3 = Vec::new();
+        let mut keep3 = Keep::new();
         let a3 = opts.c(&mut keep3);
         check(u, unsafe { ztk_notebook_insert(u, a0, a1, a2, &a3) })?;
         Ok(())
@@ -369,7 +369,7 @@ impl crate::Notebook {
         let u = ui(&self.w);
         let a0 = handle(u, &self.w)?;
         let a1 = handle(u, page)?;
-        let mut keep2 = Vec::new();
+        let mut keep2 = Keep::new();
         let a2 = opts.c(&mut keep2);
         check(u, unsafe { ztk_notebook_set_tab(u, a0, a1, &a2) })?;
         Ok(())

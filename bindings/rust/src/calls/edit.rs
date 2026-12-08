@@ -22,35 +22,39 @@ impl Widget {
     pub fn entry_insert(&self, index: &str, text: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let index = cstr(index);
-        let text = cstr(text);
-        check(u, unsafe { ztk_entry_insert(u, h, index.as_ptr(), text.as_ptr()) })
+        let mut keep = Keep::new();
+        let index = keep.arg(index);
+        let text = keep.arg(text);
+        check(u, unsafe { ztk_entry_insert(u, h, index, text) })
     }
 
     /// Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete).
     pub fn entry_delete(&self, first: &str, last: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let first = cstr(first);
-        let last = cstr(last);
-        check(u, unsafe { ztk_entry_delete(u, h, first.as_ptr(), last.as_ptr()) })
+        let mut keep = Keep::new();
+        let first = keep.arg(first);
+        let last = keep.arg(last);
+        check(u, unsafe { ztk_entry_delete(u, h, first, last) })
     }
 
     /// Puts the insertion cursor of an entry before the character at the index (icursor).
     pub fn entry_icursor(&self, index: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let index = cstr(index);
-        check(u, unsafe { ztk_entry_icursor(u, h, index.as_ptr()) })
+        let mut keep = Keep::new();
+        let index = keep.arg(index);
+        check(u, unsafe { ztk_entry_icursor(u, h, index) })
     }
 
     /// Selects the characters of an entry from first up to last (selection range).
     pub fn entry_select(&self, first: &str, last: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let first = cstr(first);
-        let last = cstr(last);
-        check(u, unsafe { ztk_entry_select(u, h, first.as_ptr(), last.as_ptr()) })
+        let mut keep = Keep::new();
+        let first = keep.arg(first);
+        let last = keep.arg(last);
+        check(u, unsafe { ztk_entry_select(u, h, first, last) })
     }
 
     /// Clears the selection of an entry (selection clear).

@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a frame. A `None` field keeps its value.
 #[derive(Default)]
@@ -61,7 +61,7 @@ struct CFrameOptions {
 }
 
 impl FrameOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CFrameOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CFrameOptions {
         let _ = interp;
         CFrameOptions {
             set_width: self.width.is_some(),
@@ -72,24 +72,24 @@ impl FrameOptions {
             relief: self.relief.map_or(0, |v| v.c()),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            background: opt_cstr(&self.background, keep),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            class_: opt_cstr(&self.class_, keep),
-            colormap: opt_cstr(&self.colormap, keep),
+            background: keep.opt(&self.background),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            class_: keep.opt(&self.class_),
+            colormap: keep.opt(&self.colormap),
             set_container: self.container.is_some(),
             container: self.container.unwrap_or(false),
-            cursor: opt_cstr(&self.cursor, keep),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            cursor: keep.opt(&self.cursor),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_padx: self.padx.is_some(),
             padx: self.padx.map_or(0, i64::from),
             set_pady: self.pady.is_some(),
             pady: self.pady.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            visual: opt_cstr(&self.visual, keep),
+            takefocus: keep.opt(&self.takefocus),
+            visual: keep.opt(&self.visual),
         }
     }
 }
@@ -105,7 +105,7 @@ impl Ztk {
     pub fn frame(&self, parent: &Widget, o: FrameOptions) -> Result<Frame> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_frame_create(u, p, &c, &mut h) })?;
@@ -118,7 +118,7 @@ impl Frame {
     pub fn set(&self, o: FrameOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_frame_set(u, a, &c) })
     }

@@ -58,9 +58,9 @@ pub fn write(g: *Gen) !void {
         try comment(w, g.docs.get("{s}", .{kn}), "", "//! ");
         try w.writeAll("\nuse crate::abi_gen::*;\nuse crate::*;\nuse std::ffi::{");
         if (comptime hasStrings(k) or @hasDecl(k, "c_calls")) try w.writeAll("c_char, ");
-        try w.writeAll("c_int, ");
-        if (comptime hasCallback(k)) try w.writeAll("c_void, ");
-        try w.writeAll("CString};\n");
+        try w.writeAll("c_int");
+        if (comptime hasCallback(k)) try w.writeAll(", c_void");
+        try w.writeAll("};\n");
         try kindFile(g, w, k);
         if (@hasDecl(k, "c_calls")) {
             try w.writeAll("\nextern \"C\" {\n");
@@ -156,7 +156,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .a11y => try w.writeAll("    a11y_name: *const c_char,\n    a11y_description: *const c_char,\n"),
         }
     }
-    try w.print("}}\n\nimpl {s}Options {{\n    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> C{s}Options {{\n", .{ T, T });
+    try w.print("}}\n\nimpl {s}Options {{\n    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> C{s}Options {{\n", .{ T, T });
     if (comptime !hasCallback(k)) try w.writeAll("        let _ = interp;\n");
     inline for (info.field_names, info.field_types) |f, FT| {
         if (comptime fieldOf(FT) == .callback)
@@ -165,14 +165,14 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
     try w.print("        C{s}Options {{\n", .{T});
     inline for (info.field_names, info.field_types) |f, FT| {
         switch (comptime fieldOf(FT)) {
-            .string => try w.print("            {s}: opt_cstr(&self.{s}, keep),\n", .{ f, f }),
+            .string => try w.print("            {s}: keep.opt(&self.{s}),\n", .{ f, f }),
             .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, i64::from),\n", .{ f, f, f, f }),
             .float => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0.0),\n", .{ f, f, f, f }),
             .boolean => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(false),\n", .{ f, f, f, f }),
             .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v.c()),\n", .{ f, f, f, f }),
             .callback => try w.print("            {s},\n            {s}_data,\n", .{ f, f }),
             .variable => try w.print("            {s}: self.{s}.as_ref().map_or(0, |v| v.h),\n", .{ f, f }),
-            .a11y => try w.writeAll("            a11y_name: opt_cstr(&self.a11y.name, keep),\n            a11y_description: opt_cstr(&self.a11y.description, keep),\n"),
+            .a11y => try w.writeAll("            a11y_name: keep.opt(&self.a11y.name),\n            a11y_description: keep.opt(&self.a11y.description),\n"),
         }
     }
     try w.writeAll("        }\n    }\n}\n");
@@ -189,7 +189,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    pub fn {s}(&self, parent: &Widget, o: {s}Options) -> Result<{s}> {{
         \\        let u = ui(parent);
         \\        let p = parent_handle(u, parent)?;
-        \\        let mut keep = Vec::new();
+        \\        let mut keep = Keep::new();
         \\        let c = o.c(parent.interp, &mut keep);
         \\        let mut h = 0u64;
         \\        check(u, unsafe {{ ztk_{s}_create(u, p, &c, &mut h) }})?;
@@ -202,7 +202,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    pub fn set(&self, o: {s}Options) -> Result<()> {{
         \\        let u = ui(&self.w);
         \\        let a = handle(u, &self.w)?;
-        \\        let mut keep = Vec::new();
+        \\        let mut keep = Keep::new();
         \\        let c = o.c(self.w.interp, &mut keep);
         \\        check(u, unsafe {{ ztk_{s}_set(u, a, &c) }})
         \\    }}
@@ -335,7 +335,7 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\pub(crate) fn ui(w: &Widget) -> *mut ZtkUi {
-        \\    ui_of(w.interp)
+        \\    w.ui
         \\}
         \\
         \\/// The drop function of the data of each callback, by its address.
@@ -376,6 +376,9 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\pub(crate) fn handle(u: *mut ZtkUi, w: &Widget) -> Result<u64> {
+        \\    if w.h != 0 {
+        \\        return Ok(w.h);
+        \\    }
         \\    let p = CString::new(w.path.as_str()).map_err(|_| Error::Destroyed)?;
         \\    let mut h = 0u64;
         \\    match check(u, unsafe { ztk_widget_of(u, p.as_ptr(), &mut h) }) {
@@ -391,15 +394,55 @@ fn abiShared(w: *Writer) !void {
         \\    let mut p: *const c_char = std::ptr::null();
         \\    check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
         \\    let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
-        \\    Ok(Some(Widget { interp: w.interp, path }))
+        \\    Ok(Some(Widget { interp: w.interp, ui: u, h, path }))
         \\}
         \\
-        \\pub(crate) fn opt_cstr(s: &Option<String>, keep: &mut Vec<CString>) -> *const c_char {
-        \\    match s {
-        \\        None => std::ptr::null(),
-        \\        Some(s) => {
-        \\            keep.push(CString::new(s.as_str()).unwrap_or_default());
-        \\            keep.last().unwrap().as_ptr()
+        \\/// The C strings of the arguments of a call: in a buffer on the stack
+        \\/// of the call, and in a CString each past its end, so a call with
+        \\/// short strings allocates nothing. A pointer stays valid while the
+        \\/// Keep lives: the code of a call makes it and does not move it.
+        \\pub(crate) struct Keep {
+        \\    buf: [std::mem::MaybeUninit<u8>; 256],
+        \\    used: usize,
+        \\    heap: Vec<CString>,
+        \\}
+        \\
+        \\impl Keep {
+        \\    pub(crate) fn new() -> Keep {
+        \\        Keep { buf: [std::mem::MaybeUninit::uninit(); 256], used: 0, heap: Vec::new() }
+        \\    }
+        \\
+        \\    fn put(&mut self, b: &[u8]) -> *const c_char {
+        \\        if self.used + b.len() < self.buf.len() {
+        \\            let p = self.buf[self.used..].as_mut_ptr() as *mut u8;
+        \\            // SAFETY: the buffer has room for b and its NUL.
+        \\            unsafe {
+        \\                std::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
+        \\                *p.add(b.len()) = 0;
+        \\            }
+        \\            self.used += b.len() + 1;
+        \\            return p as *const c_char;
+        \\        }
+        \\        self.heap.push(CString::new(b).unwrap_or_default());
+        \\        self.heap.last().unwrap().as_ptr()
+        \\    }
+        \\
+        \\    /// The C string of an option: null for None, and empty for a
+        \\    /// string with a NUL byte.
+        \\    pub(crate) fn opt(&mut self, s: &Option<String>) -> *const c_char {
+        \\        match s {
+        \\            None => std::ptr::null(),
+        \\            Some(s) if s.as_bytes().contains(&0) => self.put(b""),
+        \\            Some(s) => self.put(s.as_bytes()),
+        \\        }
+        \\    }
+        \\
+        \\    /// The C string of an argument, with no NUL byte.
+        \\    pub(crate) fn arg(&mut self, s: &str) -> *const c_char {
+        \\        if s.as_bytes().contains(&0) {
+        \\            self.put(s.replace(char::from(0), "").as_bytes())
+        \\        } else {
+        \\            self.put(s.as_bytes())
         \\        }
         \\    }
         \\}
@@ -418,7 +461,7 @@ fn abiShared(w: *Writer) !void {
         \\    let mut p: *const c_char = std::ptr::null();
         \\    check(u, unsafe { ztk_widget_path(u, h, &mut p) })?;
         \\    let path = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
-        \\    Ok(Widget { interp, path })
+        \\    Ok(Widget { interp, ui: u, h, path })
         \\}
         \\
         \\/// A C callback of an option such as `command`: f(data, widget).
@@ -701,7 +744,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         }
         try w.writeAll("}\n\nimpl ");
         try goABIName(w, k, O);
-        try w.writeAll(" {\n    fn c(&self, keep: &mut Vec<CString>) -> C");
+        try w.writeAll(" {\n    fn c(&self, keep: &mut Keep) -> C");
         try goABIName(w, k, O);
         try w.writeAll(" {\n        C");
         try goABIName(w, k, O);
@@ -709,7 +752,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         inline for (fields) |n| {
             switch (comptime optFieldOf(@FieldType(O, n))) {
                 .skip => {},
-                .string => try w.print("            {s}: opt_cstr(&self.{s}, keep),\n", .{ n, n }),
+                .string => try w.print("            {s}: keep.opt(&self.{s}),\n", .{ n, n }),
                 .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0),\n", .{ n, n, n, n }),
                 .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v as c_int),\n", .{ n, n, n, n }),
             }
@@ -755,7 +798,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             switch (comptime argOf(Pt.?)) {
                 .widget => if (i == 0) try w.print("        let a{d} = handle(u, &self.w)?;\n", .{i}) else try w.print("        let a{d} = handle(u, {s})?;\n", .{ i, n }),
                 .size => try w.print("        let a{d} = {s};\n", .{ i, n }),
-                .options => try w.print("        let mut keep{d} = Vec::new();\n        let a{d} = {s}.c(&mut keep{d});\n", .{ i, i, n, i }),
+                .options => try w.print("        let mut keep{d} = Keep::new();\n        let a{d} = {s}.c(&mut keep{d});\n", .{ i, i, n, i }),
             }
         }
         switch (comptime retOf(R)) {

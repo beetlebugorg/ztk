@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// The options of a separator. A `None` field keeps its value.
 #[derive(Default)]
@@ -32,16 +32,16 @@ struct CSeparatorOptions {
 }
 
 impl SeparatorOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CSeparatorOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CSeparatorOptions {
         let _ = interp;
         CSeparatorOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            orient: opt_cstr(&self.orient, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            orient: keep.opt(&self.orient),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -57,7 +57,7 @@ impl Ztk {
     pub fn separator(&self, parent: &Widget, o: SeparatorOptions) -> Result<Separator> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_separator_create(u, p, &c, &mut h) })?;
@@ -70,7 +70,7 @@ impl Separator {
     pub fn set(&self, o: SeparatorOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_separator_set(u, a, &c) })
     }

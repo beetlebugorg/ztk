@@ -7,7 +7,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a canvas. A `None` field keeps its value.
 #[derive(Default)]
@@ -93,27 +93,27 @@ struct CCanvasOptions {
 }
 
 impl CanvasOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CCanvasOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CCanvasOptions {
         let (xscrollcommand, xscrollcommand_data) = self.xscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         let (yscrollcommand, yscrollcommand_data) = self.yscrollcommand.map_or((None, std::ptr::null_mut()), |f| scroll_callback(interp, f));
         CCanvasOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            background: opt_cstr(&self.background, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
             set_closeenough: self.closeenough.is_some(),
             closeenough: self.closeenough.unwrap_or(0.0),
             set_confine: self.confine.is_some(),
             confine: self.confine.unwrap_or(false),
-            cursor: opt_cstr(&self.cursor, keep),
+            cursor: keep.opt(&self.cursor),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            insertbackground: opt_cstr(&self.insertbackground, keep),
+            insertbackground: keep.opt(&self.insertbackground),
             set_insertborderwidth: self.insertborderwidth.is_some(),
             insertborderwidth: self.insertborderwidth.map_or(0, i64::from),
             set_insertofftime: self.insertofftime.is_some(),
@@ -122,16 +122,16 @@ impl CanvasOptions {
             insertontime: self.insertontime.map_or(0, i64::from),
             set_insertwidth: self.insertwidth.is_some(),
             insertwidth: self.insertwidth.map_or(0, i64::from),
-            offset: opt_cstr(&self.offset, keep),
+            offset: keep.opt(&self.offset),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
-            scrollregion: opt_cstr(&self.scrollregion, keep),
-            selectbackground: opt_cstr(&self.selectbackground, keep),
+            scrollregion: keep.opt(&self.scrollregion),
+            selectbackground: keep.opt(&self.selectbackground),
             set_selectborderwidth: self.selectborderwidth.is_some(),
             selectborderwidth: self.selectborderwidth.map_or(0, i64::from),
-            selectforeground: opt_cstr(&self.selectforeground, keep),
-            state: opt_cstr(&self.state, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            selectforeground: keep.opt(&self.selectforeground),
+            state: keep.opt(&self.state),
+            takefocus: keep.opt(&self.takefocus),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
             xscrollcommand,
@@ -157,7 +157,7 @@ impl Ztk {
     pub fn canvas(&self, parent: &Widget, o: CanvasOptions) -> Result<Canvas> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_canvas_create(u, p, &c, &mut h) })?;
@@ -170,7 +170,7 @@ impl Canvas {
     pub fn set(&self, o: CanvasOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_canvas_set(u, a, &c) })
     }

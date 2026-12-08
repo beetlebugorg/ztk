@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{c_char, c_int};
 
 /// A new item of a treeview under `parent` ("" for the top) at `index`.
 /// A `None` field keeps its value.
@@ -25,11 +25,11 @@ pub(crate) struct CTreeItem {
 }
 
 impl TreeItem {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CTreeItem> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CTreeItem> {
         let _ = u;
         Ok(CTreeItem {
-            text: opt_cstr(&self.text, keep),
-            values: opt_cstr(&self.values, keep),
+            text: keep.opt(&self.text),
+            values: keep.opt(&self.values),
             set_open: self.open.is_some(),
             open: self.open.unwrap_or(false),
         })
@@ -41,13 +41,13 @@ impl Widget {
     pub fn treeview_insert(&self, parent: &str, index: &str, o: TreeItem) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let parent = cstr(parent);
-        let index = cstr(index);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let parent = keep.arg(parent);
+        let index = keep.arg(index);
         let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_insert(u, h, parent.as_ptr(), index.as_ptr(), &c, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_insert(u, h, parent, index, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -55,18 +55,20 @@ impl Widget {
     pub fn treeview_delete(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_treeview_delete(u, h, item.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_treeview_delete(u, h, item) })
     }
 
     /// The children of an item of a treeview (empty for the top), as a Tcl list (children).
     pub fn treeview_children(&self, item: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_treeview_children(u, h, item.as_ptr(), &mut out, &mut n) })?;
+        check(u, unsafe { ztk_treeview_children(u, h, item, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -74,10 +76,11 @@ impl Widget {
     pub fn treeview_set_cell(&self, item: &str, column: &str, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        let column = cstr(column);
-        let value = cstr(value);
-        check(u, unsafe { ztk_treeview_set_cell(u, h, item.as_ptr(), column.as_ptr(), value.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let column = keep.arg(column);
+        let value = keep.arg(value);
+        check(u, unsafe { ztk_treeview_set_cell(u, h, item, column, value) })
     }
 
     /// The selected items of a treeview, as a Tcl list (selection).
@@ -94,16 +97,18 @@ impl Widget {
     pub fn treeview_select(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_treeview_select(u, h, item.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_treeview_select(u, h, item) })
     }
 
     /// Opens the parents of an item of a treeview and scrolls to it (see).
     pub fn treeview_see(&self, item: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let item = cstr(item);
-        check(u, unsafe { ztk_treeview_see(u, h, item.as_ptr()) })
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_treeview_see(u, h, item) })
     }
 }
 

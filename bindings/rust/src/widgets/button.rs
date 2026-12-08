@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a button. A `None` field keeps its value.
 #[derive(Default)]
@@ -104,10 +104,10 @@ struct CButtonOptions {
 }
 
 impl ButtonOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CButtonOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CButtonOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CButtonOptions {
-            text: opt_cstr(&self.text, keep),
+            text: keep.opt(&self.text),
             command,
             command_data,
             set_state: self.state.is_some(),
@@ -116,27 +116,27 @@ impl ButtonOptions {
             width: self.width.map_or(0, i64::from),
             set_anchor: self.anchor.is_some(),
             anchor: self.anchor.map_or(0, |v| v.c()),
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
-            activebackground: opt_cstr(&self.activebackground, keep),
-            activeforeground: opt_cstr(&self.activeforeground, keep),
-            background: opt_cstr(&self.background, keep),
-            bitmap: opt_cstr(&self.bitmap, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
+            activebackground: keep.opt(&self.activebackground),
+            activeforeground: keep.opt(&self.activeforeground),
+            background: keep.opt(&self.background),
+            bitmap: keep.opt(&self.bitmap),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
-            compound: opt_cstr(&self.compound, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            default_: opt_cstr(&self.default_, keep),
-            disabledforeground: opt_cstr(&self.disabledforeground, keep),
-            font: opt_cstr(&self.font, keep),
-            foreground: opt_cstr(&self.foreground, keep),
+            compound: keep.opt(&self.compound),
+            cursor: keep.opt(&self.cursor),
+            default_: keep.opt(&self.default_),
+            disabledforeground: keep.opt(&self.disabledforeground),
+            font: keep.opt(&self.font),
+            foreground: keep.opt(&self.foreground),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            highlightbackground: opt_cstr(&self.highlightbackground, keep),
-            highlightcolor: opt_cstr(&self.highlightcolor, keep),
+            highlightbackground: keep.opt(&self.highlightbackground),
+            highlightcolor: keep.opt(&self.highlightcolor),
             set_highlightthickness: self.highlightthickness.is_some(),
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
-            image: opt_cstr(&self.image, keep),
+            image: keep.opt(&self.image),
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
             set_overrelief: self.overrelief.is_some(),
@@ -151,7 +151,7 @@ impl ButtonOptions {
             repeatdelay: self.repeatdelay.map_or(0, i64::from),
             set_repeatinterval: self.repeatinterval.is_some(),
             repeatinterval: self.repeatinterval.map_or(0, i64::from),
-            takefocus: opt_cstr(&self.takefocus, keep),
+            takefocus: keep.opt(&self.takefocus),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
@@ -172,7 +172,7 @@ impl Ztk {
     pub fn button(&self, parent: &Widget, o: ButtonOptions) -> Result<Button> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_button_create(u, p, &c, &mut h) })?;
@@ -185,7 +185,7 @@ impl Button {
     pub fn set(&self, o: ButtonOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_button_set(u, a, &c) })
     }

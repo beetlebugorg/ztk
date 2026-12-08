@@ -5,7 +5,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of `event generate`. `sequence` is the event, such as
 /// "<Button-1>" or "<<Changed>>".
@@ -55,7 +55,7 @@ pub(crate) struct CEventGenerate {
 }
 
 impl EventGenerate {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Vec<CString>) -> Result<CEventGenerate> {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CEventGenerate> {
         let _ = u;
         Ok(CEventGenerate {
             set_x: self.x.is_some(),
@@ -68,7 +68,7 @@ impl EventGenerate {
             rooty: self.rooty.map_or(0, i64::from),
             set_button: self.button.is_some(),
             button: self.button.map_or(0, i64::from),
-            keysym: opt_cstr(&self.keysym, keep),
+            keysym: keep.opt(&self.keysym),
             set_delta: self.delta.is_some(),
             delta: self.delta.map_or(0, i64::from),
             set_state: self.state.is_some(),
@@ -77,8 +77,8 @@ impl EventGenerate {
             width: self.width.map_or(0, i64::from),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
-            data: opt_cstr(&self.data, keep),
-            when: opt_cstr(&self.when, keep),
+            data: keep.opt(&self.data),
+            when: keep.opt(&self.when),
             set_warp: self.warp.is_some(),
             warp: self.warp.unwrap_or(false),
         })
@@ -90,19 +90,20 @@ impl Widget {
     pub fn bind(&self, sequence: &str, command: EventCommand) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let sequence = cstr(sequence);
+        let mut keep = Keep::new();
+        let sequence = keep.arg(sequence);
         let (command, command_data) = event_callback(self.interp, command);
-        check(u, unsafe { ztk_bind(u, h, sequence.as_ptr(), command, command_data) })
+        check(u, unsafe { ztk_bind(u, h, sequence, command, command_data) })
     }
 
     /// Sends the event of sequence to the widget (event generate).
     pub fn event_generate(&self, sequence: &str, o: EventGenerate) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let sequence = cstr(sequence);
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
+        let sequence = keep.arg(sequence);
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_event_generate(u, h, sequence.as_ptr(), &c) })
+        check(u, unsafe { ztk_event_generate(u, h, sequence, &c) })
     }
 
     /// Gives the keyboard focus to the widget, when its window has the focus (focus).

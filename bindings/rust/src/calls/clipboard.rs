@@ -19,8 +19,9 @@ impl Widget {
     pub fn clipboard_append(&self, text: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        let text = cstr(text);
-        check(u, unsafe { ztk_clipboard_append(u, h, text.as_ptr()) })
+        let mut keep = Keep::new();
+        let text = keep.arg(text);
+        check(u, unsafe { ztk_clipboard_append(u, h, text) })
     }
 
     /// The text of the clipboard (clipboard get).

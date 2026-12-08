@@ -6,7 +6,7 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{c_char, c_int, c_void};
 
 /// The options of a ttk_scrollbar. A `None` field keeps its value.
 #[derive(Default)]
@@ -35,18 +35,18 @@ struct CTtkScrollbarOptions {
 }
 
 impl TtkScrollbarOptions {
-    fn c(self, interp: *mut TclInterp, keep: &mut Vec<CString>) -> CTtkScrollbarOptions {
+    fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkScrollbarOptions {
         let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
         CTtkScrollbarOptions {
-            a11y_name: opt_cstr(&self.a11y.name, keep),
-            a11y_description: opt_cstr(&self.a11y.description, keep),
+            a11y_name: keep.opt(&self.a11y.name),
+            a11y_description: keep.opt(&self.a11y.description),
             command,
             command_data,
-            orient: opt_cstr(&self.orient, keep),
-            takefocus: opt_cstr(&self.takefocus, keep),
-            cursor: opt_cstr(&self.cursor, keep),
-            style: opt_cstr(&self.style, keep),
-            class_: opt_cstr(&self.class_, keep),
+            orient: keep.opt(&self.orient),
+            takefocus: keep.opt(&self.takefocus),
+            cursor: keep.opt(&self.cursor),
+            style: keep.opt(&self.style),
+            class_: keep.opt(&self.class_),
         }
     }
 }
@@ -62,7 +62,7 @@ impl Ztk {
     pub fn ttk_scrollbar(&self, parent: &Widget, o: TtkScrollbarOptions) -> Result<TtkScrollbar> {
         let u = ui(parent);
         let p = parent_handle(u, parent)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(parent.interp, &mut keep);
         let mut h = 0u64;
         check(u, unsafe { ztk_ttk_scrollbar_create(u, p, &c, &mut h) })?;
@@ -75,7 +75,7 @@ impl TtkScrollbar {
     pub fn set(&self, o: TtkScrollbarOptions) -> Result<()> {
         let u = ui(&self.w);
         let a = handle(u, &self.w)?;
-        let mut keep = Vec::new();
+        let mut keep = Keep::new();
         let c = o.c(self.w.interp, &mut keep);
         check(u, unsafe { ztk_ttk_scrollbar_set(u, a, &c) })
     }
