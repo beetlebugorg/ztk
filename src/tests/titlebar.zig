@@ -224,3 +224,48 @@ test "titlebar: wm iconify and wm state iconic ask to minimize the window" {
     try t.expectEqual(n0 + 2, h.head.actions.items.len);
     try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
 }
+
+test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh0 = barH(&h);
+    _ = try h.eval(
+        \\set tb [ztk::titlebar .]
+        \\button $tb.b -text Go -command {set ran 1}
+        \\pack $tb.b -side left -padx 8
+        \\set got {}
+        \\update
+    );
+    // The bar is the row of the drawn title bar: no second row, and the
+    // buttons of the window stay clear.
+    try t.expectEqualStrings("0", try h.eval("winfo y .titlebar"));
+    try t.expectEqualStrings("titlebar", try h.eval("winfo manager .titlebar"));
+    const bh = barH(&h);
+    try t.expect(bh >= bh0);
+    var buf: [16]u8 = undefined;
+    try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "{d}", .{bh}), try h.eval("winfo y .f"));
+    const l = titlebar.Layout.of(400, bh, true);
+    const right = try std.fmt.parseInt(i32, try h.eval("expr {[winfo x .titlebar] + [winfo width .titlebar]}"), 10);
+    try t.expect(right <= l.buttons[@backingInt(titlebar.Button.minimize)].?.x);
+    // A press on the widget reaches it, and the window does not move.
+    const n = h.head.actions.items.len;
+    const bx = try std.fmt.parseFloat(f32, try h.eval("expr {[winfo rootx .titlebar.b] + [winfo width .titlebar.b] / 2}"));
+    const by = try std.fmt.parseFloat(f32, try h.eval("expr {[winfo rooty .titlebar.b] + [winfo height .titlebar.b] / 2}"));
+    h.head.pointerMove(h.win, bx, by);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(n, h.head.actions.items.len);
+    try t.expectEqualStrings("1", try h.eval("set ran"));
+    // A press on the empty part of the bar moves the window.
+    h.head.advance(1000);
+    h.head.pointerMove(h.win, 200, 5);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
+    // destroy gives the bar back: the title row is as before.
+    _ = try h.eval("destroy .titlebar; update");
+    try t.expectEqual(bh0, barH(&h));
+}

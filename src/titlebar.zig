@@ -181,18 +181,53 @@ fn barHeight(top: *Widget, bar: *const Style) i32 {
 }
 
 /// The height of the bar of a toplevel, or 0 when the toplevel has none.
+/// With widgets in the bar (`ztk::titlebar`), the bar has their height
+/// when it is the larger.
 pub fn height(top: *Widget) i32 {
     const app = top.app;
     _ = decorations(app, top) orelse return 0;
     const bar = barStyle(top);
-    return barHeight(top, &bar);
+    const own = barHeight(top, &bar);
+    const cb = app.wmOf(top).content.bar orelse return own;
+    return @max(own, cb.req.h);
+}
+
+/// True when the core draws the bar of the toplevel.
+pub fn active(top: *Widget) bool {
+    return decorations(top.app, top) != null;
+}
+
+/// The room of the widgets of `ztk::titlebar` in the bar that the core
+/// draws: the height of the bar, and at the right the buttons.
+pub fn slots(top: *Widget) plat.TitlebarSlots {
+    const lo = layoutOf(top) orelse return .{};
+    var left = lo.l.width;
+    for (lo.l.buttons) |r| if (r) |b| {
+        left = @min(left, b.x);
+    };
+    const bar = barStyle(top);
+    return .{
+        .height = @floatFromInt(barHeight(top, &bar)),
+        .left = 0,
+        .right = @floatFromInt(lo.l.width - left + button_gap),
+    };
+}
+
+/// True when the point of the window is on a widget of `ztk::titlebar`:
+/// the widget gets the event, and the bar does not move the window.
+fn onContent(top: *Widget, x: i32, y: i32) bool {
+    const cb = top.app.wmOf(top).content.bar orelse return false;
+    var buf: [64]geom.Rect = undefined;
+    for (@import("titlebar_content.zig").holes(cb, &buf)) |r| {
+        if (x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h) return true;
+    }
+    return false;
 }
 
 fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     const app = top.app;
     const d = decorations(app, top) orelse return null;
-    const bar = barStyle(top);
-    return .{ .l = Layout.of(top.geom.w, barHeight(top, &bar), resizable(app, top)), .d = d };
+    return .{ .l = Layout.of(top.geom.w, height(top), resizable(app, top)), .d = d };
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
@@ -243,7 +278,8 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
     const edges = hasEdges(app, top, lo.d);
     switch (ev) {
         .motion => |m| {
-            const h = hit(lo.l, top.geom.h, edges, floor(m.x), floor(m.y));
+            var h = hit(lo.l, top.geom.h, edges, floor(m.x), floor(m.y));
+            if (h == .title and st.pressed == null and onContent(top, floor(m.x), floor(m.y))) h = .none;
             if (st.pressed != null) {
                 setHover(top, st, if (h == .button and h.button == st.pressed.?) st.pressed else null);
                 return true;
@@ -263,7 +299,8 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             return true;
         },
         .button => |b| {
-            const h = hit(lo.l, top.geom.h, edges, floor(b.x), floor(b.y));
+            var h = hit(lo.l, top.geom.h, edges, floor(b.x), floor(b.y));
+            if (h == .title and b.pressed and onContent(top, floor(b.x), floor(b.y))) h = .none;
             if (!b.pressed) {
                 const p = st.pressed orelse return h != .none;
                 st.pressed = null;
@@ -330,12 +367,16 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     try paint.styledBox(b, .{ .x = 0, .y = 0, .w = l.width, .h = l.height }, &ps.bar);
     var text = ps.bar;
     if (!lo.d.active) text.color.a = @intFromFloat(@as(f32, @floatFromInt(text.color.a)) * 0.55);
-    const title = titleOf(app, top);
-    const tw = paint.textSize(app, title, text.font).w;
-    // A long title starts at the left of its box, and the box clips it.
-    b.pushClip(l.title);
-    try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
-    b.popClip();
+    // With widgets in the bar (`ztk::titlebar`) the script has the row,
+    // and the bar shows no title.
+    if (app.wmOf(top).content.bar == null) {
+        const title = titleOf(app, top);
+        const tw = paint.textSize(app, title, text.font).w;
+        // A long title starts at the left of its box, and the box clips it.
+        b.pushClip(l.title);
+        try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
+        b.popClip();
+    }
     for (l.buttons, 0..) |r, i| if (r) |box| {
         const which: Button = @fromBackingInt(@intCast(i));
         const on = st.hover == which or st.pressed == which;

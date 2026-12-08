@@ -41,7 +41,7 @@ The path of the frame, such as `.titlebar`, or `.top.titlebar` for a toplevel `.
 |---|---|
 | Windows | Not yet |
 | macOS | Yes |
-| Linux, Wayland | Not yet |
+| Linux, Wayland | Yes, when ztk draws the title bar (client-side decorations, as on GNOME and weston). The frame takes the row of that bar, up to the buttons minimize, maximize, and close at the right, and the bar shows no title. With a title bar of the compositor the command gives the error `ZTK TITLEBAR UNAVAILABLE`. |
 | Linux, X11 | Not yet |
 | Web | No |
 | iOS, Android | No |

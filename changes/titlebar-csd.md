@@ -1,0 +1,1 @@
+- `ztk::titlebar` works on Wayland when ztk draws the title bar: the frame takes the row of the bar, and the window buttons stay at the right.
