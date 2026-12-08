@@ -1,1 +1,0 @@
-- **libztk builds on Windows** (#889). `zig build libztk` for an x86-64 Windows target writes `tcl86t.dll` and `tk86t.dll`, with their import libraries, and `Tk_Init` opens Win32 windows. `tk86t.dll` imports `tcl86t.dll` by name and has `Tk_GetHINSTANCE`. `tests/libztk.sh` builds and runs its C programs there. tkinter on Windows comes with #890.

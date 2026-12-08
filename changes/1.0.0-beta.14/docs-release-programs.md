@@ -1,2 +1,0 @@
-- **Changed:** the docs deploy builds the site with the release programs only: the ztk program and web files of the release, and the Flight Manual action at its release. It compiles nothing.
-- **Fixed:** the reference page of `tk accessible` has no link to a command with no page, which stopped the build of the site.

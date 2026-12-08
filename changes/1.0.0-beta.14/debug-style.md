@@ -1,1 +1,0 @@
-- `ztk::debug style pathName` gives the style that ztk computed for a widget: the border, the padding, the margin, the radius, the outline, the colors, the font, and the shadow.

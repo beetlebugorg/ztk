@@ -1,1 +1,0 @@
-- **`ztk --headless --clock real`** follows the clock of the system, so `after 1000` waits one second. `--clock virtual`, the default, fires each timer at once, as before: a run gives the same result each time and takes no real time. A script that plays sound with `ztcl::audio configure -device default` needs the real clock, because the sound device runs in real time.

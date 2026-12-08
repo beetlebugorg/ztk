@@ -1,3 +1,0 @@
-- Add the theme `ember`: `ztk::style theme ember`, `ttk::style theme use ember`, or `ztk --theme ember`. It has warm paper, white controls, a green default button, a red `danger` class, and the ember accent for focus and checks, the same on each platform. The style guide of `tools/guide/` writes it from one spec, with the palette of the docs sites.
-- The CPU renderer draws a box shadow faster: the inside of an outer shadow and of an inset shade skips the distance of each pixel, with the same bytes.
-- The search preview of the docs site shows the pictures of a widget page as a row, as the page does.

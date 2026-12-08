@@ -1,1 +1,0 @@
-- **Changed:** `ztk_entry_icursor`, `ztk_entry_select`, and `ztk_entry_select_clear` run the code of the entry with no words of Tcl, as `ztk_entry_get` does. `EntryIcursor` from Go went from 126 ns to 59 ns, and to 38 ns in a `Batch`, on an Apple M-series Mac (2026-12-07, `go test -bench Icursor` in `bindings/go`, ReleaseFast).

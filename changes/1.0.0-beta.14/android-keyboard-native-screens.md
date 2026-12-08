@@ -1,1 +1,0 @@
-- **No soft keyboard over the native screens of Android.** An app of `ztk::android` screens opened the keyboard at its start when a hidden Tk widget had the focus, since ztk#1633. The keyboard now opens for a Tk widget only while the Tk surface shows.

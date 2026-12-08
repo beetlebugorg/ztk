@@ -1,1 +1,0 @@
-- **Fixed:** the reference has `tk accessible`, and its examples of `text -endline` and of the error of `tk print` match the program again.
