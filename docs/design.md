@@ -16,8 +16,18 @@ Ember has warm paper behind white controls, a 1 px line in the color of the text
 
 Each color, space, radius, and line of Ember is a token. A widget names tokens and never a raw value.
 
-- [`ember.tokens.json`](https://beetlebug.org/ztk/design/guide/ember.tokens.json): the tokens in the format of the Design Tokens Community Group, for design tools.
+- [`ember.tokens.json`](https://beetlebug.org/ztk/design/guide/ember.tokens.json): all the tokens in one file, in the format of the Design Tokens Community Group. The colors of the light mode are in `color.light`, and the colors of the dark mode are in `color.dark`.
+- [`ember.light.tokens.json`](https://beetlebug.org/ztk/design/guide/ember.light.tokens.json) and [`ember.dark.tokens.json`](https://beetlebug.org/ztk/design/guide/ember.dark.tokens.json): one file for each mode. The two files have the same names, such as `color.accent`, so that a tool can import them as two modes of one set of variables.
+- [`ember.sets.tokens.json`](https://beetlebug.org/ztk/design/guide/ember.sets.tokens.json): the sets and the themes of Tokens Studio. The set `core` has the space, radius, line, type, motion, and shadows. The sets `light` and `dark` have the colors. The themes Light and Dark each turn on `core` and one set of colors.
 - [`ember.spec.json`](https://beetlebug.org/ztk/design/guide/ember.spec.json): the widgets, their states, their rules, and the result of each rule.
+
+### Use the tokens in a design tool
+
+A shadow names its color, such as `{color.shade-press}`, so it follows the mode. A color with alpha is `#rrggbbaa`. The type is Inter, the font of the widgets.
+
+- Penpot: open the panel Tokens, select Import, and select `ember.sets.tokens.json`. Penpot makes the sets `core`, `light`, and `dark`, and the themes Light and Dark. Turn on a theme to apply its colors.
+- Figma: install the plugin Tokens Studio for Figma. Load `ember.sets.tokens.json` as a file source. Then select Export to Figma, and select the themes. The plugin makes one collection of variables with the modes Light and Dark.
+- Another tool: import `ember.light.tokens.json` and `ember.dark.tokens.json` as two modes, or `ember.tokens.json` as one set.
 
 ## How the guide is made
 

@@ -49,41 +49,95 @@ proc export::dimensions {sizes} {
     return [json::obj $out "  "]
 }
 
+# A color of the palette as a token value: #rrggbb stays; rgba(r,g,b,a)
+# becomes #rrggbbaa, the form that design tools read.
+proc export::hex {color} {
+    if {![regexp {^rgba\((\d+),(\d+),(\d+),([0-9.]+)\)$} $color -> r g b a]} { return $color }
+    return [format #%02x%02x%02x%02x $r $g $b [expr {round($a * 255)}]]
+}
+
+# The color tokens of one scheme.
+proc export::scheme {scheme {ind "    "}} {
+    set group {}
+    dict for {name color} [dict get $::spec::palette $scheme] {
+        set role [expr {[dict exists $::spec::roles $name] ? [dict get $::spec::roles $name] : ""}]
+        lappend group $name [token color [hex $color] $role]
+    }
+    return [json::obj $group $ind]
+}
+
 proc export::colors {} {
     set out {}
-    foreach scheme {light dark} {
-        set group {}
-        dict for {name color} [dict get $::spec::palette $scheme] {
-            set role [expr {[dict exists $::spec::roles $name] ? [dict get $::spec::roles $name] : ""}]
-            lappend group $name [token color $color $role]
-        }
-        lappend out $scheme [json::obj $group "    "]
-    }
+    foreach scheme {light dark} { lappend out $scheme [scheme $scheme] }
     return [json::obj $out "  "]
 }
 
 proc export::type {} {
     set out {}
     dict for {name v} $::spec::type {
-        set value [json::obj [list fontSize [json::s [lindex $v 0]px] fontWeight [lindex $v 1]] "      "]
+        set value [json::obj [list fontFamily [json::s Inter] fontSize [json::s [lindex $v 0]px] fontWeight [lindex $v 1]] "      "]
         lappend out $name [json::obj [list {$type} [json::s typography] {$value} $value] "    "]
     }
     return [json::obj $out "  "]
 }
 
-proc export::tokens {} {
-    set shade {}
-    dict for {name v} $::spec::shades { lappend shade $name [token shadow [lrange $v 0 3] [lindex $v 4]] }
+# The shadow tokens. Each one names the color of its kind by reference,
+# such as {color.shade-press}, so a mode of color gives the shadow of the
+# mode. PREFIX is the path of the color group: "color" when the mode is
+# the only color group, "color.light" in ember.tokens.json.
+proc export::shades {prefix} {
+    set out {}
+    dict for {name v} $::spec::shades {
+        lassign $v inset x y blur desc
+        set ref [expr {$name eq "rest" ? "shade" : "shade-$name"}]
+        set value [json::obj [list color [json::s "{$prefix.$ref}"] offsetX [json::s [expr {$x eq "0" ? "0px" : $x}]] \
+            offsetY [json::s $y] blur [json::s $blur] spread [json::s 0px] inset [expr {$inset eq "inset" ? "true" : "false"}]] "      "]
+        lappend out $name [json::obj [list {$type} [json::s shadow] {$value} $value {$description} [json::s $desc]] "    "]
+    }
+    return [json::obj $out "  "]
+}
+
+# The groups with no mode: everything but color and shade.
+proc export::core {} {
     set motion {}
     dict for {name v} $::spec::motion { lappend motion $name [token duration [lindex $v 0] [lindex $v 1]] }
-    return [json::obj [list \
-        color [colors] \
+    return [list \
         space [dimensions $::spec::space] \
         radius [dimensions $::spec::radius] \
         line [dimensions $::spec::lines] \
         type [type] \
-        shade [json::obj $shade "  "] \
-        motion [json::obj $motion "  "]]]
+        motion [json::obj $motion "  "]]
+}
+
+# ember.tokens.json: one file, with the color of each scheme in its own
+# group (color.light, color.dark); the shadows use the light colors.
+proc export::tokens {} {
+    return [json::obj [list color [colors] {*}[core] shade [shades color.light]]]
+}
+
+# ember.SCHEME.tokens.json: one file for each mode, with the same names in
+# each, for a tool that imports one file as one mode of its variables.
+proc export::mode {scheme} {
+    return [json::obj [list color [scheme $scheme] {*}[core] shade [shades color]]]
+}
+
+# ember.sets.tokens.json: the sets and themes of Tokens Studio, which
+# Penpot also imports. The set core has the tokens with no mode and the
+# shadows; the sets light and dark have the colors; a theme turns on core
+# and one scheme.
+proc export::sets {} {
+    set core [json::obj [list {*}[core] shade [shades color]] "  "]
+    set themes {}
+    foreach scheme {light dark} {
+        set name [string totitle $scheme]
+        set on [json::obj [list core [json::s enabled] $scheme [json::s enabled]] "      "]
+        lappend themes [json::obj [list id [json::s $scheme] name [json::s $name] selectedTokenSets $on] "    "]
+    }
+    set meta [json::obj [list tokenSetOrder [json::strings {core light dark} "    "]] "  "]
+    return [json::obj [list core $core \
+        light [json::obj [list color [scheme light "      "]] "  "] \
+        dark [json::obj [list color [scheme dark "      "]] "  "] \
+        {$themes} [json::arr $themes "  "] {$metadata} $meta]]
 }
 
 # One widget page: its states, its rules as CSS, and its behavior.
@@ -129,4 +183,7 @@ proc export::write {name text} {
 }
 
 export::write ember.tokens.json [export::tokens]
+export::write ember.light.tokens.json [export::mode light]
+export::write ember.dark.tokens.json [export::mode dark]
+export::write ember.sets.tokens.json [export::sets]
 export::write ember.spec.json [export::spec]

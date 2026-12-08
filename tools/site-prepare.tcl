@@ -259,7 +259,7 @@ if {$ztclProg ne "" && $chromeProg ne ""} {
 }
 file delete -force $guide
 file mkdir $guide
-foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
+foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
     file copy [file join tools guide out $f] $guide
 }
 puts "site-prepare: the Ember guide in guide/"
