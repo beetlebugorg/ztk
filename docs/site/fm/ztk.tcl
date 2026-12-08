@@ -1587,7 +1587,15 @@ proc z::files {} {
     # The page of the web build (tools/site-prepare.tcl writes it as
     # zig-out/fm/play.html), with its top bar.
     if {[fm::kind zig-out/fm/play.html] eq "file"} {
-        lappend out play/index.html [fillHeader [fm::read zig-out/fm/play.html] ../ ""]
+        # The page gets the script of the color theme and kit/bb.js, as
+        # each other page: the theme button of the top bar needs them.
+        variable themeHead
+        set html [fillHeader [fm::read zig-out/fm/play.html] ../ ""]
+        if {[string first assets/kit/bb.js $html] < 0} {
+            set i [string first </head> $html]
+            set html "[string range $html 0 [expr {$i - 1}]][string map {{src="assets/} {src="../assets/}} $themeHead]\n[string range $html $i end]"
+        }
+        lappend out play/index.html $html
     }
     variable apps
     dict for {name app} $apps { lappend out [dict get $app page]index.html [fillHeader [appPage $name] [rel [dict get $app page] ""] ""] }
