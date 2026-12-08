@@ -18,7 +18,7 @@ ztk::accessible PATHNAME ?-name TEXT? ?-description TEXT?
 
 With no option, the command gives a dict of `-name` and `-description`.
 
-## The command of Tk 9.1
+### The command of Tk 9.1
 
 `tk accessible` of Tk 9.1 also works, so a script for Tk 9.1 runs unchanged. Both commands set the same texts.
 
@@ -42,18 +42,18 @@ An empty string, or the dict with no option.
 | `bad window path name "W"` | No widget has the name. |
 | `bad option "X": must be -name or -description` | Another option. |
 
+## Platforms
+
+All platforms. On a backend with no screen reader, the texts stay set, and `tk accessible check_screenreader` gives 0.
+
 ## Example
-
-<!-- tabs -->
-
-<!-- tab: Tcl -->
 
 ```tcl
 button .fav -text ★ -command toggle
 ztk::accessible .fav -name Favorite -description "Marks the item"
 ```
 
-<!-- tab: Zig -->
+The same in Zig:
 
 ```zig
 const fav = try ztk.Label.create(&ui, ui.root(), .{
@@ -61,8 +61,6 @@ const fav = try ztk.Label.create(&ui, ui.root(), .{
     .a11y = .{ .name = "Favorite", .description = "Marks the item" },
 });
 ```
-
-<!-- end tabs -->
 
 ## See also
 

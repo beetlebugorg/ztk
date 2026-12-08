@@ -2,6 +2,14 @@
 
 A canvas for a scene that stays cheap. The backdrop is drawn once into one image, and each animation has a frame rate and an end. With no running animation, the scene draws no frame.
 
+A scene of many small items costs CPU in each frame, and a timer with no end keeps the app busy all day. `ztk::scene` makes the cheap way the short way:
+
+- Draw the parts that do not move in `backdrop`. A thousand rectangles become one image.
+- Move a few items in `animate`, with a low `-fps` for a slow effect.
+- Give each animation an end. The scene then stops, and the app is idle.
+
+A frame of SCRIPT that takes more than half of its time (for example 50 ms at 10 frames a second) counts as slow. The first slow frame of an animation writes one line to stderr with the scene, the script, and the time.
+
 ## Synopsis
 
 ```tcl
@@ -26,16 +34,6 @@ ztk::scene info PATHNAME
 | `stop ID` | subcommand | | Ends the animation. |
 | `info PATHNAME` | subcommand | | Gives a dict: `items` (the count of items of the canvas), `bakes` (the count of draws of the backdrop), `density`, and `animations`: for each ID, `fps`, `runs`, `slow`, `worst` (in milliseconds), and `state` (`running` or `waiting`). |
 
-## Why
-
-A scene of many small items costs CPU in each frame, and a timer with no end keeps the app busy all day. `ztk::scene` makes the cheap way the short way:
-
-- Draw the parts that do not move in `backdrop`. A thousand rectangles become one image.
-- Move a few items in `animate`, with a low `-fps` for a slow effect.
-- Give each animation an end. The scene then stops, and the app is idle.
-
-A frame of SCRIPT that takes more than half of its time (for example 50 ms at 10 frames a second) counts as slow. The first slow frame of an animation writes one line to stderr with the scene, the script, and the time.
-
 ## Return value
 
 `create` gives PATHNAME. `animate` gives the ID. The others give an empty string, except `info`.
@@ -54,8 +52,6 @@ A frame of SCRIPT that takes more than half of its time (for example 50 ms at 10
 All platforms and the headless backend. The scene needs no capability: it uses `ztk::clock` and `after`.
 
 ## Example
-
-A street at night. The sky and the houses are the backdrop. A walker moves for 15 seconds, and then the scene is still.
 
 ```tcl
 ztk::scene create .street -width 400 -height 120 -background #0e0d1f
@@ -77,6 +73,8 @@ ztk::scene animate .street {
 # A window lights up.
 ztk::scene paint .street #ffd27a 36 76 40 80
 ```
+
+A street at night. The sky and the houses are the backdrop. A walker moves for 15 seconds, and then the scene is still.
 
 ## See also
 
