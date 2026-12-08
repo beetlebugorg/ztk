@@ -227,6 +227,7 @@ const DeviceFns = struct {
     vkCmdSetViewport: c.PFN_vkCmdSetViewport = null,
     vkCmdSetScissor: c.PFN_vkCmdSetScissor = null,
     vkCmdClearAttachments: c.PFN_vkCmdClearAttachments = null,
+    vkCmdCopyImage: c.PFN_vkCmdCopyImage = null,
     vkCmdDraw: c.PFN_vkCmdDraw = null,
     vkCmdCopyImageToBuffer: c.PFN_vkCmdCopyImageToBuffer = null,
     vkCmdCopyBufferToImage: c.PFN_vkCmdCopyBufferToImage = null,
@@ -345,6 +346,8 @@ pub const Stats = struct {
     drawn: [4]usize = .{ 0, 0, 0, 0 },
     /// The boxes of the last frame that `slice` cut into nine pieces.
     sliced: usize = 0,
+    /// The last draw moved the pixels of a node (`History.scrollOf`).
+    moved: bool = false,
 };
 
 /// The push constants of both shaders: the size of the scene, and the
@@ -384,6 +387,11 @@ pub const Vulkan = struct {
     damage: ?renderer_mod.Damage = null,
     /// The image and the damage of the draw being recorded with `load_pass`.
     load: ?Load = null,
+    /// The image that a move of the pixels of a target goes through
+    /// (`History.scrollOf`), as large as the largest target so far.
+    scratch: c.VkImage = null,
+    scratch_memory: c.VkDeviceMemory = null,
+    scratch_size: [2]u32 = .{ 0, 0 },
     set_layout: c.VkDescriptorSetLayout = null,
     desc_pool: c.VkDescriptorPool = null,
     desc_set: c.VkDescriptorSet = null,
@@ -542,6 +550,8 @@ pub const Vulkan = struct {
             if (v.set_layout != null) v.dfn.vkDestroyDescriptorSetLayout.?(v.device, v.set_layout, null);
             if (v.render_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.render_pass, null);
             if (v.load_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.load_pass, null);
+            if (v.scratch != null) v.dfn.vkDestroyImage.?(v.device, v.scratch, null);
+            if (v.scratch_memory != null) v.dfn.vkFreeMemory.?(v.device, v.scratch_memory, null);
             v.flat.deinit(v.gpa);
             if (v.fence != null) v.dfn.vkDestroyFence.?(v.device, v.fence, null);
             if (v.pool != null) v.dfn.vkDestroyCommandPool.?(v.device, v.pool, null);
@@ -1220,7 +1230,7 @@ pub const Vulkan = struct {
         const t = try v.gpa.create(Target);
         errdefer v.gpa.destroy(t);
         t.* = .{ .width = width, .height = height };
-        try v.createImage(width, height, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT, &t.image, &t.memory);
+        try v.createImage(width, height, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &t.image, &t.memory);
         errdefer {
             v.dfn.vkDestroyImage.?(v.device, t.image, null);
             v.dfn.vkFreeMemory.?(v.device, t.memory, null);
@@ -1308,7 +1318,7 @@ pub const Vulkan = struct {
         ii.arrayLayers = 1;
         ii.samples = c.VK_SAMPLE_COUNT_1_BIT;
         ii.tiling = if (linear) c.VK_IMAGE_TILING_LINEAR else c.VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
-        ii.usage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        ii.usage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         ii.sharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
         ii.initialLayout = c.VK_IMAGE_LAYOUT_UNDEFINED;
         const cr = v.dfn.vkCreateImage.?(v.device, &ii, null, &t.image);
@@ -1475,43 +1485,102 @@ pub const Vulkan = struct {
         const flat = try scene.flattened(v.gpa, &v.flat);
         const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
         var dmg: renderer_mod.Damage = .{};
+        // A scroll of one node moves the pixels of its clip and draws the
+        // part that comes into view.
+        var move: ?renderer_mod.History.Scroll = null;
+        if (v.shortcuts) if (t.history.scrollOf(scene, key)) |sc| {
+            if (!renderer_mod.History.mostly(&sc.damage, t.width, t.height)) move = sc;
+        };
         // A damage of half the target or more draws in full: a draw of
         // each box redraws the quads that cross several boxes.
-        const whole = !v.shortcuts or t.history.damage(&flat, key, &dmg) or
+        const whole = if (move) |sc| blk: {
+            dmg = sc.damage;
+            break :blk false;
+        } else !v.shortcuts or t.history.damage(&flat, key, &dmg) or
             renderer_mod.History.mostly(&dmg, t.width, t.height);
         t.history.forget();
+        if (move != null) try v.ensureScratch(t.width, t.height);
+        v.stats.moved = false;
         const extent: c.VkExtent2D = .{ .width = t.width, .height = t.height };
         const held: c.VkImageLayout = if (t.fd >= 0) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         if (whole) {
             v.damage = null;
             try v.record(scene, atlas, v.render_pass, t.framebuffer, extent, 0);
         } else {
+            // A reader of the pixels reads the moved area too.
             v.damage = dmg;
-            if (dmg.n == 0) {
+            if (move) |sc| v.damage.?.add(sc.area);
+            if (dmg.n == 0 and move == null) {
                 v.stats = .{};
-                try v.keep(t, &flat, key);
+                try v.keep(t, scene, &flat, key);
                 return;
             }
-            v.load = .{ .image = t.image, .layout = held, .damage = dmg };
+            v.load = .{ .image = t.image, .layout = held, .damage = dmg, .move = move };
+            v.stats.moved = move != null;
             defer v.load = null;
             try v.record(scene, atlas, v.load_pass, t.framebuffer, extent, 0);
         }
         // An exported image goes to the compositor in the general layout.
         if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         try v.submitAndWait();
-        try v.keep(t, &flat, key);
+        try v.keep(t, scene, &flat, key);
     }
 
     /// Records that T holds FLAT. A list that `flattened` made moves to the
     /// history with no copy; the quads of a scene with no nodes are copied.
-    fn keep(v: *Vulkan, t: *Target, flat: *const Scene, key: u64) !void {
+    fn keep(v: *Vulkan, t: *Target, scene: *const Scene, flat: *const Scene, key: u64) !void {
+        try t.history.keepRaw(v.gpa, scene);
         if (flat.quads.items.ptr == v.flat.quads.items.ptr) {
             t.history.take(&v.flat.quads, flat, key);
         } else try t.history.remember(v.gpa, flat, key);
     }
 
     /// The image and the damage of a draw with `load_pass`, for `record`.
-    const Load = struct { image: c.VkImage, layout: c.VkImageLayout, damage: renderer_mod.Damage };
+    const Load = struct { image: c.VkImage, layout: c.VkImageLayout, damage: renderer_mod.Damage, move: ?renderer_mod.History.Scroll = null };
+
+    /// Makes `scratch` at least W by H.
+    fn ensureScratch(v: *Vulkan, w: u32, h: u32) !void {
+        if (v.scratch != null and v.scratch_size[0] >= w and v.scratch_size[1] >= h) return;
+        if (v.scratch != null) {
+            _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+            v.dfn.vkDestroyImage.?(v.device, v.scratch, null);
+            v.dfn.vkFreeMemory.?(v.device, v.scratch_memory, null);
+            v.scratch = null;
+            v.scratch_memory = null;
+        }
+        const sw = @max(w, v.scratch_size[0]);
+        const sh = @max(h, v.scratch_size[1]);
+        try v.createImage(sw, sh, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &v.scratch, &v.scratch_memory);
+        v.scratch_size = .{ sw, sh };
+    }
+
+    /// Records the move of the pixels of the area of SC by (dx, dy) in
+    /// IMAGE, which is in the layout LAYOUT: the pixels that still show go
+    /// to `scratch` and back to their new place. A copy within one image
+    /// must not overlap, so it takes two. The image ends in the layout of
+    /// a transfer destination.
+    fn recordMove(v: *Vulkan, image: c.VkImage, layout: c.VkImageLayout, sc: renderer_mod.History.Scroll) void {
+        const a = sc.area;
+        // The new place of the pixels that still show, and where they were.
+        const x0 = @max(a[0], a[0] + sc.dx);
+        const y0 = @max(a[1], a[1] + sc.dy);
+        const x1 = @min(a[2], a[2] + sc.dx);
+        const y1 = @min(a[3], a[3] + sc.dy);
+        const sub: c.VkImageSubresourceLayers = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
+        var r = std.mem.zeroes(c.VkImageCopy);
+        r.srcSubresource = sub;
+        r.dstSubresource = sub;
+        r.srcOffset = .{ .x = x0 - sc.dx, .y = y0 - sc.dy, .z = 0 };
+        r.dstOffset = r.srcOffset;
+        r.extent = .{ .width = @intCast(x1 - x0), .height = @intCast(y1 - y0), .depth = 1 };
+        v.barrier(v.scratch, c.VK_IMAGE_LAYOUT_UNDEFINED, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
+        v.barrier(image, layout, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_ACCESS_MEMORY_READ_BIT | c.VK_ACCESS_TRANSFER_READ_BIT, c.VK_ACCESS_TRANSFER_READ_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
+        v.dfn.vkCmdCopyImage.?(v.cmd, image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v.scratch, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+        v.barrier(v.scratch, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_ACCESS_TRANSFER_READ_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
+        v.barrier(image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
+        r.dstOffset = .{ .x = x0, .y = y0, .z = 0 };
+        v.dfn.vkCmdCopyImage.?(v.cmd, v.scratch, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+    }
 
     /// True when the quad is a box with a whole-pixel rectangle, square corners, no border, and
     /// one color. Its pixels inside the rectangle have full coverage and the pixels around it
@@ -1941,7 +2010,14 @@ pub const Vulkan = struct {
         v.syncAtlas(atlas);
         // A draw of the damage keeps the image: it comes from the layout it
         // was left in to the attachment layout of `load_pass`.
-        if (v.load) |ld| v.barrier(ld.image, ld.layout, c.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT | c.VK_ACCESS_MEMORY_READ_BIT, c.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        if (v.load) |ld| {
+            var layout = ld.layout;
+            if (ld.move) |sc| {
+                v.recordMove(ld.image, layout, sc);
+                layout = c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            }
+            v.barrier(ld.image, layout, c.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT | c.VK_ACCESS_TRANSFER_WRITE_BIT | c.VK_ACCESS_MEMORY_READ_BIT, c.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        }
         var clear = c.VkClearValue{ .color = .{ .float32 = scene.clear } };
         var rb = zero(c.VkRenderPassBeginInfo, c.VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
         rb.renderPass = pass;
