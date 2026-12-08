@@ -14,7 +14,7 @@ layout(location = 2) in vec4 a_fill;
 layout(location = 3) in vec4 a_fill2;
 layout(location = 4) in vec4 a_uv;
 layout(location = 5) in vec4 a_params;
-layout(location = 6) in uint a_node;
+layout(location = 6) in uint a_shape; // the shape, and the node in the high 16 bits (quad.vert)
 
 struct Node {
     vec4 t;
@@ -37,6 +37,7 @@ layout(location = 3) flat out vec4 f_uv;
 layout(location = 4) flat out vec4 f_params;
 
 void main() {
+    uint a_node = a_shape >> 16u;
     vec4 rect_in = a_rect;
     vec4 clip_in = a_clip;
     if (a_node != 0u) {
