@@ -11,6 +11,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const themes = @import("ztk").themes;
 const builtin = @import("builtin");
 
 /// libghostty-vt logs the sequences that it does not handle, each with a
@@ -68,7 +69,7 @@ const usage =
     \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
     \\  --dark                   the dark color scheme
-    \\  --theme NAME             the look: ember (the default), modern, or classic
+    \\  --theme NAME             the look: ember (the default), modern, classic, or another name of ztk::style themes
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
@@ -827,8 +828,7 @@ fn mainHost(init: std.process.Init) !void {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             const v: []const u8 = args[i];
-            if (!std.mem.eql(u8, v, "modern") and !std.mem.eql(u8, v, "classic") and !std.mem.eql(u8, v, "ember"))
-                fail(err, "ztk: bad theme \"{s}\": must be classic, ember, or modern\n", .{v});
+            if (!themes.valid(v)) fail(err, "ztk: bad theme \"{s}\": must be {s}\n", .{ v, themes.choices });
             theme = v;
         } else if (std.mem.eql(u8, a, "--windowingsystem")) {
             i += 1;

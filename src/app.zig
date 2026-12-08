@@ -5,6 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const themes = @import("themes/themes.zig");
 const num = @import("base/num.zig");
 const compact = @import("compact.zig");
 const scriptpaths = @import("scriptpaths.zig");
@@ -169,9 +170,11 @@ pub const App = struct {
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
-    /// The Ember look: the modern sheets with the sheet of Ember over them.
-    ember_look: bool = false,
-    ember_sheet: u32 = 0,
+    /// The theme over the modern sheet (an index of `themes.list`), such
+    /// as Ember, in place of the sheet of the platform. Null for the
+    /// modern and classic looks.
+    skin: ?u8 = null,
+    skin_sheet: u32 = 0,
     env: style_mod.Env = .{},
     /// The state of `ztk::debug`.
     dbg: @import("debug.zig").State = .{},
@@ -506,7 +509,7 @@ pub const App = struct {
         if (app.it.findCommand("trace")) |c| {
             if (c.impl == .native) app.trace_native = c.impl.native;
         }
-        app.ember_look = opts.ember;
+        app.skin = if (opts.ember) themes.ember else null;
         try cmds.register(app);
         {
             const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
@@ -523,11 +526,19 @@ pub const App = struct {
         // Ember over it. `ztk::style theme modern` gives the sheet of the
         // platform in its place.
         app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
-        if (app.ember_look) {
-            app.ember_sheet = try app.styles.add(.platform, "ember", @embedFile("themes/ember.css"));
+        if (app.skin) |k| {
+            try app.addSkinSheet(k);
         } else {
             app.platform_sheet = try app.addPlatformSheet();
         }
+    }
+
+    /// Adds the sheet of the theme `k` of `themes.list`, and reads the
+    /// font files of its `@font-face` rules.
+    fn addSkinSheet(app: *App, k: u8) !void {
+        const th = themes.list[k];
+        app.skin_sheet = try app.styles.add(.platform, th.name, th.css);
+        try style_mod.loadBuiltinFonts(app, app.skin_sheet);
     }
 
     /// The platform sheet of the modern theme: the native look of the
@@ -583,24 +594,26 @@ pub const App = struct {
     }
 
     /// Changes the theme sheets to the classic look, the modern look, or
-    /// Ember. Ember is the same on each platform: its sheet takes the
-    /// place of the sheet of the platform, over the modern sheet.
-    pub fn setLook(app: *App, classic: bool, ember: bool) !void {
-        if (classic == app.classic_look and ember == app.ember_look) return;
+    /// a theme of `themes.list` (`skin`), such as Ember. A theme of the
+    /// list is the same on each platform: its sheet takes the place of
+    /// the sheet of the platform, over the modern sheet.
+    pub fn setLook(app: *App, classic: bool, skin: ?u8) !void {
+        const want: ?u8 = if (classic) null else skin;
+        if (classic == app.classic_look and std.meta.eql(want, app.skin)) return;
         if (app.theme_sheet != 0) app.styles.remove(app.theme_sheet);
         if (app.platform_sheet != 0) app.styles.remove(app.platform_sheet);
-        if (app.ember_sheet != 0) app.styles.remove(app.ember_sheet);
+        if (app.skin_sheet != 0) app.styles.remove(app.skin_sheet);
         app.theme_sheet = 0;
         app.platform_sheet = 0;
-        app.ember_sheet = 0;
+        app.skin_sheet = 0;
         app.classic_look = classic;
-        app.ember_look = ember and !classic;
+        app.skin = want;
         if (classic) {
             app.theme_sheet = try app.styles.add(.theme, "classic", @embedFile("themes/classic.css"));
         } else {
             app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
-            if (app.ember_look) {
-                app.ember_sheet = try app.styles.add(.platform, "ember", @embedFile("themes/ember.css"));
+            if (want) |k| {
+                try app.addSkinSheet(k);
             } else {
                 app.platform_sheet = try app.addPlatformSheet();
             }

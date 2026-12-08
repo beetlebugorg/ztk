@@ -86,7 +86,7 @@ impl Ztk {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
-    /// The look of the app: modern or classic (ztk::style theme).
+    /// The look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
     pub fn style_theme(&self) -> Result<String> {
         let u = ui_of(self.interp);
         let mut out: *const u8 = std::ptr::null();
@@ -95,12 +95,21 @@ impl Ztk {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
-    /// Sets the look of the app: modern or classic (ztk::style theme).
+    /// Sets the look of the app to a name of style_themes, such as ember, modern, or classic (ztk::style theme).
     pub fn style_set_theme(&self, name: &str) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let name = keep.arg(name);
         check(u, unsafe { ztk_style_set_theme(u, name) })
+    }
+
+    /// The name of each theme, as a Tcl list, Ember first (ztk::style themes).
+    pub fn style_themes(&self) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_style_themes(u, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
     /// The color scheme in use: light or dark (ztk::style scheme).
@@ -184,6 +193,7 @@ extern "C" {
     fn ztk_style_diagnostics(ui: *mut ZtkUi, id: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_theme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_set_theme(ui: *mut ZtkUi, name: *const c_char) -> c_int;
+    fn ztk_style_themes(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_scheme(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_style_set_scheme(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_style_cursors(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;

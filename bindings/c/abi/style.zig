@@ -98,6 +98,20 @@ fn style_set_themeRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
+export fn ztk_style_themes(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = style_themesRun(ui) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn style_themesRun(ui: *Ui) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::style" });
+    try out.add(.{ .str = "themes" });
+    return ui.runText(out.items());
+}
+
 export fn ztk_style_scheme(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
     const r = style_schemeRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;

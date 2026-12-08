@@ -28,11 +28,16 @@ int ztk_style_remove(ztk_ui *ui, const char *id);
  * pairs (ztk::style diagnostics). */
 int ztk_style_diagnostics(ztk_ui *ui, const char *id, const char **out, size_t *out_len);
 
-/* The look of the app: modern or classic (ztk::style theme). */
+/* The look of the app: a name of style_themes, such as ember, modern, or
+ * classic (ztk::style theme). */
 int ztk_style_theme(ztk_ui *ui, const char **out, size_t *out_len);
 
-/* Sets the look of the app: modern or classic (ztk::style theme). */
+/* Sets the look of the app to a name of style_themes, such as ember,
+ * modern, or classic (ztk::style theme). */
 int ztk_style_set_theme(ztk_ui *ui, const char *name);
+
+/* The name of each theme, as a Tcl list, Ember first (ztk::style themes). */
+int ztk_style_themes(ztk_ui *ui, const char **out, size_t *out_len);
 
 /* The color scheme in use: light or dark (ztk::style scheme). */
 int ztk_style_scheme(ztk_ui *ui, const char **out, size_t *out_len);

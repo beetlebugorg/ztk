@@ -256,14 +256,19 @@ func StyleDiagnostics(id string) (string, error) {
 	return Default().StyleDiagnostics(id)
 }
 
-// StyleTheme the look of the app: modern or classic (ztk::style theme).
+// StyleTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
 func StyleTheme() (string, error) {
 	return Default().StyleTheme()
 }
 
-// StyleSetTheme sets the look of the app: modern or classic (ztk::style theme).
+// StyleSetTheme sets the look of the app to a name of style_themes, such as ember, modern, or classic (ztk::style theme).
 func StyleSetTheme(name string) error {
 	return Default().StyleSetTheme(name)
+}
+
+// StyleThemes the name of each theme, as a Tcl list, Ember first (ztk::style themes).
+func StyleThemes() (string, error) {
+	return Default().StyleThemes()
 }
 
 // StyleScheme the color scheme in use: light or dark (ztk::style scheme).

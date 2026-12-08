@@ -13,6 +13,7 @@ static ztk_go_str ztk_go_style_add(ztk_ui *ui, const char *css) { ztk_go_str r; 
 static ztk_go_str ztk_go_style_load(ztk_ui *ui, const char *file) { ztk_go_str r; r.rc = ztk_style_load(ui, file, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_diagnostics(ztk_ui *ui, const char *id) { ztk_go_str r; r.rc = ztk_style_diagnostics(ui, id, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_theme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_theme(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_style_themes(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_themes(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_scheme(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_scheme(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_cursors(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_cursors(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_style_system(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_style_system(ui, &r.p, &r.n); return r; }
@@ -84,7 +85,7 @@ func (u *App) StyleDiagnostics(id string) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// StyleTheme the look of the app: modern or classic (ztk::style theme).
+// StyleTheme the look of the app: a name of style_themes, such as ember, modern, or classic (ztk::style theme).
 func (u *App) StyleTheme() (string, error) {
 	var err error
 	if u.prep != nil {
@@ -97,7 +98,7 @@ func (u *App) StyleTheme() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// StyleSetTheme sets the look of the app: modern or classic (ztk::style theme).
+// StyleSetTheme sets the look of the app to a name of style_themes, such as ember, modern, or classic (ztk::style theme).
 func (u *App) StyleSetTheme(name string) error {
 	var err error
 	m := u.sc.mark()
@@ -108,6 +109,19 @@ func (u *App) StyleSetTheme(name string) error {
 	}
 	err = u.check(C.ztk_style_set_theme(u.abi(), nameC))
 	return err
+}
+
+// StyleThemes the name of each theme, as a Tcl list, Ember first (ztk::style themes).
+func (u *App) StyleThemes() (string, error) {
+	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_style_themes_result, 2)
+	}
+	r := C.ztk_go_style_themes(u.abi())
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // StyleScheme the color scheme in use: light or dark (ztk::style scheme).

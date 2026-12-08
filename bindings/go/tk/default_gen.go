@@ -61,6 +61,7 @@ var (
 	StyleDiagnostics          = ztk.StyleDiagnostics
 	StyleTheme                = ztk.StyleTheme
 	StyleSetTheme             = ztk.StyleSetTheme
+	StyleThemes               = ztk.StyleThemes
 	StyleScheme               = ztk.StyleScheme
 	StyleSetScheme            = ztk.StyleSetScheme
 	StyleCursors              = ztk.StyleCursors
