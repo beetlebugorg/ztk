@@ -374,7 +374,13 @@ pub fn see(w: *Widget, p0: Pos) void {
     } else if (bot > pos + ch) {
         to = if (bot - (pos + ch) > @divTrunc(ch, 3)) top - @divTrunc(ch - pl.dl.h, 2) else bot - ch;
     }
-    if (to) |t| d.vy.moveTo(w, d.vy.clampPos(@floatFromInt(t)), scroll.step_us);
+    // A move of more than one view jumps, as in Tk: a glide over far
+    // lines lays out each line on the way, and the text showed a wrong
+    // place for about 1 s before the target (#1492). A near move glides.
+    if (to) |t| {
+        const at = d.vy.clampPos(@floatFromInt(t));
+        if (@abs(at - d.vy.pos) > @as(f64, @floatFromInt(ch))) d.vy.jump(at) else d.vy.moveTo(w, at, scroll.step_us);
+    }
     const xpos: i64 = @intFromFloat(@round(d.vx.pos));
     if (pl.x < xpos) {
         d.vx.moveTo(w, d.vx.clampPos(@floatFromInt(pl.x)), scroll.step_us);

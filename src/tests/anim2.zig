@@ -234,3 +234,25 @@ test "anim2: the render thread moves a transition while the script is busy" {
     // The last frame shows the end color.
     try t.expectEqual(@as(u8, 255), red(pixel(&h, ".f")));
 }
+
+test "anim2: a far text see jumps at once, as in Tk (#1492)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 40 -height 10; pack .t
+        \\.t tag configure heading -font {Helvetica 20 bold}
+        \\for {set i 1} {$i <= 2000} {incr i} {
+        \\    if {$i % 40 == 0} {.t insert end "# Heading $i\n" heading} else {.t insert end "line $i\n"}
+        \\}
+        \\update
+        \\.t see 1600.0
+    );
+    // No glide: the view is at the target, with no move left.
+    const d = @import("../widgets/text.zig").data(h.app.find(".t").?);
+    try t.expect(!d.vy.moving);
+    try t.expectEqualStrings("4", try h.eval("llength [.t bbox 1600.0]"));
+    // A near move still glides.
+    _ = try h.eval(".t see 1593.0");
+    try t.expect(d.vy.moving);
+}
