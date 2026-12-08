@@ -95,7 +95,7 @@ set spec::checks {
 
 # The few sizes. Each space, radius, and line in the UI is one of these.
 set spec::space  {1 4 2 8 3 12 4 16 5 24}
-set spec::radius {s 2 m 3 l 7 flare 4 full 999}
+set spec::radius {s 2 m 3 l 7 flare 3 full 999}
 # Where each radius goes. The guide prints this; theme.tcl uses the same steps.
 # The widget commands of ztk that each page of the guide covers. check.tcl
 # fails when ztk has a widget command that no page covers.
@@ -110,6 +110,10 @@ set spec::covers {
     badge ztk::badge terminal ztk::terminal
 }
 set spec::radiusUse {s "check boxes, list rows" m "controls, panels, tabs" l "the outer edge of the ring of a panel" flare "the concave foot of a folder tab, where its line turns into the line of the page" full "badges, radio buttons, switches"}
+# The smallest target of a finger, in CSS pixels: the height of each
+# control and each row of a list on a touch screen (the Human Interface
+# Guidelines of Apple; docs/dev/mobile-widgets.md).
+set spec::touch 44
 set spec::lines  {line 1 ring 2 ring-panel 4 focus 2}
 set spec::type   {caption {12 400} body {13 400} heading {13 700} title {15 700}}
 set spec::shades {

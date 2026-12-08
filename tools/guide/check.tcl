@@ -28,6 +28,7 @@ namespace eval check {
         covers   "Each widget command of ztk has a page in the guide."
         site     "On the docs sites, each text color has 4.5:1 against each background it is on, light and dark."
         align    "Single-line controls in one column share the left edge, the right edge, and the height; fields share the inset of their text. Measured on the real widgets."
+        written  "src/themes/ember.css and docs/site/ember.css are the output of theme.tcl from spec.tcl, byte for byte: no hand edit."
     }
     namespace eval rule {}
 }
@@ -397,6 +398,29 @@ proc check::rule::covers {body} {
 # --- Running -------------------------------------------------------------------
 
 # The result of each rule: a dict of rule id and its list of breaks.
+# The first line where two texts differ, as "FILE line N: TEXT", or
+# nothing when they are equal.
+proc check::firstDiff {file want have} {
+    if {$want eq $have} return
+    set w [split $want \n]
+    set h [split $have \n]
+    for {set i 0} {$i < max([llength $w], [llength $h])} {incr i} {
+        if {[lindex $w $i] ne [lindex $h $i]} {
+            return [list "$file line [expr {$i + 1}]: theme.tcl gives \"[lindex $w $i]\", the file has \"[lindex $h $i]\""]
+        }
+    }
+}
+
+proc check::rule::written {body} {
+    # theme.tcl gives its texts and writes no file.
+    set ::theme_no_write 1
+    uplevel #0 [list source [file join $::guide_dir theme.tcl]]
+    unset ::theme_no_write
+    set bad [::check::firstDiff src/themes/ember.css [::theme::text] [::check::readFile ../../src/themes/ember.css]]
+    lappend bad {*}[::check::firstDiff docs/site/ember.css [::theme::site] [::check::readFile ../../docs/site/ember.css]]
+    return $bad
+}
+
 proc check::run {} {
     variable rules
     set body [css]
