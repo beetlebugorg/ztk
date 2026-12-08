@@ -51,6 +51,8 @@ static ztk_go_str ztk_go_spinbox_get_placeholderforeground(ztk_ui *ui, ztk_widge
 */
 import "C"
 
+import "unsafe"
+
 // SpinboxOptions are the options of a spinbox. A nil or empty field keeps its value.
 type SpinboxOptions struct {
 	From *float64
@@ -311,6 +313,9 @@ func (x Spinbox) Set(o SpinboxOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_spinbox_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_spinbox_set(u.abi(), a, o.c(u)))
 }
 

@@ -27,6 +27,8 @@ static ztk_go_str ztk_go_combobox_get_placeholderforeground(ztk_ui *ui, ztk_widg
 */
 import "C"
 
+import "unsafe"
+
 // ComboboxOptions are the options of a combobox. A nil or empty field keeps its value.
 type ComboboxOptions struct {
 	A11y                  A11y
@@ -170,6 +172,9 @@ func (x Combobox) Set(o ComboboxOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_combobox_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_combobox_set(u.abi(), a, o.c(u)))
 }
 

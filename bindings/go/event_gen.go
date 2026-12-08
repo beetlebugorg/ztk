@@ -11,6 +11,8 @@ package ztk
 */
 import "C"
 
+import "unsafe"
+
 // The options of `event generate`. `sequence` is the event, such as
 // "<Button-1>" or "<<Changed>>".
 // A nil field keeps its value.
@@ -114,6 +116,9 @@ func (w Widget) EventGenerate(sequence string, o EventGenerate) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_event_generate, uint64(h), uint64(uintptr(unsafe.Pointer(sequenceC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	err = u.check(C.ztk_event_generate(u.abi(), h, sequenceC, c))
 	return err
 }
@@ -124,6 +129,9 @@ func (w Widget) Focus() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_focus, uint64(h))
 	}
 	err = u.check(C.ztk_focus(u.abi(), h))
 	return err
@@ -136,6 +144,9 @@ func (w Widget) FocusForce() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_focus_force, uint64(h))
+	}
 	err = u.check(C.ztk_focus_force(u.abi(), h))
 	return err
 }
@@ -147,6 +158,9 @@ func (w Widget) GrabSet() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_grab_set, uint64(h))
+	}
 	err = u.check(C.ztk_grab_set(u.abi(), h))
 	return err
 }
@@ -157,6 +171,9 @@ func (w Widget) GrabRelease() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_grab_release, uint64(h))
 	}
 	err = u.check(C.ztk_grab_release(u.abi(), h))
 	return err

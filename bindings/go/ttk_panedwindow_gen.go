@@ -17,6 +17,8 @@ static ztk_go_str ztk_go_ttk_panedwindow_get_class(ztk_ui *ui, ztk_widget w) { z
 */
 import "C"
 
+import "unsafe"
+
 // TtkPanedwindowOptions are the options of a ttk_panedwindow. A nil or empty field keeps its value.
 type TtkPanedwindowOptions struct {
 	A11y      A11y
@@ -98,6 +100,9 @@ func (x TtkPanedwindow) Set(o TtkPanedwindowOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_ttk_panedwindow_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_ttk_panedwindow_set(u.abi(), a, o.c(u)))
 }
 

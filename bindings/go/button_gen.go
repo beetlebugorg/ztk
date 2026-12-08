@@ -40,6 +40,8 @@ static ztk_go_i64 ztk_go_button_get_wraplength(ztk_ui *ui, ztk_widget w) { ztk_g
 */
 import "C"
 
+import "unsafe"
+
 // ButtonOptions are the options of a button. A nil or empty field keeps its value.
 type ButtonOptions struct {
 	Text *string
@@ -236,6 +238,9 @@ func (x Button) Set(o ButtonOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_button_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_button_set(u.abi(), a, o.c(u)))
 }
 

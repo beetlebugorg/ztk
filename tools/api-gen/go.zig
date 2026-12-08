@@ -231,10 +231,13 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         \\    }}
         \\    m := u.sc.mark()
         \\    defer u.sc.pop(m)
+        \\    if u.bat != nil {{
+        \\        return u.queue(op_{s}_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+        \\    }}
         \\    return u.check(C.ztk_{s}_set(u.abi(), a, o.c(u)))
         \\}}
         \\
-    , .{ kdoc.written(), T, T, kn, kn, T, T, T, T, kn, T, T, kn, T, T, kn });
+    , .{ kdoc.written(), T, T, kn, kn, T, T, T, T, kn, T, T, kn, T, T, kn, kn });
     // A getter of each option with a value.
     inline for (info.field_names, info.field_types) |f, FT| {
         const kind = comptime fieldOf(FT);
@@ -358,6 +361,9 @@ fn abiShared(w: *Writer) !void {
         \\    buf  unsafe.Pointer
         \\    top  uintptr
         \\    big  []unsafe.Pointer // the pieces too big for buf, freed at the pop
+        \\    // hold keeps the arguments of the calls of a Batch until it runs
+        \\    // them: a pop does nothing while it is above 0.
+        \\    hold int
         \\}
         \\
         \\// scratchSize is the size of the buffer of a scratch.
@@ -372,6 +378,9 @@ fn abiShared(w: *Writer) !void {
         \\func (s *scratch) mark() mark { return mark{s.top, len(s.big)} }
         \\
         \\func (s *scratch) pop(m mark) {
+        \\    if s.hold > 0 {
+        \\        return
+        \\    }
         \\    s.top = m.top
         \\    for _, p := range s.big[m.big:] {
         \\        C.free(p)
@@ -436,6 +445,10 @@ fn abiShared(w: *Writer) !void {
         \\// abi gives the app of the C ABI. The first call finds it and keeps it,
         \\// so a call of a method crosses into C one time.
         \\func (u *App) abi() *C.ztk_ui {
+        \\    // A call into C runs the calls of a Batch before it (batch.go).
+        \\    if u.bat != nil && u.bat.n > 0 {
+        \\        u.flush()
+        \\    }
         \\    if u.a != nil {
         \\        return (*C.ztk_ui)(u.a)
         \\    }
@@ -452,7 +465,8 @@ fn abiShared(w: *Writer) !void {
         \\
         \\func (u *App) check(code C.int) error {
         \\    if code == 0 {
-        \\        return nil
+        \\        // In a Batch that failed, each call gives the error of the batch.
+        \\        return u.batErr
         \\    }
         \\    if int(code) <= len(abiErrors) {
         \\        if abiErrors[code-1] == ErrRefused {

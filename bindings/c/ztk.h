@@ -57,4 +57,5 @@
 #include "ztk/tree.h"
 #include "ztk/containers.h"
 #include "ztk/app.h"
+#include "ztk/batch.h"
 #endif

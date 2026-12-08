@@ -14,6 +14,8 @@ static ztk_go_str ztk_go_after_idle(ztk_ui *ui, ztk_callback command, void *comm
 */
 import "C"
 
+import "unsafe"
+
 // After runs the command one time after ms milliseconds, and gives the id of the timer for after_cancel (after).
 func (u *App) After(ms int, command func(w Widget)) (string, error) {
 	var err error
@@ -42,6 +44,9 @@ func (u *App) AfterCancel(id string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	idC := u.sc.str(id)
+	if u.bat != nil {
+		return u.queue(op_after_cancel, uint64(uintptr(unsafe.Pointer(idC))))
+	}
 	err = u.check(C.ztk_after_cancel(u.abi(), idC))
 	return err
 }

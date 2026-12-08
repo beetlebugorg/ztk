@@ -14,6 +14,8 @@ static ztk_go_str ztk_go_canvas_itemcget(ztk_ui *ui, ztk_widget w, const char *i
 */
 import "C"
 
+import "unsafe"
+
 // A new item of a canvas: its kind, such as "rectangle", "oval",
 // "line", "polygon", or "text", its coordinates as a Tcl list, such as
 // "10 10 80 40", and some options.
@@ -81,6 +83,9 @@ func (w Widget) CanvasCoords(item string, coords string) error {
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
 	coordsC := u.sc.str(coords)
+	if u.bat != nil {
+		return u.queue(op_canvas_coords, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(coordsC))))
+	}
 	err = u.check(C.ztk_canvas_coords(u.abi(), h, itemC, coordsC))
 	return err
 }
@@ -97,6 +102,9 @@ func (w Widget) CanvasItemconfigure(item string, option string, value string) er
 	itemC := u.sc.str(item)
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
+	if u.bat != nil {
+		return u.queue(op_canvas_itemconfigure, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+	}
 	err = u.check(C.ztk_canvas_itemconfigure(u.abi(), h, itemC, optionC, valueC))
 	return err
 }
@@ -129,6 +137,9 @@ func (w Widget) CanvasMove(item string, dx int, dy int) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_canvas_move, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(int64(dx)), uint64(int64(dy)))
+	}
 	err = u.check(C.ztk_canvas_move(u.abi(), h, itemC, C.int64_t(dx), C.int64_t(dy)))
 	return err
 }
@@ -143,6 +154,9 @@ func (w Widget) CanvasDelete(item string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_canvas_delete, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	err = u.check(C.ztk_canvas_delete(u.abi(), h, itemC))
 	return err
 }
@@ -157,6 +171,9 @@ func (w Widget) CanvasRaise(item string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_canvas_raise, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	err = u.check(C.ztk_canvas_raise(u.abi(), h, itemC))
 	return err
 }

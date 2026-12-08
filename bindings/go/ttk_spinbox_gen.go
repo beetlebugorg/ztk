@@ -31,6 +31,8 @@ static ztk_go_str ztk_go_ttk_spinbox_get_placeholderforeground(ztk_ui *ui, ztk_w
 */
 import "C"
 
+import "unsafe"
+
 // TtkSpinboxOptions are the options of a ttk_spinbox. A nil or empty field keeps its value.
 type TtkSpinboxOptions struct {
 	A11y                  A11y
@@ -193,6 +195,9 @@ func (x TtkSpinbox) Set(o TtkSpinboxOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_ttk_spinbox_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_ttk_spinbox_set(u.abi(), a, o.c(u)))
 }
 

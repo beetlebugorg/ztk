@@ -15,6 +15,8 @@ static ztk_go_str ztk_go_separator_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_
 */
 import "C"
 
+import "unsafe"
+
 // SeparatorOptions are the options of a separator. A nil or empty field keeps its value.
 type SeparatorOptions struct {
 	A11y      A11y
@@ -86,6 +88,9 @@ func (x Separator) Set(o SeparatorOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_separator_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_separator_set(u.abi(), a, o.c(u)))
 }
 

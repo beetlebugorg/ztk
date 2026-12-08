@@ -15,6 +15,8 @@ static ztk_go_str ztk_go_treeview_selection(ztk_ui *ui, ztk_widget w) { ztk_go_s
 */
 import "C"
 
+import "unsafe"
+
 // A new item of a treeview under `parent` ("" for the top) at `index`.
 // A nil field keeps its value.
 type TreeItem struct {
@@ -71,6 +73,9 @@ func (w Widget) TreeviewDelete(item string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_treeview_delete, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	err = u.check(C.ztk_treeview_delete(u.abi(), h, itemC))
 	return err
 }
@@ -104,6 +109,9 @@ func (w Widget) TreeviewSetCell(item string, column string, value string) error 
 	itemC := u.sc.str(item)
 	columnC := u.sc.str(column)
 	valueC := u.sc.str(value)
+	if u.bat != nil {
+		return u.queue(op_treeview_set_cell, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(columnC))), uint64(uintptr(unsafe.Pointer(valueC))))
+	}
 	err = u.check(C.ztk_treeview_set_cell(u.abi(), h, itemC, columnC, valueC))
 	return err
 }
@@ -132,6 +140,9 @@ func (w Widget) TreeviewSelect(item string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_treeview_select, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	err = u.check(C.ztk_treeview_select(u.abi(), h, itemC))
 	return err
 }
@@ -146,6 +157,9 @@ func (w Widget) TreeviewSee(item string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_treeview_see, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
 	err = u.check(C.ztk_treeview_see(u.abi(), h, itemC))
 	return err
 }

@@ -46,6 +46,9 @@ type scratch struct {
 	buf unsafe.Pointer
 	top uintptr
 	big []unsafe.Pointer // the pieces too big for buf, freed at the pop
+	// hold keeps the arguments of the calls of a Batch until it runs
+	// them: a pop does nothing while it is above 0.
+	hold int
 }
 
 // scratchSize is the size of the buffer of a scratch.
@@ -60,6 +63,9 @@ type mark struct {
 func (s *scratch) mark() mark { return mark{s.top, len(s.big)} }
 
 func (s *scratch) pop(m mark) {
+	if s.hold > 0 {
+		return
+	}
 	s.top = m.top
 	for _, p := range s.big[m.big:] {
 		C.free(p)
@@ -125,6 +131,10 @@ var abiErrors = [...]error{ErrDestroyed, ErrNoWidget, ErrNotANotebook, ErrCannot
 // abi gives the app of the C ABI. The first call finds it and keeps it,
 // so a call of a method crosses into C one time.
 func (u *App) abi() *C.ztk_ui {
+	// A call into C runs the calls of a Batch before it (batch.go).
+	if u.bat != nil && u.bat.n > 0 {
+		u.flush()
+	}
 	if u.a != nil {
 		return (*C.ztk_ui)(u.a)
 	}
@@ -141,7 +151,8 @@ func ztkGoRelease(data unsafe.Pointer) { cgo.Handle(data).Delete() }
 
 func (u *App) check(code C.int) error {
 	if code == 0 {
-		return nil
+		// In a Batch that failed, each call gives the error of the batch.
+		return u.batErr
 	}
 	if int(code) <= len(abiErrors) {
 		if abiErrors[code-1] == ErrRefused {

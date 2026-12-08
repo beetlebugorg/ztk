@@ -31,6 +31,8 @@ static ztk_go_i64 ztk_go_labelframe_get_width(ztk_ui *ui, ztk_widget w) { ztk_go
 */
 import "C"
 
+import "unsafe"
+
 // LabelframeOptions are the options of a labelframe. A nil or empty field keeps its value.
 type LabelframeOptions struct {
 	A11y                A11y
@@ -174,6 +176,9 @@ func (x Labelframe) Set(o LabelframeOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_labelframe_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_labelframe_set(u.abi(), a, o.c(u)))
 }
 

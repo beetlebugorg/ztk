@@ -321,6 +321,21 @@ func PlatformForm() (string, error) {
 	return Default().PlatformForm()
 }
 
+// Batch runs f, and runs the calls of f that give no result, such as
+// Set, Pack, or Insert, together in one call into C at its end, in their
+// order. A call of f that gives a result, such as GetText, first runs
+// the calls before it, so it sees their changes. Each call into C from
+// Go has a fixed cost, so a batch of many small calls is faster.
+//
+// A call in the list gives no error when f makes it: Batch gives the
+// first error. After it the calls of the list that follow do not run,
+// as a Tcl script stops at its first error, and each call of f gives
+// the error. A Batch in f is part of the outer one. A callback that runs
+// in the batch makes its calls at once.
+func Batch(f func()) error {
+	return Default().Batch(f)
+}
+
 // Close frees the app.
 func Close() {
 	Default().Close()

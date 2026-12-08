@@ -126,11 +126,15 @@ type App struct {
 	in *C.Tcl_Interp
 	// a is the *C.ztk_ui of the app, which abi keeps.
 	a unsafe.Pointer
+	// sc holds the arguments of the calls into C (abi_gen.go).
+	sc scratch
+	// bat is &batch in a Batch (batch.go), and batErr its first error.
+	bat    *batch
+	batch  batch
+	batErr error
 	// The buffers of Eval, kept from call to call. Tk runs on one thread,
 	// and C makes the words into Tcl objects before the command runs, so
 	// an Eval in a callback of an Eval can take them.
-	// sc holds the arguments of the calls into C (abi_gen.go).
-	sc       scratch
 	evalBuf  []byte
 	evalLens []C.ztk_size
 }
@@ -162,6 +166,7 @@ func New(o Options) (*App, error) {
 func (u *App) Close() {
 	C.Tcl_DeleteInterp(u.in)
 	u.sc.release()
+	u.batch.release()
 }
 
 // Eval runs one Tcl command. Each word is one word of the command, with

@@ -72,6 +72,7 @@ var (
 	Has                = ztk.Has
 	PlatformOs         = ztk.PlatformOs
 	PlatformForm       = ztk.PlatformForm
+	Batch              = ztk.Batch
 	Close              = ztk.Close
 	Eval               = ztk.Eval
 	Run                = ztk.Run

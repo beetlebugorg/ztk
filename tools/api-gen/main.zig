@@ -50,6 +50,7 @@ pub fn main(init: std.process.Init) !void {
     try @import("rust.zig").write(&g);
     try @import("c.zig").write(&g);
     try @import("calls.zig").write(&g);
+    try @import("batch.zig").write(&g);
 
     const root = try cwd.createDirPathOpen(io, args[1], .{});
     try @import("godefault.zig").write(&g, io, root);

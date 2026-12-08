@@ -21,6 +21,8 @@ static ztk_go_str ztk_go_ttk_style_lookup(ztk_ui *ui, const char *style, const c
 */
 import "C"
 
+import "unsafe"
+
 // StyleAdd adds a stylesheet from the text css, and gives its id, such as style1 (ztk::style add).
 func (u *App) StyleAdd(css string) (string, error) {
 	var err error
@@ -53,6 +55,9 @@ func (u *App) StyleRemove(id string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	idC := u.sc.str(id)
+	if u.bat != nil {
+		return u.queue(op_style_remove, uint64(uintptr(unsafe.Pointer(idC))))
+	}
 	err = u.check(C.ztk_style_remove(u.abi(), idC))
 	return err
 }
@@ -86,6 +91,9 @@ func (u *App) StyleSetTheme(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_style_set_theme, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_style_set_theme(u.abi(), nameC))
 	return err
 }
@@ -106,6 +114,9 @@ func (u *App) StyleSetScheme(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_style_set_scheme, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_style_set_scheme(u.abi(), nameC))
 	return err
 }
@@ -126,6 +137,9 @@ func (u *App) StyleSetCursors(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_style_set_cursors, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_style_set_cursors(u.abi(), nameC))
 	return err
 }
@@ -164,6 +178,9 @@ func (w Widget) ClassAdd(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_class_add, uint64(h), uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_class_add(u.abi(), h, nameC))
 	return err
 }
@@ -178,6 +195,9 @@ func (w Widget) ClassRemove(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_class_remove, uint64(h), uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_class_remove(u.abi(), h, nameC))
 	return err
 }
@@ -188,6 +208,9 @@ func (w Widget) ClassClear() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_class_clear, uint64(h))
 	}
 	err = u.check(C.ztk_class_clear(u.abi(), h))
 	return err
@@ -201,6 +224,9 @@ func (u *App) TtkStyleConfigure(style string, option string, value string) error
 	styleC := u.sc.str(style)
 	optionC := u.sc.str(option)
 	valueC := u.sc.str(value)
+	if u.bat != nil {
+		return u.queue(op_ttk_style_configure, uint64(uintptr(unsafe.Pointer(styleC))), uint64(uintptr(unsafe.Pointer(optionC))), uint64(uintptr(unsafe.Pointer(valueC))))
+	}
 	err = u.check(C.ztk_ttk_style_configure(u.abi(), styleC, optionC, valueC))
 	return err
 }
@@ -225,6 +251,9 @@ func (u *App) TtkStyleThemeUse(name string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_ttk_style_theme_use, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
 	err = u.check(C.ztk_ttk_style_theme_use(u.abi(), nameC))
 	return err
 }

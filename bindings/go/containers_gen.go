@@ -13,6 +13,8 @@ static ztk_go_i64 ztk_go_combobox_current(ztk_ui *ui, ztk_widget w) { ztk_go_i64
 */
 import "C"
 
+import "unsafe"
+
 // PaneAdd adds a child widget as a pane of a panedwindow (add).
 func (w Widget) PaneAdd(child Widget) error {
 	u := w.ui
@@ -23,6 +25,9 @@ func (w Widget) PaneAdd(child Widget) error {
 	childH, err := u.handle(child)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_pane_add, uint64(h), uint64(childH))
 	}
 	err = u.check(C.ztk_pane_add(u.abi(), h, childH))
 	return err
@@ -50,6 +55,9 @@ func (w Widget) ComboboxSetCurrent(index string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	indexC := u.sc.str(index)
+	if u.bat != nil {
+		return u.queue(op_combobox_set_current, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))))
+	}
 	err = u.check(C.ztk_combobox_set_current(u.abi(), h, indexC))
 	return err
 }
@@ -60,6 +68,9 @@ func (w Widget) ProgressbarStart(interval int) error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_progressbar_start, uint64(h), uint64(int64(interval)))
 	}
 	err = u.check(C.ztk_progressbar_start(u.abi(), h, C.int64_t(interval)))
 	return err
@@ -72,6 +83,9 @@ func (w Widget) ProgressbarStop() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_progressbar_stop, uint64(h))
+	}
 	err = u.check(C.ztk_progressbar_stop(u.abi(), h))
 	return err
 }
@@ -82,6 +96,9 @@ func (w Widget) ProgressbarStep(amount float64) error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_progressbar_step, uint64(h), floatWord(amount))
 	}
 	err = u.check(C.ztk_progressbar_step(u.abi(), h, C.double(amount)))
 	return err

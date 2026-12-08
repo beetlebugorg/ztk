@@ -13,6 +13,8 @@ static ztk_go_str ztk_go_wm_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc
 */
 import "C"
 
+import "unsafe"
+
 // WmTitle sets the title of the window of the toplevel widget (wm title).
 func (w Widget) WmTitle(title string) error {
 	u := w.ui
@@ -23,6 +25,9 @@ func (w Widget) WmTitle(title string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	titleC := u.sc.str(title)
+	if u.bat != nil {
+		return u.queue(op_wm_title, uint64(h), uint64(uintptr(unsafe.Pointer(titleC))))
+	}
 	err = u.check(C.ztk_wm_title(u.abi(), h, titleC))
 	return err
 }
@@ -37,6 +42,9 @@ func (w Widget) WmGeometry(geometry string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	geometryC := u.sc.str(geometry)
+	if u.bat != nil {
+		return u.queue(op_wm_geometry, uint64(h), uint64(uintptr(unsafe.Pointer(geometryC))))
+	}
 	err = u.check(C.ztk_wm_geometry(u.abi(), h, geometryC))
 	return err
 }
@@ -62,6 +70,9 @@ func (w Widget) WmWithdraw() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_wm_withdraw, uint64(h))
+	}
 	err = u.check(C.ztk_wm_withdraw(u.abi(), h))
 	return err
 }
@@ -73,6 +84,9 @@ func (w Widget) WmDeiconify() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_wm_deiconify, uint64(h))
+	}
 	err = u.check(C.ztk_wm_deiconify(u.abi(), h))
 	return err
 }
@@ -83,6 +97,9 @@ func (w Widget) WmIconify() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_wm_iconify, uint64(h))
 	}
 	err = u.check(C.ztk_wm_iconify(u.abi(), h))
 	return err

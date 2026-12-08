@@ -14,6 +14,8 @@ static ztk_go_str ztk_go_sizegrip_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_s
 */
 import "C"
 
+import "unsafe"
+
 // SizegripOptions are the options of a sizegrip. A nil or empty field keeps its value.
 type SizegripOptions struct {
 	A11y      A11y
@@ -82,6 +84,9 @@ func (x Sizegrip) Set(o SizegripOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_sizegrip_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_sizegrip_set(u.abi(), a, o.c(u)))
 }
 

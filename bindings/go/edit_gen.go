@@ -13,6 +13,8 @@ static ztk_go_str ztk_go_entry_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.r
 */
 import "C"
 
+import "unsafe"
+
 // EntryGet the text of an entry, a combobox, or a spinbox (get).
 func (w Widget) EntryGet() (string, error) {
 	u := w.ui
@@ -38,6 +40,9 @@ func (w Widget) EntryInsert(index string, text string) error {
 	defer u.sc.pop(m)
 	indexC := u.sc.str(index)
 	textC := u.sc.str(text)
+	if u.bat != nil {
+		return u.queue(op_entry_insert, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(textC))))
+	}
 	err = u.check(C.ztk_entry_insert(u.abi(), h, indexC, textC))
 	return err
 }
@@ -53,6 +58,9 @@ func (w Widget) EntryDelete(first string, last string) error {
 	defer u.sc.pop(m)
 	firstC := u.sc.str(first)
 	lastC := u.sc.str(last)
+	if u.bat != nil {
+		return u.queue(op_entry_delete, uint64(h), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
+	}
 	err = u.check(C.ztk_entry_delete(u.abi(), h, firstC, lastC))
 	return err
 }
@@ -67,6 +75,9 @@ func (w Widget) EntryIcursor(index string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	indexC := u.sc.str(index)
+	if u.bat != nil {
+		return u.queue(op_entry_icursor, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))))
+	}
 	err = u.check(C.ztk_entry_icursor(u.abi(), h, indexC))
 	return err
 }
@@ -82,6 +93,9 @@ func (w Widget) EntrySelect(first string, last string) error {
 	defer u.sc.pop(m)
 	firstC := u.sc.str(first)
 	lastC := u.sc.str(last)
+	if u.bat != nil {
+		return u.queue(op_entry_select, uint64(h), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
+	}
 	err = u.check(C.ztk_entry_select(u.abi(), h, firstC, lastC))
 	return err
 }
@@ -92,6 +106,9 @@ func (w Widget) EntrySelectClear() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_entry_select_clear, uint64(h))
 	}
 	err = u.check(C.ztk_entry_select_clear(u.abi(), h))
 	return err
