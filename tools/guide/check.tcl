@@ -9,7 +9,7 @@ if {![info exists ::spec::widgets]} { source [file join $::guide_dir spec.tcl] }
 
 namespace eval check {
     # The widgets that take input: each must show focus and disabled.
-    variable controls {button primary entry spinbox combobox check radio switch segmented scale}
+    variable controls {button primary danger entry spinbox combobox check radio switch segmented scale}
     # Each rule: its id (a proc check::rule::ID) and its text.
     variable rules {
         space    "Each padding is 0 or a step of the space scale."

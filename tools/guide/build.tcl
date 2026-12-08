@@ -416,12 +416,18 @@ proc guide::widgetSection {id} {
 # --- Foundations -----------------------------------------------------------------
 
 proc guide::color {} {
-    set h "<p class=\"lead\">One warm accent, ember, on neutral paper. Each color has a role; a widget names the role, never the value. Dark mode keeps the roles and lifts the accent to lamp amber so it reads on near-black.</p>"
+    set h "<p class=\"lead\">Warm paper, white controls, and one warm accent, ember, for focus, checks, and selection. Green marks the safe action of a view, such as Save; red marks a dangerous one, such as Delete. Each color has a role; a widget names the role, never the value. Dark mode keeps the roles and lifts each color so it reads on near-black.</p>"
     append h "<table class=\"pal\"><thead><tr><th>Role</th><th>Light</th><th>Dark</th><th>Use</th></tr></thead><tbody>"
     dict for {k d} $::spec::roles {
         append h "<tr><td>[role $k]</td><td>[swatch light $k]</td><td>[swatch dark $k]</td><td>[esc $d]</td></tr>"
     }
-    append h "</tbody></table><h4>Contrast</h4><table class=\"pal\"><thead><tr><th>Pair</th><th>Needs</th><th>Light</th><th>Dark</th></tr></thead><tbody>"
+    append h "</tbody></table>"
+    return [section found Color $h]
+}
+
+proc guide::contrast {} {
+    set h "<p class=\"lead\">Text has 4.5:1 against its background and lines 3:1, in light and in dark. <code>check.tcl</code> checks each pair.</p>"
+    append h "<table class=\"pal\"><thead><tr><th>Pair</th><th>Needs</th><th>Light</th><th>Dark</th></tr></thead><tbody>"
     foreach c $::spec::checks {
         lassign $c a b min
         set cl [check::ratio [pal light $a] [pal light $b]]
@@ -430,7 +436,7 @@ proc guide::color {} {
             [role $a] [role $b] $min [expr {$cl>=$min?"ok":"bad"}] $cl [expr {$cd>=$min?"ok":"bad"}] $cd]
     }
     append h "</tbody></table>"
-    return [section found Color $h]
+    return [section found Contrast $h]
 }
 
 proc guide::size {} {
@@ -489,7 +495,7 @@ proc guide::rules {} {
 proc guide::cover {} {
     # Each entry links to its section, in the HTML and in the PDF.
     set toc ""
-    foreach name {Color Size "Depth and motion" Rules} {
+    foreach name {Color Contrast Size "Depth and motion" Rules} {
         append toc "<li><a href=\"#[anchor $name]\">$name</a></li>"
     }
     foreach id $::spec::widgets {
@@ -515,7 +521,7 @@ proc guide::page {kind} {
     set pg [expr {$kind eq "poster" ? "@page { margin: 0.7in; }" : ""}]
     set h "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Ember: the design of ztk</title><style>$vars\n$css\n$pg</style></head><body class=\"$kind\">"
     append h [cover]
-    append h "<main><div class=\"fgrid\">[color][size][depth][rules]</div><div class=\"wgrid\">"
+    append h "<main><div class=\"fgrid\">[color][contrast][size][depth][rules]</div><div class=\"wgrid\">"
     foreach id $::spec::widgets { append h [widgetSection $id] }
     append h "</div></main>"
     append h "<script>[readFile [file join $::dir frame.js]]</script>"
