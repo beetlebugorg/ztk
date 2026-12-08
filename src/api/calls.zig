@@ -38,6 +38,10 @@ pub const Spec = struct {
     target: Target = .widget,
     /// The callback runs one time, and then goes away (`after`).
     once: bool = false,
+    /// The old names of the call after a rename, kept for one release:
+    /// each language gets a function of each old name, marked
+    /// deprecated, that calls the call (docs/dev/api-style.md).
+    old: []const []const u8 = &.{},
     doc: []const u8,
 };
 
@@ -52,6 +56,7 @@ pub fn Call(comptime s: Spec) type {
         pub const Result = s.Result;
         pub const target = s.target;
         pub const once = s.once;
+        pub const old = s.old;
         pub const doc = s.doc;
     };
 }

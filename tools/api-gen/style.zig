@@ -17,8 +17,8 @@
 //!
 //! `known` lists the breaks of today, which the PR of the renames
 //! removes. A name of `known` that the check no longer finds is a break
-//! too, so the list shrinks with the renames. A call with `.alias =
-//! true` (an old name kept for one release) is skipped.
+//! too, so the list shrinks with the renames. The old names of a call
+//! (`.old` of its `Spec`) are not checked.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -111,7 +111,6 @@ fn names() []const Name {
         var out: []const Name = &.{};
         for (api.call_groups) |g| {
             for (g.calls) |c| {
-                if (@hasDecl(c, "alias") and c.alias) continue;
                 const method = std.mem.eql(u8, c.head[0], "$w");
                 out = out ++ .{Name{ .name = c.name, .method = method, .group = if (method) "" else groupOf(c.head[0]) }};
             }

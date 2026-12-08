@@ -12,7 +12,7 @@ The group is the first word of the name:
 
 - **A command of Tk or ztk:** the command with no namespace and no `tk_`, in snake case: `wm`, `winfo`, `font`, `image`, `style` (`ztk::style`), `game` (`ztk::game`), `message_box` (`tk_messageBox`). `ttk::style` is `ttk_style`, apart from `style`.
 - **A method of a widget** (a head that starts with `$w`): the kind of the widget, such as `entry`, `canvas`, `treeview`, `panedwindow`. A method that a family of kinds shares has the base kind of the family: `entry` for an entry, a `ttk::entry`, a combobox, and a spinbox. A method of each widget, such as `state` and `identify` of the ttk widgets, has `widget`.
-- **A kind:** `KIND_create`, `KIND_set`, `KIND_get_OPTION`, and the native calls `KIND_VERB`, such as `notebook_select`. A ttk widget with a classic widget of the same name is `ttk_KIND`.
+- **A kind:** `KIND_create`, `KIND_set`, `KIND_get_OPTION`, and the native calls `KIND_VERB`, such as `notebook_select`. A ttk widget with a classic widget of the same name is `ttk_KIND`. `KIND_set` sets the options, so the value of a widget has its own name: `entry_set_text`, `scale_set_value`, `scrollbar_set_view`.
 
 ## Verbs
 
@@ -81,7 +81,7 @@ A Go getter keeps `Get`, so the three languages read the same. A word of Tk such
 
 ## The breaks of today
 
-The renames of one PR fix these names. Each old name stays as an alias for one release, marked deprecated in each language.
+The renames of one PR fix these names. Each old name stays for one release in `.old` of the `Spec` of the call: api-gen writes a function of the old name in each language that calls the new one, marked deprecated (`ZTK_DEPRECATED` in C, `Deprecated:` in Go, `#[deprecated]` in Rust), and libztk exports the C symbol of the old name too.
 
 | Now | Name | Rule |
 |---|---|---|
@@ -91,10 +91,9 @@ The renames of one PR fix these names. Each old name stays as an alias for one r
 | `combobox_current` | `combobox_get_current` | a value with a setter |
 | `treeview_focus`, `treeview_item`, `treeview_column`, `treeview_heading` | `treeview_get_focus`, `treeview_get_item`, `treeview_get_column`, `treeview_get_heading` | a value with a setter |
 | `treeview_selection`, `treeview_select` | `treeview_get_selection`, `treeview_set_selection` | a value with a setter |
-| `pane_add`, `pane_insert`, `pane_forget`, `pane_list` | `panedwindow_add`, `panedwindow_insert`, `panedwindow_forget`, `panedwindow_panes` | the group of a method is its kind |
-| `pane_options`, `pane_sashpos`, `pane_set_sashpos` | `panedwindow_get_pane`, `panedwindow_get_sashpos`, `panedwindow_set_sashpos` | the kind, and a value with a setter |
-| `field_set_text` | `entry_set` | the base kind; the pair of `entry_get` |
-| `scale_set_value`, `scrollbar_set_view` | `scale_set`, `scrollbar_set` | the pairs of `scale_get`, `scrollbar_get` |
+| `pane_add`, `pane_forget`, `pane_list` | `panedwindow_add`, `panedwindow_forget`, `panedwindow_panes` | the group of a method is its kind |
+| `pane_insert`, `pane_options`, `pane_sashpos`, `pane_set_sashpos` | `ttk_panedwindow_insert`, `ttk_panedwindow_get_pane`, `ttk_panedwindow_get_sashpos`, `ttk_panedwindow_set_sashpos` | the kind (these are of the ttk panedwindow only), and a value with a setter |
+| `field_set_text` | `entry_set_text` | the base kind (`entry_set` sets the options of an entry) |
 | `ttk_state`, `ttk_states`, `ttk_instate`, `identify` | `widget_set_state`, `widget_get_state`, `widget_instate`, `widget_identify` | a method of each widget |
 | `entry_icursor`, `entry_select_clear` | `entry_set_cursor`, `entry_clear_selection` | a setter; the verb before its object |
 | `notebook_tab` | `notebook_get_tab` | a value with a setter (`notebook_set_tab`) |
@@ -136,6 +135,6 @@ Not names, for later PRs:
 3. **Get and set.** When `G_set_X` exists, `G_X` does not: the reader is `G_get_X`. The same for `G_select` and `G_selected`.
 4. **Verbs.** No `configure` or `cget` in a name, no `destroy` in the name of a call that frees no widget, and no pair `G_X_on`, `G_X_off`.
 
-Each break that the check finds today is in `known` of `style.zig`, so the check passes. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename, and the PR of the renames empties it. An alias of an old name has `.alias = true` in its `Spec`, and the check skips it. The other rows of the table of breaks need a reader: the check has no way to know that `wm_title` sets a value.
+Each break that the check finds today is in `known` of `style.zig`, so the check passes. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename, and the PR of the renames empties it. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. The other rows of the table of breaks need a reader: the check has no way to know that `wm_title` sets a value.
 
 The docs job of CI also runs `tools/api-gen/coverage.tcl -max N`: the pages of the command reference with no native call. N is the count of today (9), and a PR that covers a page lowers it.
