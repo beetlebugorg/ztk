@@ -1698,6 +1698,51 @@ test "canvas: paints, paint layers, and opacity" {
     });
 }
 
+test "canvas: a rectangle with gradient fills is a few boxes and draws as its spans do" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The same rectangle twice: with no transform it is boxes, with the
+    // identity transform it is the spans of the path filler.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 130 -background white -highlightthickness 0 -borderwidth 0
+        \\pack .c
+        \\.c paint create g -type linear -from {0 0} -to {0 1} -stops {0 #ff9966 0.5 #ff5e62 1 #6a3093}
+        \\.c create rectangle 10 10 90 120 -fills {{paint g} {paint #ffffff opacity 0.25}} -outline #223344 -width 2
+        \\.c create rectangle 110 10 190 120 -fills {{paint g} {paint #ffffff opacity 0.25}} -outline #223344 -width 2 -transform {1 0 0 1 0 0}
+        \\update
+        \\image create photo shot
+        \\.c image shot
+    );
+    var n: [2]usize = .{ 0, 0 };
+    for (h.app.render.lastFrame().scene.quads.items) |q| {
+        const x = q.rect[0] + q.rect[2] / 2;
+        if (q.rect[2] < 150) n[if (x < 100) 0 else 1] += 1;
+    }
+    // Two boxes for the gradient of three stops, one for the white layer,
+    // and one for the outline, against a span for each row.
+    try t.expect(n[0] <= 4);
+    try t.expect(n[1] > 100);
+    // Inside the outline, each pixel of the boxes is within 3 of the spans.
+    var worst: i64 = 0;
+    var y: usize = 13;
+    while (y < 117) : (y += 1) {
+        var x: usize = 13;
+        while (x < 87) : (x += 1) {
+            var buf: [64]u8 = undefined;
+            const a = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            const b = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x + 100, y }));
+            var ia = std.mem.tokenizeScalar(u8, a, ' ');
+            var ib = std.mem.tokenizeScalar(u8, b, ' ');
+            while (ia.next()) |sa| {
+                const d = try std.fmt.parseInt(i64, sa, 10) - try std.fmt.parseInt(i64, ib.next().?, 10);
+                worst = @max(worst, @as(i64, @intCast(@abs(d))));
+            }
+        }
+    }
+    try t.expect(worst <= 3);
+}
+
 fn canvasCopy(h: *Harness, gpa: std.mem.Allocator) ![]u8 {
     const img = h.head.image(h.win).?;
     return gpa.dupe(u8, img.pixels);
