@@ -159,10 +159,19 @@ proc guide::shot {id scheme state {zoom ""}} {
 
 # A picture of the sample window at the scale of the states (a window at
 # rest is a state). The PNG is at scale 3.
+# The width and the height of a PNG file, from its IHDR chunk.
+proc guide::pngSize {path} {
+    set fh [open $path rb]
+    set head [read $fh 24]
+    close $fh
+    binary scan $head @16IuIu w h
+    return [list $w $h]
+}
+
 proc guide::hero {scheme alt} {
     variable out
     variable stateZoom
-    lassign [exec magick identify -format "%w %h" $out/hero-$scheme.png] w h
+    lassign [pngSize $out/hero-$scheme.png] w h
     return "<img src=\"hero-$scheme.png\" style=\"width:[expr {$w / 3 * $stateZoom}]px;height:[expr {$h / 3 * $stateZoom}]px\" alt=\"[esc $alt]\">"
 }
 
@@ -563,7 +572,11 @@ proc guide::fitCheck {} {
 # frame.js puts each section taller than a page into the title of the PDF.
 proc guide::pageCheck {} {
     variable out
-    set info [exec pdfinfo $out/ember-guide-letter.pdf]
+    # pdfinfo (Poppler) reads the title. A host with no pdfinfo skips it.
+    if {[catch {exec pdfinfo $out/ember-guide-letter.pdf} info]} {
+        puts "page check: skipped, no pdfinfo"
+        return 0
+    }
     if {![regexp -line {^Title:\s+(TOO TALL.*)$} $info -> tall]} { return 0 }
     puts "page check: $tall"
     return 1
@@ -572,9 +585,16 @@ proc guide::pageCheck {} {
 # Nothing may touch the edge of the printable box, or the printer cuts it.
 # Each page is drawn at 96 dpi; the 1 px columns and the row just inside
 # the margin of the page must be white.
+#
+# The check needs pdftoppm (Poppler) and magick (ImageMagick 7). A host
+# with no such programs, such as the docs build of CI, skips it.
 proc guide::printCheck {} {
     variable out
     set fail 0
+    if {[catch {exec magick -version}] || [catch {exec pdftoppm -v 2>@1}]} {
+        puts "print check: skipped, no magick or pdftoppm"
+        return 0
+    }
     foreach {kind margin} {letter 0.5 poster 0.7} {
         set dir [file join $out printcheck]
         file delete -force $dir
