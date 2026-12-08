@@ -16,7 +16,9 @@
 #   for ztk, in order. ztcl has the same file (tools/shared.sha256), so
 #   the links of both sites have the same order.
 # - each page links the style sheet of the site kit, assets/kit/bb.css,
-#   which has the style of the top bar and the sub-bar.
+#   which has the style of the top bar and the sub-bar, and the palette
+#   of Ember, assets/ember.css, after site.css. The page of play/ is in
+#   this check too: it has a head of its own.
 #
 #   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
 #
@@ -149,6 +151,18 @@ foreach line [split [readFile docs/site/kit/links.tsv] \n] {
 set count 0
 foreach path [lsort [pages $out]] {
     set folder [string range [file dirname $path] [string length $out/] end]
+    # The page of the playground: only its style sheets. The other files
+    # of play/ are the web build.
+    if {$folder eq "play" && [file tail $path] eq "index.html"} {
+        set text [readFile $path]
+        foreach {css re} {
+            assets/kit/bb.css {<link rel="stylesheet" href="[^"]*assets/kit/bb\.css"}
+            assets/ember.css {<link rel="stylesheet" href="[^"]*assets/ember\.css"}
+        } {
+            if {![regexp $re $text]} { lappend bad "${site}play/: no style sheet $css" }
+        }
+        continue
+    }
     if {$folder eq "play" || [string match play/* $folder]} continue
     set url $site[expr {$folder eq "" ? "" : "$folder/"}]
     set text [readFile $path]
@@ -158,6 +172,7 @@ foreach path [lsort [pages $out]] {
     }
     incr count
     if {![regexp {<link rel="stylesheet" href="[^"]*assets/kit/bb\.css"} $text]} { lappend bad "$url: no style sheet assets/kit/bb.css" }
+    if {![regexp {<link rel="stylesheet" href="[^"]*assets/ember\.css"} $text]} { lappend bad "$url: no style sheet assets/ember.css" }
     if {[regexp {<nav class="bb-links"[^>]*?>(.*?)</nav>} $text - nav]} {
         set got {}
         foreach {- href name} [regexp -all -inline {<a href="([^"]*)"[^>]*>([^<]*)</a>} $nav] {
