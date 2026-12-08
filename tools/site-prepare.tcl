@@ -5,7 +5,7 @@
 # steps run ztk with exec and draw windows, so they stay out of Flight
 # Manual: the plugin only reads their files.
 #
-#   ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site-prepare.tcl OUT
+#   ztk --headless --allow interp,exec,file,channels,event,package,clock,env tools/site-prepare.tcl OUT
 #
 # OUT is zig-out/fm by default. It gets:
 #
@@ -236,8 +236,20 @@ if {[file isfile zig-out/web/ztk.wasm]} {
 # (CHROME, or chromium or google-chrome on the PATH). With no ztcl
 # program it keeps the guide of an earlier run, and with none it fails.
 set guide [file join $out guide]
-set ztclProg [expr {[info exists ::env(ZTCL)] ? $::env(ZTCL) : [lindex [auto_execok ztcl] 0]}]
-set chromeProg [expr {[info exists ::env(CHROME)] ? $::env(CHROME) : [lindex [concat [auto_execok chromium] [auto_execok google-chrome]] 0]}]
+# The first program of NAMES in the folders of PATH, or "". (auto_execok
+# of ztk does not read PATH.) It needs the capability env.
+proc onPath {names} {
+    if {![info exists ::env(PATH)]} { return "" }
+    foreach name $names {
+        foreach dir [split $::env(PATH) :] {
+            set f [file join $dir $name]
+            if {$dir ne "" && [file isfile $f] && [file executable $f]} { return $f }
+        }
+    }
+    return ""
+}
+set ztclProg [expr {[info exists ::env(ZTCL)] ? $::env(ZTCL) : [onPath ztcl]}]
+set chromeProg [expr {[info exists ::env(CHROME)] ? $::env(CHROME) : [onPath {chromium google-chrome}]}]
 if {$ztclProg ne "" && $chromeProg ne ""} {
     if {[catch {exec $ztclProg --allow file,channels,exec,clock,package,env --tclsh tools/guide/run.tcl $ztk $chromeProg 2>@1} text]} {
         fail "tools/guide/run.tcl failed:\n$text"
