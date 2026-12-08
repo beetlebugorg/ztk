@@ -63,10 +63,10 @@ The backend comes from the environment:
 
 ## What libztk has
 
-- The Tcl API of libztcl (ztcl `docs/dev/libztcl.md`), with an event loop over the loop of ztk: `Tcl_DoOneEvent`, `Tcl_CreateTimerHandler`, `Tcl_CreateFileHandler` (not on Windows, as in Tcl), and `Tcl_ThreadQueueEvent` for the calls of other Python threads.
+- The Tcl API of libztcl (ztcl `docs/dev/libztcl.md`), with its event loop: `Tcl_DoOneEvent`, `Tcl_CreateTimerHandler`, `Tcl_CreateFileHandler` (not on Windows, as in Tcl), and `Tcl_ThreadQueueEvent` for the calls of other Python threads. Each main window is an event source of that loop (`notify.addSource` of ztcl), so `Tcl_DoOneEvent` runs the windows of ztk and waits for their events.
 - `Tk_Init`, `Tk_MainWindow`, `Tk_GetNumMainWindows`, `Tk_MainLoop`, and `Tk_CreateWindow`.
 - The photo API of `FindPhoto.3`: `Tk_FindPhoto`, `Tk_PhotoPutBlock`, `Tk_PhotoPutZoomedBlock` (with the zoom 1), `Tk_PhotoGetImage`, `Tk_PhotoBlank`, `Tk_PhotoGetSize`, `Tk_PhotoSetSize`, and `Tk_PhotoExpand`. Pillow's `ImageTk` and matplotlib's TkAgg backend use them.
-- The bignum functions of the tommath table that `_tkinter` imports, for Python integers past 64 bits.
+- The bignum functions of the tommath table of libztcl that `_tkinter` imports, for Python integers past 64 bits.
 
 The Tk stubs table (`Tk_InitStubs`) is not there yet, so a Tk extension that loads with stubs does not load.
 

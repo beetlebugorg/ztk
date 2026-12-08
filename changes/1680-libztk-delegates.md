@@ -1,0 +1,1 @@
+- libztk delegates its non-UI parts to ztcl: the event loop of libztcl runs `Tcl_DoOneEvent`, its timers, and the events of other threads, and each main window joins it as an event source. The `after` of `tkinter.Tcl()` now runs in `dooneevent`, and Python integers past 64 bits use the bignums of libztcl, so the `_tkinter` of python.org 3.14 reads them right (#1680).
