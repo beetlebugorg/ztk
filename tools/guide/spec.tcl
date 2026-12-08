@@ -8,25 +8,29 @@ namespace eval spec {}
 # The colors of each role, light and dark.
 set spec::palette {
     light {
-        bg #f6f6f3 surface #ffffff fg #1c1d1f muted #585b61
+        bg #ecebe6 surface #f6f5f1 control #ffffff fg #1c1d1f muted #585b61
         line #1c1d1f rule #e2e0da field #ffffff
         accent #a3360e accent-fg #ffffff focus #a3360e ring #e4d8cf
-        warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff
+        warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff safe #2f6b3a safe-fg #ffffff
         off-fg #8d8f93 off-bg #f0efeb off-line #c9c7c0
         shade rgba(70,35,15,0.14) shade-press rgba(70,35,15,0.21)
         shade-accent rgba(50,10,0,0.39) shade-accent-press rgba(50,10,0,0.49)
         shade-field rgba(70,35,15,0.11) shade-warn rgba(90,60,0,0.25)
+        shade-safe rgba(0,40,10,0.39) shade-safe-press rgba(0,40,10,0.49)
+        shade-danger rgba(70,0,0,0.39) shade-danger-press rgba(70,0,0,0.49)
         track rgba(28,29,31,0.07) thumb rgba(28,29,31,0.38) thumb-press rgba(28,29,31,0.60)
     }
     dark {
-        bg #131416 surface #17181b fg #e7e7e3 muted #9c9d99
+        bg #131416 surface #17181b control #17181b fg #e7e7e3 muted #9c9d99
         line #73767c rule #2a2b2f field #1a1b1e
         accent #f2a36c accent-fg #131416 focus #f2a36c ring #3a2618
-        warn #e6b84a warn-fg #131416 danger #f08a7e danger-fg #131416
+        warn #e6b84a warn-fg #131416 danger #f08a7e danger-fg #131416 safe #7cc48a safe-fg #131416
         off-fg #5f6166 off-bg #1a1b1e off-line #3a3b40
         shade rgba(0,0,0,0.53) shade-press rgba(0,0,0,0.60)
         shade-accent rgba(120,50,10,0.42) shade-accent-press rgba(120,50,10,0.53)
         shade-field rgba(0,0,0,0.49) shade-warn rgba(110,70,0,0.35)
+        shade-safe rgba(10,60,20,0.42) shade-safe-press rgba(10,60,20,0.53)
+        shade-danger rgba(120,20,10,0.42) shade-danger-press rgba(120,20,10,0.53)
         track rgba(231,231,227,0.08) thumb rgba(231,231,227,0.40) thumb-press rgba(231,231,227,0.62)
     }
 }
@@ -36,18 +40,21 @@ set spec::palette {
 set spec::roles {
     bg        "The window behind the panels."
     surface   "Panels and cards."
+    control   "The fill of a button: white in light mode, on the paper of a panel."
     fg        "Text and icons."
     muted     "Field labels, hints, and secondary text."
     line      "The 1 px edge of each control and panel."
     rule      "Separator lines inside a panel."
     field     "The inside of a field where you type."
-    accent    "The one action of a view, checks, and selection."
+    accent    "Focus, checks, selection, and the hover line."
     accent-fg "Text on the accent."
     focus     "The ring of the control that has the keyboard."
     ring      "The quiet ring around panels and controls."
     warn      "Badges that ask for attention."
     danger    "Errors and actions that delete."
     danger-fg "Text on the danger color."
+    safe      "The safe action that completes a task, such as Save."
+    safe-fg   "Text on the safe color."
     track     "The empty part of a slider, a bar, or a scroll area."
     thumb     "The thumb of a scrollbar."
     off-fg    "Text of a control that is off (disabled)."
@@ -56,6 +63,7 @@ set spec::checks {
     {fg bg 4.5} {fg surface 4.5} {muted surface 4.5} {accent-fg accent 4.5}
     {accent surface 3} {line surface 3} {focus surface 3} {warn-fg warn 4.5}
     {danger surface 4.5} {danger-fg danger 4.5} {fg rule 4.5}
+    {safe-fg safe 4.5} {safe surface 3} {fg control 4.5}
 }
 
 # The few sizes. Each space, radius, and line in the UI is one of these.
@@ -106,10 +114,10 @@ spec::widget button name Button cmd ttk::button \
     make {ttk::button $w -text "Cancel" -width 8} \
     states {rest {} hover {$w state hover} focus {focus $w} pressed {$w state pressed} disabled {$w state disabled}} \
     rules {
-        rest  {} Button {background-color surface color fg border-color line outline-color ring box-shadow {rest shade}}
+        rest  {} Button {background-color control color fg border-color line outline-color ring box-shadow {rest shade}}
         hover {} Button:hover {border-color accent}
         focus {} Button:focus {outline-color focus}
-        pressed {} Button:active {background-color surface color fg border-color line box-shadow {press shade-press}}
+        pressed {} Button:active {background-color control color fg border-color line box-shadow {press shade-press}}
         disabled {} Button:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
     parts {{"label" type.body {text l} l} {"1 px line" line.line {line l} l} {"2 px ring" line.ring {ring t 0.3 2} t} {"shade" shade.rest {shade b 0.62} b} {"radius" radius.m {corner tr 3} r}} \
@@ -125,16 +133,33 @@ spec::widget primary name "Primary button" cmd {ttk::button -default active} \
     make {ttk::button $w -text "Save" -default active -width 8} \
     states {rest {} hover {$w state hover} focus {focus $w} pressed {$w state pressed} disabled {$w state disabled}} \
     rules {
-        rest  {} {Button.primary, Button:default} {background-color accent color accent-fg border-color line box-shadow {rest shade-accent}}
-        hover {} {Button.primary:hover, Button:default:hover} {background-color accent border-color line}
+        rest  {} {Button.primary, Button:default} {background-color safe color safe-fg border-color line box-shadow {rest shade-safe}}
+        hover {} {Button.primary:hover, Button:default:hover} {background-color safe border-color line}
         focus {} {Button.primary:focus, Button:default:focus} {outline-color focus}
-        pressed {} {Button.primary:active, Button:default:active} {background-color accent color accent-fg border-color line box-shadow {press shade-accent-press}}
+        pressed {} {Button.primary:active, Button:default:active} {background-color safe color safe-fg border-color line box-shadow {press shade-safe-press}}
         disabled {} {Button.primary:disabled, Button:default:disabled} {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
-    parts {{"accent fill" color.accent {gap l} l} {"accent-fg text" color.accent-fg {text r} r} {"shade" shade.rest {shade b 0.62} b}} \
+    parts {{"safe fill" color.safe {gap l} l} {"safe-fg text" color.safe-fg {text r} r} {"shade" shade.rest {shade b 0.62} b}} \
     measure {padx 12 pady 4} \
     behavior {
-        "One per view: the action that completes the task. Return runs it."
+        "One per view: the safe action that completes the task, in green. Return runs it."
+        "Hover keeps the fill; the press moves the shade to the top edge."
+    }
+
+spec::widget danger name "Danger button" cmd {ttk::button, class danger} \
+    make {ttk::button $w -text "Delete" -width 8; ztk::class $w add danger} \
+    states {rest {} hover {$w state hover} focus {focus $w} pressed {$w state pressed} disabled {$w state disabled}} \
+    rules {
+        rest  {} Button.danger {background-color danger color danger-fg border-color line box-shadow {rest shade-danger}}
+        hover {} Button.danger:hover {background-color danger border-color line}
+        focus {} Button.danger:focus {outline-color focus}
+        pressed {} Button.danger:active {background-color danger color danger-fg border-color line box-shadow {press shade-danger-press}}
+        disabled {} Button.danger:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
+    } \
+    parts {{"danger fill" color.danger {gap l} l} {"danger-fg text" color.danger-fg {text r} r} {"shade" shade.rest {shade b 0.62} b}} \
+    measure {padx 12 pady 4} \
+    behavior {
+        "An action that deletes or cannot be undone, in red. It is never the default: Return does not run it."
         "Hover keeps the fill; the press moves the shade to the top edge."
     }
 

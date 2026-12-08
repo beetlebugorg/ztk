@@ -1,7 +1,8 @@
 /* Ember: written by theme.tcl from spec.tcl. Do not edit. */
 :root {
-  --bg: #f6f6f3;
-  --surface: #ffffff;
+  --bg: #ecebe6;
+  --surface: #f6f5f1;
+  --control: #ffffff;
   --fg: #1c1d1f;
   --muted: #585b61;
   --line: #1c1d1f;
@@ -15,6 +16,8 @@
   --warn-fg: #1c1d1f;
   --danger: #b42318;
   --danger-fg: #ffffff;
+  --safe: #2f6b3a;
+  --safe-fg: #ffffff;
   --off-fg: #8d8f93;
   --off-bg: #f0efeb;
   --off-line: #c9c7c0;
@@ -24,6 +27,10 @@
   --shade-accent-press: rgba(50,10,0,0.49);
   --shade-field: rgba(70,35,15,0.11);
   --shade-warn: rgba(90,60,0,0.25);
+  --shade-safe: rgba(0,40,10,0.39);
+  --shade-safe-press: rgba(0,40,10,0.49);
+  --shade-danger: rgba(70,0,0,0.39);
+  --shade-danger-press: rgba(70,0,0,0.49);
   --track: rgba(28,29,31,0.07);
   --thumb: rgba(28,29,31,0.38);
   --thumb-press: rgba(28,29,31,0.60);
@@ -32,7 +39,7 @@
   --accent-hover: #a3360e;
   --focus-ring: #a3360e;
   --warning: #f0c24b;
-  --knob: #ffffff;
+  --knob: #f6f5f1;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -44,6 +51,7 @@
   :root {
   --bg: #131416;
   --surface: #17181b;
+  --control: #17181b;
   --fg: #e7e7e3;
   --muted: #9c9d99;
   --line: #73767c;
@@ -57,6 +65,8 @@
   --warn-fg: #131416;
   --danger: #f08a7e;
   --danger-fg: #131416;
+  --safe: #7cc48a;
+  --safe-fg: #131416;
   --off-fg: #5f6166;
   --off-bg: #1a1b1e;
   --off-line: #3a3b40;
@@ -66,6 +76,10 @@
   --shade-accent-press: rgba(120,50,10,0.53);
   --shade-field: rgba(0,0,0,0.49);
   --shade-warn: rgba(110,70,0,0.35);
+  --shade-safe: rgba(10,60,20,0.42);
+  --shade-safe-press: rgba(10,60,20,0.53);
+  --shade-danger: rgba(120,20,10,0.42);
+  --shade-danger-press: rgba(120,20,10,0.53);
   --track: rgba(231,231,227,0.08);
   --thumb: rgba(231,231,227,0.40);
   --thumb-press: rgba(231,231,227,0.62);
@@ -112,16 +126,21 @@ Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active
 Label.h { font-weight: bold; }
 Label.field, Label.hint { color: var(--muted); }
 Frame.rule { background-color: var(--rule); }
-Button { background-color: var(--surface); color: var(--fg); border-color: var(--line); outline-color: var(--ring); box-shadow: inset 0 -1px 4px 0 var(--shade); }
+Button { background-color: var(--control); color: var(--fg); border-color: var(--line); outline-color: var(--ring); box-shadow: inset 0 -1px 4px 0 var(--shade); }
 Button:hover { border-color: var(--accent); }
 Button:focus { outline-color: var(--focus); }
-Button:active { background-color: var(--surface); color: var(--fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-press); }
+Button:active { background-color: var(--control); color: var(--fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-press); }
 Button:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
-Button.primary, Button:default { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); box-shadow: inset 0 -1px 4px 0 var(--shade-accent); }
-Button.primary:hover, Button:default:hover { background-color: var(--accent); border-color: var(--line); }
+Button.primary, Button:default { background-color: var(--safe); color: var(--safe-fg); border-color: var(--line); box-shadow: inset 0 -1px 4px 0 var(--shade-safe); }
+Button.primary:hover, Button:default:hover { background-color: var(--safe); border-color: var(--line); }
 Button.primary:focus, Button:default:focus { outline-color: var(--focus); }
-Button.primary:active, Button:default:active { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-accent-press); }
+Button.primary:active, Button:default:active { background-color: var(--safe); color: var(--safe-fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-safe-press); }
 Button.primary:disabled, Button:default:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
+Button.danger { background-color: var(--danger); color: var(--danger-fg); border-color: var(--line); box-shadow: inset 0 -1px 4px 0 var(--shade-danger); }
+Button.danger:hover { background-color: var(--danger); border-color: var(--line); }
+Button.danger:focus { outline-color: var(--focus); }
+Button.danger:active { background-color: var(--danger); color: var(--danger-fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-danger-press); }
+Button.danger:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 Entry, Spinbox { background-color: var(--field); color: var(--fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-field); }
 Entry:hover, Spinbox:hover { border-color: var(--accent); }
 Entry:focus, Spinbox:focus { border-color: var(--focus); outline-color: var(--focus); }
