@@ -2,7 +2,8 @@
 # Builds the Ember style guide from spec.tcl, check.tcl, and the pictures
 # of shots.tcl and hero.tcl: guide-letter.html and guide-poster.html.
 # Then it prints each to PDF with a headless Chromium, and checks the PDFs:
-#   fit check    each anatomy picture fits the page at its one scale
+#   fit check    each anatomy picture fits the page at its one scale, and
+#                each link of the contents goes to a section
 #   page check   no section of the letter guide is taller than a page
 #   print check  nothing touches the edge of the printable box
 # Run: ztcl --allow file,channels,exec,clock,package --tclsh build.tcl OUTDIR [CHROMIUM]
@@ -18,6 +19,8 @@ namespace eval guide {
     variable geo {}
     # The pictures that do not fit the page at their scale.
     variable fit {}
+    # The links with no target.
+    variable links {}
     # The scale of the pictures: css px for each logical px.
     variable stateZoom 0.6
     variable anatomyZoom 1.5
@@ -101,8 +104,12 @@ proc guide::swatch {scheme k} {
 
 # A section of the guide: a folder tab and its panel.
 proc guide::section {class tab body {tail ""}} {
-    return "<section class=\"$class\"><div class=\"tabhead\"><span class=\"tab\">$tab</span>$tail</div><div class=\"panel\">$body</div></section>"
+    return "<section class=\"$class\" id=\"[anchor $tab]\"><div class=\"tabhead\"><span class=\"tab\">$tab</span>$tail</div><div class=\"panel\">$body</div></section>"
 }
+
+# The id of a foundation section: f- and its name in lower case, with
+# dashes for spaces ("Depth and motion" is f-depth-and-motion).
+proc guide::anchor {name} { return f-[string map {" " -} [string tolower $name]] }
 
 # A number with no ".0".
 proc guide::num {v} { expr {$v == int($v) ? int($v) : $v} }
@@ -229,8 +236,10 @@ proc guide::anat::marks {st ink box bi ci} {
             [X $kx1] [Y [expr {($ky0+$ky1)/2.0}]] r]
     }
     if {$r0 > 0} {
-        # The middle of the corner curve.
-        set c [expr {$r0 * (1 - sqrt(0.5))}]
+        # The middle of the corner curve. A radius is at most half the
+        # smaller side of the box, as ztk draws it: a pill is "full".
+        set rr [expr {min($r0, ($x1 - $x0) / 2.0, ($y1 - $y0) / 2.0)}]
+        set c [expr {$rr * (1 - sqrt(0.5))}]
         lappend marks [list "corner radius" [::guide::px4 [dict get $st radius]] [::guide::tokenOf radius $r0] \
             [X [expr {$x1 - $c}]] [Y [expr {$y0 + $c}]] r]
     }
@@ -281,7 +290,7 @@ proc guide::anat::callouts {marks box ring} {
         set tokHtml [expr {$tok ne "" ? " <code class=\"tok\">[::guide::esc $tok]</code>" : ""}]
         append key "<li><span class=\"num\">$n</span><span>[::guide::esc $label]</span> <code>[::guide::esc $val]</code>$tokHtml</li>"
     }
-    return [list $svg $key]
+    return [list $svg $key $used]
 }
 
 proc guide::anatomy {id} {
@@ -320,15 +329,31 @@ proc guide::anatomy {id} {
     set ci [list [expr {[lindex $bi 0]+$pl}] [expr {[lindex $bi 1]+$pt}] [expr {[lindex $bi 2]-$pr}] [expr {[lindex $bi 3]-$pb}]]
     set ink [dict get $g ink]
 
-    set svg "<svg class=\"anat\" viewBox=\"0 0 $VW $VH\" width=\"$VW\" height=\"$VH\" role=\"img\" aria-label=\"The box of [esc [dict get $sw name]]\">"
-    append svg "<defs><clipPath id=\"cut-$id\"><rect x=\"$M\" y=\"$M\" width=\"$iw\" height=\"$ih\"/></clipPath></defs>"
+    set svg "<defs><clipPath id=\"cut-$id\"><rect x=\"$M\" y=\"$M\" width=\"$iw\" height=\"$ih\"/></clipPath></defs>"
     append svg "<image href=\"shots/$id-light-$first.png\" clip-path=\"url(#cut-$id)\" x=\"[expr {$M - $cx0 * $z}]\" y=\"[expr {$M - $cy0 * $z}]\" width=\"[expr {$W * $z}]\" height=\"[expr {$H * $z}]\"/>"
     if {$pt + $pr + $pb + $pl > 0} { append svg [anat::band pad $bi $ci] }
     append svg [anat::rect content $ci]
     if {$ink ne ""} { append svg [anat::rect ink $ink] }
     set marks [anat::marks $st $ink $box $bi $ci]
-    lassign [anat::callouts $marks $box [expr {($ow+$oo)*$z}]] calls key
-    append svg $calls "</svg>"
+    lassign [anat::callouts $marks $box [expr {($ow+$oo)*$z}]] calls key used
+    append svg $calls
+    # The view holds the picture and each marker in full (a marker has a
+    # radius of 12 and a 1 px edge), so no circle is cut.
+    lassign {0 0} vx0 vy0
+    set vx1 $VW
+    set vy1 $VH
+    foreach u $used {
+        lassign $u mx my
+        set vx0 [expr {min($vx0, $mx - 14)}]
+        set vy0 [expr {min($vy0, $my - 14)}]
+        set vx1 [expr {max($vx1, $mx + 14)}]
+        set vy1 [expr {max($vy1, $my + 14)}]
+    }
+    set VW [expr {$vx1 - $vx0}]
+    set VH [expr {$vy1 - $vy0}]
+    if {$VW > $pageWidth} { lappend fit "anatomy of $id with its markers is $VW px wide; the page has $pageWidth" }
+    set head "<svg class=\"anat\" viewBox=\"$vx0 $vy0 $VW $VH\" width=\"$VW\" height=\"$VH\" role=\"img\" aria-label=\"The box of [esc [dict get $sw name]]\">"
+    set svg "$head$svg</svg>"
     set legend "<p class=\"legend\"><span class=\"lg pad\"></span>padding <span class=\"lg content\"></span>content box <span class=\"lg ink\"></span>ink</p>"
     return "<div class=\"anatomy\">$svg<div><ol class=\"key\">$key</ol>$legend</div></div>"
 }
@@ -462,8 +487,14 @@ proc guide::rules {} {
 # --- The page ----------------------------------------------------------------------
 
 proc guide::cover {} {
-    set toc "<li>Color</li><li>Size</li><li>Depth and motion</li><li>Rules</li>"
-    foreach id $::spec::widgets { append toc "<li>[esc [dict get $::spec::w($id) name]]</li>" }
+    # Each entry links to its section, in the HTML and in the PDF.
+    set toc ""
+    foreach name {Color Size "Depth and motion" Rules} {
+        append toc "<li><a href=\"#[anchor $name]\">$name</a></li>"
+    }
+    foreach id $::spec::widgets {
+        append toc "<li><a href=\"#w-$id\">[esc [dict get $::spec::w($id) name]]</a></li>"
+    }
     set date [clock format [clock seconds] -format %Y-%m-%d]
     set h "<h1>The design of ztk</h1><p class=\"lead\">The colors, sizes, depth, and behavior of each widget, from one spec. The theme, the pictures, the rules, and this guide come from the same code.</p>"
     append h "<div class=\"hero\">[hero light {A settings window in Ember, light}][hero dark {The same window, dark}]</div>"
@@ -493,10 +524,21 @@ proc guide::page {kind} {
     return $h
 }
 
+# Each link of the page goes to an id of the page.
+proc guide::linkCheck {kind html} {
+    variable links
+    set ids [lmap {- id} [regexp -all -inline { id="([^"]+)"} $html] { set id }]
+    foreach {- target} [regexp -all -inline {href="#([^"]+)"} $html] {
+        if {$target ni $ids} { lappend links "$kind: #$target has no section" }
+    }
+}
+
 proc guide::print {kind} {
     variable out
     variable chrome
-    writeFile $out/guide-$kind.html [page $kind]
+    set html [page $kind]
+    linkCheck $kind $html
+    writeFile $out/guide-$kind.html $html
     exec $chrome --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
         --run-all-compositor-stages-before-draw --virtual-time-budget=5000 \
         --print-to-pdf=$out/ember-guide-$kind.pdf file://$out/guide-$kind.html 2>@1
@@ -506,8 +548,10 @@ proc guide::print {kind} {
 
 proc guide::fitCheck {} {
     variable fit
+    variable links
     foreach f $fit { puts "fit check: $f" }
-    return [llength $fit]
+    foreach l $links { puts "link check: $l" }
+    return [expr {[llength $fit] + [llength $links]}]
 }
 
 # frame.js puts each section taller than a page into the title of the PDF.
