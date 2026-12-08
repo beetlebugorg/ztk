@@ -35,20 +35,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <main id="content">
 <section class="hero">
-  <div class="wrap one">
+  <div class="wrap hero-mast">
+    <div class="mast">
+      <span class="part">ztk</span>
+    </div>
+  </div>
+  <div class="wrap one hero-top">
     <div>
-      <div class="mast">
-        <span class="part">ztk</span>
-      </div>
       <h1>Modern Tk for every screen.</h1>
       <p class="sub">Write one script. Get a fast, smooth app for desktop, phone, and the web.</p>
       <div class="actions">
         <a class="btn primary" href="quickstart/">Get started</a>
         <a class="btn ghost" href="play/index.html">Open the playground</a>
-        <a class="btn ghost" href="make/">Make a widget</a>
       </div>
       <p class="facts">1.0.0-beta.14 · BSD-2-Clause · Zig 0.17</p>
     </div>
+    <figure class="hero-code">
+      <figcaption>hello.tcl</figcaption>
+<pre><code>ttk::label .l -text "Ready."
+ttk::button .b -text "Say hello" \
+    -command {.l configure -text "Hello, ztk"}
+pack .l .b -padx 16 -pady 8</code></pre>
+      <p class="hero-run"><code>ztk hello.tcl</code> · the same file runs on macOS, Windows, Linux, iOS, Android, and the web.</p>
+    </figure>
   </div>
   <div class="wrap one">
     <figure class="hero-shot hero-gal">
@@ -568,7 +577,6 @@ document.addEventListener("DOMContentLoaded", () => {
     <a href="overview/">Docs</a>
     <a href="play/index.html">Playground</a>
     <a href="widgets/">Widgets</a>
-    <a href="make/">Make a widget</a>
     <a href="changelog/">Changelog</a>
     <a href="security/">Security</a>
     <a href="https://beetlebug.org/ztcl/">ztcl</a>

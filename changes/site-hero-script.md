@@ -1,0 +1,1 @@
+- The home page puts a short script and its run command beside the headline, so the top of the page has no empty half. The page Make a widget, an experiment, is gone.
