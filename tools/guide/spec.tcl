@@ -216,7 +216,13 @@ spec::widget switch name Switch cmd {ttk::checkbutton, class switch} \
     behavior {"A switch acts at once: no Save button after it." "Click, Space, or a drag of the knob turns it on or off."}
 
 spec::widget segmented name "Segmented control" cmd {ttk::radiobutton, class segmented} \
-    make {ttk::frame $w; foreach {k t} {l Light d Dark s System} { ttk::radiobutton $w.$k -text $t -value $k -variable ::gv; ztk::class $w.$k add segmented; pack $w.$k -side left }; set ::gv s} \
+    make {
+        ttk::frame $w
+        foreach {k t} {l Light d Dark s System} { ttk::radiobutton $w.$k -text $t -value $k -variable ::gv
+        ztk::class $w.$k add segmented
+        pack $w.$k -side left }
+        set ::gv s
+    } \
     target {$w.l} \
     states {rest {} hover {$w.l state hover} focus {focus $w.s} disabled {foreach c [winfo children $w] { $c state disabled }}} \
     rules {
@@ -269,7 +275,15 @@ spec::widget notebook name Notebook cmd ttk::notebook \
     behavior {"Click a tab, or Ctrl+Tab, to change the page. Left and Right move between tabs with focus."}
 
 spec::widget tree name Treeview cmd ttk::treeview \
-    make {ttk::treeview $w -columns size -height 3; $w heading #0 -text Name; $w heading size -text Size; $w column #0 -width 140; $w column size -width 60; set p [$w insert {} end -text Projects -open 1]; foreach n {ztcl ztk} { $w insert $p end -text $n -values 12M }} \
+    make {
+        ttk::treeview $w -columns size -height 3
+        $w heading #0 -text Name
+        $w heading size -text Size
+        $w column #0 -width 140
+        $w column size -width 60
+        set p [$w insert {} end -text Projects -open 1]
+        foreach n {ztcl ztk} { $w insert $p end -text $n -values 12M }
+    } \
     states {rest {} selected {$w selection set [lindex [$w children [lindex [$w children {}] 0]] 0]} focus {focus $w; $w selection set [lindex [$w children [lindex [$w children {}] 0]] 0]}} \
     rules {
         rest {} Treeview {background-color field color fg border-color line}
@@ -308,7 +322,14 @@ spec::widget text name Text cmd text \
     behavior {"A field for many lines. Tab types a tab; Ctrl+Tab moves focus."}
 
 spec::widget scrollbar name Scrollbar cmd ttk::scrollbar \
-    make {ttk::scrollbar $w -orient vertical; $w set 0.2 0.5; $w configure -command {}; place $w -width 14 -height 120; ttk::frame [set ::pad $f.pad] -width 30 -height 120; pack $::pad} \
+    make {
+        ttk::scrollbar $w -orient vertical
+        $w set 0.2 0.5
+        $w configure -command {}
+        place $w -width 14 -height 120
+        ttk::frame [set ::pad $f.pad] -width 30 -height 120
+        pack $::pad
+    } \
     states {rest {} hover {$w state hover} pressed {$w state pressed}} \
     rules {
         rest {thumb} Scrollbar::thumb {background-color thumb}
@@ -377,7 +398,14 @@ spec::widget menubutton name Menubutton cmd {menubutton, ttk::menubutton} \
     }
 
 spec::widget menu name Menu cmd menu \
-    make {frame $w -width 1 -height 1; menu $w.m -tearoff 0; $w.m add command -label Open -accelerator Ctrl+O; $w.m add command -label Save -accelerator Ctrl+S; $w.m add separator; $w.m add checkbutton -label "Show tips"} \
+    make {
+        frame $w -width 1 -height 1
+        menu $w.m -tearoff 0
+        $w.m add command -label Open -accelerator Ctrl+O
+        $w.m add command -label Save -accelerator Ctrl+S
+        $w.m add separator
+        $w.m add checkbutton -label "Show tips"
+    } \
     target {$w.m} \
     post {$w.m} \
     states {rest {} active {$w.m activate 1}} \
@@ -431,7 +459,10 @@ spec::widget sizegrip name "Size grip" cmd ttk::sizegrip \
     behavior {"Drag the grip at the bottom right corner to change the size of the window."}
 
 spec::widget canvas name Canvas cmd canvas \
-    make {canvas $w -width 220 -height 80; $w create line 12 60 60 24 108 48 156 16 204 40 -width 2 -fill [dict get $::spec::palette [ztk::style scheme] accent]} \
+    make {
+        canvas $w -width 220 -height 80
+        $w create line 12 60 60 24 108 48 156 16 204 40 -width 2 -fill [dict get $::spec::palette [ztk::style scheme] accent]
+    } \
     states {rest {}} \
     rules {
         rest {} Canvas {background-color field border-color line}

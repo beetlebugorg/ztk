@@ -1,81 +1,151 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes ember.css from spec.tcl: the variables of each palette, the base
-# sizes from the tokens, and the rules of each widget.
+# sizes from the tokens, and the rules of each widget. Each size in a rule
+# comes from a token through `sp`, `rd`, or `ln`, never as a raw number.
+# Run: ztcl --allow file,channels --tclsh theme.tcl
 source [file join [file dirname [info script]] spec.tcl]
 
+namespace eval theme {
+    variable css ""
+    # The declarations of the folder tab (see `folder` below).
+    variable folder ""
+}
 
-namespace eval theme {}
+# The tokens in CSS pixels: a step of the space scale, a radius, a line.
+proc theme::sp {step} { return [dict get $::spec::space $step]px }
+proc theme::rd {name} { return [dict get $::spec::radius $name]px }
+proc theme::ln {name} { return [dict get $::spec::lines $name]px }
+# The size and the weight of the heading type.
+proc theme::headingSize {} { return [lindex [dict get $::spec::type heading] 0]px }
+proc theme::headingWeight {} { return [lindex [dict get $::spec::type heading] 1] }
+
+# Adds one rule: a selector and its declarations, each a "property: value".
+proc theme::rule {selector args} {
+    variable css
+    append css "$selector { [join $args {; }]; }\n"
+}
+
+# The variables of one scheme: each color of the palette, then the names
+# of the modern theme that the widgets read, mapped to Ember colors.
 proc theme::vars {scheme} {
+    set palette [dict get $::spec::palette $scheme]
     set out ""
-    dict for {k v} [dict get $::spec::palette $scheme] { append out "  --$k: $v;\n" }
-    # The names of the modern theme that the widgets use.
-    foreach {m r} {border line field-bg field accent-hover accent focus-ring focus warning warn knob surface} {
-        append out "  --$m: [dict get $::spec::palette $scheme $r];\n"
+    dict for {name color} $palette { append out "  --$name: $color;\n" }
+    foreach {modern ember} {
+        border line  field-bg field  accent-hover accent  focus-ring focus
+        warning warn  knob surface
+    } {
+        append out "  --$modern: [dict get $palette $ember];\n"
     }
     return $out
 }
-proc theme::text {} {
-    set sp $::spec::space; set rd $::spec::radius; set ln $::spec::lines
-    set c "/* Ember: written by theme.tcl from spec.tcl. Do not edit. */\n"
-    append c ":root {\n[theme::vars light]"
-    dict for {k v} $sp { append c "  --space-$k: ${v}px;\n" }
-    append c "  --radius: [dict get $rd m]px;\n}\n"
-    append c "@media (prefers-color-scheme: dark) {\n  :root {\n[theme::vars dark]  }\n}\n"
-    set pad "[dict get $sp 1]px [dict get $sp 3]px"
-    set m [dict get $rd m]px
-    append c "Button, Entry, Spinbox, TCombobox, Menubutton { padding: $pad; border-radius: $m; border-width: [dict get $ln line]px; transition: all 120ms ease; }\n"
-    append c "TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }\n"
-    append c "TCombobox { padding: $pad; }\n"
-    append c "Button { outline: [dict get $ln ring]px solid var(--ring); outline-offset: 0; }\n"
-    append c "Entry:focus, Spinbox:focus, TCombobox:focus { outline: 1px solid var(--focus); outline-offset: 0; }\n"
-    append c "Button:focus { outline: [dict get $ln focus]px solid var(--focus); }\n"
-    append c "Checkbutton::indicator { border-radius: [dict get $rd s]px; }\n"
-    append c "Frame.panel { border: [dict get $ln line]px solid var(--line); border-radius: [dict get $rd m]px; }\n"
-    append c "Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame { background-color: transparent; }\n"
-    append c "Label.badge { padding: $pad; border: [dict get $ln line]px solid var(--line); border-radius: [dict get $rd full]px; }\n"
-    # One tab for the whole UI: the folder tab. It is part of the page under
-    # it: the fill and the line of the page, open at the bottom, and 1 px
-    # down over the line of the page. Label.tab and the selected tab of a
-    # notebook use these same declarations (check.tcl: tabs).
-    set ::theme::folder "background-color: var(--surface); color: var(--fg); font-weight: [lindex [dict get $::spec::type heading] 1]; border-width: [dict get $ln line]px [dict get $ln line]px 0 [dict get $ln line]px; border-style: solid; border-color: var(--line); border-radius: [dict get $rd m]px [dict get $rd m]px 0 0; padding: [dict get $sp 1]px [dict get $sp 3]px; box-shadow: none; corner-flare: [dict get $rd flare]px;"
-    append c "Label.tab { $::theme::folder }\n"
+
+proc theme::root {} {
+    variable css
+    append css "/* Ember: written by theme.tcl from spec.tcl. Do not edit. */\n"
+    append css ":root {\n[vars light]"
+    dict for {step px} $::spec::space { append css "  --space-$step: ${px}px;\n" }
+    append css "  --radius: [rd m];\n}\n"
+    append css "@media (prefers-color-scheme: dark) {\n  :root {\n[vars dark]  }\n}\n"
+}
+
+proc theme::controls {} {
+    set pad "[sp 1] [sp 3]"
+    rule "Button, Entry, Spinbox, TCombobox, Menubutton" "padding: $pad" "border-radius: [rd m]" "border-width: [ln line]" "transition: all 120ms ease"
+    rule "TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton" "margin: 0"
+    rule TCombobox "padding: $pad"
+    rule Button "outline: [ln ring] solid var(--ring)" "outline-offset: 0"
+    rule "Entry:focus, Spinbox:focus, TCombobox:focus" "outline: 1px solid var(--focus)" "outline-offset: 0"
+    rule Button:focus "outline: [ln focus] solid var(--focus)"
+    rule Checkbutton::indicator "border-radius: [rd s]"
+    rule Frame.panel "border: [ln line] solid var(--line)" "border-radius: [rd m]"
+    rule "Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame" "background-color: transparent"
+    rule Label.badge "padding: $pad" "border: [ln line] solid var(--line)" "border-radius: [rd full]"
+}
+
+# One tab for the whole UI: the folder tab. It is part of the page under
+# it: the fill and the line of the page, open at the bottom, and 1 px
+# down over the line of the page. Label.tab and the selected tab of a
+# notebook use these same declarations (check.tcl: tabs).
+proc theme::tabs {} {
+    variable folder
+    set folder [join [list \
+        "background-color: var(--surface)" "color: var(--fg)" "font-weight: [headingWeight]" \
+        "border-width: [ln line] [ln line] 0 [ln line]" "border-style: solid" "border-color: var(--line)" \
+        "border-radius: [rd m] [rd m] 0 0" "padding: [sp 1] [sp 3]" "box-shadow: none" \
+        "corner-flare: [rd flare]"] {; }]
+    rule Label.tab $folder
     # The ring of the sample tab flares around the same center as the line:
-    # radius flare - ring, into the top of the ring of the panel (ring + line
-    # above the bottom of the tab).
-    set rp [dict get $::spec::lines ring-panel]
-    append c "Frame.tabw { background-color: var(--ring); border-radius: [dict get $rd l]px [dict get $rd l]px 0 0; corner-flare: [expr {[dict get $rd flare] - $rp}]px [expr {$rp + [dict get $ln line]}]px; }\n"
-    set s2 [dict get $sp 1]px; set s3 [dict get $sp 2]px
-    append c "Radiobutton.segmented { padding: $pad; border-width: [dict get $ln line]px; border-radius: 0; }\n"
-    append c "TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: [dict get $sp 1]px [dict get $sp 3]px; font-weight: [lindex [dict get $::spec::type heading] 1]; border: [dict get $ln line]px solid transparent; border-bottom-width: 0; margin-bottom: -[dict get $ln line]px; }\n"
-    append c "TNotebook::tab-selected { $::theme::folder margin-bottom: -[dict get $ln line]px; }\n"
-    append c "TNotebook::indicator { background-color: transparent; }\n"
+    # radius flare - ring, into the top of the ring of the panel (ring +
+    # line above the bottom of the tab).
+    set ring [dict get $::spec::lines ring-panel]
+    set flare [expr {[dict get $::spec::radius flare] - $ring}]px
+    set below [expr {$ring + [dict get $::spec::lines line]}]px
+    rule Frame.tabw "background-color: var(--ring)" "border-radius: [rd l] [rd l] 0 0" "corner-flare: $flare $below"
+    rule Radiobutton.segmented "padding: [sp 1] [sp 3]" "border-width: [ln line]" "border-radius: 0"
+    rule "TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled" "padding: [sp 1] [sp 3]" "font-weight: [headingWeight]" \
+        "border: [ln line] solid transparent" "border-bottom-width: 0" "margin-bottom: -[ln line]"
+    rule TNotebook::tab-selected $folder "margin-bottom: -[ln line]"
+    rule TNotebook::indicator "background-color: transparent"
+}
+
+proc theme::groups {} {
     # Text and groups show the color of what they sit on.
-    append c "Label, TLabel, Message, Labelframe, TLabelframe, TPanedwindow, Panedwindow { background-color: transparent; }\n"
-    append c "Labelframe, TLabelframe { border: [dict get $ln line]px solid var(--line); border-radius: [dict get $rd m]px; padding: [dict get $sp 3]px; }\n"
-    append c "Labelframe::label, TLabelframe::label { font-weight: [lindex [dict get $::spec::type heading] 1]; font-size: [lindex [dict get $::spec::type heading] 0]px; padding: 0 [dict get $sp 1]px [dict get $sp 2]px [dict get $sp 1]px; }\n"
-    append c "Menubutton, TMenubutton { padding: [dict get $sp 1]px [dict get $sp 5]px [dict get $sp 1]px [dict get $sp 3]px; }\n"
+    rule "Label, TLabel, Message, Labelframe, TLabelframe, TPanedwindow, Panedwindow" "background-color: transparent"
+    rule "Labelframe, TLabelframe" "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 3]"
+    rule "Labelframe::label, TLabelframe::label" "font-weight: [headingWeight]" "font-size: [headingSize]" "padding: 0 [sp 1] [sp 2] [sp 1]"
+    rule "Menubutton, TMenubutton" "padding: [sp 1] [sp 5] [sp 1] [sp 3]"
     # A menu: a panel that floats. Its ring sets it off; it has no blur.
-    append c "Menu { border: [dict get $ln line]px solid var(--line); border-radius: [dict get $rd m]px; padding: [dict get $sp 1]px; box-shadow: 0 0 0 [dict get $ln ring-panel]px var(--ring); }\n"
-    append c "Menu::item, Menu::item-active { padding: [dict get $sp 1]px [dict get $sp 3]px; border-radius: [dict get $rd s]px; }\n"
-    append c "Canvas { border: [dict get $ln line]px solid var(--line); border-radius: [dict get $rd m]px; }\n"
-    append c "Panedwindow::sash-active, TPanedwindow::sash-active { border-radius: [dict get $rd s]px; }\n"
+    rule Menu "border: [ln line] solid var(--line)" "border-radius: [rd m]" "padding: [sp 1]" "box-shadow: 0 0 0 [ln ring-panel] var(--ring)"
+    rule "Menu::item, Menu::item-active" "padding: [sp 1] [sp 3]" "border-radius: [rd s]"
+    rule Canvas "border: [ln line] solid var(--line)" "border-radius: [rd m]"
+    rule "Panedwindow::sash-active, TPanedwindow::sash-active" "border-radius: [rd s]"
     # A notebook shows the color of what it sits on, as a frame does.
-    append c "TNotebook { background-color: transparent; }\n"
-    append c "TNotebook TFrame { background-color: var(--surface); }\n"
+    rule TNotebook "background-color: transparent"
+    rule "TNotebook TFrame" "background-color: var(--surface)"
     # The first tab is space.5 in from the edge of the page, as each tab of
     # the UI: room for the corner of the page and the flare of the tab.
-    append c "TNotebook::tabs { padding: 0 [dict get $sp 5]px; }\n"
-    append c "Listbox::item, TCombobox::item, TCombobox::item-active { padding: $s2 $s3; }\nTreeview::item, Treeview::heading { padding: $s2 $s3; }\n"
-    append c "Listbox, Text, Treeview { padding: $s2; border-radius: $m; border-width: [dict get $ln line]px; }\n"
-    append c "Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active { border-radius: [dict get $rd s]px; }\n"
-    append c "Label.h { font-weight: bold; }\nLabel.field, Label.hint { color: var(--muted); }\nFrame.rule { background-color: var(--rule); }\n"
+    rule TNotebook::tabs "padding: 0 [sp 5]"
+}
+
+proc theme::lists {} {
+    set item "[sp 1] [sp 2]"
+    rule "Listbox::item, TCombobox::item, TCombobox::item-active" "padding: $item"
+    rule "Treeview::item, Treeview::heading" "padding: $item"
+    rule "Listbox, Text, Treeview" "padding: [sp 1]" "border-radius: [rd m]" "border-width: [ln line]"
+    rule "Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active" "border-radius: [rd s]"
+}
+
+# The classes of the sample window of the cover.
+proc theme::sample {} {
+    rule Label.h "font-weight: bold"
+    rule "Label.field, Label.hint" "color: var(--muted)"
+    rule Frame.rule "background-color: var(--rule)"
+}
+
+# The state rules of each widget page of the spec.
+proc theme::widgets {} {
     foreach id $::spec::widgets {
-        foreach {state part sel props} [dict get $::spec::w($id) rules] {
-            set body ""
-            dict for {p v} $props { append body " $p: [::spec::cssValue $p $v];" }
-            append c "$sel {$body }\n"
+        foreach {state part selector props} [dict get $::spec::w($id) rules] {
+            set decls {}
+            dict for {p v} $props { lappend decls "$p: [::spec::cssValue $p $v]" }
+            rule $selector {*}$decls
         }
     }
-    return $c
 }
-set f [open [file join [file dirname [info script]] ember.css] w]; puts -nonewline $f [theme::text]; close $f
+
+proc theme::text {} {
+    variable css ""
+    root
+    controls
+    tabs
+    groups
+    lists
+    sample
+    widgets
+    return $css
+}
+
+set f [open [file join [file dirname [info script]] ember.css] w]
+puts -nonewline $f [theme::text]
+close $f
