@@ -62,6 +62,7 @@ const keysym_mod = @import("../base/keysym.zig");
 const Mods = event.Mods;
 const Cursor = plat.Cursor;
 const tsf = @import("tsf.zig");
+const textdoc = @import("textdoc.zig");
 const winmenu = @import("winmenu.zig");
 const wintray = @import("wintray.zig");
 const wincursor = @import("wincursor.zig");
@@ -280,6 +281,7 @@ pub const Win32 = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .textContext = vTextContext,
         .appearance = vAppearance,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
@@ -389,7 +391,7 @@ pub const Win32 = struct {
         try b.windows.append(b.gpa, rec);
         if (b.default_icons.len > 0) setRecIcons(b, rec, b.default_icons);
         if (b.tsf) |*m| {
-            const store = try tsf.Store.init(b.gpa, .{ .ctx = rec, .preedit = onPreedit, .commit = onCommit });
+            const store = try tsf.Store.init(b.gpa, .{ .ctx = rec, .emit = onEmit });
             if (m.attach(store)) |_| {
                 rec.store = store;
             } else |_| store.deinit();
@@ -1128,16 +1130,24 @@ pub const Win32 = struct {
         return s;
     }
 
-    fn onPreedit(ctx: *anyopaque, text: []const u8, caret: u32) void {
+    /// The edits of a session of the input method, as events.
+    fn onEmit(ctx: *anyopaque, actions: []const textdoc.Action) void {
         const rec: *WinRec = @ptrCast(@alignCast(ctx));
-        const s = rec.host.keepText(text) orelse return;
-        rec.host.push(.{ .preedit = .{ .window = rec.win, .text = s, .caret = caret } });
+        const b = rec.host;
+        for (actions) |act| switch (act) {
+            .commit => |s| if (b.keepText(s)) |c| b.push(.{ .commit = .{ .window = rec.win, .text = c } }),
+            .preedit => |p| if (b.keepText(p.text)) |c| b.push(.{ .preedit = .{ .window = rec.win, .text = c, .caret = p.caret } }),
+            .delete => |n| b.push(.{ .delete_surrounding = .{ .window = rec.win, .before = n, .after = 0 } }),
+            .move => |n| b.push(.{ .cursor_move = .{ .window = rec.win, .offset = n } }),
+        };
     }
 
-    fn onCommit(ctx: *anyopaque, text: []const u8) void {
-        const rec: *WinRec = @ptrCast(@alignCast(ctx));
-        const s = rec.host.keepText(text) orelse return;
-        rec.host.push(.{ .commit = .{ .window = rec.win, .text = s } });
+    /// The text of the focused widget around its cursor, for the store.
+    fn vTextContext(ptr: *anyopaque, w: *Window, before: []const u8, after: []const u8) void {
+        const b = self(ptr);
+        const rec = b.recOf(w) orelse return;
+        const store = rec.store orelse return;
+        store.setContext(before, after) catch {};
     }
 
     fn vTextInput(ptr: *anyopaque, w: *Window, on: bool, rect: geom.Rect) void {

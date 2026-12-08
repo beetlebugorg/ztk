@@ -240,7 +240,7 @@ pub fn chars(t: []const u16) usize {
 }
 
 /// The characters from `from` to `to`: positive to the right.
-fn signedChars(all: []const u16, from: usize, to: usize) i32 {
+pub fn signedChars(all: []const u16, from: usize, to: usize) i32 {
     if (to >= from) return @intCast(chars(all[from..to]));
     return -@as(i32, @intCast(chars(all[to..from])));
 }
@@ -251,7 +251,7 @@ fn unitBefore(t: []const u16) usize {
     return 1;
 }
 
-fn utf8(gpa: std.mem.Allocator, t: []const u16) ![]u8 {
+pub fn utf8(gpa: std.mem.Allocator, t: []const u16) ![]u8 {
     return std.unicode.utf16LeToUtf8Alloc(gpa, t) catch |e| switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         // A lone half of a pair: the bytes of U+FFFD in its place.
@@ -270,8 +270,14 @@ fn utf8(gpa: std.mem.Allocator, t: []const u16) ![]u8 {
     };
 }
 
-fn set16(gpa: std.mem.Allocator, list: *std.ArrayListUnmanaged(u16), s: []const u8) !void {
+/// Sets a list of UTF-16 units to UTF-8 text.
+pub fn set16(gpa: std.mem.Allocator, list: *std.ArrayListUnmanaged(u16), s: []const u8) !void {
     list.clearRetainingCapacity();
+    return append16(gpa, list, s);
+}
+
+/// Appends UTF-8 text to a list of UTF-16 units.
+pub fn append16(gpa: std.mem.Allocator, list: *std.ArrayListUnmanaged(u16), s: []const u8) !void {
     var it = std.unicode.Utf8View.initUnchecked(s).iterator();
     while (it.nextCodepoint()) |cp| {
         if (cp >= 0x10000) {

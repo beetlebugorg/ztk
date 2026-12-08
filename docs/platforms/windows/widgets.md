@@ -55,7 +55,7 @@ bind . <Control-s> {puts save}
 bind . <Control-Shift-s> {puts "save as"}
 ```
 
-The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V through the clipboard of Windows. The text of an input method goes into an entry or a spinbox through the Text Services Framework.
+The entry and the text widget copy, cut, and paste with Control-C, Control-X, and Control-V through the clipboard of Windows. The text of an input method goes into an entry or a spinbox through the Text Services Framework. The input method and the touch keyboard read the text around the insert cursor, up to 256 characters on each side, so their corrections and text prediction work.
 
 ### The keys of text
 

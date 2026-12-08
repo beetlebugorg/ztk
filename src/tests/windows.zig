@@ -372,9 +372,17 @@ test "windows: an entry with the focus gets the text store, and a commit inserts
     const e = app.find(".e").?;
     try t.expectEqual(e.geom.w, store.rect.w);
     // The store gives a commit as it does at the end of a composition.
-    store.owner.commit(store.owner.ctx, "\u{65E5}\u{672C}");
+    var word = "\u{65E5}\u{672C}".*;
+    store.owner.emit(store.owner.ctx, &.{.{ .commit = &word }});
     _ = try it.eval("update");
     try t.expectEqualStrings("\u{65E5}\u{672C}", try it.str(try it.eval(".e get")));
+    // The store has the text of the entry around its cursor.
+    try t.expectEqualSlices(u16, std.unicode.utf8ToUtf16LeStringLiteral("\u{65E5}\u{672C}"), store.base.items);
+    try t.expectEqual(@as(usize, 2), store.base_caret);
+    // A move and a delete before the cursor reach the entry as keys.
+    store.owner.emit(store.owner.ctx, &.{ .{ .move = -1 }, .{ .delete = 1 } });
+    _ = try it.eval("update");
+    try t.expectEqualStrings("\u{672C}", try it.str(try it.eval(".e get")));
 }
 
 test "windows: the appearance of the system and its change message" {
