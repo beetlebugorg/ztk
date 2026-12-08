@@ -39,18 +39,6 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 
 The point 0 0 of the picture is at the point X Y of the item. The `-transform` of the item applies after that move, as for each other item and as in SVG: a turn about the item's own point is the matrix of the turn with that point in its last two numbers.
 
-## Example
-
-```tcl
-ztk::draw create star
-set d {M 0 -40 L 12 -12 L 40 -12 L 18 6 L 26 36 L 0 18 L -26 36 L -18 6 L -40 -12 L -12 -12 Z}
-ztk::draw fill star $d -color #e0a020
-ztk::draw stroke star $d -color #303030 -width 2 -join round
-canvas .c -width 300 -height 120 -bg white
-pack .c
-foreach x {60 150 240} { .c create picture $x 60 -picture star }
-```
-
 ## Return value
 
 `create` gives NAME. `names` gives a list. `info` gives a dict. The others give an empty string.
@@ -64,3 +52,23 @@ foreach x {60 150 240} { .c create picture $x 60 -picture star }
 | `bad path data "TEXT"` | PATHDATA is not path data of SVG. |
 | `bad option "OPTION": must be ...` | An option that the subcommand does not take. |
 | `bad cap "CAP"`, `bad join "JOIN"` | A value that is not in the list. |
+
+## Platforms
+
+All platforms and the headless backend. The GPU renderers (Vulkan, Metal, Direct3D 12, WebGL 2, WebGPU) and the CPU renderer draw the triangles of a picture. The command needs no capability.
+
+## Example
+
+```tcl
+ztk::draw create star
+set d {M 0 -40 L 12 -12 L 40 -12 L 18 6 L 26 36 L 0 18 L -26 36 L -18 6 L -40 -12 L -12 -12 Z}
+ztk::draw fill star $d -color #e0a020
+ztk::draw stroke star $d -color #303030 -width 2 -join round
+canvas .c -width 300 -height 120 -bg white
+pack .c
+foreach x {60 150 240} { .c create picture $x 60 -picture star }
+```
+
+## See also
+
+- [`canvas`](../widgets/canvas.md): the item type `picture`, and the item `path` for one path with the options of an item.
