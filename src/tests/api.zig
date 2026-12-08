@@ -700,6 +700,87 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
     try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
 }
 
+test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
+    const abi = @import("../abi.zig");
+    const fast = abi.fast;
+    const types = @import("../api/types.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    // The fields of ztk_pack_options (bindings/c/abi/geometry.zig).
+    const Opts = struct {
+        set_side: bool = false,
+        side: c_int = 0,
+        set_fill: bool = false,
+        fill: c_int = 0,
+        set_expand: bool = false,
+        expand: bool = false,
+        set_anchor: bool = false,
+        anchor: c_int = 0,
+        set_padx: bool = false,
+        padx: i64 = 0,
+        set_padx_right: bool = false,
+        padx_right: i64 = 0,
+        set_pady: bool = false,
+        pady: i64 = 0,
+        set_pady_bottom: bool = false,
+        pady_bottom: i64 = 0,
+        set_ipadx: bool = false,
+        ipadx: i64 = 0,
+        set_ipady: bool = false,
+        ipady: i64 = 0,
+        in_: u64 = 0,
+        before: u64 = 0,
+        after: u64 = 0,
+    };
+    _ = try ui.it.eval("frame .p; frame .p.a; frame .p.b; frame .q; frame .q.a; frame .q.b");
+    const o: Opts = .{
+        .set_side = true,
+        .side = @backingInt(types.Side.left),
+        .set_fill = true,
+        .fill = @backingInt(types.Fill.y),
+        .set_expand = true,
+        .expand = true,
+        .set_anchor = true,
+        .anchor = @backingInt(types.Anchor.n),
+        .set_padx = true,
+        .padx = 2,
+        .set_pady = true,
+        .pady = 3,
+        .set_pady_bottom = true,
+        .pady_bottom = 4,
+        .set_ipadx = true,
+        .ipadx = 5,
+    };
+    const before = ui.it.compute_limit;
+    try t.expect(try fast.pack(&c, try c.handle(".p.a"), o));
+    try t.expectEqual(before - 1, ui.it.compute_limit);
+    try t.expect(try fast.pack(&c, try c.handle(".p.b"), Opts{}));
+    _ = try ui.it.eval("pack .q.a -side left -fill y -expand 1 -anchor n -padx 2 -pady {3 4} -ipadx 5; pack .q.b");
+    inline for (.{ "a", "b" }) |n| {
+        const x = try ui.it.str(try ui.it.eval("string map {.p .q} [pack info .p." ++ n ++ "]"));
+        const y = try ui.it.str(try ui.it.eval("pack info .q." ++ n));
+        try t.expectEqualStrings(y, x);
+    }
+    try t.expectEqualStrings(".p.a .p.b", try ui.it.str(try ui.it.eval("pack slaves .p")));
+    // A second call changes only the options that it sets.
+    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = @backingInt(types.Side.top) }));
+    try t.expectEqualStrings("-in .p -anchor n -expand 1 -fill y -ipadx 5 -ipady 0 -padx 2 -pady {3 4} -side top", try ui.it.str(try ui.it.eval("pack info .p.a")));
+    // Values that Tcl refuses, -in, -before, and -after take the path of Tcl.
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_padx = true, .padx = -1 }));
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = 9 }));
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p") }));
+    // A toplevel is the error of Tcl.
+    try t.expectError(error.Refused, fast.pack(&c, try c.handle("."), Opts{}));
+    // A trace on pack, or another pack: the path of Tcl.
+    _ = try ui.it.eval("proc saw args {}; trace add execution pack enter saw");
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+    _ = try ui.it.eval("trace remove execution pack enter saw; rename pack tk_pack; proc pack args {}");
+    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+}
+
 test "api: font, image, option, bindtags, selection, tk, and tkwait" {
     var ui: api.Ui = undefined;
     try start(&ui);
