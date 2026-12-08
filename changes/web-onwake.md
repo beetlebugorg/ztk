@@ -1,0 +1,1 @@
+- **Changed:** a page that draws the frames of ztk itself (`loop: false`) gets the option `onwake`, and the handle has `wakes`. The live demos of the site rest when nothing is due, and wake at input or at a timer.

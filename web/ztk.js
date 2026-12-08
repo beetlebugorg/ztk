@@ -1489,7 +1489,10 @@ export async function start(firstCanvas, options = {}) {
   // change and no timer gets no call of the module.
   let rest = 0;
   const schedule = () => {
-    if (raf || signal.aborted || options.loop === false) return;
+    // A page that draws the frames itself (loop false) hears the wake
+    // through options.onwake, so its loop can rest too.
+    if (options.loop === false) { if (!signal.aborted) options.onwake?.(); return; }
+    if (raf || signal.aborted) return;
     clearTimeout(rest);
     rest = 0;
     raf = requestAnimationFrame(loop);
@@ -1568,7 +1571,8 @@ export async function start(firstCanvas, options = {}) {
     if (code !== 0) throw new Error(`ztk: the app of the bundle: ${r}`);
     return r;
   };
-  return { eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
+  // wakes: options.onwake is called (loop false), so the page can rest.
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that

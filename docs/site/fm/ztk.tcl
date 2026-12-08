@@ -806,7 +806,9 @@ proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {
     variable sheetMode
     set run [expr {[llength $live] && $sheetMode eq "run" ? "<button type=\"button\" class=\"ztk-run\" aria-label=\"Run the sample: [esc $caption]\">Run</button>" : ""}]
     set big [expr {$mw > 112 ? " class=\"big\"" : ""}]
-    return "<li$data$big><a href=\"[esc $top$file]\"$class>$img</a><span>[esc $caption]</span>$run</li>"
+    # The <a> has no href: a click on a sample leaves the reader on the
+    # page, and a live sample takes the click itself.
+    return "<li$data$big><a$class>$img</a><span>[esc $caption]</span>$run</li>"
 }
 
 # ---- source
