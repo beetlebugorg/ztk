@@ -43,6 +43,8 @@ pub const State = struct {
     /// The insets of the last `insets` event of the window (`tk insets`).
     insets: geom.Insets = .{},
     keyboard: i32 = 0,
+    /// The move of the widgets above the keyboard (`lift.zig`).
+    lift: @import("lift.zig").State = .{},
     /// The title bar that the core draws (`titlebar.zig`).
     titlebar: @import("titlebar.zig").State = .{},
     /// The widgets in the title bar (`titlebar_content.zig`).

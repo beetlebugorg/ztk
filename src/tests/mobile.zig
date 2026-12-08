@@ -200,3 +200,87 @@ test "mobile: Ember gives each control and each row of a list 44 on a touch scre
         while (it.next()) |v| try t.expect(try std.fmt.parseInt(i32, v, 10) < 44);
     }
 }
+
+test "mobile: on a phone the list of a combobox is a sheet on the bottom edge, and the scrim closes it" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    h.app.screen_size = .{ .w = 390, .h = 844 };
+    _ = try h.eval(
+        \\wm geometry . 390x844
+        \\ttk::combobox .cb -values {apple banana cherry} -state readonly
+        \\.cb set apple
+        \\pack .cb -pady 20
+        \\bind .cb <<ComboboxSelected>> {lappend ::sel [.cb get]}
+        \\update
+        \\proc tap {wy} {
+        \\    set y [expr {$wy - ([winfo rooty .cb] - [winfo rooty .])}]
+        \\    event generate .cb <Motion> -x 10 -y $y
+        \\    event generate .cb <Button-1> -x 10 -y $y
+        \\    event generate .cb <ButtonRelease-1> -x 10 -y $y
+        \\}
+    );
+    try t.expectEqualStrings("phone", try h.eval("ztk::platform form"));
+    // A tap opens the sheet; the last row is just above the bottom
+    // padding of the sheet, far below the combobox.
+    _ = try h.eval("event generate .cb <Button-1> -x 4 -y 4; event generate .cb <ButtonRelease-1> -x 4 -y 4");
+    try t.expectEqualStrings(".cb", try h.eval("grab current"));
+    _ = try h.eval("tap [expr {[winfo height .] - 34}]");
+    try t.expectEqualStrings("cherry cherry", try h.eval("list [.cb get] $::sel"));
+    try t.expectEqualStrings("", try h.eval("grab current"));
+    // A tap on the scrim, at the top of the window, closes the sheet with
+    // no change.
+    _ = try h.eval("event generate .cb <Button-1> -x 4 -y 4; event generate .cb <ButtonRelease-1> -x 4 -y 4");
+    try t.expectEqualStrings(".cb", try h.eval("grab current"));
+    _ = try h.eval("tap 5");
+    try t.expectEqualStrings("{} cherry cherry", try h.eval("list [grab current] [.cb get] $::sel"));
+    // On a tablet the list is the popover under the field again: the row
+    // under the field is the first one.
+    h.app.screen_size = .{ .w = 820, .h = 1180 };
+    try t.expectEqualStrings("tablet", try h.eval("ztk::platform form"));
+    _ = try h.eval("event generate .cb <Button-1> -x 4 -y 4; event generate .cb <ButtonRelease-1> -x 4 -y 4");
+    _ = try h.eval("set y [expr {[winfo height .cb] + 10}]; event generate .cb <Motion> -x 10 -y $y; event generate .cb <Button-1> -x 10 -y $y");
+    try t.expectEqualStrings("apple", try h.eval(".cb get"));
+}
+
+test "mobile: the widgets move above the keyboard to show the focused entry, take taps where they show, and move back" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 390x844
+        \\button .top -text Top -command {set ::hit top}
+        \\entry .e
+        \\place .top -x 20 -y 100 -width 100 -height 44
+        \\place .e -x 20 -y 700 -width 300 -height 44
+        \\update
+    );
+    const lift = @import("../lift.zig");
+    const top = h.app.root.?;
+    // No keyboard: no lift.
+    _ = try h.eval("focus -force .e; update");
+    try t.expectEqual(@as(i32, 0), lift.paint(h.app, top));
+    // A keyboard of 300 covers the entry (700 to 744 under 544): the
+    // widgets move up by 744 + 8 - 544.
+    h.head.insets(h.win, .{ .top = 24 }, 300);
+    try h.update();
+    try t.expectEqual(@as(i32, 208), lift.paint(h.app, top));
+    // A tap hits the button where it shows: 208 higher.
+    h.head.click(h.win, 40, 120 - 208);
+    try h.update();
+    try t.expectEqualStrings("top", try h.eval("set ::hit"));
+    // The focus on the button, in view: no lift.
+    _ = try h.eval("focus -force .top; update");
+    try t.expectEqual(@as(i32, 0), lift.paint(h.app, top));
+    // The keyboard closes: back to 0.
+    _ = try h.eval("focus -force .e; update");
+    try t.expectEqual(@as(i32, 208), lift.paint(h.app, top));
+    h.head.insets(h.win, .{ .top = 24 }, 0);
+    try h.update();
+    try t.expectEqual(@as(i32, 0), lift.paint(h.app, top));
+    // An entry near the top never goes under the top inset.
+    _ = try h.eval("place .e -y 40; update");
+    h.head.insets(h.win, .{ .top = 24 }, 820);
+    try h.update();
+    try t.expectEqual(@as(i32, 8), lift.paint(h.app, top));
+}

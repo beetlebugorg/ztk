@@ -10,7 +10,7 @@ The first finger on the screen is the pointer. A finger down is a press of butto
 
 - A tap is a click. A tap on a button, a check button, a radio button, or a tab of a notebook invokes it.
 - A tap on a row of a listbox or a treeview selects the row.
-- A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it.
+- A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it. On a phone the list of a combobox is a sheet on the bottom edge of the screen, with the rest of the window dimmed; a tap on the dimmed part closes it with no change. When the sheet would cover the combobox, the window moves up with it, so the combobox stays in view above the sheet.
 - A tap on an option menu of `tk_optionMenu` opens it over its button, with the current value under the finger. A tap on an entry picks it. A slide of the finger to an entry and a lift there picks it too.
 - A drag in an entry selects text, as a drag of the mouse does.
 - A drag of the thumb of a scrollbar scrolls the view. The modern theme shows the thumb while the view scrolls and while the pointer is over the scrollbar, so the thumb shows when a finger touches the scrollbar.
@@ -115,6 +115,8 @@ ttk::entry .e
 pack .e -padx 20 -pady 20
 bind .e <Return> {focus .}
 ```
+
+When the keyboard covers the widget with the focus, the widgets of the window move up so that the widget shows above the keyboard, and they move back down when the keyboard closes. A tap hits the widget where it shows. The layout does not change, so a script needs no binding for the keyboard; `keyboard` of `tk insets` gives its height.
 
 The keys of the keyboard go to the widget as key events, so the bindings of `<Return>`, `<BackSpace>`, and `<KeyPress>` work. The text that each keyboard types is on [On Android](android/widgets.md#the-soft-keyboard) and [On iOS](ios/widgets.md#the-soft-keyboard).
 

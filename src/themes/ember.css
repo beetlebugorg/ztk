@@ -115,6 +115,7 @@ Menubutton, TMenubutton { padding: 4px 24px 4px 12px; }
 Menu { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Menu::item, Menu::item-active { padding: 4px 12px; border-radius: 2px; }
 /* The list of a combobox as a menu: the same corners as the field. */
+TCombobox::sheet { border-radius: 3px 3px 0 0; }
 TCombobox::popdown { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Canvas { border-color: var(--line); border-radius: 3px; }
 Panedwindow::sash-active, TPanedwindow::sash-active { border-radius: 2px; }

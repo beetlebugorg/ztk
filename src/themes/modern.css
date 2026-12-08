@@ -20,6 +20,7 @@
   --tip-bg: #1d1d1f;
   --tip-fg: #f5f5f7;
   --shadow: rgba(0, 0, 0, 0.22);
+  --scrim: rgba(0, 0, 0, 0.35);
   --ring-soft: rgba(37, 99, 235, 0.2);
   --thumb: rgba(0, 0, 0, 0.38);
   --thumb-hover: rgba(0, 0, 0, 0.55);
@@ -56,6 +57,7 @@
     --tip-bg: #f2f2f2;
     --tip-fg: #1d1d1f;
     --shadow: rgba(0, 0, 0, 0.5);
+    --scrim: rgba(0, 0, 0, 0.55);
     --ring-soft: rgba(76, 141, 255, 0.25);
     --thumb: rgba(255, 255, 255, 0.4);
     --thumb-hover: rgba(255, 255, 255, 0.6);
@@ -822,6 +824,19 @@ TCombobox::popdown {
 TCombobox::item {
   color: var(--fg);
   padding: 4px 8px;
+}
+
+/* The list of a combobox on a phone: a sheet on the bottom edge of the
+   window, over a scrim that dims the window. */
+TCombobox::sheet {
+  background-color: var(--field-bg);
+  border-radius: 12px 12px 0 0;
+  padding: 8px 8px 28px 8px;
+  box-shadow: 0px -2px 16px var(--shadow);
+}
+
+TCombobox::scrim {
+  background-color: var(--scrim);
 }
 
 TCombobox::item-active {

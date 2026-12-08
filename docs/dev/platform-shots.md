@@ -68,6 +68,8 @@ rm examples/gallery.state                                            # the defau
 | `OS-gallery-tree-light.png` | `tab=tree` | The phone in portrait. |
 | `OS-gallery-canvas-light.png` | `tab=canvas` | The phone in portrait. |
 | `OS-gallery-menu.png` | `menu=1` | The phone in portrait, with the open menu, in light mode only. |
+| `OS-gallery-combo-light.png` | `combo=1` | The phone in portrait, with the list of the combobox open as a sheet. |
+| `OS-gallery-keyboard-text.png` | `focus=text` | The phone in portrait, with the soft keyboard open under the text at the bottom: the widgets move up to show it, in light mode only. |
 | `OS-gallery-keyboard.png` | `focus=entry` | The phone in portrait, with the soft keyboard open, in light mode only. |
 | `OS-gallery-landscape-light.png` | none, and `wm attributes . -orientation landscape` at the end of a copy of the script | The phone in landscape. |
 | `ios-gallery-ipad-light.png` | none | An iPad in portrait. |
