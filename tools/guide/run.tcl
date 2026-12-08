@@ -19,7 +19,7 @@ set f [open [file join $out tcl-commands.txt] w]
 puts $f [join [lsort [info commands]] \n]; close $f
 set env(ZTK_POPUPS) 0
 step pictures $ztk --headless --scale 3 [file join $dir shots.tcl] $out
-foreach v {light dark} { step "cover $v" $ztk --headless --scale 3 [file join $dir hero.tcl] $dir $v }
+step cover $ztk --headless --scale 3 [file join $dir hero.tcl] $dir
 step rules $ztcl --allow file,channels --tclsh [file join $dir check.tcl]
 step pdf $ztcl --allow file,channels,exec,clock,package --tclsh [file join $dir build.tcl] $out $chrome
 step json $ztcl --allow file,channels --tclsh [file join $dir export.tcl]
