@@ -1178,7 +1178,9 @@ const touch = matchMedia("(pointer: coarse)").matches;
 // With reduced motion, a snippet inside an element of data-calm="poster"
 // keeps its poster until a click, as on a touch screen.
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const waits = (d) => touch || (calm && Boolean(d.fig.closest('[data-calm="poster"]')));
+// A game (a .toy) runs a timer at each frame, also on its title screen,
+// so it waits for a click: the page stays idle while the reader scrolls.
+const waits = (d) => touch || d.fig.classList.contains("toy") || (calm && Boolean(d.fig.closest('[data-calm="poster"]')));
 if (params.has("snippettest")) {
   // The test of tests/site.sh: each demo goes live, then the first demo
   // gets an edit and a run with the state of its old window.
