@@ -27,6 +27,8 @@
 // createWebGPU reject before it gets the context of the canvas.
 
 const QUAD_BYTES = 160;
+// The bytes of a vertex of a mesh (src/render/meshgpu.zig, Vert).
+const MESH_BYTES = 64;
 const ATLAS = 1024;
 
 const WGSL = /* wgsl */ `
@@ -65,6 +67,40 @@ fn toP3(c: vec4f) -> vec4f {
     0.0331941 * l.r + 0.9668058 * l.g,
     0.0170827 * l.r + 0.0723974 * l.g + 0.9105199 * l.b);
   return vec4f(toCurve(p.r), toCurve(p.g), toCurve(p.b), c.a);
+}
+
+// The meshes of the drawing API (src/render/meshgpu.zig, Vert; the rule
+// of src/render/shaders/mesh.frag). The color is premultiplied.
+struct MIn {
+  @location(0) pos: vec2f, @location(1) off: vec2f, @location(2) ext: vec2f,
+  @location(3) hw: f32, @location(4) cov: f32, @location(5) color: vec4f, @location(6) clip: vec4f,
+};
+struct MV {
+  @builtin(position) pos: vec4f,
+  @location(0) off: vec2f, @location(1) ext: vec2f, @location(2) @interpolate(flat) hw: f32,
+  @location(3) cov: f32, @location(4) @interpolate(flat) color: vec4f, @location(5) @interpolate(flat) clip: vec4f,
+};
+@vertex fn mvs(m: MIn) -> MV {
+  var v: MV;
+  let ndc = m.pos / u.size * 2.0 - 1.0;
+  v.pos = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
+  v.off = m.off; v.ext = m.ext; v.hw = m.hw; v.cov = m.cov; v.clip = m.clip;
+  v.color = m.color;
+  if (u.p3 != 0u && m.color.a > 0.0) {
+    let c = toP3(vec4f(m.color.rgb / m.color.a, m.color.a));
+    v.color = vec4f(c.rgb * c.a, c.a);
+  }
+  return v;
+}
+@fragment fn mfs(v: MV) -> @location(0) vec4f {
+  let p = v.pos.xy;
+  if (p.x < v.clip.x || p.y < v.clip.y || p.x >= v.clip.x + v.clip.z || p.y >= v.clip.y + v.clip.w) { discard; }
+  var cov = clamp(v.cov, 0.0, 1.0);
+  if (v.hw > 0.0) {
+    cov = min(clamp(v.hw + 0.5 - length(v.off), 0.0, 1.0), clamp(v.hw + 0.5 - length(v.ext), 0.0, 1.0));
+  }
+  if (cov <= 0.0) { discard; }
+  return v.color * cov;
 }
 
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
@@ -234,6 +270,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
   const format = navigator.gpu.getPreferredCanvasFormat();
   const p3 = (options.colorSpace ?? (globalThis.matchMedia?.("(color-gamut: p3)").matches ? "display-p3" : "srgb")) === "display-p3";
   let pipeline, uniforms, atlasTex, imageTex, quadBuf, quadCap = 0, bindGroup = null;
+  let meshPipeline, meshBuf, meshCap = 0, meshBindGroup = null;
   let atlasVersion = -1, configured = "", ready = false, closed = false;
   let restoring = null;
 
@@ -251,6 +288,26 @@ export async function createWebGPU(canvas, ex, options = {}) {
       },
       primitive: { topology: "triangle-strip" },
     });
+    const blend = {
+      color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+      alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+    };
+    meshPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module, entryPoint: "mvs", buffers: [{ arrayStride: MESH_BYTES, attributes: [
+        { shaderLocation: 0, offset: 0, format: "float32x2" },
+        { shaderLocation: 1, offset: 8, format: "float32x2" },
+        { shaderLocation: 2, offset: 16, format: "float32x2" },
+        { shaderLocation: 3, offset: 24, format: "float32" },
+        { shaderLocation: 4, offset: 28, format: "float32" },
+        { shaderLocation: 5, offset: 32, format: "float32x4" },
+        { shaderLocation: 6, offset: 48, format: "float32x4" },
+      ] }] },
+      fragment: { module, entryPoint: "mfs", targets: [{ format, blend }] },
+      primitive: { topology: "triangle-list" },
+    });
+    meshCap = 0;
+    meshBindGroup = null;
     uniforms = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     atlasTex = device.createTexture({ size: [ATLAS, ATLAS], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     imageTex = device.createTexture({ size: [ATLAS, ATLAS], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
@@ -345,10 +402,42 @@ export async function createWebGPU(canvas, ex, options = {}) {
     const pass = enc.beginRenderPass({
       colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: clearOf(c) }],
     });
-    if (n > 0) {
+    const runs = n > 0 && ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+    if (runs > 0) {
+      const count = ex.ztk_mesh_vert_count();
+      if (count > meshCap) {
+        meshBuf?.destroy();
+        meshCap = Math.max(1024, 2 ** Math.ceil(Math.log2(count)));
+        meshBuf = device.createBuffer({ size: meshCap * MESH_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      }
+      if (count > 0) device.queue.writeBuffer(meshBuf, 0, ex.memory.buffer, ex.ztk_mesh_verts(), count * MESH_BYTES);
+      meshBindGroup ??= device.createBindGroup({ layout: meshPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uniforms } }] });
+    }
+    if (n > 0 && runs === 0) {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.draw(4, n);
+    } else if (runs > 0) {
+      // The quads in runs between the mesh quads, in paint order.
+      const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+      let start = 0;
+      const quadRun = (end) => {
+        if (end <= start) return;
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, bindGroup);
+        pass.draw(4, end - start, 0, start);
+      };
+      for (let i = 0; i < runs; i++) {
+        quadRun(r[i * 3]);
+        if (r[i * 3 + 2] > 0) {
+          pass.setPipeline(meshPipeline);
+          pass.setBindGroup(0, meshBindGroup);
+          pass.setVertexBuffer(0, meshBuf);
+          pass.draw(r[i * 3 + 2], 1, r[i * 3 + 1], 0);
+        }
+        start = r[i * 3] + 1;
+      }
+      quadRun(n);
     }
     pass.end();
     device.queue.submit([enc.finish()]);
@@ -374,6 +463,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
       errorDevice.removeEventListener("uncapturederror", onError);
       try { ctx.unconfigure(); } catch (_) { /* the device can be lost */ }
       quadBuf?.destroy();
+      meshBuf?.destroy();
       uniforms?.destroy();
       atlasTex?.destroy();
       imageTex?.destroy();

@@ -447,6 +447,39 @@ export fn ztk_quads() [*]const scene.Quad {
     return app.lastScene().quads.items.ptr;
 }
 
+// The meshes of the drawing API for the GPU of the page
+// (render/meshgpu.zig): `ztk_mesh_runs` makes the vertices of the last
+// scene and gives the count of its mesh quads. Run i is the u32 triple
+// quad, first vertex, count of vertices at `ztk_mesh_run_ptr() + 3 * i`.
+var mesh_verts: std.ArrayList(@import("render/meshgpu.zig").Vert) = .empty;
+var mesh_runs: std.ArrayList([3]u32) = .empty;
+
+export fn ztk_mesh_runs() u32 {
+    const meshgpu = @import("render/meshgpu.zig");
+    mesh_verts.clearRetainingCapacity();
+    mesh_runs.clearRetainingCapacity();
+    const sc = app.lastScene();
+    for (sc.quads.items, 0..) |*q, i| {
+        if (q.kind != @backingInt(scene.Kind.mesh)) continue;
+        const first = mesh_verts.items.len;
+        meshgpu.append(gpa, sc, q, &mesh_verts) catch break;
+        mesh_runs.append(gpa, .{ @intCast(i), @intCast(first), @intCast(mesh_verts.items.len - first) }) catch break;
+    }
+    return @intCast(mesh_runs.items.len);
+}
+
+export fn ztk_mesh_run_ptr() [*]const u32 {
+    return @ptrCast(mesh_runs.items.ptr);
+}
+
+export fn ztk_mesh_verts() [*]const u8 {
+    return @ptrCast(mesh_verts.items.ptr);
+}
+
+export fn ztk_mesh_vert_count() u32 {
+    return @intCast(mesh_verts.items.len);
+}
+
 export fn ztk_scene_width() u32 {
     return app.lastScene().width;
 }
