@@ -1,0 +1,1 @@
+- The text of a label, a button, and an entry has its capitals in the middle of the box also when the room around its line box is an odd number of logical pixels. At a scale of 2 the capitals of "Search" and "Share" in the title bar of Windows were 12 device pixels below the top and 14 above the bottom; now 13 and 13.
