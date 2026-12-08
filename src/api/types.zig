@@ -734,3 +734,44 @@ pub const GridLine = struct {
     /// A group name: the columns or rows of a group have the same size.
     uniform: ?[]const u8 = null,
 };
+
+/// A state spec of a ttk widget, such as "disabled" or "!pressed".
+pub const StateSpec = struct { statespec: []const u8 };
+/// A point of a widget, in pixels from its top left corner.
+pub const Xy = struct { x: i32, y: i32 };
+/// The name of an element of a widget, such as "arrow1" of a scrollbar.
+pub const Element = struct { element: []const u8 };
+/// The first and the last fraction of a view, from 0 to 1.
+pub const Fractions = struct { first: f64, last: f64 };
+/// A move of the pointer, in pixels.
+pub const Delta = struct { dx: i32, dy: i32 };
+/// The value of a scale.
+pub const ScaleValue = struct { value: f64 };
+/// The x of the pointer at the start of a scan.
+pub const ScanX = struct { x: i32 };
+/// A tab of a notebook: its index, its child widget, or current.
+pub const Tab = struct { tab: []const u8 };
+/// A pane of a ttk panedwindow and its weight.
+pub const PaneWeight = struct { child: Widget, weight: ?i32 = null };
+/// A pane of a ttk panedwindow at a position, and its weight.
+pub const PaneInsert = struct { position: []const u8, child: Widget, weight: ?i32 = null };
+/// A pane of a panedwindow: its index or its child widget.
+pub const Pane = struct { pane: []const u8 };
+/// The index of a sash of a panedwindow.
+pub const SashIndex = struct { index: i32 };
+/// The index of a sash of a panedwindow and its new position.
+pub const SashPos = struct { index: i32, position: i32 };
+/// An item of a treeview, its new parent, and its index there.
+pub const TreeMove = struct { item: []const u8, parent: []const u8, index: []const u8 };
+/// A column of a treeview: its name, #0, or an index such as #1.
+pub const Column = struct { column: []const u8 };
+/// An option of a column of a treeview and its value.
+pub const ColumnOption = struct { column: []const u8, option: []const u8, value: []const u8 };
+/// A tag and a Tcl list of items.
+pub const TagItems = struct { tagname: []const u8, items: []const u8 };
+/// A column of a treeview and the x of the pointer.
+pub const Drag = struct { column: []const u8, x: i32 };
+/// A component and a point: region, item, column, row, or element.
+pub const Identify = struct { component: []const u8, x: i32, y: i32 };
+/// The name of a style of ttk, such as "TButton".
+pub const Style = struct { style: []const u8 };

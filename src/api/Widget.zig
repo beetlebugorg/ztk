@@ -755,3 +755,286 @@ pub fn progressbarStep(w: Widget, amount: f64) Error!void {
 pub fn paneAdd(w: Widget, child: Widget) Error!void {
     return w.run(calls.pane_add, types.Child{ .child = child });
 }
+
+/// Changes the state flags of a ttk widget, such as disabled or !pressed, and gives the old flags (state).
+pub fn ttkState(w: Widget, statespec: []const u8) Error![]const u8 {
+    return w.run(calls.ttk_state, types.StateSpec{ .statespec = statespec });
+}
+
+/// The state flags of a ttk widget that are on (state).
+pub fn ttkStates(w: Widget) Error![]const u8 {
+    return w.run(calls.ttk_states, .{});
+}
+
+/// True when the state of a ttk widget matches the state spec (instate).
+pub fn ttkInstate(w: Widget, statespec: []const u8) Error!bool {
+    return w.run(calls.ttk_instate, types.StateSpec{ .statespec = statespec });
+}
+
+/// The name of the element at the point x y of the widget, or an empty text (identify).
+pub fn identify(w: Widget, x: i32, y: i32) Error![]const u8 {
+    return w.run(calls.identify, types.Xy{ .x = x, .y = y });
+}
+
+/// Runs the command of a button, as a click does, and gives its result (invoke).
+pub fn buttonInvoke(w: Widget) Error![]const u8 {
+    return w.run(calls.button_invoke, .{});
+}
+
+/// Shows the button in its active colors and its normal colors, a few times (flash).
+pub fn buttonFlash(w: Widget) Error!void {
+    return w.run(calls.button_flash, .{});
+}
+
+/// Selects a checkbutton or a radiobutton: it sets the variable to the on value (select).
+pub fn buttonSelect(w: Widget) Error!void {
+    return w.run(calls.button_select, .{});
+}
+
+/// Clears the selection of a checkbutton or a radiobutton (deselect).
+pub fn buttonDeselect(w: Widget) Error!void {
+    return w.run(calls.button_deselect, .{});
+}
+
+/// Selects a checkbutton when it is clear, and clears it when it is selected (toggle).
+pub fn checkbuttonToggle(w: Widget) Error!void {
+    return w.run(calls.checkbutton_toggle, .{});
+}
+
+/// The box of the character at the index, as a list x y width height (bbox).
+pub fn entryBbox(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.entry_bbox, types.IndexArg{ .index = index });
+}
+
+/// The number of the character at the index, such as end or insert (index).
+pub fn entryIndex(w: Widget, index: []const u8) Error!i64 {
+    return w.run(calls.entry_index, types.IndexArg{ .index = index });
+}
+
+/// The first and the last fraction of the text that the field shows (xview).
+pub fn entryXview(w: Widget) Error![]const u8 {
+    return w.run(calls.entry_xview, .{});
+}
+
+/// Runs the validation command of the field, and gives its result (validate).
+pub fn entryValidate(w: Widget) Error!bool {
+    return w.run(calls.entry_validate, .{});
+}
+
+/// Marks the x of the pointer for a later scan dragto (scan mark).
+pub fn entryScanMark(w: Widget, x: i32) Error!void {
+    return w.run(calls.entry_scan_mark, types.ScanX{ .x = x });
+}
+
+/// Scrolls the text by ten times the distance from the mark of scan mark (scan dragto).
+pub fn entryScanDragto(w: Widget, x: i32) Error!void {
+    return w.run(calls.entry_scan_dragto, types.ScanX{ .x = x });
+}
+
+/// Sets the text of a combobox or a spinbox (set).
+pub fn fieldSetText(w: Widget, text: []const u8) Error!void {
+    return w.run(calls.field_set_text, types.TextArg{ .text = text });
+}
+
+/// Runs the action of an arrow of a spinbox, buttonup or buttondown, as a click does (invoke).
+pub fn spinboxInvoke(w: Widget, element: []const u8) Error!void {
+    return w.run(calls.spinbox_invoke, types.Element{ .element = element });
+}
+
+/// The value of a scale (get).
+pub fn scaleGet(w: Widget) Error!f64 {
+    return w.run(calls.scale_get, .{});
+}
+
+/// Sets the value of a scale (set).
+pub fn scaleSetValue(w: Widget, value: f64) Error!void {
+    return w.run(calls.scale_set_value, types.ScaleValue{ .value = value });
+}
+
+/// The point of the slider for the value of the scale, as a list x y (coords).
+pub fn scaleCoords(w: Widget) Error![]const u8 {
+    return w.run(calls.scale_coords, .{});
+}
+
+/// Sets the first and the last fraction of the view that the scrollbar shows (set).
+pub fn scrollbarSetView(w: Widget, first: f64, last: f64) Error!void {
+    return w.run(calls.scrollbar_set_view, types.Fractions{ .first = first, .last = last });
+}
+
+/// The first and the last fraction of the view that the scrollbar shows (get).
+pub fn scrollbarGet(w: Widget) Error![]const u8 {
+    return w.run(calls.scrollbar_get, .{});
+}
+
+/// The change of the fraction of the scrollbar for a move of the slider by dx dy pixels (delta).
+pub fn scrollbarDelta(w: Widget, dx: i32, dy: i32) Error!f64 {
+    return w.run(calls.scrollbar_delta, types.Delta{ .dx = dx, .dy = dy });
+}
+
+/// The fraction of the trough at the point x y, from 0 to 1 (fraction).
+pub fn scrollbarFraction(w: Widget, x: i32, y: i32) Error!f64 {
+    return w.run(calls.scrollbar_fraction, types.Xy{ .x = x, .y = y });
+}
+
+/// Shows an element of a scrollbar in its active colors, such as arrow1 or slider (activate).
+pub fn scrollbarActivate(w: Widget, element: []const u8) Error!void {
+    return w.run(calls.scrollbar_activate, types.Element{ .element = element });
+}
+
+
+
+
+
+
+
+
+/// The options of a tab and their values, as a list (tab).
+pub fn notebookTab(w: Widget, tab: []const u8) Error![]const u8 {
+    return w.run(calls.notebook_tab, types.Tab{ .tab = tab });
+}
+
+
+/// The child widgets of the pages, in the order of their tabs (tabs).
+pub fn notebookTabs(w: Widget) Error![]const u8 {
+    return w.run(calls.notebook_tabs, .{});
+}
+
+/// Puts a child widget as a pane of a ttk panedwindow at a position (insert).
+pub fn paneInsert(w: Widget, o: types.PaneInsert) Error!void {
+    return w.run(calls.pane_insert, o);
+}
+
+/// Removes a pane from a panedwindow (forget).
+pub fn paneForget(w: Widget, pane: []const u8) Error!void {
+    return w.run(calls.pane_forget, types.Pane{ .pane = pane });
+}
+
+/// The options of a pane of a ttk panedwindow and their values, as a list (pane).
+pub fn paneOptions(w: Widget, pane: []const u8) Error![]const u8 {
+    return w.run(calls.pane_options, types.Pane{ .pane = pane });
+}
+
+/// The child widgets of the panes, in order (panes).
+pub fn paneList(w: Widget) Error![]const u8 {
+    return w.run(calls.pane_list, .{});
+}
+
+/// The position of a sash of a ttk panedwindow, in pixels (sashpos).
+pub fn paneSashpos(w: Widget, index: i32) Error!i64 {
+    return w.run(calls.pane_sashpos, types.SashIndex{ .index = index });
+}
+
+/// Moves a sash of a ttk panedwindow, and gives its new position (sashpos).
+pub fn paneSetSashpos(w: Widget, index: i32, position: i32) Error!i64 {
+    return w.run(calls.pane_set_sashpos, types.SashPos{ .index = index, .position = position });
+}
+
+/// The options of an item and their values, as a list (item).
+pub fn treeviewItem(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_item, types.Item{ .item = item });
+}
+
+/// Sets an option of an item, such as -text or -open (item).
+pub fn treeviewSetItem(w: Widget, item: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.treeview_set_item, types.ItemOption{ .item = item, .option = option, .value = value });
+}
+
+/// The parent of an item, or an empty text for the top (parent).
+pub fn treeviewParent(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_parent, types.Item{ .item = item });
+}
+
+/// The next sibling of an item, or an empty text (next).
+pub fn treeviewNext(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_next, types.Item{ .item = item });
+}
+
+/// The previous sibling of an item, or an empty text (prev).
+pub fn treeviewPrev(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_prev, types.Item{ .item = item });
+}
+
+/// The index of an item among its siblings (index).
+pub fn treeviewIndex(w: Widget, item: []const u8) Error!i64 {
+    return w.run(calls.treeview_index, types.Item{ .item = item });
+}
+
+/// True when the item is in the tree (exists).
+pub fn treeviewExists(w: Widget, item: []const u8) Error!bool {
+    return w.run(calls.treeview_exists, types.Item{ .item = item });
+}
+
+/// Moves an item to a parent at an index (move).
+pub fn treeviewMove(w: Widget, item: []const u8, parent: []const u8, index: []const u8) Error!void {
+    return w.run(calls.treeview_move, types.TreeMove{ .item = item, .parent = parent, .index = index });
+}
+
+/// Takes the items of a Tcl list out of the tree. They stay, and move puts them back (detach).
+pub fn treeviewDetach(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_detach, types.Item{ .item = item });
+}
+
+/// The item with the focus of the tree, or an empty text (focus).
+pub fn treeviewFocus(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_focus, .{});
+}
+
+/// Gives the focus of the tree to an item (focus).
+pub fn treeviewSetFocus(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.treeview_set_focus, types.Item{ .item = item });
+}
+
+/// The box of an item that the tree shows, as a list x y width height (bbox).
+pub fn treeviewBbox(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_bbox, types.Item{ .item = item });
+}
+
+/// The region, the item, the column, the row, or the element at the point x y (identify).
+pub fn treeviewIdentify(w: Widget, component: []const u8, x: i32, y: i32) Error![]const u8 {
+    return w.run(calls.treeview_identify, types.Identify{ .component = component, .x = x, .y = y });
+}
+
+/// The options of a column and their values, as a list (column).
+pub fn treeviewColumn(w: Widget, column: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_column, types.Column{ .column = column });
+}
+
+/// Sets an option of a column, such as -width (column).
+pub fn treeviewSetColumn(w: Widget, column: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.treeview_set_column, types.ColumnOption{ .column = column, .option = option, .value = value });
+}
+
+/// The options of the heading of a column and their values, as a list (heading).
+pub fn treeviewHeading(w: Widget, column: []const u8) Error![]const u8 {
+    return w.run(calls.treeview_heading, types.Column{ .column = column });
+}
+
+/// Sets an option of the heading of a column, such as -text (heading).
+pub fn treeviewSetHeading(w: Widget, column: []const u8, option: []const u8, value: []const u8) Error!void {
+    return w.run(calls.treeview_set_heading, types.ColumnOption{ .column = column, .option = option, .value = value });
+}
+
+/// Adds a tag to the items of a Tcl list (tag add).
+pub fn treeviewTagAdd(w: Widget, tagname: []const u8, items: []const u8) Error!void {
+    return w.run(calls.treeview_tag_add, types.TagItems{ .tagname = tagname, .items = items });
+}
+
+/// Moves a column to the x of the pointer, as a drag of its heading does (drag).
+pub fn treeviewDrag(w: Widget, column: []const u8, x: i32) Error!void {
+    return w.run(calls.treeview_drag, types.Drag{ .column = column, .x = x });
+}
+
+/// Ends the drag of a column (drop).
+pub fn treeviewDrop(w: Widget) Error!void {
+    return w.run(calls.treeview_drop, .{});
+}
+
+/// The first and the last fraction of the width that the tree shows (xview).
+pub fn treeviewXview(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_xview, .{});
+}
+
+/// The first and the last fraction of the height that the tree shows (yview).
+pub fn treeviewYview(w: Widget) Error![]const u8 {
+    return w.run(calls.treeview_yview, .{});
+}

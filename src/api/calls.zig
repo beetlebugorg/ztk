@@ -15,7 +15,8 @@
 //! first `positional` fields of the options are words after that, and
 //! arguments of the function in each language (the sequence and the
 //! command of `bind`). `Result` is the value of the call: void, text, an
-//! int, or a boolean.
+//! int, or a boolean. `on` names the widget commands of a call that
+//! the widgets of more than one kind share, for the command reference.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -26,6 +27,10 @@ pub const Target = enum { widget, ui };
 pub const Spec = struct {
     name: []const u8,
     head: []const []const u8,
+    /// The widget commands of a call with the head `$w SUB` that the
+    /// widgets of more than one kind share, such as "ttk::entry", for the
+    /// pages of the command reference (docs/site/fm/ztk.tcl).
+    on: []const []const u8 = &.{},
     index: bool = false,
     Options: type = void,
     positional: usize = 0,
@@ -40,6 +45,7 @@ pub fn Call(comptime s: Spec) type {
     return struct {
         pub const name = s.name;
         pub const head = s.head;
+        pub const on = s.on;
         pub const index = s.index;
         pub const Options = s.Options;
         pub const positional = s.positional;
@@ -313,12 +319,12 @@ pub const ttk_style_theme_use = Call(.{ .name = "ttk_style_theme_use", .head = &
 // ---- The methods of the widgets ----
 
 // entry, ttk::entry, ttk::combobox, spinbox, and ttk::spinbox
-pub const entry_get = Call(.{ .name = "entry_get", .head = &.{ "$w", "get" }, .Result = []const u8, .doc = "The text of an entry, a combobox, or a spinbox (get)." });
-pub const entry_insert = Call(.{ .name = "entry_insert", .head = &.{ "$w", "insert" }, .Options = t.InsertText, .positional = 2, .doc = "Inserts text at an index of an entry, such as end or insert (insert)." });
-pub const entry_delete = Call(.{ .name = "entry_delete", .head = &.{ "$w", "delete" }, .Options = t.Range, .positional = 2, .doc = "Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete)." });
-pub const entry_icursor = Call(.{ .name = "entry_icursor", .head = &.{ "$w", "icursor" }, .Options = t.IndexArg, .positional = 1, .doc = "Puts the insertion cursor of an entry before the character at the index (icursor)." });
-pub const entry_select = Call(.{ .name = "entry_select", .head = &.{ "$w", "selection", "range" }, .Options = t.Range, .positional = 2, .doc = "Selects the characters of an entry from first up to last (selection range)." });
-pub const entry_select_clear = Call(.{ .name = "entry_select_clear", .head = &.{ "$w", "selection", "clear" }, .doc = "Clears the selection of an entry (selection clear)." });
+pub const entry_get = Call(.{ .name = "entry_get", .head = &.{ "$w", "get" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Result = []const u8, .doc = "The text of an entry, a combobox, or a spinbox (get)." });
+pub const entry_insert = Call(.{ .name = "entry_insert", .head = &.{ "$w", "insert" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.InsertText, .positional = 2, .doc = "Inserts text at an index of an entry, such as end or insert (insert)." });
+pub const entry_delete = Call(.{ .name = "entry_delete", .head = &.{ "$w", "delete" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete)." });
+pub const entry_icursor = Call(.{ .name = "entry_icursor", .head = &.{ "$w", "icursor" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.IndexArg, .positional = 1, .doc = "Puts the insertion cursor of an entry before the character at the index (icursor)." });
+pub const entry_select = Call(.{ .name = "entry_select", .head = &.{ "$w", "selection", "range" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Selects the characters of an entry from first up to last (selection range)." });
+pub const entry_select_clear = Call(.{ .name = "entry_select_clear", .head = &.{ "$w", "selection", "clear" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .doc = "Clears the selection of an entry (selection clear)." });
 
 // canvas
 pub const canvas_create_item = Call(.{ .name = "canvas_create_item", .head = &.{ "$w", "create" }, .Options = t.CanvasItem, .positional = 2, .Result = []const u8, .doc = "Makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create)." });
@@ -348,7 +354,7 @@ pub const progressbar_stop = Call(.{ .name = "progressbar_stop", .head = &.{ "$w
 pub const progressbar_step = Call(.{ .name = "progressbar_step", .head = &.{ "$w", "step" }, .Options = t.Amount, .positional = 1, .doc = "Adds amount to the value of a progressbar (step)." });
 
 // panedwindow
-pub const pane_add = Call(.{ .name = "pane_add", .head = &.{ "$w", "add" }, .Options = t.Child, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow (add)." });
+pub const pane_add = Call(.{ .name = "pane_add", .head = &.{ "$w", "add" }, .on = &.{ "panedwindow", "ttk::panedwindow" }, .Options = t.Child, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow (add)." });
 
 // draw
 pub const draw_create = Call(.{ .name = "draw_create", .head = &.{ "ztk::draw", "create" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create)." });
@@ -363,6 +369,65 @@ pub const draw_push = Call(.{ .name = "draw_push", .head = &.{ "ztk::draw", "pus
 pub const draw_pop = Call(.{ .name = "draw_pop", .head = &.{ "ztk::draw", "pop" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Ends the last push of a picture (ztk::draw pop)." });
 pub const draw_picture = Call(.{ .name = "draw_picture", .head = &.{ "ztk::draw", "picture" }, .Options = t.DrawPicture, .positional = 2, .target = .ui, .doc = "Draws another picture by its name inside a picture, with a transform (ztk::draw picture)." });
 pub const draw_names = Call(.{ .name = "draw_names", .head = &.{ "ztk::draw", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the pictures, as a Tcl list (ztk::draw names)." });
+
+pub const ttk_state = Call(.{ .name = "ttk_state", .head = &.{ "$w", "state" }, .on = &.{ "ttk::button", "ttk::checkbutton", "ttk::combobox", "ttk::entry", "ttk::frame", "ttk::label", "ttk::labelframe", "ttk::menubutton", "ttk::notebook", "ttk::panedwindow", "ttk::progressbar", "ttk::radiobutton", "ttk::scale", "ttk::scrollbar", "ttk::separator", "ttk::sizegrip", "ttk::spinbox", "ttk::treeview" }, .Options = t.StateSpec, .positional = 1, .Result = []const u8, .doc = "Changes the state flags of a ttk widget, such as disabled or !pressed, and gives the old flags (state)." });
+pub const ttk_states = Call(.{ .name = "ttk_states", .head = &.{ "$w", "state" }, .on = &.{ "ttk::button", "ttk::checkbutton", "ttk::combobox", "ttk::entry", "ttk::frame", "ttk::label", "ttk::labelframe", "ttk::menubutton", "ttk::notebook", "ttk::panedwindow", "ttk::progressbar", "ttk::radiobutton", "ttk::scale", "ttk::scrollbar", "ttk::separator", "ttk::sizegrip", "ttk::spinbox", "ttk::treeview" }, .Result = []const u8, .doc = "The state flags of a ttk widget that are on (state)." });
+pub const ttk_instate = Call(.{ .name = "ttk_instate", .head = &.{ "$w", "instate" }, .on = &.{ "ttk::button", "ttk::checkbutton", "ttk::combobox", "ttk::entry", "ttk::frame", "ttk::label", "ttk::labelframe", "ttk::menubutton", "ttk::notebook", "ttk::panedwindow", "ttk::progressbar", "ttk::radiobutton", "ttk::scale", "ttk::scrollbar", "ttk::separator", "ttk::sizegrip", "ttk::spinbox", "ttk::treeview" }, .Options = t.StateSpec, .positional = 1, .Result = bool, .doc = "True when the state of a ttk widget matches the state spec (instate)." });
+pub const identify = Call(.{ .name = "identify", .head = &.{ "$w", "identify" }, .on = &.{ "ttk::button", "ttk::checkbutton", "ttk::combobox", "ttk::entry", "ttk::frame", "ttk::label", "ttk::labelframe", "ttk::menubutton", "ttk::notebook", "ttk::panedwindow", "ttk::progressbar", "ttk::radiobutton", "ttk::scale", "ttk::scrollbar", "ttk::separator", "ttk::sizegrip", "ttk::spinbox", "scale", "scrollbar", "spinbox", "panedwindow" }, .Options = t.Xy, .positional = 2, .Result = []const u8, .doc = "The name of the element at the point x y of the widget, or an empty text (identify)." });
+pub const button_invoke = Call(.{ .name = "button_invoke", .head = &.{ "$w", "invoke" }, .on = &.{ "button", "checkbutton", "radiobutton", "ttk::button", "ttk::checkbutton", "ttk::radiobutton" }, .Result = []const u8, .doc = "Runs the command of a button, as a click does, and gives its result (invoke)." });
+pub const button_flash = Call(.{ .name = "button_flash", .head = &.{ "$w", "flash" }, .on = &.{ "button", "checkbutton", "radiobutton" }, .doc = "Shows the button in its active colors and its normal colors, a few times (flash)." });
+pub const button_select = Call(.{ .name = "button_select", .head = &.{ "$w", "select" }, .on = &.{ "checkbutton", "radiobutton" }, .doc = "Selects a checkbutton or a radiobutton: it sets the variable to the on value (select)." });
+pub const button_deselect = Call(.{ .name = "button_deselect", .head = &.{ "$w", "deselect" }, .on = &.{ "checkbutton", "radiobutton" }, .doc = "Clears the selection of a checkbutton or a radiobutton (deselect)." });
+pub const checkbutton_toggle = Call(.{ .name = "checkbutton_toggle", .head = &.{ "$w", "toggle" }, .doc = "Selects a checkbutton when it is clear, and clears it when it is selected (toggle)." });
+pub const entry_bbox = Call(.{ .name = "entry_bbox", .head = &.{ "$w", "bbox" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.IndexArg, .positional = 1, .Result = []const u8, .doc = "The box of the character at the index, as a list x y width height (bbox)." });
+pub const entry_index = Call(.{ .name = "entry_index", .head = &.{ "$w", "index" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.IndexArg, .positional = 1, .Result = i64, .doc = "The number of the character at the index, such as end or insert (index)." });
+pub const entry_xview = Call(.{ .name = "entry_xview", .head = &.{ "$w", "xview" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Result = []const u8, .doc = "The first and the last fraction of the text that the field shows (xview)." });
+pub const entry_validate = Call(.{ .name = "entry_validate", .head = &.{ "$w", "validate" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Result = bool, .doc = "Runs the validation command of the field, and gives its result (validate)." });
+pub const entry_scan_mark = Call(.{ .name = "entry_scan_mark", .head = &.{ "$w", "scan", "mark" }, .on = &.{ "entry", "spinbox" }, .Options = t.ScanX, .positional = 1, .doc = "Marks the x of the pointer for a later scan dragto (scan mark)." });
+pub const entry_scan_dragto = Call(.{ .name = "entry_scan_dragto", .head = &.{ "$w", "scan", "dragto" }, .on = &.{ "entry", "spinbox" }, .Options = t.ScanX, .positional = 1, .doc = "Scrolls the text by ten times the distance from the mark of scan mark (scan dragto)." });
+pub const field_set_text = Call(.{ .name = "field_set_text", .head = &.{ "$w", "set" }, .on = &.{ "spinbox", "ttk::combobox", "ttk::spinbox" }, .Options = t.TextArg, .positional = 1, .doc = "Sets the text of a combobox or a spinbox (set)." });
+pub const spinbox_invoke = Call(.{ .name = "spinbox_invoke", .head = &.{ "$w", "invoke" }, .Options = t.Element, .positional = 1, .doc = "Runs the action of an arrow of a spinbox, buttonup or buttondown, as a click does (invoke)." });
+pub const scale_get = Call(.{ .name = "scale_get", .head = &.{ "$w", "get" }, .on = &.{ "scale", "ttk::scale" }, .Result = f64, .doc = "The value of a scale (get)." });
+pub const scale_set_value = Call(.{ .name = "scale_set_value", .head = &.{ "$w", "set" }, .on = &.{ "scale", "ttk::scale" }, .Options = t.ScaleValue, .positional = 1, .doc = "Sets the value of a scale (set)." });
+pub const scale_coords = Call(.{ .name = "scale_coords", .head = &.{ "$w", "coords" }, .on = &.{ "scale", "ttk::scale" }, .Result = []const u8, .doc = "The point of the slider for the value of the scale, as a list x y (coords)." });
+pub const scrollbar_set_view = Call(.{ .name = "scrollbar_set_view", .head = &.{ "$w", "set" }, .on = &.{ "scrollbar", "ttk::scrollbar" }, .Options = t.Fractions, .positional = 2, .doc = "Sets the first and the last fraction of the view that the scrollbar shows (set)." });
+pub const scrollbar_get = Call(.{ .name = "scrollbar_get", .head = &.{ "$w", "get" }, .on = &.{ "scrollbar", "ttk::scrollbar" }, .Result = []const u8, .doc = "The first and the last fraction of the view that the scrollbar shows (get)." });
+pub const scrollbar_delta = Call(.{ .name = "scrollbar_delta", .head = &.{ "$w", "delta" }, .on = &.{ "scrollbar", "ttk::scrollbar" }, .Options = t.Delta, .positional = 2, .Result = f64, .doc = "The change of the fraction of the scrollbar for a move of the slider by dx dy pixels (delta)." });
+pub const scrollbar_fraction = Call(.{ .name = "scrollbar_fraction", .head = &.{ "$w", "fraction" }, .on = &.{ "scrollbar", "ttk::scrollbar" }, .Options = t.Xy, .positional = 2, .Result = f64, .doc = "The fraction of the trough at the point x y, from 0 to 1 (fraction)." });
+pub const scrollbar_activate = Call(.{ .name = "scrollbar_activate", .head = &.{ "$w", "activate" }, .Options = t.Element, .positional = 1, .doc = "Shows an element of a scrollbar in its active colors, such as arrow1 or slider (activate)." });
+pub const notebook_tab = Call(.{ .name = "notebook_tab", .head = &.{ "$w", "tab" }, .Options = t.Tab, .positional = 1, .Result = []const u8, .doc = "The options of a tab and their values, as a list (tab)." });
+pub const notebook_tabs = Call(.{ .name = "notebook_tabs", .head = &.{ "$w", "tabs" }, .Result = []const u8, .doc = "The child widgets of the pages, in the order of their tabs (tabs)." });
+pub const pane_insert = Call(.{ .name = "pane_insert", .head = &.{ "$w", "insert" }, .on = &.{ "ttk::panedwindow" }, .Options = t.PaneInsert, .positional = 2, .doc = "Puts a child widget as a pane of a ttk panedwindow at a position (insert)." });
+pub const pane_forget = Call(.{ .name = "pane_forget", .head = &.{ "$w", "forget" }, .on = &.{ "panedwindow", "ttk::panedwindow" }, .Options = t.Pane, .positional = 1, .doc = "Removes a pane from a panedwindow (forget)." });
+pub const pane_options = Call(.{ .name = "pane_options", .head = &.{ "$w", "pane" }, .on = &.{ "ttk::panedwindow" }, .Options = t.Pane, .positional = 1, .Result = []const u8, .doc = "The options of a pane of a ttk panedwindow and their values, as a list (pane)." });
+pub const pane_list = Call(.{ .name = "pane_list", .head = &.{ "$w", "panes" }, .on = &.{ "panedwindow", "ttk::panedwindow" }, .Result = []const u8, .doc = "The child widgets of the panes, in order (panes)." });
+pub const pane_sashpos = Call(.{ .name = "pane_sashpos", .head = &.{ "$w", "sashpos" }, .on = &.{ "ttk::panedwindow" }, .Options = t.SashIndex, .positional = 1, .Result = i64, .doc = "The position of a sash of a ttk panedwindow, in pixels (sashpos)." });
+pub const pane_set_sashpos = Call(.{ .name = "pane_set_sashpos", .head = &.{ "$w", "sashpos" }, .on = &.{ "ttk::panedwindow" }, .Options = t.SashPos, .positional = 2, .Result = i64, .doc = "Moves a sash of a ttk panedwindow, and gives its new position (sashpos)." });
+pub const treeview_item = Call(.{ .name = "treeview_item", .head = &.{ "$w", "item" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The options of an item and their values, as a list (item)." });
+pub const treeview_set_item = Call(.{ .name = "treeview_set_item", .head = &.{ "$w", "item" }, .Options = t.ItemOption, .positional = 3, .doc = "Sets an option of an item, such as -text or -open (item)." });
+pub const treeview_parent = Call(.{ .name = "treeview_parent", .head = &.{ "$w", "parent" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The parent of an item, or an empty text for the top (parent)." });
+pub const treeview_next = Call(.{ .name = "treeview_next", .head = &.{ "$w", "next" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The next sibling of an item, or an empty text (next)." });
+pub const treeview_prev = Call(.{ .name = "treeview_prev", .head = &.{ "$w", "prev" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The previous sibling of an item, or an empty text (prev)." });
+pub const treeview_index = Call(.{ .name = "treeview_index", .head = &.{ "$w", "index" }, .Options = t.Item, .positional = 1, .Result = i64, .doc = "The index of an item among its siblings (index)." });
+pub const treeview_exists = Call(.{ .name = "treeview_exists", .head = &.{ "$w", "exists" }, .Options = t.Item, .positional = 1, .Result = bool, .doc = "True when the item is in the tree (exists)." });
+pub const treeview_move = Call(.{ .name = "treeview_move", .head = &.{ "$w", "move" }, .Options = t.TreeMove, .positional = 3, .doc = "Moves an item to a parent at an index (move)." });
+pub const treeview_detach = Call(.{ .name = "treeview_detach", .head = &.{ "$w", "detach" }, .Options = t.Item, .positional = 1, .doc = "Takes the items of a Tcl list out of the tree. They stay, and move puts them back (detach)." });
+pub const treeview_focus = Call(.{ .name = "treeview_focus", .head = &.{ "$w", "focus" }, .Result = []const u8, .doc = "The item with the focus of the tree, or an empty text (focus)." });
+pub const treeview_set_focus = Call(.{ .name = "treeview_set_focus", .head = &.{ "$w", "focus" }, .Options = t.Item, .positional = 1, .doc = "Gives the focus of the tree to an item (focus)." });
+pub const treeview_bbox = Call(.{ .name = "treeview_bbox", .head = &.{ "$w", "bbox" }, .Options = t.Item, .positional = 1, .Result = []const u8, .doc = "The box of an item that the tree shows, as a list x y width height (bbox)." });
+pub const treeview_identify = Call(.{ .name = "treeview_identify", .head = &.{ "$w", "identify" }, .Options = t.Identify, .positional = 3, .Result = []const u8, .doc = "The region, the item, the column, the row, or the element at the point x y (identify)." });
+pub const treeview_column = Call(.{ .name = "treeview_column", .head = &.{ "$w", "column" }, .Options = t.Column, .positional = 1, .Result = []const u8, .doc = "The options of a column and their values, as a list (column)." });
+pub const treeview_set_column = Call(.{ .name = "treeview_set_column", .head = &.{ "$w", "column" }, .Options = t.ColumnOption, .positional = 3, .doc = "Sets an option of a column, such as -width (column)." });
+pub const treeview_heading = Call(.{ .name = "treeview_heading", .head = &.{ "$w", "heading" }, .Options = t.Column, .positional = 1, .Result = []const u8, .doc = "The options of the heading of a column and their values, as a list (heading)." });
+pub const treeview_set_heading = Call(.{ .name = "treeview_set_heading", .head = &.{ "$w", "heading" }, .Options = t.ColumnOption, .positional = 3, .doc = "Sets an option of the heading of a column, such as -text (heading)." });
+pub const treeview_tag_add = Call(.{ .name = "treeview_tag_add", .head = &.{ "$w", "tag", "add" }, .Options = t.TagItems, .positional = 2, .doc = "Adds a tag to the items of a Tcl list (tag add)." });
+pub const treeview_drag = Call(.{ .name = "treeview_drag", .head = &.{ "$w", "drag" }, .Options = t.Drag, .positional = 2, .doc = "Moves a column to the x of the pointer, as a drag of its heading does (drag)." });
+pub const treeview_drop = Call(.{ .name = "treeview_drop", .head = &.{ "$w", "drop" }, .doc = "Ends the drag of a column (drop)." });
+pub const treeview_xview = Call(.{ .name = "treeview_xview", .head = &.{ "$w", "xview" }, .Result = []const u8, .doc = "The first and the last fraction of the width that the tree shows (xview)." });
+pub const treeview_yview = Call(.{ .name = "treeview_yview", .head = &.{ "$w", "yview" }, .Result = []const u8, .doc = "The first and the last fraction of the height that the tree shows (yview)." });
+pub const ttk_style_map = Call(.{ .name = "ttk_style_map", .head = &.{ "ttk::style", "map" }, .Options = t.Style, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The values of the options of a style for each state, as a list (ttk::style map)." });
+pub const ttk_style_layout = Call(.{ .name = "ttk_style_layout", .head = &.{ "ttk::style", "layout" }, .Options = t.Style, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The layout of a style: its elements and their places, as a list (ttk::style layout)." });
+pub const ttk_style_element_names = Call(.{ .name = "ttk_style_element_names", .head = &.{ "ttk::style", "element", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the elements of the current theme (ttk::style element names)." });
 
 pub const groups = .{
     Group("geometry", "pack, grid, and place: the size and the place of a widget in its container, and its order among its siblings.", .{ pack, pack_forget, grid, grid_forget, grid_columnconfigure, grid_rowconfigure, place, place_forget, raise, lower }),
@@ -395,6 +460,14 @@ pub const groups = .{
     Group("scene", "A canvas with a backdrop that draws once, and the animations of its items.", .{ scene_create, scene_backdrop, scene_paint, scene_animate, scene_stop, scene_info }),
     Group("draw", "Pictures of the drawing API: fills and strokes of SVG paths, rects, texts, images, states, and other pictures, which a canvas item of the type picture shows.", .{ draw_create, draw_fill, draw_stroke, draw_rect, draw_text, draw_image, draw_push, draw_pop, draw_picture, draw_clear, draw_delete, draw_names }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
+    Group("ttk", "The methods that the ttk widgets share: the state flags and the element at a point.", .{ ttk_state, ttk_states, ttk_instate, identify }),
+    Group("buttons", "The methods of the buttons: invoke, flash, select, and toggle.", .{ button_invoke, button_flash, button_select, button_deselect, checkbutton_toggle }),
+    Group("text_fields", "The methods of the entries, the comboboxes, and the spinboxes: the view, the indexes, and the validation.", .{ entry_bbox, entry_index, entry_xview, entry_validate, entry_scan_mark, entry_scan_dragto, field_set_text, spinbox_invoke }),
+    Group("scales", "The methods of the scales and the scrollbars: the value, the position, and the parts.", .{ scale_get, scale_set_value, scale_coords, scrollbar_set_view, scrollbar_get, scrollbar_delta, scrollbar_fraction, scrollbar_activate }),
+    Group("notebook_pages", "The methods of a notebook: its pages and their tabs.", .{ notebook_tab, notebook_tabs }),
+    Group("panes", "The methods of the panedwindows: their panes and their sashes.", .{ pane_insert, pane_forget, pane_options, pane_list, pane_sashpos, pane_set_sashpos }),
+    Group("treeview_items", "The other methods of a treeview: the items, the columns, the headings, the tags, and the view.", .{ treeview_item, treeview_set_item, treeview_parent, treeview_next, treeview_prev, treeview_index, treeview_exists, treeview_move, treeview_detach, treeview_focus, treeview_set_focus, treeview_bbox, treeview_identify, treeview_column, treeview_set_column, treeview_heading, treeview_set_heading, treeview_tag_add, treeview_drag, treeview_drop, treeview_xview, treeview_yview }),
+    Group("ttk_style", "The other commands of the styles of ttk: the maps of the states, the layouts, and the elements.", .{ ttk_style_map, ttk_style_layout, ttk_style_element_names }),
 };
 
 /// Each call of each group.

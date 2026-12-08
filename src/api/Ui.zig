@@ -892,3 +892,18 @@ pub fn holdOnce(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value
     const name = v.str;
     return .{ .str = try std.fmt.allocPrint(ui.arena.allocator(), "{s}; rename {s} {{}}", .{ name, name }) };
 }
+
+/// The values of the options of a style for each state, as a list (ttk::style map).
+pub fn ttkStyleMap(ui: *Ui, style: []const u8) Error![]const u8 {
+    return ui.runCall(calls.ttk_style_map, types.Style{ .style = style });
+}
+
+/// The layout of a style: its elements and their places, as a list (ttk::style layout).
+pub fn ttkStyleLayout(ui: *Ui, style: []const u8) Error![]const u8 {
+    return ui.runCall(calls.ttk_style_layout, types.Style{ .style = style });
+}
+
+/// The names of the elements of the current theme (ttk::style element names).
+pub fn ttkStyleElementNames(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.ttk_style_element_names, .{});
+}
