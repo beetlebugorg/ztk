@@ -413,9 +413,13 @@ pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!
     var found: ?usize = null;
     var ambiguous = false;
     if (name.len > 0 and name[0] == '-') {
+        // The full name first: the bindings and most scripts give it, and
+        // a check of the length skips most specs with no compare of bytes.
+        for (specs, 0..) |s, i| {
+            if (s.name.len == name.len and !s.hidden and std.mem.eql(u8, s.name, name)) return i;
+        }
         for (specs, 0..) |s, i| {
             if (s.hidden) continue;
-            if (std.mem.eql(u8, s.name, name)) return i;
             if (std.mem.startsWith(u8, s.name, name)) {
                 if (found != null) ambiguous = true else found = i;
             }

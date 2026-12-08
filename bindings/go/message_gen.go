@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // MessageOptions are the options of a message. A nil or empty field keeps its value.
 type MessageOptions struct {
 	A11y                A11y
@@ -36,14 +34,13 @@ type MessageOptions struct {
 
 func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 	var c C.ztk_message_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if i, ok := o.Anchor.index(); ok {
@@ -55,38 +52,26 @@ func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 		c.aspect = C.int64_t(*o.Aspect)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -109,14 +94,10 @@ func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
@@ -125,11 +106,7 @@ func (o MessageOptions) c(u *App) (C.ztk_message_options, func()) {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Message is a message.

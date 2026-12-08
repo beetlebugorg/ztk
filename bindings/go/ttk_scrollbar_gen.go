@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // TtkScrollbarOptions are the options of a ttk_scrollbar. A nil or empty field keeps its value.
 type TtkScrollbarOptions struct {
 	A11y      A11y
@@ -24,49 +22,34 @@ type TtkScrollbarOptions struct {
 
 func (o TtkScrollbarOptions) c(u *App) (C.ztk_ttk_scrollbar_options, func()) {
 	var c C.ztk_ttk_scrollbar_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Command != nil {
 		c.command, c.command_data = u.callback(o.Command)
 	}
 	if o.Orient != nil {
-		p := C.CString(*o.Orient)
-		frees = append(frees, unsafe.Pointer(p))
-		c.orient = p
+		c.orient = ps.str(*o.Orient)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Style != nil {
-		p := C.CString(*o.Style)
-		frees = append(frees, unsafe.Pointer(p))
-		c.style = p
+		c.style = ps.str(*o.Style)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // TtkScrollbar is a ttk_scrollbar.

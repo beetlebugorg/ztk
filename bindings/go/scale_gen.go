@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ScaleOptions are the options of a scale. A nil or empty field keeps its value.
 type ScaleOptions struct {
 	From *float64
@@ -54,7 +52,7 @@ type ScaleOptions struct {
 
 func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 	var c C.ztk_scale_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.From != nil {
 		c.set_from = true
 		c.from = C.double(*o.From)
@@ -80,9 +78,7 @@ func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 		c.showvalue = C.bool(*o.Showvalue)
 	}
 	if o.Label != nil {
-		p := C.CString(*o.Label)
-		frees = append(frees, unsafe.Pointer(p))
-		c.label = p
+		c.label = ps.str(*o.Label)
 	}
 	if o.Variable != nil {
 		c.variable = o.Variable.h
@@ -99,19 +95,14 @@ func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activebackground != nil {
-		p := C.CString(*o.Activebackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activebackground = p
+		c.activebackground = ps.str(*o.Activebackground)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Bigincrement != nil {
 		c.set_bigincrement = true
@@ -122,33 +113,23 @@ func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Digits != nil {
 		c.set_digits = true
 		c.digits = C.int64_t(*o.Digits)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -175,28 +156,20 @@ func (o ScaleOptions) c(u *App) (C.ztk_scale_options, func()) {
 		c.sliderrelief = C.int(i)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Tickinterval != nil {
 		c.set_tickinterval = true
 		c.tickinterval = C.double(*o.Tickinterval)
 	}
 	if o.Troughcolor != nil {
-		p := C.CString(*o.Troughcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.troughcolor = p
+		c.troughcolor = ps.str(*o.Troughcolor)
 	}
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Scale is a scale.

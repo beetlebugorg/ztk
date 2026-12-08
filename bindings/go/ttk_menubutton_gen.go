@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // TtkMenubuttonOptions are the options of a ttk_menubutton. A nil or empty field keeps its value.
 type TtkMenubuttonOptions struct {
 	A11y         A11y
@@ -32,35 +30,26 @@ type TtkMenubuttonOptions struct {
 
 func (o TtkMenubuttonOptions) c(u *App) (C.ztk_ttk_menubutton_options, func()) {
 	var c C.ztk_ttk_menubutton_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Menu != nil {
-		p := C.CString(*o.Menu)
-		frees = append(frees, unsafe.Pointer(p))
-		c.menu = p
+		c.menu = ps.str(*o.Menu)
 	}
 	if o.Direction != nil {
-		p := C.CString(*o.Direction)
-		frees = append(frees, unsafe.Pointer(p))
-		c.direction = p
+		c.direction = ps.str(*o.Direction)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
@@ -70,50 +59,30 @@ func (o TtkMenubuttonOptions) c(u *App) (C.ztk_ttk_menubutton_options, func()) {
 		c.underline = C.int64_t(*o.Underline)
 	}
 	if o.Width != nil {
-		p := C.CString(*o.Width)
-		frees = append(frees, unsafe.Pointer(p))
-		c.width = p
+		c.width = ps.str(*o.Width)
 	}
 	if o.Image != nil {
-		p := C.CString(*o.Image)
-		frees = append(frees, unsafe.Pointer(p))
-		c.image = p
+		c.image = ps.str(*o.Image)
 	}
 	if o.Compound != nil {
-		p := C.CString(*o.Compound)
-		frees = append(frees, unsafe.Pointer(p))
-		c.compound = p
+		c.compound = ps.str(*o.Compound)
 	}
 	if o.Padding != nil {
-		p := C.CString(*o.Padding)
-		frees = append(frees, unsafe.Pointer(p))
-		c.padding = p
+		c.padding = ps.str(*o.Padding)
 	}
 	if o.State != nil {
-		p := C.CString(*o.State)
-		frees = append(frees, unsafe.Pointer(p))
-		c.state = p
+		c.state = ps.str(*o.State)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Style != nil {
-		p := C.CString(*o.Style)
-		frees = append(frees, unsafe.Pointer(p))
-		c.style = p
+		c.style = ps.str(*o.Style)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // TtkMenubutton is a ttk_menubutton.

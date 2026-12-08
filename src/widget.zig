@@ -703,6 +703,8 @@ fn finish(w: *Widget) void {
 /// Ends the command of the widget. The handle gets null at once. The key
 /// of the path goes at once. A key from `rename` or `namespace import` goes
 /// at the outermost `App.leave`, so a delete of a tree walks the table one time.
+/// A command at its path with no import has no other key, so its delete
+/// needs no walk: a destroy then costs the same with 10 or 10,000 commands.
 fn removeCommand(w: *Widget) void {
     const app = w.app;
     const it = app.it;
@@ -710,7 +712,11 @@ fn removeCommand(w: *Widget) void {
     h.widget = null;
     w.handle = null;
     if (it.commands.get(w.path)) |c| {
-        if (c.ctx == @as(?*anyopaque, h)) _ = it.commands.remove(w.path);
+        if (c.ctx == @as(?*anyopaque, h)) {
+            const other_keys = c.imported;
+            _ = it.commands.remove(w.path);
+            if (!other_keys) return;
+        }
     }
     app.keys_pending = true;
 }

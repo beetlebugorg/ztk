@@ -37,6 +37,8 @@ extern Tcl_Obj *Tcl_NewStringObj(const char *s, ztk_size n);
 extern Tcl_Obj *Tcl_NewListObj(ztk_size n, Tcl_Obj *const objv[]);
 extern int Tcl_EvalObjEx(Tcl_Interp *in, Tcl_Obj *o, int flags);
 extern const char *Tcl_GetStringResult(Tcl_Interp *in);
+extern Tcl_Obj *Tcl_GetObjResult(Tcl_Interp *in);
+extern char *Tcl_GetStringFromObj(Tcl_Obj *o, ztk_size *n);
 extern void *Tcl_CreateObjCommand(Tcl_Interp *in, const char *name, Tcl_ObjCmdProc *f, void *cd, void (*del)(void *));
 extern char *Tcl_GetString(Tcl_Obj *o);
 extern void Tcl_SetObjResult(Tcl_Interp *in, Tcl_Obj *o);
@@ -64,12 +66,19 @@ static void ztk_go_function(Tcl_Interp *in, const char *name, void *cd) {
 static void ztk_set_result(Tcl_Interp *in, const char *s, int n) {
 	Tcl_SetObjResult(in, Tcl_NewStringObj(s, n));
 }
-// Runs one command: each word is one Tcl word, with no substitution.
+// Runs one command: word i is the lens[i] bytes of buf after the words
+// before it, one Tcl word with no substitution. Gives the text of the
+// result in out and out_len, so that Go crosses into C one time.
 // Tcl_EvalObjEx frees the list, which has no reference.
-static int ztk_eval(Tcl_Interp *in, int n, char **words) {
+static int ztk_eval(Tcl_Interp *in, int n, const char *buf, const ztk_size *lens, const char **out, ztk_size *out_len) {
 	Tcl_Obj *objs[n > 0 ? n : 1];
-	for (int i = 0; i < n; i++) objs[i] = Tcl_NewStringObj(words[i], -1);
-	return Tcl_EvalObjEx(in, Tcl_NewListObj(n, objs), 0);
+	for (int i = 0; i < n; i++) {
+		objs[i] = Tcl_NewStringObj(buf, lens[i]);
+		buf += lens[i];
+	}
+	int rc = Tcl_EvalObjEx(in, Tcl_NewListObj(n, objs), 0);
+	*out = Tcl_GetStringFromObj(Tcl_GetObjResult(in), out_len);
+	return rc;
 }
 */
 import "C"
@@ -115,6 +124,13 @@ type Options struct {
 // calls the same methods on each *App.
 type App struct {
 	in *C.Tcl_Interp
+	// a is the *C.ztk_ui of the app, which abi keeps.
+	a unsafe.Pointer
+	// The buffers of Eval, kept from call to call. Tk runs on one thread,
+	// and C makes the words into Tcl objects before the command runs, so
+	// an Eval in a callback of an Eval can take them.
+	evalBuf  []byte
+	evalLens []C.ztk_size
 }
 
 // UI is the old name of App.
@@ -146,21 +162,24 @@ func (u *App) Close() { C.Tcl_DeleteInterp(u.in) }
 // Eval runs one Tcl command. Each word is one word of the command, with
 // no substitution. It gives the result of the command.
 func (u *App) Eval(words ...string) (string, error) {
-	cw := make([]*C.char, len(words))
-	for i, w := range words {
-		cw[i] = C.CString(w)
+	// The words go to C in one buffer of Go memory, with no copy in C
+	// memory.
+	lens := u.evalLens[:0]
+	buf := u.evalBuf[:0]
+	for _, w := range words {
+		buf = append(buf, w...)
+		lens = append(lens, C.ztk_size(len(w)))
 	}
-	defer func() {
-		for _, p := range cw {
-			C.free(unsafe.Pointer(p))
-		}
-	}()
-	var p **C.char
-	if len(cw) > 0 {
-		p = &cw[0]
+	buf = append(buf, 0)
+	u.evalBuf, u.evalLens = buf, lens
+	var lp *C.ztk_size
+	if len(lens) > 0 {
+		lp = &lens[0]
 	}
-	rc := C.ztk_eval(u.in, C.int(len(cw)), p)
-	res := C.GoString(C.Tcl_GetStringResult(u.in))
+	var out *C.char
+	var outLen C.ztk_size
+	rc := C.ztk_eval(u.in, C.int(len(words)), (*C.char)(unsafe.Pointer(&buf[0])), lp, &out, &outLen)
+	res := C.GoStringN(out, C.int(outLen))
 	if rc != 0 {
 		if strings.HasPrefix(res, "bad window path name") || strings.HasPrefix(res, "invalid command name \".") {
 			return "", ErrDestroyed
@@ -263,6 +282,10 @@ func (u *App) command(w Widget, f func(Widget)) string {
 type Widget struct {
 	ui   *App
 	Path string
+	// h is the handle of the widget from its maker, or 0: the handle of
+	// Path then. A handle names one widget, so a call on a Widget after
+	// its destroy gives ErrDestroyed, even when a new widget has its path.
+	h uint64
 }
 
 // Get gives the value of an option, such as "text".

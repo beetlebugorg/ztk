@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // TtkButtonOptions are the options of a ttk_button. A nil or empty field keeps its value.
 type TtkButtonOptions struct {
 	A11y         A11y
@@ -32,33 +30,26 @@ type TtkButtonOptions struct {
 
 func (o TtkButtonOptions) c(u *App) (C.ztk_ttk_button_options, func()) {
 	var c C.ztk_ttk_button_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	for _, a := range []struct {
 		s *string
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Command != nil {
 		c.command, c.command_data = u.callback(o.Command)
 	}
 	if o.Default != nil {
-		p := C.CString(*o.Default)
-		frees = append(frees, unsafe.Pointer(p))
-		c.default_ = p
+		c.default_ = ps.str(*o.Default)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
@@ -68,50 +59,30 @@ func (o TtkButtonOptions) c(u *App) (C.ztk_ttk_button_options, func()) {
 		c.underline = C.int64_t(*o.Underline)
 	}
 	if o.Width != nil {
-		p := C.CString(*o.Width)
-		frees = append(frees, unsafe.Pointer(p))
-		c.width = p
+		c.width = ps.str(*o.Width)
 	}
 	if o.Image != nil {
-		p := C.CString(*o.Image)
-		frees = append(frees, unsafe.Pointer(p))
-		c.image = p
+		c.image = ps.str(*o.Image)
 	}
 	if o.Compound != nil {
-		p := C.CString(*o.Compound)
-		frees = append(frees, unsafe.Pointer(p))
-		c.compound = p
+		c.compound = ps.str(*o.Compound)
 	}
 	if o.Padding != nil {
-		p := C.CString(*o.Padding)
-		frees = append(frees, unsafe.Pointer(p))
-		c.padding = p
+		c.padding = ps.str(*o.Padding)
 	}
 	if o.State != nil {
-		p := C.CString(*o.State)
-		frees = append(frees, unsafe.Pointer(p))
-		c.state = p
+		c.state = ps.str(*o.State)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Style != nil {
-		p := C.CString(*o.Style)
-		frees = append(frees, unsafe.Pointer(p))
-		c.style = p
+		c.style = ps.str(*o.Style)
 	}
 	if o.Class != nil {
-		p := C.CString(*o.Class)
-		frees = append(frees, unsafe.Pointer(p))
-		c.class_ = p
+		c.class_ = ps.str(*o.Class)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // TtkButton is a ttk_button.

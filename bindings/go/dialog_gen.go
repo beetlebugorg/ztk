@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // The options of `tk_messageBox`.
 // A nil field keeps its value.
 type MessageBox struct {
@@ -27,41 +25,25 @@ type MessageBox struct {
 
 func (o MessageBox) c(u *App) (C.ztk_message_box_options, func(), error) {
 	var c C.ztk_message_box_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	if o.Title != nil {
-		p := C.CString(*o.Title)
-		frees = append(frees, unsafe.Pointer(p))
-		c.title = p
+		c.title = ps.str(*o.Title)
 	}
 	if o.Message != nil {
-		p := C.CString(*o.Message)
-		frees = append(frees, unsafe.Pointer(p))
-		c.message = p
+		c.message = ps.str(*o.Message)
 	}
 	if o.Detail != nil {
-		p := C.CString(*o.Detail)
-		frees = append(frees, unsafe.Pointer(p))
-		c.detail = p
+		c.detail = ps.str(*o.Detail)
 	}
 	if o.Icon != nil {
-		p := C.CString(*o.Icon)
-		frees = append(frees, unsafe.Pointer(p))
-		c.icon = p
+		c.icon = ps.str(*o.Icon)
 	}
 	if o.Type != nil {
-		p := C.CString(*o.Type)
-		frees = append(frees, unsafe.Pointer(p))
-		c.type_ = p
+		c.type_ = ps.str(*o.Type)
 	}
 	if o.Default != nil {
-		p := C.CString(*o.Default)
-		frees = append(frees, unsafe.Pointer(p))
-		c.default_ = p
+		c.default_ = ps.str(*o.Default)
 	}
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
@@ -84,21 +66,13 @@ type ChooseColor struct {
 
 func (o ChooseColor) c(u *App) (C.ztk_choose_color_options, func(), error) {
 	var c C.ztk_choose_color_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	if o.Initialcolor != nil {
-		p := C.CString(*o.Initialcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.initialcolor = p
+		c.initialcolor = ps.str(*o.Initialcolor)
 	}
 	if o.Title != nil {
-		p := C.CString(*o.Title)
-		frees = append(frees, unsafe.Pointer(p))
-		c.title = p
+		c.title = ps.str(*o.Title)
 	}
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
@@ -124,36 +98,22 @@ type FileDialog struct {
 
 func (o FileDialog) c(u *App) (C.ztk_file_dialog_options, func(), error) {
 	var c C.ztk_file_dialog_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	if o.Title != nil {
-		p := C.CString(*o.Title)
-		frees = append(frees, unsafe.Pointer(p))
-		c.title = p
+		c.title = ps.str(*o.Title)
 	}
 	if o.Initialdir != nil {
-		p := C.CString(*o.Initialdir)
-		frees = append(frees, unsafe.Pointer(p))
-		c.initialdir = p
+		c.initialdir = ps.str(*o.Initialdir)
 	}
 	if o.Initialfile != nil {
-		p := C.CString(*o.Initialfile)
-		frees = append(frees, unsafe.Pointer(p))
-		c.initialfile = p
+		c.initialfile = ps.str(*o.Initialfile)
 	}
 	if o.Defaultextension != nil {
-		p := C.CString(*o.Defaultextension)
-		frees = append(frees, unsafe.Pointer(p))
-		c.defaultextension = p
+		c.defaultextension = ps.str(*o.Defaultextension)
 	}
 	if o.Filetypes != nil {
-		p := C.CString(*o.Filetypes)
-		frees = append(frees, unsafe.Pointer(p))
-		c.filetypes = p
+		c.filetypes = ps.str(*o.Filetypes)
 	}
 	if o.Parent != nil {
 		h, err := u.handle(*o.Parent)
@@ -177,21 +137,13 @@ type ChooseDirectory struct {
 
 func (o ChooseDirectory) c(u *App) (C.ztk_choose_directory_options, func(), error) {
 	var c C.ztk_choose_directory_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	if o.Title != nil {
-		p := C.CString(*o.Title)
-		frees = append(frees, unsafe.Pointer(p))
-		c.title = p
+		c.title = ps.str(*o.Title)
 	}
 	if o.Initialdir != nil {
-		p := C.CString(*o.Initialdir)
-		frees = append(frees, unsafe.Pointer(p))
-		c.initialdir = p
+		c.initialdir = ps.str(*o.Initialdir)
 	}
 	if o.Mustexist != nil {
 		c.set_mustexist = true

@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // A new item of a treeview under `parent` ("" for the top) at `index`.
 // A nil field keeps its value.
 type TreeItem struct {
@@ -23,22 +21,14 @@ type TreeItem struct {
 
 func (o TreeItem) c(u *App) (C.ztk_tree_item_options, func(), error) {
 	var c C.ztk_tree_item_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	_ = u
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Values != nil {
-		p := C.CString(*o.Values)
-		frees = append(frees, unsafe.Pointer(p))
-		c.values = p
+		c.values = ps.str(*o.Values)
 	}
 	if o.Open != nil {
 		c.set_open = true
@@ -54,10 +44,8 @@ func (w Widget) TreeviewInsert(parent string, index string, o TreeItem) (string,
 	if err != nil {
 		return "", err
 	}
-	parentC := C.CString(parent)
-	defer C.free(unsafe.Pointer(parentC))
-	indexC := C.CString(index)
-	defer C.free(unsafe.Pointer(indexC))
+	parentC := cstr(parent)
+	indexC := cstr(index)
 	c, free, err := o.c(u)
 	if err != nil {
 		return "", err
@@ -78,8 +66,7 @@ func (w Widget) TreeviewDelete(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_treeview_delete(u.abi(), h, itemC))
 	return err
 }
@@ -91,8 +78,7 @@ func (w Widget) TreeviewChildren(item string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	var out *C.char
 	var n C.size_t
 	if err = u.check(C.ztk_treeview_children(u.abi(), h, itemC, &out, &n)); err != nil {
@@ -108,12 +94,9 @@ func (w Widget) TreeviewSetCell(item string, column string, value string) error 
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
-	columnC := C.CString(column)
-	defer C.free(unsafe.Pointer(columnC))
-	valueC := C.CString(value)
-	defer C.free(unsafe.Pointer(valueC))
+	itemC := cstr(item)
+	columnC := cstr(column)
+	valueC := cstr(value)
 	err = u.check(C.ztk_treeview_set_cell(u.abi(), h, itemC, columnC, valueC))
 	return err
 }
@@ -140,8 +123,7 @@ func (w Widget) TreeviewSelect(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_treeview_select(u.abi(), h, itemC))
 	return err
 }
@@ -153,8 +135,7 @@ func (w Widget) TreeviewSee(item string) error {
 	if err != nil {
 		return err
 	}
-	itemC := C.CString(item)
-	defer C.free(unsafe.Pointer(itemC))
+	itemC := cstr(item)
 	err = u.check(C.ztk_treeview_see(u.abi(), h, itemC))
 	return err
 }

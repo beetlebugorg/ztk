@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // PaneAdd adds a child widget as a pane of a panedwindow (add).
 func (w Widget) PaneAdd(child Widget) error {
 	u := w.ui
@@ -47,8 +45,7 @@ func (w Widget) ComboboxSetCurrent(index string) error {
 	if err != nil {
 		return err
 	}
-	indexC := C.CString(index)
-	defer C.free(unsafe.Pointer(indexC))
+	indexC := cstr(index)
 	err = u.check(C.ztk_combobox_set_current(u.abi(), h, indexC))
 	return err
 }

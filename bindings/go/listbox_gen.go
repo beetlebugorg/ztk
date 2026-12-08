@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ListboxOptions are the options of a listbox. A nil or empty field keeps its value.
 type ListboxOptions struct {
 	// The height in lines.
@@ -46,7 +44,7 @@ type ListboxOptions struct {
 
 func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 	var c C.ztk_listbox_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
@@ -68,57 +66,40 @@ func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activestyle != nil {
-		p := C.CString(*o.Activestyle)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activestyle = p
+		c.activestyle = ps.str(*o.Activestyle)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Disabledforeground != nil {
-		p := C.CString(*o.Disabledforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.disabledforeground = p
+		c.disabledforeground = ps.str(*o.Disabledforeground)
 	}
 	if o.Exportselection != nil {
 		c.set_exportselection = true
 		c.exportselection = C.bool(*o.Exportselection)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
@@ -133,27 +114,21 @@ func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Selectbackground != nil {
-		p := C.CString(*o.Selectbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectbackground = p
+		c.selectbackground = ps.str(*o.Selectbackground)
 	}
 	if o.Selectborderwidth != nil {
 		c.set_selectborderwidth = true
 		c.selectborderwidth = C.int64_t(*o.Selectborderwidth)
 	}
 	if o.Selectforeground != nil {
-		p := C.CString(*o.Selectforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectforeground = p
+		c.selectforeground = ps.str(*o.Selectforeground)
 	}
 	if o.Setgrid != nil {
 		c.set_setgrid = true
 		c.setgrid = C.bool(*o.Setgrid)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Xscrollcommand != nil {
 		c.xscrollcommand, c.xscrollcommand_data = u.scrollCallback(o.Xscrollcommand)
@@ -165,15 +140,9 @@ func (o ListboxOptions) c(u *App) (C.ztk_listbox_options, func()) {
 		c.listvariable = o.Listvariable.h
 	}
 	if o.Emptytext != nil {
-		p := C.CString(*o.Emptytext)
-		frees = append(frees, unsafe.Pointer(p))
-		c.emptytext = p
+		c.emptytext = ps.str(*o.Emptytext)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Listbox is a listbox.

@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // The options of `event generate`. `sequence` is the event, such as
 // "<Button-1>" or "<<Changed>>".
 // A nil field keeps its value.
@@ -34,12 +32,8 @@ type EventGenerate struct {
 
 func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
 	var c C.ztk_event_generate_options
-	var frees []unsafe.Pointer
-	free := func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	ps := new(pins)
+	free := ps.free
 	_ = u
 	if o.X != nil {
 		c.set_x = true
@@ -62,9 +56,7 @@ func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
 		c.button = C.int64_t(*o.Button)
 	}
 	if o.Keysym != nil {
-		p := C.CString(*o.Keysym)
-		frees = append(frees, unsafe.Pointer(p))
-		c.keysym = p
+		c.keysym = ps.str(*o.Keysym)
 	}
 	if o.Delta != nil {
 		c.set_delta = true
@@ -83,14 +75,10 @@ func (o EventGenerate) c(u *App) (C.ztk_event_generate_options, func(), error) {
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Data != nil {
-		p := C.CString(*o.Data)
-		frees = append(frees, unsafe.Pointer(p))
-		c.data = p
+		c.data = ps.str(*o.Data)
 	}
 	if o.When != nil {
-		p := C.CString(*o.When)
-		frees = append(frees, unsafe.Pointer(p))
-		c.when = p
+		c.when = ps.str(*o.When)
 	}
 	if o.Warp != nil {
 		c.set_warp = true
@@ -106,8 +94,7 @@ func (w Widget) Bind(sequence string, command func(w Widget, e Event)) error {
 	if err != nil {
 		return err
 	}
-	sequenceC := C.CString(sequence)
-	defer C.free(unsafe.Pointer(sequenceC))
+	sequenceC := cstr(sequence)
 	commandC, commandData := u.eventCallback(command)
 	err = u.check(C.ztk_bind(u.abi(), h, sequenceC, commandC, commandData))
 	return err
@@ -120,8 +107,7 @@ func (w Widget) EventGenerate(sequence string, o EventGenerate) error {
 	if err != nil {
 		return err
 	}
-	sequenceC := C.CString(sequence)
-	defer C.free(unsafe.Pointer(sequenceC))
+	sequenceC := cstr(sequence)
 	c, free, err := o.c(u)
 	if err != nil {
 		return err

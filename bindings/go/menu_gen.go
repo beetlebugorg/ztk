@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // MenuOptions are the options of a menu. A nil or empty field keeps its value.
 type MenuOptions struct {
 	// True: the menu has a dashed line at the top that tears it off
@@ -37,7 +35,7 @@ type MenuOptions struct {
 
 func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
 	var c C.ztk_menu_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.Tearoff != nil {
 		c.set_tearoff = true
 		c.tearoff = C.bool(*o.Tearoff)
@@ -47,52 +45,37 @@ func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activebackground != nil {
-		p := C.CString(*o.Activebackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activebackground = p
+		c.activebackground = ps.str(*o.Activebackground)
 	}
 	if o.Activeborderwidth != nil {
 		c.set_activeborderwidth = true
 		c.activeborderwidth = C.int64_t(*o.Activeborderwidth)
 	}
 	if o.Activeforeground != nil {
-		p := C.CString(*o.Activeforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activeforeground = p
+		c.activeforeground = ps.str(*o.Activeforeground)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Disabledforeground != nil {
-		p := C.CString(*o.Disabledforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.disabledforeground = p
+		c.disabledforeground = ps.str(*o.Disabledforeground)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Postcommand != nil {
 		c.postcommand, c.postcommand_data = u.callback(o.Postcommand)
@@ -102,33 +85,21 @@ func (o MenuOptions) c(u *App) (C.ztk_menu_options, func()) {
 		c.relief = C.int(i)
 	}
 	if o.Selectcolor != nil {
-		p := C.CString(*o.Selectcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.selectcolor = p
+		c.selectcolor = ps.str(*o.Selectcolor)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Tearoffcommand != nil {
 		c.tearoffcommand, c.tearoffcommand_data = u.dataCallback(o.Tearoffcommand)
 	}
 	if o.Title != nil {
-		p := C.CString(*o.Title)
-		frees = append(frees, unsafe.Pointer(p))
-		c.title = p
+		c.title = ps.str(*o.Title)
 	}
 	if o.Type != nil {
-		p := C.CString(*o.Type)
-		frees = append(frees, unsafe.Pointer(p))
-		c.type_ = p
+		c.type_ = ps.str(*o.Type)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Menu is a menu.

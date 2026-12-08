@@ -9,8 +9,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // ButtonOptions are the options of a button. A nil or empty field keeps its value.
 type ButtonOptions struct {
 	Text *string
@@ -52,11 +50,9 @@ type ButtonOptions struct {
 
 func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 	var c C.ztk_button_options
-	var frees []unsafe.Pointer
+	ps := new(pins)
 	if o.Text != nil {
-		p := C.CString(*o.Text)
-		frees = append(frees, unsafe.Pointer(p))
-		c.text = p
+		c.text = ps.str(*o.Text)
 	}
 	if o.Command != nil {
 		c.command, c.command_data = u.callback(o.Command)
@@ -78,86 +74,59 @@ func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 		p **C.char
 	}{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
 		if a.s != nil {
-			*a.p = C.CString(*a.s)
-			frees = append(frees, unsafe.Pointer(*a.p))
+			*a.p = ps.str(*a.s)
 		}
 	}
 	if o.Activebackground != nil {
-		p := C.CString(*o.Activebackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activebackground = p
+		c.activebackground = ps.str(*o.Activebackground)
 	}
 	if o.Activeforeground != nil {
-		p := C.CString(*o.Activeforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.activeforeground = p
+		c.activeforeground = ps.str(*o.Activeforeground)
 	}
 	if o.Background != nil {
-		p := C.CString(*o.Background)
-		frees = append(frees, unsafe.Pointer(p))
-		c.background = p
+		c.background = ps.str(*o.Background)
 	}
 	if o.Bitmap != nil {
-		p := C.CString(*o.Bitmap)
-		frees = append(frees, unsafe.Pointer(p))
-		c.bitmap = p
+		c.bitmap = ps.str(*o.Bitmap)
 	}
 	if o.Borderwidth != nil {
 		c.set_borderwidth = true
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Compound != nil {
-		p := C.CString(*o.Compound)
-		frees = append(frees, unsafe.Pointer(p))
-		c.compound = p
+		c.compound = ps.str(*o.Compound)
 	}
 	if o.Cursor != nil {
-		p := C.CString(*o.Cursor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.cursor = p
+		c.cursor = ps.str(*o.Cursor)
 	}
 	if o.Default != nil {
-		p := C.CString(*o.Default)
-		frees = append(frees, unsafe.Pointer(p))
-		c.default_ = p
+		c.default_ = ps.str(*o.Default)
 	}
 	if o.Disabledforeground != nil {
-		p := C.CString(*o.Disabledforeground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.disabledforeground = p
+		c.disabledforeground = ps.str(*o.Disabledforeground)
 	}
 	if o.Font != nil {
-		p := C.CString(*o.Font)
-		frees = append(frees, unsafe.Pointer(p))
-		c.font = p
+		c.font = ps.str(*o.Font)
 	}
 	if o.Foreground != nil {
-		p := C.CString(*o.Foreground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.foreground = p
+		c.foreground = ps.str(*o.Foreground)
 	}
 	if o.Height != nil {
 		c.set_height = true
 		c.height = C.int64_t(*o.Height)
 	}
 	if o.Highlightbackground != nil {
-		p := C.CString(*o.Highlightbackground)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightbackground = p
+		c.highlightbackground = ps.str(*o.Highlightbackground)
 	}
 	if o.Highlightcolor != nil {
-		p := C.CString(*o.Highlightcolor)
-		frees = append(frees, unsafe.Pointer(p))
-		c.highlightcolor = p
+		c.highlightcolor = ps.str(*o.Highlightcolor)
 	}
 	if o.Highlightthickness != nil {
 		c.set_highlightthickness = true
 		c.highlightthickness = C.int64_t(*o.Highlightthickness)
 	}
 	if o.Image != nil {
-		p := C.CString(*o.Image)
-		frees = append(frees, unsafe.Pointer(p))
-		c.image = p
+		c.image = ps.str(*o.Image)
 	}
 	if i, ok := o.Justify.index(); ok {
 		c.set_justify = true
@@ -188,9 +157,7 @@ func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 		c.repeatinterval = C.int64_t(*o.Repeatinterval)
 	}
 	if o.Takefocus != nil {
-		p := C.CString(*o.Takefocus)
-		frees = append(frees, unsafe.Pointer(p))
-		c.takefocus = p
+		c.takefocus = ps.str(*o.Takefocus)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
@@ -203,11 +170,7 @@ func (o ButtonOptions) c(u *App) (C.ztk_button_options, func()) {
 		c.set_wraplength = true
 		c.wraplength = C.int64_t(*o.Wraplength)
 	}
-	return c, func() {
-		for _, p := range frees {
-			C.free(p)
-		}
-	}
+	return c, ps.free
 }
 
 // Button is a button.

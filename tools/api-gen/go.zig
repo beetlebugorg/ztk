@@ -141,14 +141,14 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
     try w.writeAll("}\n");
     // The C struct of the options.
     try w.print("\nfunc (o {s}Options) c(u *App) (C.ztk_{s}_options, func()) {{\n    var c C.ztk_{s}_options\n", .{ T, kn, kn });
-    if (comptime hasStrings(k)) try w.writeAll("    var frees []unsafe.Pointer\n");
+    if (comptime hasStrings(k)) try w.writeAll("    ps := new(pins)\n");
     inline for (info.field_names, info.field_types) |f, FT| {
         var cb: [64]u8 = undefined;
         var cw: Writer = .fixed(&cb);
         try camel(&cw, f);
         const F = cw.buffered();
         switch (comptime fieldOf(FT)) {
-            .string => try w.print("    if o.{s} != nil {{\n        p := C.CString(*o.{s})\n        frees = append(frees, unsafe.Pointer(p))\n        c.{s} = p\n    }}\n", .{ F, F, f }),
+            .string => try w.print("    if o.{s} != nil {{\n        c.{s} = ps.str(*o.{s})\n    }}\n", .{ F, f, F }),
             .int => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.int64_t(*o.{s})\n    }}\n", .{ F, f, f, F }),
             .float => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.double(*o.{s})\n    }}\n", .{ F, f, f, F }),
             .boolean => try w.print("    if o.{s} != nil {{\n        c.set_{s} = true\n        c.{s} = C.bool(*o.{s})\n    }}\n", .{ F, f, f, F }),
@@ -161,8 +161,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
                 \\        p **C.char
                 \\    }{{o.A11y.Name, &c.a11y_name}, {o.A11y.Description, &c.a11y_description}} {
                 \\        if a.s != nil {
-                \\            *a.p = C.CString(*a.s)
-                \\            frees = append(frees, unsafe.Pointer(*a.p))
+                \\            *a.p = ps.str(*a.s)
                 \\        }
                 \\    }
                 \\
@@ -170,7 +169,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
         }
     }
     if (comptime hasStrings(k))
-        try w.writeAll("    return c, func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n}\n")
+        try w.writeAll("    return c, ps.free\n}\n")
     else
         try w.writeAll("    return c, func() {}\n}\n");
     var kdoc: Writer.Allocating = .init(g.arena);
@@ -300,9 +299,32 @@ fn abiShared(w: *Writer) !void {
         \\    "errors"
         \\    "fmt"
         \\    "os"
+        \\    "runtime"
         \\    "runtime/cgo"
         \\    "unsafe"
         \\)
+        \\
+        \\// cstr gives s as a C string in Go memory, for an argument of a call
+        \\// into C: the C ABI copies each string before it returns, so a string
+        \\// costs no call of C malloc and free.
+        \\func cstr(s string) *C.char {
+        \\    b := make([]byte, len(s)+1)
+        \\    copy(b, s)
+        \\    return (*C.char)(unsafe.Pointer(&b[0]))
+        \\}
+        \\
+        \\// pins holds the strings of a C options struct in Go memory, pinned
+        \\// until free, as cgo needs for a Go pointer in memory that C reads.
+        \\type pins struct{ p runtime.Pinner }
+        \\
+        \\func (ps *pins) str(s string) *C.char {
+        \\    b := make([]byte, len(s)+1)
+        \\    copy(b, s)
+        \\    ps.p.Pin(&b[0])
+        \\    return (*C.char)(unsafe.Pointer(&b[0]))
+        \\}
+        \\
+        \\func (ps *pins) free() { ps.p.Unpin() }
         \\
         \\// The errors of the native calls, in the order of the codes of ztk.h.
         \\var (
@@ -317,11 +339,17 @@ fn abiShared(w: *Writer) !void {
     try w.writeAll(
         \\}
         \\
+        \\// abi gives the app of the C ABI. The first call finds it and keeps it,
+        \\// so a call of a method crosses into C one time.
         \\func (u *App) abi() *C.ztk_ui {
+        \\    if u.a != nil {
+        \\        return (*C.ztk_ui)(u.a)
+        \\    }
         \\    a := C.ztk_ui_of((*C.Tcl_Interp)(unsafe.Pointer(u.in)))
         \\    // The data of each callback is a cgo.Handle: ztk frees it with
         \\    // ztkGoRelease when the callback goes away.
         \\    C.ztk_set_release(a, C.ztk_release(C.ztkGoRelease))
+        \\    u.a = unsafe.Pointer(a)
         \\    return a
         \\}
         \\
@@ -342,9 +370,13 @@ fn abiShared(w: *Writer) !void {
         \\    return fmt.Errorf("ztk: error %d: %s", int(code), C.GoString(C.ztk_last_error(u.abi())))
         \\}
         \\
+        \\// handle gives the handle of w: the one of its maker, or else the
+        \\// handle of its path.
         \\func (u *App) handle(w Widget) (C.ztk_widget, error) {
-        \\    p := C.CString(w.Path)
-        \\    defer C.free(unsafe.Pointer(p))
+        \\    if w.h != 0 {
+        \\        return C.ztk_widget(w.h), nil
+        \\    }
+        \\    p := cstr(w.Path)
         \\    var h C.ztk_widget
         \\    err := u.check(C.ztk_widget_of(u.abi(), p, &h))
         \\    if errors.Is(err, ErrNoWidget) {
@@ -483,7 +515,7 @@ fn abiShared(w: *Writer) !void {
         \\    if err := u.check(C.ztk_widget_path(u.abi(), h, &p)); err != nil {
         \\        return Widget{}, err
         \\    }
-        \\    return Widget{ui: u, Path: C.GoString(p)}, nil
+        \\    return Widget{ui: u, Path: C.GoString(p), h: uint64(h)}, nil
         \\}
         \\
     );
@@ -540,16 +572,16 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         try snake(w, comptime shortName(O));
         try w.print(", func()) {{\n    var c C.ztk_{s}_", .{kn});
         try snake(w, comptime shortName(O));
-        try w.writeAll("\n    var frees []unsafe.Pointer\n");
+        try w.writeAll("\n    ps := new(pins)\n");
         inline for (@typeInfo(O).@"struct".field_names) |n| {
             switch (comptime optFieldOf(@FieldType(O, n))) {
                 .skip => {},
                 .string => {
                     try w.writeAll("    if o.");
                     try camel(w, n);
-                    try w.writeAll(" != nil {\n        p := C.CString(*o.");
+                    try w.print(" != nil {{\n        c.{s} = ps.str(*o.", .{n});
                     try camel(w, n);
-                    try w.print(")\n        frees = append(frees, unsafe.Pointer(p))\n        c.{s} = p\n    }}\n", .{n});
+                    try w.writeAll(")\n    }\n");
                 },
                 .int, .enumeration => {
                     try w.writeAll("    if o.");
@@ -560,7 +592,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
                 },
             }
         }
-        try w.writeAll("    return c, func() {\n        for _, p := range frees {\n            C.free(p)\n        }\n    }\n}\n");
+        try w.writeAll("    return c, ps.free\n}\n");
     }
     inline for (k.c_calls) |c| {
         const f = @field(k.Native, c[0]);

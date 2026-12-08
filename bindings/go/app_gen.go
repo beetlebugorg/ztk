@@ -11,8 +11,6 @@ package ztk
 */
 import "C"
 
-import "unsafe"
-
 // The text and the options of `ztk::toast`.
 // A nil field keeps its value.
 type Toast struct {
@@ -44,8 +42,7 @@ func (w Widget) Bell() error {
 // Toast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func (u *App) Toast(text string, o Toast) (string, error) {
 	var err error
-	textC := C.CString(text)
-	defer C.free(unsafe.Pointer(textC))
+	textC := cstr(text)
 	c, free, err := o.c(u)
 	if err != nil {
 		return "", err
@@ -66,8 +63,7 @@ func (w Widget) Tooltip(text string) error {
 	if err != nil {
 		return err
 	}
-	textC := C.CString(text)
-	defer C.free(unsafe.Pointer(textC))
+	textC := cstr(text)
 	err = u.check(C.ztk_tooltip(u.abi(), h, textC))
 	return err
 }
@@ -75,8 +71,7 @@ func (w Widget) Tooltip(text string) error {
 // Has true when the system and the backend have the feature, such as tray or native-menus (ztk::has).
 func (u *App) Has(feature string) (bool, error) {
 	var err error
-	featureC := C.CString(feature)
-	defer C.free(unsafe.Pointer(featureC))
+	featureC := cstr(feature)
 	var out C.bool
 	err = u.check(C.ztk_has(u.abi(), featureC, &out))
 	return bool(out), err
