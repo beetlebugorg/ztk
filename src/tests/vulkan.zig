@@ -148,6 +148,23 @@ test "vulkan: the meshes of the drawing API are near the CPU renderer" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+test "vulkan: the commands of a picture are near the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try scene_tests.DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildDrawCommands(t.allocator, &s, 1, &res);
+    // The turned rect and the triangles of the symbols are meshes, so
+    // the bound of the meshes applies.
+    try compareWith(v, "draw-commands", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: the text scenes equal the CPU renderer" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

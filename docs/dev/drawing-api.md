@@ -52,17 +52,18 @@ try p.close();
 var pic = draw.Picture.init(gpa);
 try pic.fill(p, .{ .color = draw.Color.hex(0x2b6cb0) });
 try pic.stroke(p, .{ .color = .black, .width = 2, .join = .round, .cap = .butt });
-try pic.rect(.{ 0, 0, 100, 40 }, .{ .radius = 6, .smooth = true, .color = .white });
-try pic.text(font, "Depth 12 m", .{ 4, 20 }, .{ .color = .black });
-try pic.image(img, .{ 0, 0, 32, 32 });
-try pic.push(.{ .transform = draw.Mat.rotate(0.3), .clip = .{ 0, 0, 100, 100 }, .opacity = 0.8 });
-pic.pop();
+try pic.rect(gpa, .{ 0, 0, 100, 40 }, .{ .radii = @splat(6), .smooth = true, .color = .{ 1, 1, 1, 1 } });
+try pic.text(gpa, 4, 20, "Depth 12 m", .{ .font = "TkDefaultFont", .color = .{ 0, 0, 0, 1 } });
+try pic.image(gpa, "chart", .{ 0, 0, 32, 32 }, .{ .nearest = true });
+try pic.push(gpa, .{ .transform = draw.Mat.rotate(0.3), .clip = .{ 0, 0, 100, 100 }, .opacity = 0.8 });
+try pic.picture(gpa, .{ .ptr = &symbol }, draw.Mat.translate(50, 50));
+try pic.pop(gpa);
 ```
 
 - `Path`: segments in `f32`. `moveTo`, `lineTo`, `quadTo`, `cubicTo`, `arcTo`, `arc`, `rect`, `roundRect`, `ellipse`, `close`. A fill rule of nonzero or even-odd.
 - `Paint`: a color, a linear or radial gradient of up to 8 stops, or an image pattern. Opacity.
 - `Stroke`: width, join (miter, round, bevel), miter limit, cap (butt, round, square), dashes and their offset.
-- `Picture`: a retained list of commands. It keeps the triangles of each shape after the first paint. A picture can draw another picture with a transform, so a symbol is tessellated one time and drawn many times.
+- `Picture`: a retained list of commands. It keeps the triangles of each shape after the first paint. A picture can draw another picture with a transform, so a symbol is tessellated one time and drawn many times. `rect` is a box quad with radii, smooth corners, a border, and an opacity. `text` is a line of text in a font of Tk, with the left end of its base line at the point; the drawer shapes it at each scale. `image` is a photo by its name, stretched to a rect, with the bilinear or the nearest filter. `push` starts a transform, a clip, and an opacity, and `pop` ends it. `picture` draws another picture, by pointer or by name. A rect, a text, and an image stay quads while the transform keeps the axes. Under a rotation a rect is a mesh with round corners, and a text or an image is left out (a later step). The opacity of a state multiplies the opacity of each command, so overlapping commands blend one at a time, and a turned clip clips to its box on the screen.
 - `Color`: sRGB with straight alpha, as `Quad.fill` today.
 
 A box with radii, a shadow, a glyph, and an image stay quads. They are the fast path of the renderers. `Picture.rect` makes a box quad, and `Picture.fill` of a path makes triangles.
@@ -110,7 +111,7 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
 4. Metal, Direct3D 12, WebGL, and WebGPU. Metal and Direct3D 12 are done (the ztk PRs of their meshes). Until the others are done they get no mesh quad, and only the goldens make one. On Metal (Apple M-series Mac, 2026-12-08, `ZTK_GPU_STATS=1 zig build test -Dtest-filter=metal`), of 24,000 pixels: draw-fill has 362 more than 2 levels off and none more than 32; draw-stroke 724 and 17; draw-transform 160 and 16. On Direct3D 12 (Intel Iris Xe, Windows 11, 2026-12-08, `ZTK_GPU_STATS=1 zig build test -Dtest-filter=d3d12`), of 24,000 pixels: draw-fill has 365 more than 2 levels off and none more than 32; draw-stroke 728 and 17; draw-transform 160 and 16. The WARP adapter gives 358, 726, and 160, with the same counts over 32. Each scene is within the bound of the GPU check, and `src/tests/d3d12.zig` asserts it on both adapters.
 5. The Zig API, the C ABI, Go, Rust, and `ztk::draw`, with their pages in `docs/`. Done: `ztk::draw` (ztk#1673); the calls `draw_create`, `draw_fill`, `draw_stroke`, `draw_clear`, `draw_delete`, and `draw_names` in the Zig API, the C ABI (`ztk/draw.h`), Go, and Rust; and `Ui.picture` in Zig, which gives the `Picture` itself for calls with no path data of SVG.
 6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after. Part 1 is done: each solid fill of a canvas item or of a widget shape (`path.mesh`, `paint.fillShape`), and each canvas stroke with no stipple, is a mesh. The shape cache of the canvas keeps no paint with a mesh. Stipples, gradients, and patterns keep the span fill until part 2.
-7. The widget paint through `ztk.draw`. The goldens do not change.
+7. The widget paint through `ztk.draw`. The goldens do not change. Part 1 is done: the commands `rect`, `text`, `image`, `push`, `pop`, and `picture` of `Picture`, their replay in `scene.Builder.pictureWith`, and the golden draw-commands. On Direct3D 12 (Intel Iris Xe and WARP, 2026-12-08), of 24,000 pixels, 230 differ by more than 2 levels and 2 by more than 32.
 8. The pictures of `ztk::scene` and the nodes of Q235.
 
 ## Performance targets

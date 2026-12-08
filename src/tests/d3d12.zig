@@ -148,6 +148,34 @@ fn drawScenes(v: *dx.D3D12) !void {
     }
 }
 
+/// The golden draw-commands: box rects, a turned rect, states, pictures
+/// inside a picture, texts, and images. The turned rect and the
+/// triangles of the symbols are meshes, so the bound of the meshes
+/// applies.
+fn drawCommands(v: *dx.D3D12) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try scene_tests.DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildDrawCommands(t.allocator, &s, 1, &res);
+    try compareWith(v, "draw-commands", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+}
+
+test "d3d12: the commands of a picture are near the CPU renderer" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    try drawCommands(v);
+}
+
+test "d3d12: the commands of a picture are near the CPU renderer on the WARP adapter" {
+    const v = open(.{ .warp = true }) orelse return;
+    defer v.deinit();
+    try drawCommands(v);
+}
+
 test "d3d12: the meshes of the drawing API are near the CPU renderer" {
     const v = open(.{}) orelse return;
     defer v.deinit();

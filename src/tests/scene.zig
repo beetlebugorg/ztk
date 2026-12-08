@@ -16,6 +16,9 @@ const Builder = scene_mod.Builder;
 const Quad = scene_mod.Quad;
 const draw = @import("../draw/draw.zig");
 const meshgpu = @import("../render/meshgpu.zig");
+const atlas_mod = @import("../text/atlas.zig");
+const font_mod = @import("../text/font.zig");
+const shape_mod = @import("../text/shape.zig");
 const t = std.testing;
 
 fn c(rgb: u24, a: u8) geom.Color {
@@ -368,6 +371,162 @@ test "scene: golden draw-stroke" {
 }
 test "scene: golden draw-transform" {
     try drawGolden(2, 1, "");
+}
+
+// ---- the commands of a picture: rects, states, pictures, texts, images ----
+
+/// The fonts and the images of the golden draw-commands, in place of an
+/// app: each text has the default font of 13 pixels, and the image
+/// "checker" is 2 by 2 texels and "ramp" 4 by 2.
+pub const DrawRes = struct {
+    fonts: font_mod.Fonts,
+    atlas: *atlas_mod.Atlas,
+
+    pub fn init(atlas: *atlas_mod.Atlas) !DrawRes {
+        return .{ .fonts = try font_mod.Fonts.init(t.allocator), .atlas = atlas };
+    }
+
+    pub fn deinit(d: *DrawRes) void {
+        d.fonts.deinit();
+    }
+
+    pub fn res(d: *DrawRes) scene_mod.PictureRes {
+        return .{ .ctx = d, .atlas = d.atlas, .text = text, .image = image, .picture = picture };
+    }
+
+    fn text(ctx: *anyopaque, _: []const u8, str: []const u8, scale: f32) ?shape_mod.Run {
+        const d: *DrawRes = @ptrCast(@alignCast(ctx));
+        const f = d.fonts.get(.{ .size = 13 }, scale) catch return null;
+        return shape_mod.cached(&d.fonts, f, str) catch null;
+    }
+
+    fn image(ctx: *anyopaque, name: []const u8) ?[4]f32 {
+        const d: *DrawRes = @ptrCast(@alignCast(ctx));
+        if (std.mem.eql(u8, name, "checker")) {
+            const texels = [16]u8{ 204, 51, 51, 255, 255, 255, 255, 255, 255, 255, 255, 255, 51, 102, 204, 255 };
+            return d.atlas.image(0xd1, 2, 2, &texels) catch null;
+        }
+        if (std.mem.eql(u8, name, "ramp")) {
+            var texels: [32]u8 = undefined;
+            for (0..2) |y| for (0..4) |x| {
+                texels[(y * 4 + x) * 4 ..][0..4].* = .{ @intCast(x * 80), @intCast(100 + y * 100), 150, 255 };
+            };
+            return d.atlas.image(0xd2, 4, 2, &texels) catch null;
+        }
+        return null;
+    }
+
+    fn picture(_: *anyopaque, _: []const u8) ?*draw.Picture {
+        return null;
+    }
+};
+
+/// The scene of the golden draw-commands: box rects with radii, smooth
+/// corners, and borders, a turned rect, a clip, an opacity, a picture
+/// drawn twice inside another, texts at scale 1 and 1.5, and images with
+/// the nearest and the bilinear filter.
+pub fn buildDrawCommands(gpa: std.mem.Allocator, s: *Scene, scale: f32, res: *const scene_mod.PictureRes) !void {
+    s.reset(@intFromFloat(200 * scale), @intFromFloat(120 * scale));
+    var b = Builder.init(gpa, s, scale);
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255) });
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var sym: draw.Picture = .{};
+    defer sym.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try pic.rect(gpa, .{ 10, 10, 50, 30 }, .{ .color = rgba(0x3366cc, 1), .radii = @splat(6), .border_width = 2, .border_color = rgba(0xcc3333, 1) });
+    try pic.rect(gpa, .{ 70, 10, 50, 30 }, .{ .color = rgba(0x339966, 1), .radii = @splat(12), .smooth = true });
+    try pic.push(gpa, .{ .transform = draw.Mat.translate(155, 28).mul(draw.Mat.rotate(std.math.pi / 8.0)) });
+    try pic.rect(gpa, .{ -22, -12, 44, 24 }, .{ .color = rgba(0xee9933, 1), .radii = @splat(5), .border_width = 2, .border_color = rgba(0x222222, 1) });
+    try pic.pop(gpa);
+    try pic.push(gpa, .{ .clip = .{ 10, 50, 40, 20 } });
+    try pic.rect(gpa, .{ 0, 44, 80, 40 }, .{ .color = rgba(0x8844aa, 1) });
+    try pic.pop(gpa);
+    try pic.push(gpa, .{ .opacity = 0.5 });
+    try pic.rect(gpa, .{ 60, 50, 30, 24 }, .{ .color = rgba(0x3366cc, 1) });
+    try pic.rect(gpa, .{ 75, 58, 30, 24 }, .{ .color = rgba(0xcc3333, 1) });
+    try pic.pop(gpa);
+    try p.moveTo(gpa, 0, -10);
+    try p.lineTo(gpa, 10, 8);
+    try p.lineTo(gpa, -10, 8);
+    try p.close(gpa);
+    try sym.fill(gpa, &p, .{ .color = rgba(0x226688, 1) });
+    try sym.rect(gpa, .{ -3, -3, 6, 6 }, .{ .color = rgba(0xffcc00, 1) });
+    try pic.picture(gpa, .{ .ptr = &sym }, draw.Mat.translate(130, 65));
+    try pic.picture(gpa, .{ .ptr = &sym }, draw.Mat.translate(160, 65).mul(draw.Mat.scale(1.5, 1.5)));
+    try pic.text(gpa, 10, 100, "ztk 12", .{ .color = rgba(0x000000, 1) });
+    try pic.push(gpa, .{ .transform = draw.Mat.translate(60, 110).mul(draw.Mat.scale(1.5, 1.5)) });
+    try pic.text(gpa, 0, 0, "Aa", .{ .color = rgba(0xcc3333, 1) });
+    try pic.pop(gpa);
+    try pic.image(gpa, "checker", .{ 120, 92, 16, 16 }, .{ .nearest = true });
+    try pic.image(gpa, "ramp", .{ 145, 92, 40, 20 }, .{ .opacity = 0.8 });
+    try b.pictureWith(&pic, .identity, res);
+}
+
+fn drawCommandsGolden(scale: f32, suffix: []const u8) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try buildDrawCommands(t.allocator, &s, scale, &res);
+    var img = try newImage(t.allocator, s.width, s.height);
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    var nbuf: [64]u8 = undefined;
+    const name = try std.fmt.bufPrint(&nbuf, "draw-commands{s}", .{suffix});
+    try testing_h.expectGolden(name, img, .{});
+    try testing_h.expectScene(name, &s);
+}
+
+test "scene: golden draw-commands at scale 1 and 2" {
+    try drawCommandsGolden(1, "");
+    try drawCommandsGolden(2, "@2");
+}
+
+test "scene: a rect of a picture is a box quad until a rotation, then a mesh" {
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(100, 100);
+    var b = Builder.init(t.allocator, &s, 1);
+    var pic: draw.Picture = .{};
+    defer pic.deinit(t.allocator);
+    try pic.rect(t.allocator, .{ 0, 0, 20, 10 }, .{ .radii = @splat(3) });
+    try b.picture(&pic, draw.Mat.translate(10, 10).mul(draw.Mat.scale(2, 2)));
+    try t.expectEqual(@as(usize, 1), s.quads.items.len);
+    try t.expectEqual(@backingInt(scene_mod.Kind.box), s.quads.items[0].kind);
+    try t.expectEqual([4]f32{ 10, 10, 40, 20 }, s.quads.items[0].rect);
+    try t.expectEqual(@as(f32, 6), s.quads.items[0].radii[0]);
+    try b.picture(&pic, draw.Mat.translate(50, 50).mul(draw.Mat.rotate(0.5)));
+    try t.expectEqual(@as(usize, 2), s.quads.items.len);
+    try t.expectEqual(@backingInt(scene_mod.Kind.mesh), s.quads.items[1].kind);
+}
+
+test "scene: a push clips and fades until its pop, and a picture that draws itself ends" {
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(100, 100);
+    var b = Builder.init(t.allocator, &s, 1);
+    b.cull = false;
+    var pic: draw.Picture = .{};
+    defer pic.deinit(t.allocator);
+    try pic.push(t.allocator, .{ .clip = .{ 5, 5, 10, 10 }, .opacity = 0.5, .transform = draw.Mat.translate(1, 0) });
+    try pic.rect(t.allocator, .{ 0, 0, 20, 20 }, .{});
+    try pic.pop(t.allocator);
+    try pic.rect(t.allocator, .{ 0, 0, 20, 20 }, .{});
+    try pic.picture(t.allocator, .{ .ptr = &pic }, .identity);
+    try b.picture(&pic, .identity);
+    const q = s.quads.items;
+    try t.expectEqual([4]f32{ 5, 5, 10, 10 }, q[0].clip);
+    try t.expectEqual([4]f32{ 1, 0, 20, 20 }, q[0].rect);
+    try t.expectEqual(@as(f32, 0.5), q[0].params[3]);
+    try t.expectEqual(b.clip, q[1].clip);
+    try t.expectEqual(@as(f32, 1), q[1].params[3]);
+    // Each level draws its two rects, and the levels end at the depth limit.
+    try t.expectEqual(@as(usize, 2 * (draw.Picture.max_depth + 1)), q.len);
 }
 
 test "scene: a mesh quad changes with its points" {

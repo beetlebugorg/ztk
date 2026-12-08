@@ -242,6 +242,20 @@ fn hex(c: [4]f32) [9]u8 {
     return out;
 }
 
+/// What a picture needs from the app for its texts, its images, and the
+/// pictures that it draws by name (`Builder.pictureWith`). A function
+/// that gives null leaves its command out of the frame.
+pub const PictureRes = struct {
+    ctx: *anyopaque,
+    atlas: *atlas_mod.Atlas,
+    /// The run of `str` in the font of Tk `font`, at `scale` device
+    /// pixels for each logical pixel. It stays valid for the frame.
+    text: *const fn (ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shape_mod.Run,
+    /// The place of the photo `name` in the image page of `atlas`.
+    image: *const fn (ctx: *anyopaque, name: []const u8) ?[4]f32,
+    picture: *const fn (ctx: *anyopaque, name: []const u8) ?*draw.Picture,
+};
+
 pub const BoxStyle = struct {
     fill: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
     fill2: ?geom.Color = null,
@@ -443,14 +457,19 @@ pub const Builder = struct {
 
     pub fn box(b: *Builder, r: geom.Rect, style: BoxStyle) !void {
         if (b.failed) return error.NestingTooDeep;
-        const rect = b.deviceRect(r);
+        try b.boxAt(b.deviceRect(r), style, b.scale);
+    }
+
+    /// `box` at a rect of device pixels, with `s` device pixels for each
+    /// logical pixel of the borders and the radii of `style`.
+    fn boxAt(b: *Builder, rect: [4]f32, style: BoxStyle, s: f32) !void {
         if (rect[2] <= 0 or rect[3] <= 0) return;
         if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
         var q = b.base(.box, rect);
         var has_border = false;
         for (style.border, 0..) |w, i| {
             if (w > 0) {
-                q.border[i] = @max(1, @round(w * b.scale));
+                q.border[i] = @max(1, @round(w * s));
                 has_border = true;
             }
         }
@@ -458,7 +477,7 @@ pub const Builder = struct {
         const shows_fill = style.fill.a > 0 or fill2.a > 0;
         if (!shows_fill and !has_border) return;
         if (has_border and style.border_color.a == 0 and !shows_fill) return;
-        for (style.radii, 0..) |rad, i| q.radii[i] = rad * b.scale;
+        for (style.radii, 0..) |rad, i| q.radii[i] = rad * s;
         if (style.smooth) q.shape = smoothShape(rect, q.radii);
         q.fill = colorF(style.fill);
         q.fill2 = colorF(fill2);
@@ -487,52 +506,218 @@ pub const Builder = struct {
 
     /// An image of the image page of the atlas, stretched to `r` with a
     /// filter. `uv` is its place in the page (`Atlas.image`), in texels.
-    /// Adds each fill and stroke of `pic`, with the transform `m` from
-    /// the units of its paths to the logical pixels of the widget. Each
-    /// one is one quad of the kind mesh. The width of a stroke is in
-    /// logical pixels, whatever the transform.
+    /// Adds the commands of `pic`, with the transform `m` from its units
+    /// to the logical pixels of the widget, and no texts, images, or
+    /// pictures by name (`pictureWith`).
     pub fn picture(b: *Builder, pic: *draw.Picture, m: draw.Mat) !void {
+        return b.pictureWith(pic, m, null);
+    }
+
+    /// Adds the commands of `pic`, with the transform `m` from its units
+    /// to the logical pixels of the widget. A fill or a stroke is one
+    /// quad of the kind mesh, and the width of a stroke is in logical
+    /// pixels, whatever the transform. A rect, a text, and an image are
+    /// quads while the transform keeps the axes: a rect gets the smaller
+    /// scale of the two axes for its radii and its border, and a text
+    /// needs the same scale on both. Under a rotation a rect is a mesh
+    /// with round corners, and a text or an image is left out of the
+    /// frame. `res` gives the fonts, the photos, and the pictures by
+    /// name; with none they are left out.
+    pub fn pictureWith(b: *Builder, pic: *draw.Picture, m: draw.Mat, res: ?*const PictureRes) !void {
         if (b.failed) return error.NestingTooDeep;
+        const clip = b.clip;
+        defer b.clip = clip;
+        try b.replay(pic, m, 1, res, 0);
+    }
+
+    fn replay(b: *Builder, pic: *draw.Picture, m0: draw.Mat, opacity0: f32, res: ?*const PictureRes, depth: u32) !void {
+        const Saved = struct { m: draw.Mat, opacity: f32, clip: [4]f32 };
+        // A push past the last slot is left out, with its pop.
+        var stack: [32]Saved = undefined;
+        var n: usize = 0;
+        var over: usize = 0;
+        var m = m0;
+        var opacity = opacity0;
+        for (pic.ops.items) |op| switch (op) {
+            .shape => |i| try b.pictureShape(pic, i, m, opacity),
+            .rect => |r| try b.pictureRect(r.r, r.style, m, opacity),
+            .text => |tx| if (res) |rs| try b.pictureText(rs, tx.x, tx.y, tx.str, tx.style, m, opacity),
+            .image => |im| if (res) |rs| try b.pictureImage(rs, im.name, im.r, im.style, m, opacity),
+            .picture => |pp| if (depth < draw.Picture.max_depth) {
+                const other: *draw.Picture = switch (pp.ref) {
+                    .ptr => |p| p,
+                    .name => |name| (if (res) |rs| rs.picture(rs.ctx, name) else null) orelse continue,
+                };
+                try b.replay(other, m.mul(pp.m), opacity, res, depth + 1);
+            },
+            .push => |st| {
+                if (n == stack.len) {
+                    over += 1;
+                    continue;
+                }
+                stack[n] = .{ .m = m, .opacity = opacity, .clip = b.clip };
+                n += 1;
+                if (st.clip) |c| b.clip = intersect(b.clip, b.pictureBox(m, c));
+                m = m.mul(st.transform);
+                opacity *= st.opacity;
+            },
+            .pop => {
+                if (over > 0) {
+                    over -= 1;
+                } else if (n > 0) {
+                    n -= 1;
+                    m = stack[n].m;
+                    opacity = stack[n].opacity;
+                    b.clip = stack[n].clip;
+                }
+            },
+        };
+        if (n > 0) b.clip = stack[0].clip;
+    }
+
+    /// A point of a picture in device pixels.
+    fn picturePoint(b: *const Builder, m: draw.Mat, x: f64, y: f64) [2]f32 {
+        const a = m.apply(x, y);
+        const sc: f64 = b.scale;
+        return .{ @floatCast((a[0] + @as(f64, @floatFromInt(b.off.x))) * sc), @floatCast((a[1] + @as(f64, @floatFromInt(b.off.y))) * sc) };
+    }
+
+    /// The box in device pixels around the rect `r` (x, y, width, height)
+    /// of a picture.
+    fn pictureBox(b: *const Builder, m: draw.Mat, r: [4]f64) [4]f32 {
+        var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+        var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+        const xs = [2]f64{ r[0], r[0] + r[2] };
+        const ys = [2]f64{ r[1], r[1] + r[3] };
+        for (xs) |x| for (ys) |y| {
+            const p = b.picturePoint(m, x, y);
+            lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+            hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+        };
+        return .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
+    }
+
+    /// Whether `m` keeps the axes, with a positive scale on each.
+    fn keepsAxes(m: draw.Mat) bool {
+        return m.b == 0 and m.c == 0 and m.a > 0 and m.d > 0;
+    }
+
+    fn color8(c: [4]f32, opacity: f32) geom.Color {
+        const k = struct {
+            fn byte(v: f32) u8 {
+                return @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
+            }
+        };
+        return .{ .r = k.byte(c[0]), .g = k.byte(c[1]), .b = k.byte(c[2]), .a = k.byte(c[3] * opacity) };
+    }
+
+    fn pictureShape(b: *Builder, pic: *draw.Picture, i: usize, m: draw.Mat, opacity: f32) !void {
+        const cmd = pic.cmds.items[i];
+        const mesh = try pic.meshOf(b.gpa, i, m.unit() * b.scale);
+        const hw: f64 = if (cmd.op == .stroke) cmd.stroke.width_px * 0.5 else 0;
+        try b.pictureMesh(mesh, m, cmd.paint.color, cmd.paint.opacity * opacity, hw);
+    }
+
+    /// One quad of the kind mesh for `mesh` with the transform `m`. `hw`
+    /// is the half width of a stroke in logical pixels, or 0 for a fill.
+    fn pictureMesh(b: *Builder, mesh: *const draw.Mesh, m: draw.Mat, color: [4]f32, opacity: f32, hw: f64) !void {
+        if (mesh.indices.items.len == 0) return;
         const ox: f64 = @floatFromInt(b.off.x);
         const oy: f64 = @floatFromInt(b.off.y);
         const sc: f64 = b.scale;
-        for (pic.cmds.items, 0..) |cmd, i| {
-            const mesh = try pic.meshOf(b.gpa, i, m.unit() * sc);
-            if (mesh.indices.items.len == 0) continue;
-            const first_pt = b.scene.mesh_pts.items.len;
-            var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
-            var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
-            var hash = std.hash.Fnv1a_32.init();
-            try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
-            for (mesh.verts.items) |v| {
-                const a = m.apply(v.x, v.y);
-                const p: [6]f32 = .{ @floatCast((a[0] + ox) * sc), @floatCast((a[1] + oy) * sc), @floatCast(v.ox * sc), @floatCast(v.oy * sc), @floatCast(v.ex * sc), @floatCast(v.ey * sc) };
-                lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
-                hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
-                hash.update(std.mem.asBytes(&p));
-                b.scene.mesh_pts.appendAssumeCapacity(p);
-            }
-            const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
-            const vis = intersect(rect, b.clip);
-            if (!(std.math.isFinite(rect[2]) and std.math.isFinite(rect[3])) or (b.cull and (vis[2] <= 0 or vis[3] <= 0))) {
-                b.scene.mesh_pts.shrinkRetainingCapacity(first_pt);
-                continue;
-            }
-            const first_idx = b.scene.mesh_idx.items.len;
-            try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
-            const base_pt: u32 = @intCast(first_pt);
-            for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
-            hash.update(std.mem.sliceAsBytes(mesh.indices.items));
-            var q = b.base(.mesh, rect);
-            q.fill = cmd.paint.color;
-            q.fill2 = cmd.paint.color;
-            q.params[3] = cmd.paint.opacity;
-            // The half width of a stroke in device pixels; 0 for a fill.
-            q.params[2] = if (cmd.op == .stroke) @floatCast(cmd.stroke.width_px * 0.5 * sc) else 0;
-            q.uv[0] = @bitCast(hash.final());
-            q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
-            try b.scene.quads.append(b.gpa, q);
+        const first_pt = b.scene.mesh_pts.items.len;
+        var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+        var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+        var hash = std.hash.Fnv1a_32.init();
+        try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
+        for (mesh.verts.items) |v| {
+            const a = m.apply(v.x, v.y);
+            const p: [6]f32 = .{ @floatCast((a[0] + ox) * sc), @floatCast((a[1] + oy) * sc), @floatCast(v.ox * sc), @floatCast(v.oy * sc), @floatCast(v.ex * sc), @floatCast(v.ey * sc) };
+            lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
+            hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
+            hash.update(std.mem.asBytes(&p));
+            b.scene.mesh_pts.appendAssumeCapacity(p);
         }
+        const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
+        const vis = intersect(rect, b.clip);
+        if (!(std.math.isFinite(rect[2]) and std.math.isFinite(rect[3])) or (b.cull and (vis[2] <= 0 or vis[3] <= 0))) {
+            b.scene.mesh_pts.shrinkRetainingCapacity(first_pt);
+            return;
+        }
+        const first_idx = b.scene.mesh_idx.items.len;
+        try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
+        const base_pt: u32 = @intCast(first_pt);
+        for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
+        hash.update(std.mem.sliceAsBytes(mesh.indices.items));
+        var q = b.base(.mesh, rect);
+        q.fill = color;
+        q.fill2 = color;
+        q.params[3] = opacity;
+        // The half width of a stroke in device pixels; 0 for a fill.
+        q.params[2] = @floatCast(hw * sc);
+        q.uv[0] = @bitCast(hash.final());
+        q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
+        try b.scene.quads.append(b.gpa, q);
+    }
+
+    fn pictureRect(b: *Builder, r: [4]f64, st: draw.RectStyle, m: draw.Mat, opacity: f32) !void {
+        if (!(r[2] > 0 and r[3] > 0)) return;
+        if (keepsAxes(m)) {
+            const k: f32 = @floatCast(@min(m.a, m.d));
+            try b.boxAt(b.pictureBox(m, r), .{
+                .fill = color8(st.color, 1),
+                .border = @splat(st.border_width),
+                .border_color = color8(st.border_color, 1),
+                .radii = st.radii,
+                .smooth = st.smooth,
+                .opacity = st.opacity * opacity,
+            }, b.scale * k);
+            return;
+        }
+        // A turned rect: a mesh of its fill, and a stroke of its border
+        // on the middle line of the border.
+        var p: draw.Path = .{};
+        defer p.deinit(b.gpa);
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(b.gpa);
+        const tol = 0.25 / @max(m.unit() * b.scale, 1e-6);
+        var radii: [4]f64 = undefined;
+        for (st.radii, &radii) |a, *o| o.* = a;
+        try p.roundRect(b.gpa, r[0], r[1], r[2], r[3], radii);
+        try draw.fill(b.gpa, &p, tol, &mesh);
+        try b.pictureMesh(&mesh, m, st.color, st.opacity * opacity, 0);
+        const bw: f64 = st.border_width;
+        if (bw > 0 and st.border_color[3] > 0) {
+            p.segs.clearRetainingCapacity();
+            mesh.clear();
+            const h = @min(bw, @min(r[2], r[3]) / 2) / 2;
+            for (st.radii, &radii) |a, *o| o.* = @max(a - h, 0);
+            try p.roundRect(b.gpa, r[0] + h, r[1] + h, r[2] - 2 * h, r[3] - 2 * h, radii);
+            const wpx = 2 * h * m.unit();
+            try draw.stroke(b.gpa, &p, tol, m.unit() * b.scale, .{ .width_px = @floatCast(wpx), .join = .round }, &mesh);
+            try b.pictureMesh(&mesh, m, st.border_color, st.opacity * opacity, wpx / 2);
+        }
+    }
+
+    fn pictureText(b: *Builder, rs: *const PictureRes, x: f64, y: f64, str: []const u8, st: draw.TextStyle, m: draw.Mat, opacity: f32) !void {
+        if (!keepsAxes(m) or m.a != m.d or str.len == 0) return;
+        var run = rs.text(rs.ctx, st.font, str, b.scale * @as(f32, @floatCast(m.a))) orelse return;
+        const p = b.picturePoint(m, x, y);
+        try b.textAt(rs.atlas, &run, p[0], @round(p[1]), color8(st.color, st.opacity * opacity));
+    }
+
+    fn pictureImage(b: *Builder, rs: *const PictureRes, name: []const u8, r: [4]f64, st: draw.ImageStyle, m: draw.Mat, opacity: f32) !void {
+        if (!keepsAxes(m) or !(r[2] > 0 and r[3] > 0)) return;
+        const rect = b.pictureBox(m, r);
+        const vis = intersect(rect, b.clip);
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
+        const uv = rs.image(rs.ctx, name) orelse return;
+        if (uv[2] <= 0 or uv[3] <= 0) return;
+        var q = b.base(.image, rect);
+        q.uv = uv;
+        q.params[0] = if (st.nearest) 1 else 0;
+        q.params[3] = st.opacity * opacity;
+        try b.scene.quads.append(b.gpa, q);
     }
 
     /// Adds a mesh whose points are in device pixels already (the canvas
@@ -682,9 +867,15 @@ pub const Builder = struct {
     /// selects the image in the atlas. The baseline rounds to a whole pixel.
     pub fn text(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
-        if (color.a == 0) return;
         const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
         const baseline = @round(@as(f32, @floatFromInt(y + b.off.y)) * b.scale);
+        try b.textAt(atlas, run, ox, baseline, color);
+    }
+
+    /// `text` with the left end of the base line at (ox, baseline) in
+    /// device pixels. The base line is a whole pixel.
+    fn textAt(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, ox: f32, baseline: f32, color: geom.Color) !void {
+        if (color.a == 0) return;
         for (run.glyphs) |g| {
             // The font of the glyph: the font of the run, or its fallback
             // font number `face`.
