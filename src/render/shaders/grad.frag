@@ -54,5 +54,5 @@ void main() {
     float opacity = f_params.w;
     vec4 col = boxColor(p);
     float fa = col.a * 1.0 * opacity;
-    out_color = vec4(col.rgb * fa, fa);
+    out_color = vec4(col.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
 }

@@ -49,6 +49,8 @@ void main() {
     else if (pc.rot == 2u) ndc = -ndc;
     else if (pc.rot == 3u) ndc = vec2(ndc.y, -ndc.x);
     gl_Position = vec4(ndc, 0.0, 1.0);
-    float a = a_fill.a * a_opacity;
-    f_color = vec4(a_fill.rgb * a, a);
+    // The color and the alpha of `quad.frag` for full coverage and no
+    // border, written the same way: its alpha is 1 - (1 - fa) (1 - 0).
+    float fa = a_fill.a * 1.0 * a_opacity;
+    f_color = vec4(a_fill.rgb * fa * (1.0 - 0.0), 1.0 - (1.0 - fa) * (1.0 - 0.0));
 }
