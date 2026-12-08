@@ -15,6 +15,8 @@ package require ztcl::crypto
 namespace eval guide {
     variable out [file normalize [lindex $::argv 0]]
     variable chrome [expr {[llength $::argv] > 1 ? [lindex $::argv 1] : "chromium"}]
+    # The ztk program that reads the pixels of the print check (edges.tcl).
+    variable ztk [expr {[llength $::argv] > 2 ? [lindex $::argv 2] : "ztk"}]
     # The place, the style, and the ink box of each picture (geom.tcl).
     variable geo {}
     # The pictures that do not fit the page at their scale.
@@ -584,38 +586,31 @@ proc guide::pageCheck {} {
 
 # Nothing may touch the edge of the printable box, or the printer cuts it.
 # Each page is drawn at 96 dpi; the 1 px columns and the row just inside
-# the margin of the page must be white.
-#
-# The check needs pdftoppm (Poppler) and magick (ImageMagick 7). A host
-# with no such programs, such as the docs build of CI, skips it.
+# the margin of the page must be white. pdftoppm (Poppler) draws the
+# pages, and ztk reads their pixels (edges.tcl). A host with no pdftoppm
+# skips the check.
 proc guide::printCheck {} {
     variable out
-    set fail 0
-    if {[catch {exec magick -version}] || [catch {exec pdftoppm -v 2>@1}]} {
-        puts "print check: skipped, no magick or pdftoppm"
+    variable ztk
+    if {[catch {exec pdftoppm -v 2>@1}]} {
+        puts "print check: skipped, no pdftoppm"
         return 0
     }
+    set fail 0
     foreach {kind margin} {letter 0.5 poster 0.7} {
         set dir [file join $out printcheck]
         file delete -force $dir
         file mkdir $dir
         exec pdftoppm -r 96 -png $out/ember-guide-$kind.pdf $dir/p
-        foreach png [lsort [glob $dir/*.png]] {
-            lassign [exec magick identify -format "%w %h" $png] w h
-            set m [expr {int(round($margin * 96))}]
-            set edges [list \
-                "1x[expr {$h-2*$m}]+$m+$m" left \
-                "1x[expr {$h-2*$m}]+[expr {$w-$m-1}]+$m" right \
-                "[expr {$w-2*$m}]x1+$m+$m" top]
-            foreach {crop side} $edges {
-                set min [exec magick $png -crop $crop +repage -colorspace Gray -format "%\[fx:minima\]" info:]
-                if {$min < 0.98} {
-                    puts "print check: $kind [file tail $png] touches the $side edge"
-                    incr fail
-                }
-            }
+        set pngs [lsort [glob $dir/*.png]]
+        set m [expr {int(round($margin * 96))}]
+        foreach line [split [exec $ztk --headless --allow file [file join $::dir edges.tcl] $m {*}$pngs] \n] {
+            if {$line eq ""} continue
+            lassign $line png side
+            puts "print check: $kind [file tail $png] touches the $side edge"
+            incr fail
         }
-        file delete -force $dir
+        file delete -force [file join $out printcheck]
     }
     return $fail
 }

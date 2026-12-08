@@ -21,6 +21,6 @@ set env(ZTK_POPUPS) 0
 step pictures $ztk --headless --scale 3 [file join $dir shots.tcl] $out
 step cover $ztk --headless --scale 3 [file join $dir hero.tcl] $dir
 step rules $ztcl --allow file,channels --tclsh [file join $dir check.tcl]
-step pdf $ztcl --allow file,channels,exec,clock,package --tclsh [file join $dir build.tcl] $out $chrome
+step pdf $ztcl --allow file,channels,exec,clock,package --tclsh [file join $dir build.tcl] $out $chrome $ztk
 step json $ztcl --allow file,channels --tclsh [file join $dir export.tcl]
 puts "guide: done, $out"
