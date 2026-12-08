@@ -2094,15 +2094,15 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.value.wrapList(a, items);
     }
     if (std.mem.eql(u8, sub, "theme")) {
-        // `ztk::style theme ?modern|classic?`: the look. It selects the `ttk` theme `default` or `classic`.
+        // `ztk::style theme ?modern|classic|ember?`: the look. It selects the `ttk` theme `default`, `classic`, or `ember`.
         if (argv.len > 3) return it.wrongArgs("ztk::style theme ?name?");
         if (argv.len == 3) {
             const name = try it.str(argv[2]);
-            const ttk_name = if (std.mem.eql(u8, name, "modern")) "default" else if (std.mem.eql(u8, name, "classic")) "classic" else return it.fail("bad theme \"{s}\": must be classic or modern", .{name});
+            const ttk_name = if (std.mem.eql(u8, name, "modern")) "default" else if (std.mem.eql(u8, name, "classic")) "classic" else if (std.mem.eql(u8, name, "ember")) "ember" else return it.fail("bad theme \"{s}\": must be classic, ember, or modern", .{name});
             _ = try @import("ttk/style.zig").useTheme(app, ttk_name);
             return ztcl.Value.empty;
         }
-        return stringResult(it, if (app.classic_look) "classic" else "modern");
+        return stringResult(it, if (app.classic_look) "classic" else if (app.ember_look) "ember" else "modern");
     }
     // The color scheme, for the colors of canvas items.
     if (std.mem.eql(u8, sub, "cursors")) {

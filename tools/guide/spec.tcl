@@ -5,6 +5,33 @@
 
 namespace eval spec {}
 
+# The docs sites of ztcl and ztk in Ember: each variable of
+# docs/site/site.css, as a role of the palette or as a color of the site
+# alone (code tokens, the strong accent). theme.tcl writes
+# docs/site/ember.css from it, and the sites load it after site.css.
+set spec::site {
+    light {
+        bg bg bg-soft off-bg bg-deep rule surface surface code-bg off-bg
+        text fg text-2 #34363a text-3 muted sib muted
+        line rule line-strong off-line
+        accent accent accent-strong #7f2a0b accent-soft ring accent-ink accent-fg
+        ink-bar fg ink-bar-text surface bar-muted off-fg
+        warn #8a4600 warn-soft #f6e6c8
+        tok-kw accent tok-str #6b4a14 tok-var #34363a tok-com muted tok-num #6b4a14
+        safe safe safe-strong #24552d safe-ink safe-fg
+    }
+    dark {
+        bg bg bg-soft field bg-deep off-line surface surface code-bg field
+        text fg text-2 #c9cac6 text-3 muted sib muted
+        line rule line-strong off-line
+        accent accent accent-strong #f7c39c accent-soft ring accent-ink accent-fg
+        ink-bar field ink-bar-text fg bar-muted off-fg
+        warn warn warn-soft #2e2617
+        tok-kw accent tok-str #dcc08e tok-var #c9cac6 tok-com muted tok-num #dcc08e
+        safe safe safe-strong #9ad3a5 safe-ink safe-fg
+    }
+}
+
 # The colors of each role, light and dark.
 set spec::palette {
     light {

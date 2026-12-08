@@ -113,7 +113,7 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try h.init();
     defer h.deinit();
     try expectAll(&h, &.{
-        .{ "ttk::style theme names", "clam alt default classic" },
+        .{ "ttk::style theme names", "clam alt default classic ember" },
         .{ "ttk::style theme use", "default" },
         .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 4} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
@@ -186,7 +186,29 @@ test "ttk: theme use classic and back" {
     _ = try h.eval("ztk::style theme modern; update");
     try t.expectEqualStrings("default", try h.eval("ttk::style theme use"));
     try t.expect(std.meta.eql(modern_bg, k.style.background));
-    try t.expectEqualStrings("bad theme \"x\": must be classic or modern", try h.evalError("ztk::style theme x"));
+    try t.expectEqualStrings("bad theme \"x\": must be classic, ember, or modern", try h.evalError("ztk::style theme x"));
+}
+
+test "ttk: theme ember: white buttons, a green default button, a red danger button" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::button .b -text B; ttk::button .s -text S -default active; ttk::button .d -text D; ztk::class .d add danger; pack .b .s .d; update");
+    const b = h.app.find(".b").?;
+    const modern_bg = b.style.background;
+    _ = try h.eval("ztk::style scheme light; ztk::style theme ember; update");
+    try t.expectEqualStrings("ember", try h.eval("ztk::style theme"));
+    try t.expectEqualStrings("ember", try h.eval("ttk::style theme use"));
+    const C = @import("../base/geom.zig").Color;
+    try t.expect(std.meta.eql(C{ .r = 0xff, .g = 0xff, .b = 0xff, .a = 0xff }, b.style.background));
+    try t.expect(std.meta.eql(C{ .r = 0x2f, .g = 0x6b, .b = 0x3a, .a = 0xff }, h.app.find(".s").?.style.background));
+    try t.expect(std.meta.eql(C{ .r = 0xb4, .g = 0x23, .b = 0x18, .a = 0xff }, h.app.find(".d").?.style.background));
+    // A theme made from ember keeps the look.
+    _ = try h.eval("ttk::style theme create mine -parent ember; ttk::style theme use mine; update");
+    try t.expectEqualStrings("ember", try h.eval("ztk::style theme"));
+    _ = try h.eval("ztk::style theme modern; update");
+    try t.expectEqualStrings("modern", try h.eval("ztk::style theme"));
+    try t.expect(std.meta.eql(modern_bg, b.style.background));
 }
 
 test "ttk: a hover moves through the transition of the theme" {

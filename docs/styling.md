@@ -103,8 +103,20 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 |---|---|
 | `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme. `ttk::style theme use default`, `clam`, and `alt` select it. |
 | `classic` | The reliefs and the gray of Tk on X11, with square corners. |
+| `ember` | The modern widgets in the design of Ember (below). It looks the same on each platform. |
 
 The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
+
+### Ember
+
+```tcl
+ztk::style theme ember        ;# or: ttk::style theme use ember
+ttk::button .save -text Save -default active   ;# green: the safe action
+ttk::button .delete -text Delete
+ztk::class .delete add danger                  ;# red: it cannot be undone
+```
+
+Ember has warm paper behind white controls, a 1 px line in the color of the text, a shade under each control, and a folder tab on each panel. The accent, ember, marks focus, checks, and the selection. The default button of a view is green, and a button with the class `danger` is red. Dark mode keeps the roles and lifts each color. The style guide of `tools/guide/` makes the theme (`src/themes/ember.css`), the pictures, and the checks from one spec, `tools/guide/spec.tcl`.
 
 `-relief` in each theme:
 

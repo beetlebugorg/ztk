@@ -23,21 +23,21 @@
 /* The contact sheet of a widget page of the reference (ztk.tcl sheet):
  * a row of small pictures below the <h1>, each with a one-line caption,
  * in the first screen at 1280 by 800 and at 390 by 844. */
-.prose .ztk-sheet { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; list-style: none; margin: 4px 0 14px; padding: 0; }
-.prose .ztk-sheet li { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; }
-.prose .ztk-sheet a { display: block; line-height: 0; }
-.prose .ztk-sheet img { display: block; margin: 0; max-width: 112px; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+:is(.prose, .fm-part) .ztk-sheet { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; list-style: none; margin: 4px 0 14px; padding: 0; }
+:is(.prose, .fm-part) .ztk-sheet li { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; }
+:is(.prose, .fm-part) .ztk-sheet a { display: block; line-height: 0; }
+:is(.prose, .fm-part) .ztk-sheet img { display: block; margin: 0; max-width: 112px; height: auto; border: 1px solid var(--line); border-radius: 4px; }
 /* A thumbnail of the box of the widgets: the link clips the picture,
    which has its size and its offset in its style attribute. */
-.prose .ztk-sheet a.crop { overflow: hidden; border: 1px solid var(--line); border-radius: 4px; box-sizing: content-box; }
-.prose .ztk-sheet a.crop img { max-width: none; border: 0; border-radius: 0; }
+:is(.prose, .fm-part) .ztk-sheet a.crop { overflow: hidden; border: 1px solid var(--line); border-radius: 4px; box-sizing: content-box; }
+:is(.prose, .fm-part) .ztk-sheet a.crop img { max-width: none; border: 0; border-radius: 0; }
 /* A live cell (assets/sheet.js): the canvas goes over the picture, in
    the same box. */
-.prose .ztk-sheet li[data-live] a { position: relative; overflow: hidden; }
-.prose .ztk-sheet li[data-live] a.whole { border: 1px solid var(--line); border-radius: 4px; }
-.prose .ztk-sheet li[data-live] a.whole img { border: 0; border-radius: 0; }
-.prose .ztk-sheet li[data-live] a.live img { visibility: hidden; }
-.prose .ztk-sheet span { font-size: 12px; line-height: 1.3; color: var(--text-3); white-space: nowrap; }
+:is(.prose, .fm-part) .ztk-sheet li[data-live] a { position: relative; overflow: hidden; }
+:is(.prose, .fm-part) .ztk-sheet li[data-live] a.whole { border: 1px solid var(--line); border-radius: 4px; }
+:is(.prose, .fm-part) .ztk-sheet li[data-live] a.whole img { border: 0; border-radius: 0; }
+:is(.prose, .fm-part) .ztk-sheet li[data-live] a.live img { visibility: hidden; }
+:is(.prose, .fm-part) .ztk-sheet span { font-size: 12px; line-height: 1.3; color: var(--text-3); white-space: nowrap; }
 /* The rail of the reference (ztk.tcl and ztcl.tcl z::nav): an area is a
    <details class="cmd-area"> in a group, and its commands go below its
    heading, one step further in. */
