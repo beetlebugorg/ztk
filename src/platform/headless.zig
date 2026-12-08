@@ -134,6 +134,9 @@ pub const Headless = struct {
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
     ctx_calls: u32 = 0,
+    /// The last rectangle of `textCaret`, and the count of the calls.
+    caret: geom.Rect = .{},
+    caret_calls: u32 = 0,
     /// The last call of `textSelection`, and the count of the calls.
     sel_text: std.ArrayListUnmanaged(u8) = .empty,
     sel_editable: bool = false,
@@ -272,6 +275,7 @@ pub const Headless = struct {
     const vtable_soft: Platform.VTable = blk: {
         var v = vtable;
         v.textContext = vTextContext;
+        v.textCaret = vTextCaret;
         break :blk v;
     };
 
@@ -297,6 +301,12 @@ pub const Headless = struct {
         h.ctx_after.clearRetainingCapacity();
         h.ctx_after.appendSlice(h.gpa, after) catch {};
         h.ctx_calls += 1;
+    }
+
+    fn vTextCaret(ptr: *anyopaque, _: *Window, rect: geom.Rect) void {
+        const h = self(ptr);
+        h.caret = rect;
+        h.caret_calls += 1;
     }
 
     pub fn deinit(h: *Headless) void {

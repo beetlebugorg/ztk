@@ -12,7 +12,9 @@
 //! the widget, when it changed. For a backend with `textSelection` (the
 //! Services of macOS), `sync` gives the selected text of the widget and
 //! whether it accepts typed text, when they changed, and an empty text when
-//! no text widget has the focus.
+//! no text widget has the focus. For a backend with `textCaret` (the
+//! candidates of an input method on iOS), `sync` gives the box of the
+//! insert cursor from `bbox insert` of the widget, when it changed.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -31,6 +33,9 @@ pub const State = struct {
     preedit_widget: ?*Widget = null,
     /// The hash of the last text of `textContext`, with its widget.
     context_hash: u64 = 0,
+    /// The last rectangle of `textCaret`, and its window.
+    caret: geom.Rect = .{},
+    caret_win: ?*const anyopaque = null,
     /// The hash of the last selection of `textSelection`, and its window.
     selection_hash: u64 = 0,
     selection_win: ?*const anyopaque = null,
@@ -54,6 +59,7 @@ pub const State = struct {
             s.selection_win = null;
             s.selection_hash = 0;
         }
+        if (s.caret_win == win) s.caret_win = null;
     }
 };
 
@@ -90,10 +96,11 @@ pub fn sync(app: *App) void {
     const target = win orelse return;
     syncContext(app, f.?, target);
     const rect = boxInWindow(f.?);
+    syncCaret(app, f.?, target, rect);
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
-    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
+    s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .caret = s.caret, .caret_win = s.caret_win, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
     app.platform.textInput(target, true, rect);
 }
 
@@ -152,6 +159,32 @@ fn syncContext(app: *App, w: *Widget, target: *@import("platform/platform.zig").
     if (s.context_hash == sum) return;
     s.context_hash = sum;
     app.platform.textContext(target, before, after);
+}
+
+/// Gives a backend with `textCaret` the box of the insert cursor of the
+/// focused text widget, from its `bbox insert`, when it changed. `box` is
+/// the box of the widget in its window.
+fn syncCaret(app: *App, w: *Widget, target: *@import("platform/platform.zig").Window, box: geom.Rect) void {
+    if (!app.platform.hasTextCaret()) return;
+    const s = &app.text_input;
+    var sb: [300]u8 = undefined;
+    const script = std.fmt.bufPrint(&sb, "{{{s}}} bbox insert", .{w.path}) catch return;
+    var rb: [64]u8 = undefined;
+    const text = evalText(app, script, &rb) orelse return;
+    var r: geom.Rect = .{};
+    var parts = std.mem.tokenizeScalar(u8, text, ' ');
+    var n: usize = 0;
+    var v: [4]i32 = undefined;
+    while (parts.next()) |p| : (n += 1) {
+        if (n == 4) break;
+        v[n] = std.fmt.parseInt(i32, p, 10) catch return;
+    }
+    // An empty box: the cursor is out of view.
+    if (n == 4) r = .{ .x = box.x + v[0], .y = box.y + v[1], .w = 0, .h = v[3] };
+    if (s.caret_win == @as(*const anyopaque, target) and std.meta.eql(s.caret, r)) return;
+    s.caret = r;
+    s.caret_win = target;
+    app.platform.textCaret(target, r);
 }
 
 /// The longest selection that the Services get, in bytes.

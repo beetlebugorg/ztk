@@ -12,8 +12,10 @@
 //! A position is an instance of a subclass of `UITextPosition` with its
 //! offset in UTF-16 units in the Zig data of the instance, and a range a
 //! subclass of `UITextRange` with both offsets in it. The geometry
-//! methods give the box of the widget, the only place that the core
-//! gives (`textInput`), and no selection rectangles. A change of the text
+//! methods give the insert cursor of the widget (`textCaret`), so the
+//! candidates of an input method show beside it, or the box of the
+//! widget (`textInput`) when the cursor is out of view, and no selection
+//! rectangles. A change of the text
 //! by the app, not by the keyboard, goes to `inputDelegate` with
 //! `textWillChange:` and `textDidChange:`, so the keyboard reads again.
 //!
@@ -45,6 +47,16 @@ pub const State = struct {
     tokenizer: ?Id = null,
     /// The box of the focused widget in points of the view.
     rect: CGRect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+    /// The insert cursor in points of the view, with the height of its
+    /// line; a height of 0 when it is out of view.
+    caret: CGRect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+
+    /// The rectangle of the cursor for the keyboard, 2 points wide: the
+    /// cursor, or the end of the box of the widget.
+    pub fn caretRect(s: *const State) CGRect {
+        if (s.caret.h > 0) return .{ .x = s.caret.x, .y = s.caret.y, .w = 2, .h = s.caret.h };
+        return .{ .x = s.rect.x + s.rect.w, .y = s.rect.y, .w = 2, .h = s.rect.h };
+    }
 
     pub fn init(gpa: std.mem.Allocator) State {
         return .{ .doc = textdoc.Doc.init(gpa) };
@@ -358,12 +370,12 @@ fn Methods(comptime G: type) type {
 
         fn firstRect(view: Id, _: Sel, _: ?Id) callconv(.c) CGRect {
             const s = G.stateOf(view) orelse return .{ .x = 0, .y = 0, .w = 0, .h = 0 };
-            return s.rect;
+            return if (s.caret.h > 0) s.caretRect() else s.rect;
         }
 
         fn caretRect(view: Id, _: Sel, _: ?Id) callconv(.c) CGRect {
             const s = G.stateOf(view) orelse return .{ .x = 0, .y = 0, .w = 0, .h = 0 };
-            return .{ .x = s.rect.x + s.rect.w, .y = s.rect.y, .w = 2, .h = s.rect.h };
+            return s.caretRect();
         }
 
         fn selectionRects(_: Id, _: Sel, _: ?Id) callconv(.c) Id {

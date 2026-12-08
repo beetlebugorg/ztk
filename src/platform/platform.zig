@@ -732,6 +732,11 @@ pub const Platform = struct {
         /// corrections and for `delete_surrounding` and `cursor_move`. The
         /// strings live until the call returns.
         textContext: ?*const fn (ptr: *anyopaque, w: *Window, before: []const u8, after: []const u8) void = null,
+        /// The insert cursor of the focused text widget in logical pixels
+        /// of its window, after each change: x and y of its top, w 0, and
+        /// the height of its line. All 0 when the cursor is out of view.
+        /// An input method shows its candidates beside it.
+        textCaret: ?*const fn (ptr: *anyopaque, w: *Window, rect: geom.Rect) void = null,
         /// The selected text of the text widget with the focus, and true
         /// when the widget accepts typed text, for the Services of macOS
         /// (ztk#1075). An empty text: no selection, or no text widget.
@@ -1227,6 +1232,13 @@ pub const Platform = struct {
     }
     pub fn textContext(p: Platform, w: *Window, before: []const u8, after: []const u8) void {
         if (p.vtable.textContext) |f| f(p.ptr, w, before, after);
+    }
+
+    pub fn hasTextCaret(p: Platform) bool {
+        return p.vtable.textCaret != null;
+    }
+    pub fn textCaret(p: Platform, w: *Window, rect: geom.Rect) void {
+        if (p.vtable.textCaret) |f| f(p.ptr, w, rect);
     }
 
     pub fn hasTextSelection(p: Platform) bool {
