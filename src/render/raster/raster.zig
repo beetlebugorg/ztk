@@ -577,6 +577,31 @@ fn drawRamp(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     }
 }
 
+/// `blend` of one color on each pixel of SPAN (4 bytes for each pixel),
+/// 8 pixels at a time, with the arithmetic of `blend`, so the bytes are equal.
+fn flatSpan(comptime alpha: bool, span: []u8, rgb: [3]f32, a: f32) void {
+    if (!(a > 0)) return;
+    const ia = 1 - a;
+    var src: [4]f32 = undefined;
+    inline for (0..3) |i| src[i] = rgb[i] * 255 * a;
+    src[3] = 255 * a;
+    const n_px = span.len / 4;
+    var x: usize = 0;
+    while (x < n_px) {
+        const n: usize = @min(n_px - x, 8);
+        const dst = span[x * 4 ..][0 .. n * 4];
+        inline for (0..(if (alpha) 4 else 3)) |i| {
+            var da: [8]f32 = @splat(0);
+            for (0..n) |k| da[k] = @floatFromInt(dst[k * 4 + i]);
+            const d: V8 = da;
+            const o = @min(@max(@round(@as(V8, @splat(src[i])) + d * @as(V8, @splat(ia))), @as(V8, @splat(0))), @as(V8, @splat(255)));
+            const oa: [8]f32 = o;
+            for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
+        }
+        x += n;
+    }
+}
+
 fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     const b = bounds(q, 1, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
@@ -632,6 +657,8 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
                 fillPixels(span, border_px);
             } else if (!flat and c.border <= 0) {
                 if (c.fill > 0) gradientSpan(alpha, q, row, s0, s1, py, c.fill, opacity);
+            } else if (c.border <= 0) {
+                if (c.fill > 0) flatSpan(alpha, span, rgbOf(q.fill), q.fill[3] * c.fill * opacity);
             } else {
                 x = s0;
                 while (x < s1) : (x += 1) {

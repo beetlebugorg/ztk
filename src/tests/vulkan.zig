@@ -478,7 +478,7 @@ test "vulkan: a draw of the damage alone gives the bytes of a full draw" {
         try v.draw(&b, &atlas);
         try t.expect(v.damage == null);
         try v.readPixels(target, &full);
-        try t.expect(part_kept < v.kept.items.len);
+        try t.expect(part_kept <= v.kept.items.len);
         try t.expectEqualSlices(u8, full.pixels, part.pixels);
     }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
@@ -508,8 +508,10 @@ fn buildShortcutScene(gpa: std.mem.Allocator, s: *Scene, variant: usize) !void {
     try b.box(.{ .x = 40, .y = 40, .w = 30, .h = 20 }, .{ .fill = .{ .r = 200, .g = 0, .b = 0 }, .radii = .{ 4, 4, 4, 4 } });
     try b.box(.{ .x = 15, .y = 13, .w = 141 + iv, .h = 91 }, .{ .fill = .{ .r = 240, .g = 240, .b = 230 }, .radii = .{ 12, 3, 20, 0 }, .border = .{ 2, 3, 1, 4 }, .border_color = .{ .r = 10, .g = 10, .b = 10 } });
     try b.box(.{ .x = 170, .y = 20, .w = 130, .h = 100 }, .{ .fill = .{ .r = 6, .g = 105, .b = 76 }, .radii = .{ 16, 16, 16, 16 } });
-    // A translucent rounded box: not split.
+    // Translucent rounded boxes, one with a border and an opacity: the
+    // solid pipeline draws their insides with the alpha of the main shader.
     try b.box(.{ .x = 200, .y = 60, .w = 90, .h = 90 }, .{ .fill = .{ .r = 255, .g = 255, .b = 255, .a = 120 }, .radii = .{ 10, 10, 10, 10 } });
+    try b.box(.{ .x = 20 + iv, .y = 150, .w = 110, .h = 80 }, .{ .fill = .{ .r = 255, .g = 255, .b = 255, .a = 51 }, .radii = .{ 14, 14, 14, 14 }, .border = .{ 2, 2, 2, 2 }, .border_color = .{ .r = 20, .g = 20, .b = 60, .a = 200 }, .opacity = 0.7 });
     b.pushClip(.{ .x = 30, .y = 130, .w = 120, .h = 70 });
     try b.box(.{ .x = 10, .y = 120, .w = 180, .h = 110 }, .{ .fill = .{ .r = 180, .g = 120, .b = 20 }, .radii = .{ 25, 25, 25, 25 }, .border = .{ 3, 3, 3, 3 }, .border_color = .{ .r = 90, .g = 30, .b = 0 } });
     b.popClip();

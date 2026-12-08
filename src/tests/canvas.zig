@@ -1743,6 +1743,60 @@ test "canvas: a rectangle with gradient fills is a few boxes and draws as its sp
     try t.expect(worst <= 3);
 }
 
+test "canvas: a path that is a rounded rect is one box and draws as its spans do" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The same path twice on a color: with no transform it is a box, with
+    // the identity transform it is the spans of the path filler. A third
+    // path has corners that bend inward and keeps the path filler.
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 130 -background #3366aa -highlightthickness 0 -borderwidth 0
+        \\pack .c
+        \\set d {M 34 10 h 52 a 24 24 0 0 1 24 24 v 62 a 24 24 0 0 1 -24 24 h -52 a 24 24 0 0 1 -24 -24 v -62 a 24 24 0 0 1 24 -24 z}
+        \\.c create path $d -fill white -outline {} -opacity 0.2
+        \\.c create path $d -fill white -outline {} -opacity 0.2 -transform {1 0 0 1 140 0}
+        \\.c create path {M 10 10 h 40 a 10 10 0 0 0 10 10 v 40 a 10 10 0 0 0 -10 10 h -40 z} -fill white -outline {} -transform {1 0 0 1 280 0}
+        \\update
+        \\image create photo shot
+        \\.c image shot
+    );
+    var n: [3]usize = .{ 0, 0, 0 };
+    for (h.app.render.lastFrame().scene.quads.items) |q| {
+        if (q.rect[2] > 250) continue;
+        const x = q.rect[0] + q.rect[2] / 2;
+        n[if (x < 130) 0 else if (x < 270) 1 else 2] += 1;
+    }
+    try t.expectEqual(@as(usize, 1), n[0]);
+    try t.expect(n[1] > 50);
+    try t.expect(n[2] > 10);
+    // Each pixel of the box is within 3 of the spans, and within 12 in a
+    // corner: the box covers a pixel there by its distance to the arc, and
+    // the filler by its area under the arc.
+    var worst: i64 = 0;
+    var worst_corner: i64 = 0;
+    var y: usize = 8;
+    while (y < 122) : (y += 1) {
+        var x: usize = 8;
+        while (x < 112) : (x += 1) {
+            var buf: [64]u8 = undefined;
+            const a = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            const b = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x + 140, y }));
+            var ia = std.mem.tokenizeScalar(u8, a, ' ');
+            var ib = std.mem.tokenizeScalar(u8, b, ' ');
+            while (ia.next()) |sa| {
+                const d = try std.fmt.parseInt(i64, sa, 10) - try std.fmt.parseInt(i64, ib.next().?, 10);
+                const corner = (x < 34 or x >= 86) and (y < 34 or y >= 96);
+                if (corner) {
+                    worst_corner = @max(worst_corner, @as(i64, @intCast(@abs(d))));
+                } else worst = @max(worst, @as(i64, @intCast(@abs(d))));
+            }
+        }
+    }
+    try t.expect(worst <= 3);
+    try t.expect(worst_corner <= 12);
+}
+
 fn canvasCopy(h: *Harness, gpa: std.mem.Allocator) ![]u8 {
     const img = h.head.image(h.win).?;
     return gpa.dupe(u8, img.pixels);

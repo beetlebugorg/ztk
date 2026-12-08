@@ -1794,7 +1794,7 @@ pub const Vulkan = struct {
     /// The smallest inside, in pixels, for which `split` pays.
     const split_area: f32 = 32 * 32;
 
-    /// Draws an opaque box with round corners or a border as its inside and
+    /// Draws a box with round corners or a border as its inside and
     /// four strips around it. The inside of a box of one color is a solid
     /// box, and that of a gradient is the box with square corners, no
     /// border, and its clip cut to the inside, which keeps the gradient line
@@ -1809,9 +1809,9 @@ pub const Vulkan = struct {
     fn split(v: *Vulkan, q: *const Quad) !bool {
         if (q.kind == @backingInt(scene_mod.Kind.ramp)) return v.splitRamp(q);
         if (q.kind != 0) return false;
-        if (q.fill[3] * q.params[3] < 1) return false;
         const gradient = q.uv[3] > 0 or !@reduce(.And, @as(@Vector(4, f32), q.fill) == @as(@Vector(4, f32), q.fill2));
-        if (gradient and q.fill2[3] < 1) return false;
+        // The gradient pipeline takes opaque boxes only; the solid one takes any alpha.
+        if (gradient and (q.fill[3] < 1 or q.fill2[3] < 1 or q.params[3] < 1)) return false;
         if (isSolid(q) or isGradient(q)) return false;
         if (try v.slice(q, gradient)) return true;
         const rad = @reduce(.Max, @as(@Vector(4, f32), q.radii));

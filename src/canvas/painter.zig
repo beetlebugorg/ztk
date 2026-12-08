@@ -738,19 +738,25 @@ pub const Painter = struct {
     /// and reads its colors from a row of the image page (`rampRow`), so
     /// the GPU draws a few quads, not a span for each row. False when the
     /// item does not qualify.
-    fn boxFills(p: *Painter, it: *ItemT, col: Colors) !bool {
+    /// SHAPE is a rounded rect of a path (`roundRect`): x0, y0, x1, y1, and
+    /// the radius, in canvas units, with no outline; null for the corners
+    /// of a rectangle or a circle. A path with no `-fills` is its fill
+    /// color, which has the opacities in it.
+    fn boxFills(p: *Painter, it: *ItemT, col: Colors, shape: ?[5]f64) !bool {
         const a = &it.style.attr;
         const c = it.coords();
         const has_out = col.outline != null and col.width > 0;
         if (a.strokes.len > 0 or c.len < 4 or col.fill_mask != null or col.outline_mask != null or (has_out and col.dash.n >= 2)) return false;
-        const k = items.corners(c);
-        const circle = it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
-        if (it.type != .rectangle and !circle) return false;
+        if (shape != null and has_out) return false;
+        const k: [4]f64 = if (shape) |sh| sh[0..4].* else items.corners(c);
+        const circle = shape == null and it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
+        if (shape == null and it.type != .rectangle and !circle) return false;
         var arena = std.heap.ArenaAllocator.init(p.gpa);
         defer arena.deinit();
         var msg: []const u8 = "";
         var buf: [256]u8 = undefined;
-        const layers = paintlist.parse(arena.allocator(), a.fills, false, p.w.app.scaling, &msg, &buf) catch return false;
+        const one: [1]paintlist.Layer = .{.{}};
+        const layers = if (a.fills.len == 0) one[0..] else paintlist.parse(arena.allocator(), a.fills, false, p.w.app.scaling, &msg, &buf) catch return false;
         const paints = &dataOf(p.w).paints;
         for (layers) |l| {
             if (l.blend != .normal) return false;
@@ -761,8 +767,9 @@ pub const Painter = struct {
         }
         const s = p.xf.s;
         const fr: [4]f32 = .{ p.xf.x(k[0]), p.xf.y(k[1]), @floatCast((k[2] - k[0]) * s), @floatCast((k[3] - k[1]) * s) };
-        const rad: f32 = if (circle) @min(fr[2], fr[3]) / 2 else 0;
-        const fo = a.opacity * a.fill_opacity;
+        const rad: f32 = if (shape) |sh| @floatCast(sh[4] * s) else if (circle) @min(fr[2], fr[3]) / 2 else 0;
+        // The color of an item with no `-fills` has its opacities.
+        const fo = if (a.fills.len == 0) 1 else a.opacity * a.fill_opacity;
         const space: Space = .{ .p = p, .m = xform.identity, .box = k };
         if (fr[2] > 0 and fr[3] > 0) for (layers) |l| {
             const op: f32 = @floatCast(std.math.clamp(l.opacity * fo, 0, 1));
@@ -772,7 +779,7 @@ pub const Painter = struct {
                 var q = quad(fr, p.xf.clip, .{ @floatCast(m[0]), @floatCast(m[1]), @floatCast(m[2]), @floatCast(m[3]) });
                 q.kind = @backingInt(scene.Kind.ramp);
                 q.radii = @splat(rad);
-                const shape: raster_lib.RampShape = switch (pt.kind) {
+                const rshape: raster_lib.RampShape = switch (pt.kind) {
                     .linear => .linear,
                     .radial => .radial,
                     else => .conic,
@@ -782,7 +789,7 @@ pub const Painter = struct {
                     .repeat => .repeat,
                     .reflect => .reflect,
                 };
-                q.fill2 = .{ @floatCast(m[4]), @floatCast(m[5]), @floatFromInt(@backingInt(shape)), @floatFromInt(@backingInt(spread)) };
+                q.fill2 = .{ @floatCast(m[4]), @floatCast(m[5]), @floatFromInt(@backingInt(rshape)), @floatFromInt(@backingInt(spread)) };
                 q.border_color = switch (pt.kind) {
                     .linear => .{ @floatCast(pt.from[0]), @floatCast(pt.from[1]), @floatCast(pt.to[0]), @floatCast(pt.to[1]) },
                     .radial => .{ @floatCast(pt.center[0]), @floatCast(pt.center[1]), @floatCast(pt.radius), 0 },
@@ -821,12 +828,91 @@ pub const Painter = struct {
         return true;
     }
 
+    /// The rounded rect of a path, x0, y0, x1, y1, and the radius, when its
+    /// data is one closed loop of straight sides along x and y and corners
+    /// of a quarter circle of one radius that bend outward: what a box
+    /// with that radius draws. Null for any other path.
+    fn roundRectOf(p: *Painter, it: *ItemT) !?[5]f64 {
+        const segs = (try pathitem.segsOf(p.gpa, it)) orelse return null;
+        defer p.gpa.free(segs);
+        if (segs.len < 2 or segs[0] != .move) return null;
+        const eps = 1e-9;
+        var pts: [16][2]f64 = undefined;
+        var n: usize = 0;
+        var r: f64 = -1;
+        var sweep: ?bool = null;
+        var arcs: usize = 0;
+        pts[0] = segs[0].move;
+        n = 1;
+        var closed = false;
+        for (segs[1..]) |sg| {
+            if (closed) return null;
+            switch (sg) {
+                .line => |e| {
+                    const a = pts[n - 1];
+                    if (@abs(e[0] - a[0]) > eps and @abs(e[1] - a[1]) > eps) return null;
+                    if (n >= pts.len) return null;
+                    pts[n] = e;
+                    n += 1;
+                },
+                .arc => |ar| {
+                    const a = pts[n - 1];
+                    if (@abs(ar.rx - ar.ry) > eps or ar.large) return null;
+                    if (r >= 0 and @abs(ar.rx - r) > eps) return null;
+                    r = ar.rx;
+                    if (sweep) |sw| if (sw != ar.sweep) return null;
+                    sweep = ar.sweep;
+                    // A quarter turn: the end is one radius away on each axis.
+                    if (@abs(@abs(ar.to[0] - a[0]) - r) > eps or @abs(@abs(ar.to[1] - a[1]) - r) > eps) return null;
+                    if (n >= pts.len) return null;
+                    pts[n] = ar.to;
+                    n += 1;
+                    arcs += 1;
+                },
+                .close => closed = true,
+                else => return null,
+            }
+        }
+        if (arcs != 4 or !(r > 0)) return null;
+        // The loop ends where it starts.
+        if (@abs(pts[n - 1][0] - pts[0][0]) > eps or @abs(pts[n - 1][1] - pts[0][1]) > eps) {
+            if (!closed) return null;
+            const a = pts[n - 1];
+            if (@abs(pts[0][0] - a[0]) > eps and @abs(pts[0][1] - a[1]) > eps) return null;
+        }
+        var b: [4]f64 = .{ pts[0][0], pts[0][1], pts[0][0], pts[0][1] };
+        for (pts[0..n]) |q| {
+            b = .{ @min(b[0], q[0]), @min(b[1], q[1]), @max(b[2], q[0]), @max(b[3], q[1]) };
+        }
+        if (2 * r > b[2] - b[0] + eps or 2 * r > b[3] - b[1] + eps) return null;
+        // Each point is on a side of the box, and the arcs bend outward:
+        // the loop turns the way the sweep of its arcs turns.
+        var area: f64 = 0;
+        for (0..n) |i| {
+            const q = pts[i];
+            const nx = pts[(i + 1) % n];
+            area += q[0] * nx[1] - nx[0] * q[1];
+            const on = @abs(q[0] - b[0]) < eps or @abs(q[0] - b[2]) < eps or @abs(q[1] - b[1]) < eps or @abs(q[1] - b[3]) < eps;
+            if (!on) return null;
+            // A straight piece runs along a side, not across the box.
+            const dx = @abs(nx[0] - q[0]);
+            const dy = @abs(nx[1] - q[1]);
+            if (dx < eps and dy > eps and @abs(q[0] - b[0]) > eps and @abs(q[0] - b[2]) > eps) return null;
+            if (dy < eps and dx > eps and @abs(q[1] - b[1]) > eps and @abs(q[1] - b[3]) > eps) return null;
+        }
+        if ((area > 0) != sweep.?) return null;
+        return .{ b[0], b[1], b[2], b[3], r };
+    }
+
     fn itemPaint(p: *Painter, it: *ItemT) !void {
         const w = p.w;
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
-        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col)) return;
+        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
+        if (it.type == .path and it.style.attr.transform == null) if (try p.roundRectOf(it)) |sh| {
+            if (try p.boxFills(it, col, sh)) return;
+        };
         if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
         if (it.style.attr.transform) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
