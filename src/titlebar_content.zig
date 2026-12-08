@@ -30,6 +30,7 @@ const layout = @import("layout.zig");
 const widget = @import("widget.zig");
 const App = @import("app.zig").App;
 const Widget = widget.Widget;
+const titlebar = @import("titlebar.zig");
 
 /// The state of the bar of one toplevel, in its `wm` state.
 pub const State = struct {
@@ -71,7 +72,7 @@ fn forget(bar: *Widget) void {
     if (st.bar != bar) return;
     st.* = .{};
     bar.manager = null;
-    if (app.winOf(top)) |win| _ = app.platform.titlebarArea(win, .{ .height = -1 });
+    if (app.winOf(top)) |win| _ = area(app, top, win, .{ .height = -1 });
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 
@@ -80,7 +81,7 @@ fn forget(bar: *Widget) void {
 pub fn barOf(app: *App, top: *Widget) ztcl.Error!?*Widget {
     const st = &app.wmOf(top).content;
     if (st.bar) |b| return b;
-    if (!app.platform.hasTitlebarArea()) return null;
+    if (!app.platform.hasTitlebarArea() and !titlebar.active(top)) return null;
     const win = app.winOf(top) orelse return null;
     var buf: [256]u8 = undefined;
     const name = if (top == app.root) ".titlebar" else std.fmt.bufPrint(&buf, "{s}.titlebar", .{top.path}) catch return error.OutOfMemory;
@@ -93,7 +94,7 @@ pub fn barOf(app: *App, top: *Widget) ztcl.Error!?*Widget {
     const bar = app.find(path) orelse return null;
     bar.manager = &manager;
     st.bar = bar;
-    st.slots = app.platform.titlebarArea(win, .{ .height = 0 });
+    st.slots = area(app, top, win, .{ .height = 0 });
     st.sent = 0;
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     return bar;
@@ -104,6 +105,7 @@ pub fn barOf(app: *App, top: *Widget) ztcl.Error!?*Widget {
 pub fn height(top: *Widget) i32 {
     const st = &top.app.wmOf(top).content;
     const bar = st.bar orelse return 0;
+    if (titlebar.active(top)) return titlebar.height(top);
     return @max(@as(i32, @intFromFloat(@ceil(st.slots.height))), bar.req.h);
 }
 
@@ -112,9 +114,24 @@ pub fn height(top: *Widget) i32 {
 pub fn arrange(top: *Widget) void {
     const st = &top.app.wmOf(top).content;
     const bar = st.bar orelse return;
-    const left: i32 = @intFromFloat(@ceil(st.slots.left));
-    const right: i32 = @intFromFloat(@ceil(st.slots.right));
+    const sl = if (titlebar.active(top)) titlebar.slots(top) else st.slots;
+    const left: i32 = @intFromFloat(@ceil(sl.left));
+    const right: i32 = @intFromFloat(@ceil(sl.right));
     _ = layout.setGeom(bar, .{ .x = left, .y = 0, .w = @max(top.geom.w - left - right, 1), .h = @max(height(top), 1) }, true);
+}
+
+/// The height that the bar adds to the top inset of the toplevel: none
+/// when the core draws the title bar, as the widgets are in its row.
+pub fn insetHeight(top: *Widget) i32 {
+    if (titlebar.active(top)) return 0;
+    return height(top);
+}
+
+/// The room of the bar: from the core when it draws the title bar
+/// (`titlebar.zig`, client-side decorations), else from the backend.
+fn area(app: *App, top: *Widget, win: *plat.Window, a: plat.TitlebarArea) plat.TitlebarSlots {
+    if (titlebar.active(top)) return if (a.height < 0) .{} else titlebar.slots(top);
+    return app.platform.titlebarArea(win, a);
 }
 
 /// The boxes of the mapped children of the bar, in the window.
@@ -146,7 +163,7 @@ pub fn sync(app: *App, top: *Widget) void {
     const h = hash.final();
     if (h == st.sent) return;
     st.sent = h;
-    const slots = app.platform.titlebarArea(win, .{ .height = want, .holes = hs });
+    const slots = area(app, top, win, .{ .height = want, .holes = hs });
     if (std.meta.eql(slots, st.slots)) return;
     st.slots = slots;
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
