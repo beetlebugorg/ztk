@@ -270,9 +270,8 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
     }
     // As in the frame of a toplevel: a glyph page that starts again
     // paints the popup again (ztk#779).
-    app.atlas.restarted = false;
-    var tries: u32 = 0;
-    while (true) : (tries += 1) {
+    app.atlas.beginPaint();
+    while (true) {
         fr.reset(app.gpa);
         fr.scene.reset(dw, dh);
         fr.scene.clear = .{ 0, 0, 0, 0 };
@@ -280,7 +279,7 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
         b.pushOffset(-org.x, -org.y);
         if (ghost) try md.paintGhost(app, p.spec.menu, &b) else try md.paintLive(app, p.spec.menu, &b);
         b.popOffset();
-        if (!app.atlas.restarted or tries > 0) break;
+        if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
     p.render.submit();
