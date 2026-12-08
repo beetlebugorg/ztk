@@ -26,11 +26,9 @@ const std = @import("std");
 const common = @import("common.zig");
 const api = common.api;
 
-/// The breaks of today (docs/dev/api-style.md, "The breaks of today").
+/// The breaks of today (docs/dev/api-style.md, "The check").
 pub const known = [_][]const u8{
     "notebook_selected",
-    "debug_sources_on",
-    "debug_sources_off",
 };
 
 /// One name of the API, with what the rules read of it.
@@ -97,6 +95,8 @@ fn names() []const Name {
         var out: []const Name = &.{};
         for (api.call_groups) |g| {
             for (g.calls) |c| {
+                // A deprecated call keeps its name for one release.
+                if (c.deprecated.len > 0) continue;
                 const method = std.mem.eql(u8, c.head[0], "$w");
                 out = out ++ .{Name{ .name = c.name, .method = method, .group = if (method) "" else groupOf(c.head[0]) }};
             }

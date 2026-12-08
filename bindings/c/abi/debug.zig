@@ -175,6 +175,19 @@ fn debug_clickRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
+export fn ztk_debug_set_sources(ui: *Ui, flag: bool) c_int {
+    debug_set_sourcesRun(ui, flag) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn debug_set_sourcesRun(ui: *Ui, flag: bool) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::debug" });
+    try out.add(.{ .str = "sources" });
+    try out.add(.{ .int = @intFromBool(flag) });
+    try ui.run(out.items());
+}
+
 export fn ztk_debug_sources_on(ui: *Ui) c_int {
     debug_sources_onRun(ui) catch |e| return ui.fail(e);
     return 0;

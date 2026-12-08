@@ -1679,7 +1679,7 @@ pub fn wmMinsize(w: Widget, width: i32, height: i32) Error!void {
 }
 
 /// Removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-pub fn wmOverrideredirect(w: Widget, flag: i32) Error!void {
+pub fn wmOverrideredirect(w: Widget, flag: bool) Error!void {
     return w.run(calls.wm_overrideredirect, types.Flag{ .flag = flag });
 }
 
@@ -1694,7 +1694,7 @@ pub fn wmProtocol(w: Widget, name: []const u8, cmd: types.Callback(types.Press))
 }
 
 /// Sets if the user can change the width and the height of the window (wm resizable).
-pub fn wmResizable(w: Widget, width: i32, height: i32) Error!void {
+pub fn wmResizable(w: Widget, width: bool, height: bool) Error!void {
     return w.run(calls.wm_resizable, types.Resizable{ .width = width, .height = height });
 }
 
@@ -1914,7 +1914,7 @@ pub fn gridAnchor(w: Widget, value: []const u8) Error!void {
 }
 
 /// Sets if the grid sets the size of this container (grid propagate).
-pub fn gridPropagate(w: Widget, flag: i32) Error!void {
+pub fn gridPropagate(w: Widget, flag: bool) Error!void {
     return w.run(calls.grid_propagate, types.Flag{ .flag = flag });
 }
 
@@ -1924,7 +1924,7 @@ pub fn packInfo(w: Widget) Error![]const u8 {
 }
 
 /// Sets if pack sets the size of this container (pack propagate).
-pub fn packPropagate(w: Widget, flag: i32) Error!void {
+pub fn packPropagate(w: Widget, flag: bool) Error!void {
     return w.run(calls.pack_propagate, types.Flag{ .flag = flag });
 }
 

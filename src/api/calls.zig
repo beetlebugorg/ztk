@@ -38,6 +38,10 @@ pub const Spec = struct {
     target: Target = .widget,
     /// The callback runs one time, and then goes away (`after`).
     once: bool = false,
+    /// The call that replaces this one, for a call that stays for one
+    /// release with another form: each language marks it deprecated, and
+    /// the style check skips it.
+    deprecated: []const u8 = "",
     /// The old names of the call after a rename, kept for one release:
     /// each language gets a function of each old name, marked
     /// deprecated, that calls the call (docs/dev/api-style.md).
@@ -57,6 +61,7 @@ pub fn Call(comptime s: Spec) type {
         pub const target = s.target;
         pub const once = s.once;
         pub const old = s.old;
+        pub const deprecated = s.deprecated;
         pub const doc = s.doc;
     };
 }
@@ -245,8 +250,9 @@ pub const debug_geometry = Call(.{ .name = "debug_geometry", .head = &.{ "ztk::d
 pub const debug_style = Call(.{ .name = "debug_style", .head = &.{ "ztk::debug", "style" }, .Result = []const u8, .doc = "The rules of the style of the widget, as a dict (ztk::debug style)." });
 pub const debug_tree = Call(.{ .name = "debug_tree", .head = &.{ "ztk::debug", "tree" }, .Result = []const u8, .doc = "The widget and the widgets under it, with their class and place, as lines (ztk::debug tree)." });
 pub const debug_click = Call(.{ .name = "debug_click", .head = &.{ "ztk::debug", "click" }, .doc = "Clicks in the middle of the widget with button 1 (ztk::debug click)." });
-pub const debug_sources_on = Call(.{ .name = "debug_sources_on", .head = &.{ "ztk::debug", "sources", "1" }, .target = .ui, .doc = "Records the call that sets each option, for debug_why (ztk::debug sources 1)." });
-pub const debug_sources_off = Call(.{ .name = "debug_sources_off", .head = &.{ "ztk::debug", "sources", "0" }, .target = .ui, .doc = "Stops the record of the calls that set the options (ztk::debug sources 0)." });
+pub const debug_set_sources = Call(.{ .name = "debug_set_sources", .head = &.{ "ztk::debug", "sources" }, .Options = t.Flag, .positional = 1, .target = .ui, .doc = "Starts or stops the record of the call that sets each option, for debug_why (ztk::debug sources)." });
+pub const debug_sources_on = Call(.{ .name = "debug_sources_on", .deprecated = "debug_set_sources", .head = &.{ "ztk::debug", "sources", "1" }, .target = .ui, .doc = "Records the call that sets each option, for debug_why (ztk::debug sources 1)." });
+pub const debug_sources_off = Call(.{ .name = "debug_sources_off", .deprecated = "debug_set_sources", .head = &.{ "ztk::debug", "sources", "0" }, .target = .ui, .doc = "Stops the record of the calls that set the options (ztk::debug sources 0)." });
 pub const debug_trace_start = Call(.{ .name = "debug_trace_start", .head = &.{ "ztk::debug", "trace", "start" }, .Options = t.TraceStart, .target = .ui, .doc = "Starts a ring of records of the events, the bindings, and the changes (ztk::debug trace start)." });
 pub const debug_trace_stop = Call(.{ .name = "debug_trace_stop", .head = &.{ "ztk::debug", "trace", "stop" }, .target = .ui, .doc = "Stops the trace and keeps its records (ztk::debug trace stop)." });
 pub const debug_trace_clear = Call(.{ .name = "debug_trace_clear", .head = &.{ "ztk::debug", "trace", "clear" }, .target = .ui, .doc = "Removes the records of the trace (ztk::debug trace clear)." });
@@ -708,7 +714,7 @@ pub const groups = .{
     Group("flex", "The flex layout of CSS: a container and its items.", .{ flex_container, flex_item, flex_forget }),
     Group("tray", "The icons of the tray or the menu bar of the system.", .{ tray_create, tray_set, tray_delete, tray_names }),
     Group("dnd", "Drags out of the app, and the files of a drop.", .{ dnd_drag, dnd_read }),
-    Group("debug", "The questions of ztk::debug about a widget: why, explain, geometry, style, and tree; the trace of the events; and the marks of the window.", .{ debug_why, debug_why_option, debug_explain, debug_explain_option, debug_geometry, debug_style, debug_tree, debug_click, debug_sources_on, debug_sources_off, debug_trace_start, debug_trace_stop, debug_trace_clear, debug_trace_status, debug_trace_records, debug_ran, debug_mark, debug_diff, debug_changes, debug_forget, debug_marks }),
+    Group("debug", "The questions of ztk::debug about a widget: why, explain, geometry, style, and tree; the trace of the events; and the marks of the window.", .{ debug_why, debug_why_option, debug_explain, debug_explain_option, debug_geometry, debug_style, debug_tree, debug_click, debug_set_sources, debug_sources_on, debug_sources_off, debug_trace_start, debug_trace_stop, debug_trace_clear, debug_trace_status, debug_trace_records, debug_ran, debug_mark, debug_diff, debug_changes, debug_forget, debug_marks }),
     Group("game", "The loop of a game, its actions and axes, its generator of numbers, its view, and its saves.", .{ game_action, game_axis, game_get_axis, game_pressed, game_held, game_released, game_loop, game_draw, game_stop, game_pause, game_resume, game_step, game_time, game_info, game_pointers, game_random, game_random_int, game_set_seed, game_view, game_save, game_load }),
     Group("scene", "A canvas with a backdrop that draws once, and the animations of its items.", .{ scene_create, scene_backdrop, scene_paint, scene_animate, scene_stop, scene_info }),
     Group("draw", "Pictures of the drawing API: fills and strokes of SVG paths, rects, texts, images, states, and other pictures, which a canvas item of the type picture shows.", .{ draw_create, draw_fill, draw_stroke, draw_rect, draw_text, draw_image, draw_push, draw_pop, draw_picture, draw_clear, draw_delete, draw_names }),

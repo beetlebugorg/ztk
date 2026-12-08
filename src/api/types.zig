@@ -854,9 +854,9 @@ pub const Aspect = struct { minnumer: i32, mindenom: i32, maxnumer: i32, maxdeno
 /// A width and a height.
 pub const Size = struct { width: i32, height: i32 };
 /// A width and a height, each 1 for on or 0 for off.
-pub const Resizable = struct { width: i32, height: i32 };
-/// A boolean argument: 1 for on, 0 for off.
-pub const Flag = struct { flag: i32 };
+pub const Resizable = struct { width: bool, height: bool };
+/// A boolean argument: true for on.
+pub const Flag = struct { flag: bool };
 /// A word argument, such as a name, a model, or a source.
 pub const Word = struct { value: []const u8 };
 /// A widget argument.

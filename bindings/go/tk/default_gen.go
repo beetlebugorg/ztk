@@ -133,6 +133,7 @@ var (
 	TrayDestroy               = ztk.TrayDestroy
 	TrayNames                 = ztk.TrayNames
 	DndRead                   = ztk.DndRead
+	DebugSetSources           = ztk.DebugSetSources
 	DebugSourcesOn            = ztk.DebugSourcesOn
 	DebugSourcesOff           = ztk.DebugSourcesOff
 	DebugTraceStart           = ztk.DebugTraceStart

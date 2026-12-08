@@ -325,16 +325,16 @@ func (w Widget) WmMinsize(width int, height int) error {
 }
 
 // WmOverrideredirect removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-func (w Widget) WmOverrideredirect(flag int) error {
+func (w Widget) WmOverrideredirect(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_overrideredirect, uint64(h), uint64(int64(flag)))
+		return u.queue(op_wm_overrideredirect, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_wm_overrideredirect(u.abi(), h, C.int64_t(flag)))
+	err = u.check(C.ztk_wm_overrideredirect(u.abi(), h, C.bool(flag)))
 	return err
 }
 
@@ -371,16 +371,16 @@ func (w Widget) WmProtocol(name string, command func(w Widget)) error {
 }
 
 // WmResizable sets if the user can change the width and the height of the window (wm resizable).
-func (w Widget) WmResizable(width int, height int) error {
+func (w Widget) WmResizable(width bool, height bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_resizable, uint64(h), uint64(int64(width)), uint64(int64(height)))
+		return u.queue(op_wm_resizable, uint64(h), boolWord(width), boolWord(height))
 	}
-	err = u.check(C.ztk_wm_resizable(u.abi(), h, C.int64_t(width), C.int64_t(height)))
+	err = u.check(C.ztk_wm_resizable(u.abi(), h, C.bool(width), C.bool(height)))
 	return err
 }
 

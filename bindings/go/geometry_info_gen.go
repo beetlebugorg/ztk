@@ -160,16 +160,16 @@ func (w Widget) GridAnchor(value string) error {
 }
 
 // GridPropagate sets if the grid sets the size of this container (grid propagate).
-func (w Widget) GridPropagate(flag int) error {
+func (w Widget) GridPropagate(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_grid_propagate, uint64(h), uint64(int64(flag)))
+		return u.queue(op_grid_propagate, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_grid_propagate(u.abi(), h, C.int64_t(flag)))
+	err = u.check(C.ztk_grid_propagate(u.abi(), h, C.bool(flag)))
 	return err
 }
 
@@ -191,16 +191,16 @@ func (w Widget) PackInfo() (string, error) {
 }
 
 // PackPropagate sets if pack sets the size of this container (pack propagate).
-func (w Widget) PackPropagate(flag int) error {
+func (w Widget) PackPropagate(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_pack_propagate, uint64(h), uint64(int64(flag)))
+		return u.queue(op_pack_propagate, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_pack_propagate(u.abi(), h, C.int64_t(flag)))
+	err = u.check(C.ztk_pack_propagate(u.abi(), h, C.bool(flag)))
 	return err
 }
 

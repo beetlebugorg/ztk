@@ -68,12 +68,16 @@ int ztk_debug_tree(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 /* Clicks in the middle of the widget with button 1 (ztk::debug click). */
 int ztk_debug_click(ztk_ui *ui, ztk_widget w);
 
+/* Starts or stops the record of the call that sets each option, for
+ * debug_why (ztk::debug sources). */
+int ztk_debug_set_sources(ztk_ui *ui, bool flag);
+
 /* Records the call that sets each option, for debug_why (ztk::debug sources
  * 1). */
-int ztk_debug_sources_on(ztk_ui *ui);
+ZTK_DEPRECATED("use ztk_debug_set_sources") int ztk_debug_sources_on(ztk_ui *ui);
 
 /* Stops the record of the calls that set the options (ztk::debug sources 0). */
-int ztk_debug_sources_off(ztk_ui *ui);
+ZTK_DEPRECATED("use ztk_debug_set_sources") int ztk_debug_sources_off(ztk_ui *ui);
 
 /* Starts a ring of records of the events, the bindings, and the changes
  * (ztk::debug trace start). */

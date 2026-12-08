@@ -291,17 +291,17 @@ fn wm_minsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_overrideredirect(ui: *Ui, w: u64, flag: i64) c_int {
+export fn ztk_wm_overrideredirect(ui: *Ui, w: u64, flag: bool) c_int {
     wm_overrideredirectRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_overrideredirectRun(ui: *Ui, w: u64, flag: i64) ztk.abi.Error!void {
+fn wm_overrideredirectRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "overrideredirect" });
     try out.add(try path(ui, w));
-    try out.add(.{ .int = flag });
+    try out.add(.{ .int = @intFromBool(flag) });
     try ui.run(out.items());
 }
 
@@ -334,18 +334,18 @@ fn wm_protocolRun(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, co
     try ui.run(out.items());
 }
 
-export fn ztk_wm_resizable(ui: *Ui, w: u64, width: i64, height: i64) c_int {
+export fn ztk_wm_resizable(ui: *Ui, w: u64, width: bool, height: bool) c_int {
     wm_resizableRun(ui, w, width, height) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_resizableRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
+fn wm_resizableRun(ui: *Ui, w: u64, width: bool, height: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "resizable" });
     try out.add(try path(ui, w));
-    try out.add(.{ .int = width });
-    try out.add(.{ .int = height });
+    try out.add(.{ .int = @intFromBool(width) });
+    try out.add(.{ .int = @intFromBool(height) });
     try ui.run(out.items());
 }
 

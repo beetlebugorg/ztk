@@ -118,7 +118,6 @@ The Zig methods of `Ui` and `Widget` take the new names in camel case (`wmSetTit
 Left for later PRs, because each needs more than a new name:
 
 - **The native calls of the notebook.** `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state`. The old names of a native call of a kind need the support that `.old` gives a call.
-- **`debug_sources_on`, `debug_sources_off`.** One call `debug_set_sources` with a boolean, when api-gen has a positional boolean.
 - **`text_mark_gravity`.** `text_get_mark_gravity`, with a new `text_set_mark_gravity`.
 - **The `text_*` calls on a listbox or a menu, and `listbox_activate` on a menu.** `widget_*`: a method of kinds of no one family.
 
@@ -126,7 +125,6 @@ Not names, for later PRs:
 
 - **Lists as text.** `class_names`, `notebook_tabs`, `panedwindow_panes`, `treeview_children`, `treeview_get_selection`, `bindtags_get`, `font_families`, `image_names`, `hotkey_names`, `tray_names`, `draw_names`, `debug_marks`, `entry_bbox`, `treeview_bbox`, `scale_coords`, `scrollbar_get`, and the `xview` and `yview` calls give one string with a Tcl list. They become lists when api-gen has a list result.
 - **Words as text.** `style_set_scheme`, `wm_get_state`, `tk_windowingsystem`, `platform_os`, and `platform_form` take or give a string of a closed set, and so do the search of the canvas (`withtag`, `above`, `below`), the part of a treeview, the kind of a menu entry, the state of a tab, `wm_focusmodel`, `wm_positionfrom`, `wm_sizefrom`, `grid_anchor`, the kind of `win_backdrop`, the axis of a native stack, the mode of `mac_tabbing`, and the style and the fit of a native view. They become enums.
-- **Ints as booleans.** `wm_resizable`, `wm_overrideredirect`, `grid_propagate`, and `pack_propagate` take 0 or 1. They take a boolean when api-gen has a positional boolean.
 - **Field names.** The field of a Tk option has the name of the option: `tagname` is `tag`, `newpath` is `path`, `kinds` (the types of tkdnd) is `types`. The native label has no `align` yet.
 - **Setters with no getter.** Many `wm_set_*` calls have no `wm_get_*`, and some calls of `winfo` and `tk` with an optional value have one form only. Each setter gets its getter.
 - **Forms of api-gen.** It has no callback field of a call (`-command`), and no call of the form `IMAGENAME SUB`: the 9 pages of `image` that `tools/api-gen/coverage.tcl` lists wait for it.
@@ -141,6 +139,6 @@ Not names, for later PRs:
 3. **Get and set.** When `G_set_X` exists, `G_X` does not: the reader is `G_get_X`. The same for `G_select` and `G_selected`.
 4. **Verbs.** No `configure` or `cget` in a name, no `destroy` in the name of a call that frees no widget, and no pair `G_X_on`, `G_X_off`.
 
-Each break that the check finds today is in `known` of `style.zig`, so the check passes: the three of the list of later PRs above. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. Some rows of the table of renames needed a reader: the check has no way to know that `wm_title` sets a value.
+Each break that the check finds today is in `known` of `style.zig`, so the check passes: `notebook_selected`, of the list of later PRs above. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. A call that another call with a new form replaces, such as `debug_sources_on` and `debug_sources_off` beside `debug_set_sources(on)`, has `.deprecated` with the name of the new call: it stays for one release, marked deprecated in each language as an old name is, and the check skips it. Some rows of the table of renames needed a reader: the check has no way to know that `wm_title` sets a value.
 
 The docs job of CI also runs `tools/api-gen/coverage.tcl -max N`: the pages of the command reference with no native call. N is the count of today (9), and a PR that covers a page lowers it.

@@ -240,7 +240,19 @@ func (w Widget) DebugClick() error {
 	return err
 }
 
+// DebugSetSources starts or stops the record of the call that sets each option, for debug_why (ztk::debug sources).
+func (u *App) DebugSetSources(flag bool) error {
+	var err error
+	if u.bat != nil {
+		return u.queue(op_debug_set_sources, boolWord(flag))
+	}
+	err = u.check(C.ztk_debug_set_sources(u.abi(), C.bool(flag)))
+	return err
+}
+
 // DebugSourcesOn records the call that sets each option, for debug_why (ztk::debug sources 1).
+//
+// Deprecated: use DebugSetSources.
 func (u *App) DebugSourcesOn() error {
 	var err error
 	if u.bat != nil {
@@ -251,6 +263,8 @@ func (u *App) DebugSourcesOn() error {
 }
 
 // DebugSourcesOff stops the record of the calls that set the options (ztk::debug sources 0).
+//
+// Deprecated: use DebugSetSources.
 func (u *App) DebugSourcesOff() error {
 	var err error
 	if u.bat != nil {
