@@ -49,6 +49,74 @@ pub fn draw_strokePairs(ui: *Ui, o: *const ztk_draw_stroke_options, ws: *Words) 
     if (o.set_opacity) try ws.pair("-opacity", .{ .double = o.opacity });
 }
 
+pub const ztk_draw_rect_options = extern struct {
+    color: ?[*:0]const u8 = null,
+    radius: ?[*:0]const u8 = null,
+    set_smooth: bool = false,
+    smooth: bool = false,
+    set_borderwidth: bool = false,
+    borderwidth: f64 = 0,
+    bordercolor: ?[*:0]const u8 = null,
+    set_opacity: bool = false,
+    opacity: f64 = 0,
+};
+
+pub fn draw_rectPairs(ui: *Ui, o: *const ztk_draw_rect_options, ws: *Words) ztk.abi.Error!void {
+    if (o.color) |s| try ws.pair("-color", try words.own(ui, s));
+    if (o.radius) |s| try ws.pair("-radius", try words.own(ui, s));
+    if (o.set_smooth) try ws.pair("-smooth", .{ .int = @intFromBool(o.smooth) });
+    if (o.set_borderwidth) try ws.pair("-borderwidth", .{ .double = o.borderwidth });
+    if (o.bordercolor) |s| try ws.pair("-bordercolor", try words.own(ui, s));
+    if (o.set_opacity) try ws.pair("-opacity", .{ .double = o.opacity });
+}
+
+pub const ztk_draw_text_options = extern struct {
+    font: ?[*:0]const u8 = null,
+    color: ?[*:0]const u8 = null,
+    set_opacity: bool = false,
+    opacity: f64 = 0,
+};
+
+pub fn draw_textPairs(ui: *Ui, o: *const ztk_draw_text_options, ws: *Words) ztk.abi.Error!void {
+    if (o.font) |s| try ws.pair("-font", try words.own(ui, s));
+    if (o.color) |s| try ws.pair("-color", try words.own(ui, s));
+    if (o.set_opacity) try ws.pair("-opacity", .{ .double = o.opacity });
+}
+
+pub const ztk_draw_image_options = extern struct {
+    set_opacity: bool = false,
+    opacity: f64 = 0,
+    set_nearest: bool = false,
+    nearest: bool = false,
+};
+
+pub fn draw_imagePairs(ui: *Ui, o: *const ztk_draw_image_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_opacity) try ws.pair("-opacity", .{ .double = o.opacity });
+    if (o.set_nearest) try ws.pair("-nearest", .{ .int = @intFromBool(o.nearest) });
+}
+
+pub const ztk_draw_push_options = extern struct {
+    transform: ?[*:0]const u8 = null,
+    clip: ?[*:0]const u8 = null,
+    set_opacity: bool = false,
+    opacity: f64 = 0,
+};
+
+pub fn draw_pushPairs(ui: *Ui, o: *const ztk_draw_push_options, ws: *Words) ztk.abi.Error!void {
+    if (o.transform) |s| try ws.pair("-transform", try words.own(ui, s));
+    if (o.clip) |s| try ws.pair("-clip", try words.own(ui, s));
+    if (o.set_opacity) try ws.pair("-opacity", .{ .double = o.opacity });
+}
+
+pub const ztk_draw_picture_options = extern struct {
+    transform: ?[*:0]const u8 = null,
+};
+
+pub fn draw_picturePairs(ui: *Ui, o: *const ztk_draw_picture_options, ws: *Words) ztk.abi.Error!void {
+    if (o.transform) |s| try ws.pair("-transform", try words.own(ui, s));
+}
+
 export fn ztk_draw_create(ui: *Ui, name: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
     const r = draw_createRun(ui, name) catch |e| return ui.fail(e);
     out.* = r.ptr;
@@ -91,6 +159,102 @@ fn draw_strokeRun(ui: *Ui, name: [*:0]const u8, d: [*:0]const u8, o: *const ztk_
     try out.add(try words.own(ui, name));
     try out.add(try words.own(ui, d));
     try draw_strokePairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_rect(ui: *Ui, name: [*:0]const u8, x: f64, y: f64, width: f64, height: f64, o: *const ztk_draw_rect_options) c_int {
+    draw_rectRun(ui, name, x, y, width, height, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_rectRun(ui: *Ui, name: [*:0]const u8, x: f64, y: f64, width: f64, height: f64, o: *const ztk_draw_rect_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "rect" });
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .double = x });
+    try out.add(.{ .double = y });
+    try out.add(.{ .double = width });
+    try out.add(.{ .double = height });
+    try draw_rectPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_text(ui: *Ui, name: [*:0]const u8, x: f64, y: f64, text: [*:0]const u8, o: *const ztk_draw_text_options) c_int {
+    draw_textRun(ui, name, x, y, text, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_textRun(ui: *Ui, name: [*:0]const u8, x: f64, y: f64, text: [*:0]const u8, o: *const ztk_draw_text_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "text" });
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .double = x });
+    try out.add(.{ .double = y });
+    try out.add(try words.own(ui, text));
+    try draw_textPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_image(ui: *Ui, name: [*:0]const u8, photo: [*:0]const u8, x: f64, y: f64, width: f64, height: f64, o: *const ztk_draw_image_options) c_int {
+    draw_imageRun(ui, name, photo, x, y, width, height, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_imageRun(ui: *Ui, name: [*:0]const u8, photo: [*:0]const u8, x: f64, y: f64, width: f64, height: f64, o: *const ztk_draw_image_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "image" });
+    try out.add(try words.own(ui, name));
+    try out.add(try words.own(ui, photo));
+    try out.add(.{ .double = x });
+    try out.add(.{ .double = y });
+    try out.add(.{ .double = width });
+    try out.add(.{ .double = height });
+    try draw_imagePairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_push(ui: *Ui, name: [*:0]const u8, o: *const ztk_draw_push_options) c_int {
+    draw_pushRun(ui, name, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_pushRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_draw_push_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "push" });
+    try out.add(try words.own(ui, name));
+    try draw_pushPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_pop(ui: *Ui, name: [*:0]const u8) c_int {
+    draw_popRun(ui, name) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_popRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "pop" });
+    try out.add(try words.own(ui, name));
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_picture(ui: *Ui, name: [*:0]const u8, other: [*:0]const u8, o: *const ztk_draw_picture_options) c_int {
+    draw_pictureRun(ui, name, other, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_pictureRun(ui: *Ui, name: [*:0]const u8, other: [*:0]const u8, o: *const ztk_draw_picture_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "picture" });
+    try out.add(try words.own(ui, name));
+    try out.add(try words.own(ui, other));
+    try draw_picturePairs(ui, o, &out);
     try ui.run(out.items());
 }
 

@@ -232,6 +232,66 @@ pub const DrawStroke = struct {
     dash: ?[]const u8 = null,
     opacity: ?f64 = null,
 };
+/// A rect of a picture of `ztk::draw`: a box with radii and a border.
+pub const DrawRect = struct {
+    name: []const u8,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    /// A color of Tk or "#rrggbbaa"; black when it is not given.
+    color: ?[]const u8 = null,
+    /// One radius, or four as a Tcl list: top-left, top-right,
+    /// bottom-right, and bottom-left.
+    radius: ?[]const u8 = null,
+    /// Smooth corners (superellipses) in place of round ones.
+    smooth: ?bool = null,
+    /// The width of the border, inside the rect.
+    borderwidth: ?f64 = null,
+    bordercolor: ?[]const u8 = null,
+    opacity: ?f64 = null,
+};
+/// A line of text of a picture of `ztk::draw`, with the left end of its
+/// base line at (x, y).
+pub const DrawText = struct {
+    name: []const u8,
+    x: f64,
+    y: f64,
+    text: []const u8,
+    /// A font of Tk; TkDefaultFont when it is not given.
+    font: ?[]const u8 = null,
+    color: ?[]const u8 = null,
+    opacity: ?f64 = null,
+};
+/// A photo stretched to a rect of a picture of `ztk::draw`.
+pub const DrawImage = struct {
+    name: []const u8,
+    photo: []const u8,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    opacity: ?f64 = null,
+    /// The nearest pixel of the photo for each pixel, in place of the
+    /// bilinear filter.
+    nearest: ?bool = null,
+};
+/// A state of a picture of `ztk::draw` until its pop.
+pub const DrawPush = struct {
+    name: []const u8,
+    /// Six numbers as a Tcl list, "a b c d e f", as the transform of a
+    /// canvas item.
+    transform: ?[]const u8 = null,
+    /// "x y width height" in the units at the push.
+    clip: ?[]const u8 = null,
+    opacity: ?f64 = null,
+};
+/// Another picture drawn inside a picture of `ztk::draw`.
+pub const DrawPicture = struct {
+    name: []const u8,
+    other: []const u8,
+    transform: ?[]const u8 = null,
+};
 /// A font and a text to measure (`font measure`).
 pub const FontText = struct { font: []const u8, text: []const u8 };
 /// A font and an option of it, such as "-size" or "-ascent".

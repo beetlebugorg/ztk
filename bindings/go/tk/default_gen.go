@@ -158,6 +158,12 @@ var (
 	DrawCreate         = ztk.DrawCreate
 	NewDrawFill        = ztk.NewDrawFill
 	NewDrawStroke      = ztk.NewDrawStroke
+	NewDrawRect        = ztk.NewDrawRect
+	NewDrawText        = ztk.NewDrawText
+	NewDrawImage       = ztk.NewDrawImage
+	NewDrawPush        = ztk.NewDrawPush
+	DrawPop            = ztk.DrawPop
+	NewDrawPicture     = ztk.NewDrawPicture
 	DrawClear          = ztk.DrawClear
 	DrawDelete         = ztk.DrawDelete
 	DrawNames          = ztk.DrawNames

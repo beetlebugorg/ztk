@@ -842,6 +842,28 @@ func TestDraw(t *testing.T) {
 	if err := u.DrawStroke("tri", "M 0 20 h 20", DrawStroke{Width: Ptr(2.0), Cap: DrawCapRound, Join: DrawJoinBevel}); err != nil {
 		t.Fatal(err)
 	}
+	if err := u.DrawPush("tri", DrawPush{Transform: Ptr("1 0 0 1 4 0"), Clip: Ptr("0 0 40 40"), Opacity: Ptr(0.5)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawRect("tri", 0, 0, 10, 6, DrawRect{Color: Ptr("blue"), Radius: Ptr("2"), Smooth: Ptr(true), Borderwidth: Ptr(1.0), Bordercolor: Ptr("black")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawText("tri", 0, 20, "Hi", DrawText{Font: Ptr("TkDefaultFont"), Color: Ptr("black")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawImage("tri", "none", 0, 0, 4, 4, DrawImage{Nearest: Ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawPicture("tri", "other", DrawPicture{Transform: Ptr("2 0 0 2 0 0")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.DrawPop("tri"); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := u.Eval("ztk::draw", "info", "tri")
+	if n, _ := u.Eval("dict", "get", info, "commands"); n != "8" {
+		t.Fatalf("commands %q in %q, want 8", n, info)
+	}
 	if err := u.DrawFill("none", "M 0 0 h 1", DrawFill{}); err == nil {
 		t.Fatal("DrawFill of a picture that does not exist gave no error")
 	}

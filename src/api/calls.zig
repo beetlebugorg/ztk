@@ -356,6 +356,12 @@ pub const draw_fill = Call(.{ .name = "draw_fill", .head = &.{ "ztk::draw", "fil
 pub const draw_stroke = Call(.{ .name = "draw_stroke", .head = &.{ "ztk::draw", "stroke" }, .Options = t.DrawStroke, .positional = 2, .target = .ui, .doc = "Adds the stroke of a path, in the path data of SVG, to a picture (ztk::draw stroke)." });
 pub const draw_clear = Call(.{ .name = "draw_clear", .head = &.{ "ztk::draw", "clear" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes each fill and stroke of a picture (ztk::draw clear)." });
 pub const draw_delete = Call(.{ .name = "draw_delete", .head = &.{ "ztk::draw", "delete" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes a picture (ztk::draw delete)." });
+pub const draw_rect = Call(.{ .name = "draw_rect", .head = &.{ "ztk::draw", "rect" }, .Options = t.DrawRect, .positional = 5, .target = .ui, .doc = "Adds a rect with radii, smooth corners, and a border to a picture (ztk::draw rect)." });
+pub const draw_text = Call(.{ .name = "draw_text", .head = &.{ "ztk::draw", "text" }, .Options = t.DrawText, .positional = 4, .target = .ui, .doc = "Adds a line of text in a font of Tk to a picture, with the left end of its base line at the point (ztk::draw text)." });
+pub const draw_image = Call(.{ .name = "draw_image", .head = &.{ "ztk::draw", "image" }, .Options = t.DrawImage, .positional = 6, .target = .ui, .doc = "Adds a photo stretched to a rect to a picture (ztk::draw image)." });
+pub const draw_push = Call(.{ .name = "draw_push", .head = &.{ "ztk::draw", "push" }, .Options = t.DrawPush, .positional = 1, .target = .ui, .doc = "Starts a transform, a clip, and an opacity for the next commands of a picture, until the pop (ztk::draw push)." });
+pub const draw_pop = Call(.{ .name = "draw_pop", .head = &.{ "ztk::draw", "pop" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Ends the last push of a picture (ztk::draw pop)." });
+pub const draw_picture = Call(.{ .name = "draw_picture", .head = &.{ "ztk::draw", "picture" }, .Options = t.DrawPicture, .positional = 2, .target = .ui, .doc = "Draws another picture by its name inside a picture, with a transform (ztk::draw picture)." });
 pub const draw_names = Call(.{ .name = "draw_names", .head = &.{ "ztk::draw", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the pictures, as a Tcl list (ztk::draw names)." });
 
 pub const groups = .{
@@ -387,7 +393,7 @@ pub const groups = .{
     Group("debug", "The questions of ztk::debug about a widget: why, explain, geometry, style, and tree; the trace of the events; and the marks of the window.", .{ debug_why, debug_why_option, debug_explain, debug_explain_option, debug_geometry, debug_style, debug_tree, debug_click, debug_sources_on, debug_sources_off, debug_trace_start, debug_trace_stop, debug_trace_clear, debug_trace_status, debug_trace_records, debug_ran, debug_mark, debug_diff, debug_changes, debug_forget, debug_marks }),
     Group("game", "The loop of a game, its actions and axes, its generator of numbers, its view, and its saves.", .{ game_action, game_axis, game_axis_value, game_pressed, game_held, game_released, game_loop, game_draw, game_stop, game_pause, game_resume, game_step, game_time, game_info, game_pointers, game_random, game_random_int, game_seed, game_view, game_save, game_load }),
     Group("scene", "A canvas with a backdrop that draws once, and the animations of its items.", .{ scene_create, scene_backdrop, scene_paint, scene_animate, scene_stop, scene_info }),
-    Group("draw", "Pictures of the drawing API: fills and strokes of SVG paths, which a canvas item of the type picture shows.", .{ draw_create, draw_fill, draw_stroke, draw_clear, draw_delete, draw_names }),
+    Group("draw", "Pictures of the drawing API: fills and strokes of SVG paths, rects, texts, images, states, and other pictures, which a canvas item of the type picture shows.", .{ draw_create, draw_fill, draw_stroke, draw_rect, draw_text, draw_image, draw_push, draw_pop, draw_picture, draw_clear, draw_delete, draw_names }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

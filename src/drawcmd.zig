@@ -47,7 +47,8 @@ fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
     return app.picture(name);
 }
 
-const usage = "ztk::draw create|fill|stroke|clear|delete|names|info ?arg ...?";
+const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|names|info ?arg ...?";
+const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, names, or info";
 
 pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -61,10 +62,10 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (app.pictures.keys(), out) |k, *o| o.* = .{ .str = try al.dupe(u8, k) };
         return ztcl.value.newList(al, out);
     }
-    const subs = [_][]const u8{ "create", "fill", "stroke", "clear", "delete", "info" };
+    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "info" };
     for (subs) |x| {
         if (std.mem.eql(u8, sub, x)) break;
-    } else return it.fail("bad subcommand \"{s}\": must be create, fill, stroke, clear, delete, names, or info", .{sub});
+    } else return it.fail(bad_sub, .{sub});
     if (argv.len < 3) return it.wrongArgs(usage);
     const name = try it.str(argv[2]);
     if (std.mem.eql(u8, sub, "create")) {
@@ -102,8 +103,19 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         };
         return ztcl.value.newList(al, &items);
     }
+    if (std.mem.eql(u8, sub, "rect")) return cmdRect(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "text")) return cmdText(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "image")) return cmdImage(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "push")) return cmdPush(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "picture")) return cmdPicture(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "pop")) {
+        if (argv.len != 3) return it.wrongArgs("ztk::draw pop NAME");
+        try pic.pop(gpa);
+        repaint(app);
+        return Value.empty;
+    }
     const is_fill = std.mem.eql(u8, sub, "fill");
-    if (!is_fill and !std.mem.eql(u8, sub, "stroke")) return it.fail("bad subcommand \"{s}\": must be create, fill, stroke, clear, delete, names, or info", .{sub});
+    if (!is_fill and !std.mem.eql(u8, sub, "stroke")) return it.fail(bad_sub, .{sub});
     if (argv.len < 4 or argv.len % 2 != 0) return if (is_fill)
         it.wrongArgs("ztk::draw fill NAME PATHDATA ?-color COLOR? ?-opacity N?")
     else
@@ -156,6 +168,165 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         st.dasharray = dash.items;
         try pic.stroke(gpa, &path, st, paint);
     }
+    repaint(app);
+    return Value.empty;
+}
+
+/// A color of Tk or "#rrggbbaa" as sRGB with straight alpha, 0 to 1.
+fn colorArg(it: *ztcl.Interp, v: Value) ztcl.Error![4]f32 {
+    const text = try it.str(v);
+    const c = geom.Color.parseTkAlpha(text) orelse return it.fail("unknown color name \"{s}\"", .{text});
+    return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
+}
+
+fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
+    const t = try it.str(v);
+    return @import("options.zig").parseBool(t) orelse it.fail("expected boolean value but got \"{s}\"", .{t});
+}
+
+fn opacityArg(it: *ztcl.Interp, v: Value) ztcl.Error!f32 {
+    return @floatCast(std.math.clamp(try it.real(v), 0, 1));
+}
+
+/// A list of `n` numbers, such as the rect "x y width height".
+fn numsArg(comptime n: usize, it: *ztcl.Interp, v: Value, what: []const u8) ztcl.Error![n]f64 {
+    const l = try it.list(v);
+    if (l.len != n) return it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
+    var out: [n]f64 = undefined;
+    for (l, &out) |x, *o| {
+        o.* = try it.real(x);
+        if (!std.math.isFinite(o.*)) return it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
+    }
+    return out;
+}
+
+/// The transform "a b c d e f" of a canvas item: x' = a x + c y + e,
+/// y' = b x + d y + f.
+fn matArg(it: *ztcl.Interp, v: Value) ztcl.Error!draw.Mat {
+    const m = try numsArg(6, it, v, "transform");
+    return .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] };
+}
+
+/// The rect of the arguments X Y WIDTH HEIGHT from `at`.
+fn rectArgs(it: *ztcl.Interp, argv: []const Value, at: usize) ztcl.Error![4]f64 {
+    var r: [4]f64 = undefined;
+    for (&r, argv[at..][0..4]) |*o, v| {
+        o.* = try it.real(v);
+        if (!std.math.isFinite(o.*)) return it.fail("expected a number but got \"{s}\"", .{try it.str(v)});
+    }
+    return r;
+}
+
+fn cmdRect(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw rect NAME X Y WIDTH HEIGHT ?-color COLOR? ?-radius RADII? ?-smooth BOOL? ?-borderwidth N? ?-bordercolor COLOR? ?-opacity N?";
+    if (argv.len < 7 or (argv.len - 7) % 2 != 0) return it.wrongArgs(use);
+    const r = try rectArgs(it, argv, 3);
+    var st: draw.RectStyle = .{};
+    var i: usize = 7;
+    while (i + 1 < argv.len) : (i += 2) {
+        const opt = try it.str(argv[i]);
+        const v = argv[i + 1];
+        if (std.mem.eql(u8, opt, "-color")) {
+            st.color = try colorArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-radius")) {
+            const l = try it.list(v);
+            if (l.len == 1) {
+                st.radii = @splat(@floatCast(@max(try it.real(l[0]), 0)));
+            } else if (l.len == 4) {
+                for (&st.radii, l) |*o, x| o.* = @floatCast(@max(try it.real(x), 0));
+            } else return it.fail("bad radius \"{s}\": must be 1 or 4 numbers", .{try it.str(v)});
+        } else if (std.mem.eql(u8, opt, "-smooth")) {
+            st.smooth = try boolArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-borderwidth")) {
+            st.border_width = @floatCast(@max(try it.real(v), 0));
+        } else if (std.mem.eql(u8, opt, "-bordercolor")) {
+            st.border_color = try colorArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-opacity")) {
+            st.opacity = try opacityArg(it, v);
+        } else return it.fail("bad option \"{s}\": must be -color, -radius, -smooth, -borderwidth, -bordercolor, or -opacity", .{opt});
+    }
+    try pic.rect(app.gpa, r, st);
+    repaint(app);
+    return Value.empty;
+}
+
+fn cmdText(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw text NAME X Y TEXT ?-font FONT? ?-color COLOR? ?-opacity N?";
+    if (argv.len < 6 or (argv.len - 6) % 2 != 0) return it.wrongArgs(use);
+    const x = try it.real(argv[3]);
+    const y = try it.real(argv[4]);
+    const text = try it.str(argv[5]);
+    var st: draw.TextStyle = .{};
+    var i: usize = 6;
+    while (i + 1 < argv.len) : (i += 2) {
+        const opt = try it.str(argv[i]);
+        const v = argv[i + 1];
+        if (std.mem.eql(u8, opt, "-font")) {
+            st.font = try it.str(v);
+        } else if (std.mem.eql(u8, opt, "-color")) {
+            st.color = try colorArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-opacity")) {
+            st.opacity = try opacityArg(it, v);
+        } else return it.fail("bad option \"{s}\": must be -font, -color, or -opacity", .{opt});
+    }
+    try pic.text(app.gpa, x, y, text, st);
+    repaint(app);
+    return Value.empty;
+}
+
+fn cmdImage(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw image NAME PHOTO X Y WIDTH HEIGHT ?-opacity N? ?-nearest BOOL?";
+    if (argv.len < 8 or (argv.len - 8) % 2 != 0) return it.wrongArgs(use);
+    const photo = try it.str(argv[3]);
+    const r = try rectArgs(it, argv, 4);
+    var st: draw.ImageStyle = .{};
+    var i: usize = 8;
+    while (i + 1 < argv.len) : (i += 2) {
+        const opt = try it.str(argv[i]);
+        const v = argv[i + 1];
+        if (std.mem.eql(u8, opt, "-opacity")) {
+            st.opacity = try opacityArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-nearest")) {
+            st.nearest = try boolArg(it, v);
+        } else return it.fail("bad option \"{s}\": must be -opacity or -nearest", .{opt});
+    }
+    try pic.image(app.gpa, photo, r, st);
+    repaint(app);
+    return Value.empty;
+}
+
+fn cmdPush(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw push NAME ?-transform MATRIX? ?-clip RECT? ?-opacity N?";
+    if ((argv.len - 3) % 2 != 0) return it.wrongArgs(use);
+    var st: draw.State = .{};
+    var i: usize = 3;
+    while (i + 1 < argv.len) : (i += 2) {
+        const opt = try it.str(argv[i]);
+        const v = argv[i + 1];
+        if (std.mem.eql(u8, opt, "-transform")) {
+            st.transform = try matArg(it, v);
+        } else if (std.mem.eql(u8, opt, "-clip")) {
+            st.clip = try numsArg(4, it, v, "clip");
+        } else if (std.mem.eql(u8, opt, "-opacity")) {
+            st.opacity = try opacityArg(it, v);
+        } else return it.fail("bad option \"{s}\": must be -transform, -clip, or -opacity", .{opt});
+    }
+    try pic.push(app.gpa, st);
+    repaint(app);
+    return Value.empty;
+}
+
+fn cmdPicture(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw picture NAME OTHER ?-transform MATRIX?";
+    if (argv.len != 4 and argv.len != 6) return it.wrongArgs(use);
+    const other = try it.str(argv[3]);
+    var m: draw.Mat = .identity;
+    if (argv.len == 6) {
+        const opt = try it.str(argv[4]);
+        if (!std.mem.eql(u8, opt, "-transform")) return it.fail("bad option \"{s}\": must be -transform", .{opt});
+        m = try matArg(it, argv[5]);
+    }
+    try pic.picture(app.gpa, .{ .name = other }, m);
     repaint(app);
     return Value.empty;
 }

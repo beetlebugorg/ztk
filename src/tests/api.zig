@@ -1081,8 +1081,14 @@ test "api: the pictures of ztk::draw, native and through the calls" {
     try t.expectEqualStrings("sq", try ui.drawCreate("sq"));
     try ui.drawFill(.{ .name = "sq", .d = "M 0 0 h 10 v 10 h -10 Z", .color = "#00ff00", .opacity = 0.5 });
     try ui.drawStroke(.{ .name = "sq", .d = "M 0 12 h 10", .color = "black", .width = 2, .cap = .round, .join = .bevel, .dash = "3 2" });
+    try ui.drawPush(.{ .name = "sq", .transform = "1 0 0 1 20 0", .clip = "0 0 40 40", .opacity = 0.5 });
+    try ui.drawRect(.{ .name = "sq", .x = 0, .y = 0, .width = 10, .height = 6, .color = "red", .radius = "2", .smooth = true, .borderwidth = 1, .bordercolor = "blue" });
+    try ui.drawText(.{ .name = "sq", .x = 0, .y = 20, .text = "Hi", .font = "TkDefaultFont", .color = "black" });
+    try ui.drawImage(.{ .name = "sq", .photo = "none", .x = 0, .y = 0, .width = 4, .height = 4, .nearest = true });
+    try ui.drawPicture(.{ .name = "sq", .other = "tri", .transform = "0.5 0 0 0.5 0 0" });
+    try ui.drawPop("sq");
     try t.expectEqualStrings("tri sq", try ui.drawNames());
-    try t.expectEqualStrings("2", try ui.it.str(try ui.it.eval("dict get [ztk::draw info sq] commands")));
+    try t.expectEqualStrings("8", try ui.it.str(try ui.it.eval("dict get [ztk::draw info sq] commands")));
     // A canvas item shows the native picture.
     _ = try ui.it.eval("canvas .dc -width 60 -height 40; pack .dc; .dc create picture 10 10 -picture tri -tags t");
     try ui.update();

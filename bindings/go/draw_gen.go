@@ -3,7 +3,7 @@
 
 package ztk
 
-// Pictures of the drawing API: fills and strokes of SVG paths, which a canvas item of the type picture shows.
+// Pictures of the drawing API: fills and strokes of SVG paths, rects, texts, images, states, and other pictures, which a canvas item of the type picture shows.
 
 /*
 #include <stdlib.h>
@@ -81,6 +81,128 @@ func (o DrawStroke) c(u *App) (*C.ztk_draw_stroke_options, error) {
 	return c, nil
 }
 
+// A rect of a picture of `ztk::draw`: a box with radii and a border.
+// A nil field keeps its value.
+type DrawRect struct {
+	Color       *string
+	Radius      *string
+	Smooth      *bool
+	Borderwidth *float64
+	Bordercolor *string
+	Opacity     *float64
+}
+
+func (o DrawRect) c(u *App) (*C.ztk_draw_rect_options, error) {
+	c := (*C.ztk_draw_rect_options)(u.sc.alloc(C.sizeof_ztk_draw_rect_options))
+	ps := &u.sc
+	if o.Color != nil {
+		c.color = ps.str(*o.Color)
+	}
+	if o.Radius != nil {
+		c.radius = ps.str(*o.Radius)
+	}
+	if o.Smooth != nil {
+		c.set_smooth = true
+		c.smooth = C.bool(*o.Smooth)
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.double(*o.Borderwidth)
+	}
+	if o.Bordercolor != nil {
+		c.bordercolor = ps.str(*o.Bordercolor)
+	}
+	if o.Opacity != nil {
+		c.set_opacity = true
+		c.opacity = C.double(*o.Opacity)
+	}
+	return c, nil
+}
+
+// A line of text of a picture of `ztk::draw`, with the left end of its
+// base line at (x, y).
+// A nil field keeps its value.
+type DrawText struct {
+	Font    *string
+	Color   *string
+	Opacity *float64
+}
+
+func (o DrawText) c(u *App) (*C.ztk_draw_text_options, error) {
+	c := (*C.ztk_draw_text_options)(u.sc.alloc(C.sizeof_ztk_draw_text_options))
+	ps := &u.sc
+	if o.Font != nil {
+		c.font = ps.str(*o.Font)
+	}
+	if o.Color != nil {
+		c.color = ps.str(*o.Color)
+	}
+	if o.Opacity != nil {
+		c.set_opacity = true
+		c.opacity = C.double(*o.Opacity)
+	}
+	return c, nil
+}
+
+// A photo stretched to a rect of a picture of `ztk::draw`.
+// A nil field keeps its value.
+type DrawImage struct {
+	Opacity *float64
+	Nearest *bool
+}
+
+func (o DrawImage) c(u *App) (*C.ztk_draw_image_options, error) {
+	c := (*C.ztk_draw_image_options)(u.sc.alloc(C.sizeof_ztk_draw_image_options))
+	if o.Opacity != nil {
+		c.set_opacity = true
+		c.opacity = C.double(*o.Opacity)
+	}
+	if o.Nearest != nil {
+		c.set_nearest = true
+		c.nearest = C.bool(*o.Nearest)
+	}
+	return c, nil
+}
+
+// A state of a picture of `ztk::draw` until its pop.
+// A nil field keeps its value.
+type DrawPush struct {
+	Transform *string
+	Clip      *string
+	Opacity   *float64
+}
+
+func (o DrawPush) c(u *App) (*C.ztk_draw_push_options, error) {
+	c := (*C.ztk_draw_push_options)(u.sc.alloc(C.sizeof_ztk_draw_push_options))
+	ps := &u.sc
+	if o.Transform != nil {
+		c.transform = ps.str(*o.Transform)
+	}
+	if o.Clip != nil {
+		c.clip = ps.str(*o.Clip)
+	}
+	if o.Opacity != nil {
+		c.set_opacity = true
+		c.opacity = C.double(*o.Opacity)
+	}
+	return c, nil
+}
+
+// Another picture drawn inside a picture of `ztk::draw`.
+// A nil field keeps its value.
+type DrawPicture struct {
+	Transform *string
+}
+
+func (o DrawPicture) c(u *App) (*C.ztk_draw_picture_options, error) {
+	c := (*C.ztk_draw_picture_options)(u.sc.alloc(C.sizeof_ztk_draw_picture_options))
+	ps := &u.sc
+	if o.Transform != nil {
+		c.transform = ps.str(*o.Transform)
+	}
+	return c, nil
+}
+
 // DrawCreate makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create).
 func (u *App) DrawCreate(name string) (string, error) {
 	var err error
@@ -130,6 +252,107 @@ func (u *App) DrawStroke(name string, d string, o DrawStroke) error {
 		return u.queue(op_draw_stroke, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(dC))), uint64(uintptr(unsafe.Pointer(c))))
 	}
 	err = u.check(C.ztk_draw_stroke(u.abi(), nameC, dC, c))
+	return err
+}
+
+// DrawRect adds a rect with radii, smooth corners, and a border to a picture (ztk::draw rect).
+func (u *App) DrawRect(name string, x float64, y float64, width float64, height float64, o DrawRect) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_rect, uint64(uintptr(unsafe.Pointer(nameC))), floatWord(x), floatWord(y), floatWord(width), floatWord(height), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_rect(u.abi(), nameC, C.double(x), C.double(y), C.double(width), C.double(height), c))
+	return err
+}
+
+// DrawText adds a line of text in a font of Tk to a picture, with the left end of its base line at the point (ztk::draw text).
+func (u *App) DrawText(name string, x float64, y float64, text string, o DrawText) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	textC := u.sc.str(text)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_text, uint64(uintptr(unsafe.Pointer(nameC))), floatWord(x), floatWord(y), uint64(uintptr(unsafe.Pointer(textC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_text(u.abi(), nameC, C.double(x), C.double(y), textC, c))
+	return err
+}
+
+// DrawImage adds a photo stretched to a rect to a picture (ztk::draw image).
+func (u *App) DrawImage(name string, photo string, x float64, y float64, width float64, height float64, o DrawImage) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	photoC := u.sc.str(photo)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_image, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(photoC))), floatWord(x), floatWord(y), floatWord(width), floatWord(height), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_image(u.abi(), nameC, photoC, C.double(x), C.double(y), C.double(width), C.double(height), c))
+	return err
+}
+
+// DrawPush starts a transform, a clip, and an opacity for the next commands of a picture, until the pop (ztk::draw push).
+func (u *App) DrawPush(name string, o DrawPush) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_push, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_push(u.abi(), nameC, c))
+	return err
+}
+
+// DrawPop ends the last push of a picture (ztk::draw pop).
+func (u *App) DrawPop(name string) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_draw_pop, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
+	err = u.check(C.ztk_draw_pop(u.abi(), nameC))
+	return err
+}
+
+// DrawPicture draws another picture by its name inside a picture, with a transform (ztk::draw picture).
+func (u *App) DrawPicture(name string, other string, o DrawPicture) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	otherC := u.sc.str(other)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_picture, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(otherC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_picture(u.abi(), nameC, otherC, c))
 	return err
 }
 

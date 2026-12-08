@@ -751,6 +751,36 @@ func NewDrawStroke(name string, d string, o DrawStroke) error {
 	return Default().DrawStroke(name, d, o)
 }
 
+// NewDrawRect adds a rect with radii, smooth corners, and a border to a picture (ztk::draw rect).
+func NewDrawRect(name string, x float64, y float64, width float64, height float64, o DrawRect) error {
+	return Default().DrawRect(name, x, y, width, height, o)
+}
+
+// NewDrawText adds a line of text in a font of Tk to a picture, with the left end of its base line at the point (ztk::draw text).
+func NewDrawText(name string, x float64, y float64, text string, o DrawText) error {
+	return Default().DrawText(name, x, y, text, o)
+}
+
+// NewDrawImage adds a photo stretched to a rect to a picture (ztk::draw image).
+func NewDrawImage(name string, photo string, x float64, y float64, width float64, height float64, o DrawImage) error {
+	return Default().DrawImage(name, photo, x, y, width, height, o)
+}
+
+// NewDrawPush starts a transform, a clip, and an opacity for the next commands of a picture, until the pop (ztk::draw push).
+func NewDrawPush(name string, o DrawPush) error {
+	return Default().DrawPush(name, o)
+}
+
+// DrawPop ends the last push of a picture (ztk::draw pop).
+func DrawPop(name string) error {
+	return Default().DrawPop(name)
+}
+
+// NewDrawPicture draws another picture by its name inside a picture, with a transform (ztk::draw picture).
+func NewDrawPicture(name string, other string, o DrawPicture) error {
+	return Default().DrawPicture(name, other, o)
+}
+
 // DrawClear removes each fill and stroke of a picture (ztk::draw clear).
 func DrawClear(name string) error {
 	return Default().DrawClear(name)

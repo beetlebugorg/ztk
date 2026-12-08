@@ -60,6 +60,55 @@ test "draw: the errors of ztk::draw" {
     try t.expectEqualStrings("bad path data \"L 1 1\"", try h.evalError("ztk::draw fill a {L 1 1}"));
     try t.expectEqualStrings("bad option \"-width\": must be -color or -opacity", try h.evalError("ztk::draw fill a {M 0 0 L 1 0 L 0 1 Z} -width 2"));
     try t.expectEqualStrings("bad join \"x\": must be miter, round, or bevel", try h.evalError("ztk::draw stroke a {M 0 0 L 1 1} -join x"));
-    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, clear, delete, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("bad radius \"1 2\": must be 1 or 4 numbers", try h.evalError("ztk::draw rect a 0 0 10 10 -radius {1 2}"));
+    try t.expectEqualStrings("bad transform \"1 0 0\": must be a list of 6 numbers", try h.evalError("ztk::draw push a -transform {1 0 0}"));
+    try t.expectEqualStrings("bad option \"-font\": must be -opacity or -nearest", try h.evalError("ztk::draw image a ph 0 0 4 4 -font x"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("ztk::draw rect a 0 0 10 10 -smooth maybe"));
     try t.expectEqualStrings("a", try h.eval("ztk::draw names"));
+}
+
+test "draw: a picture item shows the rects, the states, the images, and the pictures of its picture" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo dots -width 2 -height 1
+        \\dots put {{#ff0000 #0000ff}}
+        \\ztk::draw create dot
+        \\ztk::draw rect dot 0 0 6 6 -color #00ff00
+        \\ztk::draw create p
+        \\ztk::draw rect p 0 0 40 20 -color #ff0000 -borderwidth 4 -bordercolor #0000ff
+        \\ztk::draw push p -transform {1 0 0 1 50 0} -clip {50 0 20 10}
+        \\ztk::draw rect p 0 0 40 20 -color #ff0000
+        \\ztk::draw pop p
+        \\ztk::draw image p dots 0 30 20 10 -nearest 1
+        \\ztk::draw picture p dot -transform {2 0 0 2 50 30}
+        \\ztk::draw text p 0 70 Hi -color #000000
+        \\canvas .c -width 200 -height 100 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create picture 0 0 -picture p
+        \\update
+    );
+    // A box quad with its border.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 20, 10));
+    try t.expectEqual([3]u8{ 0, 0, 255 }, pixel(&h, 1, 10));
+    // The push moves the rect by 50, and its clip, in the units at the
+    // push, keeps 20 by 10 of it.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 60, 5));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 60, 15));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 80, 5));
+    // The photo with the nearest filter: two blocks of 10 by 10.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 2, 35));
+    try t.expectEqual([3]u8{ 0, 0, 255 }, pixel(&h, 17, 35));
+    // The picture "dot" at 2 times its size.
+    try t.expectEqual([3]u8{ 0, 255, 0 }, pixel(&h, 61, 41));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 64, 44));
+    // The text: some dark pixels above its base line.
+    var dark = false;
+    for (0..20) |x| for (58..70) |y| {
+        if (pixel(&h, x, y)[0] < 100) dark = true;
+    };
+    try t.expect(dark);
+    // The box takes the moved rect before its clip, and no picture by name.
+    try t.expectEqualStrings("commands 7 bbox {0.0 0.0 90.0 70.0}", try h.eval("ztk::draw info p"));
 }
