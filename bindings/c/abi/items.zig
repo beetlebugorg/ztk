@@ -53,6 +53,7 @@ export fn ztk_canvas_coords(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]c
 }
 
 fn canvas_coordsRun(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]const u8) ztk.abi.Error!void {
+    if (try ztk.abi.fast.canvas_coords(ui, w, item, coords)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "coords" });
@@ -98,6 +99,7 @@ export fn ztk_canvas_move(ui: *Ui, w: u64, item: [*:0]const u8, dx: i64, dy: i64
 }
 
 fn canvas_moveRun(ui: *Ui, w: u64, item: [*:0]const u8, dx: i64, dy: i64) ztk.abi.Error!void {
+    if (try ztk.abi.fast.canvas_move(ui, w, item, dx, dy)) return;
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "move" });

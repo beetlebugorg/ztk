@@ -700,6 +700,39 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
     try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
 }
 
+test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
+    const abi = @import("../abi.zig");
+    const fast = abi.fast;
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    _ = try ui.it.eval("canvas .a; canvas .b; foreach w {.a .b} { $w create rectangle 1 2 3 4 -tags r; $w create line 0 0 5 5 -tags r; $w create oval 0 0 9 9 }");
+    const h = try c.handle(".a");
+    const before = ui.it.compute_limit;
+    try t.expect(try fast.canvas_move(&c, h, "r", 3, -4));
+    try t.expectEqual(before - 1, ui.it.compute_limit);
+    try t.expect(try fast.canvas_coords(&c, h, "3", "10 11 2c 13"));
+    try t.expect(try fast.canvas_coords(&c, h, "2", "0 0 1 1 2 2"));
+    _ = try ui.it.eval(".b move r 3 -4; .b coords 3 10 11 2c 13; .b coords 2 0 0 1 1 2 2");
+    inline for (.{ "1", "2", "3" }) |id| {
+        const x = try ui.it.str(try ui.it.eval(".a coords " ++ id));
+        const y = try ui.it.str(try ui.it.eval(".b coords " ++ id));
+        try t.expectEqualStrings(y, x);
+    }
+    // No item: nothing changes, as in Tcl.
+    try t.expect(try fast.canvas_move(&c, h, "nothing", 1, 1));
+    try t.expect(try fast.canvas_coords(&c, h, "nothing", "1 2 3 4"));
+    // A bad distance or count is the error of Tcl.
+    try t.expectError(error.Refused, fast.canvas_coords(&c, h, "1", "1 2 x 4"));
+    try t.expectError(error.Refused, fast.canvas_coords(&c, h, "1", "1 2 3"));
+    // Another class, or a trace on the command: the path of Tcl.
+    _ = try ui.it.eval("label .l; proc saw args {}; trace add execution .b enter saw");
+    try t.expect(!try fast.canvas_move(&c, try c.handle(".l"), "1", 1, 1));
+    try t.expect(!try fast.canvas_move(&c, try c.handle(".b"), "1", 1, 1));
+}
+
 test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
     const abi = @import("../abi.zig");
     const fast = abi.fast;

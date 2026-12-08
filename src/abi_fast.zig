@@ -22,6 +22,9 @@ const std = @import("std");
 const abi = @import("abi.zig");
 const entry = @import("widgets/entry.zig");
 const pack_mod = @import("pack.zig");
+const canvas = @import("canvas/canvas.zig");
+const canvas_cmds = @import("canvas/subcommands.zig");
+const canvas_search = @import("canvas/search.zig");
 const options = @import("options.zig");
 const api_types = @import("api/types.zig");
 
@@ -164,4 +167,30 @@ fn pixels(app: anytype, v: i64) ?i32 {
     const text = std.fmt.bufPrint(&buf, "{d}", .{v}) catch return null;
     const px = options.parsePixels(text, app.scaling) orelse return null;
     return if (px < 0) null else px;
+}
+
+/// `$w move tagOrId dx dy` of a canvas, with the numbers as they are.
+pub fn canvas_move(ui: *Ui, h: u64, item: [*:0]const u8, dx: i64, dy: i64) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!canvas.isCanvas(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    const it = app.it;
+    const list = canvas_search.matching(w, it, .{ .str = std.mem.span(item) }) catch |e| return abi.refused(e);
+    canvas_cmds.moveItems(w, it, list, @floatFromInt(dx), @floatFromInt(dy)) catch |e| return abi.refused(e);
+    return true;
+}
+
+/// `$w coords tagOrId coords` of a canvas, with the list of coordinates.
+pub fn canvas_coords(ui: *Ui, h: u64, item: [*:0]const u8, coords: [*:0]const u8) Error!bool {
+    const w = (try ui.fastWidget(h)) orelse return false;
+    if (!canvas.isCanvas(w)) return false;
+    const app = ui.app;
+    app.enter();
+    defer app.leave();
+    const it = app.it;
+    const x = (canvas_search.first(w, it, .{ .str = std.mem.span(item) }) catch |e| return abi.refused(e)) orelse return true;
+    canvas_cmds.coordsOf(w, it, x, &.{.{ .str = std.mem.span(coords) }}) catch |e| return abi.refused(e);
+    return true;
 }
