@@ -36,4 +36,28 @@ fn bench() {
     time("Set", n, || {
         l.set(LabelOptions { text: Some("hi".into()), width: Some(10), ..Default::default() }).unwrap();
     });
+    // The calls with a typed path in libztk (src/abi_fast.zig).
+    let f = ztk.frame(&ztk.root(), FrameOptions::default()).unwrap();
+    time("Pack", n, || {
+        f.w.pack(Pack { side: Some(Side::Left), padx: Some(2), ..Default::default() }).unwrap();
+    });
+    // In a frame of its own: the root has windows of pack.
+    let gp = ztk.frame(&ztk.root(), FrameOptions::default()).unwrap();
+    let g = ztk.frame(&gp.w, FrameOptions::default()).unwrap();
+    time("Grid", n, || {
+        g.w.grid(Grid { row: Some(1), column: Some(2), sticky: Some("nsew".into()), padx: Some(2), ..Default::default() }).unwrap();
+    });
+    let c = ztk.canvas(&ztk.root(), CanvasOptions::default()).unwrap();
+    ztk.eval(&[&c.w.path, "create", "rectangle", "10", "10", "20", "20"]).unwrap();
+    time("CanvasMove", n, || {
+        c.w.canvas_move("1", 1, 0).unwrap();
+    });
+    time("CanvasCoords", n, || {
+        c.w.canvas_coords("1", "10 10 20 20").unwrap();
+    });
+    let mut k = 0;
+    time("CanvasItemcfg", n, || {
+        k += 1;
+        c.w.canvas_itemconfigure("1", "-fill", if k & 1 == 1 { "red" } else { "blue" }).unwrap();
+    });
 }
