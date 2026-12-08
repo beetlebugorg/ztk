@@ -26,7 +26,16 @@ The `ztk` program gives a script `file`, `channels`, and `clock` by default, so 
 
 ## Does it work with screen readers?
 
-In the browser, ztk keeps a hidden tree of elements with ARIA roles and names over the canvas. On Windows, UI Automation finds each widget of a window ([Screen readers](platforms/windows/widgets.md#screen-readers)). Native accessibility on the other systems is planned.
+Yes, on most systems. In the browser, ztk keeps a hidden tree of elements with ARIA roles and names over the canvas. On the desktop and on iOS, the screen reader of the system reads the Tk widgets of each window, follows the keyboard focus, and presses a button:
+
+| System | Screen reader | Page |
+|---|---|---|
+| Windows | Narrator and the others, through UI Automation | [Screen readers](platforms/windows/widgets.md#screen-readers) |
+| macOS | VoiceOver, through the accessibility API of AppKit | [VoiceOver](platforms/macos/features.md#voiceover) |
+| Linux on Wayland | Orca, through AT-SPI | [Screen readers](platforms/linux/features.md#screen-readers) |
+| iOS | VoiceOver | [VoiceOver](platforms/ios/features.md#voiceover) |
+
+On Android, TalkBack reads the native views of `ztk::android`, and the Tk widgets are not in its tree yet. On X11 a screen reader does not see the widgets. `tk accessible check_screenreader` gives 1 where the backend gives the tree to a screen reader ([`tk accessible`](commands/accessible.md)).
 
 ## Who wrote ztk?
 
