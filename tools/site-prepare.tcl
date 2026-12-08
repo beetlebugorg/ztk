@@ -157,6 +157,12 @@ puts "site-prepare: no picture with the same pixels as another and no note"
 set python [expr {[auto_execok python3] ne "" ? "python3" : "python"}]
 if {[catch {exec $python -I tools/pictures.py [file join $out shots] 2>@1} text]} { fail "tools/pictures.py failed:\n$text" }
 puts "site-prepare: shots/, [lindex [split [string trim $text] \n] end]"
+# The pictures of the row "On the desktop": each app in the window frame
+# of the theme, made by the ztk of the build (tools/desk-shots.tcl).
+if {[catch {exec $ztk --headless --allow exec,file,channels,env tools/desk-shots.tcl [file join $out shots] $ztk 2>@1} text]} {
+    fail "tools/desk-shots.tcl failed:\n$text"
+}
+puts "site-prepare: shots/, the pictures of the desktop apps"
 # The still pictures of the apps of the site that run from a bundle
 # (build-docs.py APPS): NAME-live-SCHEME.png.
 foreach {name still} {observe examples/observe-mock/shots/observe-overview-live} {

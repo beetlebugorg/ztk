@@ -35,15 +35,15 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 #### On the desktop
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/desk-spreadsheet-dark.png">
-  <img src="docs/site/shots/desk-spreadsheet-light.png" width="640" alt="The Spreadsheet example in a window: a formula bar, Undo, Copy, and Paste buttons, number formats, and a grid of costs by quarter with totals and percent shares.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://beetlebug.org/ztk/assets/shots/desk-spreadsheet-dark.png">
+  <img src="https://beetlebug.org/ztk/assets/shots/desk-spreadsheet-light.png" width="640" alt="The Spreadsheet example in a window: a formula bar, Undo, Copy, and Paste buttons, number formats, and a grid of costs by quarter with totals and percent shares.">
 </picture>
 
 *A spreadsheet with 10,000 rows and formulas: [`examples/spreadsheet.tcl`](examples/spreadsheet.tcl).*
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/site/shots/desk-vector-dashboard-dark.png">
-  <img src="docs/site/shots/desk-vector-dashboard-light.png" width="830" alt="Two windows side by side. On the left, the Vector example: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, a status board titled Print farm with three colored tiles and a list of five print jobs with status badges.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://beetlebug.org/ztk/assets/shots/desk-vector-dashboard-dark.png">
+  <img src="https://beetlebug.org/ztk/assets/shots/desk-vector-dashboard-light.png" width="830" alt="Two windows side by side. On the left, the Vector example: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, a status board titled Print farm with three colored tiles and a list of five print jobs with status badges.">
 </picture>
 
 *A vector drawing tool and a status board: [`examples/vector.tcl`](examples/vector.tcl) and [`examples/dashboard.tcl`](examples/dashboard.tcl).*
