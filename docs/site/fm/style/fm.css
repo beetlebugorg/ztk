@@ -24,6 +24,7 @@
  * a row of small pictures below the <h1>, each with a one-line caption,
  * in the first screen at 1280 by 800 and at 390 by 844. */
 :is(.prose, .fm-part, body) .ztk-sheet { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; list-style: none; margin: 4px 0 14px; padding: 0; }
+:is(.prose, .fm-part, body) .ztk-sheet > li.break { flex-basis: 100%; height: 0; margin: 0; padding: 0; }
 :is(.prose, .fm-part, body) .ztk-sheet li { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; }
 :is(.prose, .fm-part, body) .ztk-sheet a { display: block; line-height: 0; }
 :is(.prose, .fm-part, body) .ztk-sheet img { display: block; margin: 0; max-width: 112px; height: auto; border: 1px solid var(--line); border-radius: 4px; }

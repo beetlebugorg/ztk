@@ -201,7 +201,7 @@ command ttk::button {
         } normal -note {The `state` command does not change the option.}
     }
     option -style {
-        look {TButton Primary.TButton} -with {-text Save}
+        look {TButton Primary.TButton Danger.TButton} -with {-text Save}
         value STYLE
         type {style name}
         default {}

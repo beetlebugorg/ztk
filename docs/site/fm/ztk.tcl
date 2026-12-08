@@ -687,6 +687,7 @@ proc z::sheet {title body at} {
     }
     set states {}
     set other {}
+    set colors {}
     foreach item $lookList {
         if {[dict get $item widget] ne $title} { continue }
         set file [dict get $item file]
@@ -694,6 +695,9 @@ proc z::sheet {title body at} {
             lappend states $file [dict get $item value]
         } elseif {[string match */state-0-* $file]} {
             lappend other $file [dict get $item value]
+        }
+        if {[string match */style-0-* $file]} {
+            lappend colors $file [dict get $item value]
         }
     }
     if {![llength $states]} { set states $other }
@@ -710,7 +714,8 @@ proc z::sheet {title body at} {
     }
     set cells {}
     set looks {linux Sample}
-    if {[differs $sampleBoxes $slug]} { lappend looks mobile Phone }
+    # One sample: the page shows the widget one time, then its states and
+    # its colors.
     foreach {look caption} $looks {
         set light samples/$slug/$look-light.png
         set dark samples/$slug/$look-dark.png
@@ -726,6 +731,15 @@ proc z::sheet {title body at} {
     foreach {file value} [lrange $states 0 9] {
         set caption [expr {$value eq "" ? "normal" : $value}]
         set alt "$title in the state $caption."
+        append cells [sheetCell $top looks/$file-light.png looks/$file-dark.png $alt $caption 2]
+    }
+    # The colors: the looks of the option -style, such as Primary.TButton
+    # (green) and Danger.TButton (red), each named by its color class.
+    # The colors start a row of their own.
+    if {[llength $colors]} { append cells "<li class=\"break\" aria-hidden=\"true\"></li>" }
+    foreach {file value} [lrange $colors 0 9] {
+        set caption [expr {[regexp {^([A-Za-z]+)\.} $value -> c] ? [string tolower $c] : "default"}]
+        set alt "$title with the style $value."
         append cells [sheetCell $top looks/$file-light.png looks/$file-dark.png $alt $caption 2]
     }
     variable sheetMode
