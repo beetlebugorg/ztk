@@ -611,3 +611,42 @@ test "api: the methods of the widgets of calls.zig" {
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
     try pw.paneAdd((try api.Frame.create(&ui, pw, .{})).widget);
 }
+
+test "api: the C ABI runs a widget command from the handle, as Tcl would" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    const e = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
+    const h = try c.handle(e.path);
+    const p: abi.Value = .{ .str = e.path };
+
+    try c.runWidget(h, &.{ p, .{ .str = "insert" }, .{ .str = "end" }, .{ .str = "hi" } });
+    try t.expectEqualStrings("hi", try c.runWidgetText(h, &.{ p, .{ .str = "get" } }));
+
+    // One compute unit, as a call through Tcl spends.
+    const before = ui.it.compute_limit;
+    _ = try c.runWidgetText(h, &.{ p, .{ .str = "get" } });
+    const direct = before - ui.it.compute_limit;
+    const before2 = ui.it.compute_limit;
+    _ = try c.runText(&.{ p, .{ .str = "get" } });
+    try t.expectEqual(before2 - ui.it.compute_limit, direct);
+
+    // A bad subcommand is an error, with the message of Tcl.
+    try t.expectError(error.Refused, c.runWidgetText(h, &.{ p, .{ .str = "nosuch" } }));
+
+    // With a trace of execution, the call goes through Tcl.
+    var buf: [128]u8 = undefined;
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "proc saw args {{incr ::seen}}; trace add execution {s} enter saw", .{e.path}));
+    _ = try ui.it.eval("set ::seen 0");
+    _ = try c.runWidgetText(h, &.{ p, .{ .str = "get" } });
+    try t.expectEqualStrings("1", try ui.it.str(try ui.it.eval("set ::seen")));
+
+    // After a script deleted the command, the call goes through Tcl too.
+    const e2 = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
+    const h2 = try c.handle(e2.path);
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "rename {s} {{}}", .{e2.path}));
+    try t.expectError(error.Refused, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
+}

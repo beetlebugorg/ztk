@@ -424,7 +424,15 @@ fn glue(w: *Writer, comptime G: type) !void {
             }
         }
         if (comptime hasOpts(c)) try w.print("    try {s}Pairs(ui, o, &out);\n", .{comptime cTypeName(c.Options)});
-        try w.writeAll(switch (c.Result) {
+        // A call of the command of the widget itself ($w first) runs it
+        // from the handle, with no lookup of the command (Ui.runWidget).
+        if (comptime onWidget(c) and c.head.len > 0 and std.mem.eql(u8, c.head[0], "$w")) try w.writeAll(switch (c.Result) {
+            void => "    try ui.runWidget(w, out.items());\n}\n",
+            []const u8 => "    return ui.runWidgetText(w, out.items());\n}\n",
+            i64 => "    return root.parseInt(try ui.runWidgetText(w, out.items()));\n}\n",
+            bool => "    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;\n}\n",
+            else => unreachable,
+        }) else try w.writeAll(switch (c.Result) {
             void => "    try ui.run(out.items());\n}\n",
             []const u8 => "    return ui.runText(out.items());\n}\n",
             i64 => "    return root.parseInt(try ui.runText(out.items()));\n}\n",

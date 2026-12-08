@@ -41,7 +41,7 @@ fn treeview_insertRun(ui: *Ui, w: u64, parent: [*:0]const u8, index: [*:0]const 
     try out.add(.{ .str = std.mem.span(parent) });
     try out.add(.{ .str = std.mem.span(index) });
     try tree_itemPairs(ui, o, &out);
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_treeview_delete(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
@@ -54,7 +54,7 @@ fn treeview_deleteRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });
     try out.add(.{ .str = std.mem.span(item) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_treeview_children(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
@@ -69,7 +69,7 @@ fn treeview_childrenRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]co
     try out.add(try path(ui, w));
     try out.add(.{ .str = "children" });
     try out.add(.{ .str = std.mem.span(item) });
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_treeview_set_cell(ui: *Ui, w: u64, item: [*:0]const u8, column: [*:0]const u8, value: [*:0]const u8) c_int {
@@ -84,7 +84,7 @@ fn treeview_set_cellRun(ui: *Ui, w: u64, item: [*:0]const u8, column: [*:0]const
     try out.add(.{ .str = std.mem.span(item) });
     try out.add(.{ .str = std.mem.span(column) });
     try out.add(.{ .str = std.mem.span(value) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_treeview_selection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
@@ -98,7 +98,7 @@ fn treeview_selectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "selection" });
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_treeview_select(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
@@ -112,7 +112,7 @@ fn treeview_selectRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(.{ .str = "selection" });
     try out.add(.{ .str = "set" });
     try out.add(.{ .str = std.mem.span(item) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_treeview_see(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
@@ -125,5 +125,5 @@ fn treeview_seeRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "see" });
     try out.add(.{ .str = std.mem.span(item) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }

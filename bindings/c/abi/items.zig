@@ -45,7 +45,7 @@ fn canvas_create_itemRun(ui: *Ui, w: u64, kind: [*:0]const u8, coords: [*:0]cons
     try out.add(.{ .str = std.mem.span(kind) });
     try out.add(.{ .str = std.mem.span(coords) });
     try canvas_itemPairs(ui, o, &out);
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_canvas_coords(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]const u8) c_int {
@@ -59,7 +59,7 @@ fn canvas_coordsRun(ui: *Ui, w: u64, item: [*:0]const u8, coords: [*:0]const u8)
     try out.add(.{ .str = "coords" });
     try out.add(.{ .str = std.mem.span(item) });
     try out.add(.{ .str = std.mem.span(coords) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_canvas_itemconfigure(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, value: [*:0]const u8) c_int {
@@ -74,7 +74,7 @@ fn canvas_itemconfigureRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]co
     try out.add(.{ .str = std.mem.span(item) });
     try out.add(.{ .str = std.mem.span(option) });
     try out.add(.{ .str = std.mem.span(value) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_canvas_itemcget(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
@@ -90,7 +90,7 @@ fn canvas_itemcgetRun(ui: *Ui, w: u64, item: [*:0]const u8, option: [*:0]const u
     try out.add(.{ .str = "itemcget" });
     try out.add(.{ .str = std.mem.span(item) });
     try out.add(.{ .str = std.mem.span(option) });
-    return ui.runText(out.items());
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_canvas_move(ui: *Ui, w: u64, item: [*:0]const u8, dx: i64, dy: i64) c_int {
@@ -105,7 +105,7 @@ fn canvas_moveRun(ui: *Ui, w: u64, item: [*:0]const u8, dx: i64, dy: i64) ztk.ab
     try out.add(.{ .str = std.mem.span(item) });
     try out.add(.{ .int = dx });
     try out.add(.{ .int = dy });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_canvas_delete(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
@@ -118,7 +118,7 @@ fn canvas_deleteRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "delete" });
     try out.add(.{ .str = std.mem.span(item) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_canvas_raise(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
@@ -131,5 +131,5 @@ fn canvas_raiseRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "raise" });
     try out.add(.{ .str = std.mem.span(item) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }

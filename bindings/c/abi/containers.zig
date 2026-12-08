@@ -23,7 +23,7 @@ fn pane_addRun(ui: *Ui, w: u64, child: u64) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "add" });
     try out.add(try path(ui, child));
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_combobox_current(ui: *Ui, w: u64, out: *i64) c_int {
@@ -35,7 +35,7 @@ fn combobox_currentRun(ui: *Ui, w: u64) ztk.abi.Error!i64 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "current" });
-    return root.parseInt(try ui.runText(out.items()));
+    return root.parseInt(try ui.runWidgetText(w, out.items()));
 }
 
 export fn ztk_combobox_set_current(ui: *Ui, w: u64, index: [*:0]const u8) c_int {
@@ -48,7 +48,7 @@ fn combobox_set_currentRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error!
     try out.add(try path(ui, w));
     try out.add(.{ .str = "current" });
     try out.add(.{ .str = std.mem.span(index) });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_progressbar_start(ui: *Ui, w: u64, interval: i64) c_int {
@@ -61,7 +61,7 @@ fn progressbar_startRun(ui: *Ui, w: u64, interval: i64) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "start" });
     try out.add(.{ .int = interval });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_progressbar_stop(ui: *Ui, w: u64) c_int {
@@ -73,7 +73,7 @@ fn progressbar_stopRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "stop" });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_progressbar_step(ui: *Ui, w: u64, amount: f64) c_int {
@@ -86,5 +86,5 @@ fn progressbar_stepRun(ui: *Ui, w: u64, amount: f64) ztk.abi.Error!void {
     try out.add(try path(ui, w));
     try out.add(.{ .str = "step" });
     try out.add(.{ .double = amount });
-    try ui.run(out.items());
+    try ui.runWidget(w, out.items());
 }
