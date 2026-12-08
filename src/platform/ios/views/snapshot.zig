@@ -34,7 +34,7 @@ const draw_descriptor: block.Descriptor = .{ .size = @sizeOf(DrawBlock), .signat
 pub fn take(gpa: std.mem.Allocator, window: Id, tk_controller: Id, out: *std.ArrayListUnmanaged(u8)) error{OutOfMemory}!bool {
     const root = objc.call(fn (Id, Sel) callconv(.c) ?Id, window, "rootViewController", .{});
     if (root == null or root.? == tk_controller) return true;
-    const bounds = objc.call(fn (Id, Sel) callconv(.c) CGRect, window, "bounds", .{});
+    const bounds = objc.callStruct(CGRect, window, "bounds");
     if (!(bounds.w > 0 and bounds.h > 0)) {
         try out.appendSlice(gpa, "the window has no size");
         return false;
