@@ -1,0 +1,1 @@
+- A picture of the drawing API (`ztk.draw.Picture`) gets the commands `rect` (a box with radii, smooth corners, and a border), `text`, `image`, `push` and `pop` of a transform, a clip, and an opacity, and `picture`, which draws another picture. A picture item of a canvas shows them. The C ABI, Go, Rust, and `ztk::draw` get them in a later change.

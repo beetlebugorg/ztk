@@ -601,7 +601,8 @@ pub const Painter = struct {
         b.off = .{};
         b.scale = 1;
         b.clip = p.xf.clip;
-        try b.picture(pic, m);
+        const res = @import("../drawcmd.zig").res(p.w.app);
+        try b.pictureWith(pic, m, &res);
     }
 
     /// A fill with one color as a mesh of the drawing API.

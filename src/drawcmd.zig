@@ -16,6 +16,36 @@ const App = @import("app.zig").App;
 const draw = @import("draw/draw.zig");
 const pathdata = @import("draw/pathdata.zig");
 const geom = @import("base/geom.zig");
+const scene = @import("scene.zig");
+const shape = @import("text/shape.zig");
+
+/// The fonts, the photos, and the pictures of the app, for the texts,
+/// the images, and the pictures by name of a picture
+/// (`scene.Builder.pictureWith`).
+pub fn res(app: *App) scene.PictureRes {
+    return .{ .ctx = app, .atlas = &app.atlas, .text = resText, .image = resImage, .picture = resPicture };
+}
+
+fn resText(ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shape.Run {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    const desc = @import("fontcmd.zig").parse(app, font, .{}) orelse return null;
+    const f = app.fonts.get(desc, scale) catch return null;
+    return shape.cached(&app.fonts, f, str) catch null;
+}
+
+/// A photo larger than the image page of the atlas gives null.
+fn resImage(ctx: *anyopaque, name: []const u8) ?[4]f32 {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    const ph = app.images.find(name) orelse return null;
+    if (ph.width == 0 or ph.height == 0) return null;
+    const key = (@as(u64, ph.serial) << 32) | ph.version;
+    return app.atlas.image(key, ph.width, ph.height, ph.pixels) catch null;
+}
+
+fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    return app.picture(name);
+}
 
 const usage = "ztk::draw create|fill|stroke|clear|delete|names|info ?arg ...?";
 
@@ -67,7 +97,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             o.* = .{ .double = x };
         };
         const items = [_]Value{
-            .{ .str = "commands" }, .{ .int = @intCast(pic.cmds.items.len) },
+            .{ .str = "commands" }, .{ .int = @intCast(pic.ops.items.len) },
             .{ .str = "bbox" },     if (b != null) try ztcl.value.newList(al, &bb) else Value.empty,
         };
         return ztcl.value.newList(al, &items);

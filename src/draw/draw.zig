@@ -26,14 +26,17 @@
 //! the triangles of each one: a closed subpath gets a join at its seam,
 //! and an open one gets a cap at each end.
 //!
-//! A `Picture` is a retained list of fills and strokes. It keeps the mesh
-//! of each one after the first draw, and makes it again only when the
-//! pixels of one unit change by more than a factor of 2, for the
-//! tolerance of the curves and the length of the dashes. A transform
-//! (`Mat`) moves the anchors of a mesh at each draw, and the width of a
-//! stroke stays in pixels, so a move, a rotation, or a zoom makes no new
-//! triangles. `scene.zig` (`Builder.picture`) puts each mesh in the
-//! scene as one quad of the kind mesh.
+//! A `Picture` is a retained list of commands: fills and strokes of
+//! paths, rects, texts, images, other pictures, and `push` and `pop` of a
+//! transform, a clip, and an opacity. It keeps the mesh of each fill and
+//! stroke after the first draw, and makes it again only when the pixels
+//! of one unit change by more than a factor of 2, for the tolerance of
+//! the curves and the length of the dashes. A transform (`Mat`) moves
+//! the anchors of a mesh at each draw, and the width of a stroke stays in
+//! pixels, so a move, a rotation, or a zoom makes no new triangles.
+//! `scene.zig` (`Builder.picture`) puts each mesh in the scene as one
+//! quad of the kind mesh. A rect, a text, and an image stay quads, the
+//! fast path of the renderers, while the transform has no rotation.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -169,6 +172,25 @@ pub const Path = struct {
         try p.segs.append(gpa, .close);
     }
 
+    /// A rect with round corners. `radii` are top-left, top-right,
+    /// bottom-right, and bottom-left, each at most half the shorter side.
+    pub fn roundRect(p: *Path, gpa: Allocator, x: f64, y: f64, w: f64, h: f64, radii: [4]f64) !void {
+        const most = @min(w, h) / 2;
+        var r: [4]f64 = undefined;
+        for (radii, &r) |a, *o| o.* = std.math.clamp(a, 0, most);
+        if (r[0] == 0 and r[1] == 0 and r[2] == 0 and r[3] == 0) return p.rect(gpa, x, y, w, h);
+        try p.moveTo(gpa, x + r[0], y);
+        try p.lineTo(gpa, x + w - r[1], y);
+        if (r[1] > 0) try p.arcTo(gpa, r[1], r[1], 0, false, true, x + w, y + r[1]);
+        try p.lineTo(gpa, x + w, y + h - r[2]);
+        if (r[2] > 0) try p.arcTo(gpa, r[2], r[2], 0, false, true, x + w - r[2], y + h);
+        try p.lineTo(gpa, x + r[3], y + h);
+        if (r[3] > 0) try p.arcTo(gpa, r[3], r[3], 0, false, true, x, y + h - r[3]);
+        try p.lineTo(gpa, x, y + r[0]);
+        if (r[0] > 0) try p.arcTo(gpa, r[0], r[0], 0, false, true, x + r[0], y);
+        try p.close(gpa);
+    }
+
     pub fn rect(p: *Path, gpa: Allocator, x: f64, y: f64, w: f64, h: f64) !void {
         try p.moveTo(gpa, x, y);
         try p.lineTo(gpa, x + w, y);
@@ -191,9 +213,78 @@ pub const Path = struct {
 const fillMesh = fill;
 const strokeMesh = stroke;
 
-/// A retained list of fills and strokes, and their meshes.
+/// The style of `Picture.rect`: a box quad of the renderers.
+pub const RectStyle = struct {
+    /// The fill, sRGB with straight alpha.
+    color: [4]f32 = .{ 0, 0, 0, 1 },
+    /// Top-left, top-right, bottom-right, and bottom-left, in units.
+    radii: [4]f32 = .{ 0, 0, 0, 0 },
+    /// Smooth corners (superellipses of degree 4), as `corner-shape:
+    /// squircle`. A turned rect has round corners.
+    smooth: bool = false,
+    /// In units, inside the rect.
+    border_width: f32 = 0,
+    border_color: [4]f32 = .{ 0, 0, 0, 1 },
+    opacity: f32 = 1,
+};
+
+/// The style of `Picture.text`.
+pub const TextStyle = struct {
+    /// A font of Tk: a named font such as "TkDefaultFont", or a
+    /// description such as "Helvetica 12 bold".
+    font: []const u8 = "TkDefaultFont",
+    color: [4]f32 = .{ 0, 0, 0, 1 },
+    opacity: f32 = 1,
+};
+
+/// The style of `Picture.image`.
+pub const ImageStyle = struct {
+    opacity: f32 = 1,
+    /// The nearest texel for each pixel in place of the bilinear filter,
+    /// so each pixel of the image is a sharp block.
+    nearest: bool = false,
+};
+
+/// The state of `Picture.push`, until its `pop`.
+pub const State = struct {
+    /// Applies to the commands after the push, inside the transform
+    /// that the picture has at the push.
+    transform: Mat = .identity,
+    /// A rect in the units at the push. The renderers clip to a box of
+    /// the screen, so a turned clip clips to the box around it.
+    clip: ?[4]f64 = null,
+    /// Multiplies the opacity of each command until the pop. Each
+    /// command blends on its own, so overlapping shapes show through
+    /// each other.
+    opacity: f32 = 1,
+};
+
+/// A retained list of commands, and the meshes of its fills and strokes.
 pub const Picture = struct {
+    /// The fills and the strokes, with their meshes (`meshOf`).
     cmds: std.ArrayList(Cmd) = .empty,
+    /// Each command in the order of the calls. A fill or a stroke is the
+    /// number of its entry in `cmds`.
+    ops: std.ArrayList(Op) = .empty,
+
+    pub const Op = union(enum) {
+        shape: u32,
+        rect: struct { r: [4]f64, style: RectStyle },
+        /// The left end of the base line of the text at (x, y). The text
+        /// and the font are copies of the call.
+        text: struct { x: f64, y: f64, str: []const u8, style: TextStyle },
+        /// A photo by its name, a copy of the call, stretched to `r`.
+        image: struct { name: []const u8, r: [4]f64, style: ImageStyle },
+        push: State,
+        pop,
+        /// Another picture, with a transform inside the current one.
+        picture: struct { ref: Ref, m: Mat },
+    };
+
+    /// A picture that another one draws: a pointer, which must live as
+    /// long as the drawing picture, or a name that the drawer looks up at
+    /// each draw (a copy of the call).
+    pub const Ref = union(enum) { ptr: *Picture, name: []const u8 };
 
     pub const Cmd = struct {
         /// A copy of the path of the call.
@@ -208,13 +299,78 @@ pub const Picture = struct {
     };
 
     pub fn deinit(pic: *Picture, gpa: Allocator) void {
-        for (pic.cmds.items) |*c| freeCmd(gpa, c);
+        pic.clear(gpa);
         pic.cmds.deinit(gpa);
+        pic.ops.deinit(gpa);
     }
 
     pub fn clear(pic: *Picture, gpa: Allocator) void {
         for (pic.cmds.items) |*c| freeCmd(gpa, c);
         pic.cmds.clearRetainingCapacity();
+        for (pic.ops.items) |op| freeOp(gpa, op);
+        pic.ops.clearRetainingCapacity();
+    }
+
+    fn freeOp(gpa: Allocator, op: Op) void {
+        switch (op) {
+            .text => |t| {
+                gpa.free(t.str);
+                gpa.free(t.style.font);
+            },
+            .image => |im| gpa.free(im.name),
+            .picture => |pp| if (pp.ref == .name) gpa.free(pp.ref.name),
+            else => {},
+        }
+    }
+
+    /// Appends a fill or a stroke to `cmds` and its op to `ops`.
+    fn addShape(pic: *Picture, gpa: Allocator, c: Cmd) !void {
+        try pic.ops.ensureUnusedCapacity(gpa, 1);
+        try pic.cmds.append(gpa, c);
+        pic.ops.appendAssumeCapacity(.{ .shape = @intCast(pic.cmds.items.len - 1) });
+    }
+
+    /// A box quad: `r` is x, y, width, and height in units.
+    pub fn rect(pic: *Picture, gpa: Allocator, r: [4]f64, style: RectStyle) !void {
+        try pic.ops.append(gpa, .{ .rect = .{ .r = r, .style = style } });
+    }
+
+    /// A line of text with the left end of its base line at (x, y). The
+    /// drawer shapes it with the font at each scale.
+    pub fn text(pic: *Picture, gpa: Allocator, x: f64, y: f64, str: []const u8, style: TextStyle) !void {
+        const s = try gpa.dupe(u8, str);
+        errdefer gpa.free(s);
+        var st = style;
+        st.font = try gpa.dupe(u8, style.font);
+        errdefer gpa.free(st.font);
+        try pic.ops.append(gpa, .{ .text = .{ .x = x, .y = y, .str = s, .style = st } });
+    }
+
+    /// The photo `name` stretched to `r`: x, y, width, and height in units.
+    pub fn image(pic: *Picture, gpa: Allocator, name: []const u8, r: [4]f64, style: ImageStyle) !void {
+        const n = try gpa.dupe(u8, name);
+        errdefer gpa.free(n);
+        try pic.ops.append(gpa, .{ .image = .{ .name = n, .r = r, .style = style } });
+    }
+
+    /// Draws `other` with the transform `m` inside the current one. Its
+    /// meshes stay in `other`, so a symbol makes its triangles once.
+    pub fn picture(pic: *Picture, gpa: Allocator, other: Ref, m: Mat) !void {
+        var ref = other;
+        if (ref == .name) ref = .{ .name = try gpa.dupe(u8, ref.name) };
+        errdefer if (ref == .name) gpa.free(ref.name);
+        try pic.ops.append(gpa, .{ .picture = .{ .ref = ref, .m = m } });
+    }
+
+    /// Starts a state: the commands until the matching `pop` get its
+    /// transform, its clip, and its opacity.
+    pub fn push(pic: *Picture, gpa: Allocator, state: State) !void {
+        try pic.ops.append(gpa, .{ .push = state });
+    }
+
+    /// Ends the last state of `push`. A pop with no push is ignored.
+    pub fn pop(pic: *Picture, gpa: Allocator) !void {
+        try pic.ops.append(gpa, .pop);
     }
 
     fn freeCmd(gpa: Allocator, c: *Cmd) void {
@@ -232,7 +388,7 @@ pub const Picture = struct {
     pub fn fill(pic: *Picture, gpa: Allocator, path: *const Path, paint: Paint) !void {
         var p = try copyPath(gpa, path);
         errdefer p.deinit(gpa);
-        try pic.cmds.append(gpa, .{ .path = p, .op = .fill, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
+        try pic.addShape(gpa, .{ .path = p, .op = .fill, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
     }
 
     pub fn stroke(pic: *Picture, gpa: Allocator, path: *const Path, st: Stroke, paint: Paint) !void {
@@ -241,21 +397,63 @@ pub const Picture = struct {
         var o = st;
         o.dasharray = try gpa.dupe(f32, st.dasharray);
         errdefer gpa.free(o.dasharray);
-        try pic.cmds.append(gpa, .{ .path = p, .op = .stroke, .stroke = o, .paint = paint });
+        try pic.addShape(gpa, .{ .path = p, .op = .stroke, .stroke = o, .paint = paint });
     }
 
     /// The box of the picture in its units: x0, y0, x1, y1, from the
     /// points of its paths, with half the width of each stroke as if one
-    /// unit is one pixel. Null for a picture with no points.
+    /// unit is one pixel, the corners of its rects and images, the start
+    /// of each text, and the boxes of the pictures it draws by pointer,
+    /// each through the transforms of its states. Null for a picture
+    /// with no points.
     pub fn bounds(pic: *const Picture, gpa: Allocator) ?[4]f64 {
         var b: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
-        for (pic.cmds.items) |c| {
-            var flat = pathdata.flatten(gpa, c.path.segs.items, 0.5) catch return null;
-            defer flat.deinit(gpa);
-            const h: f64 = if (c.op == .stroke) c.stroke.width_px / 2 else 0;
-            for (flat.all) |q| b = .{ @min(b[0], q[0] - h), @min(b[1], q[1] - h), @max(b[2], q[0] + h), @max(b[3], q[1] + h) };
-        }
+        pic.boundsIn(gpa, .identity, &b, 0) catch return null;
         return if (b[0] <= b[2] and b[1] <= b[3]) b else null;
+    }
+
+    /// The most pictures inside pictures that a draw follows, so a
+    /// picture that draws itself ends.
+    pub const max_depth = 8;
+
+    fn boundsIn(pic: *const Picture, gpa: Allocator, m0: Mat, b: *[4]f64, depth: u32) !void {
+        var stack: [32]Mat = undefined;
+        var n: usize = 0;
+        var m = m0;
+        const add = struct {
+            fn pt(bb: *[4]f64, mm: Mat, x: f64, y: f64, h: f64) void {
+                const q = mm.apply(x, y);
+                bb.* = .{ @min(bb[0], q[0] - h), @min(bb[1], q[1] - h), @max(bb[2], q[0] + h), @max(bb[3], q[1] + h) };
+            }
+            fn box(bb: *[4]f64, mm: Mat, r: [4]f64) void {
+                pt(bb, mm, r[0], r[1], 0);
+                pt(bb, mm, r[0] + r[2], r[1], 0);
+                pt(bb, mm, r[0] + r[2], r[1] + r[3], 0);
+                pt(bb, mm, r[0], r[1] + r[3], 0);
+            }
+        };
+        for (pic.ops.items) |op| switch (op) {
+            .shape => |i| {
+                const c = pic.cmds.items[i];
+                var flat = try pathdata.flatten(gpa, c.path.segs.items, 0.5);
+                defer flat.deinit(gpa);
+                const h: f64 = if (c.op == .stroke) c.stroke.width_px / 2 else 0;
+                for (flat.all) |q| add.pt(b, m, q[0], q[1], h);
+            },
+            .rect => |r| add.box(b, m, r.r),
+            .image => |im| add.box(b, m, im.r),
+            .text => |t| add.pt(b, m, t.x, t.y, 0),
+            .picture => |pp| if (pp.ref == .ptr and depth < max_depth) try pp.ref.ptr.boundsIn(gpa, m.mul(pp.m), b, depth + 1),
+            .push => |st| {
+                if (n < stack.len) stack[n] = m;
+                n += 1;
+                m = m.mul(st.transform);
+            },
+            .pop => if (n > 0) {
+                n -= 1;
+                if (n < stack.len) m = stack[n];
+            },
+        };
     }
 
     /// The mesh of command `i` at `ppu` pixels for each unit of the path.
@@ -547,4 +745,58 @@ test "a closed subpath strokes with a join at its seam and no caps" {
     // with the joins as extra triangles over the corners.
     try testing.expect(m.area() >= 102 * 102 - 98 * 98 - 1e-3);
     try testing.expect(m.area() < 102 * 102 - 98 * 98 + 4 * 4);
+}
+
+test "a round rect fills to its area: the rect less the corners outside the arcs" {
+    const gpa = testing.allocator;
+    var p: Path = .{};
+    defer p.deinit(gpa);
+    try p.roundRect(gpa, 0, 0, 40, 20, @splat(5));
+    var m: Mesh = .{};
+    defer m.deinit(gpa);
+    try fill(gpa, &p, 0.01, &m);
+    const want = 40 * 20 - 4 * 25 + std.math.pi * 25;
+    try testing.expect(@abs(m.area() - want) < 0.5);
+}
+
+test "a picture keeps its commands in order and frees their copies" {
+    const gpa = testing.allocator;
+    var p: Path = .{};
+    defer p.deinit(gpa);
+    try p.rect(gpa, 0, 0, 10, 10);
+    var other: Picture = .{};
+    defer other.deinit(gpa);
+    var pic: Picture = .{};
+    defer pic.deinit(gpa);
+    try pic.rect(gpa, .{ 0, 0, 5, 5 }, .{});
+    try pic.fill(gpa, &p, .{});
+    try pic.push(gpa, .{ .opacity = 0.5 });
+    var name = "Helvetica 12".*;
+    try pic.text(gpa, 1, 2, "abc", .{ .font = &name });
+    name[0] = 'X';
+    try pic.pop(gpa);
+    try pic.image(gpa, "photo", .{ 0, 0, 4, 4 }, .{});
+    try pic.picture(gpa, .{ .name = "other" }, .identity);
+    try pic.picture(gpa, .{ .ptr = &other }, .identity);
+    const tags = [_]std.meta.Tag(Picture.Op){ .rect, .shape, .push, .text, .pop, .image, .picture, .picture };
+    try testing.expectEqual(tags.len, pic.ops.items.len);
+    for (tags, pic.ops.items) |tag, op| try testing.expectEqual(tag, std.meta.activeTag(op));
+    try testing.expectEqualStrings("Helvetica 12", pic.ops.items[3].text.style.font);
+    try testing.expectEqual(@as(usize, 1), pic.cmds.items.len);
+    pic.clear(gpa);
+    try testing.expectEqual(@as(usize, 0), pic.ops.items.len);
+}
+
+test "the bounds of a picture follow the transforms of its states and of its pictures" {
+    const gpa = testing.allocator;
+    var sym: Picture = .{};
+    defer sym.deinit(gpa);
+    try sym.rect(gpa, .{ 0, 0, 2, 2 }, .{});
+    var pic: Picture = .{};
+    defer pic.deinit(gpa);
+    try pic.push(gpa, .{ .transform = Mat.translate(10, 20) });
+    try pic.rect(gpa, .{ 0, 0, 5, 5 }, .{});
+    try pic.pop(gpa);
+    try pic.picture(gpa, .{ .ptr = &sym }, Mat.translate(-4, 0).mul(Mat.scale(2, 2)));
+    try testing.expectEqual([4]f64{ -4, 0, 15, 25 }, pic.bounds(gpa).?);
 }
