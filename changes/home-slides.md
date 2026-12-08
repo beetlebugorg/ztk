@@ -1,0 +1,1 @@
+- Fixed: the tabs Desktop app, iOS, and Android of the gallery of the home page show their pictures again. tools/showcase-shots.tcl had replaced the three slides along with the picture of the widgets.

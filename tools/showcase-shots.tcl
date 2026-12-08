@@ -93,8 +93,15 @@ proc writeSvg {points} {
     }
     set index [file join $::root docs site index.html]
     set f [open $index]; set html [read $f]; close $f
-    set re {<svg class="hg-wide" viewBox="[^"]*"( role="img" aria-label="A sheet of ztk widgets[^"]*")><clipPath id="hgc-w">.*?</svg>}
-    if {![regexp $re $html all aria]} { error "no SVG of the widgets in $index" }
+    # The SVG ends at its first </svg>. A regular expression of Tcl takes
+    # its greed from its first quantifier, so ".*?</svg>" after "[^"]*"
+    # went to the last </svg> of the page and took the other slides.
+    set re {<svg class="hg-wide" viewBox="[^"]*"( role="img" aria-label="A sheet of ztk widgets[^"]*")><clipPath id="hgc-w">}
+    if {![regexp -indices $re $html at]} { error "no SVG of the widgets in $index" }
+    regexp $re $html - aria
+    set end [string first </svg> $html [lindex $at 1]]
+    if {$end < 0} { error "the SVG of the widgets in $index has no end" }
+    set all [string range $html [lindex $at 0] [expr {$end + 5}]]
     set box "x=\"230\" y=\"126\" width=\"860\" height=\"$ih\""
     set svg "<svg class=\"hg-wide\" viewBox=\"0 0 1340 $vh\"$aria><clipPath id=\"hgc-w\"><rect $box rx=\"10\"/></clipPath><image class=\"lt\" href=\"assets/shots/showcase-widgets-light.png\" $box clip-path=\"url(#hgc-w)\"/><image class=\"dk\" href=\"assets/shots/showcase-widgets-dark.png\" $box clip-path=\"url(#hgc-w)\"/><rect class=\"hg-edge\" $box rx=\"10\"/><g class=\"hg-call\">$calls</g></svg>"
     set html [string map [list $all $svg] $html]
