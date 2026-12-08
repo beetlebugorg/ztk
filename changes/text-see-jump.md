@@ -1,0 +1,1 @@
+- **Fixed:** `text see` of a far index jumps at once, as in Tk. Before, the view glided over each line on the way, and an editor showed a wrong place for about 1 s before the target (#1492).
