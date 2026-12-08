@@ -83,4 +83,11 @@ check "1000 sends of a thread wake the loop each time (#827)" "$($cap "$ztk" --h
 printf 'puts [tk appdata]\n' >"$work/notes.tcl"
 check "tk appdata on a desktop (#905)" "$(env HOME=/h XDG_DATA_HOME= $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/h/.local/share/notes"
 check "tk appdata with XDG_DATA_HOME (#905)" "$(env HOME=/h XDG_DATA_HOME=/d $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/d/notes"
+# exec and auto_execok search the PATH of the process with --allow exec
+# alone, as in the ztcl program: exec includes env.
+mkdir -p "$work/bin"
+printf '#!/bin/sh\necho found\n' >"$work/bin/ztk-path-prog"
+chmod +x "$work/bin/ztk-path-prog"
+printf 'puts "[exec ztk-path-prog] [auto_execok ztk-path-prog] [info exists env(PATH)]"\n' >"$work/path.tcl"
+check "exec and auto_execok search the PATH with --allow exec" "$(env PATH="$work/bin:$PATH" $cap "$ztk" --headless --allow exec "$work/path.tcl" 2>/dev/null | head -1)" "found $work/bin/ztk-path-prog 1"
 exit "$fail"

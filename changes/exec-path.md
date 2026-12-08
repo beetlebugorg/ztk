@@ -1,0 +1,1 @@
+- `exec` and `auto_execok` find a program on the `PATH` of the process with `--allow exec`, as in the ztcl program; `exec` includes `env`, so the array `env` is there too. Before, the programs of `exec` got no environment unless the script also had `env`: on Windows `exec git` failed, and on Linux `auto_execok` searched `/usr/bin` and `/bin` only.
