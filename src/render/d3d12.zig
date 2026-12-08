@@ -373,8 +373,8 @@ pub const D3D12 = struct {
     /// is the handle of the window. With `composition`, the swapchain has
     /// premultiplied alpha and shows in the window through a visual of
     /// DirectComposition, so the backdrop of the system shows where a
-    /// frame is clear; the window has no redirection bitmap then
-    /// (WS_EX_NOREDIRECTIONBITMAP).
+    /// frame is clear; the window extends the frame of DWM into its client
+    /// area, and paints its redirection bitmap with alpha 0.
     pub fn createSwapchain(v: *D3D12, hwnd: *anyopaque, width: u32, height: u32, composition: bool) !*Target {
         var sc1: ?*anyopaque = null;
         if (composition) {

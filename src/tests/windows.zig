@@ -172,7 +172,8 @@ test "windows: a window of Direct3D 12 shows its swapchain through DirectComposi
     app.render.flush();
     const hwnd = b.hwndOf(app.window.?).?;
     const ex: u32 = @truncate(@as(usize, @bitCast(w32.GetWindowLongPtrW(hwnd, w32.GWL_EXSTYLE))));
-    try t.expect(ex & w32.WS_EX_NOREDIRECTIONBITMAP != 0);
+    // The window keeps its redirection bitmap, where GDI draws the menu bar.
+    try t.expect(ex & w32.WS_EX_NOREDIRECTIONBITMAP == 0);
     try t.expect(b.composed(app.window.?));
     try t.expect(b.gpu_frames.load(.monotonic) >= 1);
 }
