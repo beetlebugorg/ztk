@@ -1,0 +1,1 @@
+- **Ember: one corner radius.** The list of a combobox has the 3-pixel corners of its field, the border of a menu, and its ring, in place of the 8-pixel corners of the modern theme. The curve where a tab meets its panel has the 3-pixel radius of the top corners of the tab, in place of 4.
