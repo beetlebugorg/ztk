@@ -232,6 +232,4 @@ if __name__ == "__main__":
     frame = None if real else render()
     for s in SCHEMES:
         make(s, frame)
-    for name in DESK:
-        for s in SCHEMES:
-            make_desk(name, s)
+    # The pictures of the row "On the desktop" come from tools/desk-shots.tcl.

@@ -1,0 +1,1 @@
+- **The pictures of the desktop apps come from the build.** `tools/desk-shots.tcl` runs each app on the headless backend in the window frame of the theme, and lays the windows out with ztk itself. The site build runs it, so the home page shows the ztk of the build, and the README shows the pictures of the site.

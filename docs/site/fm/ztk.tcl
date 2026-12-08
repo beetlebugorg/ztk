@@ -1123,8 +1123,15 @@ proc z::why {p body} {
     return $out[string range $body $pos end]
 }
 
-# The URL of a picture of docs/site/shots/ from the page P of SRC.
+# The URL of a picture of docs/site/shots/ from the page P of SRC, or of
+# a picture that the build makes, by its URL on the site.
 proc z::image {src p href} {
+    # A picture that the build makes has the URL of the site in the
+    # README (GitHub shows it from there): the same file of assets/shots/.
+    if {[regexp {^https://beetlebug\.org/ztk/assets/shots/([^/]+)$} $href -> file]} {
+        if {[shotFile $file] eq ""} { error "the image is not a picture of the build: $href" }
+        return [root $p]assets/shots/$file
+    }
     set target [resolve $src $href]
     if {![string match docs/site/shots/* $target] || [shotFile [regsub {^.*/} $target ""]] eq ""} {
         error "the image is not a file in docs/site/shots: $href"
