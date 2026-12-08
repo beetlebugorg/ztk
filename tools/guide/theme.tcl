@@ -215,6 +215,20 @@ proc theme::titlebar {} {
     rule "Titlebar Toolbutton:focus" "outline-color: var(--focus)"
 }
 
+# The frame that ztk draws for a window with no frame of the system
+# (Wayland with no server frame, the headless pictures of the docs): the
+# bar of the windows of the site, with the title in the middle and plain
+# buttons on the right. The close button turns to the danger color.
+proc theme::frame {} {
+    variable css
+    append css "\n/* The frame that the core draws (tools/guide/theme.tcl, frame). */\n"
+    rule ":root::titlebar, Toplevel::titlebar" "color: var(--fg)" "background-color: var(--bar)" "border-style: solid" \
+        "border-color: var(--bar-line)" "border-width: 0 0 [ln line] 0" "padding: [sp 1] [sp 2]" "font-weight: [headingWeight]" "min-height: 30px"
+    rule ":root::titlebar-button, Toplevel::titlebar-button" "color: var(--bar-fg)" "background-color: transparent" "border-radius: [rd m]"
+    rule ":root::titlebar-button-hover, Toplevel::titlebar-button-hover" "color: var(--fg)" "background-color: var(--track)" "border-radius: [rd m]"
+    rule ":root::titlebar-close-hover, Toplevel::titlebar-close-hover" "color: var(--danger-fg)" "background-color: var(--danger)" "border-radius: [rd m]"
+}
+
 proc theme::text {} {
     variable css ""
     root
@@ -226,6 +240,7 @@ proc theme::text {} {
     widgets
     cards
     titlebar
+    frame
     touch
     return $css
 }

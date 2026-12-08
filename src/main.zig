@@ -1181,6 +1181,12 @@ fn mainHost(init: std.process.Init) !void {
         if (init.environ_map.get("ZTK_POPUPS")) |v| {
             if (std.mem.eql(u8, v, "0")) head.?.popups = false;
         }
+        // ZTK_FRAME=1 has the core draw the frame of each window, title
+        // bar and buttons, as on Wayland with no frame of the system, so a
+        // picture of the docs shows the window in its frame of the theme.
+        if (init.environ_map.get("ZTK_FRAME")) |v| {
+            if (std.mem.eql(u8, v, "1")) head.?.decor.client = true;
+        }
         platform = head.?.platform();
     } else if (ztk.uikit_enabled) {
         const ui = ztk.uikit.UIKit.init(gpa) catch |e| fail(err, "ztk: cannot use UIKit: {s}\n", .{@errorName(e)});
