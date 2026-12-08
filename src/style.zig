@@ -1737,11 +1737,19 @@ const Ctx = struct {
         var lens: [4]f32 = .{ 0, 0, 0, 0 };
         var n: usize = 0;
         var col: ?geom.Color = null;
+        var inset = false;
         var i: usize = 0;
         while (i < v.len) {
             const t = v[i];
             switch (t) {
                 .whitespace => i += 1,
+                .ident => |name| if (std.ascii.eqlIgnoreCase(name, "inset")) {
+                    inset = true;
+                    i += 1;
+                } else {
+                    col = c.color(st, v[i .. i + 1]) orelse return;
+                    i += 1;
+                },
                 .dimension, .number => {
                     if (n == 4) return;
                     const l = css_value.parseLength(t) orelse return;
@@ -1763,7 +1771,7 @@ const Ctx = struct {
             }
         }
         if (n < 2) return;
-        st.shadow = .{ .dx = lens[0], .dy = lens[1], .blur = lens[2], .spread = lens[3], .color = col orelse st.color };
+        st.shadow = .{ .dx = lens[0], .dy = lens[1], .blur = lens[2], .spread = lens[3], .color = col orelse st.color, .inset = inset };
     }
 
     /// A time in ms from a token: `ms` or `s`.

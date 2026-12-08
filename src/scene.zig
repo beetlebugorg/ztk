@@ -122,7 +122,7 @@ pub const BoxStyle = struct {
     window: ?[3]f32 = null,
 };
 
-pub const Shadow = struct { dx: f32 = 0, dy: f32 = 0, blur: f32 = 0, spread: f32 = 0, color: geom.Color };
+pub const Shadow = struct { dx: f32 = 0, dy: f32 = 0, blur: f32 = 0, spread: f32 = 0, color: geom.Color, inset: bool = false };
 
 fn colorF(c: geom.Color) [4]f32 {
     return .{
@@ -337,6 +337,30 @@ pub const Builder = struct {
         q.fill = colorF(s.color);
         q.fill2 = q.fill;
         q.params = .{ 0, 0, s.blur * b.scale, 1 };
+        try b.scene.quads.append(b.gpa, q);
+    }
+
+    /// An inset shadow: a shadow quad on the padding box (the rect `r`
+    /// less the border `bw`, top right bottom left). The shadow falls from
+    /// the edge of the padding box inward and follows its corners. The
+    /// hole that stays clear is the padding box, moved by dx and dy and
+    /// smaller by the spread; `uv` carries its rect and `fill2` its radii.
+    /// `params[0]` is 1 for an inset shadow.
+    pub fn insetShadow(b: *Builder, r: geom.Rect, radii: [4]f32, bw: [4]f32, s: Shadow) !void {
+        if (b.failed) return error.NestingTooDeep;
+        if (s.color.a == 0) return;
+        const k = b.scale;
+        var rect = b.deviceRect(r);
+        rect = .{ rect[0] + bw[3] * k, rect[1] + bw[0] * k, rect[2] - (bw[1] + bw[3]) * k, rect[3] - (bw[0] + bw[2]) * k };
+        if (rect[2] <= 0 or rect[3] <= 0) return;
+        const bmax = @max(@max(bw[0], bw[1]), @max(bw[2], bw[3])) * k;
+        var q = b.base(.shadow, rect);
+        for (radii, 0..) |rad, i| q.radii[i] = @max(0, rad * k - bmax);
+        const sp = s.spread * k;
+        q.uv = .{ rect[0] + s.dx * k + sp, rect[1] + s.dy * k + sp, @max(rect[2] - 2 * sp, 0), @max(rect[3] - 2 * sp, 0) };
+        for (q.radii, 0..) |rad, i| q.fill2[i] = @max(0, rad - sp);
+        q.fill = colorF(s.color);
+        q.params = .{ 1, 0, s.blur * k, 1 };
         try b.scene.quads.append(b.gpa, q);
     }
 

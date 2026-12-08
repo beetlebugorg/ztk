@@ -104,7 +104,7 @@ pub fn mixEach(from: *const Style, to: *const Style, t: [n_props]f32) Style {
         var b = to.shadow orelse from.shadow.?;
         if (from.shadow == null) a.color.a = 0;
         if (to.shadow == null) b.color.a = 0;
-        out.shadow = .{ .dx = lerp(a.dx, b.dx, ts), .dy = lerp(a.dy, b.dy, ts), .blur = lerp(a.blur, b.blur, ts), .spread = lerp(a.spread, b.spread, ts), .color = lerpColor(a.color, b.color, ts) };
+        out.shadow = .{ .dx = lerp(a.dx, b.dx, ts), .dy = lerp(a.dy, b.dy, ts), .blur = lerp(a.blur, b.blur, ts), .spread = lerp(a.spread, b.spread, ts), .color = lerpColor(a.color, b.color, ts), .inset = b.inset };
         if (ts >= 1) out.shadow = to.shadow;
     }
     const to_ = at(t, .outline);
