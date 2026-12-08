@@ -60,7 +60,9 @@ proc theme::controls {} {
     rule Checkbutton::indicator "border-radius: [rd s]"
     rule Frame.panel "border: [ln line] solid var(--line)" "border-radius: [rd m]"
     rule "Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame" "background-color: transparent"
-    rule Label.badge "padding: $pad" "border: [ln line] solid var(--line)" "border-radius: [rd full]"
+    # A badge is flat and shorter than a control: a fact, not an action.
+    rule Badge "padding: 0 [sp 2]" "border-width: 0" "border-radius: [rd full]" \
+        "font-size: [lindex [dict get $::spec::type caption] 0]px" "font-weight: [headingWeight]"
 }
 
 # One tab for the whole UI: the folder tab. It is part of the page under
@@ -113,6 +115,7 @@ proc theme::lists {} {
     rule "Listbox::item, TCombobox::item, TCombobox::item-active" "padding: $item"
     rule "Treeview::item, Treeview::heading" "padding: $item"
     rule "Listbox, Text, Treeview" "padding: [sp 1]" "border-radius: [rd m]" "border-width: [ln line]"
+    rule Terminal "padding: [sp 2] [sp 3]" "border-radius: [rd m]" "border-width: [ln line]"
     rule "Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active" "border-radius: [rd s]"
 }
 

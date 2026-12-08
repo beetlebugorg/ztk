@@ -37,13 +37,16 @@ proc shots::setup {} {
 # The box of the ink inside a widget, in logical px: each pixel that is far
 # from the color at the top middle, 2 px inside the widget. That is the
 # text, the icons, and the indicators: the parts a callout points beside.
-proc shots::inkBox {file x y w h} {
+# The scan stays 3 px inside each edge, and clear of the round ends of a
+# pill (radius R): the curve of the border is no ink.
+proc shots::inkBox {file x y w h r} {
     variable scale
     set img [image create photo -file $file]
     set ref [$img get [expr {int(($x + $w / 2.0) * $scale)}] [expr {($y + 2) * $scale}]]
+    set ix [expr {max(3, int(ceil(min($r, $h / 2.0))))}]
     set x0 1e9; set x1 -1; set y0 1e9; set y1 -1
     for {set py [expr {($y + 3) * $scale}]} {$py < ($y + $h - 3) * $scale} {incr py} {
-        for {set px [expr {($x + 3) * $scale}]} {$px < ($x + $w - 3) * $scale} {incr px} {
+        for {set px [expr {($x + $ix) * $scale}]} {$px < ($x + $w - $ix) * $scale} {incr px} {
             if {[distance [$img get $px $py] $ref] <= 150} continue
             if {$px < $x0} { set x0 $px }
             if {$px > $x1} { set x1 $px }
@@ -107,11 +110,11 @@ proc shots::picture {id scheme state script} {
     set x [expr {[winfo rootx $w] - [winfo rootx .]}]
     set y [expr {[winfo rooty $w] - [winfo rooty .]}]
     # The ink box of the first state in light: the anatomy points at it.
+    set style [ztk::debug style $w]
     set ink {}
     if {$scheme eq "light" && $state eq [lindex [dict keys [dict get $spec states]] 0]} {
-        set ink [inkBox $file $x $y [winfo width $w] [winfo height $w]]
+        set ink [inkBox $file $x $y [winfo width $w] [winfo height $w] [lindex [dict get $style radius] 0]]
     }
-    set style [ztk::debug style $w]
     # The widget that the box rules of the spec style: the widget, or its target.
     set tstyle $style
     if {[dict exists $spec target]} { set tstyle [ztk::debug style [subst [dict get $spec target]]] }
@@ -175,7 +178,8 @@ proc shots::measure {} {
     close $mf
 }
 
-# The widget commands of this ztk, for the rule "covers" of check.tcl.
+# The widget commands of this ztk, for the rule "covers" of check.tcl:
+# each command of Tk, ttk, and ztk that makes a window.
 # Only the commands that plain ztcl has not: ztcl lists its own in
 # tcl-commands.txt, so no command of Tcl runs with a bad argument here.
 # bgerror is no widget: it prints the error that it gets.
@@ -183,9 +187,9 @@ proc shots::widgets {} {
     set tclcmds [split [readFile $::out/tcl-commands.txt] \n]
     lappend tclcmds bgerror
     set cf [open $::out/widgets.tcl w]
-    foreach c [lsort [concat [info commands ::ttk::*] [info commands ::*]]] {
+    foreach c [lsort [concat [info commands ::ttk::*] [info commands ::ztk::*] [info commands ::*]]] {
         set n [string trimleft $c :]
-        if {![regexp {^(ttk::)?[a-z]+$} $n] || $n in $tclcmds || [winfo exists .probe_x]} continue
+        if {![regexp {^((ttk|ztk)::)?[a-z]+$} $n] || $n in $tclcmds || [winfo exists .probe_x]} continue
         if {[catch {$c .probe_x}]} { catch {destroy .probe_x}; continue }
         if {[winfo exists .probe_x]} { puts $cf $n; destroy .probe_x }
     }

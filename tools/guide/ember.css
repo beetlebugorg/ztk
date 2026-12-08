@@ -14,6 +14,7 @@
   --warn: #f0c24b;
   --warn-fg: #1c1d1f;
   --danger: #b42318;
+  --danger-fg: #ffffff;
   --off-fg: #8d8f93;
   --off-bg: #f0efeb;
   --off-line: #c9c7c0;
@@ -55,6 +56,7 @@
   --warn: #e6b84a;
   --warn-fg: #131416;
   --danger: #f08a7e;
+  --danger-fg: #131416;
   --off-fg: #5f6166;
   --off-bg: #1a1b1e;
   --off-line: #3a3b40;
@@ -84,7 +86,7 @@ Button:focus { outline: 2px solid var(--focus); }
 Checkbutton::indicator { border-radius: 2px; }
 Frame.panel { border: 1px solid var(--line); border-radius: 3px; }
 Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame { background-color: transparent; }
-Label.badge { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }
+Badge { padding: 0 8px; border-width: 0; border-radius: 999px; font-size: 12px; font-weight: 700; }
 Label.tab { background-color: var(--surface); color: var(--fg); font-weight: 700; border-width: 1px 1px 0 1px; border-style: solid; border-color: var(--line); border-radius: 3px 3px 0 0; padding: 4px 12px; box-shadow: none; corner-flare: 4px; }
 Frame.tabw { background-color: var(--ring); border-radius: 7px 7px 0 0; corner-flare: 0px 5px; }
 Radiobutton.segmented { padding: 4px 12px; border-width: 1px; border-radius: 0; }
@@ -105,6 +107,7 @@ TNotebook::tabs { padding: 0 24px; }
 Listbox::item, TCombobox::item, TCombobox::item-active { padding: 4px 8px; }
 Treeview::item, Treeview::heading { padding: 4px 8px; }
 Listbox, Text, Treeview { padding: 4px; border-radius: 3px; border-width: 1px; }
+Terminal { padding: 8px 12px; border-radius: 3px; border-width: 1px; }
 Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active { border-radius: 2px; }
 Label.h { font-weight: bold; }
 Label.field, Label.hint { color: var(--muted); }
@@ -173,7 +176,13 @@ Text:disabled { color: var(--off-fg); background-color: var(--off-bg); }
 Scrollbar::thumb { background-color: var(--thumb); }
 Scrollbar:hover::trough { background-color: var(--track); }
 Scrollbar:active::thumb { background-color: var(--thumb-press); }
-Label.badge, Frame Label.badge { background-color: var(--warn); color: var(--warn-fg); border-color: var(--line); box-shadow: inset 0 -1px 4px 0 var(--shade-warn); }
+Badge { background-color: var(--rule); color: var(--fg); box-shadow: none; }
+Badge.accent { background-color: var(--accent); color: var(--accent-fg); box-shadow: none; }
+Badge.warning { background-color: var(--warn); color: var(--warn-fg); box-shadow: none; }
+Badge.danger { background-color: var(--danger); color: var(--danger-fg); box-shadow: none; }
+Terminal { background-color: var(--field); color: var(--fg); border-color: var(--line); }
+Terminal::selection { background-color: var(--accent); color: var(--accent-fg); }
+Terminal:focus { border-color: var(--focus); outline-color: var(--focus); }
 Frame.panel, Frame Frame.panel { background-color: var(--surface); border-color: var(--line); box-shadow: 0 0 0 4px var(--ring); }
 Label, TLabel { color: var(--fg); }
 Label:disabled, TLabel:disabled { color: var(--off-fg); }
