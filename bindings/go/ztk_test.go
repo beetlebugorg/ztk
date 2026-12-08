@@ -626,3 +626,58 @@ func TestScratch(t *testing.T) {
 		t.Fatalf("scratch at %d with %d pieces after the calls", u.sc.top, len(u.sc.big))
 	}
 }
+
+// The calls of a Batch run in order, a call with a result sees the calls
+// before it, and the first error stops the calls after it.
+func TestBatch(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	e, err := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := u.Label(u.Root(), LabelOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mid string
+	err = u.Batch(func() {
+		e.EntryInsert("end", "hello")
+		e.EntryInsert("end", " world")
+		mid, _ = e.EntryGet()
+		e.EntryDelete("0", "6")
+		l.Set(LabelOptions{Text: Ptr("set in a batch")})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mid != "hello world" {
+		t.Fatalf("EntryGet in the batch gave %q", mid)
+	}
+	if got, _ := e.EntryGet(); got != "world" {
+		t.Fatalf("text %q after the batch", got)
+	}
+	if got, _ := l.GetText(); got != "set in a batch" {
+		t.Fatalf("label %q", got)
+	}
+	// A bad index stops the batch: the insert after it does not run.
+	var after error
+	err = u.Batch(func() {
+		e.EntryInsert("end", "!")
+		e.EntryInsert("nowhere", "x")
+		e.EntryInsert("end", "?")
+		_, after = e.EntryGet()
+	})
+	if !errors.Is(err, ErrRefused) || !errors.Is(after, ErrRefused) {
+		t.Fatalf("batch error %v, call after it %v", err, after)
+	}
+	if got, _ := e.EntryGet(); got != "world!" {
+		t.Fatalf("text %q after the failed batch", got)
+	}
+	if u.sc.top != 0 || u.bat != nil || u.batErr != nil {
+		t.Fatalf("batch state left: top %d bat %v err %v", u.sc.top, u.bat, u.batErr)
+	}
+}

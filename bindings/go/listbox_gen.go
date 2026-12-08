@@ -33,6 +33,8 @@ static ztk_go_str ztk_go_listbox_get_emptytext(ztk_ui *ui, ztk_widget w) { ztk_g
 */
 import "C"
 
+import "unsafe"
+
 // ListboxOptions are the options of a listbox. A nil or empty field keeps its value.
 type ListboxOptions struct {
 	// The height in lines.
@@ -202,6 +204,9 @@ func (x Listbox) Set(o ListboxOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_listbox_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_listbox_set(u.abi(), a, o.c(u)))
 }
 

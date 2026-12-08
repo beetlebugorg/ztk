@@ -23,6 +23,8 @@ static ztk_go_str ztk_go_ttk_menubutton_get_class(ztk_ui *ui, ztk_widget w) { zt
 */
 import "C"
 
+import "unsafe"
+
 // TtkMenubuttonOptions are the options of a ttk_menubutton. A nil or empty field keeps its value.
 type TtkMenubuttonOptions struct {
 	A11y         A11y
@@ -131,6 +133,9 @@ func (x TtkMenubutton) Set(o TtkMenubuttonOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_ttk_menubutton_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_ttk_menubutton_set(u.abi(), a, o.c(u)))
 }
 

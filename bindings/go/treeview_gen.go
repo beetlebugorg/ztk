@@ -23,6 +23,8 @@ static ztk_go_str ztk_go_treeview_get_emptytext(ztk_ui *ui, ztk_widget w) { ztk_
 */
 import "C"
 
+import "unsafe"
+
 // TreeviewOptions are the options of a treeview. A nil or empty field keeps its value.
 type TreeviewOptions struct {
 	A11y           A11y
@@ -127,6 +129,9 @@ func (x Treeview) Set(o TreeviewOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_treeview_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_treeview_set(u.abi(), a, o.c(u)))
 }
 

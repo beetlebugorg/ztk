@@ -20,6 +20,8 @@ static ztk_go_str ztk_go_ttk_scale_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_
 */
 import "C"
 
+import "unsafe"
+
 // TtkScaleOptions are the options of a ttk_scale. A nil or empty field keeps its value.
 type TtkScaleOptions struct {
 	A11y      A11y
@@ -124,6 +126,9 @@ func (x TtkScale) Set(o TtkScaleOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_ttk_scale_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_ttk_scale_set(u.abi(), a, o.c(u)))
 }
 

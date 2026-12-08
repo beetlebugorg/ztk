@@ -36,6 +36,8 @@ static ztk_go_i64 ztk_go_label_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 
 */
 import "C"
 
+import "unsafe"
+
 // LabelOptions are the options of a label. A nil or empty field keeps its value.
 type LabelOptions struct {
 	Text                *string
@@ -205,6 +207,9 @@ func (x Label) Set(o LabelOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_label_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_label_set(u.abi(), a, o.c(u)))
 }
 

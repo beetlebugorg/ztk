@@ -26,6 +26,8 @@ static ztk_go_str ztk_go_frame_get_visual(ztk_ui *ui, ztk_widget w) { ztk_go_str
 */
 import "C"
 
+import "unsafe"
+
 // FrameOptions are the options of a frame. A nil or empty field keeps its value.
 type FrameOptions struct {
 	Width               *int
@@ -148,6 +150,9 @@ func (x Frame) Set(o FrameOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_frame_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_frame_set(u.abi(), a, o.c(u)))
 }
 

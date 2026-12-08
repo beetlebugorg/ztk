@@ -151,4 +151,5 @@ comptime {
     _ = @import("abi/tree.zig");
     _ = @import("abi/containers.zig");
     _ = @import("abi/app.zig");
+    _ = @import("abi/batch.zig");
 }

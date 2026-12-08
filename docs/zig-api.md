@@ -220,6 +220,20 @@ l, err := tk.NewLabel(tk.Root(), tk.LabelOptions{Text: tk.Ptr("Hello")})
 l.Pack(tk.Pack{Fill: tk.FillBoth, Side: tk.SideTop})
 ```
 
+## Many calls at once
+
+Each call from Go into C has a fixed cost of about 25 ns. `Batch` runs the calls of a function that give no result, such as `Set`, `Pack`, and `EntryInsert`, in one call into C at its end, in their order:
+
+```go
+err := app.Batch(func() {
+    for i, l := range labels {
+        l.Set(ztk.LabelOptions{Text: ztk.Ptr(names[i])})
+    }
+})
+```
+
+A call in the function that gives a result, such as `GetText`, first runs the calls before it, so it sees their changes. The first error stops the calls after it, as in a Tcl script, and `Batch` gives that error. A C program calls `ztk_batch` of `ztk/batch.h` with a list of ops and their arguments.
+
 ## Tcl in a Go or Rust app
 
 The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:

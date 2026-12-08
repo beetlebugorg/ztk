@@ -18,6 +18,9 @@ func (w Widget) Popup(x int, y int) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_popup, uint64(h), uint64(int64(x)), uint64(int64(y)))
+	}
 	err = u.check(C.ztk_popup(u.abi(), h, C.int64_t(x), C.int64_t(y)))
 	return err
 }

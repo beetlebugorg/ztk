@@ -13,12 +13,17 @@ static ztk_go_str ztk_go_clipboard_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r;
 */
 import "C"
 
+import "unsafe"
+
 // ClipboardClear empties the clipboard (clipboard clear).
 func (w Widget) ClipboardClear() error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_clipboard_clear, uint64(h))
 	}
 	err = u.check(C.ztk_clipboard_clear(u.abi(), h))
 	return err
@@ -34,6 +39,9 @@ func (w Widget) ClipboardAppend(text string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	textC := u.sc.str(text)
+	if u.bat != nil {
+		return u.queue(op_clipboard_append, uint64(h), uint64(uintptr(unsafe.Pointer(textC))))
+	}
 	err = u.check(C.ztk_clipboard_append(u.abi(), h, textC))
 	return err
 }

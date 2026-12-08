@@ -28,6 +28,8 @@ static ztk_go_i64 ztk_go_panedwindow_get_width(ztk_ui *ui, ztk_widget w) { ztk_g
 */
 import "C"
 
+import "unsafe"
+
 // PanedwindowOptions are the options of a panedwindow. A nil or empty field keeps its value.
 type PanedwindowOptions struct {
 	A11y             A11y
@@ -165,6 +167,9 @@ func (x Panedwindow) Set(o PanedwindowOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_panedwindow_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_panedwindow_set(u.abi(), a, o.c(u)))
 }
 

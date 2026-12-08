@@ -35,6 +35,8 @@ static ztk_go_i64 ztk_go_canvas_get_yscrollincrement(ztk_ui *ui, ztk_widget w) {
 */
 import "C"
 
+import "unsafe"
+
 // CanvasOptions are the options of a canvas. A nil or empty field keeps its value.
 type CanvasOptions struct {
 	A11y                A11y
@@ -209,6 +211,9 @@ func (x Canvas) Set(o CanvasOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_canvas_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_canvas_set(u.abi(), a, o.c(u)))
 }
 

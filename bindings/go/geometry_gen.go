@@ -11,6 +11,8 @@ package ztk
 */
 import "C"
 
+import "unsafe"
+
 // The options of `pack`. `padx` is the space on the left and the right;
 // with `padx_right`, `padx` is the space on the left only (Tk `-padx
 // {left right}`). `pady` and `pady_bottom` are the same for the top and
@@ -284,6 +286,9 @@ func (w Widget) Pack(o Pack) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_pack, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	err = u.check(C.ztk_pack(u.abi(), h, c))
 	return err
 }
@@ -294,6 +299,9 @@ func (w Widget) PackForget() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_pack_forget, uint64(h))
 	}
 	err = u.check(C.ztk_pack_forget(u.abi(), h))
 	return err
@@ -312,6 +320,9 @@ func (w Widget) Grid(o Grid) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_grid, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	err = u.check(C.ztk_grid(u.abi(), h, c))
 	return err
 }
@@ -322,6 +333,9 @@ func (w Widget) GridForget() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_grid_forget, uint64(h))
 	}
 	err = u.check(C.ztk_grid_forget(u.abi(), h))
 	return err
@@ -340,6 +354,9 @@ func (w Widget) GridColumnconfigure(index int, o GridLine) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_grid_columnconfigure, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	err = u.check(C.ztk_grid_columnconfigure(u.abi(), h, C.int64_t(index), c))
 	return err
 }
@@ -356,6 +373,9 @@ func (w Widget) GridRowconfigure(index int, o GridLine) error {
 	c, err := o.c(u)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_grid_rowconfigure, uint64(h), uint64(int64(index)), uint64(uintptr(unsafe.Pointer(c))))
 	}
 	err = u.check(C.ztk_grid_rowconfigure(u.abi(), h, C.int64_t(index), c))
 	return err
@@ -374,6 +394,9 @@ func (w Widget) Place(o Place) error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_place, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
 	err = u.check(C.ztk_place(u.abi(), h, c))
 	return err
 }
@@ -384,6 +407,9 @@ func (w Widget) PlaceForget() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_place_forget, uint64(h))
 	}
 	err = u.check(C.ztk_place_forget(u.abi(), h))
 	return err
@@ -396,6 +422,9 @@ func (w Widget) Raise() error {
 	if err != nil {
 		return err
 	}
+	if u.bat != nil {
+		return u.queue(op_raise, uint64(h))
+	}
 	err = u.check(C.ztk_raise(u.abi(), h))
 	return err
 }
@@ -406,6 +435,9 @@ func (w Widget) Lower() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_lower, uint64(h))
 	}
 	err = u.check(C.ztk_lower(u.abi(), h))
 	return err

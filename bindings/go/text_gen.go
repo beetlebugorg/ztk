@@ -51,6 +51,8 @@ static ztk_go_str ztk_go_text_get_spelllanguage(ztk_ui *ui, ztk_widget w) { ztk_
 */
 import "C"
 
+import "unsafe"
+
 // TextOptions are the options of a text. A nil or empty field keeps its value.
 type TextOptions struct {
 	// The width in characters.
@@ -305,6 +307,9 @@ func (x Text) Set(o TextOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_text_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_text_set(u.abi(), a, o.c(u)))
 }
 

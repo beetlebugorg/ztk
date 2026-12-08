@@ -16,6 +16,8 @@ static ztk_go_str ztk_go_platform_form(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_pl
 */
 import "C"
 
+import "unsafe"
+
 // The text and the options of `ztk::toast`.
 // A nil field keeps its value.
 type Toast struct {
@@ -37,6 +39,9 @@ func (w Widget) Bell() error {
 	h, err := u.handle(w)
 	if err != nil {
 		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_bell, uint64(h))
 	}
 	err = u.check(C.ztk_bell(u.abi(), h))
 	return err
@@ -69,6 +74,9 @@ func (w Widget) Tooltip(text string) error {
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	textC := u.sc.str(text)
+	if u.bat != nil {
+		return u.queue(op_tooltip, uint64(h), uint64(uintptr(unsafe.Pointer(textC))))
+	}
 	err = u.check(C.ztk_tooltip(u.abi(), h, textC))
 	return err
 }

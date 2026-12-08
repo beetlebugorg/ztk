@@ -29,6 +29,8 @@ static ztk_go_i64 ztk_go_toplevel_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i
 */
 import "C"
 
+import "unsafe"
+
 // ToplevelOptions are the options of a toplevel. A nil or empty field keeps its value.
 type ToplevelOptions struct {
 	A11y                A11y
@@ -164,6 +166,9 @@ func (x Toplevel) Set(o ToplevelOptions) error {
 	}
 	m := u.sc.mark()
 	defer u.sc.pop(m)
+	if u.bat != nil {
+		return u.queue(op_toplevel_set, uint64(a), uint64(uintptr(unsafe.Pointer(o.c(u)))))
+	}
 	return u.check(C.ztk_toplevel_set(u.abi(), a, o.c(u)))
 }
 

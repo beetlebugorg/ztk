@@ -61,3 +61,42 @@ func BenchmarkVarSetGet(b *testing.B) {
 		v.Get()
 	}
 }
+
+// Set and EntryInsert in a Batch of 100 calls: one call into C for each
+// 100. The time is for one call.
+func BenchmarkBatchSet(b *testing.B) {
+	u := benchApp(b)
+	l, _ := u.Label(u.Root(), LabelOptions{})
+	o := LabelOptions{Text: Ptr("hi"), Width: Ptr(10)}
+	b.ResetTimer()
+	for i := 0; i < b.N; i += 100 {
+		u.Batch(func() {
+			for j := 0; j < 100; j++ {
+				l.Set(o)
+			}
+		})
+	}
+}
+
+func BenchmarkBatchIcursor(b *testing.B) {
+	u := benchApp(b)
+	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	e.EntryInsert("end", "hello")
+	b.ResetTimer()
+	for i := 0; i < b.N; i += 100 {
+		u.Batch(func() {
+			for j := 0; j < 100; j++ {
+				e.EntryIcursor("2")
+			}
+		})
+	}
+}
+
+func BenchmarkIcursor(b *testing.B) {
+	u := benchApp(b)
+	e, _ := u.TtkEntry(u.Root(), TtkEntryOptions{})
+	e.EntryInsert("end", "hello")
+	for i := 0; i < b.N; i++ {
+		e.EntryIcursor("2")
+	}
+}
