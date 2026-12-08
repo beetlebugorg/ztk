@@ -961,6 +961,17 @@ fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
             imageRow(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. @as(usize, @intCast(b[2] - x)) * 4], trow[ox * 4 ..], q.params[3]);
             continue;
         }
+        if (q.params[0] > 0.5) {
+            // Nearest: the one texel under the center of each pixel.
+            const ny: usize = @intFromFloat(std.math.clamp(@floor(q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy), 0, size - 1));
+            while (x < b[2]) : (x += 1) {
+                const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, size - 1));
+                const t = page[(ny * pages.size + nx) * 4 ..][0..4];
+                const c: [4]f32 = .{ @as(f32, @floatFromInt(t[0])) / 255, @as(f32, @floatFromInt(t[1])) / 255, @as(f32, @floatFromInt(t[2])) / 255, @as(f32, @floatFromInt(t[3])) / 255 };
+                blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], .{ c[0], c[1], c[2] }, c[3] * q.params[3]);
+            }
+            continue;
+        }
         while (x < b[2]) : (x += 1) {
             const u = q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx - 0.5;
             const tx = std.math.clamp(u, 0, size - 2);

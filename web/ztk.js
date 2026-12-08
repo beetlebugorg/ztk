@@ -182,12 +182,18 @@ void main() {
     float a = f_fill.a * texelFetch(u_atlas, t, 0).r * opacity;
     out_color = vec4(f_fill.rgb * a, a);
   } else if (f_kind == 3u) {
-    // The bilinear filter of the CPU renderer, on four texels of the image page.
-    vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, 0.0, 1022.0);
-    vec2 f = u - floor(u);
-    ivec2 i = ivec2(floor(u));
-    vec4 c = mix(mix(texelFetch(u_images, i, 0), texelFetch(u_images, i + ivec2(1, 0), 0), f.x),
-                 mix(texelFetch(u_images, i + ivec2(0, 1), 0), texelFetch(u_images, i + ivec2(1, 1), 0), f.x), f.y);
+    // The bilinear filter of the CPU renderer, on four texels of the image page;
+    // with f_params.x 1, the one texel under the pixel (nearest).
+    vec4 c;
+    if (f_params.x > 0.5) {
+      c = texelFetch(u_images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), 0.0, 1023.0)), 0);
+    } else {
+      vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, 0.0, 1022.0);
+      vec2 f = u - floor(u);
+      ivec2 i = ivec2(floor(u));
+      c = mix(mix(texelFetch(u_images, i, 0), texelFetch(u_images, i + ivec2(1, 0), 0), f.x),
+              mix(texelFetch(u_images, i + ivec2(0, 1), 0), texelFetch(u_images, i + ivec2(1, 1), 0), f.x), f.y);
+    }
     float a = c.a * opacity;
     out_color = vec4(c.rgb * a, a);
   } else if (f_kind == 6u) {

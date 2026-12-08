@@ -331,7 +331,13 @@ test "canvas: each item type paints, in light and dark" {
             \\update
         );
         const sc = h.app.lastScene();
-        try t.expect(sc.quads.items.len > 40);
+        try t.expect(sc.quads.items.len > 20);
+        // The image and the bitmap are one image quad each.
+        var imgs: usize = 0;
+        for (sc.quads.items) |q| {
+            if (q.kind == @backingInt(@import("../scene.zig").Kind.image) and q.params[0] == 1) imgs += 1;
+        }
+        try t.expectEqual(@as(usize, 2), imgs);
         // The window item placed its button.
         try expectAll(&h, &.{
             .{ "winfo ismapped .c.b", "1" },
@@ -427,13 +433,29 @@ test "canvas: a bitmap item reads the XBM file of an @file name" {
         .{ ".c create bitmap 0 0 -bitmap nope", "bitmap \"nope\" not defined" },
     });
     try t.expectEqualStrings("1 1", try h.eval("list [catch {.c itemconfigure 2 -bitmap @$dir/bad.xbm} m] [string match {error reading bitmap file \"*bad.xbm\"} $m]"));
-    // The bitmap paints its 22 set bits as 4 runs in the foreground.
+    // The bitmap is one image quad of 10 by 3 texels, with the nearest
+    // texel; its set bits are red in the image page.
     _ = try h.eval(".c delete 3; update");
+    var n_img: usize = 0;
     var red: usize = 0;
+    const page = h.app.atlas.imagePage();
     for (h.app.lastScene().quads.items) |q| {
-        if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0) red += 1;
+        if (q.kind != @backingInt(@import("../scene.zig").Kind.image)) continue;
+        n_img += 1;
+        try t.expectEqual(@as(f32, 1), q.params[0]);
+        try t.expectEqual(@as(f32, 10), q.uv[2]);
+        try t.expectEqual(@as(f32, 3), q.uv[3]);
+        var y: usize = 0;
+        while (y < 3) : (y += 1) {
+            var x: usize = 0;
+            while (x < 10) : (x += 1) {
+                const px = page[((@as(usize, @intFromFloat(q.uv[1])) + y) * 1024 + @as(usize, @intFromFloat(q.uv[0])) + x) * 4 ..][0..4];
+                if (px[0] == 255 and px[1] == 0 and px[3] == 255) red += 1;
+            }
+        }
     }
-    try t.expectEqual(@as(usize, 4), red);
+    try t.expectEqual(@as(usize, 1), n_img);
+    try t.expectEqual(@as(usize, 22), red);
 }
 
 test "canvas: raise and lower give the order of wish for tags, ids, and a reference that moves" {
