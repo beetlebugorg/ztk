@@ -924,7 +924,6 @@ pub fn buildMeshPaint(gpa: std.mem.Allocator, s: *Scene, atlas: anytype, moved: 
 }
 
 test "scene: each mesh paint gives more than one color inside its mesh" {
-    const atlas_mod = @import("../text/atlas.zig");
     var atlas = atlas_mod.Atlas.init(t.allocator);
     defer atlas.deinit();
     var s: Scene = .{};
