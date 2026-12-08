@@ -25,7 +25,7 @@ allow    {file channels clock}
 
 - ztk reads `ztcl.project` and runs no script for it. A key that ztcl does not know, or a key given two times, is an error with its line.
 - The files of `main`, `files`, and `data` go into a payload, the same one as `ztk bundle` makes. The program sees them at `//zipfs:/app/`, read-only, so `[file dirname [info script]]` and `source` find the files of the project. A file that the project file does not list is not there.
-- The app has the capabilities of `allow`, and no other: also not the defaults of ztk. `ztk run --allow` is an error, so the project file is the one list of the capabilities.
+- The app has the capabilities of `allow`, and no other: also not the defaults of ztk. `ztk run` asks for them before the run. `ztk run --allow` gives the answer in advance, as `ztcl run --allow` does, for a run with no terminal or window; a capability of `--allow` that is not in `allow` does not go to the app.
 - The flags of ztk come after `run`, such as `--headless`, `--dark`, or `--root DIR`. The first word that is not a flag of ztk starts the words of the script: `ztk run --root . -demo` gives `-demo` to the script.
 
 ## Bundle a project

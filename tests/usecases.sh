@@ -96,12 +96,14 @@ c=$(cd "$cw" && timeout 60 $cap "$ztk" --headless --root . csv-window.tcl -drop 
 check "CSV window: a drop of bank.csv gives the summary" 'echo "$c" | grep -q "15 rows, 1 skipped. Income 7200.00, net 6484.56"'
 
 # ---- ztk run: each example from its project file ----
-r=$(cd "$root/examples/usecases/csv-window" && timeout 120 $cap "$ztk" run --headless --exit-after-frames 5 sample/bank.csv -shot 2>&1)
+# With no terminal, --allow gives the answer to the question of the
+# capabilities of the project file.
+r=$(cd "$root/examples/usecases/csv-window" && timeout 120 $cap "$ztk" run --allow clock,channels,file --headless --exit-after-frames 5 sample/bank.csv -shot 2>&1)
 check "ztk run: the CSV window from its project file" 'echo "$r" | grep -q "15 rows, 1 skipped. Income 7200.00, net 6484.56"'
-r=$(cd "$root/examples/usecases/log-dashboard" && timeout 120 $cap "$ztk" run --headless --exit-after-frames 5 "$ld/app.log" -shot 2>&1)
+r=$(cd "$root/examples/usecases/log-dashboard" && timeout 120 $cap "$ztk" run --allow clock,channels,file --headless --exit-after-frames 5 "$ld/app.log" -shot 2>&1)
 check "ztk run: the log dashboard from its project file" 'echo "$r" | grep -qx "buckets: 120"'
-r=$(cd "$root/examples/usecases/csv-window" && "$ztk" run --allow thread 2>&1)
-check "ztk run: --allow is an error" 'echo "$r" | grep -q "give no --allow"'
+r=$(cd "$root/examples/usecases/csv-window" && "$ztk" run --allow thread --headless 2>&1)
+check "ztk run: an --allow with no capability of the project still asks" 'echo "$r" | grep -q "requests the capabilities clock,channels,file"'
 r=$(cd "$root/examples/usecases/csv-window" && "$ztk" bundle -o "$work/csv-app" 2>&1)
 check "ztk bundle: the CSV window from its project file" '[ -x "$work/csv-app" ]'
 r=$(cd "$root/examples/usecases/csv-window" && ZTK_HEADLESS=1 timeout 120 $cap "$work/csv-app" sample/bank.csv -shot 2>&1)

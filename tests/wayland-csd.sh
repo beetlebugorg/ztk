@@ -144,7 +144,9 @@ if [ "$shots" = shots ]; then
             try=$((try + 1))
             dir="$rt/s-$scheme-$try"
             start_weston "$dir" 2 2400 1600
-            env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY=wayland-1 ZTK_NO_ANIMATION=1 timeout 30 "$ztk" $flag "$root/examples/platform-gallery.tcl" >/dev/null 2>&1 &
+            # No session bus: the scheme of the desktop portal of the machine
+            # stays out of the light picture.
+            env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY=wayland-1 ZTK_NO_ANIMATION=1 timeout 30 "$ztk" $flag "$root/examples/platform-gallery.tcl" >/dev/null 2>&1 &
             app=$!
             sleep 3
             (cd "$dir" && env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY=wayland-1 weston-screenshooter >/dev/null 2>&1)
