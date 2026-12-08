@@ -103,6 +103,35 @@ pub fn reparse(w: *Widget, item: *ItemT) void {
     item.style = dataOf(w).styles.intern(w.app.gpa, s);
 }
 
+/// `reparse` for a private style whose changed options `configureItem`
+/// parsed one by one: it skips the parse of the other options, which
+/// costs most of a change of one option, such as the -fill of an item at
+/// each frame. A Debug build checks that the result equals a full parse.
+fn restyle(w: *Widget, item: *ItemT) void {
+    @import("extent.zig").markStale(w, item);
+    if (item.ex().text_cache) |c| c.free(w.app.gpa);
+    const s = item.style;
+    std.debug.assert(!s.interned and s.refs == 1);
+    if (std.debug.runtime_safety) {
+        const got = s.attr;
+        parseStyle(w, s);
+        std.debug.assert(std.meta.eql(got, s.attr));
+    }
+    themeFlags(s);
+    item.style = dataOf(w).styles.intern(w.app.gpa, s);
+}
+
+/// Sets the flags of the options that take the color of the theme: an
+/// option with no text and the default item color.
+fn themeFlags(s: *styles_mod.Style) void {
+    s.fill_theme = false;
+    s.outline_theme = false;
+    for (items.optsOf(s.type), s.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
+        if (o.field == .fill or o.field == .foreground) s.fill_theme = true;
+        if (o.field == .outline) s.outline_theme = true;
+    };
+}
+
 /// Parses each option of a style from its texts and the defaults.
 fn parseStyle(w: *Widget, s: *styles_mod.Style) void {
     var nc: NameCheck = .{ .w = w, .any = true };
@@ -115,12 +144,7 @@ fn parseStyle(w: *Widget, s: *styles_mod.Style) void {
         _ = items.parse(&a, o.field, text, s.scaling, nc.names(), &buf);
     }
     s.attr = a;
-    s.fill_theme = false;
-    s.outline_theme = false;
-    for (opts, s.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
-        if (o.field == .fill or o.field == .foreground) s.fill_theme = true;
-        if (o.field == .outline) s.outline_theme = true;
-    };
+    themeFlags(s);
 }
 
 /// The option texts of `item` to change, in a private copy of its style
@@ -130,11 +154,38 @@ pub fn ownVals(w: *Widget, item: *ItemT) ![]?[]u8 {
     if (!s.interned and s.refs == 1) return s.vals;
     const gpa = w.app.gpa;
     const n = try styles_mod.Table.draft(gpa, item.type, w.app.scaling, s);
-    // The parse of the copy points into its own texts.
-    parseStyle(w, n);
+    // The copy has the parse of `s`, with its texts in the copy: a full
+    // parse costs most of a change of one option. Another scaling gives
+    // other distances, so the copy then parses again.
+    if (n.scaling == s.scaling) {
+        n.attr = rebase(s.attr, s.vals, n.vals);
+        n.fill_theme = s.fill_theme;
+        n.outline_theme = s.outline_theme;
+    } else parseStyle(w, n);
     dataOf(w).styles.release(gpa, s);
     item.style = n;
     return n.vals;
+}
+
+/// `attr`, parsed from the texts `from`, with each text that points into
+/// a text of `from` moved to the same place in the copy `to`.
+fn rebase(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Attr {
+    var a = attr;
+    inline for (@typeInfo(items.Attr).@"struct".field_names) |name| {
+        if (@FieldType(items.Attr, name) == []const u8) {
+            const v = @field(a, name);
+            const p = @intFromPtr(v.ptr);
+            for (from, to) |old, new| {
+                const o = old orelse continue;
+                const start = @intFromPtr(o.ptr);
+                if (p >= start and p + v.len <= start + o.len and v.len > 0) {
+                    @field(a, name) = new.?[p - start ..][0..v.len];
+                    break;
+                }
+            }
+        }
+    }
+    return a;
 }
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
@@ -145,6 +196,7 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
     var buf: [256]u8 = undefined;
     // Check each value first.
     var probe = item.style.attr;
+    var styled = false;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -186,8 +238,12 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         const keep = try items.canonical(gpa, opts[i].field, &one) orelse try gpa.dupe(u8, text);
         if (vals[i]) |old| gpa.free(old);
         vals[i] = @constCast(keep);
+        // The private style has the parse of its other options: only this
+        // one changes, from the text that the style now owns.
+        _ = items.parse(&item.style.attr, opts[i].field, keep, w.app.scaling, nc.names(), &buf);
+        styled = true;
     }
-    reparse(w, item);
+    if (styled) restyle(w, item) else reparse(w, item);
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
 }
 
