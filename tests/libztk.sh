@@ -73,8 +73,9 @@ if [ "$ext" = dll ]; then
             fail=1
         fi
     done
-    # The _tkinter of python.org loads the Tcl and Tk DLLs beside it (ztk#890).
-    echo "SKIP: tkinter on Windows (ztk#890)"
+    # The _tkinter of python.org links the DLLs of its own folder by name,
+    # so tkinter runs on libztk through the wheel: tests/ztk-tkinter.sh.
+    echo "SKIP: tkinter on Windows: tests/ztk-tkinter.sh tests the wheel"
     exit $fail
 fi
 # timeout is missing on macOS: perl stops a program after 60 s.
