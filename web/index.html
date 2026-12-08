@@ -417,8 +417,11 @@ if (params.has("test")) {
   // Each frame waits for requestAnimationFrame, as in a page in use, so the
   // GPU process has the time of a display frame for each frame. ?probe
   // skips the times.
+  // A slow host (a software GPU) stops each loop after its time budget,
+  // with at least 20 samples, so the page gives its result in time.
   const frames = params.has("probe") ? 0 : 120;
   for (let i = 0; i < frames; i++) {
+    if (i >= 20 && performance.now() - start0 > 30000) break;
     await new Promise((res) => requestAnimationFrame(res));
     const opt = { clientX: rr.left + (i * 37) % rr.width, clientY: rr.top + (i * 23) % rr.height, pointerId: 1, bubbles: true };
     canvas.dispatchEvent(new PointerEvent("pointermove", opt));
@@ -433,13 +436,20 @@ if (params.has("test")) {
   module.sort((a, b) => a - b);
   // The time of the renderer alone: 300 draws of the last scene.
   const draws = [];
+  const drawStart = performance.now();
   for (let i = 0; i < (frames ? 300 : 0); i++) {
+    if (i >= 20 && performance.now() - drawStart > 20000) break;
+    // Each 10 draws wait for a display frame: the queue of the GPU holds at
+    // most 10 draws, so the budget counts their GPU time, and the snapshot
+    // of the result waits for at most those.
+    if (i % 10 === 9) await new Promise((res) => requestAnimationFrame(res));
     const t0 = performance.now();
     ztk.redraw();
     draws.push(performance.now() - t0);
   }
   draws.sort((a, b) => a - b);
-  const perf = { median: times[60], p99: times[Math.floor(times.length * 0.99)], drawMedian: draws[150], drawP99: draws[297], moduleMedian: module[60], moduleP99: module[118] };
+  const at = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
+  const perf = { median: at(times, 0.5), p99: at(times, 0.99), drawMedian: at(draws, 0.5), drawP99: at(draws, 0.99), moduleMedian: at(module, 0.5), moduleP99: at(module, 0.99), frames: times.length, draws: draws.length };
   const res = { perf, ok: window.ztkResult.ok, frames: Number(ex.ztk_frames()), roles, check: check.result, probe, popup, renderer: ztk.renderer, png: ztk.snapshot() };
   // ?lose: the GPU device is lost, and the renderer draws the next frame on a new device.
   if (params.has("lose")) {
