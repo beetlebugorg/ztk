@@ -908,7 +908,7 @@ pub const UIKit = struct {
             objc.send(view, "unmarkText", .{});
         } else if (std.mem.eql(u8, part, "<CARET>")) {
             if (objc.call(fn (Id, Sel) callconv(.c) ?Id, view, "selectedTextRange", .{})) |r| {
-                const c = objc.call(fn (Id, Sel, Id) callconv(.c) textinput.CGRect, view, "firstRectForRange:", .{r});
+                const c = objc.callStruct1(textinput.CGRect, Id, view, "firstRectForRange:", r);
                 const line = std.fmt.allocPrint(std.heap.c_allocator, "ztk: test caret {d:.0} {d:.0} {d:.0} {d:.0}\n", .{ c.x, c.y, c.w, c.h }) catch "";
                 _ = std.c.write(2, line.ptr, line.len);
             }

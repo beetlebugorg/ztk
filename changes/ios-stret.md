@@ -1,0 +1,1 @@
+- Fixed: the iOS runtime of the x86_64 simulator builds again: the test hook of the caret reads its CGRect with objc_msgSend_stret.
