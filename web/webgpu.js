@@ -170,9 +170,25 @@ fn boxCoverage(q: Quad, p: vec2f) -> vec2f {
   return vec2f(inner, max(outer - inner, 0.0));
 }
 
+// shadowCoverage (src/render/shaders/quad.frag): params.x 2 is a band of
+// a flare (center uv.xy, from uv.z to uv.w); 1 is an inset shadow, the
+// padding box less the blurred hole (uv, radii fill2). q is the quad of
+// the storage buffer, so fill2 has no conversion to display-p3.
 fn shadowCoverage(q: Quad, p: vec2f) -> f32 {
+  let blur = max(q.params.z, 1.0);
+  if (q.params.x > 1.5) {
+    let d = length(p - q.uv.xy);
+    var in1 = 1.0;
+    if (q.uv.w >= 0.0) { in1 = clamp01(q.uv.w - d + 0.5); }
+    return clamp01(d - q.uv.z + 0.5) * in1;
+  }
+  if (q.params.x > 0.5) {
+    let mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
+    let u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2, q.shape) / blur);
+    return mask * (1.0 - u * u * (3.0 - 2.0 * u));
+  }
   let d = roundedDistance(p, q.rect, q.radii, q.shape);
-  let t = clamp01(0.5 - d / max(q.params.z, 1.0));
+  let t = clamp01(0.5 - d / blur);
   return t * t * (3.0 - 2.0 * t);
 }
 

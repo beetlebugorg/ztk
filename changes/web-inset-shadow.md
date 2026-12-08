@@ -1,0 +1,1 @@
+- The WebGL 2 and WebGPU renderers draw the inset shadows of Ember fields and the bands of corner flares: the fields and buttons of the web build were gray where the native build is white.
