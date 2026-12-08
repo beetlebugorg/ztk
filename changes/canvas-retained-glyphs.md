@@ -1,0 +1,1 @@
+- **Fixed:** the text of a canvas no longer loses glyphs after the glyph page of the atlas starts again in the middle of a paint of the canvas. The copy of the paint that a canvas keeps for a scroll kept the places of the glyphs from before the restart, and the next frames drew those places: gaps or other glyphs, until the content of the canvas changed.

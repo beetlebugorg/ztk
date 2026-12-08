@@ -2099,3 +2099,62 @@ test "canvas: while the zoom moves the retained paint draws scaled, near a paint
     _ = try h.eval("update");
     try t.expectEqual(paints_before + 1, d.retained.paints);
 }
+
+/// The glyph quads of the last scene of "." whose place in the glyph page
+/// is no glyph of the page now: a stale place, which shows another glyph
+/// or a gap.
+fn staleGlyphs(h: *Harness) usize {
+    var n: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind != @backingInt(scene.Kind.glyph)) continue;
+        var it = h.app.atlas.map.valueIterator();
+        const found = while (it.next()) |g| {
+            if (std.mem.eql(f32, &g.uv, &q.uv)) break true;
+        } else false;
+        if (!found) n += 1;
+    }
+    return n;
+}
+
+test "canvas: a glyph page that starts again in the paint of the retained copy does not keep stale glyphs (Q318)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // "a" in the view, and "Z" in the margin below it, which only the
+    // second paint of the same content (the retained copy) draws.
+    _ = try h.eval("canvas .c -width 200 -height 100 -highlightthickness 0 -bd 0; pack .c; .c create text 20 20 -anchor nw -text aaaa; .c create text 20 130 -anchor nw -text ZZZZ; update");
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+    // The page is full: the next new glyph ("Z" in the margin) starts it
+    // again in the middle of the paint of the canvas, after "a".
+    const Atlas = @import("../text/atlas.zig").Atlas;
+    // The page forgets the glyphs of the margin, so they are new.
+    var keep: std.ArrayListUnmanaged([4]f32) = .empty;
+    defer keep.deinit(t.allocator);
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(scene.Kind.glyph) and q.rect[1] < 100) try keep.append(t.allocator, q.uv);
+    }
+    var drop: std.ArrayListUnmanaged(@FieldType(@TypeOf(h.app.atlas.map).KV, "key")) = .empty;
+    defer drop.deinit(t.allocator);
+    var it = h.app.atlas.map.iterator();
+    while (it.next()) |e| {
+        const used = for (keep.items) |u| {
+            if (std.mem.eql(f32, &u, &e.value_ptr.uv)) break true;
+        } else false;
+        if (!used) try drop.append(t.allocator, e.key_ptr.*);
+    }
+    try t.expect(drop.items.len > 0);
+    for (drop.items) |k| _ = h.app.atlas.map.remove(k);
+    h.app.atlas.shelf_y = Atlas.page_size - 2;
+    h.app.atlas.shelf_h = 0;
+    h.app.atlas.cursor_x = 1;
+    const e0 = h.app.atlas.epoch();
+    // The next paint makes the retained copy again (as after a scroll
+    // past its margin): the view and the margin, with the same content.
+    @import("../canvas/canvas.zig").dataOf(h.app.find(".c").?).retained.valid = false;
+    _ = try h.eval("frame .f1 -height 4; pack .f1; update");
+    try t.expect(h.app.atlas.epoch() != e0);
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+    // A later frame with the same content keeps the glyphs right.
+    _ = try h.eval("frame .f2 -height 4; pack .f2; update");
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+}

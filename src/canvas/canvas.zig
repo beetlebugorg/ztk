@@ -818,6 +818,10 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         item_clip = .{ @floatCast(dx0), @floatCast(dy0), @floatCast(@ceil(region[2] * s + ox_dev) - dx0), @floatCast(@ceil(region[3] * s + oy_dev) - dy0) };
         ret.valid = false;
     }
+    // The glyph page as the paint starts. A page that starts again in
+    // the paint moves the glyphs that the paint drew before: the copy
+    // then keeps the epoch of the start, so no later frame reuses it.
+    const epoch0 = app.atlas.epoch();
     const node_first = b.scene.quads.items.len;
     const pt_first = b.scene.mesh_pts.items.len;
     const idx_first = b.scene.mesh_idx.items.len;
@@ -868,7 +872,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         ret.serial = w.content_serial;
         ret.scale = b.scale;
         ret.zoom = z;
-        ret.epoch = app.atlas.epoch();
+        ret.epoch = epoch0;
         ret.fg = fg;
         if (again) {
             const mine = b.scene.quads.items[node_first..];
