@@ -13,19 +13,21 @@
 //! the Tk names, so a program that links libztk records both libraries,
 //! as with Tcl and Tk, and runs on either.
 //!
-//! The Tcl slots come from `ztcl.libtcl.exportAll`. The group `first`
-//! of this file has the slots that need the loop of ztk: the timer and
-//! file handlers, `Tcl_DoOneEvent`, the events of other threads, and
-//! `Tcl_DeleteInterp`, which frees the App of the interp before the
-//! interp. The group `last` has slots that ztcl does not have yet: a slot
-//! of ztcl comes first when it exists.
+//! The Tcl slots come from `ztcl.libtcl.exportAll`, and ztcl has each
+//! part that is not UI: the notifier (`Tcl_DoOneEvent`, the timer and
+//! file handlers, and the events of other threads) and the bignums
+//! (#1680). Each App is an event source of the notifier of ztcl
+//! (`lib.notify.addSource`): one pass of its loop, its next timer, and
+//! the wait of its platform. The group `first` of this file has the Tk
+//! slots, `Tcl_CreateInterp`, which fills `env`, and `Tcl_DeleteInterp`,
+//! which frees the App of the interp before the interp. The group `last`
+//! has slots that ztcl does not have yet: a slot of ztcl comes first
+//! when it exists.
 //!
 //! `Tk_Init` makes an App of ztk for the interp, with the backend of the
 //! environment: the headless backend with `ZTK_HEADLESS=1`, AppKit on
 //! macOS, Wayland with `WAYLAND_DISPLAY`, else X11 with `DISPLAY`. The functions follow the
-//! manual pages `Tk_Init.3`, `Tk_MainWin.3`, `DoOneEvent.3`,
-//! `CrtTimerHdlr.3`, `CrtFileHdlr.3`, `Notifier.3`, `Thread.3`, and
-//! `Tcl_GetBignumFromObj` of `IntObj.3`.
+//! manual pages `Tk_Init.3`, `Tk_MainWin.3`, and `DoOneEvent.3`.
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -52,9 +54,6 @@ comptime {
     // The Tk functions have the prefix ztk_ here: libtk8.6 (src/libztk_tk.zig)
     // exports the names of Tk and jumps to them.
     for (tk_names) |nm| @export(&@field(first, nm), .{ .name = "ztk_" ++ nm });
-    for (.{ "TclBN_mp_init", "TclBN_mp_clear", "TclBN_mp_read_radix", "TclBN_mp_unsigned_bin_size", "TclBN_mp_ubin_size", "TclBN_mp_to_unsigned_bin_n" }) |nm| {
-        @export(&@field(first, nm), .{ .name = nm });
-    }
 }
 
 /// The functions of Tk that libztk has. src/libztk_tk.zig has the same list.
@@ -64,16 +63,9 @@ const OK: c_int = 0;
 const ERROR: c_int = 1;
 
 // The flags of Tcl_DoOneEvent (DoOneEvent.3).
-const DONT_WAIT: c_int = 1 << 1;
-const WINDOW_EVENTS: c_int = 1 << 2;
-const FILE_EVENTS: c_int = 1 << 3;
-const TIMER_EVENTS: c_int = 1 << 4;
-const IDLE_EVENTS: c_int = 1 << 5;
-
-// The masks of Tcl_CreateFileHandler (CrtFileHdlr.3).
-const READABLE: c_int = 1 << 1;
-const WRITABLE: c_int = 1 << 2;
-const EXCEPTION: c_int = 1 << 3;
+const WINDOW_EVENTS = lib.notify.WINDOW_EVENTS;
+const TIMER_EVENTS = lib.notify.TIMER_EVENTS;
+const IDLE_EVENTS = lib.notify.IDLE_EVENTS;
 
 extern fn fflush(f: ?*anyopaque) callconv(.c) c_int;
 extern fn Tcl_Free(p: ?*anyopaque) callconv(.c) void;
@@ -117,20 +109,6 @@ fn strCmdDelete(cd: ?*anyopaque) callconv(.c) void {
 
 const windows = @import("builtin").os.tag == .windows;
 
-/// Microseconds on the monotonic clock.
-fn nowUs() i64 {
-    if (windows) {
-        var n: i64 = 0;
-        var f: i64 = 1;
-        _ = QueryPerformanceCounter(&n);
-        _ = QueryPerformanceFrequency(&f);
-        return @intCast(@divFloor(@as(i128, n) * 1_000_000, f));
-    }
-    var ts: c.timespec = undefined;
-    _ = c.clock_gettime(.MONOTONIC, &ts);
-    return @as(i64, ts.sec) * 1_000_000 + @divFloor(@as(i64, ts.nsec), 1000);
-}
-
 /// Sleeps `us` microseconds.
 fn sleepUs(us: i64) void {
     if (windows) return Sleep(@intCast(@max(1, @divFloor(us + 999, 1000))));
@@ -145,8 +123,6 @@ fn threadId() usize {
     return @intFromPtr(@as(?*anyopaque, @ptrCast(c.pthread_self())));
 }
 
-extern "kernel32" fn QueryPerformanceCounter(n: *i64) callconv(.winapi) i32;
-extern "kernel32" fn QueryPerformanceFrequency(f: *i64) callconv(.winapi) i32;
 extern "kernel32" fn Sleep(ms: u32) callconv(.winapi) void;
 extern "kernel32" fn GetCurrentThreadId() callconv(.winapi) u32;
 
@@ -302,6 +278,10 @@ fn tkInit(sh: *Shadow) c_int {
         return fail(sh, "out of memory");
     };
     apps_lock.unlock();
+    // The notifier of ztcl runs the App: the App loop runs the event loop
+    // of its interp, so ztcl drops the interp from its own pass (#1680).
+    lib.notify.removeInterp(it);
+    lib.notify.addSource(.{ .ctx = app, .run = &appRun, .next = &appNext, .wait = &appWait });
     // tk_version and tk_patchLevel follow the release of the interp
     // (src/library/tk.tcl).
     const vars = [_][2][]const u8{
@@ -377,6 +357,7 @@ fn dropApp(it: *ztcl.Interp) void {
     }
     apps_lock.unlock();
     const e = found orelse return;
+    lib.notify.removeSource(e.app);
     if (e.abi_ui) |u| {
         u.deinit();
         gpa.destroy(u);
@@ -387,135 +368,7 @@ fn dropApp(it: *ztcl.Interp) void {
 }
 
 // ---------------------------------------------------------------------
-// Timer and file handlers
-
-const Proc = *const fn (?*anyopaque) callconv(.c) void;
-const FileProc = *const fn (?*anyopaque, c_int) callconv(.c) void;
-
-const Timer = struct { token: usize, due: i64, proc: Proc, data: ?*anyopaque };
-const File = struct { fd: c_int, mask: c_int, proc: FileProc, data: ?*anyopaque };
-
-/// The handlers of one thread. A notifier of Tcl is for each thread.
-const Notifier = struct {
-    timers: std.ArrayListUnmanaged(Timer) = .empty,
-    files: std.ArrayListUnmanaged(File) = .empty,
-    next_token: usize = 1,
-};
-
-threadlocal var notifier: Notifier = .{};
-
-/// Runs the first timer that is due. Gives true when one ran.
-fn runTimer() bool {
-    const n = &notifier;
-    if (n.timers.items.len == 0) return false;
-    const now = nowUs();
-    var best: ?usize = null;
-    for (n.timers.items, 0..) |t, i| {
-        if (t.due <= now and (best == null or t.due < n.timers.items[best.?].due)) best = i;
-    }
-    const i = best orelse return false;
-    const t = n.timers.orderedRemove(i);
-    t.proc(t.data);
-    return true;
-}
-
-fn nextTimerUs() ?i64 {
-    var best: ?i64 = null;
-    for (notifier.timers.items) |t| best = if (best) |b| @min(b, t.due) else t.due;
-    const b = best orelse return null;
-    return @max(0, b - nowUs());
-}
-
-/// Polls the file handlers with `timeout_ms` and runs the handler of
-/// the first ready file. Gives true when one ran.
-fn runFiles(timeout_ms: c_int) bool {
-    // Tcl on Windows has no file handlers: a channel has its own thread.
-    if (windows) return false;
-    const n = &notifier;
-    const count = n.files.items.len;
-    if (count == 0) return false;
-    var fds: [64]c.pollfd = undefined;
-    const m = @min(count, fds.len);
-    for (n.files.items[0..m], fds[0..m]) |f, *p| {
-        var ev: i16 = 0;
-        if (f.mask & READABLE != 0) ev |= c.POLL.IN;
-        if (f.mask & WRITABLE != 0) ev |= c.POLL.OUT;
-        if (f.mask & EXCEPTION != 0) ev |= c.POLL.PRI;
-        p.* = .{ .fd = f.fd, .events = ev, .revents = 0 };
-    }
-    if (c.poll(&fds, @intCast(m), timeout_ms) <= 0) return false;
-    for (fds[0..m]) |p| {
-        if (p.revents == 0) continue;
-        var ready: c_int = 0;
-        if (p.revents & (c.POLL.IN | c.POLL.HUP | c.POLL.ERR) != 0) ready |= READABLE;
-        if (p.revents & c.POLL.OUT != 0) ready |= WRITABLE;
-        if (p.revents & c.POLL.PRI != 0) ready |= EXCEPTION;
-        for (n.files.items) |f| {
-            if (f.fd != p.fd) continue;
-            const r = ready & f.mask;
-            if (r != 0) {
-                f.proc(f.data, r);
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-// ---------------------------------------------------------------------
-// The events of other threads (Notifier.3)
-
-const Event = extern struct {
-    proc: ?*const fn (*Event, c_int) callconv(.c) c_int,
-    next: ?*Event,
-};
-
-const Queued = struct { owner: usize, ev: *Event };
-
-var queue: std.ArrayListUnmanaged(Queued) = .empty;
-var queue_lock: std.atomic.Mutex = .unlocked;
-/// True after the first queued event: a wait then ends after 20 ms to
-/// look at the queue, because the backends have no wake from a thread.
-var queue_used = std.atomic.Value(bool).init(false);
-
-fn lockQueue() void {
-    while (!queue_lock.tryLock()) std.atomic.spinLoopHint();
-}
-
-/// Runs the first queued event of this thread. Gives true when one ran.
-fn runQueued(flags: c_int) bool {
-    if (!queue_used.load(.acquire)) return false;
-    const me = threadId();
-    lockQueue();
-    var ev: ?*Event = null;
-    for (queue.items, 0..) |q, i| {
-        if (q.owner == me) {
-            ev = q.ev;
-            _ = queue.orderedRemove(i);
-            break;
-        }
-    }
-    queue_lock.unlock();
-    const e = ev orelse return false;
-    const proc = e.proc orelse {
-        Tcl_Free(e);
-        return true;
-    };
-    // A proc that gives 0 keeps its event: it goes back at the head.
-    if (proc(e, flags) != 0) {
-        Tcl_Free(e);
-    } else {
-        lockQueue();
-        queue.insert(gpa, 0, .{ .owner = me, .ev = e }) catch {};
-        queue_lock.unlock();
-        return false;
-    }
-    return true;
-}
-
-// ---------------------------------------------------------------------
-// Tcl_DoOneEvent
-
+// The event source of the Apps
 fn myApps(buf: []*ztk.App) []*ztk.App {
     const me = threadId();
     lockApps();
@@ -538,90 +391,27 @@ fn appPass(app: *ztk.App) bool {
     };
 }
 
-fn doOneEvent(flags_in: c_int) c_int {
-    var flags = flags_in;
-    if (flags & (WINDOW_EVENTS | FILE_EVENTS | TIMER_EVENTS | IDLE_EVENTS) == 0) flags |= WINDOW_EVENTS | FILE_EVENTS | TIMER_EVENTS | IDLE_EVENTS;
-    var abuf: [16]*ztk.App = undefined;
-    while (true) {
-        if (runQueued(flags)) return 1;
-        if (flags & TIMER_EVENTS != 0 and runTimer()) return 1;
-        if (flags & FILE_EVENTS != 0 and runFiles(0)) return 1;
-        const mine = myApps(&abuf);
-        if (flags & (WINDOW_EVENTS | TIMER_EVENTS | IDLE_EVENTS) != 0) {
-            for (mine) |app| if (appPass(app)) return 1;
-        }
-        if (flags & DONT_WAIT != 0) return 0;
-        // The wait: until the next timer of the handlers or of an App, or
-        // an event of a backend. A file handler or a queue of events of
-        // other threads limits the wait to 20 ms.
-        var timeout: ?i64 = nextTimerUs();
-        var live = false;
-        for (mine) |app| {
-            if (app.loop.nextTimeoutUs()) |t| timeout = if (timeout) |x| @min(x, t) else t;
-            if (app.platform.live) live = true;
-        }
-        if (notifier.files.items.len > 0 or queue_used.load(.acquire)) timeout = @min(timeout orelse 20_000, 20_000);
-        if (mine.len > 0 and ztcl.event.hasWatches(mine[0].it)) timeout = @min(timeout orelse 5000, 5000);
-        if (live) {
-            mine[0].platform.wait(timeout);
-        } else if (notifier.files.items.len > 0) {
-            const ms: c_int = if (timeout) |t| @intCast(@min(@divFloor(t + 999, 1000), 20)) else 20;
-            if (flags & FILE_EVENTS != 0 and runFiles(ms)) return 1;
-        } else {
-            // No source of events can end the wait: Tcl blocks for ever,
-            // and this sleeps in steps of 100 ms.
-            const us: i64 = timeout orelse 100_000;
-            sleepUs(us);
-        }
-    }
+/// The `run` of the event source of an App: one pass of its loop, which
+/// has the windows and the event loop of its interp.
+fn appRun(ctx: ?*anyopaque, flags: c_int) bool {
+    if (flags & (WINDOW_EVENTS | TIMER_EVENTS | IDLE_EVENTS) == 0) return false;
+    return appPass(@ptrCast(@alignCast(ctx.?)));
 }
 
-// ---------------------------------------------------------------------
-// Bignums: the `mp_int` of tclTomMath.h. The digits here are 64-bit
-// limbs of the magnitude, lowest first, in memory of the C heap.
-
-const MpInt = extern struct { used: c_int, alloc: c_int, sign: c_int, dp: ?[*]u64 };
-const MP_NEG: c_int = 1;
-const MP_VAL: c_int = -3;
-const MP_MEM: c_int = -2;
-
-fn mpSet(a: *MpInt, m: std.math.big.int.Const) c_int {
-    if (a.dp) |p| c.free(p);
-    a.* = .{ .used = 0, .alloc = 0, .sign = 0, .dp = null };
-    var n = m.limbs.len;
-    while (n > 0 and m.limbs[n - 1] == 0) n -= 1;
-    if (n == 0) return OK;
-    const p: [*]u64 = @ptrCast(@alignCast(c.malloc(n * 8) orelse return MP_MEM));
-    for (0..n) |i| p[i] = m.limbs[i];
-    a.* = .{ .used = @intCast(n), .alloc = @intCast(n), .sign = if (m.positive) 0 else MP_NEG, .dp = p };
-    return OK;
+/// The `next` of the source: the next timer of the App, and at most 5 ms
+/// when its interp watches a channel.
+fn appNext(ctx: ?*anyopaque) ?i64 {
+    const app: *ztk.App = @ptrCast(@alignCast(ctx.?));
+    var t = app.loop.nextTimeoutUs();
+    if (ztcl.event.hasWatches(app.it)) t = @min(t orelse 5000, 5000);
+    return t;
 }
 
-fn mpConst(a: *const MpInt) std.math.big.int.Const {
-    if (a.used == 0 or a.dp == null) return .{ .limbs = &.{0}, .positive = true };
-    const limbs: []const usize = @ptrCast(a.dp.?[0..@intCast(a.used)]);
-    return .{ .limbs = limbs, .positive = a.sign != MP_NEG };
-}
-
-fn mpParse(a: *MpInt, text: []const u8, radix: u8) c_int {
-    var s = text;
-    var neg = false;
-    if (s.len > 0 and (s[0] == '-' or s[0] == '+')) {
-        neg = s[0] == '-';
-        s = s[1..];
-    }
-    if (s.len == 0) return MP_VAL;
-    var m = std.math.big.int.Managed.init(gpa) catch return MP_MEM;
-    defer m.deinit();
-    m.setString(radix, s) catch return MP_VAL;
-    if (neg) m.negate();
-    return mpSet(a, m.toConst());
-}
-
-fn mpBytes(a: *const MpInt) usize {
-    const k = mpConst(a);
-    if (k.eqlZero()) return 0;
-    return (k.bitCountAbs() + 7) / 8;
+/// The `wait` of the source: the wait of the platform for a window
+/// event. A platform with no windows sleeps.
+fn appWait(ctx: ?*anyopaque, us: i64) void {
+    const app: *ztk.App = @ptrCast(@alignCast(ctx.?));
+    if (app.platform.live) app.platform.wait(us) else sleepUs(us);
 }
 
 // ---------------------------------------------------------------------
@@ -711,7 +501,7 @@ const first = struct {
 
     /// Runs events until no main window is left (MainLoop.3).
     pub fn Tk_MainLoop() callconv(.c) void {
-        while (Tk_GetNumMainWindows() > 0) _ = doOneEvent(0);
+        while (Tk_GetNumMainWindows() > 0) _ = lib.notify.slots.Tcl_DoOneEvent(0);
     }
 
     /// The count of the main windows of the thread that are not deleted.
@@ -791,144 +581,6 @@ const first = struct {
     pub fn Tcl_DeleteInterp(sh: *Shadow) callconv(.c) void {
         dropApp(sh.it);
         lib.app.slots.Tcl_DeleteInterp(sh);
-    }
-
-    pub fn Tcl_DoOneEvent(flags: c_int) callconv(.c) c_int {
-        return doOneEvent(flags);
-    }
-
-    pub fn Tcl_CreateTimerHandler(ms: c_int, proc: Proc, data: ?*anyopaque) callconv(.c) ?*anyopaque {
-        const n = &notifier;
-        const token = n.next_token;
-        n.next_token += 1;
-        n.timers.append(gpa, .{ .token = token, .due = nowUs() + @as(i64, @max(ms, 0)) * 1000, .proc = proc, .data = data }) catch return null;
-        return @ptrFromInt(token);
-    }
-
-    pub fn Tcl_DeleteTimerHandler(token: ?*anyopaque) callconv(.c) void {
-        const n = &notifier;
-        const t = @intFromPtr(token);
-        for (n.timers.items, 0..) |x, i| {
-            if (x.token == t) {
-                _ = n.timers.orderedRemove(i);
-                return;
-            }
-        }
-    }
-
-    pub fn Tcl_CreateFileHandler(fd: c_int, mask: c_int, proc: FileProc, data: ?*anyopaque) callconv(.c) void {
-        const n = &notifier;
-        for (n.files.items) |*f| {
-            if (f.fd == fd) {
-                f.* = .{ .fd = fd, .mask = mask, .proc = proc, .data = data };
-                return;
-            }
-        }
-        n.files.append(gpa, .{ .fd = fd, .mask = mask, .proc = proc, .data = data }) catch {};
-    }
-
-    pub fn Tcl_DeleteFileHandler(fd: c_int) callconv(.c) void {
-        const n = &notifier;
-        for (n.files.items, 0..) |f, i| {
-            if (f.fd == fd) {
-                _ = n.files.orderedRemove(i);
-                return;
-            }
-        }
-    }
-
-    pub fn Tcl_ThreadQueueEvent(owner: ?*anyopaque, ev: *Event, position: c_int) callconv(.c) void {
-        const t: usize = @intFromPtr(owner);
-        lockQueue();
-        defer queue_lock.unlock();
-        // TCL_QUEUE_HEAD is 1. TCL_QUEUE_TAIL (0) and TCL_QUEUE_MARK (2)
-        // go at the tail.
-        if (position == 1) {
-            queue.insert(gpa, 0, .{ .owner = t, .ev = ev }) catch return;
-        } else {
-            queue.append(gpa, .{ .owner = t, .ev = ev }) catch return;
-        }
-        queue_used.store(true, .release);
-    }
-
-    pub fn Tcl_ThreadAlert(_: ?*anyopaque) callconv(.c) void {}
-
-    pub fn Tcl_QueueEvent(ev: *Event, position: c_int) callconv(.c) void {
-        Tcl_ThreadQueueEvent(@ptrFromInt(threadId()), ev, position);
-    }
-
-    pub fn Tcl_NewBignumObj(a: *MpInt) callconv(.c) *anyopaque {
-        const text = mpConst(a).toStringAlloc(gpa, 10, .lower) catch @panic("out of memory");
-        defer gpa.free(text);
-        TclBN_mp_clear(a);
-        return Tcl_NewStringObj(text.ptr, @intCast(text.len));
-    }
-
-    pub fn Tcl_GetBignumFromObj(sh: ?*Shadow, o: *anyopaque, a: *MpInt) callconv(.c) c_int {
-        var len: Size = 0;
-        const s = Tcl_GetStringFromObj(o, &len);
-        const text = std.mem.trim(u8, s[0..@intCast(len)], " \t\n");
-        a.* = .{ .used = 0, .alloc = 0, .sign = 0, .dp = null };
-        var radix: u8 = 10;
-        var digits = text;
-        var sign: []const u8 = "";
-        if (digits.len > 0 and (digits[0] == '-' or digits[0] == '+')) {
-            sign = digits[0..1];
-            digits = digits[1..];
-        }
-        if (digits.len > 2 and digits[0] == '0') switch (digits[1]) {
-            'x', 'X' => radix = 16,
-            'o', 'O' => radix = 8,
-            'b', 'B' => radix = 2,
-            else => {},
-        };
-        if (radix != 10) digits = digits[2..];
-        var buf: [4096]u8 = undefined;
-        const joined = std.fmt.bufPrint(&buf, "{s}{s}", .{ sign, digits }) catch "";
-        if (mpParse(a, joined, radix) == OK) return OK;
-        if (sh) |ip| {
-            var mbuf: [200]u8 = undefined;
-            const msg = std.fmt.bufPrintSentinel(&mbuf, "expected integer but got \"{s}\"", .{text[0..@min(text.len, 100)]}, 0) catch "expected integer";
-            setResult(ip, msg);
-        }
-        return ERROR;
-    }
-
-    // The bignum functions of the tommath stubs table.
-    pub fn TclBN_mp_init(a: *MpInt) callconv(.c) c_int {
-        a.* = .{ .used = 0, .alloc = 0, .sign = 0, .dp = null };
-        return OK;
-    }
-
-    pub fn TclBN_mp_clear(a: *MpInt) callconv(.c) void {
-        if (a.dp) |p| c.free(p);
-        a.* = .{ .used = 0, .alloc = 0, .sign = 0, .dp = null };
-    }
-
-    pub fn TclBN_mp_read_radix(a: *MpInt, s: [*:0]const u8, radix: c_int) callconv(.c) c_int {
-        if (radix < 2 or radix > 36) return MP_VAL;
-        return mpParse(a, std.mem.span(s), @intCast(radix));
-    }
-
-    pub fn TclBN_mp_unsigned_bin_size(a: *const MpInt) callconv(.c) c_int {
-        return @intCast(mpBytes(a));
-    }
-
-    pub fn TclBN_mp_ubin_size(a: *const MpInt) callconv(.c) usize {
-        return mpBytes(a);
-    }
-
-    /// The magnitude in big-endian bytes.
-    pub fn TclBN_mp_to_unsigned_bin_n(a: *const MpInt, b: [*]u8, outlen: *c_ulong) callconv(.c) c_int {
-        const n = mpBytes(a);
-        if (outlen.* < n) return MP_VAL;
-        const limbs = mpConst(a).limbs;
-        for (0..n) |i| {
-            const limb = limbs[i / 8];
-            b[n - 1 - i] = @truncate(limb >> @intCast((i % 8) * 8));
-        }
-        outlen.* = @intCast(n);
-        return OK;
     }
 };
 

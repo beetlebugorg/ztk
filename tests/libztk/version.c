@@ -5,7 +5,9 @@
  * against the libraries of each level in the folder and compares the
  * line with the values of that level. Tcl_EvalEx gets a length of -1,
  * which is an int in Tcl 8.6 and a Tcl_Size in Tcl 9, so the program
- * declares it with ptrdiff_t: the low 32 bits of -1 are -1. */
+ * declares it with ptrdiff_t: the low 32 bits of -1 are -1. Tcl 9 has
+ * Tcl_GetStringResult only as a macro, so the program reads the result
+ * as that macro does, with Tcl_GetObjResult and Tcl_GetStringFromObj. */
 #include <stdio.h>
 #include <stddef.h>
 
@@ -13,7 +15,10 @@ typedef struct Tcl_Interp Tcl_Interp;
 extern void Tcl_FindExecutable(const char *argv0);
 extern Tcl_Interp *Tcl_CreateInterp(void);
 extern int Tcl_EvalEx(Tcl_Interp *in, const char *script, ptrdiff_t n, int flags);
-extern const char *Tcl_GetStringResult(Tcl_Interp *in);
+typedef struct Tcl_Obj Tcl_Obj;
+extern Tcl_Obj *Tcl_GetObjResult(Tcl_Interp *in);
+extern const char *Tcl_GetStringFromObj(Tcl_Obj *o, void *len);
+#define Tcl_GetStringResult(in) Tcl_GetStringFromObj(Tcl_GetObjResult(in), NULL)
 extern int Tk_Init(Tcl_Interp *in);
 
 int main(int argc, char **argv) {
