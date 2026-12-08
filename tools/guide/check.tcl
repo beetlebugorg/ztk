@@ -24,7 +24,7 @@ namespace eval check {
         motion   "Color fades take 120 ms or less; a press shows at once."
         drawn    "In each state, the fill, text, line, and ring colors that ztk computed for a widget equal the roles of its rules. Measured on the real widgets."
         tabs     "One tab: Label.tab, the selected tab of a notebook, and the tab of the guide have the same fill, line, corner, padding, and weight."
-        layout   "Each padding, margin, and gap of the guide is 0 or a step of the space scale."
+        layout   "Each padding, margin, and gap of the guide and of the frames of the docs sites (ember.css) is 0 or a step of the space scale."
         covers   "Each widget command of ztk has a page in the guide."
         site     "On the docs sites, each text color has 4.5:1 against each background it is on, light and dark."
         align    "Single-line controls in one column share the left edge, the right edge, and the height; fields share the inset of their text. Measured on the real widgets."
@@ -360,12 +360,16 @@ proc check::rule::tabs {body} {
 proc check::rule::layout {body} {
     set steps [::check::scale space]
     set bad {}
-    foreach {- sel decls} [regexp -all -inline {([^\{\}]+)\{([^\}]*)\}} [::check::readFile guide.css]] {
+    set text [::check::readFile guide.css]
+    append text [::check::readFile ../../docs/site/ember.css]
+    foreach {- sel decls} [regexp -all -inline {([^\{\}]+)\{([^\}]*)\}} $text] {
         if {[string match *@page* $sel]} continue
         dict for {k v} [::check::tdecls $decls] {
             if {![regexp {^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left))?$} $k]} continue
             foreach x $v {
                 if {$x in {auto 0}} continue
+                # A margin of minus one line joins a folder tab to its panel.
+                if {[string match margin* $k] && $x eq "-[dict get $::spec::lines line]px"} continue
                 if {![regexp {^(-?)([0-9.]+)px$} $x -> neg n] || $n ni $steps} {
                     lappend bad "[string trim $sel] { $k: $v }"
                     break
