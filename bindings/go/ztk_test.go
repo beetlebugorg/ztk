@@ -785,3 +785,42 @@ func TestPhotoAnimateFlex(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The ztk:: calls of a game loop, its generator, and a scene.
+func TestGameScene(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	steps := 0
+	if err := u.GameLoop(func(Widget) { steps++ }, LoopOptions{Rate: Ptr(60)}); err != nil {
+		t.Fatal(err)
+	}
+	u.GamePause()
+	u.GameStep(3)
+	if n, _ := u.GameTime(); steps != 3 || n != 3 {
+		t.Fatalf("steps %d time %d", steps, n)
+	}
+	u.GameSeed(7)
+	a, _ := u.GameRandomInt(1, 100)
+	u.GameSeed(7)
+	if b, _ := u.GameRandomInt(1, 100); a != b {
+		t.Fatalf("seed gave %d then %d", a, b)
+	}
+	if f, err := u.GameRandom(); err != nil || f < 0 || f > 1 {
+		t.Fatalf("random %v %v", f, err)
+	}
+	u.GameStop()
+	p, err := u.SceneCreate(".sky", SceneOptions{Width: Ptr("100"), Height: Ptr("50")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sky := u.Window(p)
+	if err := sky.ScenePaint("#ffd27a", 1, 1, 5, 5); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := sky.SceneInfo(); !strings.Contains(info, "items") {
+		t.Fatalf("info %q", info)
+	}
+}

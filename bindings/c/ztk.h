@@ -69,6 +69,9 @@
 #include "ztk/flex.h"
 #include "ztk/tray.h"
 #include "ztk/dnd.h"
+#include "ztk/debug.h"
+#include "ztk/game.h"
+#include "ztk/scene.h"
 #include "ztk/app.h"
 #include "ztk/batch.h"
 #endif

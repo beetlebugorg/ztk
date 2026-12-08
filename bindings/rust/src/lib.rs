@@ -214,6 +214,12 @@ impl Ztk {
         Widget { interp: self.interp, ui: abi_gen::ui_of(self.interp), h: 0, path: ".".into() }
     }
 
+    /// The widget of a path, such as the path that `scene_create` gives.
+    /// The first call on it looks the path up.
+    pub fn window(&self, path: &str) -> Widget {
+        Widget { interp: self.interp, ui: abi_gen::ui_of(self.interp), h: 0, path: path.into() }
+    }
+
 }
 
 /// The command of a widget, such as the `command` of a button: a closure

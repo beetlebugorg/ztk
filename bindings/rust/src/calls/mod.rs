@@ -27,6 +27,9 @@ mod animate;
 mod flex;
 mod tray;
 mod dnd;
+mod debug;
+mod game;
+mod scene;
 mod app;
 
 pub use geometry::*;
@@ -44,4 +47,7 @@ pub use animate::*;
 pub use flex::*;
 pub use tray::*;
 pub use dnd::*;
+pub use debug::*;
+pub use game::*;
+pub use scene::*;
 pub use app::*;

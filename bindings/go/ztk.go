@@ -217,6 +217,10 @@ func (u *App) Title(text string) error {
 // Root is the main window.
 func (u *App) Root() Widget { return Widget{ui: u, Path: "."} }
 
+// Window gives the widget of a path, such as the path that SceneCreate
+// gives. The first call on it looks the path up.
+func (u *App) Window(path string) Widget { return Widget{ui: u, Path: path} }
+
 type callback struct {
 	w Widget
 	f func(Widget)

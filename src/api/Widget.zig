@@ -256,6 +256,7 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     return switch (C.Result) {
         []const u8 => try w.ui.arena.allocator().dupe(u8, text),
         i64 => std.fmt.parseInt(i64, text, 10) catch error.Refused,
+        f64 => std.fmt.parseFloat(f64, text) catch error.Refused,
         bool => options.parseBool(text) orelse error.Refused,
         else => @compileError("no result " ++ @typeName(C.Result)),
     };
@@ -395,6 +396,58 @@ pub fn flexForget(w: Widget) Error!void {
 /// Starts a drag out of the window (`ztk::dnd drag`).
 pub fn dndDrag(w: Widget, o: types.DragArgs) Error!void {
     return w.run(calls.dnd_drag, o);
+}
+/// The source of each option, as a list of dicts (`ztk::debug why`).
+pub fn debugWhy(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_why, .{});
+}
+/// The source of an option, as a dict (`ztk::debug why`).
+pub fn debugWhyOption(w: Widget, option: []const u8) Error![]const u8 {
+    return w.run(calls.debug_why_option, types.OptionName{ .option = option });
+}
+/// Why the widget has its options and its place (`ztk::debug explain`).
+pub fn debugExplain(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_explain, .{});
+}
+/// Why the widget has the value of an option (`ztk::debug explain`).
+pub fn debugExplainOption(w: Widget, option: []const u8) Error![]const u8 {
+    return w.run(calls.debug_explain_option, types.OptionName{ .option = option });
+}
+/// The size and the place of the widget and why (`ztk::debug geometry`).
+pub fn debugGeometry(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_geometry, .{});
+}
+/// The rules of the style of the widget (`ztk::debug style`).
+pub fn debugStyle(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_style, .{});
+}
+/// The widget and the widgets under it, as lines (`ztk::debug tree`).
+pub fn debugTree(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_tree, .{});
+}
+/// Clicks in the middle of the widget (`ztk::debug click`).
+pub fn debugClick(w: Widget) Error!void {
+    return w.run(calls.debug_click, .{});
+}
+/// Fits the game into the toplevel (`ztk::game view`).
+pub fn gameView(w: Widget, o: types.GameView) Error!void {
+    return w.run(calls.game_view, o);
+}
+/// Draws the backdrop of the scene (`ztk::scene backdrop`).
+pub fn sceneBackdrop(w: Widget, script: []const u8) Error!void {
+    return w.run(calls.scene_backdrop, types.Script{ .script = script });
+}
+/// Fills a rectangle of the backdrop (`ztk::scene paint`).
+pub fn scenePaint(w: Widget, a: types.PaintArgs) Error!void {
+    return w.run(calls.scene_paint, a);
+}
+/// Runs a script at each frame, and gives its id (`ztk::scene animate`).
+pub fn sceneAnimate(w: Widget, a: types.SceneAnimate) Error![]const u8 {
+    return w.run(calls.scene_animate, a);
+}
+/// The counts of the scene, as a dict (`ztk::scene info`).
+pub fn sceneInfo(w: Widget) Error![]const u8 {
+    return w.run(calls.scene_info, .{});
 }
 /// The PNG of the widget in the last frame of its toplevel, as base64
 /// (`ztk::snapshot`).

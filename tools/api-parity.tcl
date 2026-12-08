@@ -107,6 +107,7 @@ set covers {
     taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
     trayCreate ztk::tray dndDrag ztk::dnd
+    debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene
 }
 set zigcmds {}
 foreach {fn cmd} $covers {
@@ -185,7 +186,11 @@ if {$mode eq "report"} {
     puts ""
     puts "Widgets: [expr {[dict size $classes] - $miss_widgets}] of [dict size $classes]. Options: [expr {$all_options - $miss_options}] of $all_options. Commands: [expr {[llength $tkcmds] - [llength $miss_cmds]}] of [llength $tkcmds]."
     puts ""
-    puts "Commands with no form in Zig, Go, or Rust: [join [lmap c $miss_cmds {format `%s` $c}] {, }]."
+    if {[llength $miss_cmds]} {
+        puts "Commands with no form in Zig, Go, or Rust: [join [lmap c $miss_cmds {format `%s` $c}] {, }]."
+    } else {
+        puts "Each command has a form in Zig, Go, and Rust."
+    }
     puts ""
     puts "Tab groups of the docs with no example in a language:"
     puts ""

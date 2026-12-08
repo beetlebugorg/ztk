@@ -222,6 +222,57 @@ pub const tray_names = Call(.{ .name = "tray_names", .head = &.{ "ztk::tray", "n
 pub const dnd_drag = Call(.{ .name = "dnd_drag", .head = &.{ "ztk::dnd", "drag", "$w" }, .Options = t.DragArgs, .doc = "Starts a drag of files or text out of the window to another app (ztk::dnd drag)." });
 pub const dnd_read = Call(.{ .name = "dnd_read", .head = &.{ "ztk::dnd", "read" }, .Options = t.FileArg, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The bytes of a file that a drop gave, as base64, also in a sandbox of the system (ztk::dnd read)." });
 
+// ztk::debug, ztk::game, and ztk::scene
+
+pub const debug_why = Call(.{ .name = "debug_why", .head = &.{ "ztk::debug", "why" }, .Result = []const u8, .doc = "The source of each option of the widget, as a list of dicts (ztk::debug why)." });
+pub const debug_why_option = Call(.{ .name = "debug_why_option", .head = &.{ "ztk::debug", "why" }, .Options = t.OptionName, .positional = 1, .Result = []const u8, .doc = "The source of an option of the widget, as a dict (ztk::debug why)." });
+pub const debug_explain = Call(.{ .name = "debug_explain", .head = &.{ "ztk::debug", "explain" }, .Result = []const u8, .doc = "Why the widget has its options and its place, as lines of text (ztk::debug explain)." });
+pub const debug_explain_option = Call(.{ .name = "debug_explain_option", .head = &.{ "ztk::debug", "explain" }, .Options = t.OptionName, .positional = 1, .Result = []const u8, .doc = "Why the widget has the value of an option, as lines of text (ztk::debug explain)." });
+pub const debug_geometry = Call(.{ .name = "debug_geometry", .head = &.{ "ztk::debug", "geometry" }, .Result = []const u8, .doc = "The size and the place of the widget and why, as a dict (ztk::debug geometry)." });
+pub const debug_style = Call(.{ .name = "debug_style", .head = &.{ "ztk::debug", "style" }, .Result = []const u8, .doc = "The rules of the style of the widget, as a dict (ztk::debug style)." });
+pub const debug_tree = Call(.{ .name = "debug_tree", .head = &.{ "ztk::debug", "tree" }, .Result = []const u8, .doc = "The widget and the widgets under it, with their class and place, as lines (ztk::debug tree)." });
+pub const debug_click = Call(.{ .name = "debug_click", .head = &.{ "ztk::debug", "click" }, .doc = "Clicks in the middle of the widget with button 1 (ztk::debug click)." });
+pub const debug_sources_on = Call(.{ .name = "debug_sources_on", .head = &.{ "ztk::debug", "sources", "1" }, .target = .ui, .doc = "Records the call that sets each option, for debug_why (ztk::debug sources 1)." });
+pub const debug_sources_off = Call(.{ .name = "debug_sources_off", .head = &.{ "ztk::debug", "sources", "0" }, .target = .ui, .doc = "Stops the record of the calls that set the options (ztk::debug sources 0)." });
+pub const debug_trace_start = Call(.{ .name = "debug_trace_start", .head = &.{ "ztk::debug", "trace", "start" }, .Options = t.TraceStart, .target = .ui, .doc = "Starts a ring of records of the events, the bindings, and the changes (ztk::debug trace start)." });
+pub const debug_trace_stop = Call(.{ .name = "debug_trace_stop", .head = &.{ "ztk::debug", "trace", "stop" }, .target = .ui, .doc = "Stops the trace and keeps its records (ztk::debug trace stop)." });
+pub const debug_trace_clear = Call(.{ .name = "debug_trace_clear", .head = &.{ "ztk::debug", "trace", "clear" }, .target = .ui, .doc = "Removes the records of the trace (ztk::debug trace clear)." });
+pub const debug_trace_status = Call(.{ .name = "debug_trace_status", .head = &.{ "ztk::debug", "trace", "status" }, .Result = []const u8, .target = .ui, .doc = "The state of the trace, as a dict (ztk::debug trace status)." });
+pub const debug_trace_records = Call(.{ .name = "debug_trace_records", .head = &.{ "ztk::debug", "trace", "records" }, .Options = t.TraceFilter, .Result = []const u8, .target = .ui, .doc = "The records of the trace that pass each filter, as a list of dicts (ztk::debug trace records)." });
+pub const debug_ran = Call(.{ .name = "debug_ran", .head = &.{ "ztk::debug", "ran" }, .Result = []const u8, .target = .ui, .doc = "What ran for the last event of the trace, as lines (ztk::debug ran)." });
+pub const debug_mark = Call(.{ .name = "debug_mark", .head = &.{ "ztk::debug", "mark" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Keeps the image and the widgets of the main window under a name (ztk::debug mark)." });
+pub const debug_diff = Call(.{ .name = "debug_diff", .head = &.{ "ztk::debug", "diff" }, .Options = t.DiffArgs, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The changes since a mark, as a dict (ztk::debug diff)." });
+pub const debug_changes = Call(.{ .name = "debug_changes", .head = &.{ "ztk::debug", "changes" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The changes since a mark, as lines (ztk::debug changes)." });
+pub const debug_forget = Call(.{ .name = "debug_forget", .head = &.{ "ztk::debug", "forget" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Removes a mark (ztk::debug forget)." });
+pub const debug_marks = Call(.{ .name = "debug_marks", .head = &.{ "ztk::debug", "marks" }, .Result = []const u8, .target = .ui, .doc = "The names of the marks, as a Tcl list (ztk::debug marks)." });
+pub const game_action = Call(.{ .name = "game_action", .head = &.{ "ztk::game", "action" }, .Options = t.ActionSources, .positional = 1, .target = .ui, .doc = "Names an action of the game and its keys, touch zones, and buttons (ztk::game action)." });
+pub const game_axis = Call(.{ .name = "game_axis", .head = &.{ "ztk::game", "axis" }, .Options = t.AxisSources, .positional = 1, .target = .ui, .doc = "Names an axis of the game and its keys, drag, stick, or tilt (ztk::game axis)." });
+pub const game_axis_value = Call(.{ .name = "game_axis_value", .head = &.{ "ztk::game", "axis" }, .Options = t.Name, .positional = 1, .Result = f64, .target = .ui, .doc = "The value of an axis, from -1 to 1 (ztk::game axis)." });
+pub const game_pressed = Call(.{ .name = "game_pressed", .head = &.{ "ztk::game", "pressed" }, .Options = t.Name, .positional = 1, .Result = bool, .target = .ui, .doc = "True when the action was pressed in this step (ztk::game pressed)." });
+pub const game_held = Call(.{ .name = "game_held", .head = &.{ "ztk::game", "held" }, .Options = t.Name, .positional = 1, .Result = bool, .target = .ui, .doc = "True while the action is held (ztk::game held)." });
+pub const game_released = Call(.{ .name = "game_released", .head = &.{ "ztk::game", "released" }, .Options = t.Name, .positional = 1, .Result = bool, .target = .ui, .doc = "True when the action was released in this step (ztk::game released)." });
+pub const game_draw = Call(.{ .name = "game_draw", .head = &.{ "ztk::game", "loop", "-draw" }, .Options = t.GameDraw, .positional = 1, .target = .ui, .doc = "Sets the function that draws the game once for each frame of the display (ztk::game loop -draw)." });
+pub const game_loop = Call(.{ .name = "game_loop", .head = &.{ "ztk::game", "loop", "-update" }, .Options = t.LoopOptions, .positional = 1, .target = .ui, .doc = "Starts the loop of the game, or changes its options. update runs at each step, draw at each frame (ztk::game loop)." });
+pub const game_stop = Call(.{ .name = "game_stop", .head = &.{ "ztk::game", "stop" }, .target = .ui, .doc = "Stops the loop of the game (ztk::game stop)." });
+pub const game_pause = Call(.{ .name = "game_pause", .head = &.{ "ztk::game", "pause" }, .target = .ui, .doc = "Pauses the loop of the game (ztk::game pause)." });
+pub const game_resume = Call(.{ .name = "game_resume", .head = &.{ "ztk::game", "resume" }, .target = .ui, .doc = "Runs the paused loop again (ztk::game resume)." });
+pub const game_step = Call(.{ .name = "game_step", .head = &.{ "ztk::game", "step" }, .Options = t.Count, .positional = 1, .target = .ui, .doc = "Runs a count of steps now, then draw once, also while the loop is paused (ztk::game step)." });
+pub const game_time = Call(.{ .name = "game_time", .head = &.{ "ztk::game", "time" }, .Result = i64, .target = .ui, .doc = "The count of steps since the start of the loop (ztk::game time)." });
+pub const game_info = Call(.{ .name = "game_info", .head = &.{ "ztk::game", "info" }, .Result = []const u8, .target = .ui, .doc = "The state of the loop, as a dict (ztk::game info)." });
+pub const game_pointers = Call(.{ .name = "game_pointers", .head = &.{ "ztk::game", "pointers" }, .Result = []const u8, .target = .ui, .doc = "The mouse and the fingers, as a list of dicts {id x y state} (ztk::game pointers)." });
+pub const game_random = Call(.{ .name = "game_random", .head = &.{ "ztk::game", "random" }, .Result = f64, .target = .ui, .doc = "A number of the generator of the game, from 0 to 1 (ztk::game random)." });
+pub const game_random_int = Call(.{ .name = "game_random_int", .head = &.{ "ztk::game", "random" }, .Options = t.RandomRange, .positional = 2, .Result = i64, .target = .ui, .doc = "An integer of the generator of the game, from min to max (ztk::game random)." });
+pub const game_seed = Call(.{ .name = "game_seed", .head = &.{ "ztk::game", "random", "-seed" }, .Options = t.Seed, .positional = 1, .target = .ui, .doc = "Starts the generator of the game again from a seed (ztk::game random -seed)." });
+pub const game_view = Call(.{ .name = "game_view", .head = &.{ "ztk::game", "view", "$w" }, .Options = t.GameView, .doc = "Fits the game into the toplevel with its zoom (ztk::game view)." });
+pub const game_save = Call(.{ .name = "game_save", .head = &.{ "ztk::game", "save" }, .Options = t.GameSave, .positional = 2, .target = .ui, .doc = "Writes a dict as a save of the game (ztk::game save)." });
+pub const game_load = Call(.{ .name = "game_load", .head = &.{ "ztk::game", "load" }, .Options = t.GameLoad, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The dict defaults with the keys of a save over it (ztk::game load)." });
+pub const scene_create = Call(.{ .name = "scene_create", .head = &.{ "ztk::scene", "create" }, .Options = t.SceneOptions, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes a canvas with a backdrop that draws once, and gives its path (ztk::scene create)." });
+pub const scene_backdrop = Call(.{ .name = "scene_backdrop", .head = &.{ "ztk::scene", "backdrop", "$w" }, .Options = t.Script, .positional = 1, .doc = "Draws the backdrop of the scene with a script of the commands of the canvas (ztk::scene backdrop)." });
+pub const scene_paint = Call(.{ .name = "scene_paint", .head = &.{ "ztk::scene", "paint", "$w" }, .Options = t.PaintArgs, .positional = 5, .doc = "Fills a rectangle of the backdrop with a color (ztk::scene paint)." });
+pub const scene_animate = Call(.{ .name = "scene_animate", .head = &.{ "ztk::scene", "animate", "$w" }, .Options = t.SceneAnimate, .positional = 1, .Result = []const u8, .doc = "Runs a script at each frame, and gives the id of the animation (ztk::scene animate)." });
+pub const scene_stop = Call(.{ .name = "scene_stop", .head = &.{ "ztk::scene", "stop" }, .Options = t.Id, .positional = 1, .target = .ui, .doc = "Ends an animation of a scene (ztk::scene stop)." });
+pub const scene_info = Call(.{ .name = "scene_info", .head = &.{ "ztk::scene", "info", "$w" }, .Result = []const u8, .doc = "The counts of the items, the draws of the backdrop, and the frames, as a dict (ztk::scene info)." });
+
 // app
 
 pub const bell = Call(.{ .name = "bell", .head = &.{ "bell", "-displayof", "$w" }, .doc = "Rings the bell of the display of the widget (bell)." });
@@ -324,6 +375,9 @@ pub const groups = .{
     Group("flex", "The flex layout of CSS: a container and its items.", .{ flex_container, flex_item, flex_forget }),
     Group("tray", "The icons of the tray or the menu bar of the system.", .{ tray_create, tray_configure, tray_destroy, tray_names }),
     Group("dnd", "Drags out of the app, and the files of a drop.", .{ dnd_drag, dnd_read }),
+    Group("debug", "The questions of ztk::debug about a widget: why, explain, geometry, style, and tree; the trace of the events; and the marks of the window.", .{ debug_why, debug_why_option, debug_explain, debug_explain_option, debug_geometry, debug_style, debug_tree, debug_click, debug_sources_on, debug_sources_off, debug_trace_start, debug_trace_stop, debug_trace_clear, debug_trace_status, debug_trace_records, debug_ran, debug_mark, debug_diff, debug_changes, debug_forget, debug_marks }),
+    Group("game", "The loop of a game, its actions and axes, its generator of numbers, its view, and its saves.", .{ game_action, game_axis, game_axis_value, game_pressed, game_held, game_released, game_loop, game_draw, game_stop, game_pause, game_resume, game_step, game_time, game_info, game_pointers, game_random, game_random_int, game_seed, game_view, game_save, game_load }),
+    Group("scene", "A canvas with a backdrop that draws once, and the animations of its items.", .{ scene_create, scene_backdrop, scene_paint, scene_animate, scene_stop, scene_info }),
     Group("app", "The app: the bell, a toast, a tooltip, and the features and the form of the system.", .{ bell, toast, tooltip, has, platform_os, platform_form }),
 };
 

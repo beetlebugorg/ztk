@@ -137,6 +137,26 @@ extern fn ztk_flex_forget(ui: *Ui, u64) c_int;
 extern fn ztk_tray_configure(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_tray_destroy(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_dnd_drag(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_debug_click(ui: *Ui, u64) c_int;
+extern fn ztk_debug_sources_on(ui: *Ui) c_int;
+extern fn ztk_debug_sources_off(ui: *Ui) c_int;
+extern fn ztk_debug_trace_start(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_debug_trace_stop(ui: *Ui) c_int;
+extern fn ztk_debug_trace_clear(ui: *Ui) c_int;
+extern fn ztk_debug_mark(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_debug_forget(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_game_action(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_game_axis(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_game_stop(ui: *Ui) c_int;
+extern fn ztk_game_pause(ui: *Ui) c_int;
+extern fn ztk_game_resume(ui: *Ui) c_int;
+extern fn ztk_game_step(ui: *Ui, i64) c_int;
+extern fn ztk_game_seed(ui: *Ui, i64) c_int;
+extern fn ztk_game_view(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_game_save(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
+extern fn ztk_scene_backdrop(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_scene_paint(ui: *Ui, u64, *const anyopaque, f64, f64, f64, f64) c_int;
+extern fn ztk_scene_stop(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_bell(ui: *Ui, u64) c_int;
 extern fn ztk_tooltip(ui: *Ui, u64, *const anyopaque) c_int;
 
@@ -801,9 +821,109 @@ export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int
             130 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
-                break :r ztk_bell(ui, a[0]);
+                break :r ztk_debug_click(ui, a[0]);
             },
             131 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_debug_sources_on(ui);
+            },
+            132 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_debug_sources_off(ui);
+            },
+            133 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_debug_trace_start(ui, @ptrFromInt(a[0]));
+            },
+            134 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_debug_trace_stop(ui);
+            },
+            135 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_debug_trace_clear(ui);
+            },
+            136 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_debug_mark(ui, @ptrFromInt(a[0]));
+            },
+            137 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_debug_forget(ui, @ptrFromInt(a[0]));
+            },
+            138 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_game_action(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+            },
+            139 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_game_axis(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+            },
+            140 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_game_stop(ui);
+            },
+            141 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_game_pause(ui);
+            },
+            142 => r: {
+                if (a.len < 0) return ui.fail(error.BadArgument);
+                i += 1;
+                break :r ztk_game_resume(ui);
+            },
+            143 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_game_step(ui, @bitCast(a[0]));
+            },
+            144 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_game_seed(ui, @bitCast(a[0]));
+            },
+            145 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_game_view(ui, a[0], @ptrFromInt(a[1]));
+            },
+            146 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_game_save(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
+            },
+            147 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_scene_backdrop(ui, a[0], @ptrFromInt(a[1]));
+            },
+            148 => r: {
+                if (a.len < 6) return ui.fail(error.BadArgument);
+                i += 7;
+                break :r ztk_scene_paint(ui, a[0], @ptrFromInt(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]), @bitCast(a[5]));
+            },
+            149 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_scene_stop(ui, @ptrFromInt(a[0]));
+            },
+            150 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_bell(ui, a[0]);
+            },
+            151 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tooltip(ui, a[0], @ptrFromInt(a[1]));

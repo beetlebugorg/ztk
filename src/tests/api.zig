@@ -826,3 +826,53 @@ test "api: ztk::inject, photo, animate, and flex" {
     try t.expect(std.mem.indexOf(u8, info, "-grow 1") != null);
     try item.widget.flexForget();
 }
+
+test "api: ztk::debug, game, and scene" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    const a = ui.arena.allocator();
+    // debug
+    try ui.debugSourcesOn();
+    const l = try api.Label.create(&ui, root, .{ .text = "why" });
+    try l.widget.pack(.{});
+    try ui.update();
+    try t.expect(std.mem.indexOf(u8, try l.widget.debugWhyOption("-text"), "why") != null);
+    try t.expect((try l.widget.debugGeometry()).len > 0);
+    try t.expect(std.mem.indexOf(u8, try root.debugTree(), l.widget.path) != null);
+    try ui.debugMark("m1");
+    try t.expectEqualStrings("m1", try ui.debugMarks());
+    try ui.debugForget("m1");
+    // game
+    const Steps = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var steps: Steps = .{};
+    try ui.gameAction(.{ .name = "jump", .keys = "space" });
+    try t.expect(!try ui.gamePressed("jump"));
+    try ui.gameAxis(.{ .name = "x", .keys = "Left Right" });
+    try t.expectEqual(@as(f64, 0), try ui.gameAxisValue("x"));
+    try ui.gameLoop(.{ .update = .from(&steps, Steps.press), .rate = 60 });
+    try ui.gamePause();
+    try ui.gameStep(3);
+    try t.expectEqual(@as(u32, 3), steps.n);
+    try t.expectEqual(@as(i64, 3), try ui.gameTime());
+    try ui.gameSeed(7);
+    const r1 = try ui.gameRandomInt(1, 100);
+    try ui.gameSeed(7);
+    try t.expectEqual(r1, try ui.gameRandomInt(1, 100));
+    const f = try ui.gameRandom();
+    try t.expect(f >= 0 and f <= 1);
+    try ui.gameStop();
+    // scene
+    const path = try a.dupe(u8, try ui.sceneCreate(.{ .pathname = ".sky", .width = "100", .height = "50" }));
+    try t.expectEqualStrings(".sky", path);
+    const sky = ui.window(path);
+    try sky.sceneBackdrop("%W create rectangle 0 0 100 50 -fill navy");
+    try sky.scenePaint(.{ .color = "#ffd27a", .x0 = 1, .y0 = 1, .x1 = 5, .y1 = 5 });
+    try t.expect(std.mem.indexOf(u8, try sky.sceneInfo(), "items") != null);
+}
