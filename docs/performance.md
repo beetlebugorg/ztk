@@ -66,7 +66,7 @@ A canvas keeps the quads of each rectangle, oval, polygon, line, and arc from it
 
 ## Calls from C, Rust, and Go
 
-A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of the widget with no words of Tcl. Another call runs the widget command from the handle of the widget. A call from Go adds the crossing of cgo, about 25 ns, which `Batch` pays once for many calls. On an Apple M-series Mac (2026-12-07), with `go test -bench . -benchmem` in `bindings/go` on a ReleaseFast libztk, `cargo test --release --test bench -- --ignored --nocapture` in `bindings/rust`, and a C loop of 3,000,000 calls of each function. A getter of Rust gives an owned `String`, which is most of its time over C:
+A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of the widget without converting to and from strings. Another call runs the widget command from the handle of the widget. A call from Go adds the crossing of cgo, about 25 ns, which `Batch` pays once for many calls. On an Apple M-series Mac (2026-12-07), with `go test -bench . -benchmem` in `bindings/go` on a ReleaseFast libztk, `cargo test --release --test bench -- --ignored --nocapture` in `bindings/rust`, and a C loop of 3,000,000 calls of each function. A getter of Rust gives an owned `String`, which is most of its time over C:
 
 | Call | From C | From Rust | From Go | From Go, in a Batch of 100 |
 |---|---|---|---|---|
