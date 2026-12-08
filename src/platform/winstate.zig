@@ -246,3 +246,42 @@ pub fn isDark(hwnd: w32.HWND) ?bool {
     if (DwmGetWindowAttribute(hwnd, 20, &v, 4) < 0) return null;
     return v != 0;
 }
+
+const MARGINS = extern struct { left: i32, right: i32, top: i32, bottom: i32 };
+extern "dwmapi" fn DwmExtendFrameIntoClientArea(h: w32.HWND, m: *const MARGINS) callconv(.winapi) i32;
+
+/// The frame of DWM under the whole client area of a window that keeps
+/// its redirection bitmap and shows a swapchain of DirectComposition. A
+/// pixel of the bitmap with alpha 0 then shows the frame and the system
+/// backdrop, so a clear pixel of a frame shows Mica, and GDI still draws
+/// the menu bar of the window in its own surface.
+pub fn extendFrame(hwnd: w32.HWND) bool {
+    const m: MARGINS = .{ .left = -1, .right = -1, .top = -1, .bottom = -1 };
+    return DwmExtendFrameIntoClientArea(hwnd, &m) >= 0;
+}
+
+const PAINTSTRUCT = extern struct {
+    hdc: ?w32.HDC,
+    fErase: w32.BOOL,
+    rcPaint: w32.RECT,
+    fRestore: w32.BOOL,
+    fIncUpdate: w32.BOOL,
+    rgbReserved: [32]u8,
+};
+extern "user32" fn BeginPaint(h: w32.HWND, ps: *PAINTSTRUCT) callconv(.winapi) ?w32.HDC;
+extern "user32" fn EndPaint(h: w32.HWND, ps: *const PAINTSTRUCT) callconv(.winapi) w32.BOOL;
+extern "user32" fn FillRect(dc: w32.HDC, r: *const w32.RECT, brush: *anyopaque) callconv(.winapi) c_int;
+extern "gdi32" fn GetStockObject(i: c_int) callconv(.winapi) ?*anyopaque;
+
+/// Paints the invalid part of the client area black with GDI, which
+/// gives alpha 0: the redirection bitmap under the swapchain stays clear.
+pub fn paintClear(hwnd: w32.HWND) void {
+    var ps: PAINTSTRUCT = undefined;
+    const dc = BeginPaint(hwnd, &ps) orelse return;
+    if (GetStockObject(4)) |black| _ = FillRect(dc, &ps.rcPaint, black); // BLACK_BRUSH
+    _ = EndPaint(hwnd, &ps);
+}
+
+test "winstate: PAINTSTRUCT has the size of the C header" {
+    try std.testing.expectEqual(@as(usize, 72), @sizeOf(PAINTSTRUCT));
+}

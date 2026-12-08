@@ -362,8 +362,8 @@ pub const Win32 = struct {
         const b = self(ptr);
         const title = try std.unicode.utf8ToUtf16LeAllocZ(b.gpa, opts.title);
         defer b.gpa.free(title);
-        // The GPU comes first: a window that D3D12 draws has no
-        // redirection bitmap, and the CPU renderer needs one for GDI.
+        // The GPU comes first: a window that D3D12 draws extends the frame
+        // of DWM into its client area.
         var gpu: ?*d3d12.D3D12 = null;
         if (b.opts.renderer != .cpu) {
             gpu = d3d12.D3D12.init(b.gpa, .{ .warp = b.opts.warp }) catch |e| blk: {
@@ -372,9 +372,12 @@ pub const Win32 = struct {
             };
         }
         errdefer if (gpu) |g| g.deinit();
-        const ex_style: w32.DWORD = if (gpu != null) w32.WS_EX_NOREDIRECTIONBITMAP else 0;
-        const hwnd = w32.CreateWindowExW(ex_style, class_name, title, w32.WS_OVERLAPPEDWINDOW, w32.CW_USEDEFAULT, w32.CW_USEDEFAULT, 200, 200, null, null, b.inst, null) orelse return error.NoWindow;
+        const hwnd = w32.CreateWindowExW(0, class_name, title, w32.WS_OVERLAPPEDWINDOW, w32.CW_USEDEFAULT, w32.CW_USEDEFAULT, 200, 200, null, null, b.inst, null) orelse return error.NoWindow;
         errdefer _ = w32.DestroyWindow(hwnd);
+        // A window that D3D12 draws keeps its redirection bitmap, where GDI
+        // draws the menu bar; the frame under the client area shows the
+        // backdrop where the bitmap and the swapchain are clear.
+        if (gpu != null) _ = winstate.extendFrame(hwnd);
         // The title bar of the system in the scheme of the app.
         if (opts.dark) _ = winstate.setDark(hwnd, true);
         const scale = scaleOf(hwnd);
@@ -1595,8 +1598,10 @@ pub const Win32 = struct {
             },
             w32.WM_ERASEBKGND => return 1,
             w32.WM_PAINT => {
-                // The compositor keeps the last frame, so a paint needs no draw.
-                _ = w32.ValidateRect(rec.hwnd, null);
+                // The compositor keeps the last frame, so a paint needs no
+                // draw. Under a swapchain of DirectComposition, the redirection
+                // bitmap gets alpha 0, so the system backdrop shows there.
+                if (rec.surface.gpu != null) winstate.paintClear(rec.hwnd) else _ = w32.ValidateRect(rec.hwnd, null);
                 return 0;
             },
             else => return w32.DefWindowProcW(rec.hwnd, msg, wp, lp),
