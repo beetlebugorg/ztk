@@ -65,6 +65,74 @@ listbox .list
 pack .list -fill both -expand 1
 ```
 
+## Samples
+
+Each picture is the window of the script under it, captured on macOS. The script is in `examples/titlebar/`.
+
+### A toolbar
+
+Back and forward, a title, a search field, and a button share the row of the window buttons. The empty part of the bar still moves the window.
+
+| Light | Dark |
+|---|---|
+| ![A window Notes on macOS with buttons back and forward, the title Garden plan, a search field, and a button Share in its title bar, above the text of a note](../site/shots/macos-titlebar-toolbar-light.png) | ![The same window in the dark appearance](../site/shots/macos-titlebar-toolbar-dark.png) |
+
+```tcl
+wm title . Notes
+wm geometry . 640x300
+set tb [ztk::titlebar .]
+ttk::button $tb.back -text \u2039 -width 2 -style Toolbutton
+ttk::button $tb.next -text \u203a -width 2 -style Toolbutton
+ttk::label $tb.title -text "Garden plan" -font {-size 13 -weight bold}
+ttk::entry $tb.find -width 16 -placeholder Search
+ttk::button $tb.share -text Share
+pack $tb.back $tb.next -side left -padx {6 0}
+pack $tb.title -side left -padx 12
+pack $tb.share $tb.find -side right -padx {0 8}
+
+text .note -font TkDefaultFont -borderwidth 0 -highlightthickness 0 -padx 16 -pady 12 -wrap word
+.note insert end "Tomatoes along the south fence.\nBeans on the old trellis.\nMove the herbs to the pots by the door."
+pack .note -fill both -expand 1
+```
+
+### A taller bar
+
+The padding of a flex container makes the bar taller than the title bar of the system, and the window buttons go to the middle of its height. Two spacers that grow keep the switch of views in the middle.
+
+| Light | Dark |
+|---|---|
+| ![A window Photos on macOS with a tall title bar: the window buttons in its middle, the title Library, a switch Days, Months, Years, and a button Import, above a grid of colored tiles](../site/shots/macos-titlebar-tall-light.png) | ![The same window in the dark appearance](../site/shots/macos-titlebar-tall-dark.png) |
+
+```tcl
+wm title . Photos
+wm geometry . 656x300
+set tb [ztk::titlebar .]
+ttk::label $tb.title -text Library -font {-size 15 -weight bold}
+ttk::frame $tb.views
+foreach v {Days Months Years} {
+    ttk::radiobutton $tb.views.[string tolower $v] -text $v -value $v -variable view -style Toolbutton
+    pack $tb.views.[string tolower $v] -side left
+}
+set view Months
+ttk::button $tb.import -text Import -style Accent.TButton
+ttk::frame $tb.left
+ttk::frame $tb.right
+ztk::flex container $tb -align center -padding {10 12} -gap 12
+ztk::flex $tb.title
+ztk::flex $tb.left -grow 1
+ztk::flex $tb.views
+ztk::flex $tb.right -grow 1
+ztk::flex $tb.import
+
+canvas .grid -highlightthickness 0
+pack .grid -fill both -expand 1
+foreach {x y c} {16 16 #c8a27a 176 16 #7a9cc8 336 16 #8fbf7a 496 16 #d9b75c 16 136 #b98ac8 176 136 #c87a7a 336 136 #7ac8bd 496 136 #a0a0a0} {
+    .grid create rectangle $x $y [expr {$x + 144}] [expr {$y + 104}] -fill $c -outline ""
+}
+```
+
+For content that goes up under the title bar, as a sidebar under the window buttons, see [`ztk::mac::titlebar`](mac/titlebar.md#sample).
+
 ## See also
 
 - [`ztk::mac::titlebar`](mac/titlebar.md)
