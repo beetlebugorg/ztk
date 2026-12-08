@@ -1,0 +1,1 @@
+`ztk::badge` makes a badge: a short label in a pill that states a fact, with a tone of neutral, accent, warning, or danger. The tone is a style class, so a sheet selects `Badge.warning`. The badge is a kind of the Zig API and of the C, Go, and Rust bindings.

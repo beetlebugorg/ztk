@@ -1,0 +1,1 @@
+- **Added:** `App.Batch` of the Go binding runs the calls of a function that give no result in one call into C, and `ztk_batch` (`ztk/batch.h`) runs a list of ops and arguments for C. A `Set` in a batch of 100 takes 126 ns in place of 160 ns, on an Apple M-series Mac (2026-12-07, `go test -bench Batch` in `bindings/go`, ReleaseFast).

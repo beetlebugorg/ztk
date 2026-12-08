@@ -1,0 +1,1 @@
+- **The test of `tk::TextNextWord` expects the result of each platform.** On Windows, `tk::TextNextWord` goes to the start of the next word, as in Tk. On other platforms, it goes to the end of the word. The unit test of `textw` now expects `1.6` on Windows and `1.5` on other platforms. Before, the Windows job of the full CI failed.

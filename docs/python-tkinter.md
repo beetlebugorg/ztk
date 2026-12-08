@@ -36,6 +36,19 @@ The `_tkinter` of python.org loads the Tcl and Tk DLLs of its own folder, so tki
 
 The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk. Use it with the Tcl headers of the kit of libztcl (`zig build libztcl` in ztcl) to build a C program such as SaVi.
 
+### The level of Tcl and Tk
+
+`zig build libztk -Dtcl-api=9.0` or `-Dtcl-api=9.1` builds the libraries of that level in place of 8.6 (ztk#883), with the ztcl of the same `-Dtcl-api`:
+
+| | 8.6 (default) | 9.0 | 9.1 |
+|---|---|---|---|
+| Linux | `libtcl8.6.so`, `libtk8.6.so` | `libtcl9.0.so`, `libtcl9tk9.0.so` | `libtcl9.1.so`, `libtcl9tk9.1.so` |
+| macOS | `libtcl8.6.dylib`, `libtk8.6.dylib` | `libtcl9.0.dylib`, `libtcl9tk9.0.dylib` | `libtcl9.1.dylib`, `libtcl9tk9.1.dylib` |
+| Windows | `tcl86t.dll`, `tk86t.dll` | `tcl90.dll`, `tcl9tk90.dll` | `tcl91.dll`, `tcl9tk91.dll` |
+| `$tk_version`, `$tk_patchLevel` | `8.6`, `8.6.16` | `9.0`, `9.0.4` | `9.1`, `9.1.0` |
+
+The Tk library records the Tcl library of its level: the SONAME on Linux, the install name on macOS, and the import name on Windows. An interp of `Tcl_CreateInterp` follows the Tcl release of the level, and `package provide Tk` gives the patch level of Tk. `zig-out/include/tk.h` has the version macros of the level. The C ABI of Tcl 9 in libztcl is not complete (ztcl#1904), so a `_tkinter` for Tcl 9 does not run on the 9.0 and 9.1 libraries yet. `tests/libztk.sh` runs `tests/libztk/version.c` on each level in its folder.
+
 The backend comes from the environment:
 
 | Variable | Backend |
@@ -128,7 +141,7 @@ The time from `import tkinter` to the first `update` of a `Tk()`, and the time t
 ## Known gaps
 
 - `zig build libztk -Dtarget=aarch64-linux-gnu` builds for arm64 Linux, and no test ran that build on an arm64 machine. On Windows, libztcl and libztk build for x86-64 (ztcl 88701d02); no test ran an ARM64 build, and tkinter waits for ztk#890.
-- Tk 8.6 only. The names and the ABI of Tcl and Tk 9 (`libtcl9.0`, `libtcl9tk9.0`, `tcl90.dll`, `tcl9tk90.dll`) come with the Tcl 9 ABI of libztcl (ztcl#1909).
+- Tcl and Tk 9 have their names and version values (`-Dtcl-api`), and the C ABI of Tcl 9 comes with ztcl#1904, so only the 8.6 libraries run `_tkinter`.
 - On macOS, CI runs the C program of `tests/libztk.sh`. The tkinter programs run by hand, with a `_tkinter` from `tools/libztk/build-tkinter.sh`.
 - The Tk stubs table (`Tk_InitStubs`) is missing, so a Tk extension built with stubs does not load.
 - `exit` from a script during a busy loop of `update` in Python does not end the process.

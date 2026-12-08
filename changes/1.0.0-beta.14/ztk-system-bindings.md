@@ -1,0 +1,2 @@
+- **Added:** `ztk::clock`, `ztk::snapshot`, `ztk::tree`, `ztk::recent`, `ztk::taskbar`, `ztk::hotkey`, and `ztk::limit` in the Zig API, the C ABI, Go, and Rust: 16 calls of the group `system`, such as `clockSet`, `snapshot`, `taskbarSetBadge`, and `limitCompute`.
+- **Fixed:** `ztk::clock set` in an app of libztk, or with `--real-clock`: the real clock gave its own time again at the next read. The clock now stops at the time that `set` gives.

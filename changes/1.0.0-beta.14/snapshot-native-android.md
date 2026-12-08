@@ -1,0 +1,1 @@
+- **`ztk::snapshot .` has the native views of `ztk::android`** (#1571). When a native screen shows, the picture is the window of the views, drawn with `View.draw` into a `Bitmap`, in device pixels. `tests/android-snapshot.sh` checks it on an emulator.
