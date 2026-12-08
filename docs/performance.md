@@ -64,16 +64,16 @@ The script runs on one thread and makes a scene: a list of quads. A render threa
 
 A canvas keeps the quads of each rectangle, oval, polygon, line, and arc from its last paint, with a key of its coordinates, its options, its colors, and the view. An item with the same key at the next frame adds the same quads with no new raster of its fill. A filled shape costs in proportion to its area, so this is the gain for a scene that mostly rests. In Node.js with no CPU renderer, a canvas of 1,224 items (17 large polygons, 67 small ones, 161 ovals, and 978 rectangles, 104,566 quads) where one small item moves at each frame took a median of 37.9 ms for a frame before the cache and 1.2 ms with it, on an M1 Mac (2026-12-02). A scroll or a zoom of the canvas changes the view, so it paints each shape again.
 
-## Calls from Go and C
+## Calls from C, Rust, and Go
 
-A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of the widget with no words of Tcl. Another call runs the widget command from the handle of the widget. A call from Go adds the crossing of cgo, about 25 ns, which `Batch` pays once for many calls. On an Apple M-series Mac (2026-12-07), with `go test -bench . -benchmem` in `bindings/go` on a ReleaseFast libztk, and a C loop of 3,000,000 calls of each function:
+A call of the C ABI with a typed path, such as `ztk_entry_get`, runs the code of the widget with no words of Tcl. Another call runs the widget command from the handle of the widget. A call from Go adds the crossing of cgo, about 25 ns, which `Batch` pays once for many calls. On an Apple M-series Mac (2026-12-07), with `go test -bench . -benchmem` in `bindings/go` on a ReleaseFast libztk, `cargo test --release --test bench -- --ignored --nocapture` in `bindings/rust`, and a C loop of 3,000,000 calls of each function. A getter of Rust gives an owned `String`, which is most of its time over C:
 
-| Call | From C | From Go | From Go, in a Batch of 100 |
-|---|---|---|---|
-| `ztk_entry_get` (`EntryGet`) | 6.5 ns | 48 ns | |
-| `ztk_label_get_text` (`GetText`) | 15 ns | 56 ns | |
-| `ztk_entry_icursor` (`EntryIcursor`) | 24 ns | 59 ns | 38 ns |
-| `ztk_label_set` with two options (`Set`) | 90 ns | 160 ns | 126 ns |
+| Call | From C | From Rust | From Go | From Go, in a Batch of 100 |
+|---|---|---|---|---|
+| `ztk_entry_get` (`EntryGet`) | 6.5 ns | 31 ns | 48 ns | |
+| `ztk_label_get_text` (`GetText`) | 15 ns | 40 ns | 56 ns | |
+| `ztk_entry_icursor` (`EntryIcursor`) | 24 ns | 32 ns | 59 ns | 38 ns |
+| `ztk_label_set` with two options (`Set`) | 90 ns | 139 ns | 160 ns | 126 ns |
 
 ## Not measured yet
 
