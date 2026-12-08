@@ -322,6 +322,7 @@ test "loop: a message of another thread wakes the wait of the backend (#827)" {
     // main thread (ztcl 2b96954f), so the loop sets no hook for it. The
     // new thread can be busy for a moment before it reaches thread::wait:
     // a sync send waits for it, and the loop gets up to 2 s to see it idle.
+    // A hook set while it was busy goes away once it is idle (ztk#1431).
     _ = try h.eval("thread::send $t {}");
     var idle: u32 = 0;
     while (idle < 2000) : (idle += 1) {
@@ -347,6 +348,37 @@ test "loop: a message of another thread wakes the wait of the backend (#827)" {
         @import("../sys/host.zig").sleepUs(1000);
     }
     try t.expectEqualStrings("42", try h.eval("set r"));
+    _ = try h.eval("thread::release $t");
+}
+
+test "loop: the hook of a busy thread goes away when it is idle again (ztk#1431)" {
+    if (comptime !ztcl.thread.supported or !@import("../sys/wake.zig").supported) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    if (h.head.wake == null) return error.SkipZigTest;
+    try h.it.allow(@backingInt(ztcl.interp.Capability.thread));
+    _ = try h.eval("set t [thread::create {thread::wait}]; thread::send $t {}");
+    // A busy thread: the wait of the loop sets the hook.
+    _ = try h.eval("thread::send -async $t {for {set i 0} {$i < 3000000} {incr i} {}; expr {6*7}} r");
+    _ = try h.app.doOneEvent(true);
+    try t.expect(h.app.hook_worker != null);
+    var n: u32 = 0;
+    while (n < 5000) : (n += 1) {
+        _ = try h.app.doOneEvent(false);
+        if (std.mem.eql(u8, try h.eval("info exists r"), "1")) break;
+        @import("../sys/host.zig").sleepUs(1000);
+    }
+    try t.expectEqualStrings("42", try h.eval("set r"));
+    // The thread is idle in thread::wait again: the next wait removes the
+    // hook. Each pass waits at most 1 ms on a timer.
+    _ = try h.eval("after 1 {}");
+    n = 0;
+    while (n < 5000 and h.app.hook_worker != null) : (n += 1) {
+        _ = try h.eval("after 1 {}");
+        _ = try h.app.doOneEvent(true);
+    }
+    try t.expect(h.app.hook_worker == null);
     _ = try h.eval("thread::release $t");
 }
 

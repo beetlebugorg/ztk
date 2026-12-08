@@ -1880,7 +1880,9 @@ pub const App = struct {
         // the backend, each new message ends the wait (#827); with none,
         // the wait ends after 5 ms to look at the queue again.
         if (comptime ztcl.thread.supported) {
-            if (ztcl.thread.canWake(app.it) and !app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
+            if (ztcl.thread.canWake(app.it)) {
+                if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
+            } else app.unhookThreads();
         }
         if (timeout == null and !app.platform.live) return false;
         app.platform.wait(timeout);
@@ -1897,6 +1899,15 @@ pub const App = struct {
             app.hook_worker = w;
         }
         return true;
+    }
+
+    /// Removes the message hook when no other thread can send: each
+    /// thread is idle in thread::wait, so no wake can come. Without this
+    /// the hook of a thread that was busy once stays set (#827, ztk#1431).
+    fn unhookThreads(app: *App) void {
+        if (app.hook_worker == null) return;
+        _ = ztcl.thread.setMessageHook(app.it, null, null);
+        app.hook_worker = null;
     }
 
     /// The message hook: it runs on the thread that sends, with the lock
