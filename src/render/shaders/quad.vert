@@ -17,6 +17,7 @@ layout(location = 6) in vec4 a_border_color;
 layout(location = 7) in vec4 a_uv;
 layout(location = 8) in vec4 a_params;
 layout(location = 9) in uint a_kind;
+layout(location = 10) in uint a_shape;
 
 layout(push_constant) uniform Push {
     vec2 target;
@@ -33,6 +34,7 @@ layout(location = 6) flat out vec4 f_border_color;
 layout(location = 7) flat out vec4 f_uv;
 layout(location = 8) flat out vec4 f_params;
 layout(location = 9) flat out uint f_kind;
+layout(location = 10) flat out uint f_shape;
 
 void main() {
     float pad = 0.0;
@@ -62,4 +64,5 @@ void main() {
     f_uv = a_uv;
     f_params = a_params;
     f_kind = a_kind;
+    f_shape = a_shape;
 }

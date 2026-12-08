@@ -1,0 +1,1 @@
+- **Changed:** `itemconfigure` of a canvas item parses only the options that it changes: a change of `-fill` takes 780 ns in place of 1,290 ns from C (ReleaseFast, Apple M-series, 2026-12-08).

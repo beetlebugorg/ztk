@@ -26,14 +26,29 @@ xcrun simctl list devices booted | grep -q "$udid" || xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" >/dev/null
 xcrun simctl install "$udid" "$app"
 log=zig-out/ios-sim/console.txt
-SIMCTL_CHILD_ZTK_TEST_TAPS="200,330 200,330 200,330" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.test >"$log" 2>&1 &
-pid=$!
+launch() {
+    SIMCTL_CHILD_ZTK_TEST_TAPS="200,330 200,330 200,330" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.test >"$log" 2>&1 &
+    pid=$!
+}
+launch
+# The first start of an app on a new simulator of a runner can take more
+# than a minute, and a launch there can also print nothing at all. So
+# the script waits up to 3 minutes, and it starts the app again once when
+# the app printed nothing in the first minute. When the app does not
+# start, the log of the system for the app tells why.
 n=0
 until grep -q "ztk-ios: ready" "$log" 2>/dev/null; do
     n=$((n + 1))
-    if [ "$n" -gt 60 ]; then
+    if [ "$n" = 60 ] && [ ! -s "$log" ]; then
+        echo "ios-sim.sh: no output after 60 s; starting the app again" >&2
+        kill "$pid" 2>/dev/null || true
+        launch
+    fi
+    if [ "$n" -gt 180 ]; then
         echo "ios-sim.sh: the app did not start; its output:" >&2
         cat "$log" >&2
+        echo "ios-sim.sh: the log of the system for ZtkTest:" >&2
+        xcrun simctl spawn "$udid" log show --last 4m --style compact --predicate 'process == "ZtkTest" OR eventMessage CONTAINS "org.ztk.test"' 2>&1 | tail -60 >&2 || true
         kill "$pid" 2>/dev/null || true
         exit 1
     fi
