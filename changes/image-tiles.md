@@ -1,0 +1,1 @@
+- A photo larger than the image page of the atlas (1022 pixels on a side) draws as tiles of 126 pixels in the page, one image quad for each tile in view, in a label, a button, a canvas, and a picture of `ztk::draw`. Before, a label or a canvas drew it as a box for each run of pixels, and a picture left it out. More than 32 tiles in view keep the boxes.

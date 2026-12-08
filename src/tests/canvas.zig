@@ -1893,3 +1893,27 @@ test "canvas: changes records each change of an item once, and sends one CanvasC
     try t.expectEqualStrings("", try h.eval(".c changes get"));
     try t.expectError(error.TclError, h.eval(".c changes maybe"));
 }
+
+test "canvas: a photo wider than the image page is image quads of its tiles, with no boxes" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 100 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\set p [image create photo -width 1100 -height 30]
+        \\$p put red -to 0 0 1100 30
+        \\.c create image 0 0 -image $p -anchor nw
+        \\update
+    );
+    // The tiles of 126 texels in the clip of the canvas, of the 9 of the
+    // photo.
+    var images: usize = 0;
+    var red_boxes: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(scene.Kind.image)) images += 1;
+        if (q.kind == @backingInt(scene.Kind.box) and q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0) red_boxes += 1;
+    }
+    try t.expect(images >= 3 and images < 9);
+    try t.expectEqual(@as(usize, 0), red_boxes);
+}

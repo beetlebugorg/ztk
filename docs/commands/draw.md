@@ -45,7 +45,7 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `-bordercolor COLOR` | color | black | The color of the border. |
 | `text NAME X Y TEXT` | subcommand | | Adds a line of text with the left end of its base line at X Y. The picture shapes it at each scale. |
 | `-font FONT` | font | `TkDefaultFont` | A font of Tk: a named font or a description such as `{Helvetica 12 bold}`. |
-| `image NAME PHOTO X Y WIDTH HEIGHT` | subcommand | | Adds the photo image PHOTO stretched to the rect. A name with no photo, or a photo larger than the image page of the renderer, is left out. |
+| `image NAME PHOTO X Y WIDTH HEIGHT` | subcommand | | Adds the photo image PHOTO stretched to the rect. A name with no photo is left out. A photo larger than 1022 pixels on a side draws as tiles of 126 pixels, the tiles in view only; more than 32 of them in view leave it out. |
 | `-nearest BOOL` | boolean | 0 | The nearest pixel of the photo for each pixel, so each pixel of the photo is a sharp block. With 0 the filter is bilinear. |
 | `push NAME` | subcommand | | Starts a state for the next commands, until its `pop`. States nest. |
 | `-transform MATRIX` | 6 numbers | `1 0 0 1 0 0` | `a b c d e f`, as the `-transform` of a canvas item. It applies inside the transform of the push. |

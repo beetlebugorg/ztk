@@ -164,6 +164,34 @@ fn drawCommands(v: *dx.D3D12) !void {
     try compareWith(v, "draw-commands", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
 }
 
+/// The golden image-tiles: an image larger than the image page as tiles.
+fn imageTiles(v: *dx.D3D12) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try scene_tests.DrawRes.init(&atlas);
+    defer dr.deinit();
+    const big = try scene_tests.bigImage(t.allocator);
+    defer t.allocator.free(big);
+    dr.big = big;
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildImageTiles(t.allocator, &s, 1, &res);
+    try compare(v, "image-tiles", &s, &atlas);
+}
+
+test "d3d12: an image larger than the page as tiles equals the CPU renderer" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    try imageTiles(v);
+}
+
+test "d3d12: an image larger than the page as tiles equals the CPU renderer on the WARP adapter" {
+    const v = open(.{ .warp = true }) orelse return;
+    defer v.deinit();
+    try imageTiles(v);
+}
+
 /// The golden text-turned: glyph quads of glyphs turned in the atlas,
 /// the same pixels as the CPU.
 fn textTurned(v: *dx.D3D12) !void {

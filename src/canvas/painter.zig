@@ -1249,7 +1249,19 @@ pub const Painter = struct {
     fn pixImage(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc, o: [2]f64) !bool {
         const atlas = &p.w.app.atlas;
         if (wd == 0 or ht == 0) return true;
-        if (wd + 2 > atlas_mod.Atlas.page_size or ht + 2 > atlas_mod.Atlas.page_size) return false;
+        const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
+        const rect = [4]f32{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s };
+        if (wd + 2 > atlas_mod.Atlas.page_size or ht + 2 > atlas_mod.Atlas.page_size) {
+            // Tiles of the page for a photo larger than it.
+            const ph = switch (src) {
+                .photo => |ph| ph,
+                else => return false,
+            };
+            const saved = p.b.clip;
+            defer p.b.clip = saved;
+            p.b.clip = p.xf.clip;
+            return p.b.imageTiles(atlas, .{ .key = key, .width = wd, .height = ht, .rgba = ph.pixels }, rect, 1, true);
+        }
         const uv = atlas.imageAt(key) orelse blk: {
             const buf = try p.gpa.alloc(u8, @as(usize, wd) * ht * 4);
             defer p.gpa.free(buf);
@@ -1260,8 +1272,7 @@ pub const Painter = struct {
             }
             break :blk (try atlas.image(key, wd, ht, buf)) orelse return false;
         };
-        const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
-        var q = quad(.{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s }, p.xf.clip, .{ 0, 0, 0, 0 });
+        var q = quad(rect, p.xf.clip, .{ 0, 0, 0, 0 });
         q.kind = @backingInt(scene.Kind.image);
         q.uv = uv;
         q.params = .{ 1, 0, 0, 1 };

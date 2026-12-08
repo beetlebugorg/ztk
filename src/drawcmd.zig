@@ -33,13 +33,11 @@ fn resText(ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shap
     return shape.cached(&app.fonts, f, str) catch null;
 }
 
-/// A photo larger than the image page of the atlas gives null.
-fn resImage(ctx: *anyopaque, name: []const u8) ?[4]f32 {
+fn resImage(ctx: *anyopaque, name: []const u8) ?scene.ImageSrc {
     const app: *App = @ptrCast(@alignCast(ctx));
     const ph = app.images.find(name) orelse return null;
     if (ph.width == 0 or ph.height == 0) return null;
-    const key = (@as(u64, ph.serial) << 32) | ph.version;
-    return app.atlas.image(key, ph.width, ph.height, ph.pixels) catch null;
+    return .{ .key = (@as(u64, ph.serial) << 32) | ph.version, .width = ph.width, .height = ph.height, .rgba = ph.pixels };
 }
 
 fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
