@@ -520,9 +520,11 @@ pub const Builder = struct {
     /// quads while the transform keeps the axes: a rect gets the smaller
     /// scale of the two axes for its radii and its border, and a text
     /// needs the same scale on both. Under a rotation a rect is a mesh
-    /// with round corners, and a text or an image is left out of the
-    /// frame. `res` gives the fonts, the photos, and the pictures by
-    /// name; with none they are left out.
+    /// with round corners, a text with the same scale on both axes and
+    /// no mirror is glyph quads of glyphs turned in the atlas
+    /// (`textTurned`), and an image is left out of the frame. `res` gives
+    /// the fonts, the photos, and the pictures by name; with none they
+    /// are left out.
     pub fn pictureWith(b: *Builder, pic: *draw.Picture, m: draw.Mat, res: ?*const PictureRes) !void {
         if (b.failed) return error.NestingTooDeep;
         const clip = b.clip;
@@ -700,10 +702,19 @@ pub const Builder = struct {
     }
 
     fn pictureText(b: *Builder, rs: *const PictureRes, x: f64, y: f64, str: []const u8, st: draw.TextStyle, m: draw.Mat, opacity: f32) !void {
-        if (!keepsAxes(m) or m.a != m.d or str.len == 0) return;
-        var run = rs.text(rs.ctx, st.font, str, b.scale * @as(f32, @floatCast(m.a))) orelse return;
+        if (str.len == 0) return;
         const p = b.picturePoint(m, x, y);
-        try b.textAt(rs.atlas, &run, p[0], @round(p[1]), color8(st.color, st.opacity * opacity));
+        const color = color8(st.color, st.opacity * opacity);
+        if (keepsAxes(m) and m.a == m.d) {
+            var run = rs.text(rs.ctx, st.font, str, b.scale * @as(f32, @floatCast(m.a))) orelse return;
+            return b.textAt(rs.atlas, &run, p[0], @round(p[1]), color);
+        }
+        // A turn with the same scale on both axes and no mirror: glyph
+        // quads turned in the atlas. Another transform leaves it out.
+        const k = @sqrt(m.a * m.a + m.b * m.b);
+        if (!(k > 0) or @abs(m.d - m.a) > 1e-9 * k or @abs(m.c + m.b) > 1e-9 * k) return;
+        var run = rs.text(rs.ctx, st.font, str, b.scale * @as(f32, @floatCast(k))) orelse return;
+        _ = try b.textTurned(rs.atlas, &run, p[0], p[1], turnOf(m.a, m.b), color);
     }
 
     fn pictureImage(b: *Builder, rs: *const PictureRes, name: []const u8, r: [4]f64, st: draw.ImageStyle, m: draw.Mat, opacity: f32) !void {
@@ -870,6 +881,67 @@ pub const Builder = struct {
         const ox = @as(f32, @floatFromInt(x + b.off.x)) * b.scale;
         const baseline = @round(@as(f32, @floatFromInt(y + b.off.y)) * b.scale);
         try b.textAt(atlas, run, ox, baseline, color);
+    }
+
+    /// The turn of `textTurned` for a direction of the base line on the
+    /// screen (y down), in steps of `Atlas.turn_steps`.
+    pub fn turnOf(dx: f64, dy: f64) u16 {
+        const r = std.math.atan2(-dy, dx);
+        const steps: f64 = atlas_mod.Atlas.turn_steps;
+        const k: i64 = @intFromFloat(@round(r / (2 * std.math.pi) * steps));
+        return @intCast(@mod(k, atlas_mod.Atlas.turn_steps));
+    }
+
+    /// A run turned by `turn` (`turnOf`) about the left end of its base
+    /// line at (ox, oy) in device pixels: each glyph is one glyph quad of
+    /// its image turned in the atlas, at the turned place of its pen.
+    /// False, with no quad, when a glyph of the run has no outline to
+    /// turn: a font of the system, or a color glyph.
+    pub fn textTurned(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, ox: f64, oy: f64, turn: u16, color: geom.Color) !bool {
+        if (b.failed) return error.NestingTooDeep;
+        for (run.glyphs) |g| {
+            const font = glyphFont(run, g);
+            if (font.system != null or font.face.hasColor()) return false;
+        }
+        if (color.a == 0) return true;
+        const r = @as(f64, @floatFromInt(turn)) * (2 * std.math.pi / @as(f64, atlas_mod.Atlas.turn_steps));
+        const dx = @cos(r);
+        const dy = -@sin(r);
+        for (run.glyphs) |g| {
+            const font = glyphFont(run, g);
+            // The pen along the base line, and g.y down from it.
+            const px = ox + g.x * dx - g.y * dy;
+            const py = oy + g.x * dy + g.y * dx;
+            const qx: i64 = @intFromFloat(@floor(px * 4));
+            const qy: i64 = @intFromFloat(@floor(py * 4));
+            const ag = atlas.getTurned(font, g.id, @intCast(@mod(qx, 4)), @intCast(@mod(qy, 4)), turn) catch |e| switch (e) {
+                error.GlyphTooLarge => continue,
+                error.AtlasFull => {
+                    atlas.dropped +%= 1;
+                    continue;
+                },
+                else => return e,
+            };
+            if (ag.w == 0 or ag.h == 0) continue;
+            const rect = [4]f32{ @as(f32, @floatFromInt(@divFloor(qx, 4))) + ag.left, @as(f32, @floatFromInt(@divFloor(qy, 4))) + ag.top, ag.w, ag.h };
+            const vis = intersect(rect, b.clip);
+            if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) continue;
+            var q = b.base(.glyph, rect);
+            q.fill = colorF(color);
+            q.fill2 = q.fill;
+            q.uv = ag.uv;
+            try b.scene.quads.append(b.gpa, q);
+        }
+        return true;
+    }
+
+    /// The font of a glyph of a run: the font of the run, or its fallback
+    /// font number `face`.
+    fn glyphFont(run: *const shape_mod.Run, g: shape_mod.Glyph) *@import("text/font.zig").Font {
+        var font = run.font;
+        var k = g.face;
+        while (k > 0) : (k -= 1) font = font.fallback orelse break;
+        return font;
     }
 
     /// `text` with the left end of the base line at (ox, baseline) in

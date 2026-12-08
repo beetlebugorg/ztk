@@ -58,7 +58,7 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `names` | subcommand | | The names of the pictures, in the order of their creation. |
 | `info NAME` | subcommand | | A dict: `commands`, the count of commands, and `bbox`, the box in the units of the picture: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip. |
 
-A rect, a text, and an image stay quads while the transform keeps the axes. Under a turn a rect is triangles with round corners, and a text or an image is left out. A text needs the same scale on both axes.
+A rect, a text, and an image stay quads while the transform keeps the axes. Under a turn a rect is triangles with round corners, a text turns with it, and an image is left out. A text needs the same scale on both axes and no mirror.
 
 The point 0 0 of the picture is at the point X Y of the item. The `-transform` of the item applies after that move, as for each other item and as in SVG: a turn about the item's own point is the matrix of the turn with that point in its last two numbers.
 

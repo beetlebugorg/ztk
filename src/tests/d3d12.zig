@@ -164,6 +164,32 @@ fn drawCommands(v: *dx.D3D12) !void {
     try compareWith(v, "draw-commands", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
 }
 
+/// The golden text-turned: glyph quads of glyphs turned in the atlas,
+/// the same pixels as the CPU.
+fn textTurned(v: *dx.D3D12) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try scene_tests.DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildTextTurned(t.allocator, &s, 1, &res);
+    try compare(v, "text-turned", &s, &atlas);
+}
+
+test "d3d12: turned text equals the CPU renderer" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    try textTurned(v);
+}
+
+test "d3d12: turned text equals the CPU renderer on the WARP adapter" {
+    const v = open(.{ .warp = true }) orelse return;
+    defer v.deinit();
+    try textTurned(v);
+}
+
 test "d3d12: the commands of a picture are near the CPU renderer" {
     const v = open(.{}) orelse return;
     defer v.deinit();

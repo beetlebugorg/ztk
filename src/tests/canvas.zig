@@ -941,7 +941,9 @@ test "canvas: -angle turns a text item around its anchor, for its box, its hit t
     try t.expectEqualStrings("0 5", try h.eval(
         \\list [.c index $id @150,151] [.c index $id @150,[expr {int(150 - $w0 - 2)}]]
     ));
-    // The red pixels are in the box, and the text is taller than wide.
+    // The red glyphs are in the box, and the text is taller than wide.
+    // Each glyph of "Hello" is one glyph quad of its image turned in the
+    // atlas.
     var x0: f32 = 1e9;
     var x1: f32 = -1e9;
     var y0: f32 = 1e9;
@@ -955,7 +957,8 @@ test "canvas: -angle turns a text item around its anchor, for its box, its hit t
         x1 = @max(x1, q.rect[0] + q.rect[2]);
         y1 = @max(y1, q.rect[1] + q.rect[3]);
     }
-    try t.expect(n > 20);
+    try t.expectEqual(@as(usize, 5), n);
+    for (h.app.lastScene().quads.items) |q| if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) try t.expectEqual(@backingInt(scene.Kind.glyph), q.kind);
     try t.expect(y1 - y0 > 2 * (x1 - x0));
     try t.expect(y1 <= 151 and y0 >= 150 - try std.fmt.parseFloat(f32, try h.eval("set w0")) - 2);
     try t.expect(x0 >= try std.fmt.parseFloat(f32, try h.eval("set a1")) - 1 and x1 <= try std.fmt.parseFloat(f32, try h.eval("set a2")) + 1);

@@ -31,7 +31,9 @@ pub const AtlasGlyph = struct {
     h: f32,
 };
 
-const Key = struct { font: *const Font, glyph: u16, sub: u2 };
+/// A glyph image: its font, its glyph, its offset in quarter pixels in x
+/// and y, and its turn in 1/4096 of a full turn (0 for a level glyph).
+const Key = struct { font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
 
 pub const Atlas = struct {
     pub const page_size = 1024;
@@ -112,6 +114,43 @@ pub const Atlas = struct {
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
         const bm = try glyphBitmap(a.gpa, font, glyph, sub_x);
         defer bm.deinit(a.gpa);
+        return a.put(key, bm);
+    }
+
+    /// The steps of `getTurned` in a full turn.
+    pub const turn_steps = 4096;
+
+    /// The image of a glyph turned by `turn` steps of `turn_steps`,
+    /// counterclockwise on the screen, about its origin, moved by
+    /// `sub_x` and `sub_y` quarter pixels. The base line of the glyph
+    /// goes along the direction (cos, -sin) of the turn. A font of the
+    /// system has no outline to turn: error.NoOutline.
+    pub fn getTurned(a: *Atlas, font: *Font, glyph: u16, sub_x: u2, sub_y: u2, turn: u16) !AtlasGlyph {
+        const key: Key = .{ .font = font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
+        if (a.map.get(key)) |g| return g;
+        if (font.system != null) return error.NoOutline;
+        const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
+        defer o.deinit(a.gpa);
+        const r = @as(f32, @floatFromInt(key.turn)) * (2 * std.math.pi / @as(f32, turn_steps));
+        const s = font.unitScale();
+        const dx = @cos(r);
+        const dy = -@sin(r);
+        // The base line along (dx, dy), and the y of the font (up) along
+        // (dy, -dx), the base line turned a quarter counterclockwise.
+        const bm = try raster.rasterizeXf(a.gpa, o, .{
+            .a = s * dx,
+            .b = s * dy,
+            .c = s * dy,
+            .d = -s * dx,
+            .e = @as(f32, @floatFromInt(sub_x)) * 0.25,
+            .f = @as(f32, @floatFromInt(sub_y)) * 0.25,
+        });
+        defer bm.deinit(a.gpa);
+        return a.put(key, bm);
+    }
+
+    /// Puts the image of a glyph in the page under `key`.
+    fn put(a: *Atlas, key: Key, bm: raster.Bitmap) !AtlasGlyph {
         var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
         if (bm.width > 0 and bm.height > 0) {
             if (a.pixels.len == 0) {

@@ -487,6 +487,70 @@ test "scene: golden draw-commands at scale 1 and 2" {
     try drawCommandsGolden(2, "@2");
 }
 
+/// The scene of the golden text-turned: a line of text turned by 0, 30,
+/// 90, 180, and -45 degrees and at 1.5 times its size turned by 60, each
+/// as glyph quads of glyphs turned in the atlas, with a dot at its start.
+pub fn buildTextTurned(gpa: std.mem.Allocator, s: *Scene, scale: f32, res: *const scene_mod.PictureRes) !void {
+    s.reset(@intFromFloat(200 * scale), @intFromFloat(160 * scale));
+    var b = Builder.init(gpa, s, scale);
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 160 }, .{ .fill = c(0xffffff, 255) });
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    const turns = [_]struct { x: f64, y: f64, deg: f64, k: f64 }{
+        .{ .x = 10, .y = 20, .deg = 0, .k = 1 },
+        .{ .x = 10, .y = 90, .deg = -30, .k = 1 },
+        .{ .x = 110, .y = 150, .deg = -90, .k = 1 },
+        .{ .x = 190, .y = 40, .deg = 180, .k = 1 },
+        .{ .x = 120, .y = 60, .deg = 45, .k = 1 },
+        .{ .x = 20, .y = 150, .deg = -60, .k = 1.5 },
+    };
+    for (turns) |tn| {
+        const m = draw.Mat.translate(tn.x, tn.y).mul(draw.Mat.rotate(tn.deg * std.math.pi / 180.0)).mul(draw.Mat.scale(tn.k, tn.k));
+        try pic.push(gpa, .{ .transform = m });
+        try pic.text(gpa, 0, 0, "Turn 42", .{ .color = rgba(0x202040, 1) });
+        try pic.pop(gpa);
+        // A level box, so the scene has no mesh and the GPU check is exact.
+        try pic.rect(gpa, .{ tn.x - 1.5, tn.y - 1.5, 3, 3 }, .{ .color = rgba(0xcc3333, 1) });
+    }
+    try b.pictureWith(&pic, .identity, res);
+}
+
+fn textTurnedGolden(scale: f32, suffix: []const u8) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    var dr = try DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try buildTextTurned(t.allocator, &s, scale, &res);
+    var glyphs: usize = 0;
+    for (s.quads.items) |q| {
+        if (q.kind == @backingInt(scene_mod.Kind.glyph)) glyphs += 1;
+    }
+    // "Turn 42" has 6 glyphs with ink in each of 6 texts.
+    try t.expectEqual(@as(usize, 36), glyphs);
+    var img = try newImage(t.allocator, s.width, s.height);
+    defer t.allocator.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    var nbuf: [64]u8 = undefined;
+    const name = try std.fmt.bufPrint(&nbuf, "text-turned{s}", .{suffix});
+    try testing_h.expectGolden(name, img, .{});
+    try testing_h.expectScene(name, &s);
+}
+
+test "scene: golden text-turned at scale 1 and 2" {
+    try textTurnedGolden(1, "");
+    try textTurnedGolden(2, "@2");
+}
+
+test "scene: a turn of a glyph rounds to a step of the atlas, and a level turn is 0" {
+    try t.expectEqual(@as(u16, 0), Builder.turnOf(1, 0));
+    try t.expectEqual(@as(u16, atlas_mod.Atlas.turn_steps / 4), Builder.turnOf(0, -1));
+    try t.expectEqual(@as(u16, atlas_mod.Atlas.turn_steps * 3 / 4), Builder.turnOf(0, 1));
+    try t.expectEqual(@as(u16, atlas_mod.Atlas.turn_steps / 2), Builder.turnOf(-1, 0));
+}
+
 test "scene: a rect of a picture is a box quad until a rotation, then a mesh" {
     var s: Scene = .{};
     defer s.deinit(t.allocator);

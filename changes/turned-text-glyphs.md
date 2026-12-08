@@ -1,0 +1,1 @@
+- A text item of a canvas with `-angle`, and a text of a picture of `ztk::draw` under a turn, draw as glyph quads of glyphs turned in the atlas, the fast path of the renderers. Before, the CPU sampled each pixel of the turned glyphs into boxes. A font of the system, a color glyph, or a stipple keeps the old path.
