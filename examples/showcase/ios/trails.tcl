@@ -17,6 +17,6 @@ oo::class create TrailList {
         my reload
     }
     method select {section row} {
-        my push [TrailForm new [lindex $shown $row 0]]
+        my push [TrailForm new [lindex $shown $row]]
     }
 }

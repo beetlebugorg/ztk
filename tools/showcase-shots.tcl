@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
-# Takes the pictures of the gallery of the home page with ztk::snapshot,
-# in the light and the dark scheme, into docs/site/shots/. Run it from
-# the root of the repository on macOS:
+# Takes the pictures of the gallery of the home page, with ztk::snapshot and
+# the screen of a phone, in the light and the dark scheme, into
+# docs/site/shots/. Run it from the root of the repository on macOS:
 #   ztcl --allow file,channels,exec,env --tclsh tools/showcase-shots.tcl ?-only NAMES? ?ZTK?
 # ZTK is the ztk program, zig-out/bin/ztk by default. -only takes a list
 # of the names below, such as {ios android}.
@@ -13,10 +13,24 @@
 #
 # ios and android: the tool makes an app of the project with a script of
 # its own as the main script, which shows the list, then the form of the
-# first trail, and writes the PNG of ztk::snapshot of each into a file of
-# the app. The iOS app runs in the booted iPhone of the Simulator (or the
-# UDID of ZTK_SIMULATOR), and the Android app on the device of adb (or
-# the serial of ANDROID_SERIAL). The system takes the scheme from the
+# first trail. At each the tool takes the real screen of the device in
+# its frame, with the bars of the system, so the pictures show the
+# insets: an app cannot take the bars of the system itself. The bars show
+# what the device shows: the tool sets no time and no icons.
+#
+# iOS: the app runs in the booted iPhone of the Simulator (or the UDID of
+# ZTK_SIMULATOR). Open Device Hub of Xcode on that iPhone, make its
+# window tall, and zoom to fit: the tool takes that window
+# (tools/macos/window-id.swift), keeps the device, and makes the white of
+# the window around the frame transparent (matte).
+#
+# Android: the app runs on the device of adb (or the serial of
+# ANDROID_SERIAL), and screencap takes the screen. The tool puts it in
+# the frame of the Pixel 7 as the emulator draws it with -skin pixel_7:
+# the image back.webp under the screen at 59,58, and the image mask.webp,
+# the round corners and the hole of the camera, over it. The files are
+# the device art of Android Studio (Apache License 2.0) at the commit
+# below, fetched once into zig-out/skins. The system takes the scheme from the
 # appearance of the Simulator and the night mode of the device, which the
 # tool sets. The pictures are showcase-PLATFORM-list-SCHEME.png and
 # showcase-PLATFORM-form-SCHEME.png, at 1688 pixels high, as the other
@@ -112,21 +126,24 @@ proc writeSvg {points} {
 
 # The main script of the app of the pictures of a phone.
 set shot_script {
-# Shows the list, then the form of the first trail, and writes the PNG
-# of ztk::snapshot of each to a file of the app. The file shot-done
-# tells the tool that both are there.
-proc shot {name} {
-    set f [open shot-$name.png wb]
-    puts -nonewline $f [binary decode base64 [ztk::snapshot .]]
-    close $f
-}
+# Shows the list, then the form of the first trail. The file ready-list
+# tells the tool to take the screen of the list; the tool then writes
+# go-form, and the file ready-form tells it to take the screen of the
+# form.
 source [file join [file dirname [info script]] main.tcl]
+proc mark {name} { close [open $name w] }
+proc waitFor {name script} {
+    if {[file exists $name]} {
+        uplevel #0 $script
+    } else {
+        after 200 [list waitFor $name $script]
+    }
+}
 after 2000 {
-    shot list
-    $::list invoke 0 0
-    after 1500 {
-        shot form
-        close [open shot-done w]
+    mark ready-list
+    waitFor go-form {
+        $::list invoke 0 0
+        after 1500 { mark ready-form }
     }
 }
 }
@@ -187,9 +204,68 @@ proc await {what test} {
     error "showcase-shots: no $what after 60 s"
 }
 
-# Makes the picture of a phone 1688 pixels high, as the others.
+# The device art of the Pixel 7 in Android Studio, at a fixed commit.
+set skin_commit b52dc2b86a7318422181c16032389a56b2392341
+set skin_url https://android.googlesource.com/platform/tools/adt/idea/+/$skin_commit/artwork/resources/device-art-resources/pixel_7
+
+# The folder of the device art, fetched the first time.
+proc skin {} {
+    set dir [file join $::root zig-out skins pixel_7]
+    file mkdir $dir
+    foreach f {back.webp mask.webp} {
+        set at [file join $dir $f]
+        if {[file exists $at]} continue
+        # Gitiles gives a file as base64 with ?format=TEXT.
+        set text [exec curl -sSf "$::skin_url/$f?format=TEXT"]
+        set out [open $at wb]
+        puts -nonewline $out [binary decode base64 $text]
+        close $out
+    }
+    return $dir
+}
+
+# Puts the screen of the Android device in `file` into the frame of the
+# Pixel 7, as the emulator does.
+proc pixelFrame {file} {
+    set dir [skin]
+    exec magick -quiet [file join $dir back.webp] $file -geometry +59+58 -compose over -composite \
+        [file join $dir mask.webp] -geometry +59+58 -compose over -composite -define png:color-type=6 $file
+}
+
+# Takes the window of Device Hub into `file`: the device in its frame,
+# with the white of the window around it made transparent. The edge of
+# the frame mixes its gray rim (44) with the white: those pixels get the
+# gray of the rim and the part of it as their alpha, so the frame has no
+# white edge on a dark page.
+proc deviceWindow {file} {
+    set id [exec swift [file join $::root tools macos window-id.swift] "Device Hub"]
+    if {$id eq ""} { error "showcase-shots: no window of Device Hub; open it on the iPhone, zoomed to fit" }
+    set tmp [file join $::root zig-out showcase-matte]
+    file mkdir $tmp
+    set raw [file join $tmp raw.png]
+    exec screencapture -x -o -l $id $raw
+    # The list of devices on the left and the bars of tools go: 520
+    # pixels at the left, 130 at the top, and 150 at the bottom, at the
+    # scale 2 of the screen. Then the trim keeps the device.
+    set dev [file join $tmp device.png]
+    exec magick -quiet $raw -crop +520+130 +repage -crop -0-150 +repage -fuzz 2% -trim +repage $dev
+    set clear [file join $tmp clear.png]
+    exec magick -quiet $dev -fuzz 6% -fill none \
+        -draw "color 0,0 floodfill" -draw "color %\[fx:w-1\],0 floodfill" \
+        -draw "color 0,%\[fx:h-1\] floodfill" -draw "color %\[fx:w-1\],%\[fx:h-1\] floodfill" $clear
+    set core [file join $tmp core.png]
+    exec magick -quiet $clear -alpha extract -morphology Erode Disk:6 $core
+    set edge [file join $tmp edge.png]
+    exec magick -quiet $dev -fx {clamp((1-min(min(r,g),b))/(1-44/255))} -colorspace gray $edge
+    lassign [exec magick identify -format "%w %h" $dev] w h
+    set rim [file join $tmp rim.png]
+    exec magick -quiet -size ${w}x$h xc:rgb(44,44,44) $edge -alpha off -compose CopyOpacity -composite $rim
+    exec magick -quiet $rim -colorspace sRGB -type TrueColorAlpha $clear $core -compose over -composite -type TrueColorAlpha -define png:color-type=6 $file
+}
+
+# Makes the picture of a phone 1600 pixels high at most.
 proc fit {file} {
-    exec sips --resampleHeight 1688 $file --out $file >/dev/null
+    exec magick -quiet $file -resize x1600> -define png:color-type=6 $file
 }
 
 if {[wanted ios]} {
@@ -211,14 +287,15 @@ if {[wanted ios]} {
     foreach scheme {light dark} {
         exec xcrun simctl ui $udid appearance $scheme
         catch {exec xcrun simctl terminate $udid org.ztk.showcase}
-        foreach f [concat [found shot-done] [found shot-list.png] [found shot-form.png]] { file delete $f }
+        foreach f [concat [found ready-*] [found go-form]] { file delete $f }
         exec xcrun simctl launch $udid org.ztk.showcase
-        await "pictures of iOS" {llength [found shot-done]}
         foreach part {list form} {
+            await "the $part of iOS" "llength \[found ready-$part\]"
             set out [file join $shots showcase-ios-$part-$scheme.png]
-            file copy -force [file join $at shot-$part.png] $out
+            deviceWindow $out
             fit $out
             puts "ios $part $scheme: [file size $out] bytes"
+            if {$part eq "list"} { close [open [file join $at go-form] w] }
         }
         exec xcrun simctl terminate $udid org.ztk.showcase
     }
@@ -239,14 +316,16 @@ if {[wanted android]} {
     foreach scheme {light dark} {
         exec {*}$adb shell cmd uimode night [expr {$scheme eq "dark" ? "yes" : "no"}]
         exec {*}$adb shell am force-stop org.ztk.showcase
-        catch {onApp rm -f files/app/shot-done files/app/shot-list.png files/app/shot-form.png}
+        catch {onApp rm -f files/app/ready-list files/app/ready-form files/app/go-form}
         exec {*}$adb shell am start -W -n org.ztk.showcase/android.app.NativeActivity
-        await "pictures of Android" {expr {![catch {onApp ls files/app/shot-done}]}}
         foreach part {list form} {
+            await "the $part of Android" "expr {!\[catch {onApp ls files/app/ready-$part}\]}"
             set out [file join $shots showcase-android-$part-$scheme.png]
-            exec {*}$adb exec-out run-as org.ztk.showcase cat files/app/shot-$part.png > $out
+            exec {*}$adb exec-out screencap -p > $out
+            pixelFrame $out
             fit $out
             puts "android $part $scheme: [file size $out] bytes"
+            if {$part eq "list"} { onApp touch files/app/go-form }
         }
         exec {*}$adb shell am force-stop org.ztk.showcase
     }
