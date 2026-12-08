@@ -1056,7 +1056,7 @@ table.spec { border-collapse: collapse; width: 100%; }
 .hero .wrap.hero-top > div:first-child { padding-top: 0; }
 /* The settings window of the Ember guide (tools/guide), in the place of
    the code: real widgets of ztk in the first view of the page. */
-.hero-dialog { margin: -24px 0 0; justify-self: end; width: min(100%, 380px); }
+.hero-dialog { margin: 0; justify-self: end; width: min(100%, 380px); }
 .hero-dialog img { display: block; width: 100%; height: auto; }
 @media (max-width: 860px) { .hero-dialog { justify-self: center; margin: 0; } }
 .hero-code { margin: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); overflow: hidden; }
