@@ -8,8 +8,10 @@ oo::class create Buttons {
         ttk::button $f.d -text Default
         ttk::button $f.x -text Disabled -state disabled
         ttk::menubutton $f.m -text Menu
-        grid $f.p $f.d -sticky ew -padx 3 -pady 3
-        grid $f.x $f.m -sticky ew -padx 3 -pady 3
+        grid $f.p $f.d -sticky ew -pady 3
+        grid $f.x $f.m -sticky ew -pady 3
+        grid configure $f.p $f.x -padx {0 3}
+        grid configure $f.d $f.m -padx {3 0}
         grid columnconfigure $f {0 1} -weight 1
     }
 }
@@ -87,7 +89,12 @@ oo::class create Table {
     method fill {} {
         set t [my path].t
         ttk::treeview $t -columns {w kind opts} -show headings -height 3
-        foreach {c title} {w Widget kind Kind opts Options} { $t heading $c -text $title -anchor w }
+        # Columns of 120 pixels: the table asks for no more than its two
+        # columns of the sheet, so the three columns stay equal.
+        foreach {c title} {w Widget kind Kind opts Options} {
+            $t heading $c -text $title -anchor w
+            $t column $c -width 120
+        }
         foreach row {{button Classic 34} {ttk::treeview Themed 21} {canvas Classic 27}} {
             $t insert {} end -values $row
         }

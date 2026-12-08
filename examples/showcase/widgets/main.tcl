@@ -1,5 +1,6 @@
 # A sheet of the widgets of ztk, one card for each family, in a grid of
-# three columns. tools/showcase-shots.tcl takes its pictures at 960x500.
+# three columns. tools/showcase-shots.tcl takes its pictures at 960x524,
+# the size that the sheet asks for.
 set dir [file dirname [file normalize [info script]]]
 source [file join $dir card.tcl]
 source [file join $dir cards.tcl]

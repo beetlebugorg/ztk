@@ -24,15 +24,83 @@
 # (zig build runtimes) and of aarch64-linux-android (zig build android),
 # Xcode, and adb.
 
+# The callouts of the picture of the widgets on the home page: the text,
+# the widget, the side of the widget that the dot is on, and the place of
+# the dot along that side, from 0 to 1 (0.5 when it is not given). A
+# change of the layout moves the dots with the widgets.
+set callouts {
+    ttk::button      .buttons.p  left
+    ttk::labelframe  .buttons    left:0.85
+    ttk::scale       .range.s    left
+    ttk::progressbar .range.p    left
+    ttk::treeview    .table.t    left
+    ttk::entry       .input.e    top
+    ttk::radiobutton .choices.ra right
+    {Switch style}   .choices.s2 right
+    ttk::treeview    .tree.t     right
+    canvas           .shapes.c   right
+}
+
 if {[lindex $argv 0] eq "snap"} {
-    lassign $argv - project out
+    lassign $argv - project out points
     cd $project
     source main.tcl
     update
     set f [open $out wb]
     puts -nonewline $f [binary decode base64 [ztk::snapshot .]]
     close $f
+    # The points of the callouts, in the logical pixels of the window.
+    if {$points ne ""} {
+        set f [open $points w]
+        puts $f "[winfo width .] [winfo height .]"
+        foreach {text w place} $callouts {
+            lassign [split $place :] side at
+            if {$at eq ""} { set at 0.5 }
+            set x [winfo rootx $w]; set y [winfo rooty $w]
+            set ww [winfo width $w]; set h [winfo height $w]
+            switch $side {
+                left  { puts $f [list $text left $x [expr {$y + $h * $at}]] }
+                right { puts $f [list $text right [expr {$x + $ww}] [expr {$y + $h * $at}]] }
+                top   { puts $f [list $text top [expr {$x + $ww * $at}] $y] }
+            }
+        }
+        close $f
+    }
     exit
+}
+
+# Writes the SVG of the picture of the widgets in docs/site/index.html
+# from the points of the callouts: the picture is 860 wide at (230, 126)
+# of the view box, a callout on the left ends its line at 208, one on
+# the right at 1112, and one on the top at 104.
+proc writeSvg {points} {
+    set f [open $points]; set lines [split [string trim [read $f]] \n]; close $f
+    lassign [lindex $lines 0] pw ph
+    set k [expr {860.0 / $pw}]
+    set ih [expr {round($ph * $k)}]
+    set vh [expr {max(700, 126 + $ih + 80)}]
+    set fmt {%.0f}
+    set calls ""
+    foreach line [lrange $lines 1 end] {
+        lassign $line text side x y
+        set dx [format $fmt [expr {230 + $x * $k}]]
+        set dy [format $fmt [expr {126 + $y * $k}]]
+        switch $side {
+            left  { append calls "<line x1=\"208\" y1=\"$dy\" x2=\"$dx\" y2=\"$dy\"/><circle cx=\"$dx\" cy=\"$dy\" r=\"5\"/><text x=\"200\" y=\"[expr {$dy + 6}]\" text-anchor=\"end\">$text</text>" }
+            right { append calls "<line x1=\"1112\" y1=\"$dy\" x2=\"$dx\" y2=\"$dy\"/><circle cx=\"$dx\" cy=\"$dy\" r=\"5\"/><text x=\"1120\" y=\"[expr {$dy + 6}]\" text-anchor=\"start\">$text</text>" }
+            top   { append calls "<line x1=\"$dx\" y1=\"104\" x2=\"$dx\" y2=\"$dy\"/><circle cx=\"$dx\" cy=\"$dy\" r=\"5\"/><text x=\"$dx\" y=\"96\" text-anchor=\"middle\">$text</text>" }
+        }
+    }
+    set index [file join $::root docs site index.html]
+    set f [open $index]; set html [read $f]; close $f
+    set re {<svg class="hg-wide" viewBox="[^"]*"( role="img" aria-label="A sheet of ztk widgets[^"]*")><clipPath id="hgc-w">.*?</svg>}
+    if {![regexp $re $html all aria]} { error "no SVG of the widgets in $index" }
+    set box "x=\"230\" y=\"126\" width=\"860\" height=\"$ih\""
+    set svg "<svg class=\"hg-wide\" viewBox=\"0 0 1340 $vh\"$aria><clipPath id=\"hgc-w\"><rect $box rx=\"10\"/></clipPath><image class=\"lt\" href=\"assets/shots/showcase-widgets-light.png\" $box clip-path=\"url(#hgc-w)\"/><image class=\"dk\" href=\"assets/shots/showcase-widgets-dark.png\" $box clip-path=\"url(#hgc-w)\"/><rect class=\"hg-edge\" $box rx=\"10\"/><g class=\"hg-call\">$calls</g></svg>"
+    set html [string map [list $all $svg] $html]
+    regsub {(<img src="assets/shots/showcase-widgets-light.png" width=")[0-9]+(" height=")[0-9]+(")} $html "\\1$pw\\2$ph\\3" html
+    set f [open $index w]; puts -nonewline $f $html; close $f
+    puts "widgets: callouts written to docs/site/index.html"
 }
 
 # The main script of the app of the pictures of a phone.
@@ -68,7 +136,7 @@ proc wanted {name} { expr {$::only eq "" || $name in $::only} }
 
 # name size flags
 set shows {
-    widgets 960x500 {}
+    widgets 960x524 {}
     desktop 900x560 {}
 }
 foreach {name size flags} $shows {
@@ -77,9 +145,11 @@ foreach {name size flags} $shows {
         set out [file join $shots showcase-$name-$scheme.png]
         set args [list --headless --scale 2 --size $size {*}$flags]
         if {$scheme eq "dark"} { lappend args --dark }
+        set points [expr {$name eq "widgets" && $scheme eq "light" ? [file join $root zig-out showcase-points.txt] : ""}]
         exec $ztk {*}$args [info script] snap \
-            [file join $root examples showcase $name] $out 2>@ stderr
+            [file join $root examples showcase $name] $out $points 2>@ stderr
         puts "$name $scheme: [file size $out] bytes"
+        if {$points ne ""} { writeSvg $points }
     }
 }
 

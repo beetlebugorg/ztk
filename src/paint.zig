@@ -217,6 +217,7 @@ fn flares(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
     const fw: f32 = @floatFromInt(r.w);
     const fh: f32 = @floatFromInt(r.h);
     for ([_]bool{ false, true }) |right| {
+        if (!right and style.flare_no_left) continue;
         const bw = if (right) style.border_width[1] else style.border_width[3];
         const off = if (style.flare_off < 0) bw else style.flare_off;
         const ys = fy + fh - off;

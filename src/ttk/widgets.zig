@@ -68,20 +68,26 @@ const button_specs = options.withHidden(&([_]Spec{
     takefocus,
 } ++ text_specs ++ tail), &button.specs);
 
+/// The layout of Tk puts the indicator and the label of a ttk check or
+/// radio button at the left of its box, so a button that a geometry
+/// manager makes wider keeps them at the left. ttk has no `-anchor`
+/// option: this one is hidden, with the left as its default.
+const check_anchor: Spec = .{ .name = "-anchor", .db_name = "anchor", .db_class = "Anchor", .type = .anchor, .default = "w", .hidden = true };
+
 const check_specs = options.withHidden(&([_]Spec{
     s("-variable", "variable", "Variable", .variable, ""),
     s("-onvalue", "onValue", "OnValue", .string, "1"),
     s("-offvalue", "offValue", "OffValue", .string, "0"),
     s("-command", "command", "Command", .script, ""),
     takefocus,
-} ++ text_specs ++ tail), check.check_specs);
+} ++ text_specs ++ tail ++ [_]Spec{check_anchor}), check.check_specs);
 
 const radio_specs = options.withHidden(&([_]Spec{
     s("-variable", "variable", "Variable", .variable, "::selectedButton"),
     s("-value", "Value", "Value", .string, "1"),
     s("-command", "command", "Command", .script, ""),
     takefocus,
-} ++ text_specs ++ tail), check.radio_specs);
+} ++ text_specs ++ tail ++ [_]Spec{check_anchor}), check.radio_specs);
 
 const label_specs = options.withHidden(&([_]Spec{
     s("-background", "frameColor", "FrameColor", .color, ""),
