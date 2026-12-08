@@ -40,6 +40,11 @@ mod notebook_pages;
 mod panes;
 mod treeview_items;
 mod ttk_style;
+mod canvas_items;
+mod text_widget;
+mod listbox_items;
+mod menu_entries;
+mod panedwindow_panes;
 
 pub use geometry::*;
 pub use event::*;
@@ -62,3 +67,4 @@ pub use scene::*;
 pub use draw::*;
 pub use app::*;
 pub use panes::*;
+pub use menu_entries::*;

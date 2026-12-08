@@ -775,3 +775,60 @@ pub const Drag = struct { column: []const u8, x: i32 };
 pub const Identify = struct { component: []const u8, x: i32, y: i32 };
 /// The name of a style of ttk, such as "TButton".
 pub const Style = struct { style: []const u8 };
+
+/// A tag, a search, and an item: search is withtag, above, or below.
+pub const AddTag = struct { tagname: []const u8, search: []const u8, item: []const u8 };
+/// A search of the items of a canvas and its item: withtag, above, or below.
+pub const Find = struct { search: []const u8, item: []const u8 };
+/// A binding of an event sequence on the items of a canvas.
+pub const ItemBind = struct { item: []const u8, sequence: []const u8, command: Callback(Event) };
+/// An x of the window, in pixels.
+pub const ScreenX = struct { x: i32 };
+/// A y of the window, in pixels.
+pub const ScreenY = struct { y: i32 };
+/// The characters of an item from first to last.
+pub const ItemRange = struct { item: []const u8, first: []const u8, last: []const u8 };
+/// An item and a tag to remove from it.
+pub const ItemTag = struct { item: []const u8, tagname: []const u8 };
+/// An item and an index of its text or its coordinates.
+pub const ItemIndex = struct { item: []const u8, index: []const u8 };
+/// Text to put at an index of an item.
+pub const ItemInsert = struct { item: []const u8, index: []const u8, text: []const u8 };
+/// An item and a point of the canvas.
+pub const ItemPoint = struct { item: []const u8, x: f64, y: f64 };
+/// An item, an index of its coordinates, and a new point there.
+pub const ItemIndexPoint = struct { item: []const u8, index: []const u8, x: f64, y: f64 };
+/// The characters of an item from first to last, and their new text.
+pub const ItemReplace = struct { item: []const u8, first: []const u8, last: []const u8, text: []const u8 };
+/// An item, an origin, and the scale factors of x and y.
+pub const ItemScale = struct { item: []const u8, x0: f64, y0: f64, sx: f64, sy: f64 };
+/// An item, a center, and an angle in degrees.
+pub const ItemRotate = struct { item: []const u8, x: f64, y: f64, angle: f64 };
+/// Two indexes and an operator, such as <, ==, or >=.
+pub const Compare = struct { index1: []const u8, op: []const u8, index2: []const u8 };
+/// An index and an option, such as an embedded image and -name.
+pub const IndexOption = struct { index: []const u8, option: []const u8 };
+/// An index, an option, and its value.
+pub const IndexOptionValue = struct { index: []const u8, option: []const u8, value: []const u8 };
+/// A mark of a text.
+pub const Mark = struct { mark: []const u8 };
+/// A mark of a text and an index.
+pub const MarkSet = struct { mark: []const u8, index: []const u8 };
+/// The characters from first to last, and their new text.
+pub const Replace = struct { first: []const u8, last: []const u8, text: []const u8 };
+/// A pattern and the index where the search starts.
+pub const Search = struct { pattern: []const u8, index: []const u8 };
+/// A tag and the characters from first to last.
+pub const TagRange = struct { tagname: []const u8, first: []const u8, last: []const u8 };
+/// A path of a new widget.
+pub const PathArg = struct { newpath: []const u8 };
+/// The y of a point of a widget, in pixels.
+pub const YArg = struct { y: i32 };
+/// A new entry of a menu: its kind, such as command, and its options.
+pub const MenuEntry = struct { kind: []const u8, label: ?[]const u8 = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
+/// A new entry of a menu at an index: its kind and its options.
+pub const MenuInsert = struct { index: []const u8, kind: []const u8, label: ?[]const u8 = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
+/// A pane of a panedwindow and an option.
+pub const PaneOption = struct { pane: []const u8, option: []const u8 };
+/// A pane of a panedwindow, an option, and its value.
+pub const PaneSet = struct { pane: []const u8, option: []const u8, value: []const u8 };

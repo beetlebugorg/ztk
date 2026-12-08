@@ -180,5 +180,10 @@ comptime {
     _ = @import("abi/panes.zig");
     _ = @import("abi/treeview_items.zig");
     _ = @import("abi/ttk_style.zig");
+    _ = @import("abi/canvas_items.zig");
+    _ = @import("abi/text_widget.zig");
+    _ = @import("abi/listbox_items.zig");
+    _ = @import("abi/menu_entries.zig");
+    _ = @import("abi/panedwindow_panes.zig");
     _ = @import("abi/batch.zig");
 }

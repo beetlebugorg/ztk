@@ -1148,3 +1148,36 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
 
     try t.expect((try ui.ttkStyleElementNames()).len > 0);
 }
+
+test "api: the canvas, text, listbox, and menu calls of calls.zig" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+
+    const c = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
+    const id = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 10 10", .tags = "box" });
+    try c.canvasAddtag("big", "withtag", id);
+    try eq("box big", try c.canvasGettags(id));
+    try eq("rectangle", try c.canvasType(id));
+    try c.canvasDtag(id, "big");
+    try eq(id, try c.canvasFind("withtag", "box"));
+
+    const tx = (try api.Text.create(&ui, ui.root(), .{})).widget;
+    try tx.textInsert("end", "hello");
+    try eq("hello", try tx.textGet("1.0", "1.end"));
+    try t.expect(try tx.textCompare("1.0", "<", "1.end"));
+    try eq("1.2", try tx.textSearch("l", "1.0"));
+
+    const lb = (try api.Listbox.create(&ui, ui.root(), .{})).widget;
+    try lb.textInsert("end", "a");
+    try lb.textInsert("end", "b");
+    try t.expectEqual(@as(i64, 2), try lb.listboxSize());
+    try lb.listboxSelectionSet("1", "1");
+    try eq("1", try lb.listboxCurselection());
+
+    const m = (try api.Menu.create(&ui, ui.root(), .{})).widget;
+    try m.menuAdd(.{ .kind = "command", .label = "Open" });
+    try eq("command", try m.menuType("end"));
+    try eq("Open", try m.menuEntrycget("end", "-label"));
+}
