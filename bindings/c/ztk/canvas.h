@@ -59,6 +59,8 @@ typedef struct {
     void *yscrollcommand_data;
     bool set_yscrollincrement;
     int64_t yscrollincrement;
+    bool set_zoom;
+    double zoom;
 } ztk_canvas_options;
 
 /* Makes a canvas under parent (0 for "."). opts may be NULL. */
@@ -91,6 +93,7 @@ int ztk_canvas_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t 
 int ztk_canvas_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_canvas_get_xscrollincrement(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_canvas_get_yscrollincrement(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_canvas_get_zoom(ztk_ui *ui, ztk_widget w, double *out);
 
 #ifdef __cplusplus
 }
