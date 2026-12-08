@@ -64,10 +64,12 @@ no "dead button fixed: the banner is not at the click" "$out" ".banner Frame"
 
 # ---- slow-resize.tcl ----
 # The times depend on the machine. The check is the form of the lines.
-# The curve has 2,000 steps here, for the time of a Debug build.
+# The curve has 6,000 steps here, for the time of a Debug build: since
+# the canvas strokes are meshes, 2,000 items paint under the 100 ms of a
+# slow frame.
 # The stats go to stderr, and the output of the script to stdout.
-out="$(ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" bug 2000 2>"$work/err")"
-check "slow resize: 2,000 items" "$out" "items 2000"
+out="$(ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" bug 6000 2>"$work/err")"
+check "slow resize: 6,000 items" "$out" "items 6000"
 out="$(cat "$work/err")"
 if printf '%s\n' "$out" | grep -q '^ztk: slow frame [0-9]* us: events [0-9]*, style [0-9]*, layout [0-9]*, paint [0-9]*, render [0-9]*$' \
     && printf '%s\n' "$out" | grep -q '^events: count [0-9]*, p50 [0-9]* us, p99 [0-9]* us, max [0-9]* us$'; then
@@ -77,13 +79,13 @@ else
 fi
 # ZTK_SLOW_FRAME=0 keeps the line of a slow frame off stderr; the table
 # of the stats stays.
-ZTK_SLOW_FRAME=0 ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" bug 2000 >/dev/null 2>"$work/err"
+ZTK_SLOW_FRAME=0 ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" bug 6000 >/dev/null 2>"$work/err"
 if ! grep -q '^ztk: slow frame' "$work/err" && grep -q '^events: count' "$work/err"; then
     echo "ok: ZTK_SLOW_FRAME=0: no line of a slow frame"
 else
     echo "FAIL: ZTK_SLOW_FRAME=0: stderr has:"; head -5 "$work/err"; fail=1
 fi
-out="$(ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" fix 2000 2>/dev/null)"
+out="$(ZTK_FRAME_STATS=1 timeout 120 "$ztk" --headless --exit-after-frames 1 "$ex/slow-resize.tcl" fix 6000 2>/dev/null)"
 check "slow resize fixed: one item" "$out" "items 1"
 
 # ---- mcp-diff.jsonl: the visual diff from an agent ----
