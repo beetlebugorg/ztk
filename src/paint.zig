@@ -23,6 +23,14 @@ fn ceilPx(v: f32) i32 {
     return num.pxCeil(@max(v, 0));
 }
 
+/// The half of a logical pixel that `@divTrunc(space, 2)` drops when it
+/// puts a line box in the middle of `space`: 0.5 for an odd space, -0.5
+/// for an odd negative one, else 0. A lift less this rest puts the
+/// capitals in the middle on the device pixels of a scale of 2 or more.
+pub fn centerRest(space: i32) f32 {
+    return @as(f32, @floatFromInt(space)) / 2 - @as(f32, @floatFromInt(@divTrunc(space, 2)));
+}
+
 /// The border and the padding as insets, rounded up to whole pixels.
 pub fn insets(style: *const Style) geom.Insets {
     return .{
@@ -408,7 +416,7 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
     switch (anchor) {
         .w, .center, .e => {
             by += @divTrunc(r.h - size.h, 2);
-            lift = m.lift;
+            lift = m.lift - centerRest(r.h - size.h);
         },
         .sw, .s, .se => by += r.h - size.h,
         .nw, .n, .ne => {},
@@ -570,4 +578,11 @@ pub fn linesSize(app: *App, lines: []const []const u8, desc: font_mod.FontDesc) 
     var w: i32 = 0;
     for (lines) |l| w = @max(w, shape.measure(&app.fonts, font, l));
     return .{ .w = w, .h = num.px(@as(i64, @intCast(lines.len)) * font_mod.Fonts.metrics(font).line_height) };
+}
+
+test "paint: centerRest is the half pixel that the middle of a space drops" {
+    try std.testing.expectEqual(@as(f32, 0.5), centerRest(5));
+    try std.testing.expectEqual(@as(f32, -0.5), centerRest(-5));
+    try std.testing.expectEqual(@as(f32, 0), centerRest(4));
+    try std.testing.expectEqual(@as(f32, 0), centerRest(0));
 }
