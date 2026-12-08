@@ -122,7 +122,7 @@ PY
 cp "$root/examples/gallery.tcl" "$root/examples/gallery.css" "$work/"
 { cat "$root/examples/gallery.tcl"; printf '\nwm geometry . 860x680\nupdate\nset e .cols.right.scroll.e\nputs "[expr {[winfo rootx $e] + 10}],[expr {[winfo rooty $e] + 5}]"\nexit\n'; } > "$work/gwhere.tcl"
 gwhere="$(cd "$work" && "$root/zig-out/bin/ztk" --headless gwhere.tcl 2>/dev/null)"
-out="$(page "example=gallery&light&size=860x680&wheel=$gwhere,200,0&test=list%20%5B.cols.right.scroll.e%20xview%5D%20%5B.cols.right.scroll.s%20get%5D")"
+out="$(page "example=gallery&light&size=860x680&cssscale=1&wheel=$gwhere,200,0&test=list%20%5B.cols.right.scroll.e%20xview%5D%20%5B.cols.right.scroll.s%20get%5D")"
 echo "$out" > "$work/wheel.json"
 python3 -I - "$work/wheel.json" <<'PY' || fail=1
 import json, sys
@@ -140,7 +140,7 @@ lb=.cols.left.lists.body.l
 lout="$(cd "$work" && "$root/zig-out/bin/ztk" --headless lwhere.tcl 2>/dev/null)"
 lwhere="${lout%% *}"
 native="${lout#* }"
-out="$(page "example=gallery&light&size=860x680&wheel=$lwhere,0,37&test=$lb%20yview")"
+out="$(page "example=gallery&light&size=860x680&cssscale=1&wheel=$lwhere,0,37&test=$lb%20yview")"
 echo "$out" > "$work/pan.json"
 python3 -I - "$work/pan.json" "$native" <<'PY' || fail=1
 import json, sys
