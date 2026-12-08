@@ -177,6 +177,28 @@ proc theme::site {} {
     # The Run button of a playground is its main action too.
     append css "button#run { background: var(--safe); color: var(--safe-ink); }\n"
     append css "button#run:hover { background: var(--safe-strong); }\n"
+    append css [siteFrames]
+    return $css
+}
+
+# The frames of the site in the layout of the guide: crisp lines, the
+# corners of the radius scale, and no soft shadow. The switch of the
+# hero gallery is a row of folder tabs on its panel, as Label.tab and
+# the selected tab of a notebook.
+proc theme::siteFrames {} {
+    set m [rd m]
+    set line "[ln line] solid var(--line)"
+    set css ""
+    append css ":root { --frame-r: $m; --sp-1: [sp 1]; --sp-2: [sp 2]; --sp-3: [sp 3]; --sp-4: [sp 4]; --sp-5: [sp 5]; }\n"
+    append css ".card, .codecard, .feature, .stage, .install, .shot img { border-radius: var(--frame-r); box-shadow: none; }\n"
+    append css ".hg-tabs { justify-content: flex-start; gap: [sp 1]; margin: 0 0 0 [sp 5]; position: relative; z-index: 1; }\n"
+    append css ".hg-tabs label { padding: [sp 1] [sp 3]; border: $line; border-color: transparent; border-bottom: 0; border-radius: $m $m 0 0; font: 700 13px/1 var(--sans); color: var(--text-3); }\n"
+    append css ".hg-tabs label:hover { color: var(--text); }\n"
+    foreach k {w d i a} {
+        lappend on "#hg-$k:checked ~ .hg-tabs label\[for=\"hg-$k\"\]"
+    }
+    append css "[join $on {, }] { background: var(--surface); color: var(--text); border-color: var(--line); margin-bottom: -[ln line]; }\n"
+    append css ".hg-slide { background: var(--surface); border: $line; border-radius: $m; }\n"
     return $css
 }
 
