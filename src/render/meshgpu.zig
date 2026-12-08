@@ -46,8 +46,23 @@ pub const Vert = extern struct {
     clip: [4]f32,
 };
 
-/// Appends the vertices of the mesh quad `q` of `scene` to `out`.
+/// Appends the vertices of the mesh quad `q` of `scene` to `out`. A quad
+/// in a node gets the translation and the clip of the node
+/// (`Scene.resolve`), as a renderer that reads the node table draws it.
 pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: *std.ArrayList(Vert)) !void {
+    const start = out.items.len;
+    try appendFlat(gpa, scene, q, out);
+    if (q.node == 0 or q.node >= scene.nodes.items.len) return;
+    const nd = scene.nodes.items[q.node];
+    const clip = scene.resolve(q.*).clip;
+    for (out.items[start..]) |*v| {
+        v.pos[0] += nd.tx;
+        v.pos[1] += nd.ty;
+        v.clip = clip;
+    }
+}
+
+fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: *std.ArrayList(Vert)) !void {
     const first: usize = q.mesh[0];
     const count: usize = q.mesh[1];
     if (first + count > scene.mesh_idx.items.len) return;

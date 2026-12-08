@@ -414,7 +414,15 @@ fn step() i32 {
         // No new frame: the animations and the drags of the last frame move for the new time.
         if (!app.render.advance(head.now_us)) return -1;
     }
-    return @intCast(app.lastScene().quads.items.len);
+    return @intCast(webScene().quads.items.len);
+}
+
+/// The quads of the last scene with the nodes applied, as the page reads
+/// them (web/webgpu.js has no node table).
+var web_flat: scene.Scene.Flat = .{};
+
+fn webScene() scene.Scene {
+    return app.lastScene().flattened(app.gpa, &web_flat) catch app.lastScene().*;
 }
 
 /// The time until the module needs the next `ztk_frame`, in ms: 0 for
@@ -444,7 +452,7 @@ export fn ztk_next_ms() f64 {
 }
 
 export fn ztk_quads() [*]const scene.Quad {
-    return app.lastScene().quads.items.ptr;
+    return webScene().quads.items.ptr;
 }
 
 // The meshes of the drawing API for the GPU of the page

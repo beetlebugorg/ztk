@@ -36,8 +36,25 @@ pub const Backdrop = struct {
     material: Material,
 };
 
+/// A node of the scene: a group of quads that move together. `tx` and
+/// `ty` are whole device pixels that move the rect and the clip of each
+/// quad of the node. `clip` (x, y, w, h) then cuts the quad, in the
+/// pixels of the scene. The quads of a node do not move with the nodes
+/// around them. Node 0 is the root and has no change.
+pub const Node = extern struct {
+    tx: f32 = 0,
+    ty: f32 = 0,
+    _pad: [2]f32 = .{ 0, 0 },
+    clip: [4]f32 = no_clip,
+};
+
+/// A clip that cuts nothing, with edges that a float32 holds exactly.
+pub const no_clip: [4]f32 = .{ -1e9, -1e9, 2e9, 2e9 };
+
 pub const Scene = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
+    /// The node table. Empty: every quad is in node 0.
+    nodes: std.ArrayListUnmanaged(Node) = .empty,
     /// The holes of the scene with their materials, in paint order.
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
     /// The points of the triangles of the mesh quads, in device pixels:
@@ -53,6 +70,7 @@ pub const Scene = struct {
 
     pub fn reset(s: *Scene, width: u32, height: u32) void {
         s.quads.clearRetainingCapacity();
+        s.nodes.clearRetainingCapacity();
         s.backdrops.clearRetainingCapacity();
         s.mesh_pts.clearRetainingCapacity();
         s.mesh_idx.clearRetainingCapacity();
@@ -62,9 +80,88 @@ pub const Scene = struct {
 
     pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
         s.quads.deinit(gpa);
+        s.nodes.deinit(gpa);
         s.backdrops.deinit(gpa);
         s.mesh_pts.deinit(gpa);
         s.mesh_idx.deinit(gpa);
+    }
+
+    /// True when a quad has a node that moves or cuts it.
+    pub fn hasNodes(s: *const Scene) bool {
+        for (s.quads.items) |q| if (q.node != 0 and q.node < s.nodes.items.len) return true;
+        return false;
+    }
+
+    /// The quad with its node applied: the rect and the clip move by the
+    /// translation of the node, and the clip of the node cuts the clip.
+    /// The node of the result is 0.
+    pub fn resolve(s: *const Scene, q: Quad) Quad {
+        if (q.node == 0 or q.node >= s.nodes.items.len) return q;
+        const n = s.nodes.items[q.node];
+        var o = q;
+        o.node = 0;
+        o.rect[0] += n.tx;
+        o.rect[1] += n.ty;
+        const x0 = @max(q.clip[0] + n.tx, n.clip[0]);
+        const y0 = @max(q.clip[1] + n.ty, n.clip[1]);
+        const x1 = @min(q.clip[0] + q.clip[2] + n.tx, n.clip[0] + n.clip[2]);
+        const y1 = @min(q.clip[1] + q.clip[3] + n.ty, n.clip[1] + n.clip[3]);
+        o.clip = .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
+        return o;
+    }
+
+    /// The lists that `flattened` fills: the quads with their nodes
+    /// applied, and the points of the meshes when a mesh is in a node
+    /// that moves. The caller owns them and frees them with `deinit`.
+    pub const Flat = struct {
+        quads: std.ArrayListUnmanaged(Quad) = .empty,
+        pts: std.ArrayListUnmanaged([6]f32) = .empty,
+
+        pub fn deinit(f: *Flat, gpa: std.mem.Allocator) void {
+            f.quads.deinit(gpa);
+            f.pts.deinit(gpa);
+        }
+    };
+
+    /// A scene with the quads of the nodes applied, for a renderer that
+    /// reads a flat list. When no quad has a node, the result shares the
+    /// lists of `s`. Else it has the quads in `scratch`, and, when a mesh
+    /// is in a node that moves, the mesh points with those of each such
+    /// mesh moved. The result owns nothing: do not free it.
+    pub fn flattened(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat) !Scene {
+        var out = s.*;
+        out.nodes = .empty;
+        if (!s.hasNodes()) return out;
+        try scratch.quads.resize(gpa, s.quads.items.len);
+        var moved_mesh = false;
+        for (scratch.quads.items, s.quads.items) |*o, q| {
+            o.* = s.resolve(q);
+            if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) moved_mesh = true;
+        }
+        out.quads = scratch.quads;
+        if (!moved_mesh) return out;
+        try scratch.pts.resize(gpa, s.mesh_pts.items.len);
+        @memcpy(scratch.pts.items, s.mesh_pts.items);
+        // The points of a mesh are a range of their own (`Builder.picture`):
+        // move the range from its lowest index to its highest, once.
+        const pts = scratch.pts.items;
+        for (s.quads.items) |q| {
+            if (q.kind != @backingInt(Kind.mesh) or q.node == 0 or q.node >= s.nodes.items.len) continue;
+            const first: usize = q.mesh[0];
+            const count: usize = q.mesh[1];
+            if (count == 0 or first + count > s.mesh_idx.items.len) continue;
+            const idx = s.mesh_idx.items[first..][0..count];
+            const lo = std.mem.min(u32, idx);
+            const hi = std.mem.max(u32, idx);
+            if (hi >= pts.len) continue;
+            const nd = s.nodes.items[q.node];
+            for (pts[lo .. hi + 1]) |*p| {
+                p[0] += nd.tx;
+                p[1] += nd.ty;
+            }
+        }
+        out.mesh_pts = scratch.pts;
+        return out;
     }
 
     /// One line for each quad, with fixed number formats.
@@ -86,6 +183,7 @@ pub const Scene = struct {
             if (q.kind == @backingInt(Kind.mesh)) {
                 try w.print(" triangles {d}", .{q.mesh[1] / 3});
             } else if (q.kind >= @backingInt(Kind.glyph)) try w.print(" uv {f}", .{N4{ .v = q.uv }});
+            if (q.node != 0) try w.print(" node {d}", .{q.node});
             try w.writeByte('\n');
         }
     }
@@ -153,7 +251,7 @@ pub const Shadow = struct {
 /// Quad.shape for smooth corners of `radii` on `rect` (device pixels):
 /// 1, or 0 when a radius is half the short side, so a pill or a circle
 /// stays round.
-fn smoothShape(rect: [4]f32, radii: [4]f32) u32 {
+fn smoothShape(rect: [4]f32, radii: [4]f32) u16 {
     const half = @min(rect[2], rect[3]) * 0.5;
     for (radii) |rad| if (rad >= half - 0.5) return 0;
     return 1;
@@ -190,6 +288,11 @@ pub const Builder = struct {
     /// The window shows materials under holes (`hole`): set by the app
     /// for a backend with materials.
     materials: bool = false,
+    /// The node of the quads that the builder adds, and the nodes that
+    /// `pushNode` left, each with the count of quads at its start.
+    node: u16 = 0,
+    nodes: [max_depth]struct { node: u16, first: usize } = undefined,
+    n_nodes: usize = 0,
 
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
         return .{
@@ -215,6 +318,40 @@ pub const Builder = struct {
         if (b.n_offs == 0) return;
         b.n_offs -= 1;
         b.off = b.offs[b.n_offs];
+    }
+
+    /// Opens a node: the quads that the builder adds until `popNode` are
+    /// in it. `tx` and `ty` are whole device pixels, and `clip` is in the
+    /// pixels of the scene, or `no_clip`. The first node of a scene makes
+    /// the root (node 0). Nodes do not nest: a node inside a node keeps
+    /// its own translation. Returns the index of the node. A scene has at
+    /// most 65,535 nodes besides the root (`Quad.node` has 16 bits).
+    pub fn pushNode(b: *Builder, tx: f32, ty: f32, clip: [4]f32) !u32 {
+        if (b.n_nodes == max_depth) {
+            b.failed = true;
+            return error.NestingTooDeep;
+        }
+        const nodes = &b.scene.nodes;
+        if (nodes.items.len > std.math.maxInt(u16)) return error.TooManyNodes;
+        if (nodes.items.len == 0) try nodes.append(b.gpa, .{});
+        const index: u16 = @intCast(nodes.items.len);
+        try nodes.append(b.gpa, .{ .tx = tx, .ty = ty, .clip = clip });
+        b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len };
+        b.n_nodes += 1;
+        b.node = index;
+        return index;
+    }
+
+    /// Closes the node of the last `pushNode`. The quads added since, which
+    /// no inner node has, get its index.
+    pub fn popNode(b: *Builder) void {
+        if (b.n_nodes == 0) return;
+        b.n_nodes -= 1;
+        const open = b.nodes[b.n_nodes];
+        for (b.scene.quads.items[open.first..]) |*q| if (q.node == 0) {
+            q.node = b.node;
+        };
+        b.node = open.node;
     }
 
     fn deviceRect(b: *const Builder, r: geom.Rect) [4]f32 {
@@ -753,6 +890,7 @@ pub const Frame = struct {
         for (f.patches.items) |p| gpa.free(p.bytes);
         f.patches.clearRetainingCapacity();
         f.scene.quads.clearRetainingCapacity();
+        f.scene.nodes.clearRetainingCapacity();
         f.anims.clearRetainingCapacity();
         f.anim_quads.clearRetainingCapacity();
         f.anim_offsets.clearRetainingCapacity();

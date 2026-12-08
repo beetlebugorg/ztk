@@ -131,7 +131,7 @@ fn clamp01(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn cornerLen(mx: f32, my: f32, shape: u32) -> f32 {
   // A smooth corner (corner-shape: smooth) is a superellipse of
   // degree 4 in place of the circle.
-  if (shape == 1u) { let a = mx * mx; let b = my * my; return sqrt(sqrt(a * a + b * b)); }
+  if ((shape & 0xffffu) == 1u) { let a = mx * mx; let b = my * my; return sqrt(sqrt(a * a + b * b)); }
   return sqrt(mx * mx + my * my);
 }
 

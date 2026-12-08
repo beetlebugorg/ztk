@@ -53,7 +53,11 @@ pub const Quad = extern struct {
     kind: u32,
     /// The shape of the corners of a box: 0 round, 1 smooth (a
     /// superellipse of degree 4; `corner-shape: smooth`).
-    shape: u32 = 0,
+    shape: u16 = 0,
+    /// The index of the node of the quad in the node table of the scene
+    /// (`Scene.nodes`). Node 0 is the root, with no change. A shader reads
+    /// `shape` and `node` as one 32-bit word, the shape in its low 16 bits.
+    node: u16 = 0,
     /// A mesh: the first index and the count of indices of its triangles
     /// in `Pages.mesh_idx`. `uv[0]` has the bits of a hash of its points,
     /// so two meshes with other points are two other quads.

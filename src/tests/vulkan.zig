@@ -161,6 +161,37 @@ test "vulkan: the text scenes equal the CPU renderer" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+test "vulkan: a node that moves draws what the same quads moved by hand draw" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const shifts = [_][2]i32{ .{ 0, 0 }, .{ 13, -7 }, .{ -40, 25 }, .{ 100, 100 }, .{ -300, 5 } };
+    for (shifts) |sh| {
+        var a: Scene = .{};
+        defer a.deinit(t.allocator);
+        var b: Scene = .{};
+        defer b.deinit(t.allocator);
+        try scene_tests.buildMoved(t.allocator, &a, sh[0], sh[1], false);
+        try scene_tests.buildMoved(t.allocator, &b, sh[0], sh[1], true);
+        const target = try v.createOffscreen(200, 120);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var ia = try newImage(200, 120);
+        defer t.allocator.free(ia.pixels);
+        var ib = try newImage(200, 120);
+        defer t.allocator.free(ib.pixels);
+        try v.draw(&a, &atlas);
+        try v.readPixels(target, &ia);
+        try v.draw(&b, &atlas);
+        try v.readPixels(target, &ib);
+        try t.expectEqualSlices(u8, ib.pixels, ia.pixels);
+        // The CPU renderer draws the node scene within the tolerance of the others.
+        try compare(v, "node-moved", &a, &atlas);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: an empty scene gives the clear color" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

@@ -105,7 +105,7 @@ const shader_source =
     \\static float cornerLen(float mx, float my, uint shape) {
     \\    // A smooth corner (corner-shape: smooth) is a superellipse of
     \\    // degree 4 in place of the circle.
-    \\    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
+    \\    if ((shape & 0xffffu) == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
     \\    return sqrt(mx * mx + my * my);
     \\}
     \\
@@ -449,7 +449,12 @@ pub const Metal = struct {
         try m.encode(tex, scene.width, scene.height, .{ m.pipeline_bgra, m.pipeline_hole_bgra, m.pipeline_mesh_bgra }, drawable, scene, atlas);
     }
 
-    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [3]Id, drawable: ?Id, scene: *const Scene, atlas: *const Atlas) !void {
+    fn encode(m: *Metal, texture: Id, width: u32, height: u32, pipelines: [3]Id, drawable: ?Id, scene_in: *const Scene, atlas: *const Atlas) !void {
+        // The shader reads no node table yet: apply the nodes on the CPU.
+        var flat_quads: Scene.Flat = .{};
+        defer flat_quads.deinit(std.heap.page_allocator);
+        const flat = try scene_in.flattened(std.heap.page_allocator, &flat_quads);
+        const scene = &flat;
         const n = scene.quads.items.len;
         const need = @max(n * @sizeOf(Quad), @sizeOf(Quad));
         const buf = try m.ensureBuffer(&m.instances, &m.instances_size, need);

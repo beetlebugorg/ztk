@@ -546,8 +546,13 @@ pub const D3D12 = struct {
     }
 
     /// Draws a scene to the current target.
-    pub fn draw(v: *D3D12, scene: *const Scene, atlas: *const Atlas) !void {
+    pub fn draw(v: *D3D12, scene_in: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
+        // The shader reads no node table yet: apply the nodes on the CPU.
+        var flat_quads: Scene.Flat = .{};
+        defer flat_quads.deinit(std.heap.page_allocator);
+        const flat = try scene_in.flattened(std.heap.page_allocator, &flat_quads);
+        const scene = &flat;
         const n = scene.quads.items.len;
         const need = n * @sizeOf(Quad);
         if (need > v.instances.size) {
