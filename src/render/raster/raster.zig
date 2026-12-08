@@ -469,6 +469,71 @@ pub fn rampColor(q: *const Quad, pages: Pages, t: f32) [4]f32 {
     return o;
 }
 
+/// The pixels [s0, s1) of a row of a ramp quad with full coverage. The t
+/// of each pixel is `rampT`, and the color and the blend are those of
+/// `rampColor` and `blend`, 8 pixels at a time.
+fn rampSpan(comptime alpha: bool, q: *const Quad, table: []const [4]f32, row: []u8, s0: i32, s1: i32, py: f32, opacity: f32) void {
+    const w = @max(q.uv[2], 1);
+    // A linear ramp: along a row, t before the spread is A x + B.
+    const g = q.border_color;
+    const gdx = g[2] - g[0];
+    const gdy = g[3] - g[1];
+    const l2 = gdx * gdx + gdy * gdy;
+    const linear = q.fill2[2] == 0 and l2 != 0;
+    const la = (q.fill[0] * gdx + q.fill[1] * gdy) / l2;
+    const lb = ((q.fill[2] * py + q.fill2[0] - g[0]) * gdx + (q.fill[3] * py + q.fill2[1] - g[1]) * gdy) / l2;
+    const spread = q.fill2[3];
+    const lane: V8 = .{ 0, 1, 2, 3, 4, 5, 6, 7 };
+    var x = s0;
+    while (x < s1) {
+        const n: usize = @intCast(@min(s1 - x, 8));
+        var col: [4][8]f32 = @splat(@splat(0));
+        var tv: [8]f32 = undefined;
+        if (linear) {
+            const px: V8 = @as(V8, @splat(@floatFromInt(x))) + lane + @as(V8, @splat(0.5));
+            const raw = px * @as(V8, @splat(la)) + @as(V8, @splat(lb));
+            const one: V8 = @splat(1);
+            const zero: V8 = @splat(0);
+            tv = if (spread == 0)
+                @min(@max(raw, zero), one)
+            else if (spread == 1)
+                raw - @floor(raw)
+            else blk: {
+                const m = raw - @as(V8, @splat(2)) * @floor(raw / @as(V8, @splat(2)));
+                break :blk @select(f32, m > one, @as(V8, @splat(2)) - m, m);
+            };
+        } else for (0..n) |k| {
+            tv[k] = rampT(q, @as(f32, @floatFromInt(x + @as(i32, @intCast(k)))) + 0.5, py);
+        }
+        for (0..n) |k| {
+            const t = tv[k];
+            const pos = t * (w - 1);
+            const lo = @floor(pos);
+            const f = pos - lo;
+            const hi = @min(lo + 1, w - 1);
+            const ta = table[@intFromFloat(lo)];
+            const tb = table[@intFromFloat(hi)];
+            inline for (0..4) |i| col[i][k] = ta[i] + (tb[i] - ta[i]) * f;
+        }
+        const cv: [4]V8 = .{ col[0], col[1], col[2], col[3] };
+        const a = cv[3] * @as(V8, @splat(1)) * @as(V8, @splat(opacity));
+        const ia = @as(V8, @splat(1)) - a;
+        const live = a > @as(V8, @splat(0));
+        const dst = row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4];
+        inline for (0..(if (alpha) 4 else 3)) |i| {
+            var da: [8]f32 = @splat(0);
+            for (0..n) |k| da[k] = @floatFromInt(dst[k * 4 + i]);
+            const d: V8 = da;
+            const src = if (i == 3) @as(V8, @splat(255)) * a else cv[i] * @as(V8, @splat(255)) * a;
+            var o = @round(src + d * ia);
+            o = @min(@max(o, @as(V8, @splat(0))), @as(V8, @splat(255)));
+            const oa: [8]f32 = @select(f32, live, o, d);
+            for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
+        }
+        x += @intCast(n);
+    }
+}
+
 /// A ramp quad: the shape of a box with no border, each pixel with the
 /// color of the ramp at its t. The pixels inside the corners have full
 /// coverage; the others get the coverage of the box.
@@ -480,16 +545,31 @@ fn drawRamp(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     const m = 1 + maxr;
     const stride: usize = @as(usize, img.width) * 4;
     const opacity = q.params[3];
+    // The row of the ramp as colors, each byte / 255 as `rampColor` has it.
+    var table: [256][4]f32 = undefined;
+    const tw: usize = @intFromFloat(std.math.clamp(q.uv[2], 1, 256));
+    const base = (@as(usize, @intFromFloat(q.uv[1])) * pages.size + @as(usize, @intFromFloat(q.uv[0]))) * 4;
+    for (0..tw) |i| inline for (0..4) |k| {
+        table[i][k] = @as(f32, @floatFromInt(pages.images[base + i * 4 + k])) / 255;
+    };
+    const fast = q.uv[2] <= 256;
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const py = @as(f32, @floatFromInt(y)) + 0.5;
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
-        const core_row = py >= q.rect[1] + m and py < q.rect[1] + q.rect[3] - m;
+        const core_row = fast and py >= q.rect[1] + m and py < q.rect[1] + q.rect[3] - m;
+        // The columns whose pixels are inside the corners: full coverage.
+        const c0: i32 = if (core_row) std.math.clamp(pxCeil(q.rect[0] + m - 0.5), b[0], b[2]) else b[2];
+        const c1: i32 = if (core_row) std.math.clamp(pxCeil(q.rect[0] + q.rect[2] - m - 0.5), c0, b[2]) else b[2];
         var x = b[0];
         while (x < b[2]) : (x += 1) {
+            if (x == c0 and c1 > c0) {
+                rampSpan(alpha, q, table[0..tw], row, c0, c1, py, opacity);
+                x = c1 - 1;
+                continue;
+            }
             const px = @as(f32, @floatFromInt(x)) + 0.5;
-            const core = core_row and px >= q.rect[0] + m and px < q.rect[0] + q.rect[2] - m;
-            const cov = if (core) 1 else boxCoverage(q, px, py).fill;
+            const cov = boxCoverage(q, px, py).fill;
             if (!(cov > 0)) continue;
             const col = rampColor(q, pages, rampT(q, px, py));
             blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(col), col[3] * cov * opacity);
