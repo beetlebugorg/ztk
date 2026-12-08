@@ -299,7 +299,7 @@ fn fullConfig(t: std.Target) Config {
 }
 
 /// The SPIR-V files of the Vulkan renderer. They are the same for each target.
-const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath, mesh_vert: std.Build.LazyPath, mesh_frag: std.Build.LazyPath, solid_vert: std.Build.LazyPath, solid_frag: std.Build.LazyPath };
+const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath, mesh_vert: std.Build.LazyPath, mesh_frag: std.Build.LazyPath, solid_vert: std.Build.LazyPath, solid_frag: std.Build.LazyPath, grad_vert: std.Build.LazyPath, grad_frag: std.Build.LazyPath };
 
 /// The ztk module of one target and one configuration, with its ztcl.
 const Built = struct {
@@ -390,6 +390,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.addAnonymousImport("mesh_frag_spv", .{ .root_source_file = shaders.mesh_frag });
         ztk.addAnonymousImport("solid_vert_spv", .{ .root_source_file = shaders.solid_vert });
         ztk.addAnonymousImport("solid_frag_spv", .{ .root_source_file = shaders.solid_frag });
+        ztk.addAnonymousImport("grad_vert_spv", .{ .root_source_file = shaders.grad_vert });
+        ztk.addAnonymousImport("grad_frag_spv", .{ .root_source_file = shaders.grad_frag });
     }
     if (android_on) {
         ztk.link_libc = true;
@@ -699,6 +701,8 @@ pub fn build(b: *std.Build) void {
         .mesh_frag = shader(b, target, "fragment", "src/render/shaders/mesh.frag", "mesh.frag.spv"),
         .solid_vert = shader(b, target, "vertex", "src/render/shaders/solid.vert", "solid.vert.spv"),
         .solid_frag = shader(b, target, "fragment", "src/render/shaders/solid.frag", "solid.frag.spv"),
+        .grad_vert = shader(b, target, "vertex", "src/render/shaders/grad.vert", "grad.vert.spv"),
+        .grad_frag = shader(b, target, "fragment", "src/render/shaders/grad.frag", "grad.frag.spv"),
     };
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);

@@ -391,7 +391,7 @@ pub const Data = struct {
 };
 
 /// The quads of the items of a canvas, painted for the view with a margin
-/// of one view on each side, in the coordinates of a node (see
+/// of half a view on each side, in the coordinates of a node (see
 /// `scene.Node`): a scroll inside the margin moves the node and paints
 /// nothing. `region` is the painted part of the canvas, and `origin` the
 /// origin of the paint in device pixels.
@@ -671,11 +671,11 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         }
         // The first paint of a content is for the view alone and keeps
         // no copy: a canvas that is painted again with the same content
-        // is scrolling, and paints for the view and one view on each
-        // side, and keeps the quads of that paint.
+        // is scrolling, and paints for the view and half a view on
+        // each side, and keeps the quads of that paint.
         again = ret.seen and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and std.mem.eql(u8, &ret.fg, &colorBytes(st.color));
-        const mw: f64 = if (again) @floatFromInt(content.w) else 0;
-        const mh: f64 = if (again) @floatFromInt(content.h) else 0;
+        const mw: f64 = if (again) @as(f64, @floatFromInt(content.w)) / 2 else 0;
+        const mh: f64 = if (again) @as(f64, @floatFromInt(content.h)) / 2 else 0;
         region = .{ vx0 - mw, vy0 - mh, vx1 + mw, vy1 + mh };
         const dx0 = @floor(region[0] * s + ox_dev);
         const dy0 = @floor(region[1] * s + oy_dev);
