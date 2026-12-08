@@ -80,40 +80,47 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 const profile = fs.mkdtempSync(path.join(tmpdir(), "site-a11y-"));
-const child = spawn(browser, ["--headless=new", "--no-sandbox", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+// The browser. A renderer of Chromium on a CI runner can stop for good
+// on one page; the next pages then wait too. So a page that hangs gets
+// its second try in a new browser (start).
+let child;
 let next = 1;
 const waiting = new Map();
-let buf = Buffer.alloc(0);
-child.stdio[4].on("data", (chunk) => {
-  buf = Buffer.concat([buf, chunk]);
-  let end;
-  while ((end = buf.indexOf(0)) >= 0) {
-    const msg = JSON.parse(buf.subarray(0, end).toString("utf8"));
-    buf = buf.subarray(end + 1);
-    if (msg.id && waiting.has(msg.id)) {
-      waiting.get(msg.id)(msg);
-      waiting.delete(msg.id);
+const spawnBrowser = () => {
+  child = spawn(browser, ["--headless=new", "--no-sandbox", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  let buf = Buffer.alloc(0);
+  child.stdio[4].on("data", (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    let end;
+    while ((end = buf.indexOf(0)) >= 0) {
+      const msg = JSON.parse(buf.subarray(0, end).toString("utf8"));
+      buf = buf.subarray(end + 1);
+      if (msg.id && waiting.has(msg.id)) {
+        waiting.get(msg.id)(msg);
+        waiting.delete(msg.id);
+      }
     }
-  }
-});
+  });
+};
+spawnBrowser();
 let session;
 // A call that gets no answer in 30 s fails, so one page that hangs
 // does not stop the check.
-const send = (method, params = {}) =>
+const send = (method, params = {}, ms = 30000) =>
   new Promise((res, rej) => {
     const id = next++;
     const timer = setTimeout(() => {
       waiting.delete(id);
-      rej(new Error(`${method}: no answer in 30 s`));
-    }, 30000);
+      rej(new Error(`${method}: no answer in ${ms / 1000} s`));
+    }, ms);
     waiting.set(id, (msg) => {
       clearTimeout(timer);
       res(msg);
     });
     child.stdio[3].write(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }) + "\0");
   });
-const evalJS = async (expr) => {
-  const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+const evalJS = async (expr, ms) => {
+  const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, ms);
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
   return r.result?.result?.value;
 };
@@ -232,12 +239,30 @@ const PAGE_CHECK = String.raw`(() => {
 // The roles of the controls that need a name.
 const CONTROLS = new Set(["link", "button", "checkbox", "radio", "textbox", "searchbox", "combobox", "listbox", "slider", "spinbutton", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "treeitem", "option"]);
 
-const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
-session = (await send("Target.attachToTarget", { targetId, flatten: true })).result.sessionId;
-await send("Runtime.enable");
-await send("Page.enable");
-await send("DOM.enable");
-await send("Accessibility.enable");
+const attach = async () => {
+  session = undefined;
+  const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
+  session = (await send("Target.attachToTarget", { targetId, flatten: true })).result.sessionId;
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("DOM.enable");
+  await send("Accessibility.enable");
+};
+await attach();
+// A new browser with the same profile: the old one stops first, so the
+// two do not share the profile folder.
+const restart = async () => {
+  const old = child;
+  await new Promise((r) => {
+    old.once("exit", r);
+    old.kill("SIGKILL");
+    setTimeout(r, 5000);
+  });
+  for (const [, cb] of waiting) cb({ result: {} });
+  waiting.clear();
+  spawnBrowser();
+  await attach();
+};
 
 const faults = new Map();
 const note = (kind, key, page, scheme, detail) => {
@@ -254,10 +279,14 @@ const load = async (page) => {
   // say "complete" before the navigation commits, and the new one can
   // have no body yet.
   const want = JSON.stringify(new URL(base + page).pathname);
+  // A page whose script never ends gives no answer, so each question
+  // waits at most until the end of the 5 s.
   let ready = false;
-  for (let i = 0; i < 100 && !ready; i++) {
+  const end = Date.now() + 5000;
+  while (!ready && Date.now() < end) {
     await pause(50);
-    ready = (await evalJS(`location.pathname === ${want} && document.readyState === "complete" && !!document.body`).catch(() => false)) === true;
+    const left = Math.max(100, end - Date.now());
+    ready = (await evalJS(`location.pathname === ${want} && document.readyState === "complete" && !!document.body`, left).catch(() => false)) === true;
   }
   // After 5 s the page counts as one that did not answer.
   if (!ready) throw new Error("the page did not load in 5 s");
@@ -340,7 +369,7 @@ for (const [i, page] of pages.entries()) {
         await checkOne(page, scheme);
         break;
       } catch (e) {
-        await send("Page.navigate", { url: "about:blank" }).catch(() => 0);
+        if (attempt === 1) await restart().catch(() => 0);
         // One line: the first line of the error, with no stack.
         if (attempt === 2) note("timeout", String(e.message).split("\n")[0], page, scheme, "the page did not answer");
       }
