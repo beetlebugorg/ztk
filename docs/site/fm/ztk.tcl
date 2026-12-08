@@ -302,7 +302,7 @@ proc z::pages {list} {
         if {$usage ne ""} { lappend extra usage $usage }
         lappend out [dict create src "" page $at group "Command reference" label [dict get $p title] \
             title [dict get $p title] description [dict get $p description] \
-            head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1 {*}$extra]
+            head [dict get $p head] body [langs $at [looks [sheet [dict get $p title] $new $at] $at]] menu 0 open 1 {*}$extra]
     }
     # The pages of docs/commands/ go in the rail of the reference, not in
     # a group of their own (build-docs.py nav, ztk#1214).
@@ -1337,6 +1337,88 @@ proc z::console {text} {
     return "<pre class=\"ref-ex session\"><code>[join $lines \n]</code></pre>\n"
 }
 
+# ---- languages
+
+# The language switch of a page of the reference of a widget: the
+# synopsis and the table of options, in Tcl, C, Zig, Go, and Rust. The
+# names come from bindings/langs.json (tools/api-gen/langs.zig, `zig build
+# bindings`). Each switch is a tab group, so docs/site/tabs.js keeps the
+# language of the reader from group to group and from page to page. A page
+# of a command with no form in the Zig API stays as it is. The pages of
+# the reference come from the hook pages, so z::pages calls this.
+proc z::langs {p body} {
+    variable langWidgets
+    if {![info exists langWidgets]} {
+        set langWidgets {}
+        foreach w [dict get [ztcl::json parse [fm::read bindings/langs.json]] widgets] {
+            dict set langWidgets [dict get $w command] $w
+        }
+    }
+    if {![regexp {^reference/([^/]+)/$} $p -> slug]} { return $body }
+    set cmd [string map {ttk- ttk:: ztk- ztk::} $slug]
+    if {![dict exists $langWidgets $cmd]} { return $body }
+    set w [dict get $langWidgets $cmd]
+    if {[regexp -indices {<pre class="ref-syn"><code>.*?</code></pre>} $body m]} {
+        set syn [string range $body {*}$m]
+        set body [string replace $body {*}$m [langTabs syn$slug [list Tcl $syn \
+            C [langPre c [langCall c $w]] Zig [langPre zig [langCall zig $w]] \
+            Go [langPre go [langCall go $w]] Rust [langPre rust [langCall rust $w]]]]]
+    }
+    if {[regexp -indices {<table class="ref-opts">.*?</table>} $body m]} {
+        set tcl [string range $body {*}$m]
+        set tabs [list Tcl $tcl]
+        foreach {name i type} {C 1 4 Zig 1 3 Go 2 5 Rust 1 6} {
+            set rows ""
+            foreach o [dict get $w options] {
+                set opt [lindex $o 0]
+                set href [expr {[string match -* $opt] ? "#$opt" : "../[string map {:: -} $opt]/"}]
+                append rows "<tr><td><code>[esc [lindex $o $i]]</code></td><td><code>[esc [lindex $o $type]]</code></td><td><a href=\"$href\"><code>[esc $opt]</code></a></td></tr>"
+            }
+            set opts [dict get $w [expr {$name eq "Zig" ? "type" : "[string tolower $name]_options"}]]
+            if {$name eq "Zig"} { set opts "ztk.$opts.Options" }
+            lappend tabs $name "<p class=\"ref-p\">The fields of <code>[esc $opts]</code>. A field that is not set keeps the value of the widget.</p><table class=\"ref-opts ref-lang\"><thead><tr><th>Field</th><th>Type</th><th>Tcl option</th></tr></thead><tbody>$rows</tbody></table>"
+        }
+        set body [string replace $body {*}$m [langTabs opt$slug $tabs]]
+    }
+    # The pages of the reference get no hook html, so the script of the
+    # tab groups comes here.
+    append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
+    return $body
+}
+
+# The call that makes the widget W in the language LANG, with the fields
+# of the options as words in capitals, as in the synopsis of Tcl.
+proc z::langCall {lang w} {
+    set t [dict get $w type]
+    set v [string tolower [string index $t 0]][string range $t 1 end]
+    switch -- $lang {
+        c {
+            set k [dict get $w kind]
+            return "[dict get $w c_options] opts = { .FIELD = VALUE, ... };\nztk_widget $k;\nint rc = [dict get $w c](ui, parent, &opts, &$k);"
+        }
+        zig { return "const $v = try [dict get $w zig](&ui, parent, .{ .FIELD = VALUE, ... });" }
+        go { return "$v, err := [dict get $w go](parent, [dict get $w go_options]{Field: VALUE, ...})" }
+        rust { return "let $v = [dict get $w rust](&parent, [dict get $w rust_options] { field: VALUE, ..Default::default() })?;" }
+    }
+}
+
+proc z::langPre {lang code} {
+    return "<pre class=\"ref-syn\"><code class=\"language-$lang\">[esc $code]</code></pre>"
+}
+
+# A tab group with the name GROUP and the tabs of the list NAME HTML ...
+# The first tab is open with no script.
+proc z::langTabs {group tabs} {
+    set g "<div class=\"tabs ref-langs\">"
+    set k 0
+    foreach {name html} $tabs {
+        set key $group-$k
+        append g "<input type=\"radio\" name=\"$group\" id=\"$key\" data-tab=\"$name\"[expr {$k == 0 ? " checked" : ""}]><label for=\"$key\">$name</label><div class=\"tab\">$html</div>"
+        incr k
+    }
+    return "$g</div>"
+}
+
 # ---- html
 
 proc z::html {page body} {
@@ -1393,6 +1475,11 @@ proc z::html {page body} {
     }
     set body $out[string range $body $at end]
     if {[string match docs/platforms/* $src]} { set body [onpage $body] }
+    # The script of the tab groups: it opens the same tab in each group,
+    # and keeps it for the next page.
+    if {[string first {class="tabs} $body] >= 0} {
+        append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
+    }
     return $body
 }
 

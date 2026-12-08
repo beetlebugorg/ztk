@@ -1,0 +1,1 @@
+- Each widget page of the command reference has a language switch: Tcl, C, Zig, Go, and Rust, for the synopsis and the table of options. `zig build bindings` writes the names to `bindings/langs.json`. The choice of language stays from page to page.
