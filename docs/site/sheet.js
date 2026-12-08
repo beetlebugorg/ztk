@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // The live cells of the contact sheet of a page of the widget reference
 // (z::sheet of docs/site/fm/ztk.tcl). A cell with data-live shows its
-// picture and a button Run. The button runs the sample script of the
-// page (the <script type="text/x-tcl"> of the sheet) in the web build of
+// picture, and then runs the sample script of the page (the <script type="text/x-tcl"> of the sheet) in the web build of
 // ztk (play/ztk.wasm), on a canvas over the picture, at the same size
 // and with the same crop. The picture stays until the first frame, and
 // it stays when the start fails. A live canvas takes the pointer and the
 // keys, so the reader can use the widget; before that, the picture links
 // to its full size.
 //
-// data-mode of the sheet, or ?sheet= in the URL: "run" starts a cell at
-// its button only; "all" starts each live cell when the sheet comes near
-// the view; "one" starts the first cell that matches the color scheme
+// data-mode of the sheet, or ?sheet= in the URL: "all" (the default of
+// the site) starts each live cell when the sheet comes near the view;
+// "run" starts a cell at its button Run only; "one" starts the first cell that matches the color scheme
 // of the page. window.ztkSheet has the
 // numbers for the checks: the time of each live cell in milliseconds
 // from the load of this file, and the bytes of the memory of its wasm.
@@ -39,12 +38,17 @@ async function run(li, script) {
   try {
     const { m, module } = await load();
     a.append(canvas);
-    const app = await m.mount(canvas, { module, size: [w, h], theme: li.dataset.theme || (pageDark() ? "dark" : "light"), touch: li.dataset.touch === "1", script });
+    // The window keeps the size of the picture: with no fixed geometry the
+    // toplevel takes the natural size of its widgets, as in Tk, and the
+    // sample does not fill its cell.
+    const sized = `wm geometry . ${w}x${h}\n${script}`;
+    const app = await m.mount(canvas, { module, size: [w, h], theme: li.dataset.theme || "auto", touch: li.dataset.touch === "1", script: sized });
     li.dataset.state = "live";
     a.classList.add("live");
     canvas.style.pointerEvents = "auto";
     canvas.removeAttribute("aria-hidden");
-    canvas.focus({ preventScroll: true });
+    // A cell that starts by itself does not take the focus from the page.
+    if (button) canvas.focus({ preventScroll: true });
     if (button) button.textContent = "Live";
     stats.live.push(Math.round(performance.now() - stats.start));
     stats.bytes.push(app.exports?.memory?.buffer?.byteLength ?? 0);
@@ -56,9 +60,13 @@ async function run(li, script) {
   }
 }
 
-// A cell with no theme of its own follows the scheme of the page.
+// A cell with no theme of its own follows the scheme of the page ("auto"
+// of mount, which also follows a later change): the
+// choice Light or Dark of the site (data-theme on <html>) wins over the
+// scheme of the system.
 function pageDark() {
-  return matchMedia("(prefers-color-scheme: dark)").matches || document.documentElement.dataset.theme === "dark";
+  const t = document.documentElement.dataset.theme;
+  return t === "dark" ? true : t === "light" ? false : matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 for (const sheet of document.querySelectorAll(".ztk-sheet[data-sample]")) {
