@@ -63,6 +63,7 @@ namespace eval ci {
         tools/doc-style.py tools/pictures.py
         tools/samples.tcl tools/site*.tcl
         tools/game-shots.tcl tools/ref* tools/shots.sh tests/top/fixture.jsonl
+        tools/api-gen/coverage.tcl
     }
 
     variable web {web/** npm/** tests/web* tests/browser*.mjs tools/web* tools/wasm*}

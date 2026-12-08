@@ -665,6 +665,10 @@ fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
         .optimize = .debug,
         .imports = &.{.{ .name = "ztk", .module = m.ztk }},
     }) });
+    // The tests of api-gen, such as the rules of the names of the API
+    // (tools/api-gen/style.zig).
+    const tests = b.addTest(.{ .name = "api-gen-test", .root_module = gen.root_module });
+    step.dependOn(&b.addRunArtifact(tests).step);
     const run = b.addRunArtifact(gen);
     run.addDirectoryArg(b.path("bindings"));
     run.addDirectoryArg(b.path("src"));

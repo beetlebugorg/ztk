@@ -48,6 +48,8 @@ pub fn main(init: std.process.Init) !void {
     const cwd = std.Io.Dir.cwd();
     var g: common.Gen = .{ .arena = arena };
     try loadDocs(&g, io, try cwd.openDir(io, args[2], .{}));
+    // The names of the API (docs/dev/api-style.md): a break stops api-gen.
+    if (try @import("style.zig").check(arena) > 0) std.process.exit(1);
 
     try @import("go.zig").write(&g);
     try @import("rust.zig").write(&g);
@@ -207,4 +209,8 @@ fn moveCWraps(a: std.mem.Allocator, text: []const u8) ![]const u8 {
         try body.appendSlice(a, l);
     }
     return std.mem.concat(a, u8, &.{ text[0..at], wraps.items, body.items });
+}
+
+test {
+    _ = @import("style.zig");
 }

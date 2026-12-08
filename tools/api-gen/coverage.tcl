@@ -1,5 +1,5 @@
 #!/usr/bin/env ztcl
-# Run: ztcl --allow file,channels --tclsh tools/api-gen/coverage.tcl ?-list? ?ROOT?
+# Run: ztcl --allow file,channels --tclsh tools/api-gen/coverage.tcl ?-list? ?-max N? ?ROOT?
 #
 # Lists each page of the command reference that has no call of the native
 # API, so no C, Zig, Go, or Rust tab. The pages are the commands and the
@@ -17,13 +17,22 @@
 #   the kind (bindings/c/ztk/KIND.h), such as ztk_notebook_add, matches
 #   the subcommand of its name: SUB, SUB_X, X_SUB, or SUBed.
 #
-# It prints the count, and with -list each page. It exits with 1 when a
-# page has no call.
+# It prints the count, and with -list each page. It exits with 1 when
+# more than N pages have no call (0 with no -max). CI runs it with the
+# count of today as N, so the count only falls: lower N with each PR
+# that covers a page.
 # SPDX-License-Identifier: BSD-2-Clause
 
 package require ztcl::json
 set list 0
-if {[lindex $argv 0] eq "-list"} { set list 1; set argv [lrange $argv 1 end] }
+set max 0
+while {[string match -* [lindex $argv 0]]} {
+    switch -- [lindex $argv 0] {
+        -list { set list 1; set argv [lrange $argv 1 end] }
+        -max { set max [lindex $argv 1]; set argv [lrange $argv 2 end] }
+        default { puts stderr "coverage.tcl: no option [lindex $argv 0]"; exit 2 }
+    }
+}
 set root [expr {[llength $argv] ? [lindex $argv 0] : [file dirname [file dirname [file dirname [file normalize [info script]]]]]}]
 
 proc slurp {f} { set c [open $f]; set t [read $c]; close $c; return $t }
@@ -105,4 +114,8 @@ foreach f [lsort [glob -nocomplain $root/docs/commands/*.md $root/docs/commands/
 }
 puts "[llength $missing] of $pages pages have no native call"
 if {$list} { foreach m $missing { puts $m } }
-exit [expr {[llength $missing] > 0}]
+if {[llength $missing] > $max} {
+    puts "more than $max: add a native call for the new page, or see docs/dev/api-style.md"
+    exit 1
+}
+exit 0
