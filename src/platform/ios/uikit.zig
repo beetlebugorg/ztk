@@ -332,6 +332,7 @@ pub const UIKit = struct {
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
         .textContext = vTextContext,
+        .textCaret = vTextCaret,
         .native = vNative,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
@@ -883,7 +884,9 @@ pub const UIKit = struct {
     /// `deleteBackward`, `<NL>` is a new line, `<MARK:T>` is the marked
     /// text T of an input method, `<UNMARK>` ends it, `<REPLACE:A:B:T>`
     /// replaces the UTF-16 units A to B of the document with T, as
-    /// autocorrect does, and another part is the text of `insertText:`.
+    /// autocorrect does, `<CARET>` prints the rectangle of
+    /// `firstRectForRange:` of the selection, where the candidates of an
+    /// input method show, and another part is the text of `insertText:`.
     var test_text: ?[]const u8 = null;
 
     fn onTestText(view: Id, _: Sel) callconv(.c) void {
@@ -903,6 +906,12 @@ pub const UIKit = struct {
             objc.call(fn (Id, Sel, Id, textinput.NSRange) callconv(.c) void, view, "setMarkedText:selectedRange:", .{ text, textinput.NSRange{ .location = n, .length = 0 } });
         } else if (std.mem.eql(u8, part, "<UNMARK>")) {
             objc.send(view, "unmarkText", .{});
+        } else if (std.mem.eql(u8, part, "<CARET>")) {
+            if (objc.call(fn (Id, Sel) callconv(.c) ?Id, view, "selectedTextRange", .{})) |r| {
+                const c = objc.call(fn (Id, Sel, Id) callconv(.c) textinput.CGRect, view, "firstRectForRange:", .{r});
+                const line = std.fmt.allocPrint(std.heap.c_allocator, "ztk: test caret {d:.0} {d:.0} {d:.0} {d:.0}\n", .{ c.x, c.y, c.w, c.h }) catch "";
+                _ = std.c.write(2, line.ptr, line.len);
+            }
         } else if (std.mem.startsWith(u8, part, "<REPLACE:") and std.mem.endsWith(u8, part, ">")) {
             // <REPLACE:START:END:TEXT>, as autocorrect does: a range of
             // positions from the start of the document.
@@ -1067,6 +1076,13 @@ pub const UIKit = struct {
             return copy;
         }
     };
+
+    fn vTextCaret(_: *anyopaque, win: *Window, rect: geom.Rect) void {
+        const w = winOf(win);
+        // The insert cursor in points of the view, for the candidates.
+        const z: f64 = w.zoom;
+        w.text.caret = .{ .x = @as(f64, @floatFromInt(rect.x)) * z, .y = @as(f64, @floatFromInt(rect.y)) * z, .w = 0, .h = @as(f64, @floatFromInt(rect.h)) * z };
+    }
 
     fn vTextContext(_: *anyopaque, win: *Window, before: []const u8, after: []const u8) void {
         const w = winOf(win);

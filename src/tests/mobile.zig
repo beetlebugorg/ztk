@@ -91,6 +91,29 @@ test "mobile: the backend hears of the text around the insert cursor" {
     try t.expectEqualStrings("ne2\n", h.head.ctx_after.items);
 }
 
+test "mobile: the backend hears of the box of the insert cursor" {
+    var h: Harness = undefined;
+    try h.initSoftKeyboard();
+    defer h.deinit();
+    _ = try h.eval("entry .e; text .t; pack .e .t; .e insert 0 {abc def}; .e icursor 3; focus -force .e; update");
+    // The box of `bbox insert` in the window: x and y of the cursor, w 0.
+    const e = try h.eval("lassign [.e bbox insert] x y w hh; list [expr {[winfo x .e] + $x}] [expr {[winfo y .e] + $y}] $hh");
+    var buf: [64]u8 = undefined;
+    try t.expectEqualStrings(e, try std.fmt.bufPrint(&buf, "{d} {d} {d}", .{ h.head.caret.x, h.head.caret.y, h.head.caret.h }));
+    try t.expectEqual(@as(i32, 0), h.head.caret.w);
+    // A move of the cursor gives a new box; no change gives no call.
+    const x0 = h.head.caret.x;
+    _ = try h.eval(".e icursor end; update");
+    try t.expect(h.head.caret.x > x0);
+    const calls = h.head.caret_calls;
+    _ = try h.eval("update");
+    try t.expectEqual(calls, h.head.caret_calls);
+    // A text widget: the cursor on its second line.
+    _ = try h.eval(".t insert end \"line1\\nline2\"; .t mark set insert 2.2; focus -force .t; update");
+    const y = try h.eval("lassign [.t bbox insert] x y w hh; expr {[winfo y .t] + $y}");
+    try t.expectEqualStrings(y, try std.fmt.bufPrint(&buf, "{d}", .{h.head.caret.y}));
+}
+
 test "mobile: the font scale of the system scales the root size and the named fonts" {
     var h: Harness = undefined;
     try h.init();

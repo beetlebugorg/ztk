@@ -19,6 +19,8 @@ xcrun simctl launch booted org.ztk.Snake
 
 `tests/ios-sim.sh` does these steps for `tests/ios/main.tcl`, installs the app in the first iPhone simulator, starts it, waits for the line `ztk-ios: ready` of the script, taps its button three times through `ZTK_TEST_TAPS`, waits for the count of 3, and saves a screenshot. The `test-ios` job of CI runs it.
 
+`tests/ios-ime.sh` checks the text input of the soft keyboard (`src/platform/ios/textinput.zig`) in an entry and in a text widget of `tests/ios/ime.tcl`: typed text, a replace of autocorrect, a new line, and the marked text of an input method with its commit. `ZTK_TEST_TEXT` calls the methods of `UITextInput` that the keyboard calls, because `simctl` has no command for a touch on the keys; a swipe word on the keys is not tested. After the edits, the rectangle of `firstRectForRange:`, where the keyboard shows its candidates, must be the insert cursor of the widget (`textCaret` of the core).
+
 ## A device
 
 ```sh
