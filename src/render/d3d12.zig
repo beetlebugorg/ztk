@@ -20,6 +20,12 @@
 //! on the WARP adapter, the software rasterizer of Windows. Image quads
 //! (kind 3) read the RGBA image page of the atlas from a third buffer with
 //! the bilinear filter of the CPU renderer, as the Vulkan renderer does.
+//!
+//! The mesh quads of the drawing API (kind mesh) are triangles of
+//! `meshgpu.Vert` in a fourth buffer, drawn with a third pipeline from
+//! `shaders/mesh.hlsl`, which reads them as the root view of the quads.
+//! The quads draw in runs between the mesh quads, so the paint order
+//! stays.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -36,17 +42,24 @@ const slot = api.slot;
 const call = api.call;
 const check = api.check;
 const dcomp = @import("dcomp.zig");
+const meshgpu = @import("meshgpu.zig");
 
 pub const available = true;
 
 const shader_source = @embedFile("shaders/quad.hlsl");
+const mesh_source = @embedFile("shaders/mesh.hlsl");
 const page_bytes: usize = Atlas.page_size * Atlas.page_size;
 
 comptime {
     // quad.hlsl reads the atlas with a page size of 1024 and the quads with a stride of 160.
     std.debug.assert(Atlas.page_size == 1024);
     std.debug.assert(@sizeOf(Quad) == 160);
+    // mesh.hlsl reads the vertices with a stride of 64.
+    std.debug.assert(@sizeOf(meshgpu.Vert) == 64);
 }
+
+/// The vertices of one mesh quad in the mesh buffer.
+const MeshRun = struct { first: u32, count: u32 };
 
 pub const Options = struct {
     /// Use the WARP adapter even when a hardware adapter exists.
@@ -93,7 +106,13 @@ pub const D3D12 = struct {
     root: *api.RootSignature,
     pipeline: *api.PipelineState,
     pipeline_hole: *api.PipelineState,
+    /// The triangles of the mesh quads.
+    pipeline_mesh: *api.PipelineState,
     instances: Buffer = .{},
+    mesh: Buffer = .{},
+    mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
+    /// The run of each mesh quad of the scene, in paint order.
+    mesh_runs: std.ArrayList(MeshRun) = .empty,
     atlas: Buffer = .{},
     /// The RGBA image page of the atlas, 4 bytes for each texel.
     images: Buffer = .{},
@@ -140,6 +159,7 @@ pub const D3D12 = struct {
             .root = undefined,
             .pipeline = undefined,
             .pipeline_hole = undefined,
+            .pipeline_mesh = undefined,
         };
         v.device = v.openDevice(opts.warp) orelse return error.NoD3D12;
         errdefer api.release(v.device);
@@ -147,12 +167,15 @@ pub const D3D12 = struct {
         errdefer v.releaseQueue();
         try v.createPipeline();
         errdefer {
+            api.release(v.pipeline_mesh);
             api.release(v.pipeline_hole);
             api.release(v.pipeline);
             api.release(v.root);
         }
         try v.createBuffer(&v.instances, 64 * 1024, api.HEAP_TYPE_UPLOAD);
         errdefer v.destroyBuffer(&v.instances);
+        try v.createBuffer(&v.mesh, 64 * 1024, api.HEAP_TYPE_UPLOAD);
+        errdefer v.destroyBuffer(&v.mesh);
         try v.createBuffer(&v.atlas, page_bytes, api.HEAP_TYPE_UPLOAD);
         errdefer v.destroyBuffer(&v.atlas);
         try v.createBuffer(&v.images, page_bytes * 4, api.HEAP_TYPE_UPLOAD);
@@ -162,9 +185,13 @@ pub const D3D12 = struct {
     pub fn deinit(v: *D3D12) void {
         v.waitIdle();
         v.destroyBuffer(&v.instances);
+        v.destroyBuffer(&v.mesh);
+        v.mesh_verts.deinit(v.gpa);
+        v.mesh_runs.deinit(v.gpa);
         v.destroyBuffer(&v.atlas);
         v.destroyBuffer(&v.images);
         v.destroyBuffer(&v.readback);
+        api.release(v.pipeline_mesh);
         api.release(v.pipeline_hole);
         api.release(v.pipeline);
         api.release(v.root);
@@ -247,10 +274,10 @@ pub const D3D12 = struct {
         api.release(v.queue);
     }
 
-    fn compile(v: *D3D12, entry: [*:0]const u8, profile: [*:0]const u8) !*api.Blob {
+    fn compile(v: *D3D12, source: []const u8, name: [*:0]const u8, entry: [*:0]const u8, profile: [*:0]const u8) !*api.Blob {
         var code: ?*api.Blob = null;
         var errors: ?*api.Blob = null;
-        const hr = v.lib.D3DCompile(shader_source.ptr, shader_source.len, "quad.hlsl", null, null, entry, profile, api.D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
+        const hr = v.lib.D3DCompile(source.ptr, source.len, name, null, null, entry, profile, api.D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
         if (errors) |e| {
             const p: [*]const u8 = @ptrCast(call(*anyopaque, e, slot.blob_pointer, .{}));
             const n = call(usize, e, slot.blob_size, .{});
@@ -290,9 +317,9 @@ pub const D3D12 = struct {
         v.root = @ptrCast(root.?);
         errdefer api.release(v.root);
 
-        const vs = try v.compile("vs_main", "vs_5_0");
+        const vs = try v.compile(shader_source, "quad.hlsl", "vs_main", "vs_5_0");
         defer api.release(vs);
-        const ps = try v.compile("ps_main", "ps_5_0");
+        const ps = try v.compile(shader_source, "quad.hlsl", "ps_main", "ps_5_0");
         defer api.release(ps);
         var desc: api.GRAPHICS_PIPELINE_STATE_DESC = .{ .pRootSignature = v.root, .VS = bytecode(vs), .PS = bytecode(ps) };
         desc.BlendState.RenderTarget[0] = .{
@@ -313,6 +340,21 @@ pub const D3D12 = struct {
         var hole: ?*anyopaque = null;
         try check(call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ &desc, &api.IID_ID3D12PipelineState, &hole }));
         v.pipeline_hole = @ptrCast(hole.?);
+        errdefer api.release(v.pipeline_hole);
+        // The meshes: the blend of the quads, with the shaders of
+        // mesh.hlsl. The type of the topology is triangle for a strip and
+        // for a list.
+        const mvs = try v.compile(mesh_source, "mesh.hlsl", "vs_main", "vs_5_0");
+        defer api.release(mvs);
+        const mps = try v.compile(mesh_source, "mesh.hlsl", "ps_main", "ps_5_0");
+        defer api.release(mps);
+        desc.VS = bytecode(mvs);
+        desc.PS = bytecode(mps);
+        desc.BlendState.RenderTarget[0].SrcBlend = api.BLEND_ONE;
+        desc.BlendState.RenderTarget[0].SrcBlendAlpha = api.BLEND_ONE;
+        var mesh: ?*anyopaque = null;
+        try check(call(api.HRESULT, v.device, slot.device_create_graphics_pipeline_state, .{ &desc, &api.IID_ID3D12PipelineState, &mesh }));
+        v.pipeline_mesh = @ptrCast(mesh.?);
     }
 
     fn createResource(v: *D3D12, heap: i32, desc: *const api.RESOURCE_DESC, state: u32) !*api.Resource {
@@ -515,6 +557,7 @@ pub const D3D12 = struct {
             try v.createBuffer(&v.instances, size, api.HEAP_TYPE_UPLOAD);
         }
         if (n > 0) @memcpy(v.instances.mapped.?[0..need], std.mem.sliceAsBytes(scene.quads.items));
+        try v.syncMeshes(scene);
         v.syncAtlas(atlas);
         if (t.swap) |sc| {
             const i = call(u32, sc, slot.swap_current_index, .{});
@@ -538,14 +581,22 @@ pub const D3D12 = struct {
             call(void, v.list, slot.list_set_scissors, .{ @as(u32, 1), &sc });
             call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
             // One draw for each run of quads of one pipeline: a hole erases
-            // with its own blend.
+            // with its own blend, and a mesh quad has its own triangles.
             const quads = scene.quads.items;
+            const hole_kind: u32 = @backingInt(Kind.hole);
+            const mesh_kind: u32 = @backingInt(Kind.mesh);
+            var mesh_at: usize = 0;
             var start: usize = 0;
             while (start < n) {
-                const hole_kind: u32 = @backingInt(Kind.hole);
+                if (quads[start].kind == mesh_kind) {
+                    v.drawMesh(v.mesh_runs.items[mesh_at]);
+                    mesh_at += 1;
+                    start += 1;
+                    continue;
+                }
                 const is_hole = quads[start].kind == hole_kind;
                 var end = start + 1;
-                while (end < n and (quads[end].kind == hole_kind) == is_hole) end += 1;
+                while (end < n and quads[end].kind != mesh_kind and (quads[end].kind == hole_kind) == is_hole) end += 1;
                 if (is_hole) call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline_hole});
                 const base: u32 = @intCast(start);
                 call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &base, @as(u32, 2) });
@@ -556,6 +607,41 @@ pub const D3D12 = struct {
         }
         v.barrier(t.texture, api.RESOURCE_STATE_RENDER_TARGET, t.rest);
         try v.submitAndWait();
+    }
+
+    /// Makes the vertices of the mesh quads of `scene` and copies them to
+    /// the mesh buffer, with the run of each mesh quad in `mesh_runs`.
+    fn syncMeshes(v: *D3D12, scene: *const Scene) !void {
+        v.mesh_verts.clearRetainingCapacity();
+        v.mesh_runs.clearRetainingCapacity();
+        for (scene.quads.items) |*q| {
+            if (q.kind != @backingInt(Kind.mesh)) continue;
+            const first = v.mesh_verts.items.len;
+            try meshgpu.append(v.gpa, scene, q, &v.mesh_verts);
+            try v.mesh_runs.append(v.gpa, .{ .first = @intCast(first), .count = @intCast(v.mesh_verts.items.len - first) });
+        }
+        const need = v.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
+        if (need > v.mesh.size) {
+            var size = v.mesh.size;
+            while (size < need) size *= 2;
+            v.destroyBuffer(&v.mesh);
+            try v.createBuffer(&v.mesh, size, api.HEAP_TYPE_UPLOAD);
+        }
+        if (need > 0) @memcpy(v.mesh.mapped.?[0..need], std.mem.sliceAsBytes(v.mesh_verts.items));
+    }
+
+    /// Draws the triangles of one mesh quad, then sets the state of the
+    /// quads again.
+    fn drawMesh(v: *D3D12, run: MeshRun) void {
+        if (run.count == 0) return;
+        call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline_mesh});
+        call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST});
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 1), gpuAddress(&v.mesh) });
+        call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &run.first, @as(u32, 2) });
+        call(void, v.list, slot.list_draw_instanced, .{ run.count, @as(u32, 1), @as(u32, 0), @as(u32, 0) });
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 1), gpuAddress(&v.instances) });
+        call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
+        call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline});
     }
 
     /// Copies the pixels of an offscreen target to an image of the same size.

@@ -33,8 +33,22 @@ fn newImage(w: u32, h: u32) !r.Image {
     return .{ .width = w, .height = h, .pixels = try t.allocator.alloc(u8, @as(usize, w) * h * 4) };
 }
 
-/// Draws a scene with both renderers and compares the images.
+/// Draws a scene with both renderers and compares the images. At most 1
+/// pixel of 1000 differs by more than 2.
 fn compare(v: *dx.D3D12, name: []const u8, s: *const Scene, atlas: *const atlas_mod.Atlas) !void {
+    return compareWith(v, name, s, atlas, .{});
+}
+
+/// The limits of `compareWith`, as in the Vulkan tests.
+const Limit = struct {
+    /// The most pixels of 1000 that differ by more than 2.
+    per_mille: usize = 1,
+    /// The most pixels of 1000 that differ by more than 32.
+    big_per_mille: usize = 1000,
+};
+
+/// As `compare`, with the limits of `lim`.
+fn compareWith(v: *dx.D3D12, name: []const u8, s: *const Scene, atlas: *const atlas_mod.Atlas, lim: Limit) !void {
     var cpu_img = try newImage(s.width, s.height);
     defer t.allocator.free(cpu_img.pixels);
     cpu.render(s, atlas, &cpu_img);
@@ -46,6 +60,7 @@ fn compare(v: *dx.D3D12, name: []const u8, s: *const Scene, atlas: *const atlas_
     defer t.allocator.free(gpu_img.pixels);
     try v.readPixels(target, &gpu_img);
     var count: usize = 0;
+    var big: usize = 0;
     var worst: u8 = 0;
     const diff = try t.allocator.alloc(u8, cpu_img.pixels.len);
     defer t.allocator.free(diff);
@@ -59,12 +74,15 @@ fn compare(v: *dx.D3D12, name: []const u8, s: *const Scene, atlas: *const atlas_
         }
         worst = @max(worst, d);
         if (d > 2) count += 1;
+        if (d > 32) big += 1;
         const px: [4]u8 = if (d > 2) .{ 255, 0, 0, 255 } else .{ 255, 255, 255, 255 };
         @memcpy(diff[i..][0..4], &px);
     }
     const total = cpu_img.pixels.len / 4;
-    tst.noteIf(count * 1000 > total, "d3d12 {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
-    if (count * 1000 > total) {
+    const over = count * 1000 > total * lim.per_mille or big * 1000 > total * lim.big_per_mille;
+    tst.noteIf(over, "d3d12 {s}: {d} of {d} pixels differ by more than 2, {d} by more than 32, worst {d}", .{ name, count, total, big, worst });
+    if (t.environ.contains(t.allocator, "ZTK_GPU_STATS") catch false) std.debug.print("d3d12 {s}: {d} of {d} pixels differ by more than 2, {d} by more than 32, worst {d}\n", .{ name, count, total, big, worst });
+    if (over) {
         var pbuf: [512]u8 = undefined;
         const base = try std.fmt.bufPrint(&pbuf, "{s}/tests/golden/{s}", .{ build_options.repo_root, name });
         var p1: [600]u8 = undefined;
@@ -113,6 +131,34 @@ test "d3d12: the box scenes equal the CPU renderer on the WARP adapter" {
     defer v.deinit();
     try t.expect(v.warp);
     try boxScenes(v);
+}
+
+fn drawScenes(v: *dx.D3D12) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The GPU blends the edges of a mesh with no exact area of a pixel
+    // (render/meshgpu.zig), so the pixels of the edges differ: at most 5 %
+    // of the pixels by more than 2, and 1 of 1000 by more than 32, as in
+    // the Vulkan test.
+    for (scene_tests.draw_names, 0..) |name, which| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildDraw(t.allocator, &s, which, 1);
+        try compareWith(v, name, &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
+}
+
+test "d3d12: the meshes of the drawing API are near the CPU renderer" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    try drawScenes(v);
+}
+
+test "d3d12: the meshes of the drawing API are near the CPU renderer on the WARP adapter" {
+    const v = open(.{ .warp = true }) orelse return;
+    defer v.deinit();
+    try t.expect(v.warp);
+    try drawScenes(v);
 }
 
 test "d3d12: the text scenes equal the CPU renderer" {
