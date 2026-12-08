@@ -47,6 +47,8 @@ proc theme::root {} {
     dict for {step px} $::spec::space { append css "  --space-$step: ${px}px;\n" }
     append css "  --radius: [rd m];\n}\n"
     append css "@media (prefers-color-scheme: dark) {\n  :root {\n[vars dark]  }\n}\n"
+    # Each corner of Ember is smooth: a superellipse in place of the arc.
+    append css "* { corner-shape: squircle; }\n"
 }
 
 proc theme::controls {} {

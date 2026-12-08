@@ -98,7 +98,7 @@ pub fn shades(bg: geom.Color) [2]geom.Color {
 fn fill(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32, bw: [4]f32) !void {
     const n = style.grad_n;
     if (n < 2) {
-        try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .border = bw, .border_color = style.border_color, .radii = rad, .opacity = style.opacity });
+        try b.box(r, .{ .fill = style.background, .fill2 = style.background2, .gradient_angle_deg = style.gradient_angle_deg, .border = bw, .border_color = style.border_color, .radii = rad, .smooth = style.corner_smooth, .opacity = style.opacity });
         return;
     }
     const s = style.grad_stops[0..n];
@@ -118,6 +118,7 @@ fn fill(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32, bw: [
             .border = bw,
             .border_color = if (first) style.border_color else clear,
             .radii = rad,
+            .smooth = style.corner_smooth,
             .opacity = style.opacity,
             .window = .{ s[i].offset, s[i + 1].offset, if (i == last) 1 else 0 },
         });
@@ -252,6 +253,7 @@ fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         .border = .{ ow, ow, ow, ow },
         .border_color = style.outline_color,
         .radii = rr,
+        .smooth = style.corner_smooth,
         .opacity = style.opacity,
     });
 }

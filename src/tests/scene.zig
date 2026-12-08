@@ -179,7 +179,7 @@ test "scene: changedRows" {
 
 // ---- golden scenes ----
 
-pub const names = [_][]const u8{ "box-plain", "box-radius", "box-border", "box-gradient", "box-shadow", "box-clip" };
+pub const names = [_][]const u8{ "box-plain", "box-radius", "box-border", "box-gradient", "box-shadow", "box-clip", "box-smooth" };
 
 pub fn build(gpa: std.mem.Allocator, s: *Scene, which: usize, scale: f32) !void {
     s.reset(@intFromFloat(200 * scale), @intFromFloat(120 * scale));
@@ -210,6 +210,12 @@ pub fn build(gpa: std.mem.Allocator, s: *Scene, which: usize, scale: f32) !void 
             try b.box(.{ .x = 90, .y = 50, .w = 60, .h = 60 }, .{ .fill = c(0xcc6633, 255), .radii = .{ 30, 30, 30, 30 } });
             try b.box(.{ .x = 40, .y = 30, .w = 40, .h = 40 }, .{ .fill = c(0x339966, 200), .border = .{ 2, 2, 2, 2 }, .border_color = c(0x000000, 255) });
             b.popClip();
+        },
+        6 => {
+            try b.box(.{ .x = 10, .y = 10, .w = 80, .h = 50 }, .{ .fill = c(0x3366cc, 255), .radii = .{ 8, 8, 8, 8 }, .smooth = true });
+            try b.box(.{ .x = 110, .y = 10, .w = 80, .h = 50 }, .{ .fill = c(0xe8f0ff, 255), .border = .{ 3, 3, 3, 3 }, .border_color = c(0x224488, 255), .radii = .{ 12, 12, 12, 12 }, .smooth = true });
+            try b.box(.{ .x = 10, .y = 70, .w = 40, .h = 40 }, .{ .fill = c(0x339966, 255), .radii = .{ 20, 20, 20, 20 }, .smooth = true });
+            try b.box(.{ .x = 70, .y = 70, .w = 60, .h = 40 }, .{ .fill = c(0xcc6633, 255), .radii = .{ 2, 14, 6, 0 }, .smooth = true });
         },
         else => unreachable,
     }
@@ -246,6 +252,9 @@ test "scene: golden box-shadow" {
 }
 test "scene: golden box-clip" {
     try goldenCase(5, 1, "");
+}
+test "scene: golden box-smooth" {
+    try goldenCase(6, 1, "");
 }
 
 test "scene: expectGolden fails on a changed pixel and writes the extra files" {

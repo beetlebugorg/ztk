@@ -64,7 +64,7 @@ const shader_source =
     \\struct Quad {
     \\    float4 rect; float4 clip; float4 radii; float4 border;
     \\    float4 fill; float4 fill2; float4 border_color; float4 uv; float4 params;
-    \\    uint kind; uint pad0; uint pad1; uint pad2;
+    \\    uint kind; uint shape; uint pad1; uint pad2;
     \\};
     \\
     \\struct Out {
@@ -94,7 +94,14 @@ const shader_source =
     \\
     \\static float clamp01(float x) { return clamp(x, 0.0, 1.0); }
     \\
-    \\static float roundedDistance(float2 p, float4 rect, float4 radii) {
+    \\static float cornerLen(float mx, float my, uint shape) {
+    \\    // A smooth corner (corner-shape: smooth) is a superellipse of
+    \\    // degree 4 in place of the circle.
+    \\    if (shape == 1u) { float a = mx * mx; float b = my * my; return sqrt(sqrt(a * a + b * b)); }
+    \\    return sqrt(mx * mx + my * my);
+    \\}
+    \\
+    \\static float roundedDistance(float2 p, float4 rect, float4 radii, uint shape) {
     \\    float hw = rect.z * 0.5;
     \\    float hh = rect.w * 0.5;
     \\    float dx = p.x - (rect.x + hw);
@@ -106,18 +113,18 @@ const shader_source =
     \\    float qy = abs(dy) - hh + r;
     \\    float mx = max(qx, 0.0);
     \\    float my = max(qy, 0.0);
-    \\    return min(max(qx, qy), 0.0) + sqrt(mx * mx + my * my) - r;
+    \\    return min(max(qx, qy), 0.0) + cornerLen(mx, my, shape) - r;
     \\}
     \\
     \\static float2 boxCoverage(float2 p, Quad q) {
-    \\    float outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
+    \\    float outer = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
     \\    float bt = q.border[0], br = q.border[1], bb = q.border[2], bl = q.border[3];
     \\    if (bt == 0.0 && br == 0.0 && bb == 0.0 && bl == 0.0) return float2(outer, 0.0);
     \\    float4 ir = float4(q.rect.x + bl, q.rect.y + bt, q.rect.z - bl - br, q.rect.w - bt - bb);
     \\    if (ir.z <= 0.0 || ir.w <= 0.0) return float2(0.0, outer);
     \\    float4 irad = float4(max(q.radii[0] - max(bt, bl), 0.0), max(q.radii[1] - max(bt, br), 0.0),
     \\                         max(q.radii[2] - max(bb, br), 0.0), max(q.radii[3] - max(bb, bl), 0.0));
-    \\    float inner = clamp01(0.5 - roundedDistance(p, ir, irad));
+    \\    float inner = clamp01(0.5 - roundedDistance(p, ir, irad, q.shape));
     \\    return float2(inner, max(outer - inner, 0.0));
     \\}
     \\
@@ -129,11 +136,11 @@ const shader_source =
     \\        return clamp01(d - q.uv.z + 0.5) * in1;
     \\    }
     \\    if (q.params.x > 0.5) {
-    \\        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii));
-    \\        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2) / blur);
+    \\        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, 0u));
+    \\        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2, 0u) / blur);
     \\        return mask * (1.0 - u * u * (3.0 - 2.0 * u));
     \\    }
-    \\    float d = roundedDistance(p, q.rect, q.radii);
+    \\    float d = roundedDistance(p, q.rect, q.radii, 0u);
     \\    float t = clamp01(0.5 - d / blur);
     \\    return t * t * (3.0 - 2.0 * t);
     \\}

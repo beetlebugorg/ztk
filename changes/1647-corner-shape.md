@@ -1,0 +1,1 @@
+- **Smooth corners with `corner-shape: squircle`** (#1647). A superellipse of degree 4 takes the place of the arc of each corner, with the same radius, in the CPU, Vulkan, Direct3D 12, Metal, WebGPU, and WebGL 2 renderers. A pill or a circle stays round. The Ember look sets it on each widget.
