@@ -1,0 +1,1 @@
+- `tests/web.sh` gives a result on a slow host: the timing loops of the page stop after a time budget, and the draw loop waits for the GPU each 10 draws. Each check of the gallery ran out of time with WebGPU on SwiftShader.

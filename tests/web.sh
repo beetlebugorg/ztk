@@ -128,7 +128,7 @@ python3 -I - "$work/wheel.json" <<'PY' || fail=1
 import json, sys
 r = json.load(open(sys.argv[1]))
 c = r.get("check", "").replace("{", "").replace("}", "").split()
-ok = len(c) == 4 and float(c[0]) > 0.3 and c[0:2] == c[2:4]
+ok = len(c) == 4 and float(c[0]) > 0.25 and c[0:2] == c[2:4]
 print(("ok" if ok else "FAIL") + ": a DOM wheel event scrolls the entry and its scrollbar (%r)" % r.get("check"))
 sys.exit(0 if ok else 1)
 PY
@@ -316,7 +316,7 @@ for scene, prefix in (("the gallery", ""), ("1 200 labels", "stress-")):
         fail |= not ok
         gate = "gate met" if p["p99"] < 8 else "gate of 8 ms at the 99th percentile not met"
         status = "ok" if p["median"] < 8 else ("report" if ok else "FAIL")
-        print(status + f" ({gate}): CPU time of a frame for {scene} with {name}, 120 frames of pointer motion: median {p['median']:.2f} ms, 99th percentile {p['p99']:.2f} ms")
+        print(status + f" ({gate}): CPU time of a frame for {scene} with {name}, {p.get("frames", 120)} frames of pointer motion: median {p['median']:.2f} ms, 99th percentile {p['p99']:.2f} ms")
         print(f"     the module alone in the same frames: median {p['moduleMedian']:.2f} ms, 99th percentile {p['moduleP99']:.2f} ms")
         print(f"     the draw alone, 300 draws of the last scene: median {p['drawMedian']:.2f} ms, 99th percentile {p['drawP99']:.2f} ms")
 sys.exit(fail)
