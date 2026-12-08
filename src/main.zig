@@ -1476,7 +1476,7 @@ fn mainHost(init: std.process.Init) !void {
             const o = dbe.part_us[2][0..n];
             err.print("direct draw: cpu render p50 {d} us, p99 {d} us; wait for a flip p50 {d} us, p99 {d} us; write p50 {d} us, p99 {d} us\n", .{ pc(r, 50), pc(r, 99), pc(w, 50), pc(w, 99), pc(o, 50), pc(o, 99) }) catch {};
         }
-        if (direct_be) |dbe| err.print("output: {s} {s}, renderer {s}, rows for each frame: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", dbe.rendererName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0 }) catch {};
+        if (direct_be) |dbe| err.print("output: {s} {s}, renderer {s}, rows for each frame: {d}, frames shown with no copy: {d}\n", .{ dbe.outputName(), if (dbe.kms) |k| k.name() else "", dbe.rendererName(), if (dbe.frames > 0) dbe.rows_sum / dbe.frames else 0, dbe.scan_frames }) catch {};
     }
     writeScreenshot();
     out.flush() catch {};

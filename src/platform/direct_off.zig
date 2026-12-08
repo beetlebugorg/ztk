@@ -51,6 +51,7 @@ pub const Options = struct {
 pub const Direct = struct {
     frames: u64 = 0,
     rows_sum: u64 = 0,
+    scan_frames: u64 = 0,
     kms: ?*Kms = null,
     lead_us: std.atomic.Value(i64) = .init(6000),
     part_us: [3][0]i64 = .{ .{}, .{}, .{} },

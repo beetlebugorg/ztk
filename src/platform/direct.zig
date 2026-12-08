@@ -135,6 +135,17 @@ pub const Direct = struct {
     /// The Vulkan renderer and its offscreen image, for `Renderer.vulkan`. The render thread uses them.
     gpu: if (vk_on) ?*vulkan.Vulkan else void = if (vk_on) null else {},
     gpu_target: if (vk_on) ?*vulkan.Target else void = if (vk_on) null else {},
+    /// With KMS: two targets of the GPU that the screen shows in turn, with
+    /// no copy, and their framebuffers. The GPU draws into the one that is
+    /// not shown. Each target keeps what it holds, so only the damage draws.
+    scan: if (vk_on) [2]?*vulkan.Target else void = if (vk_on) .{ null, null } else {},
+    scan_fb: [2]u32 = .{ 0, 0 },
+    scan_back: u1 = 0,
+    /// The screen took no image of the GPU: the GPU draws to `gpu_target`
+    /// and the rows are copied to the screen.
+    scan_off: bool = false,
+    /// Frames that the screen showed from the GPU with no copy.
+    scan_frames: u64 = 0,
     /// Why the CPU renderer draws when `Renderer.vulkan` was asked for: one line, or empty.
     gpu_note: []const u8 = "",
     gpu_note_buf: [256]u8 = undefined,
@@ -274,8 +285,40 @@ pub const Direct = struct {
         std.debug.print("ztk: a Vulkan draw failed: {s}; the CPU renderer draws\n", .{@errorName(e)});
         if (d.gpu_target) |t| v.destroyTarget(t);
         d.gpu_target = null;
+        d.dropScan(v);
+        d.scan_off = true;
         v.deinit();
         d.gpu = null;
+    }
+
+    /// Frees the targets of `scan`. Their framebuffers stay with KMS, which
+    /// frees them at its close: one may be on the screen.
+    fn dropScan(d: *Direct, v: *vulkan.Vulkan) void {
+        for (&d.scan) |*t| if (t.*) |tg| {
+            v.destroyTarget(tg);
+            t.* = null;
+        };
+    }
+
+    /// True when the GPU can draw S straight into the image that the screen
+    /// shows: KMS with no rotation, a scene of the size of the mode, and no
+    /// pointer, which the CPU draws. Makes the two targets the first time.
+    fn scanReady(d: *Direct, v: *vulkan.Vulkan, k: *kms_mod.Kms, s: *const Scene, px: i32) bool {
+        if (d.scan_off or px >= 0 or !k.upright() or s.width != k.width or s.height != k.height) return false;
+        if (d.scan[0] != null) return true;
+        for (&d.scan, &d.scan_fb) |*t, *fb| {
+            const tg = v.createExported(s.width, s.height, &.{}) catch |e| return d.noScan(v, e);
+            t.* = tg;
+            fb.* = k.importFb(tg.fd, tg.width, tg.height, vulkan.drm_format_xbgr8888, tg.stride, tg.offset, tg.modifier) catch |e| return d.noScan(v, e);
+        }
+        return true;
+    }
+
+    fn noScan(d: *Direct, v: *vulkan.Vulkan, e: anyerror) bool {
+        std.debug.print("ztk: the screen does not show an image of the GPU ({s}): the rows are copied\n", .{@errorName(e)});
+        d.dropScan(v);
+        d.scan_off = true;
+        return false;
     }
 
     /// Draws the scene on the GPU and reads into `d.image` the pixels that
@@ -295,6 +338,7 @@ pub const Direct = struct {
         d.console.text();
         if (vk_on) if (d.gpu) |v| {
             if (d.gpu_target) |t| v.destroyTarget(t);
+            d.dropScan(v);
             v.deinit();
         };
         d.input.deinit();
@@ -489,6 +533,18 @@ pub const Direct = struct {
         return dst;
     }
 
+    /// The lead: the time of this frame from its start, without the wait for
+    /// a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
+    /// The first frames lay out the whole scene, and say nothing of the rest.
+    fn noteLead(d: *Direct, k: *kms_mod.Kms, frame: *const Frame) void {
+        if (d.frames < 3) return;
+        const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
+        const period = k.period_us.load(.monotonic);
+        const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
+        const old = d.lead_us.load(.monotonic);
+        d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
+    }
+
     /// Runs on the render thread: applies the atlas patches, draws the scene with the CPU
     /// renderer, and writes the changed rows to the panel.
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
@@ -528,6 +584,38 @@ pub const Direct = struct {
         d.prev_clear = s.clear;
         const size = d.outSize();
         const t0 = vNowUs(undefined);
+        // The GPU draws into the image that the screen shows next: no copy.
+        if (vk_on) if (d.gpu) |v| if (d.kms) |k| if (d.scanReady(v, k, s, px)) {
+            if (damage.n == 0 and d.frames >= 2) {
+                d.last_rows = 0;
+                d.frames += 1;
+                return;
+            }
+            // The flip under way ends first: until then the target drawn
+            // two frames ago may be on the screen.
+            k.waitShown();
+            const i = d.scan_back;
+            v.setTarget(d.scan[i].?);
+            if (v.draw(s, &d.atlas)) {
+                const t1 = vNowUs(undefined);
+                try k.showFb(d.scan_fb[i], frame.input_us);
+                d.scan_back ^= 1;
+                d.scan_frames += 1;
+                d.noteLead(k, frame);
+                const at = d.part_count % d.part_us[0].len;
+                d.part_us[0][at] = t1 - t0 - k.waited_us;
+                d.part_us[1][at] = k.waited_us;
+                d.part_us[2][at] = vNowUs(undefined) - t1;
+                d.part_count += 1;
+                d.last_rows = 0;
+                d.frames += 1;
+                return;
+            } else |e| {
+                d.stopGpu(e);
+                damage = .{};
+                damage.add(whole);
+            }
+        };
         var on_gpu = false;
         if (vk_on) if (d.gpu) |v| {
             // The GPU draws the whole scene, and only when something changed.
@@ -579,16 +667,7 @@ pub const Direct = struct {
         if (s.width != size[0] or s.height != size[1]) shown = try d.fitToPanel(size);
         if (d.kms) |k| {
             d.last_rows = try k.present(shown, frame.input_us);
-            // The lead: the time of this frame from its start, without the wait for
-            // a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
-            // The first frames lay out the whole scene, and say nothing of the rest.
-            if (d.frames >= 3) {
-                const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
-                const period = k.period_us.load(.monotonic);
-                const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
-                const old = d.lead_us.load(.monotonic);
-                d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
-            }
+            d.noteLead(k, frame);
         } else d.last_rows = d.fb.?.present(shown);
         const t2 = vNowUs(undefined);
         const waited = if (d.kms) |k| k.waited_us else 0;
