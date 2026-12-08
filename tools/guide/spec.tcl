@@ -46,6 +46,7 @@ set spec::palette {
         shade-safe rgba(0,40,10,0.39) shade-safe-press rgba(0,40,10,0.49)
         shade-danger rgba(70,0,0,0.39) shade-danger-press rgba(70,0,0,0.49)
         track rgba(28,29,31,0.07) thumb rgba(28,29,31,0.38) thumb-press rgba(28,29,31,0.60)
+        bar #ece6d6 bar-line #b5ab96 bar-fg #5c574d
     }
     dark {
         bg #131416 surface #17181b control #17181b fg #e7e7e3 muted #9c9d99
@@ -59,6 +60,7 @@ set spec::palette {
         shade-safe rgba(10,60,20,0.42) shade-safe-press rgba(10,60,20,0.53)
         shade-danger rgba(120,20,10,0.42) shade-danger-press rgba(120,20,10,0.53)
         track rgba(231,231,227,0.08) thumb rgba(231,231,227,0.40) thumb-press rgba(231,231,227,0.62)
+        bar #2d2a23 bar-line #555046 bar-fg #9d9687
     }
 }
 
@@ -83,6 +85,9 @@ set spec::roles {
     safe      "The safe action that completes a task, such as Save."
     safe-fg   "Text on the safe color."
     track     "The empty part of a slider, a bar, or a scroll area."
+    bar       "The title bar of a window that ztk draws, as the windows of the site."
+    bar-line  "The line under the title bar and the edge of the window."
+    bar-fg    "The buttons of the title bar."
     thumb     "The thumb of a scrollbar."
     off-fg    "Text of a control that is off (disabled)."
 }
@@ -91,6 +96,7 @@ set spec::checks {
     {accent surface 3} {line surface 3} {focus surface 3} {warn-fg warn 4.5}
     {danger surface 4.5} {danger-fg danger 4.5} {fg rule 4.5}
     {safe-fg safe 4.5} {safe surface 3} {fg control 4.5}
+    {fg bar 4.5} {bar-fg bar 3}
 }
 
 # The few sizes. Each space, radius, and line in the UI is one of these.

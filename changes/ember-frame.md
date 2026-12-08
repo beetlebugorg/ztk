@@ -1,0 +1,1 @@
+- **Ember has its own window frame.** A window that ztk frames itself (Wayland with no frame of the server) has the beige bar of the windows of the site, with plain buttons and a red close on hover. `ZTK_FRAME=1` has the headless backend draw that frame, so a picture of the docs shows the window in it.

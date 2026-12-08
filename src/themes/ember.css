@@ -34,6 +34,9 @@
   --track: rgba(28,29,31,0.07);
   --thumb: rgba(28,29,31,0.38);
   --thumb-press: rgba(28,29,31,0.60);
+  --bar: #ece6d6;
+  --bar-line: #b5ab96;
+  --bar-fg: #5c574d;
   --border: #1c1d1f;
   --field-bg: #ffffff;
   --accent-hover: #a3360e;
@@ -83,6 +86,9 @@
   --track: rgba(231,231,227,0.08);
   --thumb: rgba(231,231,227,0.40);
   --thumb-press: rgba(231,231,227,0.62);
+  --bar: #2d2a23;
+  --bar-line: #555046;
+  --bar-fg: #9d9687;
   --border: #73767c;
   --field-bg: #1a1b1e;
   --accent-hover: #f2a36c;
@@ -256,6 +262,12 @@ Titlebar Label, Titlebar TLabel { padding: 0 4px; }
 Titlebar Toolbutton { background-color: var(--track); border-color: transparent; box-shadow: none; outline-color: transparent; padding: 0 4px; border-radius: 3px; }
 Titlebar Toolbutton:hover { border-color: var(--accent); }
 Titlebar Toolbutton:focus { outline-color: var(--focus); }
+
+/* The frame that the core draws (tools/guide/theme.tcl, frame). */
+:root::titlebar, Toplevel::titlebar { color: var(--fg); background-color: var(--bar); border-style: solid; border-color: var(--bar-line); border-width: 0 0 1px 0; padding: 4px 8px; font-weight: 700; min-height: 30px; }
+:root::titlebar-button, Toplevel::titlebar-button { color: var(--bar-fg); background-color: transparent; border-radius: 3px; }
+:root::titlebar-button-hover, Toplevel::titlebar-button-hover { color: var(--fg); background-color: var(--track); border-radius: 3px; }
+:root::titlebar-close-hover, Toplevel::titlebar-close-hover { color: var(--danger-fg); background-color: var(--danger); border-radius: 3px; }
 
 /* A touch screen (docs/dev/mobile-widgets.md): each control and each row
    of a list is at least 44 high, the smallest target of a finger in the
