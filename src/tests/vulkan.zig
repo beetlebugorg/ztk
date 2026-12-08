@@ -37,8 +37,21 @@ fn newImage(w: u32, h: u32) !r.Image {
     return .{ .width = w, .height = h, .pixels = try t.allocator.alloc(u8, @as(usize, w) * h * 4) };
 }
 
-/// Draws a scene with both renderers and compares the images.
+/// Draws a scene with both renderers and compares the images. At most 1
+/// pixel of 1000 differs by more than 2.
 fn compare(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas_mod.Atlas) !void {
+    return compareWith(v, name, s, atlas, .{});
+}
+
+const Limit = struct {
+    /// The most pixels of 1000 that differ by more than 2.
+    per_mille: usize = 1,
+    /// The most pixels of 1000 that differ by more than 32.
+    big_per_mille: usize = 1000,
+};
+
+/// As `compare`, with the limits of `lim`.
+fn compareWith(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas_mod.Atlas, lim: Limit) !void {
     var cpu_img = try newImage(s.width, s.height);
     defer t.allocator.free(cpu_img.pixels);
     cpu.render(s, atlas, &cpu_img);
@@ -50,6 +63,7 @@ fn compare(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas
     defer t.allocator.free(gpu_img.pixels);
     try v.readPixels(target, &gpu_img);
     var count: usize = 0;
+    var big: usize = 0;
     var worst: u8 = 0;
     const diff = try t.allocator.alloc(u8, cpu_img.pixels.len);
     defer t.allocator.free(diff);
@@ -63,12 +77,14 @@ fn compare(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const atlas
         }
         worst = @max(worst, d);
         if (d > 2) count += 1;
+        if (d > 32) big += 1;
         const px: [4]u8 = if (d > 2) .{ 255, 0, 0, 255 } else .{ 255, 255, 255, 255 };
         @memcpy(diff[i..][0..4], &px);
     }
     const total = cpu_img.pixels.len / 4;
-    tst.noteIf(count * 1000 > total, "vulkan {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
-    if (count * 1000 > total) {
+    tst.noteIf((count * 1000 > total * lim.per_mille or big * 1000 > total * lim.big_per_mille), "vulkan {s}: {d} of {d} pixels differ by more than 2, worst {d}", .{ name, count, total, worst });
+    if (t.environ.contains(t.allocator, "ZTK_GPU_STATS") catch false) std.debug.print("vulkan {s}: {d} of {d} pixels differ by more than 2, {d} by more than 32, worst {d}\n", .{ name, count, total, big, worst });
+    if ((count * 1000 > total * lim.per_mille or big * 1000 > total * lim.big_per_mille)) {
         var pbuf: [512]u8 = undefined;
         const base = try std.fmt.bufPrint(&pbuf, "{s}/tests/golden/{s}", .{ build_options.repo_root, name });
         var p1: [600]u8 = undefined;
@@ -112,6 +128,23 @@ test "vulkan: the box scenes equal the CPU renderer" {
     defer s2.deinit(t.allocator);
     try scene_tests.build(t.allocator, &s2, 0, 2);
     try compare(v, "box-plain@2", &s2, &atlas);
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+test "vulkan: the meshes of the drawing API are near the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The GPU blends the edges of a mesh with no exact area of a pixel
+    // (render/meshgpu.zig), so the pixels of the edges differ: at most 5 %
+    // of the pixels by more than 2, and 1 of 1000 by more than 32.
+    for (scene_tests.draw_names, 0..) |name, which| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildDraw(t.allocator, &s, which, 1);
+        try compareWith(v, name, &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+    }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 

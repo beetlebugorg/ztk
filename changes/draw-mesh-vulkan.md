@@ -1,0 +1,1 @@
+- **The Vulkan renderer draws the triangles of the drawing API** (docs/dev/drawing-api.md, step 3). A second pipeline draws the mesh quads between the runs of the other quads, in paint order. The edges get their blend with no multisample buffer: a stroke by the length of its offset, and a fill by a band of one pixel on its outer edges. A square cap stays square.

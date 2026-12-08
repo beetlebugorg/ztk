@@ -1,0 +1,183 @@
+//! The vertices of the mesh quads of a scene for a GPU renderer
+//! (docs/dev/drawing-api.md). A GPU draws triangles with no exact area
+//! of a pixel, so the edges get their blend another way:
+//!
+//! - A stroke (a half width `hw` above 0, in `Quad.params[2]`): each
+//!   offset gets longer by half a pixel, and the fragment shader gives
+//!   the coverage `clamp(hw + 0.5 - |offset|, 0, 1)` with the offset that
+//!   the triangle interpolates. A fan center of a join or a cap has the
+//!   offset 0, so the same rule rounds it. The end offset of a square cap
+//!   gets the same rule on its own, and the coverage is the smaller one,
+//!   so a square cap is straight on each side. The tip of a miter is a
+//!   little round: its offset is longer than the half width.
+//! - A fill (`hw` is 0): an edge that only one triangle of the mesh has
+//!   is an outer edge. Each point on an outer edge moves half a pixel in,
+//!   along the miter of the normals of its two outer edges, and the
+//!   triangles inside have the coverage 1. Each outer edge gets a band of
+//!   two triangles from the moved points, with the coverage 1, to the
+//!   points moved half a pixel out, with the coverage 0. The band and the
+//!   inside do not overlap, so a color with alpha blends one time.
+//!
+//! The vertices have no index: three for each triangle, each with the
+//! color, the opacity, and the clip of its quad, so one draw call can
+//! draw the meshes of many quads.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const scene_mod = @import("../scene.zig");
+const Scene = scene_mod.Scene;
+const Quad = scene_mod.Quad;
+
+pub const Vert = extern struct {
+    /// The position in device pixels.
+    pos: [2]f32,
+    /// The offset of a stroke from its anchor, in device pixels.
+    off: [2]f32,
+    /// The end offset of a square cap along the line, in device pixels.
+    ext: [2]f32 = .{ 0, 0 },
+    /// The half width of a stroke in device pixels; 0 for a fill.
+    hw: f32,
+    /// The coverage of a fill vertex: 1 inside, 0 at the outer side of
+    /// the band of an edge.
+    cov: f32,
+    /// The color, premultiplied by its alpha and the opacity of the quad.
+    color: [4]f32,
+    /// x, y, w, h in device pixels.
+    clip: [4]f32,
+};
+
+/// Appends the vertices of the mesh quad `q` of `scene` to `out`.
+pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, out: *std.ArrayList(Vert)) !void {
+    const first: usize = q.mesh[0];
+    const count: usize = q.mesh[1];
+    if (first + count > scene.mesh_idx.items.len) return;
+    const idx = scene.mesh_idx.items[first..][0..count];
+    const pts = scene.mesh_pts.items;
+    for (idx) |k| if (k >= pts.len) return;
+    const a = q.fill[3] * q.params[3];
+    const color: [4]f32 = .{ q.fill[0] * a, q.fill[1] * a, q.fill[2] * a, a };
+    const hw = q.params[2];
+    if (hw > 0) {
+        const grow = (hw + 0.5) / hw;
+        for (idx) |k| {
+            const p = pts[k];
+            const off: [2]f32 = .{ p[2] * grow, p[3] * grow };
+            const ext: [2]f32 = .{ p[4] * grow, p[5] * grow };
+            try out.append(gpa, .{ .pos = .{ p[0] + off[0] + ext[0], p[1] + off[1] + ext[1] }, .off = off, .ext = ext, .hw = hw, .cov = 1, .color = color, .clip = q.clip });
+        }
+        return;
+    }
+
+    // The count of the triangles of each edge, with the lower index first.
+    var edges: std.AutoHashMapUnmanaged([2]u32, u32) = .empty;
+    defer edges.deinit(gpa);
+    var t: usize = 0;
+    while (t + 2 < idx.len) : (t += 3) {
+        for (0..3) |e| {
+            const i = idx[t + e];
+            const j = idx[t + (e + 1) % 3];
+            const g = try edges.getOrPut(gpa, .{ @min(i, j), @max(i, j) });
+            g.value_ptr.* = if (g.found_existing) g.value_ptr.* + 1 else 1;
+        }
+    }
+    // The outer edges with their normals away from the inside, and for
+    // each point the sum of the normals of its outer edges.
+    const Outer = struct { i: u32, j: u32 };
+    var outer: std.ArrayList(Outer) = .empty;
+    defer outer.deinit(gpa);
+    var sums: std.AutoHashMapUnmanaged(u32, [2][2]f32) = .empty;
+    defer sums.deinit(gpa);
+    t = 0;
+    while (t + 2 < idx.len) : (t += 3) {
+        for (0..3) |e| {
+            const i = idx[t + e];
+            const j = idx[t + (e + 1) % 3];
+            if (edges.get(.{ @min(i, j), @max(i, j) }).? != 1) continue;
+            const n = normal(pts[i], pts[j], pts[idx[t + (e + 2) % 3]]) orelse continue;
+            try outer.append(gpa, .{ .i = i, .j = j });
+            for ([2]u32{ i, j }) |k| {
+                const g = try sums.getOrPut(gpa, k);
+                // [0] is the first normal, [1] the sum of the others.
+                if (!g.found_existing) g.value_ptr.* = .{ n, .{ 0, 0 } } else g.value_ptr.*[1] = .{ g.value_ptr.*[1][0] + n[0], g.value_ptr.*[1][1] + n[1] };
+            }
+        }
+    }
+    // The triangles inside, at the moved points.
+    for (idx) |k| try out.append(gpa, vert(moved(pts[k], sums.get(k), -1), 1, color, q.clip));
+    // The bands of the outer edges.
+    for (outer.items) |o| {
+        const in_p = vert(moved(pts[o.i], sums.get(o.i), -1), 1, color, q.clip);
+        const in_q = vert(moved(pts[o.j], sums.get(o.j), -1), 1, color, q.clip);
+        const out_p = vert(moved(pts[o.i], sums.get(o.i), 1), 0, color, q.clip);
+        const out_q = vert(moved(pts[o.j], sums.get(o.j), 1), 0, color, q.clip);
+        try out.appendSlice(gpa, &.{ in_p, in_q, out_q, in_p, out_q, out_p });
+    }
+}
+
+/// The unit normal of the edge p, q away from the third point r.
+fn normal(p: [6]f32, q: [6]f32, r: [6]f32) ?[2]f32 {
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    const len = @sqrt(dx * dx + dy * dy);
+    if (len == 0) return null;
+    var n: [2]f32 = .{ -dy / len, dx / len };
+    if ((r[0] - p[0]) * n[0] + (r[1] - p[1]) * n[1] > 0) n = .{ -n[0], -n[1] };
+    return n;
+}
+
+/// The point moved half a pixel out (`dir` 1) or in (`dir` -1) along the
+/// miter of the normals of its outer edges. A point on no outer edge
+/// does not move. At a sharp corner the move is at most 2 pixels.
+fn moved(p: [6]f32, sum: ?[2][2]f32, dir: f32) [2]f32 {
+    const s = sum orelse return .{ p[0], p[1] };
+    const n1 = s[0];
+    var m: [2]f32 = .{ n1[0] + s[1][0], n1[1] + s[1][1] };
+    var len = @sqrt(m[0] * m[0] + m[1] * m[1]);
+    if (len < 1e-4) {
+        m = n1;
+        len = 1;
+    }
+    m = .{ m[0] / len, m[1] / len };
+    const d = @max(m[0] * n1[0] + m[1] * n1[1], 0.25);
+    const k = 0.5 / d * dir;
+    return .{ p[0] + m[0] * k, p[1] + m[1] * k };
+}
+
+fn vert(pos: [2]f32, cov: f32, color: [4]f32, clip: [4]f32) Vert {
+    return .{ .pos = pos, .off = .{ 0, 0 }, .hw = 0, .cov = cov, .color = color, .clip = clip };
+}
+
+test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by half a pixel" {
+    const gpa = std.testing.allocator;
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    try s.mesh_pts.appendSlice(gpa, &.{ .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 } });
+    try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3 });
+    var q = std.mem.zeroes(Quad);
+    q.fill = .{ 1, 0, 0, 1 };
+    q.params[3] = 1;
+    q.mesh = .{ 0, 6 };
+    var out: std.ArrayList(Vert) = .empty;
+    defer out.deinit(gpa);
+    try append(gpa, &s, &q, &out);
+    try std.testing.expectEqual(@as(usize, 6 + 4 * 6), out.items.len);
+    // The inside is the square moved in by half a pixel.
+    for ([_][2]f32{ out.items[0].pos, .{ 10 - out.items[2].pos[0], 10 - out.items[2].pos[1] } }) |p| {
+        try std.testing.expectApproxEqAbs(@as(f32, 0.5), p[0], 1e-5);
+        try std.testing.expectApproxEqAbs(@as(f32, 0.5), p[1], 1e-5);
+    }
+    // The band of each edge goes from the moved points (coverage 1) to
+    // the points half a pixel out (coverage 0).
+    for (out.items[6..]) |v| {
+        const x = @abs(v.pos[0] - 5);
+        try std.testing.expectApproxEqAbs(@as(f32, if (v.cov == 1) 4.5 else 5.5), x, 1e-5);
+    }
+
+    out.clearRetainingCapacity();
+    s.mesh_pts.items[1] = .{ 10, 0, 0, 2, 0, 0 };
+    q.params[2] = 2;
+    try append(gpa, &s, &q, &out);
+    try std.testing.expectEqual(@as(usize, 6), out.items.len);
+    try std.testing.expectEqual(@as(f32, 2.5), out.items[1].off[1]);
+    try std.testing.expectEqual(@as(f32, 2.5), out.items[1].pos[1]);
+}

@@ -299,7 +299,7 @@ fn fullConfig(t: std.Target) Config {
 }
 
 /// The SPIR-V files of the Vulkan renderer. They are the same for each target.
-const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath };
+const Shaders = struct { vert: std.Build.LazyPath, frag: std.Build.LazyPath, mesh_vert: std.Build.LazyPath, mesh_frag: std.Build.LazyPath };
 
 /// The ztk module of one target and one configuration, with its ztcl.
 const Built = struct {
@@ -386,6 +386,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         addElfShim(b, ztk, target);
         ztk.addAnonymousImport("quad_vert_spv", .{ .root_source_file = shaders.vert });
         ztk.addAnonymousImport("quad_frag_spv", .{ .root_source_file = shaders.frag });
+        ztk.addAnonymousImport("mesh_vert_spv", .{ .root_source_file = shaders.mesh_vert });
+        ztk.addAnonymousImport("mesh_frag_spv", .{ .root_source_file = shaders.mesh_frag });
     }
     if (android_on) {
         ztk.link_libc = true;
@@ -691,6 +693,8 @@ pub fn build(b: *std.Build) void {
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
+        .mesh_vert = shader(b, target, "vertex", "src/render/shaders/mesh.vert", "mesh.vert.spv"),
+        .mesh_frag = shader(b, target, "fragment", "src/render/shaders/mesh.frag", "mesh.frag.spv"),
     };
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);

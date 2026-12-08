@@ -100,6 +100,9 @@ const Lib = if (elfload.supported) struct {
 
 const vert_spv = @embedFile("quad_vert_spv");
 const frag_spv = @embedFile("quad_frag_spv");
+const mesh_vert_spv = @embedFile("mesh_vert_spv");
+const mesh_frag_spv = @embedFile("mesh_frag_spv");
+const meshgpu = @import("meshgpu.zig");
 
 pub const Options = struct {
     /// The index of the physical device, or null for the default.
@@ -305,6 +308,9 @@ const atlas_size: u32 = Atlas.page_size;
 
 /// The push constants of both shaders: the size of the scene, and the
 /// quarter turns of the framebuffer (`quad.vert`, `quad.frag`).
+/// A mesh quad of a scene and its vertices in `mesh_buf`.
+const MeshRun = struct { quad: u32, first: u32, count: u32 };
+
 const Push = extern struct { width: f32, height: f32, rot: u32, pad: u32 = 0 };
 const push_stages = c.VK_SHADER_STAGE_VERTEX_BIT | c.VK_SHADER_STAGE_FRAGMENT_BIT;
 
@@ -334,6 +340,14 @@ pub const Vulkan = struct {
     pipeline: c.VkPipeline = null,
     vert_module: c.VkShaderModule = null,
     frag_module: c.VkShaderModule = null,
+    /// The pipeline of the meshes of the drawing API: triangles of
+    /// `meshgpu.Vert`, with the layout of the quad pipeline.
+    mesh_pipeline: c.VkPipeline = null,
+    mesh_vert_module: c.VkShaderModule = null,
+    mesh_frag_module: c.VkShaderModule = null,
+    mesh_buf: Buffer = .{},
+    mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
+    mesh_runs: std.ArrayList(MeshRun) = .empty,
     atlas_image: c.VkImage = null,
     atlas_mem: c.VkDeviceMemory = null,
     atlas_view: c.VkImageView = null,
@@ -384,6 +398,8 @@ pub const Vulkan = struct {
 
     pub fn deinit(v: *Vulkan) void {
         const gpa = v.gpa;
+        v.mesh_verts.deinit(gpa);
+        v.mesh_runs.deinit(gpa);
         var lib = v.lib;
         v.teardown();
         gpa.destroy(v);
@@ -396,6 +412,10 @@ pub const Vulkan = struct {
             v.detach();
             if (v.present_pass != null) v.dfn.vkDestroyRenderPass.?(v.device, v.present_pass, null);
             v.destroyBuffer(&v.instances);
+            v.destroyBuffer(&v.mesh_buf);
+            if (v.mesh_pipeline != null) v.dfn.vkDestroyPipeline.?(v.device, v.mesh_pipeline, null);
+            if (v.mesh_vert_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_vert_module, null);
+            if (v.mesh_frag_module != null) v.dfn.vkDestroyShaderModule.?(v.device, v.mesh_frag_module, null);
             v.destroyBuffer(&v.readback);
             v.destroyBuffer(&v.atlas_staging);
             v.destroyBuffer(&v.image_staging);
@@ -976,6 +996,30 @@ pub const Vulkan = struct {
         try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.pipeline));
         // The instance buffer starts with room for 1024 quads.
         try v.createBuffer(&v.instances, 1024 * @sizeOf(Quad), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+
+        // The mesh pipeline: the same states, with a list of triangles of
+        // one vertex each.
+        v.mesh_vert_module = try v.shaderModule(mesh_vert_spv);
+        v.mesh_frag_module = try v.shaderModule(mesh_frag_spv);
+        stages[0].module = v.mesh_vert_module;
+        stages[1].module = v.mesh_frag_module;
+        const mvb = c.VkVertexInputBindingDescription{ .binding = 0, .stride = @sizeOf(meshgpu.Vert), .inputRate = c.VK_VERTEX_INPUT_RATE_VERTEX };
+        const V = meshgpu.Vert;
+        const mattrs = [7]c.VkVertexInputAttributeDescription{
+            .{ .location = 0, .binding = 0, .format = c.VK_FORMAT_R32G32_SFLOAT, .offset = @offsetOf(V, "pos") },
+            .{ .location = 1, .binding = 0, .format = c.VK_FORMAT_R32G32_SFLOAT, .offset = @offsetOf(V, "off") },
+            .{ .location = 2, .binding = 0, .format = c.VK_FORMAT_R32_SFLOAT, .offset = @offsetOf(V, "hw") },
+            .{ .location = 3, .binding = 0, .format = c.VK_FORMAT_R32_SFLOAT, .offset = @offsetOf(V, "cov") },
+            .{ .location = 4, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(V, "color") },
+            .{ .location = 5, .binding = 0, .format = c.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(V, "clip") },
+            .{ .location = 6, .binding = 0, .format = c.VK_FORMAT_R32G32_SFLOAT, .offset = @offsetOf(V, "ext") },
+        };
+        vi.pVertexBindingDescriptions = &mvb;
+        vi.vertexAttributeDescriptionCount = mattrs.len;
+        vi.pVertexAttributeDescriptions = &mattrs;
+        ia.topology = c.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        try check(v.dfn.vkCreateGraphicsPipelines.?(v.device, null, 1, &gp, null, &v.mesh_pipeline));
+        try v.createBuffer(&v.mesh_buf, 4096 * @sizeOf(meshgpu.Vert), c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     }
 
     // ---- Targets ----
@@ -1222,6 +1266,24 @@ pub const Vulkan = struct {
     /// framebuffer of `extent` pixels, turned by `rot` quarter turns.
     fn record(v: *Vulkan, scene: *const Scene, atlas: *const Atlas, pass: c.VkRenderPass, fb: c.VkFramebuffer, extent: c.VkExtent2D, rot: u32) !void {
         const n = scene.quads.items.len;
+        // The vertices of the mesh quads, and where each one is.
+        v.mesh_verts.clearRetainingCapacity();
+        v.mesh_runs.clearRetainingCapacity();
+        for (scene.quads.items, 0..) |*q, i| {
+            if (q.kind != @backingInt(scene_mod.Kind.mesh)) continue;
+            const first = v.mesh_verts.items.len;
+            try meshgpu.append(v.gpa, scene, q, &v.mesh_verts);
+            try v.mesh_runs.append(v.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(v.mesh_verts.items.len - first) });
+        }
+        const mesh_need: u64 = @as(u64, v.mesh_verts.items.len) * @sizeOf(meshgpu.Vert);
+        if (mesh_need > v.mesh_buf.size) {
+            var size = v.mesh_buf.size;
+            while (size < mesh_need) size *= 2;
+            _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+            v.destroyBuffer(&v.mesh_buf);
+            try v.createBuffer(&v.mesh_buf, size, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        }
+        if (mesh_need > 0) @memcpy(v.mesh_buf.mapped.?[0..mesh_need], std.mem.sliceAsBytes(v.mesh_verts.items));
         const need: u64 = @as(u64, n) * @sizeOf(Quad);
         if (need > v.instances.size) {
             var size = v.instances.size;
@@ -1258,7 +1320,26 @@ pub const Vulkan = struct {
                 .rot = rot,
             };
             v.dfn.vkCmdPushConstants.?(v.cmd, v.pipe_layout, push_stages, 0, @sizeOf(Push), &push);
-            v.dfn.vkCmdDraw.?(v.cmd, 4, @intCast(n), 0, 0);
+            // The quads in runs between the mesh quads, in paint order.
+            var start: u32 = 0;
+            for (v.mesh_runs.items) |run| {
+                if (run.quad > start) {
+                    v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
+                    v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
+                    v.dfn.vkCmdDraw.?(v.cmd, 4, run.quad - start, 0, start);
+                }
+                if (run.count > 0) {
+                    v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.mesh_pipeline);
+                    v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.mesh_buf.buf, &offset);
+                    v.dfn.vkCmdDraw.?(v.cmd, run.count, 1, run.first, 0);
+                }
+                start = run.quad + 1;
+            }
+            if (n > start) {
+                v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
+                v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
+                v.dfn.vkCmdDraw.?(v.cmd, 4, @as(u32, @intCast(n)) - start, 0, start);
+            }
         }
         v.dfn.vkCmdEndRenderPass.?(v.cmd);
     }

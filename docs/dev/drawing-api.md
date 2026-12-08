@@ -72,7 +72,15 @@ The C ABI comes from the Zig API, as for the widgets (`ztk_draw_path_line_to`, `
 ## The renderers
 
 Each renderer gets one new pipeline: triangles with a position, an edge normal, and a paint index.
-The edge normal gives a blend of one pixel at the edge of a shape, as in charttable, so no multisample buffer is necessary.
+The edges get their blend with no multisample buffer:
+
+- A point of a mesh in the scene is an anchor and an offset, in device pixels. The CPU renderer draws at anchor plus offset, with the exact area of each pixel under the triangles.
+- A stroke: the GPU moves each offset out by half a pixel, and the fragment shader gives a coverage of `clamp(hw + 0.5 - |offset|, 0, 1)`, with `hw` the half width. The offset of a fan center of a join or a cap is 0, so the same rule rounds them. This is the method of charttable.
+- A fill: the triangles inside have a coverage of 1. Each edge that only one triangle has is an outer edge. It gets a band of one pixel, from half a pixel inside (coverage 1) to half a pixel outside (coverage 0).
+- `src/render/meshgpu.zig` makes these vertices from the scene for each GPU renderer, so the renderers share one rule.
+- The GPU check compares with the CPU: at most 5 % of the pixels more than 2 levels off, and at most 1 pixel of 1000 more than 32 levels off. Only edge pixels differ. On the scenes of the goldens, the fills are at most 32 levels off; the strokes have 17 pixels of 24,000 more than 32 levels off, at the tips of the miters and the ends of a stroke of 1 pixel.
+- A miter tip is a little round on a GPU, because its offset is longer than the half width.
+
 The paint index reads a color or a gradient from stream B.
 
 | Renderer | File | Work |
@@ -98,8 +106,8 @@ Each step is one PR from main. Each step has goldens on the CPU renderer, and a 
 
 1. `src/draw/`: `Path`, flatten of curves to a tolerance, earcut fill and the stroke tessellator from charttable. Unit tests: triangle counts, areas, holes, self-crossing paths, joins, caps, dashes.
 2. `Picture` and the triangle draw in the scene and the CPU renderer. Goldens of fills, strokes, gradients, and transforms.
-3. The triangle pipeline in Vulkan and WebGL. The check of the same pixels.
-4. Metal, Direct3D 12, and WebGPU.
+3. The triangle pipeline in Vulkan, and the check against the CPU (done: ztk PR of step 3).
+4. Metal, Direct3D 12, WebGL, and WebGPU. Until then they get no mesh quad: nothing but the goldens makes one.
 5. The Zig API, the C ABI, Go, Rust, and `ztk::draw`, with their pages in `docs/`.
 6. The canvas on pictures. A benchmark: 100,000 line and polygon items, pan and zoom, frame times before and after.
 7. The widget paint through `ztk.draw`. The goldens do not change.

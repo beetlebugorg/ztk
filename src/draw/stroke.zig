@@ -32,7 +32,12 @@ pub const Point = struct { x: f64, y: f64 };
 
 /// A vertex of the mesh: the anchor (x, y) on the line, in the units of
 /// the points, and the offset (ox, oy) from it in pixels.
-pub const Vertex = extern struct { x: f32, y: f32, ox: f32, oy: f32 };
+/// The offset (ox, oy) is across the line, at most the half width from
+/// the anchor, except at the tip of a miter. The end offset (ex, ey) is
+/// along the line: only the far corners of a square cap have one. A GPU
+/// gives each its own blend of the edge (render/meshgpu.zig), so both the
+/// sides and the end of a square cap are straight.
+pub const Vertex = extern struct { x: f32, y: f32, ox: f32, oy: f32, ex: f32 = 0, ey: f32 = 0 };
 
 pub const Options = struct {
     /// Stroke width in reference px. Baked into the offsets at layout.
@@ -170,6 +175,14 @@ const Emitter = struct {
         return i;
     }
 
+    /// A vertex with an end offset (ex, ey) along the line.
+    fn pushEnd(e: *Emitter, p: Pt, ox: f64, oy: f64, ex: f64, ey: f64) Allocator.Error!u32 {
+        const i = try e.push(p, ox, oy);
+        e.verts.items[i].ex = @floatCast(ex);
+        e.verts.items[i].ey = @floatCast(ey);
+        return i;
+    }
+
     fn tri(e: *Emitter, ia: u32, ib: u32, ic: u32) Allocator.Error!void {
         try e.indices.appendSlice(e.gpa, &.{ ia, ib, ic });
     }
@@ -270,8 +283,8 @@ const Emitter = struct {
             .butt => {},
             .square => {
                 const v0 = try e.push(p, n.x * e.hw, n.y * e.hw);
-                const v1 = try e.push(p, (d.x + n.x) * e.hw, (d.y + n.y) * e.hw);
-                const v2 = try e.push(p, (d.x - n.x) * e.hw, (d.y - n.y) * e.hw);
+                const v1 = try e.pushEnd(p, n.x * e.hw, n.y * e.hw, d.x * e.hw, d.y * e.hw);
+                const v2 = try e.pushEnd(p, -n.x * e.hw, -n.y * e.hw, d.x * e.hw, d.y * e.hw);
                 const v3 = try e.push(p, -n.x * e.hw, -n.y * e.hw);
                 try e.tri(v0, v1, v2);
                 try e.tri(v0, v2, v3);
