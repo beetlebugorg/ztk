@@ -83,7 +83,7 @@ vec2 boxCoverage(vec2 p) {
   return vec2(inner, max(outer - inner, 0.0));
 }
 float shadowCoverage(vec2 p) {
-  float d = roundedDistance(p, f_rect, f_radii, 0u);
+  float d = roundedDistance(p, f_rect, f_radii, f_shape);
   float t = clamp01(0.5 - d / max(f_params.z, 1.0));
   return t * t * (3.0 - 2.0 * t);
 }

@@ -167,11 +167,11 @@ pub fn shadowCoverage(q: *const Quad, px: f32, py: f32) f32 {
         return in0 * in1;
     }
     if (q.params[0] > 0.5) {
-        const mask = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
-        const t = clamp01(0.5 - roundedDistance(px, py, q.uv, q.fill2) / blur);
+        const mask = clamp01(0.5 - shapedDistance(px, py, q.rect, q.radii, q.shape));
+        const t = clamp01(0.5 - shapedDistance(px, py, q.uv, q.fill2, q.shape) / blur);
         return mask * (1 - t * t * (3 - 2 * t));
     }
-    const d = roundedDistance(px, py, q.rect, q.radii);
+    const d = shapedDistance(px, py, q.rect, q.radii, q.shape);
     const t = clamp01(0.5 - d / blur);
     return t * t * (3 - 2 * t);
 }

@@ -135,7 +135,7 @@ fn boxCoverage(q: Quad, p: vec2f) -> vec2f {
 }
 
 fn shadowCoverage(q: Quad, p: vec2f) -> f32 {
-  let d = roundedDistance(p, q.rect, q.radii, 0u);
+  let d = roundedDistance(p, q.rect, q.radii, q.shape);
   let t = clamp01(0.5 - d / max(q.params.z, 1.0));
   return t * t * (3.0 - 2.0 * t);
 }

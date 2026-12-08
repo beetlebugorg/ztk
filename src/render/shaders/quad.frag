@@ -107,11 +107,11 @@ float shadowCoverage(vec2 p) {
         return clamp01(d - f_uv.z + 0.5) * in1;
     }
     if (f_params.x > 0.5) {
-        float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, 0u));
-        float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2, 0u) / blur);
+        float mask = clamp01(0.5 - roundedDistance(p, f_rect, f_radii, f_shape));
+        float u = clamp01(0.5 - roundedDistance(p, f_uv, f_fill2, f_shape) / blur);
         return mask * (1.0 - u * u * (3.0 - 2.0 * u));
     }
-    float d = roundedDistance(p, f_rect, f_radii, 0u);
+    float d = roundedDistance(p, f_rect, f_radii, f_shape);
     float t = clamp01(0.5 - d / blur);
     return t * t * (3.0 - 2.0 * t);
 }

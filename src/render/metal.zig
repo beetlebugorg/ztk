@@ -136,11 +136,11 @@ const shader_source =
     \\        return clamp01(d - q.uv.z + 0.5) * in1;
     \\    }
     \\    if (q.params.x > 0.5) {
-    \\        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, 0u));
-    \\        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2, 0u) / blur);
+    \\        float mask = clamp01(0.5 - roundedDistance(p, q.rect, q.radii, q.shape));
+    \\        float u = clamp01(0.5 - roundedDistance(p, q.uv, q.fill2, q.shape) / blur);
     \\        return mask * (1.0 - u * u * (3.0 - 2.0 * u));
     \\    }
-    \\    float d = roundedDistance(p, q.rect, q.radii, 0u);
+    \\    float d = roundedDistance(p, q.rect, q.radii, q.shape);
     \\    float t = clamp01(0.5 - d / blur);
     \\    return t * t * (3.0 - 2.0 * t);
     \\}
