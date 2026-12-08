@@ -381,9 +381,117 @@ pub const Painter = struct {
     }
 
     fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
-        if (mask == null) return p.meshFill(s, colorF(c));
-        const m = if (mask) |x| p.deviceMask(x) else null;
+        const mk = mask orelse return p.meshFill(s, colorF(c));
+        const m = p.deviceMask(mk);
+        if (try p.stippleMesh(s, colorF(c), m)) return;
         try path.fillMasked(p.gpa, &p.b.scene.quads, s, p.xf.clip, colorF(c), 1, m);
+    }
+
+    /// A fill with the color C where the stipple M has a set bit: one
+    /// mesh with a tile of the image page, white where a bit is set. False
+    /// when the page has no room.
+    fn stippleMesh(p: *Painter, s: *const path.Shape, c: [4]f32, m: path.Mask) !bool {
+        if (m.w == 0 or m.h == 0) {
+            try p.meshFill(s, c);
+            return true;
+        }
+        var h = std.hash.Wyhash.init(0x5717);
+        h.update(m.bits);
+        h.update(std.mem.asBytes(&m.w));
+        h.update(std.mem.asBytes(&m.h));
+        const key = h.final();
+        const atlas = &p.w.app.atlas;
+        const place = atlas.imageAt(key) orelse blk: {
+            const px = try p.gpa.alloc(u8, @as(usize, m.w) * m.h * 4);
+            defer p.gpa.free(px);
+            const stride = (m.w + 7) / 8;
+            for (0..m.h) |y| for (0..m.w) |x| {
+                const on = (m.bits[y * stride + x / 8] >> @intCast(x % 8)) & 1 == 1;
+                @memset(px[(y * m.w + x) * 4 ..][0..4], if (on) 255 else 0);
+            };
+            break :blk (try atlas.image(key, m.w, m.h, px)) orelse return false;
+        };
+        // A device pixel x is in the cell floor((x - ox) / cell), and the
+        // mesh reads its center, x + 0.5.
+        const inv = 1 / m.cell;
+        return p.paintMesh(s, .{
+            .kind = @backingInt(raster_lib.MeshPaint.tile),
+            .radii = .{ inv, 0, 0, inv },
+            .border = .{ (-0.5 - m.ox) * inv, (-0.5 - m.oy) * inv, 0, 0 },
+            .border_color = .{ place[0], place[1], @floatFromInt(m.w), @floatFromInt(m.h) },
+            .color = c,
+        }, 1);
+    }
+
+    /// The mesh of `s` with a paint.
+    fn paintMesh(p: *Painter, s: *const path.Shape, paint: scene.Builder.MeshPaintFields, opacity: f32) !bool {
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(p.gpa);
+        try path.mesh(p.gpa, s, &mesh);
+        try p.b.meshPaint(&mesh, paint, opacity, p.xf.clip);
+        return true;
+    }
+
+    /// A fill with a gradient PT through the matrix M from a device point
+    /// to the paint: one mesh with the ramp row of PT. False when the
+    /// image page has no room.
+    fn rampMesh(p: *Painter, s: *const path.Shape, pt: *const paints_mod.Paint, m: xform.Mat, opacity: f32) !bool {
+        const row = (try p.rampRow(pt)) orelse return false;
+        const rshape: raster_lib.RampShape = switch (pt.kind) {
+            .linear => .linear,
+            .radial => .radial,
+            else => .conic,
+        };
+        const spread: raster_lib.RampSpread = switch (pt.spread) {
+            .pad => .pad,
+            .repeat => .repeat,
+            .reflect => .reflect,
+        };
+        var paint: scene.Builder.MeshPaintFields = .{
+            .kind = @backingInt(raster_lib.MeshPaint.ramp),
+            .radii = .{ @floatCast(m[0]), @floatCast(m[1]), @floatCast(m[2]), @floatCast(m[3]) },
+            .border = .{ @floatCast(m[4]), @floatCast(m[5]), @floatFromInt(@backingInt(rshape)), @floatFromInt(@backingInt(spread)) },
+            .border_color = switch (pt.kind) {
+                .linear => .{ @floatCast(pt.from[0]), @floatCast(pt.from[1]), @floatCast(pt.to[0]), @floatCast(pt.to[1]) },
+                .radial => .{ @floatCast(pt.center[0]), @floatCast(pt.center[1]), @floatCast(pt.radius), 0 },
+                else => .{ @floatCast(pt.center[0]), @floatCast(pt.center[1]), @floatCast(pt.angle), 0 },
+            },
+            .uv = .{ row[0], row[1], 0 },
+        };
+        if (pt.kind == .radial) if (pt.focus) |fc| {
+            paint.focus = .{ @floatCast(fc[0]), @floatCast(fc[1]) };
+            paint.uv[2] = 1;
+        };
+        return p.paintMesh(s, paint, opacity);
+    }
+
+    /// A fill with the pattern PT through the matrix M from a device
+    /// point to the paint: one mesh with the photo as a tile of the image
+    /// page. False when the page has no room for the photo.
+    fn patternMesh(p: *Painter, s: *const path.Shape, pt: *const paints_mod.Paint, ph: *const image_mod.Photo, m: xform.Mat, opacity: f32) !bool {
+        if (ph.pixels.len < @as(usize, ph.width) * ph.height * 4) return false;
+        var h = std.hash.Wyhash.init(0x9a77);
+        h.update(ph.name);
+        h.update(std.mem.asBytes(&ph.version));
+        h.update(std.mem.asBytes(&ph.width));
+        h.update(std.mem.asBytes(&ph.height));
+        const key = h.final();
+        const atlas = &p.w.app.atlas;
+        const place = atlas.imageAt(key) orelse
+            ((try atlas.image(key, ph.width, ph.height, ph.pixels[0 .. @as(usize, ph.width) * ph.height * 4])) orelse return false);
+        // A tile is -size in the space of the paint, or the photo in
+        // pixels: scale the paint space to the texels of the photo.
+        const pw: f64 = @floatFromInt(ph.width);
+        const phh: f64 = @floatFromInt(ph.height);
+        const sz = pt.size orelse .{ pw, phh };
+        const sx = pw / @max(sz[0], 1e-9);
+        const sy = phh / @max(sz[1], 1e-9);
+        return p.paintMesh(s, .{
+            .kind = @backingInt(raster_lib.MeshPaint.tile),
+            .radii = .{ @floatCast(m[0] * sx), @floatCast(m[1] * sy), @floatCast(m[2] * sx), @floatCast(m[3] * sy) },
+            .border = .{ @floatCast(m[4] * sx), @floatCast(m[5] * sy), 0, 0 },
+            .border_color = .{ place[0], place[1], @floatFromInt(ph.width), @floatFromInt(ph.height) },
+        }, opacity);
     }
 
     /// Keeps the pixels of the glyph quads from `at` on where the stipple
@@ -563,11 +671,15 @@ pub const Painter = struct {
             if (pt.kind == .pattern) {
                 const ph = p.w.app.images.find(pt.image) orelse return;
                 if (ph.width == 0 or ph.height == 0) return;
-                var ctx: PatternCtx = .{ .ph = ph, .inv = deviceToPaint(p, pt, sp) orelse return, .size = pt.size };
+                const inv = deviceToPaint(p, pt, sp) orelse return;
+                if (try p.patternMesh(sh, pt, ph, inv, op)) return;
+                var ctx: PatternCtx = .{ .ph = ph, .inv = inv, .size = pt.size };
                 try path.fillShaded(p.gpa, &p.b.scene.quads, sh, p.xf.clip, .{ .ctx = &ctx, .at = PatternCtx.at, .step = 1 }, op);
                 return;
             }
-            var ctx: GradCtx = .{ .pt = pt, .inv = deviceToPaint(p, pt, sp) orelse return };
+            const inv = deviceToPaint(p, pt, sp) orelse return;
+            if (try p.rampMesh(sh, pt, inv, op)) return;
+            var ctx: GradCtx = .{ .pt = pt, .inv = inv };
             const step: u32 = if (pt.kind == .linear) 16 else 4;
             try path.fillShaded(p.gpa, &p.b.scene.quads, sh, p.xf.clip, .{ .ctx = &ctx, .at = GradCtx.at, .step = step }, op);
             return;

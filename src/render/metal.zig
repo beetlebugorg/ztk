@@ -277,7 +277,7 @@ const shader_source =
     \\// and mesh.frag of Vulkan).
     \\struct MeshVert {
     \\    float2 pos; float2 off; float2 ext; float hw; float cov;
-    \\    float4 color; float4 clip;
+    \\    float4 color; float4 clip; uint quad; uint paint;
     \\};
     \\
     \\struct MeshOut {
@@ -288,6 +288,8 @@ const shader_source =
     \\    float hw [[flat]];
     \\    float4 color [[flat]];
     \\    float4 clip [[flat]];
+    \\    uint quad [[flat]];
+    \\    uint paint [[flat]];
     \\};
     \\
     \\vertex MeshOut mesh_vertex(uint vid [[vertex_id]], const device MeshVert *verts [[buffer(2)]],
@@ -302,17 +304,49 @@ const shader_source =
     \\    o.hw = v.hw;
     \\    o.color = v.color;
     \\    o.clip = v.clip;
+    \\    o.quad = v.quad;
+    \\    o.paint = v.paint;
     \\    return o;
     \\}
     \\
-    \\fragment float4 mesh_fragment(MeshOut in [[stage_in]]) {
+    \\// The texel of the tile of a mesh at p: nearest, and repeated
+    \\// (tileColor of render/raster/raster.zig).
+    \\static float4 tileColor(float2 p, Quad q, texture2d<float, access::read> images) {
+    \\    float4 t = q.border_color;
+    \\    if (!(t.z >= 1.0) || !(t.w >= 1.0)) return float4(0.0);
+    \\    float u = q.radii.x * p.x + q.radii.z * p.y + q.border.x;
+    \\    float v = q.radii.y * p.x + q.radii.w * p.y + q.border.y;
+    \\    if (isnan(u) || isinf(u) || isnan(v) || isinf(v)) return float4(0.0);
+    \\    return images.read(uint2(uint(t.x + modf2(floor(u), t.z)), uint(t.y + modf2(floor(v), t.w))));
+    \\}
+    \\
+    \\fragment float4 mesh_fragment(MeshOut in [[stage_in]], const device Quad *quads [[buffer(0)]],
+    \\                              texture2d<float, access::read> images [[texture(1)]]) {
     \\    float2 p = in.pos.xy;
     \\    if (p.x < in.clip.x || p.y < in.clip.y || p.x >= in.clip.x + in.clip.z || p.y >= in.clip.y + in.clip.w) discard_fragment();
     \\    float cov = in.hw > 0.0
     \\        ? min(clamp(in.hw + 0.5 - length(in.off), 0.0, 1.0), clamp(in.hw + 0.5 - length(in.ext), 0.0, 1.0))
     \\        : clamp(in.cov, 0.0, 1.0);
     \\    if (cov <= 0.0) discard_fragment();
-    \\    return in.color * cov;
+    \\    if (in.paint == 0u) return in.color * cov;
+    \\    // A mesh with a paint (MeshPaint of render/raster/raster.zig). The
+    \\    // quads are flat, so the paint needs no move of a node.
+    \\    Quad q = quads[in.quad];
+    \\    float4 col;
+    \\    if (in.paint == 1u) {
+    \\        // The fields of a ramp quad from those of the mesh.
+    \\        Quad r = q;
+    \\        r.fill = q.radii;
+    \\        r.fill2 = q.border;
+    \\        r.uv = float4(q.uv.y, q.uv.z, 256.0, 1.0);
+    \\        r.params = float4(q.params.x, q.params.y, q.uv.w, q.params.w);
+    \\        col = rampColor(rampT(p, r), r, images);
+    \\    } else {
+    \\        col = tileColor(p, q, images);
+    \\    }
+    \\    col *= q.fill;
+    \\    float a = col.a * q.params.w;
+    \\    return float4(col.rgb * a, a) * cov;
     \\}
 ;
 
@@ -709,7 +743,7 @@ pub const Metal = struct {
         for (kept, 0..) |*q, i| {
             if (q.kind != mesh_kind) continue;
             const first = m.mesh_verts.items.len;
-            try meshgpu.append(m.gpa, scene, q, &m.mesh_verts);
+            try meshgpu.append(m.gpa, scene, q, @intCast(i), &m.mesh_verts);
             try m.mesh_runs.append(m.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(m.mesh_verts.items.len - first) });
         }
         const mesh_need = m.mesh_verts.items.len * @sizeOf(meshgpu.Vert);

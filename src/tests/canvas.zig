@@ -675,31 +675,17 @@ fn hasFill(h: *Harness, rgb: [3]f32) bool {
 }
 
 /// The red quads of the last scene, and the sum of their areas.
-fn redQuads(h: *Harness) struct { n: usize, area: f32 } {
-    var n: usize = 0;
+/// The red pixels of the window over a white background, as an area: the
+/// sum of the coverage of red, (255 - green) / 255, over the pixels.
+fn redArea(h: *Harness) f32 {
+    const img = h.head.image(h.win).?;
     var area: f32 = 0;
-    const sc = h.app.lastScene();
-    for (sc.quads.items) |q| {
-        if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) {
-            n += 1;
-            area += q.fill[3] * if (q.kind == @backingInt(scene.Kind.mesh)) meshArea(sc, q) else q.rect[2] * q.rect[3];
-        }
-    }
-    return .{ .n = n, .area = area };
-}
-
-/// The area of the triangles of a mesh quad, in device pixels.
-fn meshArea(sc: anytype, q: scene.Quad) f32 {
-    var sum: f32 = 0;
-    const idx = sc.mesh_idx.items[q.mesh[0]..][0..q.mesh[1]];
     var i: usize = 0;
-    while (i + 2 < idx.len) : (i += 3) {
-        const a = sc.mesh_pts.items[idx[i]];
-        const b = sc.mesh_pts.items[idx[i + 1]];
-        const c = sc.mesh_pts.items[idx[i + 2]];
-        sum += @abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+    while (i + 3 < img.pixels.len) : (i += 4) {
+        if (img.pixels[i] < 250) continue;
+        area += @as(f32, @floatFromInt(255 - img.pixels[i + 1])) / 255;
     }
-    return sum;
+    return area;
 }
 
 /// The glyph quads of the last scene, and the sum of their areas.
@@ -740,15 +726,6 @@ test "canvas: a stipple keeps the pixels of a text item where its bits are set" 
     try t.expectEqual(plain.n, glyphQuads(&h).n);
 }
 
-/// The rectangles of the red quads of the last scene, owned by the caller.
-fn redRects(h: *Harness) ![][4]f32 {
-    var out: std.ArrayListUnmanaged([4]f32) = .empty;
-    for (h.app.lastScene().quads.items) |q| {
-        if (q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] > 0) try out.append(t.allocator, q.rect);
-    }
-    return out.toOwnedSlice(t.allocator);
-}
-
 test "canvas: -offset #x,y puts the origin of a stipple at a point of the toplevel" {
     var h: Harness = undefined;
     try h.init();
@@ -760,17 +737,17 @@ test "canvas: -offset #x,y puts the origin of a stipple at a point of the toplev
         \\.c create rectangle 10 10 30 30 -fill #ff0000 -outline {} -stipple gray50 -offset 0,0 -tags r
         \\update
     );
-    const a = try redRects(&h);
+    const a = try canvasCopy(&h, t.allocator);
     defer t.allocator.free(a);
     // The canvas is at 7,0 of the toplevel: #7,0 is its origin.
     _ = try h.eval(".c itemconfigure r -offset #7,0; update");
-    const b = try redRects(&h);
+    const b = try canvasCopy(&h, t.allocator);
     defer t.allocator.free(b);
-    try t.expectEqualSlices([4]f32, a, b);
+    try t.expectEqualSlices(u8, a, b);
     _ = try h.eval(".c itemconfigure r -offset #8,0; update");
-    const c = try redRects(&h);
+    const c = try canvasCopy(&h, t.allocator);
     defer t.allocator.free(c);
-    try t.expect(c.len != a.len or !std.mem.eql(u8, std.mem.sliceAsBytes(a), std.mem.sliceAsBytes(c)));
+    try t.expect(!std.mem.eql(u8, a, c));
 }
 
 test "canvas: a stipple paints the set bits of its bitmap, and the state picks it" {
@@ -783,16 +760,14 @@ test "canvas: a stipple paints the set bits of its bitmap, and the state picks i
         \\.c create rectangle 10 10 26 26 -fill #ff0000 -outline {} -tags r
         \\update
     );
-    const plain = redQuads(&h);
-    try t.expect(plain.area > 0);
-    // gray50 keeps half of the pixels, in a checker: a quad for each run.
+    const plain = redArea(&h);
+    try t.expect(plain > 0);
+    // gray50 keeps half of the pixels, in a checker.
     _ = try h.eval(".c itemconfigure r -stipple gray50; update");
-    const half = redQuads(&h);
-    try t.expect(half.n > plain.n);
-    try t.expectApproxEqAbs(plain.area / 2, half.area, plain.area * 0.03);
+    try t.expectApproxEqAbs(plain / 2, redArea(&h), plain * 0.03);
     // gray25 keeps a quarter: a disabled item uses -disabledstipple.
     _ = try h.eval(".c itemconfigure r -disabledstipple gray25 -state disabled; update");
-    try t.expectApproxEqAbs(plain.area / 4, redQuads(&h).area, plain.area * 0.03);
+    try t.expectApproxEqAbs(plain / 4, redArea(&h), plain * 0.03);
     // An ellipse (a path, as a circle is a box) keeps half too, and an
     // empty stipple keeps all.
     _ = try h.eval(
@@ -800,11 +775,11 @@ test "canvas: a stipple paints the set bits of its bitmap, and the state picks i
         \\.c create oval 10 10 70 40 -fill #ff0000 -outline {} -tags o
         \\update
     );
-    const oval = redQuads(&h);
+    const oval = redArea(&h);
     _ = try h.eval(".c itemconfigure o -stipple gray50; update");
-    try t.expectApproxEqAbs(oval.area / 2, redQuads(&h).area, oval.area * 0.05);
+    try t.expectApproxEqAbs(oval / 2, redArea(&h), oval * 0.05);
     _ = try h.eval(".c itemconfigure o -stipple {}; update");
-    try t.expectApproxEqAbs(oval.area, redQuads(&h).area, oval.area * 0.01);
+    try t.expectApproxEqAbs(oval, redArea(&h), oval * 0.01);
 }
 
 test "canvas: the cache of a shape gives the same quads, and a change paints it again" {
@@ -1742,10 +1717,11 @@ test "canvas: a rectangle with gradient fills is a few boxes and draws as its sp
         if (q.rect[2] < 150) n[if (x < 100) 0 else 1] += 1;
     }
     // Two boxes for the gradient of three stops, one for the white layer,
-    // and one for the outline, against a span for each row.
+    // and one for the outline, against a mesh for each layer and the
+    // outline.
     try t.expect(n[0] <= 4);
-    try t.expect(n[1] > 100);
-    // Inside the outline, each pixel of the boxes is within 3 of the spans.
+    try t.expect(n[1] <= 3);
+    // Inside the outline, each pixel of the boxes is within 3 of the meshes.
     var worst: i64 = 0;
     var y: usize = 13;
     while (y < 117) : (y += 1) {

@@ -56,7 +56,7 @@ comptime {
     std.debug.assert(Atlas.page_size == 1024);
     std.debug.assert(@sizeOf(Quad) == 160);
     // mesh.hlsl reads the vertices with a stride of 64.
-    std.debug.assert(@sizeOf(meshgpu.Vert) == 64);
+    std.debug.assert(@sizeOf(meshgpu.Vert) == 72);
 }
 
 /// The vertices of one mesh quad in the mesh buffer.
@@ -715,10 +715,10 @@ pub const D3D12 = struct {
     fn syncMeshes(v: *D3D12, scene: *const Scene, quads: []const Quad) !void {
         v.mesh_verts.clearRetainingCapacity();
         v.mesh_runs.clearRetainingCapacity();
-        for (quads) |*q| {
+        for (quads, 0..) |*q, i| {
             if (q.kind != @backingInt(Kind.mesh)) continue;
             const first = v.mesh_verts.items.len;
-            try meshgpu.append(v.gpa, scene, q, &v.mesh_verts);
+            try meshgpu.append(v.gpa, scene, q, @intCast(i), &v.mesh_verts);
             try v.mesh_runs.append(v.gpa, .{ .first = @intCast(first), .count = @intCast(v.mesh_verts.items.len - first) });
         }
         const need = v.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
@@ -737,10 +737,14 @@ pub const D3D12 = struct {
         if (run.count == 0) return;
         call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline_mesh});
         call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST});
+        // The vertices at t0, and the quads at t1 in place of the atlas:
+        // a mesh with a paint reads its quad (shaders/mesh.hlsl).
         call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 1), gpuAddress(&v.mesh) });
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 2), gpuAddress(&v.instances) });
         call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &run.first, @as(u32, 2) });
         call(void, v.list, slot.list_draw_instanced, .{ run.count, @as(u32, 1), @as(u32, 0), @as(u32, 0) });
         call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 1), gpuAddress(&v.instances) });
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 2), gpuAddress(&v.atlas) });
         call(void, v.list, slot.list_set_topology, .{api.D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
         call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline});
     }

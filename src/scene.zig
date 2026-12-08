@@ -113,6 +113,11 @@ pub const Scene = struct {
             o.fill2[0] -= q.fill[0] * n.tx + q.fill[2] * n.ty;
             o.fill2[1] -= q.fill[1] * n.tx + q.fill[3] * n.ty;
         }
+        // The same for the paint of a mesh (`MeshPaint` of the raster).
+        if (q.kind == @backingInt(Kind.mesh) and q.shape != 0) {
+            o.border[0] -= q.radii[0] * n.tx + q.radii[2] * n.ty;
+            o.border[1] -= q.radii[1] * n.tx + q.radii[3] * n.ty;
+        }
         return o;
     }
 
@@ -759,6 +764,38 @@ pub const Builder = struct {
         q.uv[0] = @bitCast(hash.final());
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
+    }
+
+    /// The paint of a mesh quad (`MeshPaint` of the raster): the fields
+    /// that it sets, as `meshColor` of render/raster/raster.zig reads them.
+    pub const MeshPaintFields = struct {
+        kind: u16,
+        radii: [4]f32,
+        border: [4]f32,
+        border_color: [4]f32,
+        /// uv[1], uv[2], and uv[3]; uv[0] is the hash of the mesh.
+        uv: [3]f32 = .{ 0, 0, 0 },
+        /// params[0] and params[1].
+        focus: [2]f32 = .{ 0, 0 },
+        /// The color that multiplies the paint, straight alpha.
+        color: [4]f32 = .{ 1, 1, 1, 1 },
+    };
+
+    /// A fill of device points with a paint: a ramp or a tile of the image page.
+    pub fn meshPaint(b: *Builder, mesh: *const draw.Mesh, paint: MeshPaintFields, opacity: f32, clip: [4]f32) !void {
+        const at = b.scene.quads.items.len;
+        try b.meshDevice(mesh, paint.color, opacity, 0, clip);
+        if (b.scene.quads.items.len == at) return;
+        const q = &b.scene.quads.items[at];
+        q.shape = paint.kind;
+        q.radii = paint.radii;
+        q.border = paint.border;
+        q.border_color = paint.border_color;
+        q.uv[1] = paint.uv[0];
+        q.uv[2] = paint.uv[1];
+        q.uv[3] = paint.uv[2];
+        q.params[0] = paint.focus[0];
+        q.params[1] = paint.focus[1];
     }
 
     pub fn image(b: *Builder, r: geom.Rect, uv: [4]f32, opacity: f32) !void {

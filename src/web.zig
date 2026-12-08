@@ -466,11 +466,14 @@ export fn ztk_mesh_runs() u32 {
     const meshgpu = @import("render/meshgpu.zig");
     mesh_verts.clearRetainingCapacity();
     mesh_runs.clearRetainingCapacity();
-    const sc = app.lastScene();
+    // The quads of `ztk_quads`: the index of a run is one of theirs, and a
+    // mesh with a paint reads its quad there.
+    const flat = webScene();
+    const sc = &flat;
     for (sc.quads.items, 0..) |*q, i| {
         if (q.kind != @backingInt(scene.Kind.mesh)) continue;
         const first = mesh_verts.items.len;
-        meshgpu.append(gpa, sc, q, &mesh_verts) catch break;
+        meshgpu.append(gpa, sc, q, @intCast(i), &mesh_verts) catch break;
         mesh_runs.append(gpa, .{ @intCast(i), @intCast(first), @intCast(mesh_verts.items.len - first) }) catch break;
     }
     return @intCast(mesh_runs.items.len);
