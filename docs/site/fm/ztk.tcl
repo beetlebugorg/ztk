@@ -40,6 +40,7 @@ namespace eval z {
     variable commandPages {
         label widgets/basic/ frame widgets/basic/ checkbutton widgets/toggles/
         radiobutton widgets/toggles/ ttk::button widgets/ttk/ bind widgets/basic/
+        ztk::mac::titlebar commands/mac/titlebar/
     }
     variable redirects {
         npm/ web/#install-from-npm
