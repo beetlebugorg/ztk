@@ -32,8 +32,9 @@ pub const FaceMetrics = struct {
 /// `face` is 0 for the face of the font of the run, and k for the
 /// fallback face k of that font (`Font.fallback`, k links along).
 /// `color` marks a glyph of a system shaper with an image in color, such
-/// as an emoji, which `VTable.color` draws.
-pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32, face: u8 = 0, color: bool = false };
+/// as an emoji, which `VTable.color` draws. `rtl` marks a glyph of a run
+/// from right to left (`shape.zig`).
+pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32, face: u8 = 0, color: bool = false, rtl: bool = false };
 
 /// The box of the image of a glyph in color, in device pixels from its
 /// origin at an em size: one em up, 0.3 em down, and 1.4 em wide, so the
@@ -66,6 +67,13 @@ pub const System = struct {
         /// advance in device pixels. Null: the system has no shaper, and
         /// `shape.zig` places each glyph by its advance.
         shape: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, face: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(Glyph)) anyerror!f32 = null,
+        /// `shape` for a run of text from right to left (an odd level of
+        /// UAX #9): the shaper mirrors the brackets and places the glyphs
+        /// for that direction. The glyphs are in the order of the text,
+        /// the first one at the right, and each x is the left edge of
+        /// its glyph. Null: `shape.zig` shapes the run from left to
+        /// right and turns the order of its clusters.
+        shapeRtl: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, face: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(Glyph)) anyerror!f32 = null,
         /// The fallback face k (from 1) of a face: a glyph of `shape`
         /// with `face` k comes from it. Null when the face has no such
         /// fallback.

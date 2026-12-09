@@ -1,4 +1,4 @@
-//! Text layout for one line of left-to-right text. `shape` decodes the
+//! Text layout for one line of text. `shape` decodes the
 //! UTF-8, maps each code point to a glyph, and places each glyph at the
 //! sum of the advances and the kerning before it. Positions are device
 //! pixels and are not rounded per advance. An invalid UTF-8 byte gives
@@ -12,8 +12,17 @@
 //! mark-to-mark, `ttf.Face.markOffset`). With no anchors for the pair, a
 //! mark with an advance of 0 stays at the pen (fonts draw such marks to
 //! the left of the origin), and a mark with an advance is centered on
-//! the base. ZWJ and the variation selectors get no glyph. The layout has
-//! no ligatures and no right-to-left text.
+//! the base. ZWJ and the variation selectors get no glyph. The layout of
+//! ztk has no ligatures; a shaper of the system has them.
+//!
+//! A line with right-to-left text (Arabic, Hebrew, and the other scripts
+//! of Bidi_Class R and AL, Arabic digits, or a bidi control) goes in the
+//! order of UAX #9 (`ztcl.text.bidi`), with the direction of its first
+//! strong letter: each run of one level is shaped from left to right,
+//! with the mirrored glyph of a bracket in a run of an odd level, then
+//! the runs go in their visual order, and the clusters of a run of an
+//! odd level go from right to left. Its glyphs have `rtl`, and the caret
+//! of a cluster of them is at its right edge.
 //!
 //! A code point that the face of the font lacks comes from the first
 //! fallback face that has it (`Fonts.addFallback`), and its glyph has
@@ -26,6 +35,7 @@ const font_mod = @import("font.zig");
 const Font = font_mod.Font;
 const Fonts = font_mod.Fonts;
 const seg = @import("ztcl").text;
+const bidi = seg.bidi;
 
 /// Device pixels from the line origin.
 pub const Glyph = @import("system.zig").Glyph;
@@ -50,22 +60,67 @@ pub const Run = struct {
     /// The x position of the caret before byte `index`, in logical pixels.
     pub fn caretX(r: *const Run, text: []const u8, index: usize) i32 {
         _ = text;
-        for (r.glyphs) |g| if (g.cluster >= index) return r.logical(g.x);
-        return r.logical(r.end_x);
+        if (!r.mixed()) {
+            for (r.glyphs) |g| if (g.cluster >= index) return r.logical(g.x);
+            return r.logical(r.end_x);
+        }
+        // The cluster that starts at `index`, or the first one after it:
+        // its left edge, or its right edge from right to left.
+        var best: ?usize = null;
+        for (r.glyphs, 0..) |g, k| {
+            if (g.cluster < index) continue;
+            if (best == null or g.cluster < r.glyphs[best.?].cluster) best = k;
+        }
+        if (best) |k| return r.logical(r.leading(k));
+        // The end of the text: after its last cluster.
+        var last: ?usize = null;
+        for (r.glyphs, 0..) |g, k| if (last == null or g.cluster > r.glyphs[last.?].cluster) {
+            last = k;
+        };
+        const k = last orelse return r.logical(r.end_x);
+        return r.logical(if (r.glyphs[k].rtl) r.glyphs[r.groupStart(k)].x else r.groupEnd(k));
     }
 
     /// The byte index of the caret stop nearest to x.
     pub fn indexAt(r: *const Run, text: []const u8, x: i32) usize {
         var best: usize = text.len;
-        var best_d: f32 = @abs(r.end_x / r.font.scale - @as(f32, @floatFromInt(x)));
-        for (r.glyphs) |g| {
-            const d = @abs(g.x / r.font.scale - @as(f32, @floatFromInt(x)));
+        const fx: f32 = @floatFromInt(x);
+        var best_d: f32 = @abs(@as(f32, @floatFromInt(r.caretX(text, text.len))) - fx);
+        for (r.glyphs, 0..) |g, k| {
+            const at = if (r.mixed()) r.leading(k) else g.x;
+            const d = @abs(at / r.font.scale - fx);
             if (d < best_d) {
                 best_d = d;
                 best = g.cluster;
             }
         }
         return best;
+    }
+
+    /// True when a glyph of the run goes from right to left.
+    fn mixed(r: *const Run) bool {
+        for (r.glyphs) |g| if (g.rtl) return true;
+        return false;
+    }
+
+    /// The first glyph of the cluster of glyph k, in the order of the glyphs.
+    fn groupStart(r: *const Run, k: usize) usize {
+        var i = k;
+        while (i > 0 and r.glyphs[i - 1].cluster == r.glyphs[k].cluster) i -= 1;
+        return i;
+    }
+
+    /// The right edge of the cluster of glyph k: the start of the next
+    /// cluster of the line, or the end.
+    fn groupEnd(r: *const Run, k: usize) f32 {
+        var i = k;
+        while (i < r.glyphs.len and r.glyphs[i].cluster == r.glyphs[k].cluster) i += 1;
+        return if (i < r.glyphs.len) r.glyphs[i].x else r.end_x;
+    }
+
+    /// The edge of the cluster of glyph k where its text starts.
+    fn leading(r: *const Run, k: usize) f32 {
+        return if (r.glyphs[k].rtl) r.groupEnd(k) else r.glyphs[r.groupStart(k)].x;
     }
 };
 
@@ -83,6 +138,162 @@ fn ceilWidth(dev: f32, scale: f32) i32 {
 }
 
 pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
+    if (needsBidi(text)) return shapeBidi(gpa, font, text);
+    return shapeLtr(gpa, font, text);
+}
+
+/// True for text with a code point that the bidirectional algorithm can
+/// move: a letter of a right-to-left script, an Arabic digit, or a bidi
+/// control.
+fn needsBidi(text: []const u8) bool {
+    var i: usize = 0;
+    while (i < text.len) {
+        if (text[i] < 0xC2) {
+            i += 1;
+            continue;
+        }
+        const d = decode(text, i);
+        i += d.len;
+        if (d.cp < 0x590) continue;
+        switch (bidi.classOf(d.cp)) {
+            .R, .AL, .AN, .RLE, .RLO, .RLI, .FSI, .LRE, .LRO, .LRI => return true,
+            else => {},
+        }
+    }
+    return false;
+}
+
+/// `shape` for a line with right-to-left text (UAX #9).
+fn shapeBidi(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
+    var cps: std.ArrayListUnmanaged(u21) = .empty;
+    defer cps.deinit(gpa);
+    var starts: std.ArrayListUnmanaged(usize) = .empty;
+    defer starts.deinit(gpa);
+    var i: usize = 0;
+    while (i < text.len) {
+        const d = decode(text, i);
+        try cps.append(gpa, if (d.valid) d.cp else 0xFFFD);
+        try starts.append(gpa, i);
+        i += d.len;
+    }
+    try starts.append(gpa, text.len);
+    const levels = try gpa.alloc(u8, cps.items.len);
+    defer gpa.free(levels);
+    _ = try bidi.resolve(gpa, cps.items, .auto, levels);
+
+    // The runs of one level, in the order of the text. A run ends only
+    // at the end of a cluster, so a mark stays with its base.
+    const Span = struct { lo: usize, hi: usize, level: u8 };
+    var spans: std.ArrayListUnmanaged(Span) = .empty;
+    defer spans.deinit(gpa);
+    {
+        var k: usize = 0;
+        while (k < cps.items.len) {
+            var e = k + 1;
+            while (e < cps.items.len and levels[e] == levels[k]) e += 1;
+            const lo = if (spans.items.len > 0) spans.items[spans.items.len - 1].hi else 0;
+            var hi = lo;
+            while (hi < starts.items[e]) hi = seg.graphemeEnd(text, hi);
+            while (e < cps.items.len and starts.items[e] < hi) e += 1;
+            try spans.append(gpa, .{ .lo = lo, .hi = hi, .level = levels[k] });
+            k = e;
+        }
+    }
+    // The visual order of the runs (L2 on the runs).
+    const run_levels = try gpa.alloc(u8, spans.items.len);
+    defer gpa.free(run_levels);
+    for (spans.items, run_levels) |sp, *l| l.* = sp.level;
+    const order = try gpa.alloc(usize, spans.items.len);
+    defer gpa.free(order);
+    bidi.reorder(run_levels, order);
+
+    var glyphs: std.ArrayListUnmanaged(Glyph) = .empty;
+    errdefer glyphs.deinit(gpa);
+    var pen: f32 = 0;
+    var buf: std.ArrayListUnmanaged(u8) = .empty;
+    defer buf.deinit(gpa);
+    for (order) |si| {
+        const sp = spans.items[si];
+        const rtl = sp.level & 1 == 1;
+        // A bracket of a run from right to left gets its mirrored glyph:
+        // "(" shows as ")". A mirror of another UTF-8 length stays as it is,
+        // so the byte offsets of the clusters hold.
+        var part = text[sp.lo..sp.hi];
+        if (rtl) {
+            buf.clearRetainingCapacity();
+            try buf.appendSlice(gpa, part);
+            var j: usize = 0;
+            while (j < buf.items.len) {
+                const d = decode(buf.items, j);
+                if (d.valid) if (bidi.mirror(d.cp)) |m| {
+                    var tmp: [4]u8 = undefined;
+                    const n = std.unicode.utf8Encode(m, &tmp) catch d.len;
+                    if (n == d.len) @memcpy(buf.items[j..][0..n], tmp[0..n]);
+                };
+                j += d.len;
+            }
+            part = buf.items;
+        }
+        // A shaper of the system for right to left: it mirrors and
+        // places the glyphs itself, in the order of the text.
+        if (rtl) if (font.system) |s| if (s.vtable.shapeRtl) |f| {
+            var got: std.ArrayListUnmanaged(Glyph) = .empty;
+            defer got.deinit(gpa);
+            const end = try f(s.ctx, gpa, font.sys_face, font.size * font.scale, text[sp.lo..sp.hi], &got);
+            var most: u8 = 0;
+            for (got.items) |g| most = @max(most, g.face);
+            if (most > 0) if (font.fonts) |fs| try fs.linkSystem(font, most);
+            try glyphs.ensureUnusedCapacity(gpa, got.items.len);
+            var k = got.items.len;
+            while (k > 0) {
+                k -= 1;
+                var h = got.items[k];
+                h.x += pen;
+                h.cluster += @intCast(sp.lo);
+                h.rtl = true;
+                glyphs.appendAssumeCapacity(h);
+            }
+            pen += end;
+            continue;
+        };
+        var run = try shapeLtr(gpa, font, part);
+        defer run.deinit(gpa);
+        try glyphs.ensureUnusedCapacity(gpa, run.glyphs.len);
+        if (!rtl) {
+            for (run.glyphs) |g| {
+                var h = g;
+                h.x += pen;
+                h.cluster += @intCast(sp.lo);
+                glyphs.appendAssumeCapacity(h);
+            }
+        } else {
+            // The clusters from right to left: the cluster that ends at
+            // x2 in the run starts at end_x - x2.
+            var k: usize = run.glyphs.len;
+            while (k > 0) {
+                var a = k - 1;
+                while (a > 0 and run.glyphs[a - 1].cluster == run.glyphs[k - 1].cluster) a -= 1;
+                const x1 = run.glyphs[a].x;
+                const x2 = if (k < run.glyphs.len) run.glyphs[k].x else run.end_x;
+                const at = run.end_x - x2;
+                for (run.glyphs[a..k]) |g| {
+                    var h = g;
+                    h.x = pen + at + (g.x - x1);
+                    h.cluster += @intCast(sp.lo);
+                    h.rtl = true;
+                    glyphs.appendAssumeCapacity(h);
+                }
+                k = a;
+            }
+        }
+        pen += run.end_x;
+    }
+    const owned = try glyphs.toOwnedSlice(gpa);
+    return .{ .font = font, .glyphs = owned, .width = ceilWidth(pen, font.scale), .end_x = pen };
+}
+
+/// `shape` for a line from left to right.
+fn shapeLtr(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     var glyphs: std.ArrayListUnmanaged(Glyph) = .empty;
     errdefer glyphs.deinit(gpa);
     // A font of the system with a shaper of the system.

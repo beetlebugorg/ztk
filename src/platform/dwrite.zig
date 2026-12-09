@@ -523,10 +523,18 @@ const sink_vtbl: SinkVtbl = .{
     }.f,
 };
 
-/// Shapes a line with `IDWriteTextAnalyzer`: the runs of each script,
-/// then the glyphs and their places for each run on the one face.
 fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(system.Glyph)) anyerror!f32 {
-    const d = self(ctx);
+    return shapeLine(self(ctx), gpa, f, em_px, text, false, out);
+}
+
+fn vShapeRtl(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(system.Glyph)) anyerror!f32 {
+    return shapeLine(self(ctx), gpa, f, em_px, text, true, out);
+}
+
+/// Shapes a line with `IDWriteTextAnalyzer`: the runs of each script,
+/// then the glyphs and their places for each run on the one face. With
+/// `rtl`, the parts go from the right in the order of the text.
+fn shapeLine(d: *DWrite, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []const u8, rtl: bool, out: *std.ArrayListUnmanaged(system.Glyph)) anyerror!f32 {
     const an = d.analyzer orelse return error.NoShaper;
     if (text.len == 0) return 0;
     // UTF-16, and the byte index of each code unit. A bad UTF-8 byte is
@@ -562,6 +570,10 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
         }
     }.less);
     var pen: f32 = 0;
+    // The first glyph and the start of each part, for `rtl`.
+    const Part = struct { glyph: usize, x: f32 };
+    var parts: std.ArrayListUnmanaged(Part) = .empty;
+    defer parts.deinit(gpa);
     for (runs.items) |r| {
         // The parts of the run for each face: the font fallback maps the
         // characters that the face lacks to another face.
@@ -584,16 +596,25 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
                 }
             }
             const k = d.fallbackSlot(f, fid);
-            pen = try shapePart(d, gpa, an, if (k == 0) f else fid, k, .{ .pos = at, .len = n, .sa = r.sa }, units.items, bytes.items, em_px, pen, out);
+            try parts.append(gpa, .{ .glyph = out.items.len, .x = pen });
+            pen = try shapePart(d, gpa, an, if (k == 0) f else fid, k, .{ .pos = at, .len = n, .sa = r.sa }, units.items, bytes.items, em_px, pen, rtl, out);
             at += n;
         }
     }
+    // From right to left, the part that starts at x in the order of the
+    // text moves to total - x - its width.
+    if (rtl) for (parts.items, 0..) |p, pi| {
+        const end_glyph = if (pi + 1 < parts.items.len) parts.items[pi + 1].glyph else out.items.len;
+        const end_x = if (pi + 1 < parts.items.len) parts.items[pi + 1].x else pen;
+        const shift = (pen - end_x) - p.x;
+        for (out.items[p.glyph..end_glyph]) |*g| g.x += shift;
+    };
     return pen;
 }
 
 /// Shapes the part `r` of a run on the face `f`, from `pen`, and gives the
 /// glyphs `face` k. Gives the pen after the part.
-fn shapePart(d: *DWrite, gpa: std.mem.Allocator, an: *anyopaque, f: u32, k: u8, r: Run, units: []const u16, bytes: []const u32, em_px: f32, pen_in: f32, out: *std.ArrayListUnmanaged(system.Glyph)) !f32 {
+fn shapePart(d: *DWrite, gpa: std.mem.Allocator, an: *anyopaque, f: u32, k: u8, r: Run, units: []const u16, bytes: []const u32, em_px: f32, pen_in: f32, rtl: bool, out: *std.ArrayListUnmanaged(system.Glyph)) !f32 {
     const face = d.faces.items[f].face;
     var pen = pen_in;
     {
@@ -611,7 +632,7 @@ fn shapePart(d: *DWrite, gpa: std.mem.Allocator, an: *anyopaque, f: u32, k: u8, 
         while (true) {
             gids = try gpa.realloc(gids, max);
             gprops = try gpa.realloc(gprops, max);
-            const hr = com.call(HRESULT, an, analyzer_glyphs, .{ txt.ptr, r.len, face, @as(i32, 0), @as(i32, 0), &r.sa, locale.ptr, @as(?*anyopaque, null), @as(?*anyopaque, null), @as(?*anyopaque, null), @as(u32, 0), max, cmap.ptr, tprops.ptr, gids.ptr, gprops.ptr, &count });
+            const hr = com.call(HRESULT, an, analyzer_glyphs, .{ txt.ptr, r.len, face, @as(i32, 0), @as(i32, @intFromBool(rtl)), &r.sa, locale.ptr, @as(?*anyopaque, null), @as(?*anyopaque, null), @as(?*anyopaque, null), @as(u32, 0), max, cmap.ptr, tprops.ptr, gids.ptr, gprops.ptr, &count });
             if (hr == E_NOT_SUFFICIENT_BUFFER and max < 1 << 20) {
                 max *= 2;
                 continue;
@@ -623,21 +644,32 @@ fn shapePart(d: *DWrite, gpa: std.mem.Allocator, an: *anyopaque, f: u32, k: u8, 
         defer gpa.free(adv);
         const offs = try gpa.alloc(GLYPH_OFFSET, count);
         defer gpa.free(offs);
-        if (com.call(HRESULT, an, analyzer_placements, .{ txt.ptr, cmap.ptr, tprops.ptr, r.len, gids.ptr, gprops.ptr, count, face, em_px, @as(i32, 0), @as(i32, 0), &r.sa, locale.ptr, @as(?*anyopaque, null), @as(?*anyopaque, null), @as(u32, 0), adv.ptr, offs.ptr }) < 0) return error.Shape;
+        if (com.call(HRESULT, an, analyzer_placements, .{ txt.ptr, cmap.ptr, tprops.ptr, r.len, gids.ptr, gprops.ptr, count, face, em_px, @as(i32, 0), @as(i32, @intFromBool(rtl)), &r.sa, locale.ptr, @as(?*anyopaque, null), @as(?*anyopaque, null), @as(u32, 0), adv.ptr, offs.ptr }) < 0) return error.Shape;
         // The cluster of each glyph: the first code unit whose cluster
-        // map starts at or before the glyph.
+        // map starts at or before the glyph. From right to left, the pen
+        // starts at the right end and each glyph goes to the left of
+        // it, and an advance offset moves a glyph to the left.
+        var width: f32 = 0;
+        for (adv) |a| width += a;
+        var right = pen + width;
         var unit: u32 = 0;
         for (0..count) |g| {
             while (unit + 1 < r.len and cmap[unit + 1] <= g) unit += 1;
+            var x = pen + offs[g].advanceOffset;
+            if (rtl) {
+                right -= adv[g];
+                x = right - offs[g].advanceOffset;
+            }
             try out.append(gpa, .{
                 .id = gids[g],
-                .x = pen + offs[g].advanceOffset,
+                .x = x,
                 .y = -offs[g].ascenderOffset,
                 .cluster = bytes[r.pos + unit],
                 .face = k,
             });
-            pen += adv[g];
+            if (!rtl) pen += adv[g];
         }
+        if (rtl) pen += width;
     }
     return pen;
 }
@@ -650,6 +682,7 @@ const vtable: system.System.VTable = .{
     .kern = vKern,
     .raster = vRaster,
     .shape = vShape,
+    .shapeRtl = vShapeRtl,
     .fallback = vFallback,
 };
 
