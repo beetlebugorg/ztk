@@ -22,6 +22,12 @@
 //! The files are the words after `test`, or else each file
 //! `tests/*.test` below the folder of the key `tests`, in sorted order.
 //!
+//! A file can get more capabilities (ztk#1921): `--allow NAME,...` gives
+//! them to each file, and the lines `#: allow NAME ...` before the first
+//! command of a file (the form of the `ztcl` runner, `scriptallow.zig` of
+//! ztcl) give them to that file. Each one must be in the key `allow` of
+//! the project, so a test gets no more than the app.
+//!
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -33,13 +39,17 @@ const App = @import("app.zig").App;
 const Headless = @import("platform/headless.zig").Headless;
 
 pub const usage =
-    \\usage: ztk test [FILE ...]
+    \\usage: ztk test [--allow NAME,...] [FILE ...]
     \\
     \\Runs the test files of the project of this folder (ztcl.project) with
     \\Tk on the headless backend: the words, or else each file *.test in the
     \\folder of the key tests. Each file runs in a new interpreter with the
     \\project at //zipfs:/app and the package tcltest. The status is 0 when
     \\each test passes.
+    \\
+    \\A file has only the capability embedded. --allow gives more to each
+    \\file, and the lines "#: allow NAME ..." at the top of a file give more
+    \\to that file. Each one must be in the key allow of the project.
     \\
 ;
 
@@ -53,7 +63,7 @@ fn writeTo(ctx: ?*anyopaque, bytes: []const u8) void {
 /// Runs the test file `name` of the payload in a new interpreter and a
 /// new headless app, with the output to `out`. Gives the counts, or null
 /// after an error of the file, which goes to `out`.
-pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, out: *Io.Writer) !?Counts {
+pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u32, out: *Io.Writer) !?Counts {
     var it: ztcl.Interp = undefined;
     try it.init(gpa);
     defer it.deinit();
@@ -64,7 +74,7 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
         return null;
     };
     try it.setTclVersion(tcl);
-    try it.allow(@backingInt(ztcl.interp.Capability.embedded));
+    try it.allow(@backingInt(ztcl.interp.Capability.embedded) | grants);
     const head = try Headless.init(gpa);
     defer head.deinit();
     const app = try App.init(gpa, &it, .{
@@ -119,9 +129,37 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
         } else false;
         if (!seen) try entries.append(a, f);
     }
+    // The capabilities that a test can get: those of the project.
+    const proj_bits = bitsOf(proj.allow) orelse {
+        try err.writeAll("ztk test: the key allow of ztcl.project has an unknown capability\n");
+        return 1;
+    };
+    var given: u32 = 0;
+    var words: std.ArrayList([]const u8) = .empty;
+    var k: usize = 0;
+    while (k < args.len) : (k += 1) {
+        const w = args[k];
+        const list = if (std.mem.eql(u8, w, "--allow")) blk: {
+            k += 1;
+            if (k == args.len) {
+                try err.writeAll("ztk test: --allow needs a list of capabilities\n");
+                return 2;
+            }
+            break :blk args[k];
+        } else if (std.mem.startsWith(u8, w, "--allow=")) w["--allow=".len..] else {
+            try words.append(a, w);
+            continue;
+        };
+        var it = std.mem.tokenizeAny(u8, list, ", ");
+        while (it.next()) |n| given |= ztcl.interp.Capability.parse(n) orelse {
+            try err.print("ztk test: --allow: unknown capability \"{s}\"\n", .{n});
+            return 2;
+        };
+    }
+    if (!try within(a, err, "--allow", given, proj_bits)) return 1;
     var names: std.ArrayList([]const u8) = .empty;
-    if (args.len > 0) {
-        for (args) |w| {
+    if (words.items.len > 0) {
+        for (words.items) |w| {
             const name = try a.dupe(u8, w);
             std.mem.replaceScalar(u8, name, '\\', '/');
             const found = for (entries.items) |e| {
@@ -154,7 +192,22 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
     var sum: Counts = .{};
     var bad: u32 = 0;
     for (names.items) |name| {
-        const c = try runFile(gpa, io, payload, tcl, name, out) orelse {
+        const data = for (entries.items) |e| {
+            if (std.mem.eql(u8, e.name, name)) break e.data;
+        } else "";
+        const lines: u32 = switch (try ztcl.scriptallow.parse(a, data)) {
+            .ok => |req| req.allow,
+            .err => |e| {
+                try out.print("{s}:{d}: {s}\n", .{ name, e.line, e.msg });
+                bad += 1;
+                continue;
+            },
+        };
+        if (!try within(a, out, name, lines, proj_bits)) {
+            bad += 1;
+            continue;
+        }
+        const c = try runFile(gpa, io, payload, tcl, name, given | lines, out) orelse {
             bad += 1;
             try out.flush();
             continue;
@@ -171,7 +224,36 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
     return if (sum.failed == 0 and bad == 0) 0 else 1;
 }
 
+/// The bits of the names of the key allow, or null with an unknown name.
+fn bitsOf(allow: []const []const u8) ?u32 {
+    var bits: u32 = 0;
+    for (allow) |n| bits |= ztcl.interp.Capability.parse(std.mem.trim(u8, n, " \t")) orelse return null;
+    return bits;
+}
+
+/// True when each capability of `bits` is in `allowed`. Else it prints
+/// the others, with `what` (--allow or the name of the file).
+fn within(a: Allocator, w: *Io.Writer, what: []const u8, bits: u32, allowed: u32) !bool {
+    const extra = bits & ~allowed;
+    if (extra == 0) return true;
+    var names: std.ArrayList(u8) = .empty;
+    inline for (comptime std.enums.values(ztcl.interp.Capability)) |c| {
+        const bit: u32 = @backingInt(c);
+        if (bit != 0 and std.math.isPowerOfTwo(bit) and extra & bit != 0) {
+            if (names.items.len > 0) try names.append(a, ',');
+            try names.appendSlice(a, @tagName(c));
+        }
+    }
+    const one = std.mem.indexOfScalar(u8, names.items, ',') == null;
+    try w.print("ztk test: {s}: the {s} {s} {s} not in the key allow of ztcl.project\n", .{ what, if (one) "capability" else "capabilities", names.items, if (one) "is" else "are" });
+    return false;
+}
+
 fn counts(text: []const u8) !Counts {
+    return countsWith(text, 0);
+}
+
+fn countsWith(text: []const u8, grants: u32) !Counts {
     var out_buf: [8192]u8 = undefined;
     var out: Io.Writer = .fixed(&out_buf);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -180,7 +262,7 @@ fn counts(text: []const u8) !Counts {
         .{ .name = "lib/x.tcl", .data = "proc twice {n} { expr {2 * $n} }" },
         .{ .name = "tests/x.test", .data = text },
     }, false);
-    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", &out)) orelse error.TestUnexpectedResult;
+    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", grants, &out)) orelse error.TestUnexpectedResult;
 }
 
 test "ztk test: a file with widgets, the project, and the counts of each kind" {
@@ -206,4 +288,22 @@ test "ztk test: the file has no capability of the host" {
         \\test socket-1 {} -body { llength [info commands socket] } -result 0
     );
     try std.testing.expectEqual(Counts{ .total = 3, .passed = 3 }, c);
+}
+
+test "ztk test: a grant gives the file the commands of a capability" {
+    const t1 = "test audio-1 {} -body { llength [info commands ztcl::audio] } -result 1";
+    try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
+    try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.audio)));
+}
+
+test "ztk test: a grant must be in the key allow of the project" {
+    var buf: [256]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    const audio: u32 = @backingInt(ztcl.interp.Capability.audio);
+    const exec: u32 = @backingInt(ztcl.interp.Capability.exec);
+    try std.testing.expect(try within(std.testing.allocator, &w, "--allow", audio, audio | exec));
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expect(!try within(arena.allocator(), &w, "--allow", audio | exec, audio));
+    try std.testing.expectEqualStrings("ztk test: --allow: the capability exec is not in the key allow of ztcl.project\n", w.buffered());
 }

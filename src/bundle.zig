@@ -399,6 +399,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
             return 1;
         };
     }
+    if (!try clearApp(io, err, out_path)) return 1;
     try cwd.createDirPath(io, out_path);
     var app = try cwd.openDir(io, out_path, .{});
     defer app.close(io);
@@ -1095,6 +1096,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         };
     }
 
+    if (!try clearApp(io, err, out_path)) return 1;
     try cwd.createDirPath(io, out_path);
     var app = try cwd.openDir(io, out_path, .{});
     defer app.close(io);
@@ -1760,9 +1762,41 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     return 0;
 }
 
-/// The output path of `ztk bundle` with no -o: the app name with a
-/// capital first letter and `.app` for macOS and iOS (the host or the
-/// --target), the name and `.apk` for Android, else the name as it is.
+/// An app that `ztk bundle` writes again goes away first, so no file of
+/// the old app stays in it, and codesign seals only the new files
+/// (ztk#1921). A folder at the path with no Info.plist is no app, and
+/// gives an error. Gives false after an error.
+fn clearApp(io: Io, err: *Io.Writer, out_path: []const u8) !bool {
+    const cwd = Io.Dir.cwd();
+    var dir = cwd.openDir(io, out_path, .{ .iterate = true }) catch |e| switch (e) {
+        error.FileNotFound => return true,
+        else => {
+            try err.print("ztk bundle: {s}: {s}\n", .{ out_path, @errorName(e) });
+            return false;
+        },
+    };
+    defer dir.close(io);
+    const is_app = for ([_][]const u8{ "Contents/Info.plist", "Info.plist" }) |f| {
+        if (dir.access(io, f, .{})) |_| break true else |_| {}
+    } else false;
+    if (!is_app) {
+        var walk = dir.iterate();
+        if (try walk.next(io) == null) return true;
+        try err.print("ztk bundle: {s} is a folder with no Info.plist, so it is no app: give another -o\n", .{out_path});
+        return false;
+    }
+    cwd.deleteTree(io, out_path) catch |e| {
+        try err.print("ztk bundle: cannot remove the old app {s}: {s}\n", .{ out_path, @errorName(e) });
+        return false;
+    };
+    return true;
+}
+
+/// The output path of `ztk bundle` with no -o: the app name as the
+/// project writes it, and `.app` for macOS (the host or the --target),
+/// `-ios.app` or `-ios-simulator.app` for iOS, so the apps of each target
+/// have their own folder (ztk#1921), the name and `.apk` for Android,
+/// else the name as it is.
 fn defaultOut(a: std.mem.Allocator, name: ?[]const u8, target: ?[]const u8) !?[]const u8 {
     const n = name orelse return null;
     if (n.len == 0) return null;
@@ -1771,16 +1805,22 @@ fn defaultOut(a: std.mem.Allocator, name: ?[]const u8, target: ?[]const u8) !?[]
         (tg.len == 0 and @import("builtin").os.tag == .macos);
     if (std.mem.indexOf(u8, tg, "android") != null) return try std.fmt.allocPrint(a, "{s}.apk", .{n});
     if (!apple) return n;
-    const out = try std.fmt.allocPrint(a, "{s}.app", .{n});
-    out[0] = std.ascii.toUpper(out[0]);
-    return out;
+    if (std.mem.endsWith(u8, tg, "-ios-simulator")) return try std.fmt.allocPrint(a, "{s}-ios-simulator.app", .{n});
+    if (std.mem.endsWith(u8, tg, "-ios")) return try std.fmt.allocPrint(a, "{s}-ios.app", .{n});
+    return try std.fmt.allocPrint(a, "{s}.app", .{n});
 }
 
 test "bundle: the output with no -o comes from the name" {
     const a = std.testing.allocator;
     const mac = try defaultOut(a, "workhorse", "aarch64-macos");
     defer a.free(mac.?);
-    try std.testing.expectEqualStrings("Workhorse.app", mac.?);
+    try std.testing.expectEqualStrings("workhorse.app", mac.?);
+    const sim = try defaultOut(a, "click-pocket", "aarch64-ios-simulator");
+    defer a.free(sim.?);
+    try std.testing.expectEqualStrings("click-pocket-ios-simulator.app", sim.?);
+    const phone = try defaultOut(a, "click-pocket", "aarch64-ios");
+    defer a.free(phone.?);
+    try std.testing.expectEqualStrings("click-pocket-ios.app", phone.?);
     const android = try defaultOut(a, "workhorse", "aarch64-linux-android");
     defer a.free(android.?);
     try std.testing.expectEqualStrings("workhorse.apk", android.?);

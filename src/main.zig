@@ -37,10 +37,11 @@ const usage =
     \\       ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
+    \\       ztk --ios [--device NAME] [--yes] run [ARG...]             the same with the project of this folder; ztk run --ios [ARG...] too
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
-    \\       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
+    \\       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
     \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
     \\  --headless               use the headless backend and the CPU renderer
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -690,12 +691,17 @@ fn mainHost(init: std.process.Init) !void {
     // the app, reads no flag, and gives each word to the script.
     const own_app = ztk.appbin.own(io, arena) catch |e| fail(err, "ztk: cannot read the app in this program: {s}\n", .{@errorName(e)});
     if (own_app != null) rest = args[1..];
+    // A program in a macOS or iOS app runs the main script of the app, and
+    // each word of the command line is an argument of the script: `run`,
+    // `test`, and the other words of ztk go to the script too (ztk#1921).
+    const in_bundle = if (own_app == null) ztk.bundle.start(io, arena) else null;
+    const plain = own_app == null and in_bundle == null;
     // `ztk run [flags] [ARG...]`: the project of this folder, as the
     // payload of a bundled app (runproject.zig).
     var run_payload: ?[]u8 = null;
     var run_net: ?[]const u8 = null;
     var run_prep: ?ztk.runproject.Prepared = null;
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
         const prep = (ztk.runproject.prepare(io, arena, Io.Dir.cwd(), err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
             err.flush() catch {};
             std.process.exit(1);
@@ -704,12 +710,12 @@ fn mainHost(init: std.process.Init) !void {
         run_net = prep.net;
         run_prep = prep;
     }
-    if (own_app == null and args.len == 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "list")) {
+    if (plain and args.len == 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "list")) {
         ztk.direct.list(gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
         try out.flush();
         std.process.exit(0);
     }
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "test")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "test")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.testproject.usage);
             try out.flush();
@@ -726,11 +732,11 @@ fn mainHost(init: std.process.Init) !void {
     // capability for MS milliseconds. Each error goes to stderr with its
     // stack, after `webcheck.record_mark`.
     var web_check_ms: ?u32 = null;
-    if (own_app == null and run_payload == null and args.len > 3 and std.mem.eql(u8, args[1], "--web-check-run")) {
+    if (plain and run_payload == null and args.len > 3 and std.mem.eql(u8, args[1], "--web-check-run")) {
         run_payload = Io.Dir.cwd().readFileAlloc(io, args[2], arena, .limited(256 << 20)) catch |e| fail(err, "ztk: {s}: {s}\n", .{ args[2], @errorName(e) });
         web_check_ms = std.fmt.parseInt(u32, args[3], 10) catch fail(err, "ztk: --web-check-run: bad time \"{s}\"\n", .{args[3]});
     }
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "runtime")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.runtimecmd.usage);
             try out.flush();
@@ -743,7 +749,7 @@ fn mainHost(init: std.process.Init) !void {
     }
     // `ztk get`: the packages of ztk, such as the Chromium engine of
     // ztk::webview (bundle/getcmd.zig, ztk#1871).
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "get")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "get")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.getcmd.usage);
             try out.flush();
@@ -755,7 +761,7 @@ fn mainHost(init: std.process.Init) !void {
         std.process.exit(code);
     }
     // `ztk sdk`: the SDK of libztk for C, Go, and Rust (bundle/sdkcmd.zig).
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "sdk")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "sdk")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.sdkcmd.usage);
             try out.flush();
@@ -766,7 +772,7 @@ fn mainHost(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(code);
     }
-    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "bundle")) {
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "bundle")) {
         // `ztk bundle --help` and `-h`: the options of bundle, with the
         // exit code 0.
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
@@ -778,9 +784,6 @@ fn mainHost(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(code);
     }
-    // A program in a macOS app runs the main script of the app, and each
-    // word of the command line is an argument of the script.
-    const in_bundle = if (own_app == null) ztk.bundle.start(io, arena) else null;
     if (in_bundle) |b| {
         script = b.main;
         root_dir = b.root;
@@ -1024,8 +1027,16 @@ fn mainHost(init: std.process.Init) !void {
         }
     }
     if (ios_sim) {
-        const main_script = script orelse fail(err, "ztk: --ios needs a script\n", .{});
-        const code = ztk.iosrun.run(io, arena, init.environ_map, .{ .script = main_script, .files = rest, .device = device, .allow = allow_text, .tcl = tcl_text, .yes = run_yes }, err) catch |e| fail(err, "ztk --ios: {s}\n", .{@errorName(e)});
+        // `ztk --ios`, `ztk --ios run [ARG ...]`, and `ztk run --ios [ARG
+        // ...]` run the project of this folder (ztk#1921). A file named
+        // run in the folder is the script, as before.
+        const project = run_payload != null or script == null or
+            (std.mem.eql(u8, script.?, "run") and if (Io.Dir.cwd().access(io, "run", .{})) |_| false else |_| true);
+        const opts: ztk.iosrun.Options = if (project)
+            .{ .script = null, .args = rest, .device = device, .allow = allow_text, .tcl = tcl_text, .yes = run_yes }
+        else
+            .{ .script = script.?, .files = rest, .device = device, .allow = allow_text, .tcl = tcl_text, .yes = run_yes };
+        const code = ztk.iosrun.run(io, arena, init.environ_map, opts, err) catch |e| fail(err, "ztk --ios: {s}\n", .{@errorName(e)});
         err.flush() catch {};
         std.process.exit(code);
     }

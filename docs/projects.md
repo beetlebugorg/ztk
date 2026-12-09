@@ -27,6 +27,8 @@ allow    {file channels clock}
 - The files of `main`, `files`, and `data` go into a payload, the same one as `ztk bundle` makes. The program sees them at `//zipfs:/app/`, read-only, so `[file dirname [info script]]` and `source` find the files of the project. A file that the project file does not list is not there.
 - The app has the capabilities of `allow`, and no other: also not the defaults of ztk. `ztk run` asks for them before the run. `ztk run --allow` gives the answer in advance, as `ztcl run --allow` does, for a run with no terminal or window; a capability of `--allow` that is not in `allow` does not go to the app.
 - The flags of ztk come after `run`, such as `--headless`, `--dark`, or `--root DIR`. The first word that is not a flag of ztk starts the words of the script: `ztk run --root . -demo` gives `-demo` to the script.
+- On macOS, `ztk run --ios [ARG ...]`, or `ztk --ios run [ARG ...]`, runs the project as an app in the iOS Simulator, as `ztk --ios main.tcl` runs a script. The app has `main`, `files`, `data`, the key `allow`, and the keys of `targets` for iOS, as with `ztk bundle --target aarch64-ios-simulator`. `--allow` adds to the key `allow`, and the words after the flags go to the script.
+- A bundled app reads no `ztcl.project`, and gives each word of its command line to its script: `MyApp.app/Contents/MacOS/myapp run test` runs the main script of the app with the words `run test`.
 
 ## Bundle a project
 
@@ -37,7 +39,7 @@ cd examples/usecases/csv-window
 ztk bundle
 ```
 
-With no `-o`, the key `name` gives the output: `Csv-window.app` on macOS, and the program `csv-window` on Linux and Windows. With `--target`, the target picks the form: an `.app` for macOS and iOS, and an `.apk` for Android. `-o` gives another path.
+With no `-o`, the key `name` gives the output, as the project writes it: `csv-window.app` on macOS, and the program `csv-window` on Linux and Windows. With `--target`, the target picks the form: `csv-window.app` for macOS, `csv-window-ios.app` for an iOS device, `csv-window-ios-simulator.app` for the iOS Simulator, and `csv-window.apk` for Android. Each target has its own folder, so a Mac app and a Simulator app of one project can stay side by side. `-o` gives another path. A bundle into an app that exists replaces that app.
 
 The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
 
@@ -63,6 +65,13 @@ tests/twice.test:	Total	2	Passed	2	Skipped	0	Failed	0
 
 - Each file runs in a new interpreter and a new app. The files of `main`, `files`, `data`, and `tests` are at `//zipfs:/app/`, as with `ztk run`.
 - The file has the capability `embedded` only, as in `ztcl test`: no file of the host, no channel, no process, no socket, and no clock.
+- A file can get more capabilities from the key `allow` of the project. `ztk test --allow audio` gives `audio` to each file, and a line `#: allow audio` at the top of a file, before its first command, gives it to that file. A capability that the key `allow` does not have is an error:
+
+  ```tcl
+  # tests/sound.test
+  #: allow audio
+  test sound-1 {} -body { llength [info commands ztcl::audio] } -result 1
+  ```
 - The commands of tcltest are there: `test`, with its short form and the options `-constraints`, `-setup`, `-body`, `-cleanup`, `-result`, `-returnCodes`, `-match`, `-output`, and `-errorOutput`, and `testConstraint`, `customMatch`, and `cleanupTests`. It is the tcltest of `ztcl test`, a part of the package of Tcl.
 - A failed test prints the report of tcltest. An error of a file counts as a failure of the file. `exit` in a file is an error.
 - The status is 0 when each test passes, and 1 otherwise, so a CI job can run `ztk test`.
