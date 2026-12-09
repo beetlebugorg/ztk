@@ -666,11 +666,12 @@ test "api: the C ABI runs a widget command from the handle, as Tcl would" {
     _ = try c.runWidgetText(h, &.{ p, .{ .str = "get" } });
     try t.expectEqualStrings("1", try ui.it.str(try ui.it.eval("set ::seen")));
 
-    // After a script deleted the command, the call goes through Tcl too.
+    // A delete of the command destroys the widget, as in Tk, so a call
+    // through the handle finds no widget.
     const e2 = (try api.TtkEntry.create(&ui, ui.root(), .{})).widget;
     const h2 = try c.handle(e2.path);
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "rename {s} {{}}", .{e2.path}));
-    try t.expectError(error.Refused, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
+    try t.expectError(error.Destroyed, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
 }
 
 test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {

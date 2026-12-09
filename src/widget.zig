@@ -754,6 +754,10 @@ fn finish(w: *Widget) void {
 fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     const h: *Handle = @ptrCast(@alignCast(c.ctx orelse return));
     h.command = null;
+    // A delete of the command, such as `rename .b {}`, destroys the
+    // widget, as in Tk. A delete of an import key leaves it.
+    if (c.imported) return;
+    if (h.widget) |w| destroy(w);
 }
 
 /// Ends the command of the widget. The handle gets null at once. The key
