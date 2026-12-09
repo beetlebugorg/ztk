@@ -118,7 +118,7 @@ go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk@latest install
 go build -o app && ./app
 ```
 
-A Go app needs no `ztk` program and no `ztk sdk env`: the command `ztk-sdk` of the module downloads and checks the SDK of the version of the module, and sets `go env PKG_CONFIG` so that `go build` finds it. The binding links through `pkg-config` and the `ztk.pc` of the SDK, so with no SDK `go build` stops with `Package ztk was not found`. The Go module has only the binding and its headers: cgo compiles the binding in some seconds, and no code of ztk. On Windows, put the folder `lib` of the SDK on `PATH` to run the app. [The README of the binding](https://github.com/beetlebugorg/ztk/tree/main/bindings/go) has the details.
+A Go app needs no `ztk` program and no `ztk sdk env`: the command `ztk-sdk` of the module downloads and checks the SDK of the version of the module, and sets `go env PKG_CONFIG` so that `go build` finds it. The binding links through `pkg-config` and the `ztk.pc` of the SDK, so with no SDK `go build` stops with `Package ztk was not found`. The Go module has only the binding and its headers: cgo compiles the binding in some seconds, and no code of ztk. On Windows, put the folder `bin` of the SDK on `PATH` to run the app, and set a C compiler for cgo, such as `zig cc`. [The README of the binding](https://github.com/beetlebugorg/ztk/tree/main/bindings/go) has the details.
 
 <!-- tab: Rust -->
 

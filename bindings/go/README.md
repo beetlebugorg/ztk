@@ -16,7 +16,9 @@ go build
 
 After an update of the module, run the install command again: it gets the SDK of the new version.
 
-On Windows, put the folder `lib` of the SDK on `PATH` to run the program: it has the DLLs of ztk. The install command prints the folder.
+cgo needs a C compiler: gcc or clang on Linux, the command line tools of Xcode on macOS, and on Windows a gcc of MinGW-w64 or `zig cc` (`set CC=zig cc`). With no compiler, go turns cgo off, and the build stops with `undefined: Widget`.
+
+On Windows, put the folder `bin` of the SDK on `PATH` to run the program: it has the DLLs of ztk. The install command prints the folder.
 
 With no SDK, `go build` stops with `Package ztk was not found in the pkg-config search path`, or with no `pkg-config` program, `exec: "pkg-config": executable file not found`. Run the install command.
 
