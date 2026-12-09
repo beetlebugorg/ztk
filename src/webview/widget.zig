@@ -403,7 +403,8 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         .frame => {
             const v = d.view orelse return;
             if (engine.takeFrame(v, &d.pixels, app.gpa)) |size| {
-                if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
+                // A wasm build has no standard error, and no web engine either.
+                if (comptime !builtin.cpu.arch.isWasm()) if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
                 d.pw = size[0];
                 d.ph = size[1];
                 d.version +%= 1;
