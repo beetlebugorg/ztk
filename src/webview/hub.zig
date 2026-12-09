@@ -38,6 +38,9 @@ pub const Kind = enum(u8) {
     frame,
     /// The process of the page stopped: the reason in `text`.
     crashed,
+    /// A field of the page took the focus (`text` "1") or lost it ("0"),
+    /// for an engine whose page gets its keys from a script (iOS).
+    editing,
 };
 
 pub const Msg = struct {

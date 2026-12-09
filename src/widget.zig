@@ -308,6 +308,11 @@ pub const Class = struct {
     /// clip of the widget takes it (`paint.reach`).
     part_overflow: ?*const fn (w: *Widget) i32 = null,
     focusable: bool = false,
+    /// True while a widget that is no text widget takes typed text, such
+    /// as a web view with a field of its page in focus: the input method
+    /// and the soft keyboard turn on for it (`textinput.sync`), with no
+    /// text, caret, or selection of the widget.
+    wants_text: ?*const fn (w: *const Widget) bool = null,
     /// True for a class of the older option table of Tk (the canvas):
     /// `configure` gives a synonym as its name and the database name of
     /// its target, {-bd borderWidth}, and the others {-bd -borderwidth}.

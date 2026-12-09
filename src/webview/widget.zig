@@ -81,6 +81,7 @@ pub const class: widget.Class = .{
     .tk_class = "Webview",
     .role = "document",
     .focusable = true,
+    .wants_text = wantsText,
     .specs = &specs,
     .init = init,
     .deinit = deinit,
@@ -141,6 +142,9 @@ const Data = struct {
     created_us: i64 = 0,
     /// Set by `teardown`: a wait ends with `ZTK WEBVIEW DESTROYED`.
     gone: bool = false,
+    /// A field of the page has the focus (`hub.Kind.editing`): the soft
+    /// keyboard shows while the widget has the focus too.
+    editing: bool = false,
 };
 
 /// A line of ZTK_WEBVIEW_STATS on standard error. An app of iOS stops
@@ -153,6 +157,11 @@ fn stats(comptime fmt: []const u8, args: anytype) void {
         const line = std.fmt.bufPrint(&buf, fmt, args) catch return;
         _ = std.c.write(2, line.ptr, line.len);
     } else std.debug.print(fmt, args);
+}
+
+fn wantsText(w: *const Widget) bool {
+    const d = data(w);
+    return d.view != null and d.editing;
 }
 
 fn data(w: *const Widget) *Data {
@@ -512,12 +521,17 @@ fn handle(w: *Widget, m: hub.Msg) !void {
             try setText(app, &d.url, m.text);
             app.virtualEventData(w, "WebviewNavigate", m.text);
         },
-        .loaded => app.virtualEventData(w, "WebviewLoaded", m.text),
+        .loaded => {
+            // A new page has no field in focus yet.
+            d.editing = false;
+            app.virtualEventData(w, "WebviewLoaded", m.text);
+        },
         .navigate => {
             const allow = navigate(w, m.text);
             if (d.view) |v| engine.decide(v, m.token, allow);
         },
         .crashed => {},
+        .editing => d.editing = std.mem.eql(u8, m.text, "1"),
         .message => try message(w, m.text),
     }
 }

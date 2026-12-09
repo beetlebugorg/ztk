@@ -312,6 +312,8 @@ pub fn create(id: u32, o: Options) !*View {
     objc.setData(handler, v);
     v.handler = handler;
     objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, ucc, "addScriptMessageHandler:name:", .{ handler, objc.tempString("ztk") });
+    // iOS: `input.js` tells when a field of the page takes the focus.
+    if (is_ios) objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, ucc, "addScriptMessageHandler:name:", .{ handler, objc.tempString("ztkInput") });
     const script_obj = objc.call(fn (Class, Sel) callconv(.c) Id, cls("WKUserScript"), "alloc", .{});
     // WKUserScriptInjectionTimeAtDocumentStart, the main frame only.
     const script = objc.call(fn (Id, Sel, Id, isize, bool) callconv(.c) Id, script_obj, "initWithSource:injectionTime:forMainFrameOnly:", .{ objc.tempString(o.bridge), 0, true });
@@ -421,6 +423,7 @@ pub fn destroy(v: *View) void {
         const cfg = objc.call(fn (Id, Sel) callconv(.c) Id, web, "configuration", .{});
         const ucc = objc.call(fn (Id, Sel) callconv(.c) Id, cfg, "userContentController", .{});
         objc.call(fn (Id, Sel, Id) callconv(.c) void, ucc, "removeScriptMessageHandlerForName:", .{objc.tempString("ztk")});
+        if (is_ios) objc.call(fn (Id, Sel, Id) callconv(.c) void, ucc, "removeScriptMessageHandlerForName:", .{objc.tempString("ztkInput")});
     }
     if (is_ios) if (v.web) |web| objc.call(fn (Id, Sel) callconv(.c) void, web, "removeFromSuperview", .{});
     if (v.win) |win| {
@@ -761,7 +764,8 @@ fn onMessage(self: Id, _: Sel, _: Id, msg: Id) callconv(.c) void {
     // The bridge sends strings; another value goes as its description.
     const is_string = objc.call(fn (Id, Sel, Class) callconv(.c) bool, body, "isKindOfClass:", .{cls("NSString")});
     const s = if (is_string) body else objc.call(fn (Id, Sel) callconv(.c) Id, body, "description", .{});
-    hub.push(v.id, .message, objc.utf8(s), 0);
+    const handler_name = objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, msg, "name", .{}));
+    hub.push(v.id, if (std.mem.eql(u8, handler_name, "ztkInput")) .editing else .message, objc.utf8(s), 0);
 }
 
 fn onFinish(self: Id, _: Sel, web: Id, _: ?Id) callconv(.c) void {

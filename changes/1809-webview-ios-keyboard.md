@@ -1,0 +1,1 @@
+- **The soft keyboard of iOS types into a page of `ztk::webview`** (#1809): the keyboard shows while a field of the page has the focus, and its text, a delete, and a new line go into the field. A widget class can ask for the input method with `wants_text`, which the web view uses.

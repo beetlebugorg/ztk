@@ -21,7 +21,7 @@ xcrun simctl launch booted org.ztk.Snake
 
 `tests/ios-ime.sh` checks the text input of the soft keyboard (`src/platform/ios/textinput.zig`) in an entry and in a text widget of `tests/ios/ime.tcl`: typed text, a replace of autocorrect, a new line, and the marked text of an input method with its commit. `ZTK_TEST_TEXT` calls the methods of `UITextInput` that the keyboard calls, because `simctl` has no command for a touch on the keys; a swipe word on the keys is not tested. After the edits, the rectangle of `firstRectForRange:`, where the keyboard shows its candidates, must be the insert cursor of the widget (`textCaret` of the core).
 
-`tests/ios-webview.sh` runs the contract of `ztk::webview` (`tests/webview/contract.tcl`) and its input checks (`tests/webview/input.tcl`) in the Simulator, each as an app of `ztk bundle --allow webview`. The engine is `src/webview/wk.zig`; the input goes to the page through `src/webview/input.js`, and the input checks drive it with `ztk::inject`.
+`tests/ios-webview.sh` runs the contract of `ztk::webview` (`tests/webview/contract.tcl`) and its input checks (`tests/webview/input.tcl`) in the Simulator, each as an app of `ztk bundle --allow webview`. The engine is `src/webview/wk.zig`; the input goes to the page through `src/webview/input.js`, and the input checks drive it with `ztk::inject`. `tests/ios/webview-keys.tcl` then checks the soft keyboard for a field of the page with `ZTK_TEST_TAPS` and `ZTK_TEST_TEXT`; the part `<RESPONDER>` of `ZTK_TEST_TEXT` prints whether the view of ztk is the first responder.
 
 ## A device
 
