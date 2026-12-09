@@ -1,0 +1,1 @@
+- **The unit tests build in 4 parts in CI and in the release**: `zig build test -Dtest-group=N`, N from 1 to 4. One compile of all the tests needed more than 6 GB of address space; each part needs at most 3.9 GB. `zig build test` with no option still runs each test.
