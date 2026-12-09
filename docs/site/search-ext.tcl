@@ -92,11 +92,13 @@ proc ztk::search::slug {page} {
     lindex [split [string trim $page /] /] end
 }
 
-# panel.tcl reads $fm::find::pages and $fm::find::entries in the
-# namespace fm::panel. Tcl looks up such a relative name in the current
-# namespace and then in the global one; ztcl looks only in the current
-# one, so the pane of a command stopped after its usage line (ztk#1869).
-# A link from fm::panel::fm::find to fm::find gives both the same value.
+# panel.tcl of Flight Manual up to flight-manual#188 reads
+# $fm::find::pages and $fm::find::entries in the namespace fm::panel. In
+# Tcl 9, which ztcl follows, a relative name is looked up only in the
+# current namespace (TIP 278), so the pane of a command stopped after
+# its usage line (ztk#1869). A link from fm::panel::fm::find to fm::find
+# gives both the same value until the docs workflow uses a release of
+# Flight Manual with the fix.
 namespace eval ::fm::panel::fm::find {
     namespace upvar ::fm::find pages pages entries entries
 }
@@ -108,7 +110,12 @@ namespace eval ::fm::panel::fm::find {
 # inspector of the browser find it: panel.tcl writes it only to the
 # standard error of the interpreter, which the page does not show.
 proc ztk::search::preview {el r query} {
-    if {!$::fm::panel::page && $::fm::panel::runHere && [dict get $r kind] in {command subcommand} && [dict get $r data] ne ""} {
+    # Only Tcl runs in the page. The search page can start before
+    # tabs.js gives the language, so its run box goes here.
+    if {[lang] ne "Tcl"} {
+        foreach x [dom queryAll $el .fm-run] { dom remove $x }
+    }
+    if {!$::fm::panel::page && $::fm::panel::live && [lang] eq "Tcl" && [dict get $r kind] in {command subcommand} && [dict get $r data] ne ""} {
         fm::panel::runBox $el $r
     }
     if {[catch {previewBody $el $r $query} msg]} {
@@ -125,7 +132,7 @@ proc ztk::search::previewBody {el r query} {
     set ls [liveSlug $r]
     if {$ls ne "" && [liveLook $el $r $ls]} {
         # The usage line and the first example follow, with "Run it here".
-    } elseif {[fm::panel::partPreview $el $r]} {
+    } elseif {[partIn $el $r $slug]} {
         # The part of the page shows the sheet of the widget: one sample,
         # its states, and its colors. Then the pane needs no picture of
         # its own.
@@ -136,7 +143,77 @@ proc ztk::search::previewBody {el r query} {
         look $el $r $slug
     }
     # Else the usage line and the first example.
-    fm::panel::commandPreview $el $r $query
+    commandBody $el $r $query
+}
+
+# The part of the page of the result R in EL, as fm::panel::partPreview
+# shows it, with a note above it when the language of the menu is not
+# Tcl and the command SLUG has no example in that language. 1 when the
+# pane has the part.
+proc ztk::search::partIn {el r slug} {
+    variable langCode
+    set l [lang]
+    set n ""
+    if {$l ne "Tcl" && ![dict exists $langCode $slug $l]} {
+        set n [dom create p]
+        dom class $n add lang-note
+        dom text $n "The code of this command is in Tcl only."
+        dom append $el $n
+    }
+    if {[fm::panel::partPreview $el $r]} { return 1 }
+    if {$n ne ""} { dom remove $n }
+    return 0
+}
+
+# The language of the menu of the page (docs/site/tabs.js keeps it in
+# the attribute data-lang of <body>): Tcl, C, Zig, Go, or Rust.
+proc ztk::search::lang {} {
+    set b [dom query body]
+    set l [expr {$b eq "" ? "" : [dom attr $b data-lang]}]
+    expr {$l eq "" ? "Tcl" : $l}
+}
+
+# The pane of a command after its picture: the usage line, the
+# description, the first example, and the options. In C, Zig, Go, and
+# Rust, the example is the first example of the page of the reference in
+# that language (langCode, of assets/ztk-lang.tcl), with no "Run it
+# here": only Tcl runs in the page. A command with no example in that
+# language shows the Tcl example, with a note.
+proc ztk::search::commandBody {el r query} {
+    variable langCode
+    set l [lang]
+    if {$l eq "Tcl"} { return [fm::panel::commandPreview $el $r $query] }
+    set u [dom create p]
+    dom class $u add fm-usage
+    dom text $u [dict get $r line]
+    dom append $el $u
+    fm::panel::describe $el $r
+    set slug [slug [dict get $r page]]
+    if {[dict exists $langCode $slug $l]} {
+        set box [dom create div]
+        dom class $box add ztk-lang-ex
+        dom attr $box data-lang $l
+        dom html $box [dict get $langCode $slug $l]
+        dom append $el $box
+    } else {
+        set n [dom create p]
+        dom class $n add lang-note
+        dom text $n "No $l version of this example yet: it is in Tcl."
+        dom append $el $n
+        set x [dict get $r data]
+        if {$x ne ""} {
+            regexp {^(.*?)(?: => (.*))?$} $x -> code out
+            fm::panel::codeBlock $el $code 1 $out
+        }
+    }
+    fm::panel::related $el $r
+}
+
+# The menu of the language changed: "Run it here" only in Tcl, and the
+# pane again in the new language.
+proc ztk::search::langChanged {} {
+    if {$::fm::panel::live} { set fm::panel::runHere [expr {[lang] eq "Tcl"}] }
+    fm::panel::again
 }
 
 # The picture of the widget SLUG with its default options.
@@ -387,8 +464,11 @@ proc ztk::search::runCode {code} {
     return "try [list $code] on ok {r} {\n    foreach w \[winfo children .\] { if {\[winfo manager \$w\] eq {}} { pack \$w } }\n    set r\n}"
 }
 
+namespace eval ztk::search { variable langCode {} }
+if {[set m [dom query {.lang-switch select}]] ne ""} { dom on $m change ztk::search::langChanged }
+
 if {$::fm::panel::live} {
-    set fm::panel::runHere 1
+    set fm::panel::runHere [expr {[ztk::search::lang] eq "Tcl"}]
     set fm::panel::runWrap ztk::search::runCode
     set fm::panel::runWindow ztk::search::drawsWindow
     fm::panel::onLive ztk::search::liveRedraw

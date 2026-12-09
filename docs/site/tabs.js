@@ -43,10 +43,19 @@ function choose(name) {
     (tab ?? tabs[0]).checked = true;
     note(g, tab ? "" : `No ${name} version of this example yet: it is in ${tabs[0].dataset.tab}.`);
   }
-  document.documentElement.dataset.lang = name;
+  document.documentElement.dataset.lang = document.body.dataset.lang = name;
   // A page with code and no tab group has its code only in Tcl.
   const main = document.querySelector("article, main");
   if (main && !groups.length) note(main, name === "Tcl" ? "" : `The code of this page is in Tcl only.`);
+}
+
+// The search panel reads the language from <body data-lang>, also on a
+// page with no code and no menu (docs/site/search-ext.tcl). Its `dom
+// query` searches below <html>, so <body> has a copy of <html data-lang>.
+{
+  let s = null;
+  try { s = localStorage.getItem(key); } catch { /* A private window has no storage. */ }
+  document.documentElement.dataset.lang = document.body.dataset.lang = langs.includes(s) ? s : "Tcl";
 }
 
 if (hasCode) {

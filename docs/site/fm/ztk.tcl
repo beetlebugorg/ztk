@@ -42,6 +42,10 @@ namespace eval z {
         radiobutton widgets/toggles/ ttk::button widgets/ttk/ bind widgets/basic/
         ztk::mac::titlebar commands/mac/titlebar/
     }
+    # The first example of each widget page of the reference in C, Zig,
+    # Go, and Rust: a dict of slug, language, and HTML (z::langOptExamples).
+    # The hook pages fills it, before the hook files writes it.
+    variable paneLang {}
     variable redirects {
         npm/ web/#install-from-npm
         release/ changelog/
@@ -99,6 +103,12 @@ proc z::headerLinks {} {
 # <header class="bb-top"></header> of style/page.html.
 proc z::page {page html} {
     set p [dict get $page page]
+    # Each page gets assets/tabs.js, which puts the language of the menu
+    # in <html data-lang>: the pane of the search panel reads it, also on
+    # the search page and on a page with no code and no menu.
+    if {[string first assets/tabs.js $html] < 0 && [set i [string last </body> $html]] >= 0} {
+        set html "[string range $html 0 [expr {$i - 1}]]<script src=\"[root $p]assets/tabs.js\" defer></script>\n[string range $html $i end]"
+    }
     fillHeader $html [root $p] [section $p]
 }
 
@@ -1589,6 +1599,7 @@ proc z::langs {p body} {
 # switch of the language never shows Tcl in the place of another
 # language with no word about it.
 proc z::langOptExamples {slug w body} {
+    variable paneLang
     set opts [dict create]
     foreach o [dict get $w options] { dict set opts [lindex $o 0] $o }
     set out ""
@@ -1600,7 +1611,11 @@ proc z::langOptExamples {slug w body} {
         set isErr [expr {[lindex $err 0] >= 0 && [lindex $err 1] >= [lindex $err 0]}]
         set tabs [list Tcl $html]
         foreach lang {C Zig Go Rust} {
-            lappend tabs $lang [langOptOne [string tolower $lang] $w $opts $text $isErr]
+            set one [langOptOne [string tolower $lang] $w $opts $text $isErr]
+            lappend tabs $lang $one
+            # The first example of the page in each language, for the pane
+            # of the search panel (z::paneLangFile).
+            if {$k == 0} { dict set paneLang $slug $lang $one }
         }
         append out [string range $body $at [expr {[lindex $all 0] - 1}]] [langTabs optex$slug$k $tabs]
         set at [expr {[lindex $all 1] + 1}]
@@ -2179,6 +2194,7 @@ proc z::files {} {
         lappend out ${old}index.html "<!doctype html><meta charset=\"utf-8\"><title>Moved</title><meta http-equiv=\"refresh\" content=\"0; url=$t\"><link rel=\"canonical\" href=\"$t\"><a href=\"$t\">This page moved.</a>\n"
     }
     lappend out index.html [fillHeader [landing] "" ""] .nojekyll ""
+    lappend out assets/ztk-lang.tcl [paneLangFile]
     # The page of the web build (tools/site-prepare.tcl writes it as
     # zig-out/fm/play.html), with its top bar.
     if {[fm::kind zig-out/fm/play.html] eq "file"} {
@@ -2195,6 +2211,15 @@ proc z::files {} {
     variable apps
     dict for {name app} $apps { lappend out [dict get $app page]index.html [fillHeader [appPage $name] [rel [dict get $app page] ""] ""] }
     return $out
+}
+
+# The script of assets/ztk-lang.tcl: it sets ztk::search::langCode, the
+# first example of each widget page in C, Zig, Go, and Rust, as HTML.
+# The pane of the search panel shows it in the language of the menu
+# (docs/site/search-ext.tcl).
+proc z::paneLangFile {} {
+    variable paneLang
+    return "# The examples of the pane in each language (z::paneLangFile of docs/site/fm/ztk.tcl).\nset ztk::search::langCode [list $paneLang]\n"
 }
 
 # The apps of the site that run from a bundle (build-docs.py APPS): the
@@ -2442,4 +2467,6 @@ proc nav {page nav} { z::nav $page $nav }
 proc files {} { z::files }
 # The extension of ztk to the search panel: docs/site/search-ext.tcl, with
 # its lists, as zig-out/fm/ztk-search.tcl of tools/site-prepare.tcl.
-proc searchext {} { dict create tcl {assets/ztk-search.tcl} }
+# assets/ztk-lang.tcl has the examples of the pane in each language
+# (z::paneLangFile).
+proc searchext {} { dict create tcl {assets/ztk-search.tcl assets/ztk-lang.tcl} }
