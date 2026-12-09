@@ -22,6 +22,9 @@
 # - no file of the repository names a page that moved (the list moved
 #   below), outside changes/ and CHANGELOG.md, and no page of OUT links
 #   to the old URL. The old URL is a redirect of docs/site/fm/ztk.tcl.
+# - each option of the page of each widget of bindings/langs.json has the
+#   block "Set and get" (ztk#1868), with the tabs Tcl, C, Zig, Go, and
+#   Rust.
 #
 #   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
 #
@@ -220,9 +223,35 @@ foreach path [lsort [pages $out]] {
     if {![dict exists $listed $url]} { lappend bad "$url: not in sitemap.xml" }
 }
 
+# The block "Set and get" of each option of each widget page.
+set blocks 0
+foreach cmd [lsort -unique [regexp -all -inline {"command": "[^"]+"} [readFile bindings/langs.json]]] {
+    regexp {"command": "([^"]+)"} $cmd -> cmd
+    set page reference/[string map {:: -} $cmd]
+    if {[string match ztk::* $cmd] && ![file isfile [file join $out $page index.html]]} {
+        set page commands/[string map {:: /} [string range $cmd 5 end]]
+    }
+    set f [file join $out $page index.html]
+    if {![file isfile $f]} { lappend bad "$cmd: no page $page/"; continue }
+    set text [readFile $f]
+    set heads [regexp -all -inline -indices {<h3 id="-[^"]+">} $text]
+    foreach m $heads {
+        regexp {id="([^"]+)"} [string range $text {*}$m] -> o
+        set from [expr {[lindex $m 1] + 1}]
+        set end [expr {[regexp -indices -start $from {<h[23][ >]} $text e] ? [lindex $e 0] : [string length $text]}]
+        set sec [string range $text $from $end]
+        set at [string first {<p class="ref-sg">Set and get</p><div class="tabs ref-langs">} $sec]
+        if {$at < 0} { lappend bad "$page/#$o: no block Set and get"; continue }
+        set tabs [regexp -all -inline {data-tab="([^"]+)"} [string range $sec $at end]]
+        set names [lmap {- n} [lrange $tabs 0 9] { set n }]
+        if {$names ne {Tcl C Zig Go Rust}} { lappend bad "$page/#$o: the block has the tabs $names"; continue }
+        incr blocks
+    }
+}
+
 if {[llength $bad]} {
     puts stderr "site-check: [llength $bad] faults:\n[join $bad \n]"
     exit 1
 }
-puts "site-check: the capabilities of SECURITY.md, the links of each README.md, and $count pages with their sub-bar"
+puts "site-check: the capabilities of SECURITY.md, the links of each README.md, $count pages with their sub-bar, and $blocks blocks Set and get"
 exit

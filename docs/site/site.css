@@ -1220,3 +1220,9 @@ a.path:hover .path-link { text-decoration: underline; }
    language, a page with code only in Tcl, and an example of the reference
    with no form in a language. */
 .lang-note, .lang-none { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--bg-soft); color: var(--text-2, var(--text)); font-size: 14px; }
+
+/* The block "Set and get" of an option (z::langOptBlocks of fm/ztk.tcl),
+   on a page of the reference and in the pane of the search panel. */
+:is(.prose, body) .ref-sg { margin: 12px 0 4px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+:is(.prose, body) .ref-sg + .tabs.ref-langs { margin-top: 0; }
+.ref-c { color: var(--text-3); }

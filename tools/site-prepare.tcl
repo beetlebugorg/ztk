@@ -28,7 +28,8 @@
 #   and the apps of the site in one WebAssembly file each, when
 #   zig-out/web has ztk.wasm;
 # - ztk-search.tcl: docs/site/search-ext.tcl with the lists of
-#   the widgets with a small picture and of the commands with samples;
+#   the widgets with a small picture and of the commands with samples,
+#   and docs/site/langopt.tcl, the code of the options in each language;
 # - guide/: the Ember guide as HTML, its PDFs, and its tokens
 #   (tools/guide/run.tcl), for the page design/;
 # - sizes.txt: the width and the height of each PNG file of
@@ -312,6 +313,7 @@ if {[file isfile $df]} {
 }
 puts $fh [list namespace eval ztk::search [list variable make $make]]
 puts -nonewline $fh [readFile docs/site/ref-widget.tcl]
+puts -nonewline $fh [readFile docs/site/langopt.tcl]
 puts -nonewline $fh [readFile docs/site/search-ext.tcl]
 close $fh
 puts "site-prepare: ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples, [expr {[llength $make] / 2}] live"
