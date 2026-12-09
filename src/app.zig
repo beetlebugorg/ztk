@@ -1064,6 +1064,10 @@ pub const App = struct {
             w.style = new;
             anim.cut(app, w);
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+        } else if (sheet) {
+            // The style of a part, such as `Entry::placeholder`, can
+            // change with no change of the style of the widget.
+            w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         }
         w.dirty.style = false;
         w.styled = true;

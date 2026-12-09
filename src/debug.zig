@@ -364,7 +364,7 @@ fn cssProps(name: []const u8) []const css_parse.Prop {
     if (eql(u8, name, "-foreground")) return &.{.color};
     if (eql(u8, name, "-borderwidth")) return &.{ .border_width, .border };
     if (eql(u8, name, "-relief")) return &.{ .border_style, .border };
-    if (eql(u8, name, "-font")) return &.{ .font_family, .font_size, .font_weight };
+    if (eql(u8, name, "-font")) return &.{ .font_family, .font_size, .font_weight, .font_style };
     if (eql(u8, name, "-padx") or eql(u8, name, "-pady") or eql(u8, name, "-padding"))
         return &.{ .padding, .padding_top, .padding_right, .padding_bottom, .padding_left };
     if (eql(u8, name, "-cursor")) return &.{.cursor};
@@ -374,7 +374,7 @@ fn cssProps(name: []const u8) []const css_parse.Prop {
 
 fn inherits(p: css_parse.Prop) bool {
     return switch (p) {
-        .color, .font_family, .font_size, .font_weight, .cursor, .text_align, .caret_color => true,
+        .color, .font_family, .font_size, .font_weight, .font_style, .cursor, .text_align, .caret_color => true,
         else => false,
     };
 }

@@ -682,12 +682,21 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     if (slot(w, "-placeholder")) |ph| if (ph.text.len > 0) {
         const ps = paint.partStyle(w, "placeholder", &d.ph);
         if ((d.edit.len() == 0 or ps.t < 1) and ps.style.opacity > 0) {
-            var prun = try shape.shape(a, pfont, ph.text);
+            // The part has the slant and the weight of its rules, so a
+            // hint does not read as typed text (ztk#1965).
+            var pdesc = st.font;
+            pdesc.italic = ps.style.font.italic;
+            pdesc.weight = ps.style.font.weight;
+            const hfont = try app.fonts.get(pdesc, win_scale);
+            var prun = try shape.shape(a, hfont, ph.text);
             defer prun.deinit(a);
             const color = setColor(w, "-placeholderforeground") orelse placeholderColor(w, ps.style.color);
             b.pushClip(content);
             defer b.popClip();
-            try b.textLifted(&app.atlas, &prun, content.x, base_y, lift, withAlpha(color, ps.style.opacity));
+            // The hint starts after the caret, so the caret of an empty
+            // field does not cover its first letter.
+            const gap = insw + 1;
+            try b.textLifted(&app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
         }
     };
     var run = try shape.shape(a, pfont, shown);

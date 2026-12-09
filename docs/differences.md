@@ -130,5 +130,5 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `wm iconphoto` sets the window icon on each desktop platform, and the Dock icon on macOS.
 - `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([Touch and the screen](platforms/phones.md)).
 - The virtual event `<<SchemeChanged>>` on `.` at a change of the light or dark mode of the system, on each platform ([Dark mode](platforms/phones.md#dark-mode)).
-- The style classes `switch`, `segmented`, and `search`, `-placeholder` on entries, undo in entries, and fractional wheel steps.
+- The style classes `switch`, `segmented`, and `search`, `-placeholder` on entries (italic and muted in each theme, where Tk 8.7 draws it upright), undo in entries, and fractional wheel steps.
 - Text widgets move, delete, and wrap by grapheme cluster (UAX #29), where Tk 8.6 steps by character. The text index unit `graphemes` is a ztk addition.

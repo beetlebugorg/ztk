@@ -93,6 +93,7 @@ Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
 
 Entry::placeholder, Spinbox::placeholder {
   color: var(--muted);
+  font-style: italic;
   opacity: 0;
 }
 

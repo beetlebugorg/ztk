@@ -30,7 +30,7 @@ grid configure .le .lp -sticky e
 ```
 
 
-- `-placeholder` and `-placeholderforeground` show a hint in an empty entry. They are the names of Tk 8.7.
+- `-placeholder` and `-placeholderforeground` show a hint in an empty entry. They are the names of Tk 8.7. Each theme draws the hint italic and in its muted color, one pixel after the caret, so the hint of a password field looks unlike typed text. The part `::placeholder` reads `color`, `font-style`, and `font-weight`.
 - The style class `search` adds a search icon and a clear button.
 - Undo and redo: Control-z, Control-Shift-z, and Control-y, or `event generate .email <<Undo>>`. A run of typed text is one step.
 - Cut, copy, and paste use the `clipboard` command. The clipboard is the clipboard of the system on Windows, macOS, and Wayland, and local to the app on X11 and the web.
