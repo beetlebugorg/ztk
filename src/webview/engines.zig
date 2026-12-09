@@ -14,7 +14,7 @@ const builtin = @import("builtin");
 
 /// The web view of the system of this build. Each engine has the
 /// functions of `gtk.zig`.
-pub const system = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("webview2.zig").supported) @import("webview2.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
+pub const system = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("webview2.zig").supported) @import("webview2.zig") else if (@import("android.zig").supported) @import("android.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
 
 /// The Chromium engine, or none in the web build.
 const cef = if (builtin.cpu.arch.isWasm()) @import("none.zig") else @import("cef.zig");
@@ -126,6 +126,21 @@ pub fn key(v: View, press: bool, keysym: u32, text: []const u8, mods: Mods) void
         .chromium => |c| cef.key(c, press, keysym, text, @bitCast(mods)),
     }
 }
+/// True when the engine of the system shows the page in a window or an
+/// element of its own (Android), so the widget gives it its place after
+/// each frame.
+pub const places = @hasDecl(system, "place");
+
+/// The place of the content box and the part of it that the parents
+/// show, in logical pixels of the window of `.` (`widget.Place` with no
+/// id), at `scale` device pixels for each.
+pub fn place(v: View, p: [8]i32, scale: f32) void {
+    switch (v) {
+        .system => |s| if (comptime places) system.place(s, p, scale),
+        .chromium => {},
+    }
+}
+
 pub fn focus(v: View, on: bool) void {
     call(v, "focus", .{on});
 }

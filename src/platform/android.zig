@@ -72,6 +72,13 @@ const ident_cmd = 1;
 const ident_input = 2;
 const frame_us = 16_000;
 
+/// The backend of the app, for the web views of `ztk::webview`.
+var instance: ?*Android = null;
+
+/// The work of the web views of `ztk::webview` on the main thread, with
+/// the activity (src/webview/android.zig sets it). `requestWeb` asks for it.
+pub var web_run: ?*const fn (j: views_jni.J, activity: views_jni.Obj) void = null;
+
 pub const Android = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -173,6 +180,18 @@ pub const Android = struct {
     /// The events of the menus from the main thread, under `mutex`.
     menu_events: std.ArrayListUnmanaged(android_menus.Ev) = .empty,
 
+    /// The activity, on the main thread, or null.
+    pub fn activityObject() views_jni.Obj {
+        const s = instance orelse return null;
+        const x = s.activity orelse return null;
+        return x.clazz;
+    }
+
+    /// Asks the main thread to run `web_run`, from any thread.
+    pub fn requestWeb() void {
+        if (instance) |s| s.requestUi(ui_web);
+    }
+
     pub fn init(gpa: std.mem.Allocator, io: std.Io, activity: *a.ANativeActivity) !*Android {
         const s = try gpa.create(Android);
         errdefer gpa.destroy(s);
@@ -197,6 +216,7 @@ pub const Android = struct {
             s.ui_pipe = ui;
             _ = a.ALooper_addFd(main, ui[0], 0, a.ALOOPER_EVENT_INPUT, @ptrCast(&uiCallback), s);
         };
+        instance = s;
         return s;
     }
 
@@ -1014,6 +1034,8 @@ pub const Android = struct {
     const ui_menu: u8 = 8;
     /// The text of the focused widget changed: the keyboard reads it again.
     const ui_text: u8 = 16;
+    /// The web views of `ztk::webview` have work (`web_run`).
+    const ui_web: u8 = 32;
 
     /// A request of `ztk::android::_view` from the ztk thread to the main
     /// thread. The main thread fills `out` and `ok` and sets `done`.
@@ -1276,6 +1298,7 @@ pub const Android = struct {
         if (want & ui_keyboard != 0) showKeyboard(x, on);
         if (want & ui_text != 0) notifyKeyboard(x);
         if (want & ui_bars != 0) applyBars(x, dark);
+        if (want & ui_web != 0) if (web_run) |f| f(.{ .env = @ptrCast(@alignCast(x.env.?)) }, x.clazz);
         return 1;
     }
 

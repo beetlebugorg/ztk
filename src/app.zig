@@ -254,6 +254,9 @@ pub const App = struct {
     /// Called at the end of each frame with the time, when set: the
     /// section of `ztk --observe` (`observe.zig`).
     frame_hook: ?*const fn (app: *App, now_us: i64) void = null,
+    /// Called at the end of each frame, when set: the places of the web
+    /// views of an engine with a window of its own (`webview/widget.zig`).
+    webview_frame: ?*const fn (app: *App) void = null,
     /// The splash of `--direct` (`splash.zig`): the art, then the splash
     /// made at the first frame, and the time of that frame.
     splash_art: @import("splash.zig").Art = .none,
@@ -1703,6 +1706,7 @@ pub const App = struct {
         if (app.frames == 1) app.stats.first_frame_us = wall.*() - app.start_us;
         app.stats.frameDone(wall.*());
         if (app.frame_hook) |f| f(app, wall.*());
+        if (app.webview_frame) |f| f(app);
         if (app.splash_sound) {
             app.splash_sound = false;
             _ = app.it.eval(@import("splash.zig").jingle) catch {};

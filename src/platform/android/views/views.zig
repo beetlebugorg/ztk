@@ -188,7 +188,7 @@ pub const Sink = struct {
 const usage = "wrong # args: should be \"ztk::android::_view new|set|get|add|push|pop|root|send|destroy ...\"";
 
 /// The classes of `classes.dex`, from `registerNatives`.
-var listener_cls: Obj = null;
+pub var listener_cls: Obj = null;
 var back_cls: Obj = null;
 var adapter_cls: Obj = null;
 var picker_cls: Obj = null;
@@ -2193,8 +2193,20 @@ pub fn registerNatives(j: J, activity: Obj) bool {
     if (fc != null and j.register(fc, &ime.field_natives)) ime.field_cls = fc else j.dropGlobal(fc);
     const ic = loadClass(j, loader, "org.ztk.Input");
     if (ic != null and j.register(ic, &ime.input_natives)) ime.input_cls = ic else j.dropGlobal(ic);
+    // The engine of ztk::webview registers the natives of WebClient.
+    web_client_cls = loadClass(j, loader, "org.ztk.WebClient");
+    web_chrome_cls = loadClass(j, loader, "org.ztk.WebChrome");
     return true;
 }
+
+/// The classes of the web views of `ztk::webview` (src/webview/android.zig),
+/// global references, or null.
+pub var web_client_cls: Obj = null;
+pub var web_chrome_cls: Obj = null;
+/// The touches of a web view: `src/webview/android.zig` sets it, and the
+/// ids of its listeners have the bit `web_id`.
+pub var web_touch: ?*const fn (j: J, id: i64, event: Obj) void = null;
+pub const web_id: i64 = 1 << 48;
 
 fn pickerStartNative(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, act: Obj) callconv(.c) void {
     const j: J = .{ .env = env };
@@ -2232,6 +2244,11 @@ fn fireZ(env: *@import("../../../sys/android.zig").JNIEnv, _: Obj, id: i64, what
 /// of the views. Gives true when the event is handled here.
 fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
     const w = std.enums.fromInt(What, what) orelse return false;
+    // A touch of a web view: the default of the view goes on.
+    if (w == .touch) {
+        if (id & web_id != 0) if (web_touch) |f| f(j, id, obj);
+        return false;
+    }
     // A tap or the dismiss of a native menu (`menus.zig`).
     if (id == menus.listener_id) return menus.fire(j, w, obj);
     // A fix of ztcl::location, with no native view.

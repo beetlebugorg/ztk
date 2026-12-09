@@ -82,6 +82,9 @@ pub const What = enum(i16) {
     /// `AdapterView.OnItemSelectedListener`: the item of a `Spinner`.
     item_selected,
     nothing_selected,
+    /// `View.OnTouchListener`: a touch of a web view of `ztk::webview`
+    /// (src/webview/android.zig). The object is the `MotionEvent`.
+    touch,
 };
 
 pub const listener = "Lorg/ztk/Listener;";
@@ -90,6 +93,8 @@ pub const back = "Lorg/ztk/Back;";
 pub const picker = "Lorg/ztk/Picker;";
 pub const permit = "Lorg/ztk/Permit;";
 pub const playback = "Lorg/ztk/Playback;";
+pub const web_client = "Lorg/ztk/WebClient;";
+pub const web_chrome = "Lorg/ztk/WebChrome;";
 
 const Obj = "Ljava/lang/Object;";
 
@@ -137,6 +142,7 @@ const hooks = [_]Hook{
     .{ .name = "onDismiss", .ret = "V", .params = &.{"Landroid/widget/PopupMenu;"}, .what = .popup_dismiss },
     .{ .name = "onItemSelected", .ret = "V", .params = &.{ "Landroid/widget/AdapterView;", "Landroid/view/View;", "I", "J" }, .what = .item_selected },
     .{ .name = "onNothingSelected", .ret = "V", .params = &.{"Landroid/widget/AdapterView;"}, .what = .nothing_selected },
+    .{ .name = "onTouch", .ret = "Z", .params = &.{ "Landroid/view/View;", "Landroid/view/MotionEvent;" }, .what = .touch, .obj = 1 },
 };
 
 const interfaces = [_][]const u8{
@@ -164,6 +170,7 @@ const interfaces = [_][]const u8{
     "Landroid/widget/PopupMenu$OnMenuItemClickListener;",
     "Landroid/widget/PopupMenu$OnDismissListener;",
     "Landroid/widget/AdapterView$OnItemSelectedListener;",
+    "Landroid/view/View$OnTouchListener;",
 };
 
 /// The parameters of `fire` and `fireZ`: the id, what, an object, and a number.
@@ -477,6 +484,73 @@ const input_methods = [_]dex.MethodDef{
     .{ .name = "text", .ret = char_seq, .params = &.{ "I", "I" }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
 };
 
+/// The web views of `ztk::webview` (src/webview/android.zig). `WebClient`
+/// extends `WebViewClient` and `WebChrome` extends `WebChromeClient`; each
+/// keeps the id of its view, and each method calls a native method of
+/// `WebClient`:
+///
+///   page(id, what, text)            a page started (0) or ended (1) its
+///                                   load, the URL changed (2), the web
+///                                   process ended (3), the title changed (4)
+///   nav(id, url)                    shouldOverrideUrlLoading: true blocks it
+///   prompt(id, message, value, r)   onJsPrompt: the message channel of the
+///                                   bridge; true when the native method
+///                                   answered `r`
+const web_view = "Landroid/webkit/WebView;";
+const string = "Ljava/lang/String;";
+const page_params = [_][]const u8{ "J", "I", string };
+const prompt_params = [_][]const u8{ "J", string, string, "Landroid/webkit/JsPromptResult;" };
+
+/// A method that calls `page(id, what, URL)` with the parameter of the
+/// URL at `url` (a register after `this`), or null with `url` 0. `this`
+/// is the register 4. A method that returns a boolean gives true.
+fn pageMethod(comptime class: []const u8, comptime name: []const u8, comptime ret: []const u8, comptime params: []const []const u8, comptime what: i16, comptime url: u16) dex.MethodDef {
+    const ins: u16 = 1 + comptime words(params);
+    const z = ret[0] == 'Z';
+    const tail: []const dex.Insn = if (z) &.{ .{ .const4 = .{ .a = 0, .v = 1 } }, .{ .@"return" = 0 } } else &.{.return_void};
+    return .{ .name = name, .ret = ret, .params = params, .flags = dex.acc_public, .code = .{ .registers = 4 + ins, .ins = ins, .outs = 4, .insns = &[_]dex.Insn{
+        .{ .iget_wide = .{ .a = 0, .b = 4, .f = idField(class) } },
+        .{ .const16 = .{ .a = 2, .v = what } },
+        if (url == 0) .{ .const4 = .{ .a = 3, .v = 0 } } else .{ .move_object_from16 = .{ .a = 3, .b = 4 + url } },
+        .{ .invoke_static_range = .{ .m = .{ .class = web_client, .name = "page", .ret = "V", .params = &page_params }, .first = 0, .count = 4 } },
+    } ++ tail } };
+}
+
+const web_client_methods = [_]dex.MethodDef{
+    constructor(web_client, "Landroid/webkit/WebViewClient;"),
+    .{ .name = "page", .ret = "V", .params = &page_params, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "nav", .ret = "Z", .params = &.{ "J", string }, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    .{ .name = "prompt", .ret = "Z", .params = &prompt_params, .flags = dex.acc_public | dex.acc_static | dex.acc_native },
+    pageMethod(web_client, "onPageStarted", "V", &.{ web_view, string, "Landroid/graphics/Bitmap;" }, 0, 2),
+    pageMethod(web_client, "onPageFinished", "V", &.{ web_view, string }, 1, 2),
+    pageMethod(web_client, "doUpdateVisitedHistory", "V", &.{ web_view, string, "Z" }, 2, 2),
+    pageMethod(web_client, "onRenderProcessGone", "Z", &.{ web_view, "Landroid/webkit/RenderProcessGoneDetail;" }, 3, 0),
+    // shouldOverrideUrlLoading(view, url): nav(id, url). The default of
+    // the variant with a WebResourceRequest calls this one.
+    .{ .name = "shouldOverrideUrlLoading", .ret = "Z", .params = &.{ web_view, string }, .flags = dex.acc_public, .code = .{ .registers = 6, .ins = 3, .outs = 3, .insns = &.{
+        .{ .iget_wide = .{ .a = 0, .b = 3, .f = idField(web_client) } },
+        .{ .move_object_from16 = .{ .a = 2, .b = 5 } },
+        .{ .invoke_static_range = .{ .m = .{ .class = web_client, .name = "nav", .ret = "Z", .params = &.{ "J", string } }, .first = 0, .count = 3 } },
+        .{ .move_result = 0 },
+        .{ .@"return" = 0 },
+    } } },
+};
+
+const web_chrome_methods = [_]dex.MethodDef{
+    constructor(web_chrome, "Landroid/webkit/WebChromeClient;"),
+    pageMethod(web_chrome, "onReceivedTitle", "V", &.{ web_view, string }, 4, 2),
+    // onJsPrompt(view, url, message, value, result): prompt(id, message, value, result).
+    .{ .name = "onJsPrompt", .ret = "Z", .params = &.{ web_view, string, string, string, "Landroid/webkit/JsPromptResult;" }, .flags = dex.acc_public, .code = .{ .registers = 11, .ins = 6, .outs = 5, .insns = &.{
+        .{ .iget_wide = .{ .a = 0, .b = 5, .f = idField(web_chrome) } },
+        .{ .move_object_from16 = .{ .a = 2, .b = 8 } },
+        .{ .move_object_from16 = .{ .a = 3, .b = 9 } },
+        .{ .move_object_from16 = .{ .a = 4, .b = 10 } },
+        .{ .invoke_static_range = .{ .m = .{ .class = web_client, .name = "prompt", .ret = "Z", .params = &prompt_params }, .first = 0, .count = 5 } },
+        .{ .move_result = 0 },
+        .{ .@"return" = 0 },
+    } } },
+};
+
 const private_final = dex.acc_private | dex.acc_final;
 
 pub const classes = [_]dex.ClassDef{
@@ -489,6 +563,8 @@ pub const classes = [_]dex.ClassDef{
     .{ .name = playback, .super = "Landroid/app/Service;", .flags = dex.acc_public, .methods = &playback_methods },
     .{ .name = field, .super = view_cls, .flags = dex.acc_public, .methods = &field_methods },
     .{ .name = input, .super = base_input, .flags = dex.acc_public, .methods = &input_methods },
+    .{ .name = web_client, .super = "Landroid/webkit/WebViewClient;", .flags = dex.acc_public, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &web_client_methods },
+    .{ .name = web_chrome, .super = "Landroid/webkit/WebChromeClient;", .flags = dex.acc_public, .fields = &.{.{ .name = "id", .type = "J", .flags = private_final }}, .methods = &web_chrome_methods },
 };
 
 /// The bytes of `classes.dex`.
@@ -503,6 +579,6 @@ test "dexztk: the classes make a dex file, the same bytes each time" {
     const y = try bytes(a);
     defer a.free(y);
     try std.testing.expectEqualSlices(u8, x, y);
-    try std.testing.expectEqual(@as(u32, 9), std.mem.readInt(u32, x[96..100], .little));
+    try std.testing.expectEqual(@as(u32, 11), std.mem.readInt(u32, x[96..100], .little));
     try std.testing.expect(x.len < 12288);
 }

@@ -159,6 +159,17 @@ pub const J = struct {
         return r;
     }
 
+    /// Calls a static method that gives no value.
+    pub fn staticCall(j: J, cls_name: [*:0]const u8, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) void {
+        const cls = j.class(cls_name);
+        defer j.drop(cls);
+        if (cls == null) return;
+        const m = j.fun(*const fn (*a.JNIEnv, Obj, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetStaticMethodID)(j.env, cls, name, sig);
+        if (j.failed() or m == null) return;
+        j.fun(*const fn (*a.JNIEnv, Obj, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallStaticVoidMethodA)(j.env, cls, m, args.ptr);
+        _ = j.failed();
+    }
+
     /// The int result of a static method.
     pub fn staticCallInt(j: J, cls_name: [*:0]const u8, name: [*:0]const u8, sig: [*:0]const u8, args: []const a.jvalue) ?i32 {
         const cls = j.class(cls_name);
