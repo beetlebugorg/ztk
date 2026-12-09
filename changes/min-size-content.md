@@ -1,0 +1,1 @@
+- **A window does not get smaller than its content**: with no `wm minsize`, the least size of a toplevel is the size that its content requests, so a user who makes the window smaller does not cut the content off. `wm minsize` still chooses the least size, and a `wm minsize` from before the window shows now works too.

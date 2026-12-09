@@ -476,7 +476,7 @@ command wm {
     subcommand minsize {
         synopsis {wm minsize WINDOW ?WIDTH HEIGHT?}
         summary {Gives or sets the smallest size of a toplevel.}
-        description {The user cannot make the window smaller than WIDTH and HEIGHT pixels. With no size, gives the current minimum. The default is 1 1.}
+        description {The user cannot make the window smaller than WIDTH and HEIGHT pixels. With no size, gives the size that the script set, 1 1 by default. With no size set, the user cannot make the window smaller than the size that its content requests, so the content is never cut off; Tk has 1 1 there. A toplevel whose geometry does not propagate, as after `pack propagate . 0`, has the least size of Tk.}
         returns {A list of two integers, or an empty string.}
         example {
             toplevel .t

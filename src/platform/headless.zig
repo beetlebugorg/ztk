@@ -54,7 +54,9 @@ const Surface = struct {
     win: ?*const Window = null,
 };
 
-const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true };
+/// A window of the backend. `min` is the least size of the last
+/// `setMinSize`, for the tests; the backend does not enforce it.
+const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
 
 /// A share sheet of `shareShow`.
 pub const ShareRec = struct {
@@ -941,7 +943,17 @@ pub const Headless = struct {
         self(ptr).resize(w, size);
     }
 
-    fn vSetMinSize(_: *anyopaque, _: *Window, _: geom.Size) void {}
+    fn vSetMinSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {
+        for (self(ptr).windows.items) |*r| if (r.win == w) {
+            r.min = size;
+        };
+    }
+
+    /// The least size of the last `setMinSize` of a window.
+    pub fn minSize(h: *Headless, w: *const Window) geom.Size {
+        for (h.windows.items) |r| if (r.win == w) return r.min;
+        return .{};
+    }
 
     fn vSetVisible(ptr: *anyopaque, w: *Window, on: bool) void {
         for (self(ptr).windows.items) |*r| if (r.win == w) {
