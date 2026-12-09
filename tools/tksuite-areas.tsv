@@ -1,0 +1,112 @@
+# The area of each test file of Tk 8.6.16: file, area. The docs group
+# the open tests of the suite by area ("Where the open tests are").
+# tclsh tools/tksuite-bucket.tcl prints the open tests of each area.
+bell.test	Core, options, and send
+bgerror.test	Events and bindings
+bind.test	Events and bindings
+bitmap.test	Images
+border.test	Core, options, and send
+busy.test	Core, options, and send
+button.test	Buttons, scales, and other classic widgets
+canvImg.test	Canvas
+canvMoveto.test	Canvas
+canvPs.test	Canvas
+canvRect.test	Canvas
+canvText.test	Canvas
+canvWind.test	Canvas
+canvas.test	Canvas
+choosedir.test	Dialogs
+clipboard.test	Clipboard and selection
+clrpick.test	Dialogs
+cmds.test	Core, options, and send
+color.test	Core, options, and send
+config.test	Core, options, and send
+cursor.test	Core, options, and send
+dialog.test	Dialogs
+embed.test	Window manager
+entry.test	Entry and spinbox
+event.test	Events and bindings
+filebox.test	Dialogs
+focus.test	Events and bindings
+focusTcl.test	Events and bindings
+font.test	Fonts
+fontchooser.test	Fonts
+frame.test	Buttons, scales, and other classic widgets
+geometry.test	Geometry managers
+get.test	Core, options, and send
+grab.test	Events and bindings
+grid.test	Geometry managers
+image.test	Images
+imgBmap.test	Images
+imgPNG.test	Images
+imgPPM.test	Images
+imgPhoto.test	Images
+listbox.test	Listbox
+main.test	Core, options, and send
+menu.test	Menus
+menuDraw.test	Menus
+menubut.test	Menus
+message.test	Buttons, scales, and other classic widgets
+msgbox.test	Dialogs
+obj.test	Core, options, and send
+oldpack.test	Geometry managers
+option.test	Core, options, and send
+pack.test	Geometry managers
+packgrid.test	Geometry managers
+panedwindow.test	Buttons, scales, and other classic widgets
+place.test	Geometry managers
+raise.test	Window manager
+safe.test	Core, options, and send
+safePrimarySelection.test	Clipboard and selection
+scale.test	Buttons, scales, and other classic widgets
+scrollbar.test	Buttons, scales, and other classic widgets
+select.test	Clipboard and selection
+send.test	Core, options, and send
+spinbox.test	Entry and spinbox
+text.test	Text
+textBTree.test	Text
+textDisp.test	Text
+textImage.test	Text
+textIndex.test	Text
+textMark.test	Text
+textTag.test	Text
+textWind.test	Text
+tk.test	Core, options, and send
+unixButton.test	Buttons, scales, and other classic widgets
+unixEmbed.test	Window manager
+unixFont.test	Fonts
+unixMenu.test	Menus
+unixSelect.test	Clipboard and selection
+unixWm.test	Window manager
+util.test	Core, options, and send
+visual.test	Core, options, and send
+visual_bb.test	Core, options, and send
+winButton.test	Buttons, scales, and other classic widgets
+winClipboard.test	Clipboard and selection
+winDialog.test	Dialogs
+winFont.test	Fonts
+winMenu.test	Menus
+winMsgbox.test	Dialogs
+winSend.test	Core, options, and send
+winWm.test	Window manager
+window.test	Core, options, and send
+winfo.test	Core, options, and send
+wm.test	Window manager
+xmfbox.test	Dialogs
+ttk/checkbutton.test	ttk widgets
+ttk/combobox.test	ttk widgets
+ttk/entry.test	ttk widgets
+ttk/image.test	ttk widgets
+ttk/labelframe.test	ttk widgets
+ttk/layout.test	ttk widgets
+ttk/notebook.test	ttk widgets
+ttk/panedwindow.test	ttk widgets
+ttk/progressbar.test	ttk widgets
+ttk/radiobutton.test	ttk widgets
+ttk/scrollbar.test	ttk widgets
+ttk/spinbox.test	ttk widgets
+ttk/treetags.test	ttk widgets
+ttk/treeview.test	ttk widgets
+ttk/ttk.test	ttk widgets
+ttk/validate.test	ttk widgets
+ttk/vsapi.test	ttk widgets
