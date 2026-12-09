@@ -115,6 +115,8 @@ usage: ztk bundle -o Name.app [--target T] [options] main.tcl [file or folder ..
                     pixels, put on white, compiled with actool of Xcode; an
                     Android app: a legacy icon and an adaptive one)
   --allow CAPS       the capabilities of the app, as for ztk --allow
+                    (mic adds the permission of the microphone:
+                    NSMicrophoneUsageDescription, RECORD_AUDIO)
   --tcl 8.6|9.0|9.1  the Tcl and Tk release of the app (default: 9.1)
   --threads N        the limit of threads of the app, as for ztk; each other
                     limit flag of threads of ztk --help goes to the app too

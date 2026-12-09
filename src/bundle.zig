@@ -89,6 +89,8 @@ pub const usage =
     \\                    pixels, put on white, compiled with actool of Xcode; an
     \\                    Android app: a legacy icon and an adaptive one)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
+    \\                    (mic adds the permission of the microphone:
+    \\                    NSMicrophoneUsageDescription, RECORD_AUDIO)
     \\  --tcl 8.6|9.0|9.1  the Tcl and Tk release of the app (default: 9.1)
     \\  --threads N        the limit of threads of the app, as for ztk; each other
     \\                    limit flag of threads of ztk --help goes to the app too
@@ -178,6 +180,10 @@ pub const Options = struct {
     ios_privacy: ?[]const u8 = null,
     /// The URL schemes and file types of `--url-scheme` and `--file-type`.
     opens: opentypes.Opens = .{},
+    /// The capability `mic` (`ztcl::audio listen`): the Info.plist of a
+    /// macOS or iOS app has `NSMicrophoneUsageDescription`, which the
+    /// system needs before it asks the user for the microphone.
+    microphone: bool = false,
 };
 
 /// The start of a program in a bundle: the main script and the root.
@@ -325,6 +331,7 @@ pub fn plist(gpa: std.mem.Allocator, o: Options, has_icon: bool) ![]u8 {
     if (has_icon) try plistxml.key(w, "CFBundleIconFile", "AppIcon");
     try w.writeAll("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n");
     if (o.menu_bar_only) try w.writeAll("\t<key>LSUIElement</key>\n\t<true/>\n");
+    if (o.microphone) try plistxml.key(w, "NSMicrophoneUsageDescription", iosplist.mic_text);
     const open_keys = try opentypes.appleKeys(gpa, o.id, o.opens);
     defer gpa.free(open_keys);
     try w.writeAll(open_keys);
@@ -379,7 +386,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     if (opts.ios_icon) |icon_png| {
         icon_keys = try iosicon.compile(io, a, env, err, icon_png, out_path, simulator) orelse return 1;
     }
-    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version, .background_audio = opts.background_audio }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
+    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version, .background_audio = opts.background_audio, .microphone = opts.microphone }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
     try app.writeFile(io, .{ .sub_path = "PrivacyInfo.xcprivacy", .data = opts.ios_privacy orelse iosplist.privacy_manifest });
     const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
@@ -969,7 +976,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
@@ -1015,7 +1022,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
@@ -1571,6 +1578,14 @@ fn androidPermissions(a: std.mem.Allocator, caps: u32, out: *std.ArrayList([]con
     if (caps & @backingInt(Capability.socket) != 0) try out.append(a, "android.permission.INTERNET");
     if (caps & @backingInt(Capability.device) != 0) try out.appendSlice(a, &.{ "android.permission.VIBRATE", "android.permission.ACCESS_NETWORK_STATE" });
     if (caps & @backingInt(Capability.location) != 0) try out.appendSlice(a, &.{ "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" });
+    if (caps & @backingInt(Capability.mic) != 0) try out.append(a, "android.permission.RECORD_AUDIO");
+}
+
+/// True when the capabilities of `allow` have `mic`, so the app needs the
+/// permission of the microphone.
+fn wantsMic(allow: []const u8) bool {
+    const caps = Capability.parse(allow) orelse return false;
+    return caps & @backingInt(Capability.mic) != 0;
 }
 
 test "the capabilities give the permissions of the Android manifest" {
@@ -1579,10 +1594,10 @@ test "the capabilities give the permissions of the Android manifest" {
     defer p.deinit(a);
     try androidPermissions(a, Capability.parse("file,channels,clock").?, &p);
     try std.testing.expectEqual(@as(usize, 0), p.items.len);
-    try androidPermissions(a, Capability.parse("socket,device,location").?, &p);
+    try androidPermissions(a, Capability.parse("socket,device,location,mic").?, &p);
     const all = try std.mem.join(a, " ", p.items);
     defer a.free(all);
-    try std.testing.expectEqualStrings("android.permission.INTERNET android.permission.VIBRATE android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION", all);
+    try std.testing.expectEqualStrings("android.permission.INTERNET android.permission.VIBRATE android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.RECORD_AUDIO", all);
 }
 
 /// Writes an Android app (`apk.zig`).
@@ -1765,6 +1780,10 @@ test "bundle: Info.plist has the keys of the app" {
     try t.expect(std.mem.indexOf(u8, text, "<string>A &amp; B</string>") != null);
     try t.expect(std.mem.indexOf(u8, text, "<key>LSUIElement</key>\n\t<true/>") != null);
     try t.expect(std.mem.indexOf(u8, text, "<key>CFBundleIconFile</key>\n\t<string>AppIcon</string>") != null);
+    const mic = try plist(t.allocator, .{ .name = "A", .id = "x", .microphone = true }, false);
+    defer t.allocator.free(mic);
+    try t.expect(std.mem.indexOf(u8, mic, "<key>NSMicrophoneUsageDescription</key>") != null);
+    try t.expect(wantsMic("file,mic") and !wantsMic("file,channels"));
     const plain = try plist(t.allocator, .{ .name = "A", .id = "x" }, false);
     defer t.allocator.free(plain);
     try t.expect(std.mem.indexOf(u8, plain, "LSUIElement") == null);
