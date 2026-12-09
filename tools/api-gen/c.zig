@@ -31,6 +31,8 @@ const kindName = common.kindName;
 const argNames = common.argNames;
 const goABIName = common.goABIName;
 const snake = common.snake;
+const cCallName = common.cCallName;
+const cCallOld = common.cCallOld;
 const upperSnake = common.upperSnake;
 const optFieldOf = common.optFieldOf;
 const comment = common.comment;
@@ -290,33 +292,43 @@ fn nativeHeader(g: *Gen, w: *Writer, comptime k: type) !void {
         try w.writeAll(";\n");
     }
     inline for (k.c_calls) |c| {
-        const f = @field(k.Native, c[0]);
-        const names = comptime argNames(k, c);
         try w.writeByte('\n');
         try cComment(w, g.docs.get("{s}.native.{s}", .{ kn, c[0] }) orelse g.docs.get("{s}.{s}", .{ kn, c[0] }), "");
-        try w.print("int ztk_{s}_", .{kn});
-        try snake(w, c[0]);
-        try w.writeAll("(ztk_ui *ui");
-        inline for (comptime Params(f), names) |P, n| {
-            switch (comptime argOf(P.?)) {
-                .widget => try w.print(", ztk_widget {s}", .{n}),
-                .size => try w.print(", size_t {s}", .{n}),
-                .options => {
-                    try w.print(", const ztk_{s}_", .{kn});
-                    try snake(w, comptime shortName(P.?));
-                    try w.print(" *{s}", .{n});
-                },
-            }
+        try nativeProto(w, k, c, comptime cCallName(c));
+        // The old name of a renamed call, for one release.
+        if (comptime cCallOld(c)) |old| {
+            try w.print("ZTK_DEPRECATED(\"use ztk_{s}_{s}\") ", .{ kn, comptime cCallName(c) });
+            try nativeProto(w, k, c, old);
         }
-        switch (comptime retOf(Payload(f))) {
-            .none => {},
-            .widget => try w.writeAll(", ztk_widget *out"),
-            .size => try w.writeAll(", size_t *out"),
-            .string => try w.writeAll(", const char **out, size_t *out_len"),
-            .enumeration => try w.writeAll(", int *out"),
-        }
-        try w.writeAll(");\n");
     }
+}
+
+/// The prototype of a native call of `k` with the C name `ztk_KIND_name`.
+fn nativeProto(w: *Writer, comptime k: type, comptime c: anytype, comptime name: []const u8) !void {
+    const kn = comptime kindName(k);
+    const f = @field(k.Native, c[0]);
+    const names = comptime argNames(k, c);
+    try w.print("int ztk_{s}_{s}", .{ kn, name });
+    try w.writeAll("(ztk_ui *ui");
+    inline for (comptime Params(f), names) |P, n| {
+        switch (comptime argOf(P.?)) {
+            .widget => try w.print(", ztk_widget {s}", .{n}),
+            .size => try w.print(", size_t {s}", .{n}),
+            .options => {
+                try w.print(", const ztk_{s}_", .{kn});
+                try snake(w, comptime shortName(P.?));
+                try w.print(" *{s}", .{n});
+            },
+        }
+    }
+    switch (comptime retOf(Payload(f))) {
+        .none => {},
+        .widget => try w.writeAll(", ztk_widget *out"),
+        .size => try w.writeAll(", size_t *out"),
+        .string => try w.writeAll(", const char **out, size_t *out_len"),
+        .enumeration => try w.writeAll(", int *out"),
+    }
+    try w.writeAll(");\n");
 }
 
 fn optsHeader(g: *Gen, w: *Writer, comptime k: type) !void {
@@ -503,8 +515,7 @@ fn nativeGlue(w: *Writer, comptime k: type) !void {
     inline for (k.c_calls) |c| {
         const f = @field(k.Native, c[0]);
         const names = comptime argNames(k, c);
-        try w.print("\nexport fn ztk_{s}_", .{kn});
-        try snake(w, c[0]);
+        try w.print("\nexport fn ztk_{s}_{s}", .{ kn, comptime cCallName(c) });
         try w.writeAll("(ui: *Ui");
         inline for (comptime Params(f), names) |Pt, n| {
             switch (comptime argOf(Pt.?)) {
@@ -548,6 +559,8 @@ fn nativeGlue(w: *Writer, comptime k: type) !void {
             .enumeration => try w.writeAll("    out.* = @backingInt(r);\n"),
         }
         try w.writeAll("    return 0;\n}\n");
+        // The old name of a renamed call, for one release.
+        if (comptime cCallOld(c)) |old| try w.print("\ncomptime {{\n    @export(&ztk_{s}_{s}, .{{ .name = \"ztk_{s}_{s}\" }});\n}}\n", .{ kn, comptime cCallName(c), kn, old });
     }
 }
 

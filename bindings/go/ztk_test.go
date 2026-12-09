@@ -125,10 +125,10 @@ func TestNotebookMenu(t *testing.T) {
 	}
 	nb.Add(b.Widget, NotebookTabOptions{Text: Ptr("Advanced")})
 	nb.Select(b.Widget)
-	if p, ok, _ := nb.Selected(); !ok || p.Path != b.Path {
+	if p, ok, _ := nb.GetSelected(); !ok || p.Path != b.Path {
 		t.Fatalf("selected %v %v", p, ok)
 	}
-	if s, _ := nb.TabText(a.Widget); s != "General" {
+	if s, _ := nb.GetTabText(a.Widget); s != "General" {
 		t.Fatalf("text %q", s)
 	}
 	// The errors of the native calls.
@@ -139,7 +139,7 @@ func TestNotebookMenu(t *testing.T) {
 	if err := nb.Select(a.Widget); err != ErrPageDisabled {
 		t.Fatalf("select disabled: %v", err)
 	}
-	if st, _ := nb.TabState(a.Widget); st != NotebookTabStateDisabled {
+	if st, _ := nb.GetTabState(a.Widget); st != NotebookTabStateDisabled {
 		t.Fatalf("state %d", st)
 	}
 	c, _ := u.Frame(nb.Widget, FrameOptions{})

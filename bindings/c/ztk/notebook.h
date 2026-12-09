@@ -55,7 +55,8 @@ int ztk_notebook_hide(ztk_ui *ui, ztk_widget notebook, ztk_widget page);
 int ztk_notebook_select(ztk_ui *ui, ztk_widget notebook, ztk_widget page);
 
 /* The page that shows, or null with no page. */
-int ztk_notebook_selected(ztk_ui *ui, ztk_widget notebook, ztk_widget *out);
+int ztk_notebook_get_selected(ztk_ui *ui, ztk_widget notebook, ztk_widget *out);
+ZTK_DEPRECATED("use ztk_notebook_get_selected") int ztk_notebook_selected(ztk_ui *ui, ztk_widget notebook, ztk_widget *out);
 
 /* The count of pages, with the hidden ones. */
 int ztk_notebook_count(ztk_ui *ui, ztk_widget notebook, size_t *out);
@@ -70,10 +71,12 @@ int ztk_notebook_page_at(ztk_ui *ui, ztk_widget notebook, size_t at, ztk_widget 
 int ztk_notebook_set_tab(ztk_ui *ui, ztk_widget notebook, ztk_widget page, const ztk_notebook_tab_options *opts);
 
 /* The text of the tab of `page`. Valid until the next change of the tab. */
-int ztk_notebook_tab_text(ztk_ui *ui, ztk_widget notebook, ztk_widget page, const char **out, size_t *out_len);
+int ztk_notebook_get_tab_text(ztk_ui *ui, ztk_widget notebook, ztk_widget page, const char **out, size_t *out_len);
+ZTK_DEPRECATED("use ztk_notebook_get_tab_text") int ztk_notebook_tab_text(ztk_ui *ui, ztk_widget notebook, ztk_widget page, const char **out, size_t *out_len);
 
 /* The state of the tab of `page`. */
-int ztk_notebook_tab_state(ztk_ui *ui, ztk_widget notebook, ztk_widget page, int *out);
+int ztk_notebook_get_tab_state(ztk_ui *ui, ztk_widget notebook, ztk_widget page, int *out);
+ZTK_DEPRECATED("use ztk_notebook_get_tab_state") int ztk_notebook_tab_state(ztk_ui *ui, ztk_widget notebook, ztk_widget page, int *out);
 
 /* ttk::notebook: create, set, and get */
 

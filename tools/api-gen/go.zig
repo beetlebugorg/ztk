@@ -33,6 +33,8 @@ const kindName = common.kindName;
 const argNames = common.argNames;
 const goABIName = common.goABIName;
 const snake = common.snake;
+const cCallName = common.cCallName;
+const cCallOld = common.cCallOld;
 const upperSnake = common.upperSnake;
 const optFieldOf = common.optFieldOf;
 const comment = common.comment;
@@ -714,37 +716,15 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         const d = g.docs.get("{s}.native.{s}", .{ kn, c[0] }) orelse g.docs.get("{s}.{s}", .{ kn, c[0] });
         try comment(w, d, "", "// ");
         try w.writeAll(if (d != null) "//\n// " else "// ");
-        try camel(w, c[0]);
-        try w.print(" calls ztk_{s}_", .{kn});
-        try snake(w, c[0]);
-        try w.writeAll(".\nfunc (x ");
-        try camel(w, kn);
-        try w.writeAll(") ");
-        try camel(w, c[0]);
-        try w.writeAll("(");
-        inline for (comptime Params(f)[1..], names[1..], 0..) |Pt, n, i| {
-            if (i > 0) try w.writeAll(", ");
-            switch (comptime argOf(Pt.?)) {
-                .widget => try w.print("{s} Widget", .{n}),
-                .size => try w.print("{s} int", .{n}),
-                .options => {
-                    try w.print("{s} ", .{n});
-                    try goABIName(w, k, Pt.?);
-                },
-            }
-        }
-        const zero, const rtype = switch (comptime retOf(R)) {
-            .none => .{ "", "error" },
-            .widget => .{ "Widget{}, false, ", "(Widget, bool, error)" },
-            .size => .{ "0, ", "(int, error)" },
-            .string => .{ "\"\", ", "(string, error)" },
-            .enumeration => .{ "0, ", "" },
+        try camel(w, comptime cCallName(c));
+        try w.print(" calls ztk_{s}_{s}.\n", .{ kn, comptime cCallName(c) });
+        try goNativeSig(w, k, c, comptime cCallName(c));
+        const zero = switch (comptime retOf(R)) {
+            .none => "",
+            .widget => "Widget{}, false, ",
+            .size, .enumeration => "0, ",
+            .string => "\"\", ",
         };
-        if (comptime retOf(R) == .enumeration) {
-            try w.writeAll(") (");
-            try goABIName(w, k, R);
-            try w.writeAll(", error) {\n");
-        } else try w.print(") {s} {{\n", .{rtype});
         try w.writeAll("    u := x.ui\n    var err error\n");
         inline for (comptime Params(f), names, 0..) |Pt, n, i| {
             switch (comptime argOf(Pt.?)) {
@@ -764,8 +744,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             .string => try w.writeAll("    var out *C.char\n    var n C.size_t\n"),
             .enumeration => try w.writeAll("    var out C.int\n"),
         }
-        try w.print("    err = u.check(C.ztk_{s}_", .{kn});
-        try snake(w, c[0]);
+        try w.print("    err = u.check(C.ztk_{s}_{s}", .{ kn, comptime cCallName(c) });
         try w.writeAll("(u.abi()");
         inline for (0..names.len) |i| try w.print(", a{d}", .{i});
         switch (comptime retOf(R)) {
@@ -786,6 +765,57 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             },
         }
         try w.writeAll("}\n");
+        // The old name of a renamed call, for one release.
+        if (comptime cCallOld(c)) |old| {
+            try w.writeAll("\n// ");
+            try camel(w, old);
+            try w.writeAll(" is the old name of ");
+            try camel(w, comptime cCallName(c));
+            try w.writeAll(".\n//\n// Deprecated: use ");
+            try camel(w, comptime cCallName(c));
+            try w.writeAll(".\n");
+            try goNativeSig(w, k, c, old);
+            try w.writeAll("    return x.");
+            try camel(w, comptime cCallName(c));
+            try w.writeAll("(");
+            inline for (names[1..], 0..) |n, i| try w.print("{s}{s}", .{ if (i > 0) ", " else "", n });
+            try w.writeAll(")\n}\n");
+        }
+    }
+}
+
+/// The line that opens the method `name` (in snake case) of a native call
+/// of `k`: `func (x Notebook) Name(args) (results) {`.
+fn goNativeSig(w: *Writer, comptime k: type, comptime c: anytype, comptime name: []const u8) !void {
+    const f = @field(k.Native, c[0]);
+    const names = comptime argNames(k, c);
+    const R = Payload(f);
+    try w.writeAll("func (x ");
+    try camel(w, comptime kindName(k));
+    try w.writeAll(") ");
+    try camel(w, name);
+    try w.writeAll("(");
+    inline for (comptime Params(f)[1..], names[1..], 0..) |Pt, n, i| {
+        if (i > 0) try w.writeAll(", ");
+        switch (comptime argOf(Pt.?)) {
+            .widget => try w.print("{s} Widget", .{n}),
+            .size => try w.print("{s} int", .{n}),
+            .options => {
+                try w.print("{s} ", .{n});
+                try goABIName(w, k, Pt.?);
+            },
+        }
+    }
+    switch (comptime retOf(R)) {
+        .none => try w.writeAll(") error {\n"),
+        .widget => try w.writeAll(") (Widget, bool, error) {\n"),
+        .size => try w.writeAll(") (int, error) {\n"),
+        .string => try w.writeAll(") (string, error) {\n"),
+        .enumeration => {
+            try w.writeAll(") (");
+            try goABIName(w, k, R);
+            try w.writeAll(", error) {\n");
+        },
     }
 }
 

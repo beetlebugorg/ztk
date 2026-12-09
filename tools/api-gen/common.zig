@@ -181,6 +181,32 @@ pub fn snake(w: *Writer, name: []const u8) !void {
     }
 }
 
+/// "pageAt" → "page_at", at comptime.
+pub fn snakeOf(comptime name: []const u8) []const u8 {
+    comptime {
+        var out: []const u8 = "";
+        for (name, 0..) |c, i| {
+            if (std.ascii.isUpper(c)) {
+                if (i > 0) out = out ++ "_";
+                out = out ++ .{std.ascii.toLower(c)};
+            } else out = out ++ .{c};
+        }
+        return out;
+    }
+}
+
+/// The C name of a native call of `c_calls`, after `ztk_KIND_`: the third
+/// element of its entry, or the snake case of the Zig function.
+pub fn cCallName(comptime c: anytype) []const u8 {
+    return if (c.len > 2) c[2] else snakeOf(c[0]);
+}
+
+/// The old C name of a native call after a rename, kept for one release:
+/// the fourth element of its entry.
+pub fn cCallOld(comptime c: anytype) ?[]const u8 {
+    return if (c.len > 3) c[3] else null;
+}
+
 pub fn upperSnake(w: *Writer, name: []const u8) !void {
     for (name, 0..) |c, i| {
         if (std.ascii.isUpper(c) and i > 0 and !std.ascii.isUpper(name[i - 1])) try w.writeByte('_');

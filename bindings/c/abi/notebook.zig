@@ -79,11 +79,15 @@ export fn ztk_notebook_select(ui: *Ui, notebook: u64, page: u64) c_int {
     return 0;
 }
 
-export fn ztk_notebook_selected(ui: *Ui, notebook: u64, out: *u64) c_int {
+export fn ztk_notebook_get_selected(ui: *Ui, notebook: u64, out: *u64) c_int {
     const a0 = ui.widget(notebook) catch |e| return ui.fail(e);
     const r = notebook_native.selected(a0) catch |e| return ui.fail(e);
     out.* = if (r) |x| ui.handleOf(x) catch |e| return ui.fail(e) else 0;
     return 0;
+}
+
+comptime {
+    @export(&ztk_notebook_get_selected, .{ .name = "ztk_notebook_selected" });
 }
 
 export fn ztk_notebook_count(ui: *Ui, notebook: u64, out: *usize) c_int {
@@ -117,7 +121,7 @@ export fn ztk_notebook_set_tab(ui: *Ui, notebook: u64, page: u64, opts: *const z
     return 0;
 }
 
-export fn ztk_notebook_tab_text(ui: *Ui, notebook: u64, page: u64, out: *[*]const u8, out_len: *usize) c_int {
+export fn ztk_notebook_get_tab_text(ui: *Ui, notebook: u64, page: u64, out: *[*]const u8, out_len: *usize) c_int {
     const a0 = ui.widget(notebook) catch |e| return ui.fail(e);
     const a1 = ui.widget(page) catch |e| return ui.fail(e);
     const r = notebook_native.tabText(a0, a1) catch |e| return ui.fail(e);
@@ -126,12 +130,20 @@ export fn ztk_notebook_tab_text(ui: *Ui, notebook: u64, page: u64, out: *[*]cons
     return 0;
 }
 
-export fn ztk_notebook_tab_state(ui: *Ui, notebook: u64, page: u64, out: *c_int) c_int {
+comptime {
+    @export(&ztk_notebook_get_tab_text, .{ .name = "ztk_notebook_tab_text" });
+}
+
+export fn ztk_notebook_get_tab_state(ui: *Ui, notebook: u64, page: u64, out: *c_int) c_int {
     const a0 = ui.widget(notebook) catch |e| return ui.fail(e);
     const a1 = ui.widget(page) catch |e| return ui.fail(e);
     const r = notebook_native.tabState(a0, a1) catch |e| return ui.fail(e);
     out.* = @backingInt(r);
     return 0;
+}
+
+comptime {
+    @export(&ztk_notebook_get_tab_state, .{ .name = "ztk_notebook_tab_state" });
 }
 
 const notebook_api = ztk.api.Notebook.Options;

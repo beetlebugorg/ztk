@@ -184,13 +184,13 @@ extern "C" {
     fn ztk_notebook_forget(ui: *mut ZtkUi, notebook: u64, page: u64) -> c_int;
     fn ztk_notebook_hide(ui: *mut ZtkUi, notebook: u64, page: u64) -> c_int;
     fn ztk_notebook_select(ui: *mut ZtkUi, notebook: u64, page: u64) -> c_int;
-    fn ztk_notebook_selected(ui: *mut ZtkUi, notebook: u64, out: *mut u64) -> c_int;
+    fn ztk_notebook_get_selected(ui: *mut ZtkUi, notebook: u64, out: *mut u64) -> c_int;
     fn ztk_notebook_count(ui: *mut ZtkUi, notebook: u64, out: *mut usize) -> c_int;
     fn ztk_notebook_index(ui: *mut ZtkUi, notebook: u64, page: u64, out: *mut usize) -> c_int;
     fn ztk_notebook_page_at(ui: *mut ZtkUi, notebook: u64, at: usize, out: *mut u64) -> c_int;
     fn ztk_notebook_set_tab(ui: *mut ZtkUi, notebook: u64, page: u64, opts: *const CNotebookTabOptions) -> c_int;
-    fn ztk_notebook_tab_text(ui: *mut ZtkUi, notebook: u64, page: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_notebook_tab_state(ui: *mut ZtkUi, notebook: u64, page: u64, out: *mut c_int) -> c_int;
+    fn ztk_notebook_get_tab_text(ui: *mut ZtkUi, notebook: u64, page: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_notebook_get_tab_state(ui: *mut ZtkUi, notebook: u64, page: u64, out: *mut c_int) -> c_int;
 }
 
 /// A value of a native call.
@@ -318,13 +318,19 @@ impl crate::Notebook {
 
     /// The page that shows, or null with no page.
     ///
-    /// Calls `ztk_notebook_selected`.
-    pub fn selected(&self) -> Result<Option<Widget>> {
+    /// Calls `ztk_notebook_get_selected`.
+    pub fn get_selected(&self) -> Result<Option<Widget>> {
         let u = ui(&self.w);
         let a0 = handle(u, &self.w)?;
         let mut out = 0u64;
-        check(u, unsafe { ztk_notebook_selected(u, a0, &mut out) })?;
+        check(u, unsafe { ztk_notebook_get_selected(u, a0, &mut out) })?;
         widget_of(u, &self.w, out)
+    }
+
+    /// The old name of `get_selected`.
+    #[deprecated(note = "use get_selected")]
+    pub fn selected(&self) -> Result<Option<Widget>> {
+        self.get_selected()
     }
 
     /// The count of pages, with the hidden ones.
@@ -377,26 +383,38 @@ impl crate::Notebook {
 
     /// The text of the tab of `page`. Valid until the next change of the tab.
     ///
-    /// Calls `ztk_notebook_tab_text`.
-    pub fn tab_text(&self, page: &Widget) -> Result<String> {
+    /// Calls `ztk_notebook_get_tab_text`.
+    pub fn get_tab_text(&self, page: &Widget) -> Result<String> {
         let u = ui(&self.w);
         let a0 = handle(u, &self.w)?;
         let a1 = handle(u, page)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_notebook_tab_text(u, a0, a1, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_notebook_get_tab_text(u, a0, a1, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The old name of `get_tab_text`.
+    #[deprecated(note = "use get_tab_text")]
+    pub fn tab_text(&self, page: &Widget) -> Result<String> {
+        self.get_tab_text(page)
     }
 
     /// The state of the tab of `page`.
     ///
-    /// Calls `ztk_notebook_tab_state`.
-    pub fn tab_state(&self, page: &Widget) -> Result<NotebookTabState> {
+    /// Calls `ztk_notebook_get_tab_state`.
+    pub fn get_tab_state(&self, page: &Widget) -> Result<NotebookTabState> {
         let u = ui(&self.w);
         let a0 = handle(u, &self.w)?;
         let a1 = handle(u, page)?;
         let mut out: c_int = 0;
-        check(u, unsafe { ztk_notebook_tab_state(u, a0, a1, &mut out) })?;
+        check(u, unsafe { ztk_notebook_get_tab_state(u, a0, a1, &mut out) })?;
         NotebookTabState::from_c(out)
+    }
+
+    /// The old name of `get_tab_state`.
+    #[deprecated(note = "use get_tab_state")]
+    pub fn tab_state(&self, page: &Widget) -> Result<NotebookTabState> {
+        self.get_tab_state(page)
     }
 }

@@ -27,9 +27,7 @@ const common = @import("common.zig");
 const api = common.api;
 
 /// The breaks of today (docs/dev/api-style.md, "The check").
-pub const known = [_][]const u8{
-    "notebook_selected",
-};
+pub const known = [_][]const u8{};
 
 /// One name of the API, with what the rules read of it.
 const Name = struct {
@@ -102,7 +100,7 @@ fn names() []const Name {
             }
         }
         for (common.cKinds()) |k| {
-            for (k.c_calls) |c| out = out ++ .{Name{ .name = common.kindName(k) ++ "_" ++ snakeOf(c[0]), .method = true }};
+            for (k.c_calls) |c| out = out ++ .{Name{ .name = common.kindName(k) ++ "_" ++ common.cCallName(c), .method = true }};
         }
         return out;
     }

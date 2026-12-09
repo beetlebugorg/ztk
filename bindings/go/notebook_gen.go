@@ -370,8 +370,8 @@ func (x Notebook) Select(page Widget) error {
 
 // The page that shows, or null with no page.
 //
-// Selected calls ztk_notebook_selected.
-func (x Notebook) Selected() (Widget, bool, error) {
+// GetSelected calls ztk_notebook_get_selected.
+func (x Notebook) GetSelected() (Widget, bool, error) {
 	u := x.ui
 	var err error
 	var a0 C.ztk_widget
@@ -380,12 +380,19 @@ func (x Notebook) Selected() (Widget, bool, error) {
 		return Widget{}, false, err
 	}
 	var out C.ztk_widget
-	err = u.check(C.ztk_notebook_selected(u.abi(), a0, &out))
+	err = u.check(C.ztk_notebook_get_selected(u.abi(), a0, &out))
 	if err != nil || out == 0 {
 		return Widget{}, false, err
 	}
 	p, err := u.widgetOf(out)
 	return p, err == nil, err
+}
+
+// Selected is the old name of GetSelected.
+//
+// Deprecated: use GetSelected.
+func (x Notebook) Selected() (Widget, bool, error) {
+	return x.GetSelected()
 }
 
 // The count of pages, with the hidden ones.
@@ -471,8 +478,8 @@ func (x Notebook) SetTab(page Widget, opts NotebookTabOptions) error {
 
 // The text of the tab of `page`. Valid until the next change of the tab.
 //
-// TabText calls ztk_notebook_tab_text.
-func (x Notebook) TabText(page Widget) (string, error) {
+// GetTabText calls ztk_notebook_get_tab_text.
+func (x Notebook) GetTabText(page Widget) (string, error) {
 	u := x.ui
 	var err error
 	var a0 C.ztk_widget
@@ -487,17 +494,24 @@ func (x Notebook) TabText(page Widget) (string, error) {
 	}
 	var out *C.char
 	var n C.size_t
-	err = u.check(C.ztk_notebook_tab_text(u.abi(), a0, a1, &out, &n))
+	err = u.check(C.ztk_notebook_get_tab_text(u.abi(), a0, a1, &out, &n))
 	if err != nil {
 		return "", err
 	}
 	return C.GoStringN(out, C.int(n)), nil
 }
 
+// TabText is the old name of GetTabText.
+//
+// Deprecated: use GetTabText.
+func (x Notebook) TabText(page Widget) (string, error) {
+	return x.GetTabText(page)
+}
+
 // The state of the tab of `page`.
 //
-// TabState calls ztk_notebook_tab_state.
-func (x Notebook) TabState(page Widget) (NotebookTabState, error) {
+// GetTabState calls ztk_notebook_get_tab_state.
+func (x Notebook) GetTabState(page Widget) (NotebookTabState, error) {
 	u := x.ui
 	var err error
 	var a0 C.ztk_widget
@@ -511,6 +525,13 @@ func (x Notebook) TabState(page Widget) (NotebookTabState, error) {
 		return 0, err
 	}
 	var out C.int
-	err = u.check(C.ztk_notebook_tab_state(u.abi(), a0, a1, &out))
+	err = u.check(C.ztk_notebook_get_tab_state(u.abi(), a0, a1, &out))
 	return NotebookTabState(out), err
+}
+
+// TabState is the old name of GetTabState.
+//
+// Deprecated: use GetTabState.
+func (x Notebook) TabState(page Widget) (NotebookTabState, error) {
+	return x.GetTabState(page)
 }
