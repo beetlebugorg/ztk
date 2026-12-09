@@ -26,6 +26,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::titlebar`](titlebar.md): puts widgets in the title bar of a toplevel, as the unified toolbar of macOS.
 - [`ztk::toast`](toast.md): shows a short message at the bottom of the main window for a time.
 - [`ztk::terminal`](terminal.md): makes a terminal widget: a screen of cells on libghostty-vt that shows text from a script, the shell of ztcl, or a program on a pseudo terminal.
+- [`ztk::webview`](webview.md): makes a web view widget: a page of the web view of the system, with a bridge of calls and events between Tcl and the JavaScript of the page.
 - [`ztk::dnd`](dnd.md): drags files or text from a widget to a drop target, and reads the bytes of a dropped file.
 - [`tkdnd::drop_target`](tkdnd/drop_target.md): makes a widget a target for drops of files and text, with the names of the `tkdnd` package of Tk.
 - [`ztk::debug`](debug.md): gives the source of an option, the geometry chain of a widget, a trace of events and changes, and visual diffs of a window.
