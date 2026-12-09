@@ -794,6 +794,12 @@ proc z::differs {boxes slug} {
     expr {abs(($a1 - $a0) / 2.0 - ($c1 - $c0) / 3.0) > 2 || abs(($b1 - $b0) / 2.0 - ($d1 - $d0) / 3.0) > 2}
 }
 
+# The size of one logical pixel in CSS pixels, from K: 1 when K is 0.8 or
+# more, else 1/2 when K is 0.4 or more, else K.
+proc z::snap {k} {
+    expr {$k >= 0.8 ? 1.0 : ($k >= 0.4 ? 0.5 : $k)}
+}
+
 # One picture of a contact sheet: a link to FILE at its full size, with a
 # small picture of at most 112 by 56 CSS pixels, and its caption. DARK,
 # when it is given, is the picture for the dark scheme. SCALE is the
@@ -801,12 +807,6 @@ proc z::differs {boxes slug} {
 # the box of the widgets in the picture (x0 y0 x1 y1 in its pixels, from
 # zig-out/fm/boxes.txt of tools/samples.tcl): the small picture shows
 # only the box, at the size that fills the thumbnail.
-# The size of one logical pixel in CSS pixels, from K: 1 when K is 0.8 or
-# more, else 1/2 when K is 0.4 or more, else K.
-proc z::snap {k} {
-    expr {$k >= 0.8 ? 1.0 : ($k >= 0.4 ? 0.5 : $k)}
-}
-
 proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {mh 56}} {
     variable sizes
     lassign [dict get $sizes zig-out/fm/$file] w h
