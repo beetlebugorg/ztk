@@ -1,0 +1,1 @@
+- **Each theme in each live window**: the theme menu under each live window of the site lists each theme of `ztk::style themes`, with Ember first as the default. The new page Themes has one live window and a picture of each theme. The bar of a live window has the look of Ember, with no Playground link and no Stress button.

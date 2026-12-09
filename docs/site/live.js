@@ -157,19 +157,9 @@ const WALK = `proc ::ztk_docs_walk {} {
   }
   return $out
 }`;
-const STRESS_ON = `frame .ztk_stress
-place .ztk_stress -x 0 -y 0 -relwidth 1 -relheight 1
-for {set i 0} {$i < 1000} {incr i} {
-  label .ztk_stress.l$i -text [expr {$i % 10}] -padx 0 -pady 0 -borderwidth 0
-  place .ztk_stress.l$i -x [expr {($i % 40) * 9}] -y [expr {($i / 40) * 9.6}]
-}
-proc ::ztk_stress_tick {n} {
-  if {![winfo exists .ztk_stress]} return
-  .ztk_stress.l[expr {$n % 1000}] configure -text [expr {($n / 1000) % 10}]
-  after 1 [list ::ztk_stress_tick [incr n]]
-}
-::ztk_stress_tick 0`;
-const STRESS_OFF = "destroy .ztk_stress";
+// The themes of ztk for the menu of a live window: the value of
+// `ztk::style theme` and the label. docs/site/fm/ztk.tcl has the same list.
+const THEMES = [["ember", "Ember"], ["modern", "Modern"], ["classic", "Classic Tk"], ["pixel", "Pixel"], ["mono", "Mono"], ["phosphor", "Phosphor"], ["blueprint", "Blueprint"]];
 // The trace of Inspect: each kind except the frames and the dirty
 // widgets, so a snippet that animates fills no ring.
 const TRACE_ON = "ztk::debug trace start -kinds {event binding command option geometry focus grab} -size 2000";
@@ -387,15 +377,6 @@ class Demo {
       this.first = null;
       this.run();
     });
-    const play = own("play", () => {
-      const a = document.createElement("a");
-      a.textContent = "Playground";
-      a.title = "Open this code in the playground";
-      return a;
-    });
-    play.addEventListener("pointerdown", () => { play.href = this.link(); });
-    play.addEventListener("focus", () => { play.href = this.link(); });
-    play.href = this.link();
     const share = button("share", "Copy link", "Copy a link to this code in the playground", async () => {
       try {
         await navigator.clipboard.writeText(this.link());
@@ -414,16 +395,17 @@ class Demo {
     });
     pick.value = this.renderer;
     pick.addEventListener("change", () => { this.renderer = pick.value; this.run(true); });
-    // The theme: the ztk look, or the sizes and colors of Tk on X11.
+    // The theme: each theme of ztk (`ztk::style themes`). Ember is the
+    // default, and the others run `ztk::style theme NAME` first.
     const look = own("theme", () => {
       const l = document.createElement("select");
       l.title = "The theme of the window";
       l.setAttribute("aria-label", "Theme");
-      l.add(new Option("Modern", "modern"));
-      l.add(new Option("Classic Tk", "classic"));
+      for (const [v, text] of THEMES) l.add(new Option(text, v));
       return l;
     });
-    this.theme = params.get("theme") === "classic" ? "classic" : "modern";
+    const asked = params.get("theme");
+    this.theme = THEMES.some(([v]) => v === asked) ? asked : "ember";
     look.value = this.theme;
     look.addEventListener("change", () => { this.theme = look.value; this.run(); });
     const toggle = (act, text, title, key) => {
@@ -438,17 +420,6 @@ class Demo {
       this[key] = params.has(key === "xray" ? "xray" : "inspect");
       b.setAttribute("aria-pressed", String(this[key]));
     };
-    // Stress: 1,000 more labels over the window, and one of them changes
-    // in each frame, so each frame draws them all. The line under the
-    // window gives the frame time.
-    const stress = button("stress", "Stress", "Add 1,000 labels that change in each frame, and watch the frame time", () => {
-      if (!this.h) return;
-      const on = this.h.eval("winfo exists .ztk_stress").result === "1";
-      this.h.eval(on ? STRESS_OFF : STRESS_ON);
-      stress.setAttribute("aria-pressed", String(!on));
-      this.times = [];
-    });
-    stress.setAttribute("aria-pressed", "false");
     toggle("xray", "X-ray", "Show the box of each widget and the cells of each grid", "xray");
     toggle("inspect", "Inspect", "Point at a widget to see its options; click it to edit them", "inspecting");
     // The console: Tcl commands in the running window, for ztk::debug.
@@ -571,7 +542,7 @@ class Demo {
     }
     if (seq !== this.seq) { h.destroy(); frame.remove(); return; }
     // The record of the option sources is on, for the Options tab of Inspect.
-    const pre = h.eval(`wm geometry . ${this.W}x${this.H}\nztk::debug sources on\n` + (this.inspecting ? TRACE_ON + "\n" : "") + (this.theme === "classic" ? "ztk::style theme classic\n" : ""));
+    const pre = h.eval(`wm geometry . ${this.W}x${this.H}\nztk::debug sources on\n` + (this.inspecting ? TRACE_ON + "\n" : "") + (this.theme !== "ember" ? `ztk::style theme ${this.theme}\n` : ""));
     if (!pre.ok) {
       h.destroy();
       frame.remove();
@@ -1249,15 +1220,13 @@ if (params.has("snippettest")) {
       input.value = "hand2";
       input.dispatchEvent(new Event("change"));
       out.checks.cursor = d.h.eval(`${first.path} cget -cursor`).result;
-      const stress = [...d.fig.querySelectorAll(".ld-bar button")].find((b) => b.textContent === "Stress");
-      stress.click();
-      for (let i = 0; i < 5; i++) d.h.frame(performance.now() + i * 16);
-      out.checks.stress = d.h.eval("llength [winfo children .ztk_stress]").result;
-      stress.click();
       d.theme = "classic";
       await d.run();
       out.checks.classic = d.err.hidden ? d.h.eval("ztk::style theme").result : d.err.textContent;
-      d.theme = "modern";
+      d.theme = "pixel";
+      await d.run();
+      out.checks.pixel = d.err.hidden ? d.h.eval("ztk::style theme").result : d.err.textContent;
+      d.theme = "ember";
       out.checks.written = d.ta.value.includes("-cursor hand2") || d.note.textContent.startsWith("No line") ? "yes" : "no";
     }
     const pre = document.createElement("pre");

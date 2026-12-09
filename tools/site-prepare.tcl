@@ -21,7 +21,7 @@
 #   with the same pixels need a note that says why, or the tool fails;
 # - shots/: the pictures of the docs that the build makes
 #   (tools/pictures.py, docs/dev/pictures.md), next to the stored ones of
-#   docs/site/shots/;
+#   docs/site/shots/, and the pictures of each theme for docs/themes.md;
 # - why/ and why.tsv: the pictures and the values of the page "Why
 #   ztk?", from docs/why/measure.tcl and the start time measured here;
 # - play/, play.html, and apps/: the web build of zig-out/web, its page,
@@ -163,6 +163,19 @@ if {[catch {exec $ztk --headless --allow exec,file,channels,env tools/desk-shots
     fail "tools/desk-shots.tcl failed:\n$text"
 }
 puts "site-prepare: shots/, the pictures of the desktop apps"
+# The pictures of the page Themes (docs/themes.md): the window of
+# examples/theme-gallery.tcl in each theme of ztk::style themes, light and
+# dark, at a scale of 2, as theme-NAME-SCHEME.png.
+foreach theme [ztk::style themes] {
+    foreach scheme {light dark} {
+        set png [file join $out shots theme-$theme-$scheme.png]
+        if {[catch {exec $ztk --headless {*}[expr {$scheme eq "dark" ? "--dark" : ""}] --scale 2 --theme $theme \
+                --exit-after-frames 2 --screenshot $png examples/theme-gallery.tcl 2>@1} text] || ![file isfile $png]} {
+            fail "the picture of the theme $theme ($scheme) failed:\n$text"
+        }
+    }
+}
+puts "site-prepare: shots/, the pictures of [llength [ztk::style themes]] themes"
 # The still pictures of the apps of the site that run from a bundle
 # (build-docs.py APPS): NAME-live-SCHEME.png.
 foreach {name still} {observe examples/observe-mock/shots/observe-overview-live} {
