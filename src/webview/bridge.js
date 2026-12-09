@@ -15,6 +15,7 @@
     if (w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.ztk) w.webkit.messageHandlers.ztk.postMessage(s);
     else if (w.chrome && w.chrome.webview) w.chrome.webview.postMessage(s);
     else if (w.ztkAndroid) w.ztkAndroid.post(s);
+    else if (w.ztkCef) w.ztkCef(s);
     else if (w.parent !== w) w.parent.postMessage({ ztk: s }, '*');
   };
   let seq = 0;

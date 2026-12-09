@@ -1,33 +1,70 @@
 //! The Chromium engine of `ztk::webview`: CEF, the Chromium Embedded
 //! Framework, from the package `chromium` of `ztk get` (ztk#1871). The
-//! program holds no part of CEF: `open` finds the newest version of the
-//! package in the cache of the user, and a later version of this file
-//! loads its library with `dlopen`.
+//! program holds no part of CEF and links none of it. `open` finds the
+//! newest version of the package in the cache of the user and loads its
+//! library with `dlopen`.
 //!
-//! This version finds the package and gives the reason when it is not
-//! there. The engine itself (the offscreen frames, the input, and the
-//! bridge) comes in the next step of ztk#1871, so `open` fails and the
-//! widget uses the web view of the system (`engines.zig`).
+//! CEF draws offscreen ("windowless rendering"), so the page goes
+//! through the frame path of the other engines:
 //!
-//! A phone has no package: an app store does not allow a download of
-//! code, so `supported` is false there.
+//!   - `open` loads `libcef.so`, selects the version 15600 of the C API
+//!     (`cef_api_hash`), and calls `cef_initialize` on the main thread
+//!     with `multi_threaded_message_loop`: CEF runs its own UI thread,
+//!     and the main loop of ztk stays as it is. Chromium uses the
+//!     headless platform of Ozone and no GPU, so it needs no display.
+//!   - The subprocesses of Chromium (the renderer, the GPU and network
+//!     services) are this program: `browser_subprocess_path` is the
+//!     program itself, and `subprocessMain`, at the start of `main`,
+//!     gives each one to `cef_execute_process`. `ZTK_CEF_DIR` tells a
+//!     subprocess where the library is.
+//!   - Each call of the main thread is a task (`cef_post_task`) on the
+//!     UI thread of CEF. A task owns its copies of the texts. A command
+//!     before the browser exists waits in the view.
+//!   - `on_paint` gives the page in premultiplied BGRA. The view keeps
+//!     it as straight RGBA, and one `.frame` message goes to the hub
+//!     until the main thread takes the frame.
+//!   - The bridge: in the renderer, `on_context_created` of the main
+//!     frame adds the function `ztkCef` to the page and runs
+//!     `bridge.js`. `ztkCef(text)` sends a process message to the
+//!     browser process, where `on_process_message_received` gives the
+//!     text to the hub.
+//!
+//! The types of the C API are in `cef_capi_linux.zig`, which
+//! `tools/cef-capi.tcl` writes from the headers of CEF. This version
+//! runs on Linux with glibc; macOS and Windows come later.
+//!
+//! References: the C API of CEF (BSD license, `include/capi/` of the
+//! package), and its rule of the reference counts: a struct that a
+//! function of CEF gives has one reference for the caller, and a struct
+//! that the caller gives to CEF passes its reference.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const builtin = @import("builtin");
 const packages = @import("../bundle/packages.zig");
+const hub = @import("hub.zig");
+const c = @import("cef_capi_linux.zig");
 
-pub const supported = packages.hostTarget() != null and !builtin.cpu.arch.isWasm();
+/// Linux with glibc: a static program of musl has no `dlopen` of a
+/// glibc library.
+pub const supported = builtin.os.tag == .linux and builtin.abi.isGnu();
+
+/// The version of the C API of CEF that the types are for.
+const api_version = 15600;
+
+const gpa = std.heap.c_allocator;
 
 var reason_buf: [512]u8 = undefined;
 var reason_text: []const u8 = "the Chromium engine is not in this build";
+var version_buf: [96]u8 = undefined;
+var version_text: []const u8 = "chromium";
 
 pub fn reason() []const u8 {
     return reason_text;
 }
 
 pub fn name() []const u8 {
-    return "chromium";
+    return version_text;
 }
 
 fn setReason(comptime fmt: []const u8, args: anytype) void {
@@ -37,7 +74,6 @@ fn setReason(comptime fmt: []const u8, args: anytype) void {
 /// The folder of the newest version of the package in the cache, or
 /// null. The cache comes from HOME, XDG_CACHE_HOME, and LOCALAPPDATA.
 pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
-    if (!supported) return null;
     if (comptime !builtin.link_libc) return null;
     const target = packages.hostTarget() orelse return null;
     var env: std.process.Environ.Map = .init(a);
@@ -50,26 +86,269 @@ pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
     return packages.folder(chromium, a, &env, vs[0], target) catch null;
 }
 
+// ---- The library ----
+
+const Fns = struct {
+    cef_api_hash: *const fn (c_int, c_int) callconv(.c) [*c]const u8,
+    cef_execute_process: *const fn ([*c]const c.cef_main_args_t, [*c]c.cef_app_t, ?*anyopaque) callconv(.c) c_int,
+    cef_initialize: *const fn ([*c]const c.cef_main_args_t, [*c]const c.cef_settings_t, [*c]c.cef_app_t, ?*anyopaque) callconv(.c) c_int,
+    cef_post_task: *const fn (c.cef_thread_id_t, [*c]c.cef_task_t) callconv(.c) c_int,
+    cef_browser_host_create_browser: *const fn ([*c]const c.cef_window_info_t, [*c]c.cef_client_t, [*c]const c.cef_string_t, [*c]const c.cef_browser_settings_t, ?*anyopaque, ?*anyopaque) callconv(.c) c_int,
+    cef_string_utf8_to_utf16: *const fn ([*c]const u8, usize, [*c]c.cef_string_utf16_t) callconv(.c) c_int,
+    cef_string_userfree_utf16_free: *const fn (c.cef_string_userfree_utf16_t) callconv(.c) void,
+    cef_process_message_create: *const fn ([*c]const c.cef_string_t) callconv(.c) [*c]c.cef_process_message_t,
+    cef_v8_value_create_function: *const fn ([*c]const c.cef_string_t, [*c]c.cef_v8_handler_t) callconv(.c) [*c]c.cef_v8_value_t,
+    cef_v8_context_get_current_context: *const fn () callconv(.c) [*c]c.cef_v8_context_t,
+};
+
+var f: Fns = undefined;
+var lib: ?std.DynLib = null;
+var state: enum { closed, ready, failed } = .closed;
+
+/// Loads `libcef.so` of the folder `dir` and its functions, and selects
+/// the version of the C API.
+fn loadLib(dir: []const u8) bool {
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const path = std.fmt.bufPrint(&buf, "{s}/libcef.so", .{dir}) catch return false;
+    var d = std.DynLib.open(path) catch {
+        setReason("the Chromium engine of {s} does not load (libcef.so)", .{dir});
+        return false;
+    };
+    const info = @typeInfo(Fns).@"struct";
+    inline for (info.field_names, info.field_types) |fname, ftype| {
+        @field(f, fname) = d.lookup(ftype, fname) orelse {
+            setReason("the Chromium engine of {s} has no " ++ fname, .{dir});
+            d.close();
+            return false;
+        };
+    }
+    lib = d;
+    _ = f.cef_api_hash(api_version, 0);
+    return true;
+}
+
+// ---- Strings ----
+
+/// A string of CEF from UTF-8. The caller calls `freeStr`.
+fn str(s: []const u8) c.cef_string_t {
+    var out: c.cef_string_t = .{};
+    _ = f.cef_string_utf8_to_utf16(s.ptr, s.len, &out);
+    return out;
+}
+
+fn freeStr(s: *c.cef_string_t) void {
+    if (s.dtor) |d| d(s.str);
+    s.* = .{};
+}
+
+/// UTF-8 of a string of CEF, in `a`.
+fn utf8(a: std.mem.Allocator, s: [*c]const c.cef_string_t) []u8 {
+    if (s == null or s.*.str == null or s.*.length == 0) return &.{};
+    return std.unicode.utf16LeToUtf8Alloc(a, s.*.str[0..s.*.length]) catch &.{};
+}
+
+/// UTF-8 of a string that CEF gave to the caller, which this frees.
+fn utf8Free(a: std.mem.Allocator, s: c.cef_string_userfree_t) []u8 {
+    if (s == null) return &.{};
+    defer f.cef_string_userfree_utf16_free(s);
+    return utf8(a, s);
+}
+
+// ---- Reference counts ----
+
+/// The base of a struct whose count does not change: the app and its
+/// handlers live as long as the program, and the handlers of a view as
+/// long as its browser.
+fn staticBase(comptime T: type) c.cef_base_ref_counted_t {
+    return .{ .size = @sizeOf(T), .add_ref = noRef, .release = noRelease, .has_one_ref = yes, .has_at_least_one_ref = yes };
+}
+fn noRef(_: [*c]c.cef_base_ref_counted_t) callconv(.c) void {}
+fn noRelease(_: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+    return 0;
+}
+fn yes(_: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+    return 1;
+}
+
+/// Gives back the reference of a struct that a function of CEF gave.
+fn release(p: anytype) void {
+    if (p == null) return;
+    const b: [*c]c.cef_base_ref_counted_t = @ptrCast(p);
+    _ = b.*.release.?(b);
+}
+
+// ---- The app, in each process ----
+
+var app: c.cef_app_t = undefined;
+var render_process: c.cef_render_process_handler_t = undefined;
+var v8_handler: c.cef_v8_handler_t = undefined;
+
+fn initApp() void {
+    app = .{ .base = staticBase(c.cef_app_t), .on_before_command_line_processing = onCommandLine, .get_render_process_handler = getRenderProcess };
+    render_process = .{ .base = staticBase(c.cef_render_process_handler_t), .on_context_created = onContextCreated };
+    v8_handler = .{ .base = staticBase(c.cef_v8_handler_t), .execute = onV8Call };
+}
+
+fn onCommandLine(_: [*c]c.cef_app_t, _: [*c]const c.cef_string_t, cl: [*c]c.struct__cef_command_line_t) callconv(.c) void {
+    // The headless platform of Ozone draws with no display, and the
+    // offscreen path needs no GPU.
+    const pairs = [_][2][]const u8{ .{ "ozone-platform", "headless" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } };
+    for (pairs) |p| {
+        var k = str(p[0]);
+        defer freeStr(&k);
+        if (p[1].len == 0) {
+            cl.*.append_switch.?(cl, &k);
+        } else {
+            var v = str(p[1]);
+            defer freeStr(&v);
+            cl.*.append_switch_with_value.?(cl, &k, &v);
+        }
+    }
+}
+
+fn getRenderProcess(_: [*c]c.cef_app_t) callconv(.c) [*c]c.cef_render_process_handler_t {
+    return &render_process;
+}
+
+// ---- The renderer: the bridge ----
+
+const bridge_js: []const u8 = @embedFile("bridge.js");
+
+/// Adds `ztkCef` to the main frame of each page, and runs the bridge.
+fn onContextCreated(_: [*c]c.cef_render_process_handler_t, _: [*c]c.cef_browser_t, frame: [*c]c.cef_frame_t, ctx: [*c]c.cef_v8_context_t) callconv(.c) void {
+    if (frame.*.is_main.?(frame) == 0) return;
+    const global = ctx.*.get_global.?(ctx);
+    defer release(global);
+    var fname = str("ztkCef");
+    defer freeStr(&fname);
+    const func = f.cef_v8_value_create_function(&fname, &v8_handler);
+    _ = global.*.set_value_bykey.?(global, &fname, func, c.V8_PROPERTY_ATTRIBUTE_NONE);
+    var code = str(bridge_js);
+    defer freeStr(&code);
+    var url = str("ztk://bridge.js");
+    defer freeStr(&url);
+    var ret: [*c]c.cef_v8_value_t = null;
+    var exc: [*c]c.cef_v8_exception_t = null;
+    _ = ctx.*.eval.?(ctx, &code, &url, 0, &ret, &exc);
+    release(ret);
+    release(exc);
+}
+
+/// `ztkCef(text)`: sends the text to the browser process.
+fn onV8Call(_: [*c]c.cef_v8_handler_t, _: [*c]const c.cef_string_t, _: [*c]c.cef_v8_value_t, n: usize, args: [*c]const [*c]c.cef_v8_value_t, _: [*c][*c]c.cef_v8_value_t, _: [*c]c.cef_string_t) callconv(.c) c_int {
+    if (n < 1 or args[0].*.is_string.?(args[0]) == 0) return 1;
+    const text = args[0].*.get_string_value.?(args[0]);
+    defer if (text != null) f.cef_string_userfree_utf16_free(text);
+    const ctx = f.cef_v8_context_get_current_context();
+    if (ctx == null) return 1;
+    defer release(ctx);
+    const fr = ctx.*.get_frame.?(ctx);
+    if (fr == null) return 1;
+    defer release(fr);
+    var mname = str("ztk");
+    defer freeStr(&mname);
+    const msg = f.cef_process_message_create(&mname);
+    const list = msg.*.get_argument_list.?(msg);
+    _ = list.*.set_string.?(list, 0, text);
+    release(list);
+    fr.*.send_process_message.?(fr, c.PID_BROWSER, msg);
+    return 1;
+}
+
+/// The start of a subprocess of Chromium: when the arguments have
+/// `--type=` and `ZTK_CEF_DIR` names the package, runs the process of
+/// CEF and gives its exit code. Else null: the program runs as usual.
+pub fn subprocessMain(argv: []const [:0]const u8) ?u8 {
+    if (comptime !supported) return null;
+    var sub = false;
+    for (argv) |a| {
+        if (std.mem.startsWith(u8, a, "--type=")) sub = true;
+    }
+    if (!sub) return null;
+    const dir = std.c.getenv("ZTK_CEF_DIR") orelse return null;
+    if (!loadLib(std.mem.span(dir))) return 1;
+    initApp();
+    const ptrs = gpa.alloc([*c]u8, argv.len + 1) catch return 1;
+    for (argv, 0..) |a, i| ptrs[i] = @constCast(a.ptr);
+    ptrs[argv.len] = null;
+    const args: c.cef_main_args_t = .{ .argc = @intCast(argv.len), .argv = ptrs.ptr };
+    const code = f.cef_execute_process(&args, &app, null);
+    return @intCast(std.math.clamp(code, 0, 255));
+}
+
+// ---- The browser process ----
+
 pub fn open(io_or_null: ?std.Io) error{Unavailable}!void {
+    switch (state) {
+        .ready => return,
+        .failed => return error.Unavailable,
+        .closed => {},
+    }
     const io = io_or_null orelse {
         setReason("the Chromium engine needs the I/O of the app", .{});
         return error.Unavailable;
     };
-    if (!supported) {
-        setReason("the Chromium engine has no package for this system", .{});
-        return error.Unavailable;
-    }
     var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
     defer arena.deinit();
     const dir = packageFolder(io, arena.allocator()) orelse {
         setReason("the Chromium engine is not installed: run `ztk get chromium`", .{});
         return error.Unavailable;
     };
-    setReason("the Chromium engine of {s} needs a later version of ztk", .{dir});
-    return error.Unavailable;
+    if (comptime !supported) {
+        setReason("the Chromium engine of {s} runs on Linux for now", .{dir});
+        return error.Unavailable;
+    }
+    state = .failed;
+    if (!start(io, arena.allocator(), dir)) return error.Unavailable;
+    state = .ready;
 }
 
-pub const View = struct { id: u32 };
+fn start(io: std.Io, a: std.mem.Allocator, dir: []const u8) bool {
+    if (!loadLib(dir)) return false;
+    initApp();
+    // The subprocesses find the library through this variable.
+    const dir_z = a.dupeSentinel(u8, dir, 0) catch return false;
+    _ = setenv("ZTK_CEF_DIR", dir_z, 1);
+    const exe = std.process.executablePathAlloc(io, a) catch {
+        setReason("the Chromium engine needs the path of this program", .{});
+        return false;
+    };
+    // The profile of Chromium (its cache and its storage) is next to the
+    // versions of the package, so an update keeps it.
+    const profile = std.fs.path.join(a, &.{ dir, "..", "..", "profile" }) catch return false;
+    std.Io.Dir.cwd().createDirPath(io, profile) catch {};
+    const exe_z = a.dupeSentinel(u8, exe, 0) catch return false;
+    var argv = [_][*c]u8{@constCast(exe_z.ptr)};
+    const args: c.cef_main_args_t = .{ .argc = 1, .argv = &argv };
+    var s: c.cef_settings_t = .{};
+    s.size = @sizeOf(c.cef_settings_t);
+    // The sandbox of Chromium on Linux needs chrome-sandbox with the set
+    // user id of root, which a download into a cache cannot have.
+    s.no_sandbox = 1;
+    s.multi_threaded_message_loop = 1;
+    s.windowless_rendering_enabled = 1;
+    s.command_line_args_disabled = 1;
+    s.log_severity = c.LOGSEVERITY_ERROR;
+    s.browser_subprocess_path = str(exe);
+    s.resources_dir_path = str(dir);
+    s.locales_dir_path = str(std.fs.path.join(a, &.{ dir, "locales" }) catch return false);
+    s.root_cache_path = str(profile);
+    s.cache_path = str(profile);
+    s.log_file = str(std.fs.path.join(a, &.{ profile, "cef.log" }) catch return false);
+    defer inline for (.{ "browser_subprocess_path", "resources_dir_path", "locales_dir_path", "root_cache_path", "cache_path", "log_file" }) |n| freeStr(&@field(s, n));
+    if (f.cef_initialize(&args, &s, &app, null) != 1) {
+        setReason("the Chromium engine of {s} did not start (see {s}/cef.log)", .{ dir, profile });
+        return false;
+    }
+    const v = std.mem.trimStart(u8, std.fs.path.basename(std.fs.path.dirname(dir) orelse dir), "v");
+    version_text = std.fmt.bufPrint(&version_buf, "chromium {s}", .{v}) catch "chromium";
+    return true;
+}
+
+extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
+
+// ---- Views ----
+
 pub const Options = struct {
     bridge: [:0]const u8,
     devtools: bool = false,
@@ -79,25 +358,677 @@ pub const Options = struct {
 pub const Mods = packed struct(u8) { shift: bool = false, lock: bool = false, control: bool = false, alt: bool = false, super: bool = false, _pad: u3 = 0 };
 pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
 
-pub fn create(_: u32, _: Options) !*View {
-    return error.Unavailable;
+/// A view: the browser of CEF and its handlers, which the UI thread of
+/// CEF owns, and the last frame, which the lock guards.
+pub const View = struct {
+    id: u32,
+    client: c.cef_client_t = .{},
+    render: c.cef_render_handler_t = .{},
+    life: c.cef_life_span_handler_t = .{},
+    load: c.cef_load_handler_t = .{},
+    display: c.cef_display_handler_t = .{},
+    request: c.cef_request_handler_t = .{},
+    /// The browser, from `on_after_created`, on the UI thread.
+    browser: [*c]c.cef_browser_t = null,
+    /// The size of the page in logical pixels, and the scale.
+    w: c_int = 400,
+    h: c_int = 300,
+    zoom: f32 = 1,
+    intercept: bool = false,
+    /// A URL that the answer of `-navigate` allowed: its navigation does
+    /// not wait.
+    allowed: ?[]u8 = null,
+    /// The data URL of the page of `html`, and the URL that `url` gives
+    /// for it: the base URL, or about:blank.
+    data_url: ?[]u8 = null,
+    page_url: ?[]u8 = null,
+    /// False until the first `load` or `html`: the blank page of the
+    /// create gives no events.
+    started: bool = false,
+    /// True when `load` asked for about:blank: the events of the blank
+    /// page of the create do not count.
+    blank_ok: bool = false,
+    /// The navigations that wait for `decide`, by their token.
+    waits: std.AutoHashMapUnmanaged(u64, []u8) = .empty,
+    next_token: u64 = 1,
+    /// The commands before the browser exists.
+    pending: std.ArrayListUnmanaged(*Task) = .empty,
+    closing: bool = false,
+    mutex: std.atomic.Mutex = .unlocked,
+    /// The last frame in straight RGBA, `fw` by `fh`.
+    frame: []u8 = &.{},
+    fw: u32 = 0,
+    fh: u32 = 0,
+    frame_new: bool = false,
+    frame_sent: bool = false,
+    /// The mouse buttons that are down, as flags of CEF.
+    buttons: u32 = 0,
+
+    fn lock(v: *View) void {
+        while (!v.mutex.tryLock()) std.atomic.spinLoopHint();
+    }
+};
+
+fn viewOf(comptime field: []const u8, p: anytype) *View {
+    const T = @FieldType(View, field);
+    return @alignCast(@fieldParentPtr(field, @as(*T, @ptrCast(p))));
 }
-pub fn destroy(_: *View) void {}
-pub fn resize(_: *View, _: u32, _: u32, _: f32) void {}
-pub fn load(_: *View, _: []const u8) void {}
-pub fn html(_: *View, _: []const u8, _: []const u8) void {}
-pub fn run(_: *View, _: []const u8) void {}
-pub fn back(_: *View) void {}
-pub fn forward(_: *View) void {}
-pub fn reload(_: *View) void {}
-pub fn stop(_: *View) void {}
-pub fn setIntercept(_: *View, _: bool) void {}
+
+pub fn create(id: u32, o: Options) !*View {
+    if (comptime !supported) return error.Unavailable;
+    if (state != .ready) return error.Unavailable;
+    const v = try gpa.create(View);
+    v.* = .{ .id = id, .intercept = o.intercept };
+    v.client = .{ .base = staticBase(c.cef_client_t), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .on_process_message_received = onMessage };
+    v.render = .{ .base = staticBase(c.cef_render_handler_t), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint };
+    v.life = .{ .base = staticBase(c.cef_life_span_handler_t), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
+    v.load = .{ .base = staticBase(c.cef_load_handler_t), .on_load_end = onLoadEnd };
+    v.display = .{ .base = staticBase(c.cef_display_handler_t), .on_title_change = onTitle, .on_address_change = onAddress };
+    v.request = .{ .base = staticBase(c.cef_request_handler_t), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated };
+    post(.{ .v = v, .op = .create, .bg = o.background });
+    return v;
+}
+
+// ---- Tasks on the UI thread ----
+
+const Op = enum { create, destroy, resize, load, html, run, back, forward, reload, stop, intercept, decide, pointer, scroll, key, focus };
+
+const Cmd = struct {
+    v: *View,
+    op: Op,
+    a: []u8 = &.{},
+    b: []u8 = &.{},
+    i: [6]i64 = .{ 0, 0, 0, 0, 0, 0 },
+    x: f32 = 0,
+    y: f32 = 0,
+    bg: [4]u8 = .{ 255, 255, 255, 255 },
+};
+
+const Task = struct {
+    task: c.cef_task_t,
+    refs: std.atomic.Value(u32) = .init(1),
+    cmd: Cmd,
+};
+
+fn taskOf(p: anytype) *Task {
+    return @alignCast(@fieldParentPtr("task", @as(*c.cef_task_t, @ptrCast(p))));
+}
+
+fn taskAddRef(b: [*c]c.cef_base_ref_counted_t) callconv(.c) void {
+    _ = taskOf(b).refs.fetchAdd(1, .monotonic);
+}
+fn taskRelease(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+    const t = taskOf(b);
+    if (t.refs.fetchSub(1, .acq_rel) != 1) return 0;
+    if (t.cmd.a.len > 0) gpa.free(t.cmd.a);
+    if (t.cmd.b.len > 0) gpa.free(t.cmd.b);
+    gpa.destroy(t);
+    return 1;
+}
+fn taskOne(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+    return @intFromBool(taskOf(b).refs.load(.acquire) == 1);
+}
+fn taskAny(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+    return @intFromBool(taskOf(b).refs.load(.acquire) >= 1);
+}
+
+fn post(cmd: Cmd) void {
+    if (comptime !supported) return;
+    const t = gpa.create(Task) catch return;
+    t.* = .{ .task = .{ .base = .{ .size = @sizeOf(c.cef_task_t), .add_ref = taskAddRef, .release = taskRelease, .has_one_ref = taskOne, .has_at_least_one_ref = taskAny }, .execute = runTask }, .cmd = cmd };
+    _ = f.cef_post_task(c.TID_UI, &t.task);
+}
+
+fn dupe(s: []const u8) []u8 {
+    return gpa.dupe(u8, s) catch &.{};
+}
+
+fn runTask(p: [*c]c.cef_task_t) callconv(.c) void {
+    const t = taskOf(p);
+    const cmd = &t.cmd;
+    const v = cmd.v;
+    switch (cmd.op) {
+        .create => {
+            var wi: c.cef_window_info_t = .{};
+            wi.size = @sizeOf(c.cef_window_info_t);
+            wi.windowless_rendering_enabled = 1;
+            wi.runtime_style = c.CEF_RUNTIME_STYLE_ALLOY;
+            var bs: c.cef_browser_settings_t = .{};
+            bs.size = @sizeOf(c.cef_browser_settings_t);
+            bs.windowless_frame_rate = 60;
+            bs.background_color = (@as(u32, 255) << 24) | (@as(u32, cmd.bg[0]) << 16) | (@as(u32, cmd.bg[1]) << 8) | cmd.bg[2];
+            var url = str("about:blank");
+            defer freeStr(&url);
+            _ = f.cef_browser_host_create_browser(&wi, &v.client, &url, &bs, null, null);
+            return;
+        },
+        .decide => {
+            const token: u64 = @bitCast(cmd.i[0]);
+            const u = v.waits.fetchRemove(token) orelse return;
+            if (cmd.i[1] == 0 or v.browser == null) {
+                gpa.free(u.value);
+                return;
+            }
+            if (v.allowed) |old| gpa.free(old);
+            v.allowed = u.value;
+            loadUrl(v, u.value);
+            return;
+        },
+        .intercept => {
+            v.intercept = cmd.i[0] != 0;
+            return;
+        },
+        else => {},
+    }
+    if (v.browser == null) {
+        if (cmd.op == .destroy) {
+            v.closing = true;
+            return;
+        }
+        // The browser comes in `on_after_created`: the command waits.
+        _ = t.refs.fetchAdd(1, .monotonic);
+        v.pending.append(gpa, t) catch {
+            _ = t.refs.fetchSub(1, .monotonic);
+        };
+        return;
+    }
+    runOn(v, cmd);
+}
+
+fn host(v: *View) [*c]c.cef_browser_host_t {
+    return v.browser.*.get_host.?(v.browser);
+}
+
+/// Runs a command on the browser of `v`, on the UI thread.
+fn runOn(v: *View, cmd: *const Cmd) void {
+    const b = v.browser;
+    switch (cmd.op) {
+        .destroy => {
+            v.closing = true;
+            const h = host(v);
+            defer release(h);
+            h.*.close_browser.?(h, 1);
+        },
+        .resize => {
+            v.w = @intCast(cmd.i[0]);
+            v.h = @intCast(cmd.i[1]);
+            const changed = v.zoom != cmd.x;
+            v.zoom = cmd.x;
+            const h = host(v);
+            defer release(h);
+            if (changed) h.*.notify_screen_info_changed.?(h);
+            h.*.was_resized.?(h);
+        },
+        .load => {
+            v.started = true;
+            v.blank_ok = std.mem.eql(u8, cmd.a, "about:blank");
+            setOwned(&v.page_url, null);
+            loadUrl(v, cmd.a);
+        },
+        .html => {
+            // A page of text: a data URL in base64. CEF has no base URL
+            // for it, so the page gets a <base> element first.
+            v.started = true;
+            v.blank_ok = false;
+            var page: std.ArrayListUnmanaged(u8) = .empty;
+            defer page.deinit(gpa);
+            if (cmd.b.len > 0) {
+                page.appendSlice(gpa, "<base href=\"") catch return;
+                for (cmd.b) |ch| {
+                    if (ch == '"') page.appendSlice(gpa, "&quot;") catch return else page.append(gpa, ch) catch return;
+                }
+                page.appendSlice(gpa, "\">") catch return;
+            }
+            page.appendSlice(gpa, cmd.a) catch return;
+            const enc = std.base64.standard.Encoder;
+            const head = "data:text/html;charset=utf-8;base64,";
+            const buf = gpa.alloc(u8, head.len + enc.calcSize(page.items.len)) catch return;
+            @memcpy(buf[0..head.len], head);
+            _ = enc.encode(buf[head.len..], page.items);
+            setOwned(&v.data_url, buf);
+            setOwned(&v.page_url, dupe(if (cmd.b.len > 0) cmd.b else "about:blank"));
+            loadUrl(v, buf);
+        },
+        .run => {
+            const fr = b.*.get_main_frame.?(b);
+            if (fr == null) return;
+            defer release(fr);
+            var code = str(cmd.a);
+            defer freeStr(&code);
+            var url = str("");
+            defer freeStr(&url);
+            fr.*.execute_java_script.?(fr, &code, &url, 0);
+        },
+        .back => b.*.go_back.?(b),
+        .forward => b.*.go_forward.?(b),
+        .reload => b.*.reload.?(b),
+        .stop => b.*.stop_load.?(b),
+        .pointer => pointerOn(v, cmd),
+        .scroll => {
+            const h = host(v);
+            defer release(h);
+            var ev: c.cef_mouse_event_t = .{ .x = @intFromFloat(cmd.x), .y = @intFromFloat(cmd.y), .modifiers = flags(modsOf(cmd.i[2])) | v.buttons };
+            // A step of the wheel is 120 units of CEF; down is negative.
+            const dx: c_int = @intFromFloat(@as(f32, @floatFromInt(cmd.i[0])) / 1000 * -120);
+            const dy: c_int = @intFromFloat(@as(f32, @floatFromInt(cmd.i[1])) / 1000 * -120);
+            h.*.send_mouse_wheel_event.?(h, &ev, dx, dy);
+        },
+        .key => keyOn(v, cmd),
+        .focus => {
+            const h = host(v);
+            defer release(h);
+            h.*.set_focus.?(h, @intCast(cmd.i[0]));
+        },
+        .create, .decide, .intercept => {},
+    }
+}
+
+fn setOwned(slot: *?[]u8, value: ?[]u8) void {
+    if (slot.*) |old| gpa.free(old);
+    slot.* = value;
+}
+
+/// The URL that `url` gives for `u`: the page of `html` gives its base
+/// URL in place of its data URL.
+fn shownUrl(v: *View, u: []const u8) []const u8 {
+    if (v.data_url) |d| if (std.mem.eql(u8, d, u)) return v.page_url orelse "about:blank";
+    return u;
+}
+
+fn loadUrl(v: *View, url: []const u8) void {
+    const b = v.browser;
+    if (b == null) return;
+    const fr = b.*.get_main_frame.?(b);
+    if (fr == null) return;
+    defer release(fr);
+    var s = str(url);
+    defer freeStr(&s);
+    fr.*.load_url.?(fr, &s);
+}
+
+fn modsOf(x: i64) Mods {
+    return @bitCast(@as(u8, @intCast(x & 0xff)));
+}
+
+/// The flags of CEF of the modifiers of ztk.
+fn flags(m: Mods) u32 {
+    var out: u32 = 0;
+    if (m.shift) out |= c.EVENTFLAG_SHIFT_DOWN;
+    if (m.lock) out |= c.EVENTFLAG_CAPS_LOCK_ON;
+    if (m.control) out |= c.EVENTFLAG_CONTROL_DOWN;
+    if (m.alt) out |= c.EVENTFLAG_ALT_DOWN;
+    if (m.super) out |= c.EVENTFLAG_COMMAND_DOWN;
+    return out;
+}
+
+/// The flags of the mouse buttons of CEF: left, middle, right.
+const button_flags = [_]u32{ 16, 32, 64 };
+
+fn pointerOn(v: *View, cmd: *const Cmd) void {
+    const h = host(v);
+    defer release(h);
+    const kind: PointerKind = @fromBackingInt(@intCast(@as(u8, @intCast(cmd.i[0]))));
+    const button: u8 = @intCast(cmd.i[1]);
+    const count: c_int = @intCast(@max(cmd.i[2], 1));
+    var ev: c.cef_mouse_event_t = .{ .x = @intFromFloat(cmd.x), .y = @intFromFloat(cmd.y), .modifiers = flags(modsOf(cmd.i[3])) | v.buttons };
+    switch (kind) {
+        .motion, .enter => h.*.send_mouse_move_event.?(h, &ev, 0),
+        .leave => h.*.send_mouse_move_event.?(h, &ev, 1),
+        .press, .release => {
+            // The buttons of ztk: 1 left, 2 middle, 3 right.
+            if (button < 1 or button > 3) return;
+            const bt: c.cef_mouse_button_type_t = switch (button) {
+                1 => c.MBT_LEFT,
+                2 => c.MBT_MIDDLE,
+                else => c.MBT_RIGHT,
+            };
+            const bf = button_flags[button - 1];
+            if (kind == .press) v.buttons |= bf else v.buttons &= ~bf;
+            ev.modifiers = flags(modsOf(cmd.i[3])) | v.buttons;
+            h.*.send_mouse_click_event.?(h, &ev, bt, @intFromBool(kind == .release), count);
+        },
+    }
+}
+
+/// The key code of Windows (the key code of the DOM) of an X keysym.
+fn windowsKey(keysym: u32) c_int {
+    return switch (keysym) {
+        'a'...'z' => @intCast(keysym - 32),
+        'A'...'Z', '0'...'9', ' ' => @intCast(keysym),
+        0xff08 => 0x08, // BackSpace
+        0xff09, 0xfe20 => 0x09, // Tab, ISO_Left_Tab
+        0xff0d, 0xff8d => 0x0d, // Return, KP_Enter
+        0xff1b => 0x1b, // Escape
+        0xff50 => 0x24, // Home
+        0xff51 => 0x25, // Left
+        0xff52 => 0x26, // Up
+        0xff53 => 0x27, // Right
+        0xff54 => 0x28, // Down
+        0xff55 => 0x21, // Page_Up
+        0xff56 => 0x22, // Page_Down
+        0xff57 => 0x23, // End
+        0xff63 => 0x2d, // Insert
+        0xffff => 0x2e, // Delete
+        0xffe1, 0xffe2 => 0x10, // Shift
+        0xffe3, 0xffe4 => 0x11, // Control
+        0xffe9, 0xffea => 0x12, // Alt
+        0xffbe...0xffc9 => @intCast(0x70 + (keysym - 0xffbe)), // F1 to F12
+        ',' => 0xbc,
+        '-' => 0xbd,
+        '.' => 0xbe,
+        '/' => 0xbf,
+        ';' => 0xba,
+        '=' => 0xbb,
+        '[' => 0xdb,
+        '\\' => 0xdc,
+        ']' => 0xdd,
+        '\'' => 0xde,
+        '`' => 0xc0,
+        else => 0,
+    };
+}
+
+fn keyOn(v: *View, cmd: *const Cmd) void {
+    const h = host(v);
+    defer release(h);
+    const press = cmd.i[0] != 0;
+    const keysym: u32 = @intCast(cmd.i[1]);
+    const mods = flags(modsOf(cmd.i[2]));
+    var ev: c.cef_key_event_t = .{};
+    ev.size = @sizeOf(c.cef_key_event_t);
+    ev.modifiers = mods;
+    ev.windows_key_code = windowsKey(keysym);
+    ev.native_key_code = @intCast(keysym);
+    ev.type = if (press) c.KEYEVENT_RAWKEYDOWN else c.KEYEVENT_KEYUP;
+    h.*.send_key_event.?(h, &ev);
+    if (!press) return;
+    // The text of the key: one CHAR event for each character.
+    const text: []const u8 = switch (keysym) {
+        0xff0d, 0xff8d => "\r",
+        else => cmd.a,
+    };
+    const view = std.unicode.Utf8View.init(text) catch return;
+    var it = view.iterator();
+    while (it.nextCodepoint()) |cp| {
+        if (cp > 0xffff) continue;
+        var ce: c.cef_key_event_t = .{};
+        ce.size = @sizeOf(c.cef_key_event_t);
+        ce.type = c.KEYEVENT_CHAR;
+        ce.modifiers = mods;
+        ce.windows_key_code = @intCast(cp);
+        ce.character = @intCast(cp);
+        ce.unmodified_character = @intCast(cp);
+        h.*.send_key_event.?(h, &ce);
+    }
+}
+
+// ---- The handlers of a view, on the UI thread ----
+
+fn getRender(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_render_handler_t {
+    return &viewOf("client", p).render;
+}
+fn getLife(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_life_span_handler_t {
+    return &viewOf("client", p).life;
+}
+fn getLoad(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_load_handler_t {
+    return &viewOf("client", p).load;
+}
+fn getDisplay(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_display_handler_t {
+    return &viewOf("client", p).display;
+}
+fn getRequest(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_request_handler_t {
+    return &viewOf("client", p).request;
+}
+
+fn onMessage(p: [*c]c.cef_client_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, _: c.cef_process_id_t, msg: [*c]c.cef_process_message_t) callconv(.c) c_int {
+    const v = viewOf("client", p);
+    const n = utf8Free(gpa, msg.*.get_name.?(msg));
+    defer if (n.len > 0) gpa.free(n);
+    if (!std.mem.eql(u8, n, "ztk")) return 0;
+    const list = msg.*.get_argument_list.?(msg);
+    defer release(list);
+    const text = utf8Free(gpa, list.*.get_string.?(list, 0));
+    defer if (text.len > 0) gpa.free(text);
+    hub.push(v.id, .message, text, 0);
+    return 1;
+}
+
+fn onCreated(p: [*c]c.cef_life_span_handler_t, b: [*c]c.cef_browser_t) callconv(.c) void {
+    const v = viewOf("life", p);
+    b.*.base.add_ref.?(@ptrCast(b));
+    v.browser = b;
+    for (v.pending.items) |t| {
+        if (!v.closing) runOn(v, &t.cmd);
+        _ = taskRelease(@ptrCast(&t.task));
+    }
+    v.pending.clearAndFree(gpa);
+    if (v.closing) runOn(v, &.{ .v = v, .op = .destroy });
+}
+
+fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callconv(.c) void {
+    const v = viewOf("life", p);
+    release(v.browser);
+    v.browser = null;
+    var it = v.waits.valueIterator();
+    while (it.next()) |u| gpa.free(u.*);
+    v.waits.deinit(gpa);
+    if (v.allowed) |a| gpa.free(a);
+    if (v.data_url) |a| gpa.free(a);
+    if (v.page_url) |a| gpa.free(a);
+    v.lock();
+    gpa.free(v.frame);
+    gpa.destroy(v);
+}
+
+/// A popup opens in the same view.
+fn onBeforePopup(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, _: c_int, target: [*c]const c.cef_string_t, _: [*c]const c.cef_string_t, _: c.cef_window_open_disposition_t, _: c_int, _: [*c]const c.cef_popup_features_t, _: [*c]c.cef_window_info_t, _: [*c][*c]c.cef_client_t, _: [*c]c.cef_browser_settings_t, _: [*c][*c]c.cef_dictionary_value_t, _: [*c]c_int) callconv(.c) c_int {
+    const v = viewOf("life", p);
+    const u = utf8(gpa, target);
+    defer if (u.len > 0) gpa.free(u);
+    if (u.len > 0) loadUrl(v, u);
+    return 1;
+}
+
+fn viewRect(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, r: [*c]c.cef_rect_t) callconv(.c) void {
+    const v = viewOf("render", p);
+    r.* = .{ .x = 0, .y = 0, .width = @max(v.w, 1), .height = @max(v.h, 1) };
+}
+
+fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.cef_screen_info_t) callconv(.c) c_int {
+    const v = viewOf("render", p);
+    si.*.device_scale_factor = v.zoom;
+    si.*.depth = 24;
+    si.*.depth_per_component = 8;
+    si.*.rect = .{ .x = 0, .y = 0, .width = @max(v.w, 1), .height = @max(v.h, 1) };
+    si.*.available_rect = si.*.rect;
+    return 1;
+}
+
+fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, _: usize, _: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
+    if (kind != c.PET_VIEW or w <= 0 or h <= 0) return;
+    const v = viewOf("render", p);
+    const fw: u32 = @intCast(w);
+    const fh: u32 = @intCast(h);
+    const n = @as(usize, fw) * fh * 4;
+    const src: [*]const u8 = @ptrCast(buffer orelse return);
+    v.lock();
+    defer v.mutex.unlock();
+    if (v.frame.len != n) {
+        gpa.free(v.frame);
+        v.frame = gpa.alloc(u8, n) catch {
+            v.frame = &.{};
+            return;
+        };
+    }
+    v.fw = fw;
+    v.fh = fh;
+    toRgba(v.frame, src[0..n]);
+    v.frame_new = true;
+    if (!v.frame_sent) {
+        v.frame_sent = true;
+        hub.push(v.id, .frame, "", 0);
+    }
+}
+
+fn onLoadEnd(p: [*c]c.cef_load_handler_t, _: [*c]c.cef_browser_t, fr: [*c]c.cef_frame_t, _: c_int) callconv(.c) void {
+    if (fr.*.is_main.?(fr) == 0) return;
+    const v = viewOf("load", p);
+    const u = utf8Free(gpa, fr.*.get_url.?(fr));
+    defer if (u.len > 0) gpa.free(u);
+    if (v.started and (v.blank_ok or !std.mem.eql(u8, u, "about:blank"))) hub.push(v.id, .loaded, shownUrl(v, u), 0);
+}
+
+fn onTitle(p: [*c]c.cef_display_handler_t, _: [*c]c.cef_browser_t, title: [*c]const c.cef_string_t) callconv(.c) void {
+    const v = viewOf("display", p);
+    if (!v.started) return;
+    const t = utf8(gpa, title);
+    defer if (t.len > 0) gpa.free(t);
+    // A page with no title gives its URL as the title: the title of a
+    // page of `html` is empty, as in the other engines.
+    if (v.data_url) |d| if (std.mem.eql(u8, t, d) or std.mem.startsWith(u8, t, "data:text/html")) return hub.push(v.id, .title, "", 0);
+    hub.push(v.id, .title, t, 0);
+}
+
+fn onAddress(p: [*c]c.cef_display_handler_t, _: [*c]c.cef_browser_t, fr: [*c]c.cef_frame_t, url: [*c]const c.cef_string_t) callconv(.c) void {
+    if (fr.*.is_main.?(fr) == 0) return;
+    const v = viewOf("display", p);
+    if (!v.started) return;
+    const u = utf8(gpa, url);
+    defer if (u.len > 0) gpa.free(u);
+    if (!v.blank_ok and std.mem.eql(u8, u, "about:blank")) return;
+    hub.push(v.id, .url, shownUrl(v, u), 0);
+}
+
+/// `-navigate`: a navigation of the main frame stops, and goes on when
+/// `decide` allows it.
+fn onBeforeBrowse(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, fr: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, _: c_int, _: c_int) callconv(.c) c_int {
+    const v = viewOf("request", p);
+    if (!v.intercept or fr.*.is_main.?(fr) == 0) return 0;
+    const u = utf8Free(gpa, req.*.get_url.?(req));
+    const pass = std.mem.eql(u8, u, "about:blank") or (if (v.allowed) |a| std.mem.eql(u8, a, u) else false) or (if (v.data_url) |d| std.mem.eql(u8, d, u) else false);
+    if (pass) {
+        gpa.free(u);
+        return 0;
+    }
+    const token = v.next_token;
+    v.next_token += 1;
+    v.waits.put(gpa, token, u) catch {
+        gpa.free(u);
+        return 0;
+    };
+    hub.push(v.id, .navigate, u, token);
+    return 1;
+}
+
+fn onTerminated(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, status: c.cef_termination_status_t, _: c_int, _: [*c]const c.cef_string_t) callconv(.c) void {
+    const v = viewOf("request", p);
+    hub.push(v.id, .crashed, if (status == c.TS_PROCESS_OOM) "memory" else "crash", 0);
+}
+
+/// Premultiplied BGRA to straight RGBA.
+fn toRgba(dst: []u8, src: []const u8) void {
+    var i: usize = 0;
+    while (i < src.len) : (i += 4) {
+        const a = src[i + 3];
+        if (a == 255) {
+            dst[i] = src[i + 2];
+            dst[i + 1] = src[i + 1];
+            dst[i + 2] = src[i];
+            dst[i + 3] = 255;
+        } else if (a == 0) {
+            @memset(dst[i..][0..4], 0);
+        } else {
+            const k: u32 = a;
+            dst[i] = @intCast(@min(255, (@as(u32, src[i + 2]) * 255 + k / 2) / k));
+            dst[i + 1] = @intCast(@min(255, (@as(u32, src[i + 1]) * 255 + k / 2) / k));
+            dst[i + 2] = @intCast(@min(255, (@as(u32, src[i]) * 255 + k / 2) / k));
+            dst[i + 3] = a;
+        }
+    }
+}
+
+// ---- The calls of the main thread ----
+
+pub fn destroy(v: *View) void {
+    post(.{ .v = v, .op = .destroy });
+}
+
+/// The size of the frame in device pixels, and the zoom (the scale of
+/// ztk). CEF takes the size in logical pixels and draws `zoom` times
+/// larger.
+pub fn resize(v: *View, w: u32, h: u32, zoom: f32) void {
+    const z = if (zoom > 0) zoom else 1;
+    const lw: i64 = @intFromFloat(@max(1, @round(@as(f32, @floatFromInt(w)) / z)));
+    const lh: i64 = @intFromFloat(@max(1, @round(@as(f32, @floatFromInt(h)) / z)));
+    post(.{ .v = v, .op = .resize, .i = .{ lw, lh, 0, 0, 0, 0 }, .x = z });
+}
+pub fn load(v: *View, url: []const u8) void {
+    post(.{ .v = v, .op = .load, .a = dupe(url) });
+}
+/// A page of text, with the base URL `base` for its relative links.
+pub fn html(v: *View, text: []const u8, base: []const u8) void {
+    post(.{ .v = v, .op = .html, .a = dupe(text), .b = if (base.len > 0) dupe(base) else &.{} });
+}
+pub fn run(v: *View, js: []const u8) void {
+    post(.{ .v = v, .op = .run, .a = dupe(js) });
+}
+pub fn back(v: *View) void {
+    post(.{ .v = v, .op = .back });
+}
+pub fn forward(v: *View) void {
+    post(.{ .v = v, .op = .forward });
+}
+pub fn reload(v: *View) void {
+    post(.{ .v = v, .op = .reload });
+}
+pub fn stop(v: *View) void {
+    post(.{ .v = v, .op = .stop });
+}
+pub fn setIntercept(v: *View, on: bool) void {
+    post(.{ .v = v, .op = .intercept, .i = .{ @intFromBool(on), 0, 0, 0, 0, 0 } });
+}
+/// The inspector of Chromium needs a window of its own: not yet.
 pub fn setDevtools(_: *View, _: bool) void {}
-pub fn decide(_: *View, _: u64, _: bool) void {}
-pub fn pointer(_: *View, _: PointerKind, _: f32, _: f32, _: u8, _: u8, _: Mods) void {}
-pub fn scroll(_: *View, _: f32, _: f32, _: f32, _: f32, _: Mods) void {}
-pub fn key(_: *View, _: bool, _: u32, _: []const u8, _: Mods) void {}
-pub fn focus(_: *View, _: bool) void {}
-pub fn takeFrame(_: *View, _: *std.ArrayListUnmanaged(u8), _: std.mem.Allocator) ?[2]u32 {
-    return null;
+pub fn decide(v: *View, token: u64, allow: bool) void {
+    post(.{ .v = v, .op = .decide, .i = .{ @bitCast(token), @intFromBool(allow), 0, 0, 0, 0 } });
+}
+pub fn pointer(v: *View, kind: PointerKind, x: f32, y: f32, button: u8, count: u8, mods: Mods) void {
+    post(.{ .v = v, .op = .pointer, .x = x, .y = y, .i = .{ @backingInt(kind), button, count, @as(u8, @bitCast(mods)), 0, 0 } });
+}
+/// A wheel or a touchpad scroll: `dx`, `dy` in steps of the wheel, down
+/// and right positive.
+pub fn scroll(v: *View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
+    post(.{ .v = v, .op = .scroll, .x = x, .y = y, .i = .{ @intFromFloat(dx * 1000), @intFromFloat(dy * 1000), @as(u8, @bitCast(mods)), 0, 0, 0 } });
+}
+pub fn key(v: *View, press: bool, keysym: u32, text: []const u8, mods: Mods) void {
+    post(.{ .v = v, .op = .key, .a = dupe(text), .i = .{ @intFromBool(press), keysym, @as(u8, @bitCast(mods)), 0, 0, 0 } });
+}
+pub fn focus(v: *View, on: bool) void {
+    post(.{ .v = v, .op = .focus, .i = .{ @intFromBool(on), 0, 0, 0, 0, 0 } });
+}
+
+/// Copies the last frame into `out` when it is new. Gives the size, or
+/// null when no new frame exists.
+pub fn takeFrame(v: *View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator) ?[2]u32 {
+    v.lock();
+    defer v.mutex.unlock();
+    v.frame_sent = false;
+    if (!v.frame_new) return null;
+    v.frame_new = false;
+    out.resize(alloc, v.frame.len) catch return null;
+    @memcpy(out.items, v.frame);
+    return .{ v.fw, v.fh };
+}
+
+test "cef: premultiplied BGRA to straight RGBA" {
+    var out: [12]u8 = undefined;
+    toRgba(&out, &.{ 10, 20, 30, 255, 0, 0, 0, 0, 0, 0, 64, 128 });
+    try std.testing.expectEqualSlices(u8, &.{ 30, 20, 10, 255, 0, 0, 0, 0, 128, 0, 0, 128 }, &out);
+}
+
+test "cef: the key codes of the keysyms" {
+    try std.testing.expectEqual(@as(c_int, 'A'), windowsKey('a'));
+    try std.testing.expectEqual(@as(c_int, 0x0d), windowsKey(0xff0d));
+    try std.testing.expectEqual(@as(c_int, 0x7b), windowsKey(0xffc9));
+    try std.testing.expectEqual(@as(c_int, 0), windowsKey(0x1234));
 }
