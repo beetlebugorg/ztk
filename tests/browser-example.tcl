@@ -108,6 +108,13 @@ update
 ok "the release opens the link" [expr {[address] ne $before && "linkpress" ni [linkTags]}]
 click .toolbar.back
 
+# No fill of the chrome is --line: it is near black in the light scheme,
+# so a pressed bookmark went dark (ztk#1862).
+set f [open [file join [file dirname [info script]] .. examples browser browser.css]]
+set css [read $f]
+close $f
+ok "no fill of browser.css is --line" [expr {![regexp {background(-color)?:\s*var\(--line\)} $css]}]
+
 # The star: the page goes in the bookmarks, and the star fills.
 set n0 [llength $::bookmarks::list]
 click .toolbar.star

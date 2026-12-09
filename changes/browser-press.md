@@ -1,0 +1,1 @@
+- **Browser example** (ztk#1862): a pressed button of the bookmarks bar or the toolbar no longer fills near black in the light scheme.
