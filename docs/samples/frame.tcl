@@ -6,5 +6,7 @@ entry .f.b -width 10
 label .f.c -text "Height"
 entry .f.d -width 10
 grid .f.a .f.b -sticky w -pady 2
+grid configure .f.a -padx {0 8}
 grid .f.c .f.d -sticky w -pady 2
+grid configure .f.c -padx {0 8}
 pack .f -padx 16 -pady 16 -fill both -expand 1
