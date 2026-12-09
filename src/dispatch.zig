@@ -264,6 +264,25 @@ pub fn handle(app: *App, ev: event.Event) void {
 }
 
 /// Turns one backend event of the window of a toplevel into widget events and delivers them.
+/// A gap with no step that ends the gesture of a trackpad, in ms.
+const gesture_gap_ms = 200;
+
+/// The axis of a gesture of a trackpad, for the direction lock of AppKit
+/// (its `usesPredominantAxisScrolling`): the first step of a gesture picks
+/// the axis with the larger delta, until the gesture ends, momentum
+/// included. A gesture ends after `gesture_gap_ms` with no step. A first
+/// step with equal deltas picks no axis yet. `<TouchpadScroll>` keeps both
+/// deltas, as in Tk 9, so a binding can pan freely; the pixel scroll of a
+/// view drops the other axis (`scroll.zig`), so a vertical gesture whose
+/// fingers drift a little does not scroll a list sideways (ztk#1957).
+fn noteAxis(app: *App, dx: f32, dy: f32, time_ms: u32) void {
+    if (app.touch_axis != 0 and time_ms -% app.touch_last_ms > gesture_gap_ms) app.touch_axis = 0;
+    app.touch_last_ms = time_ms;
+    if (app.touch_axis == 0) {
+        if (@abs(dx) > @abs(dy)) app.touch_axis = 1 else if (@abs(dy) > @abs(dx)) app.touch_axis = 2;
+    }
+}
+
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     // The splash takes the input while it shows: a press of a key, a
     // button, or a finger starts its fade (`splash.zig`).
@@ -391,6 +410,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             if (sc.pixels) {
                 // Tk 9: one event with both deltas, toward the start of the
                 // view positive. The fraction of a pixel waits for the next event.
+                noteAxis(app, sc.dx, sc.dy, sc.time_ms);
                 const rest = &app.touch_rest;
                 rest[0] -= sc.dx;
                 rest[1] -= sc.dy;

@@ -367,3 +367,48 @@ test "scrollbar: a listbox stretches under <TouchpadScroll> and stops for yview"
     try h.update();
     try t.expectEqual(ink, firstInk(&h, ".l"));
 }
+
+test "scrollbar: a recorded gesture of a trackpad scrolls 1:1 with the direction lock (ztk#1957)" {
+    // The deltas of a two-finger swipe down on a Mac trackpad, with a
+    // drift of the fingers to the side, and the momentum of AppKit after
+    // it: each frame moves the canvas by the delta of its step, on one axis.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval("canvas .c -width 200 -height 200 -scrollregion {0 0 2000 4000} -xscrollincrement 1 -yscrollincrement 1 -highlightthickness 0 -borderwidth 0; pack .c; update");
+    h.head.pointerMove(h.win, 100, 100);
+    const gesture = [_][2]f32{ .{ 1, 6 }, .{ 2, 10 }, .{ 3, 14 }, .{ 2, 12 }, .{ 1, 8 }, .{ 3, 6.5 }, .{ 1, 4.5 }, .{ 0.5, 2.5 }, .{ 0.5, 1.5 } };
+    var y: f64 = 0;
+    for (gesture) |d| {
+        h.head.pointerPan(h.win, d[0], d[1]);
+        try h.update();
+        h.head.advance(16);
+        y += d[1];
+        try t.expectEqualStrings("0.0", try h.eval(".c canvasx 0"));
+        const shown = try std.fmt.parseFloat(f64, try h.eval(".c canvasy 0"));
+        try t.expectEqual(@trunc(y), shown);
+    }
+    // A pause ends the gesture: the next one may go across.
+    h.head.advance(300);
+    h.head.pointerPan(h.win, 20, 3);
+    try h.update();
+    try t.expectEqualStrings("20.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("65.0", try h.eval(".c canvasy 0"));
+}
+
+test "scrollbar: a scroll moves a scrolled frame with no slide of the layout (ztk#1957)" {
+    // A frame in a canvas, as a scrolled frame of place: a scroll moves the
+    // widgets at once, where a move by the layout slides over 120 ms.
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval("frame .f -width 200 -height 200; pack .f; frame .f.in -width 200 -height 2000 -background #ff0000; place .f.in -x 0 -y 0; bind .f.in <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; place .f.in -y [expr {[winfo y .f.in] + $dy}]}; update");
+    try h.update();
+    h.head.pointerMove(h.win, 100, 100);
+    h.head.pointerPan(h.win, 0, 40);
+    try h.update();
+    try t.expectEqualStrings("-40", try h.eval("winfo y .f.in"));
+    try t.expect(h.app.find(".f.in").?.slide == null);
+}

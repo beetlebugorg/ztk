@@ -302,7 +302,14 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
         if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
         const what = try it.str(argv[4]);
         const d = (try scrollUnit(it, what, steps)) * n;
-        if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) v.scrollPixels(w, d) else v.scrollBy(w, d, n != @trunc(n));
+        const pixels = what.len > 1 and std.mem.startsWith(u8, "pixels", what);
+        // The direction lock: during a gesture of a trackpad on one axis,
+        // the view of the other axis stays (`dispatch.noteAxis`).
+        if (pixels and w.app.in_touchpad and w.app.touch_axis != 0) {
+            const across = (try it.str(argv[1]))[0] == 'x';
+            if (across != (w.app.touch_axis == 1)) return Value.empty;
+        }
+        if (pixels) v.scrollPixels(w, d) else v.scrollBy(w, d, n != @trunc(n));
         changed(w);
         return Value.empty;
     }

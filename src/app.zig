@@ -317,6 +317,11 @@ pub const App = struct {
     /// The fractions of a pixel of the trackpad scrolls that no
     /// `<TouchpadScroll>` gave yet, across and down (#830).
     touch_rest: [2]f32 = .{ 0, 0 },
+    /// The axis of the gesture of a trackpad that scrolls now: 0 none
+    /// yet, 1 across, 2 down (`dispatch.lockAxis`), and the time of its
+    /// last step.
+    touch_axis: u2 = 0,
+    touch_last_ms: u32 = 0,
     /// True while the bindings of a `<TouchpadScroll>` of the system run:
     /// a view with an elastic edge stretches under its pixels (#1074).
     in_touchpad: bool = false,
@@ -1910,10 +1915,20 @@ pub const App = struct {
         if (@import("popover.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
         switch (ev) {
-            .motion => |m| app.renderOf(top).noteInput(m.time_ms),
+            .motion => |m| {
+                app.renderOf(top).noteInput(m.time_ms);
+                // A drag (a scrollbar, a sash) moves what it moves with the
+                // pointer: no slide of the layout (ztk#1957).
+                if (m.mods.button1 or m.mods.button2 or m.mods.button3) app.no_slide = true;
+            },
             .button => |b| app.renderOf(top).noteInput(b.time_ms),
             .key => |k| app.renderOf(top).noteInput(k.time_ms),
-            .scroll => |s| app.renderOf(top).noteInput(s.time_ms),
+            .scroll => |s| {
+                app.renderOf(top).noteInput(s.time_ms);
+                // A scroll moves the content with the fingers or the wheel,
+                // as a scrolled frame of `place` does: no slide (ztk#1957).
+                app.no_slide = true;
+            },
             .touch => |t| app.renderOf(top).noteInput(t.time_ms),
             .preedit, .commit => app.renderOf(top).noteInput(null),
             else => {},

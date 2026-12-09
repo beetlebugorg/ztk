@@ -1,0 +1,2 @@
+- **Trackpad scroll on macOS has the direction lock of AppKit**: a gesture picks the axis of its first step, so a vertical swipe whose fingers drift a little no longer moves a list, a text, or a canvas sideways. `<TouchpadScroll>` still gives both deltas, as in Tk 9, so a binding can pan freely.
+- **A scroll moves widgets at once**: a scroll or a drag of the pointer no longer starts the 120 ms slide of the layout, so a scrolled frame of `place` follows the fingers.
