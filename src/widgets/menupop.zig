@@ -129,7 +129,7 @@ fn specOf(app: *App, ch: []const *Widget, j: usize, top: *Widget) Spec {
 }
 
 /// The place of the live popup `k` in the coordinates of its toplevel.
-fn absOf(ps: *const Pops, k: usize) geom.Point {
+pub fn absOf(ps: *const Pops, k: usize) geom.Point {
     var o: geom.Point = .{};
     for (ps.live[0 .. k + 1]) |p| {
         o.x += p.win.pos.x;
@@ -199,6 +199,13 @@ pub fn boxOf(app: *App, w: *const Widget) ?geom.Rect {
         const m = p.spec.margin;
         return .{ .x = o.x + m, .y = o.y + m + md.slide_px, .w = p.spec.size.w - 2 * m, .h = p.spec.size.h - 2 * m - md.slide_px };
     };
+    return null;
+}
+
+/// The toplevel of a menu with a live popup, or null.
+pub fn topOf(app: *App, w: *const Widget) ?*Widget {
+    const ps = &app.menu_pops;
+    for (ps.live[0..ps.n]) |p| if (p.spec.menu == w) return p.spec.top;
     return null;
 }
 

@@ -16,6 +16,8 @@ ztk::snapshot PATHNAME
 
 The command first runs the pending frames, as `update` does. The image is the same on each backend.
 
+The image of a toplevel has its posted menus over it, as the screen shows them: a menu draws in a popup window of its own. The image of a posted menu is its box. An animation of the frame, such as the fade of a menu, is at the time of the clock.
+
 On iOS and Android, the system draws the native views of `ztk::ios` and `ztk::android`, and the renderer of ztk does not have them. So when a native screen shows, such as a navigation stack of `ztk::ios::app root`, `ztk::snapshot .` gives the picture of the window of the native views, in device pixels: on iOS the window that UIKit draws, and on Android the window of the views over the Tk surface, drawn with `View.draw`. A path other than `.` gives the picture of the Tk widget, as on the other platforms.
 
 ## Return value

@@ -18,6 +18,11 @@
 //! With no native screen, the backend gives nothing and the scene is the
 //! picture, as on the other platforms.
 //!
+//! The menus of a posted chain draw in popup windows of their own
+//! (widgets/menupop.zig). The picture of a toplevel has the last frame of
+//! each popup of its menus over it, at its place, as a screen shows it,
+//! and the picture of a posted menu is its box in that picture.
+//!
 //! `ztk::tree ?pathName?` gives one list for each widget below pathName
 //! (default "."), in the order of a depth-first walk: the path, the
 //! class, the x and y in the toplevel, the width, the height, and 1 when
@@ -31,6 +36,8 @@ const widget = @import("widget.zig");
 const cpu = @import("render/cpu.zig");
 const png = @import("base/png.zig");
 const Image = @import("render/renderer.zig").Image;
+const menupop = @import("widgets/menupop.zig");
+const scene_mod = @import("scene.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
 
@@ -71,18 +78,27 @@ fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (!f(app.platform.ptr, gpa, &.{"snapshot"}, &out)) return it.fail("{s}", .{out.items});
         if (out.items.len > 0) return .{ .str = try it.alloc().dupe(u8, out.items) };
     };
-    const shot = try renderTop(it, app, w, path);
+    // A posted menu is a box over the picture of its toplevel.
+    const pop_top = menupop.topOf(app, w);
+    const shot = try renderTop(it, app, pop_top orelse w, path);
     const full = shot.image;
     defer gpa.free(full.pixels);
     const win_scale = shot.scale;
+    try drawPopups(app, (pop_top orelse w).toplevel(), full, win_scale);
 
     // The rectangle of the widget in device pixels, inside the image.
-    const pos = posInTop(w);
+    const box: [4]i32 = if (pop_top != null) b: {
+        const r = menupop.boxOf(app, w).?;
+        break :b .{ r.x, r.y, r.w, r.h };
+    } else b: {
+        const pos = posInTop(w);
+        break :b .{ pos[0], pos[1], w.geom.w, w.geom.h };
+    };
     const s = win_scale;
-    const x0 = clampPx(@as(f64, @floatFromInt(pos[0])) * s, full.width);
-    const y0 = clampPx(@as(f64, @floatFromInt(pos[1])) * s, full.height);
-    const x1 = clampPx(@as(f64, @floatFromInt(pos[0] +| w.geom.w)) * s, full.width);
-    const y1 = clampPx(@as(f64, @floatFromInt(pos[1] +| w.geom.h)) * s, full.height);
+    const x0 = clampPx(@as(f64, @floatFromInt(box[0])) * s, full.width);
+    const y0 = clampPx(@as(f64, @floatFromInt(box[1])) * s, full.height);
+    const x1 = clampPx(@as(f64, @floatFromInt(box[0] +| box[2])) * s, full.width);
+    const y1 = clampPx(@as(f64, @floatFromInt(box[1] +| box[3])) * s, full.height);
     if (x1 <= x0 or y1 <= y0) return it.fail("window \"{s}\" has no visible area", .{path});
     const cw = x1 - x0;
     const ch = y1 - y0;
@@ -107,11 +123,62 @@ fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 pub fn renderTop(it: *ztcl.Interp, app: *App, w: *widget.Widget, name: []const u8) ztcl.Error!struct { image: Image, scale: f64 } {
     const top = w.toplevel();
     const win = app.winOf(top) orelse return it.fail("window \"{s}\" is not shown", .{name});
-    const scene = &app.renderOf(top).lastFrame().scene;
+    const frame = app.renderOf(top).lastFrame();
+    const scene = &frame.scene;
     if (scene.width == 0 or scene.height == 0) return it.fail("window \"{s}\" has no frame yet", .{name});
     var full: Image = .{ .width = scene.width, .height = scene.height, .pixels = try app.gpa.alloc(u8, @as(usize, scene.width) * scene.height * 4) };
-    cpu.render(scene, &app.atlas, &full);
+    errdefer app.gpa.free(full.pixels);
+    try drawFrame(app, frame, &full);
     return .{ .image = full, .scale = win.scale };
+}
+
+/// Draws a frame with the CPU renderer, with its animations (such as the
+/// fade of a menu) at the time of the clock. The render thread keeps the
+/// frame of its last draw, which can be an earlier step of an animation.
+fn drawFrame(app: *App, frame: *const scene_mod.Frame, out: *Image) ztcl.Error!void {
+    if (frame.anims.items.len == 0) return cpu.render(&frame.scene, &app.atlas, out);
+    const quads = try app.gpa.dupe(scene_mod.Quad, frame.scene.quads.items);
+    defer app.gpa.free(quads);
+    _ = scene_mod.animsInto(frame, quads, app.platform.nowUs());
+    var copy = frame.scene;
+    copy.quads = .fromOwnedSlice(quads);
+    cpu.render(&copy, &app.atlas, out);
+}
+
+/// Draws the last frame of each live popup of the menus of `top` over
+/// `img`, the picture of `top` at `scale`, with source over and the
+/// premultiplied alpha of the popup, as the headless backend composes a
+/// screenshot.
+fn drawPopups(app: *App, top: *widget.Widget, img: Image, scale: f64) ztcl.Error!void {
+    const ps = &app.menu_pops;
+    for (ps.live[0..ps.n], 0..) |p, k| {
+        if (p.spec.top != top or !p.painted) continue;
+        const frame = p.render.lastFrame();
+        const scene = &frame.scene;
+        if (scene.width == 0 or scene.height == 0) continue;
+        var pic: Image = .{ .width = scene.width, .height = scene.height, .pixels = try app.gpa.alloc(u8, @as(usize, scene.width) * scene.height * 4) };
+        defer app.gpa.free(pic.pixels);
+        try drawFrame(app, frame, &pic);
+        // The window of the popup has the margin around the box; its place
+        // leaves the margin out.
+        const o = menupop.absOf(ps, k);
+        const ox: i64 = @intFromFloat(@round(@as(f64, @floatFromInt(o.x)) * scale));
+        const oy: i64 = @intFromFloat(@round(@as(f64, @floatFromInt(o.y)) * scale));
+        var y: u32 = 0;
+        while (y < pic.height) : (y += 1) {
+            const dy = oy + y;
+            if (dy < 0 or dy >= img.height) continue;
+            var x: u32 = 0;
+            while (x < pic.width) : (x += 1) {
+                const dx = ox + x;
+                if (dx < 0 or dx >= img.width) continue;
+                const src = pic.pixels[(@as(usize, y) * pic.width + x) * 4 ..][0..4];
+                const d = img.pixels[(@as(usize, @intCast(dy)) * img.width + @as(usize, @intCast(dx))) * 4 ..][0..4];
+                const ia: u32 = 255 - src[3];
+                for (0..4) |i| d[i] = @intCast(@min(255, @as(u32, src[i]) + (@as(u32, d[i]) * ia + 127) / 255));
+            }
+        }
+    }
 }
 
 fn clampPx(v: f64, max: u32) u32 {
