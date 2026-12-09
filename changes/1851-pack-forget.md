@@ -1,0 +1,1 @@
+- **`pack` after `pack forget` starts from the defaults** (#1851): a window that is packed again after `pack forget`, or after another geometry manager, gets the default options, as in Tk, and no longer keeps the `-padx`, `-ipadx`, `-side`, and the other options of its earlier `pack`. 80 more tests of `pack.test` of Tk 8.6.16 pass (93 to 173).

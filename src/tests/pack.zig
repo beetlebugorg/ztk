@@ -37,6 +37,16 @@ test "pack: info, slaves, forget, and propagate" {
     try t.expectEqualStrings(".a .d .b", try h.eval("pack slaves ."));
 }
 
+test "pack: a window packed again after forget starts from the defaults" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a -width 20 -height 40; pack .a -side left -padx 7 -ipadx 3 -expand 1; pack forget .a; pack .a");
+    try t.expectEqualStrings("-in . -anchor center -expand 0 -fill none -ipadx 0 -ipady 0 -padx 0 -pady 0 -side top", try h.eval("pack info .a"));
+    _ = try h.eval("pack configure .a -padx 4; pack configure .a -side right");
+    try t.expectEqualStrings("-in . -anchor center -expand 0 -fill none -ipadx 0 -ipady 0 -padx 4 -pady 0 -side right", try h.eval("pack info .a"));
+}
+
 test "pack: the messages of wish" {
     var h: Harness = undefined;
     try setup(&h);
