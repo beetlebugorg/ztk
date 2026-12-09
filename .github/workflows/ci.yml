@@ -716,6 +716,8 @@ jobs:
         run: node tests/web-fonts.mjs zig-out/web/ztk.wasm
       - name: A font fetch that fails in the network is tried again
         run: node tests/web-font-fetch.mjs
+      - name: The languages of the examples of the site
+        run: node tests/site-i18n.mjs
       # The Node.js case of the npm workflow: npm pack, an install of the
       # tarball, test.mjs, and tsc. The browser cases run on main only.
       - name: The npm package in Node.js
