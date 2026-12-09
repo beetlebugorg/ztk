@@ -71,3 +71,19 @@ test "webview: with no WebView2 Runtime the create is an error, and the placehol
     try t.expectEqualStrings("ZTK WEBVIEW NOENGINE", try h.eval("catch {.w eval 1} m o; dict get $o -errorcode"));
     _ = try h.eval("destroy .w");
 }
+
+test "webview: -engine chromium needs its own grant, and a bad engine is an error (ztk#1871)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.webview_allowed = true;
+    try t.expectEqualStrings("ztk::webview: bad engine \"webkit\": must be system or chromium", try h.evalError("ztk::webview .bad -engine webkit"));
+    try t.expectEqualStrings("ZTK WEBVIEW ENGINE", try h.eval("set errorCode"));
+    _ = try h.eval("ztk::webview .w -engine chromium");
+    try t.expectEqualStrings("chromium", try h.eval(".w cget -engine"));
+    try t.expectEqualStrings("the Chromium engine needs a grant of the embedder (ztk --allow chromium)", try h.eval(".w engine -reason"));
+    _ = try h.eval("ztk::webview .s");
+    try t.expectEqualStrings("", try h.eval(".s engine -reason"));
+    try t.expectEqualStrings("none", try h.eval(".s engine"));
+    try t.expectStringStartsWith(try h.evalError(".s engine x"), "wrong # args: should be \".s engine ?-reason?\"");
+}

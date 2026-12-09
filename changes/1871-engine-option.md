@@ -1,0 +1,1 @@
+- **`ztk::webview -engine chromium`** (#1871): asks for the Chromium engine, the package of `ztk get chromium`, with the new grant `chromium` (`ztk --allow chromium`). Until the engine comes, and on a system without the package, the widget uses the web view of the system; `.w engine` names the engine that runs, and `.w engine -reason` says why Chromium does not.

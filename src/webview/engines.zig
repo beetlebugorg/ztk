@@ -1,0 +1,151 @@
+//! The two engines of `ztk::webview` (ztk#1871): the web view of the
+//! system (`system`: WebKitGTK, WKWebView, WebView2, the iframe of the
+//! web build, or none), and Chromium (`cef.zig`), the package of `ztk get`.
+//!
+//! `-engine chromium` asks for Chromium. When it cannot open (no
+//! grant, no package, a phone, the web build), the widget uses the web
+//! view of the system, and `.w engine` says which one runs: an app runs
+//! with either engine with no change of its code. A `View` here holds
+//! the view of one engine, and each function passes the call to it.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const builtin = @import("builtin");
+
+/// The web view of the system of this build. Each engine has the
+/// functions of `gtk.zig`.
+pub const system = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("webview2.zig").supported) @import("webview2.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
+
+/// The Chromium engine, or none in the web build.
+const cef = if (builtin.cpu.arch.isWasm()) @import("none.zig") else @import("cef.zig");
+
+pub const Kind = enum { system, chromium };
+
+pub const Options = struct {
+    bridge: [:0]const u8,
+    devtools: bool = false,
+    intercept: bool = false,
+    background: [4]u8 = .{ 255, 255, 255, 255 },
+};
+pub const Mods = packed struct(u8) { shift: bool = false, lock: bool = false, control: bool = false, alt: bool = false, super: bool = false, _pad: u3 = 0 };
+pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
+
+pub const View = union(Kind) {
+    system: *system.View,
+    chromium: *cef.View,
+};
+
+/// Opens the engine `k`. The reason of a failure is `reason(k)`.
+pub fn open(k: Kind, io: ?std.Io) error{Unavailable}!void {
+    return switch (k) {
+        .system => system.open(),
+        .chromium => if (comptime builtin.cpu.arch.isWasm()) cef.open() else cef.open(io),
+    };
+}
+
+pub fn reason(k: Kind) []const u8 {
+    return switch (k) {
+        .system => system.reason(),
+        .chromium => if (comptime builtin.cpu.arch.isWasm()) "the Chromium engine has no package for the web build" else cef.reason(),
+    };
+}
+
+pub fn name(k: Kind) []const u8 {
+    return switch (k) {
+        .system => system.name(),
+        .chromium => "chromium",
+    };
+}
+
+pub fn create(k: Kind, id: u32, o: Options) !View {
+    return switch (k) {
+        .system => .{ .system = try system.create(id, .{ .bridge = o.bridge, .devtools = o.devtools, .intercept = o.intercept, .background = o.background }) },
+        .chromium => .{ .chromium = try cef.create(id, .{ .bridge = o.bridge, .devtools = o.devtools, .intercept = o.intercept, .background = o.background }) },
+    };
+}
+
+/// Calls the function `f` of the engine of `v` with the view and `args`.
+inline fn call(v: View, comptime f: []const u8, args: anytype) void {
+    switch (v) {
+        .system => |s| @call(.auto, @field(system, f), .{s} ++ args),
+        .chromium => |c| @call(.auto, @field(cef, f), .{c} ++ args),
+    }
+}
+
+pub fn destroy(v: View) void {
+    call(v, "destroy", .{});
+}
+pub fn resize(v: View, w: u32, h: u32, zoom: f32) void {
+    call(v, "resize", .{ w, h, zoom });
+}
+pub fn load(v: View, url: []const u8) void {
+    call(v, "load", .{url});
+}
+pub fn html(v: View, text: []const u8, base: []const u8) void {
+    call(v, "html", .{ text, base });
+}
+pub fn run(v: View, js: []const u8) void {
+    call(v, "run", .{js});
+}
+pub fn back(v: View) void {
+    call(v, "back", .{});
+}
+pub fn forward(v: View) void {
+    call(v, "forward", .{});
+}
+pub fn reload(v: View) void {
+    call(v, "reload", .{});
+}
+pub fn stop(v: View) void {
+    call(v, "stop", .{});
+}
+pub fn setIntercept(v: View, on: bool) void {
+    call(v, "setIntercept", .{on});
+}
+pub fn setDevtools(v: View, on: bool) void {
+    call(v, "setDevtools", .{on});
+}
+pub fn decide(v: View, token: u64, allow: bool) void {
+    call(v, "decide", .{ token, allow });
+}
+pub fn pointer(v: View, kind: PointerKind, x: f32, y: f32, button: u8, count: u8, mods: Mods) void {
+    switch (v) {
+        .system => |s| system.pointer(s, @fromBackingInt(@intCast(@backingInt(kind))), x, y, button, count, @bitCast(mods)),
+        .chromium => |c| cef.pointer(c, @fromBackingInt(@intCast(@backingInt(kind))), x, y, button, count, @bitCast(mods)),
+    }
+}
+pub fn scroll(v: View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
+    switch (v) {
+        .system => |s| system.scroll(s, x, y, dx, dy, @bitCast(mods)),
+        .chromium => |c| cef.scroll(c, x, y, dx, dy, @bitCast(mods)),
+    }
+}
+pub fn key(v: View, press: bool, keysym: u32, text: []const u8, mods: Mods) void {
+    switch (v) {
+        .system => |s| system.key(s, press, keysym, text, @bitCast(mods)),
+        .chromium => |c| cef.key(c, press, keysym, text, @bitCast(mods)),
+    }
+}
+pub fn focus(v: View, on: bool) void {
+    call(v, "focus", .{on});
+}
+pub fn takeFrame(v: View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator) ?[2]u32 {
+    return switch (v) {
+        .system => |s| system.takeFrame(s, out, alloc),
+        .chromium => |c| cef.takeFrame(c, out, alloc),
+    };
+}
+
+/// The kind of the value of `-engine`, or null for a bad value.
+pub fn kindOf(text: []const u8) ?Kind {
+    if (text.len == 0 or std.mem.eql(u8, text, "system")) return .system;
+    if (std.mem.eql(u8, text, "chromium")) return .chromium;
+    return null;
+}
+
+test "engines: the values of -engine" {
+    try std.testing.expectEqual(Kind.system, kindOf("").?);
+    try std.testing.expectEqual(Kind.system, kindOf("system").?);
+    try std.testing.expectEqual(Kind.chromium, kindOf("chromium").?);
+    try std.testing.expect(kindOf("webkit") == null);
+}

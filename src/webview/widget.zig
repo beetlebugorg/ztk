@@ -48,17 +48,8 @@ const Spec = options.Spec;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
-/// The engine of this build. Each engine has the functions of `gtk.zig`.
-const engine = if (@import("gtk.zig").supported)
-    @import("gtk.zig")
-else if (@import("wk.zig").supported)
-    @import("wk.zig")
-else if (@import("webview2.zig").supported)
-    @import("webview2.zig")
-else if (@import("web.zig").supported)
-    @import("web.zig")
-else
-    @import("none.zig");
+/// The engines: the web view of the system, and Chromium (ztk#1871).
+const engine = @import("engines.zig");
 
 const bridge_js: [:0]const u8 = @embedFile("bridge.js");
 
@@ -73,6 +64,7 @@ pub const specs = [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-devtools", .db_name = "devtools", .db_class = "Devtools", .type = .boolean, .default = "0" },
+    .{ .name = "-engine", .db_name = "engine", .db_class = "Engine", .type = .string, .default = "system" },
     .{ .name = "-height", .db_name = "height", .db_class = "Height", .type = .pixels, .default = "300" },
     .{ .name = "-html", .db_name = "html", .db_class = "Html", .type = .string, .allow_empty = true },
     .{ .name = "-navigate", .db_name = "navigate", .db_class = "Command", .type = .script, .allow_empty = true },
@@ -120,7 +112,12 @@ const Request = struct {
 
 const Data = struct {
     id: u32 = 0,
-    view: ?*engine.View = null,
+    view: ?engine.View = null,
+    /// The engine of the view: `-engine` at the create, or the system
+    /// when Chromium does not open.
+    kind: engine.Kind = .system,
+    /// Why Chromium does not run, when `-engine chromium` asked for it.
+    fallback: []const u8 = "",
     /// True when the widget shows the placeholder: no engine runs.
     placeholder: bool = false,
     /// The URL and the title that the engine gave last.
@@ -279,11 +276,23 @@ fn created(w: *Widget) ztcl.Error!void {
     const d = data(w);
     const app = w.app;
     if (!app.webview_allowed) return app.it.failCode("ZTK WEBVIEW GRANT", "ztk::webview: the web view needs a grant of the embedder (ztk --allow webview)", .{});
+    // `-engine chromium` falls back to the web view of the system, and
+    // `.w engine -reason` gives the reason (ztk#1871).
+    const want = engine.kindOf(text(w, "-engine")) orelse return app.it.failCode("ZTK WEBVIEW ENGINE", "ztk::webview: bad engine \"{s}\": must be system or chromium", .{text(w, "-engine")});
+    if (want == .chromium and !app.chromium_allowed) d.fallback = "the Chromium engine needs a grant of the embedder (ztk --allow chromium)";
     // The headless backend shows the placeholder, unless a test asks for
     // the engine (tests/webview.sh).
     const headless = std.mem.eql(u8, app.platform.vtable.name, "headless");
     if (!headless or envOn("ZTK_WEBVIEW_ENGINE")) {
-        engine.open() catch return app.it.failCode("ZTK WEBVIEW UNAVAILABLE", "ztk::webview: {s}", .{engine.reason()});
+        d.kind = .system;
+        if (want == .chromium and app.chromium_allowed) {
+            if (engine.open(.chromium, app.io)) |_| {
+                d.kind = .chromium;
+            } else |_| {
+                d.fallback = engine.reason(.chromium);
+            }
+        }
+        if (d.kind == .system) engine.open(.system, app.io) catch return app.it.failCode("ZTK WEBVIEW UNAVAILABLE", "ztk::webview: {s}", .{engine.reason(.system)});
         d.placeholder = false;
     }
     d.gone = false;
@@ -318,13 +327,13 @@ fn setText(app: *App, list: *std.ArrayListUnmanaged(u8), s: []const u8) ztcl.Err
 
 /// Makes the view of the engine, at the first paint or at the first
 /// call that needs it. Gives null for the placeholder.
-fn ensureView(w: *Widget) ?*engine.View {
+fn ensureView(w: *Widget) ?engine.View {
     const d = data(w);
     if (d.view) |v| return v;
     if (d.placeholder or d.gone) return null;
     const st = &w.style;
     const bg = st.background;
-    const v = engine.create(d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = .{ bg.r, bg.g, bg.b, 255 } }) catch return null;
+    const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = .{ bg.r, bg.g, bg.b, 255 } }) catch return null;
     d.view = v;
     w.app.inbox_sources += 1;
     if (text(w, "-url").len > 0) {
@@ -740,8 +749,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try a.dupe(u8, d.title.items) };
     }
     if (eq(u8, sub, "engine")) {
-        if (argv.len != 2) return wrong(it, w, "engine");
-        return .{ .str = if (d.placeholder) "none" else engine.name() };
+        // `.w engine -reason`: why Chromium does not run, or "".
+        if (argv.len == 3 and eq(u8, try it.str(argv[2]), "-reason")) return .{ .str = try a.dupe(u8, d.fallback) };
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} engine ?-reason?\"", .{w.path});
+        return .{ .str = if (d.placeholder) "none" else engine.name(d.kind) };
     }
     if (eq(u8, sub, "back") or eq(u8, sub, "forward") or eq(u8, sub, "reload") or eq(u8, sub, "stop")) {
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, sub });

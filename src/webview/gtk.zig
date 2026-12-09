@@ -348,7 +348,7 @@ pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
 
 /// A pointer event at `x`, `y` in logical pixels of the page.
 pub fn pointer(v: *View, kind: PointerKind, x: f32, y: f32, button: u8, count: u8, mods: Mods) void {
-    send(.{ .v = v, .op = .pointer, .x = x, .y = y, .i = .{ @intFromEnum(kind), button, count, @as(u8, @bitCast(mods)), 0, 0 } });
+    send(.{ .v = v, .op = .pointer, .x = x, .y = y, .i = .{ @backingInt(kind), button, count, @as(u8, @bitCast(mods)), 0, 0 } });
 }
 
 /// A wheel or a touchpad scroll: `dx`, `dy` in steps of the wheel, down
@@ -590,7 +590,7 @@ fn deliver(ev: P, window: P, keyboard: bool) void {
 
 fn pointerEvent(v: *View, c: *const Cmd) void {
     const window = f.gtk_widget_get_window(v.web) orelse return;
-    const kind: PointerKind = @enumFromInt(c.i[0]);
+    const kind: PointerKind = @fromBackingInt(@intCast(c.i[0]));
     const button: c_uint = @intCast(c.i[1]);
     const mods: Mods = @bitCast(@as(u8, @intCast(c.i[3])));
     const x = c.x * v.zoom;

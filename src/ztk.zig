@@ -486,6 +486,7 @@ test {
         if (@import("webview/gtk.zig").supported) _ = @import("webview/gtk.zig");
         if (@import("webview/webview2.zig").supported) _ = @import("webview/webview2.zig");
         _ = @import("webview/widget.zig");
+        _ = @import("webview/engines.zig");
         _ = @import("tests/webview.zig");
         _ = @import("tests/snapshot.zig");
         _ = @import("tests/api.zig");
