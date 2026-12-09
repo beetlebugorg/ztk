@@ -44,7 +44,7 @@ cat <<'T'
 
 ## ztk sdk
 
-`ztk sdk` downloads the kit of libztk that a program in C, Go, or Rust links, and gives its folder to go, cargo, cc, and pkg-config: the steps are in [The Zig API, and Go and Rust](zig-api.md).
+`ztk sdk` downloads the SDK of libztk that a program in C, Go, or Rust links, and gives its folder to go, cargo, cc, and pkg-config: the steps are in [The Zig API, and Go and Rust](zig-api.md).
 
 ```text
 T
