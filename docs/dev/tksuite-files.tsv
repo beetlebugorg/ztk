@@ -1,20 +1,20 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-09 at commit 0ee5bc41, on ztcl generic.
+# 2026-12-09 at commit 9bd23044, on ztcl generic.
 bell.test	8	5	3	0	0	ok
 bgerror.test	3	0	3	0	0	ok
 bind.test	544	301	236	7	0	ok
 bitmap.test	7	1	1	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	56	22	29	5	0	ok
-button.test	402	343	45	14	0	ok
+button.test	402	345	43	14	0	ok
 canvImg.test	84	10	1	73	0	ok
 canvMoveto.test	8	8	0	0	0	ok
 canvPs.test	11	8	2	1	0	ok
 canvRect.test	52	43	8	1	0	ok
 canvText.test	98	75	14	9	0	ok
 canvWind.test	5	1	4	0	0	ok
-canvas.test	137	101	34	2	0	ok
+canvas.test	137	103	32	2	0	ok
 choosedir.test	14	7	6	1	0	ok
 clipboard.test	41	30	11	0	0	ok
 clrpick.test	16	8	8	0	0	ok
@@ -24,14 +24,14 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	2	4	0	0	ok
 embed.test	7	2	3	2	0	ok
-entry.test	294	219	42	33	0	ok
+entry.test	294	223	38	33	0	ok
 event.test	19	10	8	1	0	ok
 filebox.test	104	54	46	8	0	ok
 focus.test	58	0	0	0	58	error
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	180	79	33	0	ok
 fontchooser.test	19	3	6	10	0	ok
-frame.test	186	150	21	15	0	ok
+frame.test	186	152	19	15	0	ok
 geometry.test	14	7	7	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	23	5	1	0	ok
@@ -41,11 +41,11 @@ imgBmap.test	60	37	23	0	0	error
 imgPNG.test	7	6	1	0	0	error
 imgPPM.test	34	6	28	0	0	ok
 imgPhoto.test	149	70	75	4	0	error
-listbox.test	376	294	46	36	0	ok
+listbox.test	376	301	39	36	0	ok
 main.test	7	0	3	4	0	ok
 menu.test	536	485	42	9	0	ok
 menuDraw.test	65	33	24	8	0	ok
-menubut.test	106	80	10	16	0	ok
+menubut.test	106	81	9	16	0	ok
 message.test	52	50	2	0	0	ok
 msgbox.test	63	16	45	2	0	ok
 obj.test	4	4	0	0	0	ok
@@ -53,17 +53,17 @@ oldpack.test	105	105	0	0	0	ok
 option.test	104	75	28	1	0	ok
 pack.test	193	173	19	1	0	ok
 packgrid.test	18	10	8	0	0	ok
-panedwindow.test	427	400	25	2	0	ok
+panedwindow.test	427	402	23	2	0	ok
 place.test	55	35	19	1	0	ok
 raise.test	34	10	11	13	0	ok
 safe.test	16	0	16	0	0	ok
 safePrimarySelection.test	60	12	48	0	0	ok
-scale.test	208	156	34	18	0	ok
-scrollbar.test	178	118	27	33	0	ok
+scale.test	208	158	32	18	0	ok
+scrollbar.test	178	120	25	33	0	ok
 select.test	111	34	61	16	0	ok
 send.test	74	7	7	60	0	ok
-spinbox.test	318	248	43	27	0	ok
-text.test	692	550	135	7	0	ok
+spinbox.test	318	253	38	27	0	ok
+text.test	692	555	130	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	114	280	3	0	ok
 textImage.test	26	24	1	1	0	ok

@@ -5,7 +5,10 @@
 //! A name matches by exact text, or else by a unique prefix. A synonym
 //! resolves to its target. The text of a slot is the text that the
 //! script gave, except for a screen distance, which is stored as the
-//! rounded count of logical pixels, as `wish` does.
+//! rounded count of logical pixels, as `wish` does. A classic widget also
+//! keeps a boolean as 0 or 1, and a word, an anchor, a relief, or a
+//! justification as the full word, as Tk does; a `ttk` widget keeps the
+//! text of the script.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -293,6 +296,11 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .pixels => {
             const v = parsePixels(text, w.app.scaling) orelse return failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{text});
+            // A classic widget has no negative highlight ring, as in Tk.
+            if (v < 0 and !w.class.ttk and std.mem.eql(u8, spec.name, "-highlightthickness")) {
+                norm.* = "0";
+                return .{ .pixels = 0 };
+            }
             norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
             return .{ .pixels = v };
         },
@@ -304,21 +312,25 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .boolean => {
             const b = parseBool(text) orelse return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\"", .{text});
+            if (!w.class.ttk) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },
         .anchor => {
             const i = anchorIndex(text) orelse
                 return failCode(it, "TCL LOOKUP INDEX anchor", text, "{s} anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ badWord(text, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }), text });
+            if (!w.class.ttk) norm.* = anchor_words[i];
             return .{ .anchor = @fromBackingInt(@intCast(i)) };
         },
         .relief => {
             const i = matchWord(text, &relief_words) orelse
                 return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{ badWord(text, &relief_words), text });
+            if (!w.class.ttk) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
         .justify => {
             const i = matchWord(text, &justify_words) orelse
                 return failCode(it, "TCL LOOKUP INDEX justification", text, "{s} justification \"{s}\": must be left, right, or center", .{ badWord(text, &justify_words), text });
+            if (!w.class.ttk) norm.* = justify_words[i];
             return .{ .justify = @fromBackingInt(@intCast(if (i == 1) 2 else if (i == 2) 1 else i)) };
         },
         .word => {
@@ -327,6 +339,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
                 return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, spec.words), what, text, try joinWords(it, spec.words) });
             };
+            if (!w.class.ttk) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
         },
         .double => {
@@ -346,6 +359,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .state => {
             const i = matchWord(text, spec.words) orelse
                 return failCode(it, "TCL LOOKUP INDEX state", text, "{s} state \"{s}\": must be {s}", .{ badWord(text, spec.words), text, try joinWords(it, spec.words) });
+            if (!w.class.ttk) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
         },
     }

@@ -307,8 +307,6 @@ button.test	skip	button-1.151	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.153	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.155	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.157	1	internals	a C test command of the Tk test binary
-button.test	fail	button-1.159	1	bug	a difference from wish with no rule
-button.test	fail	button-1.161	1	bug	a difference from wish with no rule
 button.test	fail	button-1.183	1	bug	a difference from wish with no rule
 button.test	fail	button-1.185	1	bug	a difference from wish with no rule
 button.test	fail	button-1.187	1	bug	a difference from wish with no rule
@@ -467,8 +465,6 @@ canvWind.test	fail	canvWind-1.1	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.2	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.3	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.4	1	bug	a difference from wish with no rule
-canvas.test	fail	canvas-1.11	1	bug	a difference from wish with no rule
-canvas.test	fail	canvas-1.33	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-1.34	1	message	the error message differs from wish
 canvas.test	fail	canvas-2.2	1	message	the error message differs from wish
 canvas.test	fail	canvas-5.1	1	bug	a difference from wish with no rule
@@ -791,9 +787,6 @@ embed.test	skip	embed-1.4.win	1	platform	a constraint of Windows or Aqua
 embed.test	skip	embed-1.5.win	1	platform	a constraint of Windows or Aqua
 embed.test	fail	embed-1.4.nonwin	1	message	the error message differs from wish
 embed.test	fail	embed-1.5.nonwin	1	message	the error message differs from wish
-entry.test	fail	entry-1.15	1	bug	a difference from wish with no rule
-entry.test	fail	entry-1.28	1	bug	a difference from wish with no rule
-entry.test	fail	entry-1.52	1	bug	a difference from wish with no rule
 entry.test	fail	entry-2.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.5	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.6	1	fonts	the metrics of the fonts of an X server
@@ -858,7 +851,6 @@ entry.test	fail	entry-17.2	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.4	1	bug	a difference from wish with no rule
 entry.test	fail	entry-18.1	1	bug	a difference from wish with no rule
-entry.test	fail	entry-19.17	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
 entry.test	fail	entry-20.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-20.4	1	bug	a difference from wish with no rule
@@ -1065,7 +1057,6 @@ fontchooser.test	skip	fontchooser-4.2	1	feature	a constraint that is false in zt
 fontchooser.test	skip	fontchooser-4.3	1	feature	a constraint that is false in ztk and true in wish
 fontchooser.test	skip	fontchooser-4.4	1	feature	a constraint that is false in ztk and true in wish
 fontchooser.test	skip	fontchooser-5.1	1	feature	a constraint that is false in ztk and true in wish
-frame.test	fail	frame-1.9	1	bug	a difference from wish with no rule
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -1095,7 +1086,6 @@ frame.test	fail	frame-9.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-10.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-12.2	1	bug	a difference from wish with no rule
 frame.test	fail	frame-12.3	1	bug	a difference from wish with no rule
-frame.test	fail	frame-13.7	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.2	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.3	1	bug	a difference from wish with no rule
@@ -1321,10 +1311,6 @@ imgPhoto.test	fail	imgPhoto-20.1	1	feature	a subcommand or an option that ztk do
 imgPhoto.test	fail	imgPhoto-20.4	1	feature	a subcommand or an option that ztk does not have
 imgPhoto.test	fail	imgPhoto-20.5	1	feature	a subcommand or an option that ztk does not have
 imgPhoto.test	fail	imgPhoto-20.6	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-1.1	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-1.15	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-1.31	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-1.43	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-3.14	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.15	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.16	1	fonts	the metrics of the fonts of an X server
@@ -1344,7 +1330,6 @@ listbox.test	skip	listbox-3.121	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.122	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-3.126	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.1	1	fonts	the metrics of the fonts of an X server
-listbox.test	fail	listbox-4.2	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-4.3	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-4.5	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.6	1	fonts	the metrics of the fonts of an X server
@@ -1399,9 +1384,7 @@ listbox.test	fail	listbox-21.10	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-21.11	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-22.1	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-27.1	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-28.1	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-28.3	1	platform	a constraint of Windows or Aqua
-listbox.test	fail	listbox-28.4	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-31.2	1	bug	a difference from wish with no rule
 main.test	skip	main-1.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.1	1	feature	a second wish through a pipe
@@ -1494,7 +1477,6 @@ menuDraw.test	fail	menuDraw-16.5	1	feature	a procedure of the library of Tk that
 menuDraw.test	skip	menuDraw-16.6	1	platform	a constraint of Windows or Aqua
 menuDraw.test	skip	menuDraw-17.2	1	platform	a constraint of Windows or Aqua
 menubut.test	skip	menubutton-1.36	1	internals	a C test command of the Tk test binary
-menubut.test	fail	menubutton-1.38	1	bug	a difference from wish with no rule
 menubut.test	fail	menubutton-4.2	1	bug	a difference from wish with no rule
 menubut.test	fail	menubutton-4.4	1	bug	a difference from wish with no rule
 menubut.test	fail	menubutton-4.5	1	message	the error message differs from wish
@@ -1625,9 +1607,7 @@ packgrid.test	fail	packgrid-2.1	1	bug	a difference from wish with no rule
 packgrid.test	fail	packgrid-2.2	1	bug	a difference from wish with no rule
 packgrid.test	fail	packgrid-2.3	1	bug	a difference from wish with no rule
 packgrid.test	fail	packgrid-2.4	1	bug	a difference from wish with no rule
-panedwindow.test	fail	panedwindow-1.15	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-1.21	1	bug	a difference from wish with no rule
-panedwindow.test	fail	panedwindow-1.35	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-1.39	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-1.41	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-1.55	1	bug	a difference from wish with no rule
@@ -1760,8 +1740,6 @@ safePrimarySelection.test	fail	safePrimarySelection-6.7	1	bug	a difference from 
 safePrimarySelection.test	fail	safePrimarySelection-6.8	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-6.9	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-6.10	1	bug	a difference from wish with no rule
-scale.test	fail	scale-1.55	1	bug	a difference from wish with no rule
-scale.test	fail	scale-1.57	1	bug	a difference from wish with no rule
 scale.test	skip	scale-3.11	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.12	1	fonts	the metrics of the fonts of an X server
 scale.test	fail	scale-3.18	1	bug	a difference from wish with no rule
@@ -1812,8 +1790,6 @@ scale.test	fail	scale-20.4	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.6	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.7	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.8	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-1.24	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-1.25	1	bug	a difference from wish with no rule
 scrollbar.test	fail	scrollbar-2.3	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.12	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.12.1	1	tcl	tcltest skips it in wish too
@@ -2016,10 +1992,6 @@ send.test	fail	send-13.1	1	feature	a second wish through a pipe; the runs of ztk
 send.test	fail	send-13.2	1	bug	a difference from wish with no rule
 send.test	skip	send-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-15.1	1	internals	a C test command of the Tk test binary
-spinbox.test	fail	spinbox-1.22	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-1.40	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-1.69	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-1.83	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-2.3	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.5	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
@@ -2077,7 +2049,6 @@ spinbox.test	fail	spinbox-17.2	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-17.3	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-17.4	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-18.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-19.17	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-19.20	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.8	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.9	1	bug	a difference from wish with no rule
@@ -2086,14 +2057,9 @@ spinbox.test	fail	spinbox-20.12	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-24.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-25.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-25.3	1	bug	a difference from wish with no rule
-text.test	fail	text-1.1	1	bug	a difference from wish with no rule
-text.test	fail	text-1.15	1	bug	a difference from wish with no rule
-text.test	fail	text-1.29	1	bug	a difference from wish with no rule
 text.test	fail	text-1.59	1	bug	a difference from wish with no rule
 text.test	fail	text-1.63	1	bug	a difference from wish with no rule
 text.test	fail	text-1.67	1	bug	a difference from wish with no rule
-text.test	fail	text-1.69	1	bug	a difference from wish with no rule
-text.test	fail	text-1.79	1	bug	a difference from wish with no rule
 text.test	skip	text-2.7	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-2.8	1	platform	a constraint of Windows or Aqua
 text.test	fail	text-6.14	1	message	the error message differs from wish
