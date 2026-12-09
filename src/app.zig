@@ -1320,6 +1320,7 @@ pub const App = struct {
             .scale = b.scale,
             .styles = app.styles.generation,
             .epoch = app.atlas.epoch(),
+            .images = app.images.generation,
             .clip = .{ b.clip[0] - o[0], b.clip[1] - o[1], b.clip[2], b.clip[3] },
             .cull = b.cull,
             .class = if (w.class.paint_key) |k| k(w) else 0,
