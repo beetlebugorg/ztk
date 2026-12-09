@@ -34,6 +34,7 @@ namespace eval data {
 # The title of the site of an address, or "".
 proc data::title {url} {
     variable sites
+    if {[info exists ::app::titles($url)]} { return $::app::titles($url) }
     set host [lindex [split $url /] 0]
     foreach {h name -} $sites { if {$h eq $host} { return $name } }
     return ""
@@ -124,6 +125,8 @@ proc data::suggest {text} {
 proc data::resolve {text} {
     set text [string trim $text]
     if {$text eq ""} { return start }
+    # A full address of the web views stays as it is.
+    if {[info exists ::web::on] && $::web::on && [regexp {^[a-z][a-z0-9+.-]*://} $text]} { return $text }
     if {[string first . $text] > 0 && [string first " " $text] < 0} {
         regsub {^[a-z]+://} $text {} text
         return $text

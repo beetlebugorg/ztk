@@ -28,9 +28,18 @@
 #! -customize       Starts in the customize mode of the toolbar.
 #! -type TEXT       Types TEXT in the address bar, to show suggestions.
 #! -test FILE       Sources FILE after the start (tests/browser.tcl).
+#! -engine NAME     The engine of the web views: system (the default) or
+#!                  chromium (`ztk get chromium`, `--allow chromium`).
+#! -bookmarks FILE  The file of the bookmarks of the web views, in place of
+#!                  bookmarks.txt of `tk appdata`.
+#!
+#! With the grant of the web view (`ztk --allow webview main.tcl`) each tab
+#! shows real pages in a web view (web.tcl), and the bookmarks and the
+#! history stay from one run to the next. With no grant the pages are the
+#! made-up ones of data.tcl, and the example loads nothing.
 
 set here [file dirname [info script]]
-foreach part {data icons tabs address toolbar bookmarks} { source [file join $here $part.tcl] }
+foreach part {data icons tabs address toolbar bookmarks web} { source [file join $here $part.tcl] }
 ztk::style load browser.css
 icons::init
 
@@ -91,6 +100,14 @@ text .page -wrap word -padx 40 -pady 28 -borderwidth 0 -highlightthickness 0 \
 ztk::class .page add page
 pack .page -side top -fill both -expand 1
 
+# The web views, when the app has the grant: they take the place of the
+# text of the made-up pages.
+frame .view -borderwidth 0
+if {[web::init .view [opt -engine system] app::webLoaded app::webTitled]} {
+    pack forget .page
+    pack .view -side top -fill both -expand 1
+}
+
 # ---- the history of each tab ----
 # app::page($id) is {pos urls}: the addresses of the tab and the index
 # of the one that shows. Back and forward move the index; a new address
@@ -100,6 +117,11 @@ namespace eval nav {}
 
 proc nav::open {url} {
     set id $::tabs::current
+    if {$::web::on} {
+        web::open $id $url
+        app::render
+        return
+    }
     lassign $::app::page($id) pos urls
     set urls [lrange $urls 0 $pos]
     lappend urls $url
@@ -109,6 +131,7 @@ proc nav::open {url} {
 
 proc nav::step {d} {
     set id $::tabs::current
+    if {$::web::on} { return [web::stepBy $id $d] }
     lassign $::app::page($id) pos urls
     set pos [expr {$pos + $d}]
     if {$pos < 0 || $pos >= [llength $urls]} return
@@ -117,10 +140,14 @@ proc nav::step {d} {
 }
 proc nav::back {} { step -1 }
 proc nav::forward {} { step 1 }
-proc nav::reload {} { app::render }
+proc nav::reload {} {
+    if {$::web::on} { return [web::reload $::tabs::current] }
+    app::render
+}
 
 proc nav::url {{id ""}} {
     if {$id eq ""} { set id $::tabs::current }
+    if {$::web::on} { return [web::url $id] }
     lassign $::app::page($id) pos urls
     lindex $urls $pos
 }
@@ -188,6 +215,7 @@ bind .page <ButtonRelease-1> {+if {$page::down} {.page tag remove sel 1.0 end}; 
 # state of the buttons.
 proc app::render {} {
     set id $::tabs::current
+    if {$::web::on} { return [renderWeb] }
     set url [nav::url]
     set page [data::page $url]
     tabs::title $id [dict get $page title]
@@ -219,14 +247,129 @@ proc app::render {} {
 
 proc app::bookmarkPage {} {
     set url [nav::url]
-    if {$url eq "start" || [bookmarks::has $url]} return
+    if {$url eq "start"} return
+    if {$::web::on} {
+        # The star adds the page, and takes it off again.
+        if {[bookmarks::has $url]} { bookmarks::remove $url } else { bookmarks::add $url [title $url] }
+        render
+        return
+    }
+    if {[bookmarks::has $url]} return
     bookmarks::add $url [dict get [data::page $url] title]
     render
+}
+
+# ---- the web views ----
+
+namespace eval app {
+    variable titles        ;# the title of each address that loaded
+    array set titles {}
+    variable seen {}       ;# the history of the web views: {url title}, newest first
+}
+
+proc app::title {url} {
+    variable titles
+    if {[info exists titles($url)]} { return $titles($url) }
+    regsub {^https?://(www\.)?} $url {} short
+    return [string trimright $short /]
+}
+
+# The page of the current tab, its address, its title, and the state of
+# the buttons.
+proc app::renderWeb {} {
+    set id $::tabs::current
+    web::show $id
+    set url [web::url $id]
+    address::show $url
+    lassign [web::canStep $id] b f
+    .toolbar.back configure -state [expr {$b ? "normal" : "disabled"}]
+    .toolbar.forward configure -state [expr {$f ? "normal" : "disabled"}]
+    .toolbar.star configure -image [expr {$url ne "start" && [bookmarks::has $url] ? "icon-star-on" : [icons::of star]}]
+    set t [expr {$url eq "start" ? "New tab" : [title $url]}]
+    tabs::title $id $t
+    wm title . "$t – Browser"
+}
+
+proc app::webLoaded {id url} {
+    if {$url ne "start" && ![string match data:* $url]} { remember $url [title $url] }
+    if {$id eq $::tabs::current} { renderWeb }
+}
+
+proc app::webTitled {id t} {
+    if {$t eq ""} return
+    set url [web::url $id]
+    if {$url ne "start"} {
+        set ::app::titles($url) $t
+        remember $url $t
+    }
+    tabs::title $id $t
+    if {$id eq $::tabs::current} { wm title . "$t – Browser" }
+}
+
+# Puts the address first in the history, which the address bar suggests
+# from, and saves it.
+proc app::remember {url t} {
+    variable seen
+    set i [lsearch -index 0 -exact $seen $url]
+    if {$i >= 0} { set seen [lreplace $seen $i $i] }
+    set seen [lrange [linsert $seen 0 [list $url $t]] 0 499]
+    set ::data::history [lmap row $seen {lindex $row 0}]
+    foreach row $seen { set ::app::titles([lindex $row 0]) [lindex $row 1] }
+    saveHistory
+}
+
+proc app::historyFile {} { file join [tk appdata] history.txt }
+
+proc app::saveHistory {} {
+    catch {
+        file mkdir [tk appdata]
+        set f [open [historyFile] w]
+        puts $f $::app::seen
+        close $f
+    }
+}
+
+proc app::loadHistory {} {
+    if {[catch {
+        set f [open [historyFile]]
+        set text [read $f]
+        close $f
+        llength $text
+    }]} return
+    set ::app::seen $text
+    set ::data::history [lmap row $text {lindex $row 0}]
+    foreach row $text { set ::app::titles([lindex $row 0]) [lindex $row 1] }
+}
+
+proc app::openInNewTab {url} {
+    newTab
+    nav::open $url
+}
+
+# The bookmarks of a first run with web views.
+set app::firstBookmarks {
+    {https://beetlebug.org/ztk/ ztk}
+    {https://beetlebug.org/ztcl/ ztcl}
+    {https://en.wikipedia.org/ Wikipedia}
+    {https://developer.mozilla.org/ MDN}
+    {https://news.ycombinator.com/ {Hacker News}}
+    {https://www.openstreetmap.org/ OpenStreetMap}
+    {folder Reading {
+        {https://www.gutenberg.org/ {Project Gutenberg}}
+        {https://arxiv.org/ arXiv}
+        {https://lobste.rs/ Lobsters}
+    }}
+    {folder Tools {
+        {https://github.com/beetlebugorg GitHub}
+        {https://duckduckgo.com/ DuckDuckGo}
+        {https://www.tcl-lang.org/ Tcl}
+    }}
 }
 
 proc app::newTab {} {
     set id [tabs::add "New tab" 0]
     set ::app::page($id) {0 start}
+    if {$::web::on} { web::open $id start }
     tabs::select $id
     address::focus
 }
@@ -235,7 +378,7 @@ proc app::newTab {} {
 
 tabs::init $strip \
     onselect {apply {{id} { app::render }}} \
-    onclose {apply {{id} { unset -nocomplain app::page($id) }}} \
+    onclose {apply {{id} { unset -nocomplain app::page($id); if {$::web::on} { web::close $id } }}} \
     onnew app::newTab
 
 set layout [opt -layout [file join [tk appdata] toolbar.txt]]
@@ -247,8 +390,17 @@ bind .toolbar <<Customize>> {
     .toolbar.address.e state [expr {%d ? "disabled" : "!disabled"}]
 }
 
-bookmarks::init .marks nav::open
-foreach name $::data::bookmarks { bookmarks::add $name.example [data::title $name.example] }
+bookmarks::init .marks nav::open app::openInNewTab
+if {$::web::on} {
+    # Real bookmarks, saved from one run to the next, and the history.
+    if {![bookmarks::load [opt -bookmarks [file join [tk appdata] bookmarks.txt]]]} {
+        set ::bookmarks::list $::app::firstBookmarks
+        bookmarks::changed
+    }
+    app::loadHistory
+} else {
+    foreach name $::data::bookmarks { bookmarks::add $name.example [data::title $name.example] }
+}
 
 # ---- the keys ----
 
@@ -271,9 +423,11 @@ app::newTab
 set n [opt -tabs 1]
 set starts {orbit.example/today fern.example/bread harbor.example/tides pebble.example lantern.example
     maple.example/ridge quill.example meadow.example copper.example tidal.example juniper.example cinder.example}
-for {set i 0} {$i < $n} {incr i} {
-    if {$i > 0} { app::newTab }
-    nav::open [lindex $starts [expr {$i % [llength $starts]}]]
+if {!$::web::on} {
+    for {set i 0} {$i < $n} {incr i} {
+        if {$i > 0} { app::newTab }
+        nav::open [lindex $starts [expr {$i % [llength $starts]}]]
+    }
 }
 focus .page
 if {"-customize" in $argv} { toolbar::customize 1 }

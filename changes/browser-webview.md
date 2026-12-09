@@ -1,0 +1,1 @@
+- The browser example (`examples/browser/`) shows real pages in a `ztk::webview` for each tab with `--allow webview`, or in Chromium with `-engine chromium`. It has a new-tab page, folders of bookmarks with a menu to open, edit, and delete, and bookmarks and history that stay from one run to the next.
