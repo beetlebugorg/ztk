@@ -275,7 +275,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     head.finger_events = false;
     head.taskbar_ready = badge_on;
     if (share_on) head.share_host = webShare;
-    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader }) catch return false;
+    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend() }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;

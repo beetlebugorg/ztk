@@ -132,6 +132,29 @@ fn pick(font: *Font, first: Picked, cp: u21) Picked {
     return .{ .font = font, .gid = 0, .face = 0 };
 }
 
+/// The end of the stretch of clusters from the cluster that ends at
+/// `end`, whose first code points fall to the fallback font `last`, with
+/// the spaces between them: a phrase of Arabic or Hebrew stays one
+/// stretch, so its words keep their order from right to left.
+fn stretchEnd(font: *Font, last: *Font, text: []const u8, end: usize) usize {
+    const none: Picked = .{ .font = font, .gid = 0, .face = 0 };
+    var stop = end;
+    var k = end;
+    while (k < text.len) {
+        const d = decode(text, k);
+        if (!d.valid) break;
+        const e = seg.graphemeEnd(text, k);
+        if (d.cp == ' ') {
+            k = e;
+            continue;
+        }
+        if (pick(font, none, d.cp).font != last) break;
+        k = e;
+        stop = e;
+    }
+    return stop;
+}
+
 /// The glyph of `cp` from the first fallback font of `font` with color
 /// images that has it, or null: for a base with the emoji variation
 /// selector (U+FE0F) after it, which asks for the color form where the
@@ -233,6 +256,25 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
         var base: Picked = .{ .font = font, .gid = 0, .face = 0 };
         // The last mark of the cluster and its place, for a mark on a mark.
         var last_mark: ?struct { gid: u16, face: u8, x: f32, y: f32 } = null;
+        // A stretch of clusters that falls to a fallback font with a shaper
+        // of its own (the fonts of the browser): that shaper places it.
+        if (font.fallback != null) {
+            const d0 = decode(text, i);
+            if (d0.valid) {
+                const first = pick(font, base, d0.cp);
+                if (first.face > 0) if (first.font.system) |s| if (s.vtable.shape) |shaper| {
+                    const stop = stretchEnd(font, first.font, text, end);
+                    var part: std.ArrayListUnmanaged(Glyph) = .empty;
+                    defer part.deinit(gpa);
+                    const w = try shaper(s.ctx, gpa, first.font.sys_face, first.font.size * first.font.scale, text[i..stop], &part);
+                    if (out) |o| for (part.items) |g| try o.append(gpa, .{ .id = g.id, .x = pen + g.x, .y = g.y, .cluster = at + g.cluster, .face = first.face, .color = g.color });
+                    pen += w;
+                    prev = null;
+                    i = stop;
+                    continue;
+                };
+            }
+        }
         const emoji = font.fallback != null and wantsEmoji(text[i..end]);
         // A cluster of more than one code point whose base has a color
         // image: the ligatures of the face make it one glyph.

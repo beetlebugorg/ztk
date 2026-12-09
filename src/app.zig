@@ -42,6 +42,10 @@ pub const Options = struct {
     /// With no embedded fonts (the web build): gives the bytes of the
     /// built-in faces (`font.Fonts.Loader`).
     font_loader: ?font_mod.Fonts.Loader = null,
+    /// The last fallback of the built-in faces, for a character that no
+    /// face has: the fonts of the browser in the web build
+    /// (`platform/webtext.zig`).
+    font_last_resort: ?@import("text/system.zig").System = null,
     /// The result of `winfo name .`.
     app_name: []const u8 = "ztk",
     /// The first look: Ember, else the modern look with the sheet of the
@@ -401,6 +405,7 @@ pub const App = struct {
         errdefer gpa.destroy(app);
         var fonts = try font_mod.Fonts.initWith(gpa, opts.font_loader);
         fonts.system = opts.platform.textSystem();
+        fonts.last_resort = opts.font_last_resort;
         errdefer fonts.deinit();
         const rc = try gpa.dupe(u8, opts.root_class);
         errdefer gpa.free(rc);

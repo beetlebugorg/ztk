@@ -143,6 +143,11 @@ pub const Fonts = struct {
     fallbacks: std.ArrayListUnmanaged(*ttf.Face) = .empty,
     /// The text engine of the system, when the platform gives one.
     system: ?System = null,
+    /// The text engine of the last fallback font of each built-in font,
+    /// for a character that no face has (the fonts of the browser in the
+    /// web build). Its shaper shapes each stretch of such characters
+    /// (`shape.zig`).
+    last_resort: ?System = null,
     cache: std.AutoHashMapUnmanaged(FontKey, *Font) = .empty,
     /// The installed fonts, when the program gives them.
     finder: ?Finder = null,
@@ -474,6 +479,22 @@ pub const Fonts = struct {
             prev.fallback = fb;
             prev = fb;
         }
+        // The last fallback: a font of `last_resort` at the same size and
+        // scale, monospace for the monospace face. The fonts of the
+        // fallback faces are shared by each font of a size, so with any
+        // the last one is the sans-serif font for each.
+        const s = f.last_resort orelse return;
+        const is_mono = f.fallbacks.items.len == 0 and f.faces.items.len > mono_face and font.face == f.faces.items[mono_face];
+        const id = s.open(.{ .family = if (is_mono) "monospace" else "sans-serif", .size = font.size }) orelse return;
+        const key: FontKey = .{ .face = 253, .size = @bitCast(font.size), .scale = @bitCast(font.scale), .sys = id };
+        const last = f.cache.get(key) orelse blk: {
+            const x = try f.gpa.create(Font);
+            errdefer f.gpa.destroy(x);
+            x.* = .{ .face = font.face, .size = font.size, .scale = font.scale, .system = s, .sys_face = id };
+            try f.cache.put(f.gpa, key, x);
+            break :blk x;
+        };
+        prev.fallback = last;
     }
 
     /// The font for a description at a scale. The result is cached and

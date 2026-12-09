@@ -1081,6 +1081,34 @@ pub const Builder = struct {
         try b.scene.quads.append(b.gpa, q);
     }
 
+    /// A glyph in color of a text engine of the system (an emoji of the
+    /// browser), as an image in the box of `colorBox`. The key of the
+    /// image is the font and the glyph.
+    fn systemColorGlyph(b: *Builder, atlas: *atlas_mod.Atlas, font: *const @import("text/font.zig").Font, s: @import("text/system.zig").System, f: anytype, g: shape_mod.Glyph, ox: f32, baseline: f32, alpha: u8) !void {
+        const system = @import("text/system.zig");
+        const em = font.size * font.scale;
+        const cbox = system.colorBox(em);
+        var h = std.hash.Wyhash.init(0x5c);
+        h.update(std.mem.asBytes(&@intFromPtr(font)));
+        h.update(std.mem.asBytes(&g.id));
+        const key = h.final();
+        const uv = atlas.imageAt(key) orelse blk: {
+            const px = (f(s.ctx, b.gpa, font.sys_face, g.id, em) catch |e| switch (e) {
+                error.OutOfMemory => return e,
+                else => return,
+            }) orelse return;
+            defer b.gpa.free(px);
+            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse return;
+        };
+        const rect = [4]f32{ @round(ox + g.x) + @as(f32, @floatFromInt(cbox.left)), baseline + g.y + @as(f32, @floatFromInt(cbox.top)), @floatFromInt(cbox.w), @floatFromInt(cbox.h) };
+        const vis = intersect(rect, b.clip);
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
+        var q = b.base(.image, rect);
+        q.uv = uv;
+        q.params[3] = @as(f32, @floatFromInt(alpha)) / 255;
+        try b.scene.quads.append(b.gpa, q);
+    }
+
     pub fn shadow(b: *Builder, r: geom.Rect, radii: [4]f32, s: Shadow) !void {
         if (b.failed) return error.NestingTooDeep;
         b.note(.{ .shadow = .{ .r = r, .radii = radii, .s = s } });
@@ -1278,6 +1306,10 @@ pub const Builder = struct {
                 try b.colorGlyph(atlas, font, g, ox, baseline, color.a);
                 continue;
             }
+            if (g.color) if (font.system) |s| if (s.vtable.color) |f| {
+                try b.systemColorGlyph(atlas, font, s, f, g, ox, baseline, color.a);
+                continue;
+            };
             // A pixel font starts each glyph on a whole pixel.
             const q4 = if (font.face.pixel) 4 * num.pxRound(ox + g.x) else num.pxFloor((ox + g.x) * 4);
             const whole: i32 = @divFloor(q4, 4);
