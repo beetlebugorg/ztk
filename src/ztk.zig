@@ -316,6 +316,7 @@ test {
         _ = @import("pesign.zig");
         _ = @import("bundle/zipw.zig");
         _ = @import("bundle/iosicon.zig");
+        _ = @import("bundle/machopages.zig");
         _ = @import("bundle/iosplist.zig");
         _ = @import("bundle/opentypes.zig");
         _ = @import("bundle/runtimes.zig");

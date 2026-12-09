@@ -28,6 +28,7 @@ const std = @import("std");
 const Io = std.Io;
 const png = @import("base/png.zig");
 const svg = @import("base/svg.zig");
+const machopages = @import("bundle/machopages.zig");
 const iosicon = @import("bundle/iosicon.zig");
 const iosplist = @import("bundle/iosplist.zig");
 const plistxml = @import("bundle/plist.zig");
@@ -389,6 +390,14 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     if (!isMachO(exe)) {
         try err.print("ztk bundle: {s} is no iOS program. Give a ztk of {s} with --runner.\n", .{ runner_path, target });
         return 1;
+    }
+    // An iPhone refuses a program whose segments are not whole pages
+    // (ztk#1926), so the program gets them before it is signed.
+    if (!std.mem.endsWith(u8, target, "-simulator")) {
+        _ = machopages.pad(exe) catch |e| {
+            try err.print("ztk bundle: {s}: cannot give its segments whole pages: {s}\n", .{ runner_path, @errorName(e) });
+            return 1;
+        };
     }
     try cwd.createDirPath(io, out_path);
     var app = try cwd.openDir(io, out_path, .{});
