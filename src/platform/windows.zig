@@ -288,6 +288,9 @@ pub const Win32 = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        // Direct3D 12 has the quad of an external image, and so does the
+        // CPU renderer of a window with no GPU.
+        .external_images = true,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
@@ -1705,6 +1708,7 @@ pub const Win32 = struct {
                 break :blk try g.createSwapchain(s.hwnd, scene.width, scene.height, false);
             };
             g.setTarget(s.swap.?);
+            g.syncExternals(&s.atlas);
             try g.draw(scene, &s.atlas);
             try g.present(s.swap.?);
             _ = s.host.gpu_frames.fetchAdd(1, .monotonic);
