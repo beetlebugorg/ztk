@@ -3,7 +3,7 @@ zig-out/
 zig-cache/
 dist/
 # The Tk source that tools/fetch-tk.tcl downloads.
-.tk-src/
+/.tk-src
 # Images that a failed golden test writes.
 tests/golden/*.actual.png
 tests/golden/*.diff.png
