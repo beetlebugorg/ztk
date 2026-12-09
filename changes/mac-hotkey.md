@@ -1,0 +1,1 @@
+- **Global shortcuts on macOS**: `ztk::hotkey add` now works on macOS, with the hot keys of the system, so a shortcut runs its script also when another app has the focus. It needs no permission of Accessibility. `Alt` is Option and `Super` (or `Command`) is Command.

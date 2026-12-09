@@ -410,6 +410,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.linkFramework("CoreGraphics", .{});
         ztk.linkFramework("CoreText", .{});
         ztk.linkFramework("AppKit", .{});
+        // The hot keys of `ztk::hotkey` (src/platform/macos/machotkey.zig).
+        ztk.linkFramework("Carbon", .{});
     }
     if (uikit_on) {
         const sdk = std.zig.system.darwin.getSdk(b.allocator, b.graph.io, &target.result) orelse

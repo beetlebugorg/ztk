@@ -41,7 +41,7 @@ A shortcut needs a grant: `Options.hotkeys` of the embedder, or `ztk --allow hot
 | Platform | Works |
 |---|---|
 | Windows | Yes: `RegisterHotKey`. |
-| macOS | No |
+| macOS | Yes: `RegisterEventHotKey` of Carbon, with no permission of Accessibility. `Alt` is Option and `Super` is Command. A letter is the key at its place on a US keyboard. |
 | Linux, Wayland | Yes: the portal `org.freedesktop.portal.GlobalShortcuts`. The desktop decides the keys. |
 | Linux, X11 | No |
 | Web | No |
