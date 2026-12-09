@@ -23,6 +23,8 @@ export fn ztk_raster_render(
     mesh_pts_len: usize,
     mesh_idx: [*]const u32,
     mesh_idx_len: usize,
+    exts: [*]const raster.Ext,
+    exts_len: usize,
     pixels: [*]u8,
     width: u32,
     height: u32,
@@ -34,6 +36,7 @@ export fn ztk_raster_render(
         .size = page_size,
         .mesh_pts = mesh_pts[0..mesh_pts_len],
         .mesh_idx = mesh_idx[0..mesh_idx_len],
+        .exts = exts[0..exts_len],
     }, .{ .width = width, .height = height, .pixels = pixels[0 .. @as(usize, width) * height * 4] }, region.*);
 }
 

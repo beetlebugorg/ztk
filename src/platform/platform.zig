@@ -940,6 +940,12 @@ pub const Platform = struct {
         /// the backend changes its views only when the list changes. With
         /// this entry, the app paints a hole in place of the background.
         setMaterials: ?*const fn (ptr: *anyopaque, w: *Window, list: []const @import("../scene.zig").Backdrop) void = null,
+        /// True when the renderer of each window draws the quads of
+        /// external images (`text/external.zig`): a texture of its own for
+        /// each image, such as the frame of a web view. With false, a web
+        /// view draws its frame from the image page of the atlas, at a
+        /// smaller scale when the frame is larger than the page.
+        external_images: bool = false,
         /// With `setMaterials`: false for a window that shows no material,
         /// such as a window of the CPU renderer of Windows, with no alpha.
         /// The app then paints the background in place of a hole. With no

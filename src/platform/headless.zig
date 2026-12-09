@@ -376,6 +376,7 @@ pub const Headless = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .external_images = true,
         .setTimeUs = vSetTime,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,

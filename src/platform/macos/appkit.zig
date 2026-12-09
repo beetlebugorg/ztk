@@ -301,6 +301,7 @@ pub const AppKit = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .external_images = true,
         .setCursor = vSetCursor,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
@@ -1117,6 +1118,7 @@ pub const AppKit = struct {
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {
         const w: *Win = @ptrCast(@alignCast(ctx));
         for (frame.patches.items) |p| try w.atlas.applyPatch(p);
+        w.renderer.syncExternals(&w.atlas);
         try w.renderer.drawLayer(w.layer, &frame.scene, &w.atlas);
     }
 

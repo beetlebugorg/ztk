@@ -114,6 +114,8 @@ package require ztcl::json
 
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
 
+The frame of an engine that draws offscreen has the size of the widget in device pixels, so a page on a Retina screen gets a `devicePixelRatio` of 2. On macOS, iOS, and the headless backend the frame has a texture of its own, up to 8192 pixels on a side, and a new frame of Chromium uploads only the part of the page that changed. The other backends hold the frame in the image page of the atlas, at most 1020 pixels on a side, so a larger widget there gets a frame at a smaller scale.
+
 ### Speed
 
 The view is made at the first paint of the widget, so a web view that never shows costs no engine. A call goes through the message channel of the engine, and no timer polls it. These are the times of `tests/webview/bench.tcl` on Linux, with WebKitGTK 2.54.1 in a headless Weston, on an Intel Core i7-6700K (2026-12-08):

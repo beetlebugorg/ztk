@@ -450,6 +450,11 @@ pub const View = struct {
     fh: u32 = 0,
     frame_new: bool = false,
     frame_sent: bool = false,
+    /// The union of the dirty rects of CEF since the last `takeFrame`
+    /// (x0, y0, x1, y1; empty when x1 is 0), and the part that the last
+    /// `takeFrame` copied (x, y, w, h), or null for all of the frame.
+    dirty: [4]u32 = .{ 0, 0, 0, 0 },
+    taken: ?[4]u32 = null,
     /// The mouse buttons that are down, as flags of CEF.
     buttons: u32 = 0,
 
@@ -903,7 +908,7 @@ fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.c
     return 1;
 }
 
-fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, _: usize, _: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
+fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, rect_count: usize, rects: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
     if (kind != c.PET_VIEW or w <= 0 or h <= 0) return;
     const v = viewOf("render", p);
     const fw: u32 = @intCast(w);
@@ -912,6 +917,7 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
     const src: [*]const u8 = @ptrCast(buffer orelse return);
     v.lock();
     defer v.mutex.unlock();
+    const resized = v.frame.len != n or v.fw != fw;
     if (v.frame.len != n) {
         gpa.free(v.frame);
         v.frame = gpa.alloc(u8, n) catch {
@@ -921,7 +927,27 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
     }
     v.fw = fw;
     v.fh = fh;
-    toRgba(v.frame, src[0..n]);
+    if (resized or rect_count == 0 or rects == null) {
+        toRgba(v.frame, src[0..n]);
+        v.dirty = .{ 0, 0, fw, fh };
+    } else {
+        // Only the dirty rects of CEF: the rest of the frame is as before.
+        for (rects[0..rect_count]) |r| {
+            const x0: u32 = @intCast(std.math.clamp(r.x, 0, w));
+            const y0: u32 = @intCast(std.math.clamp(r.y, 0, h));
+            const x1: u32 = @intCast(std.math.clamp(r.x +| r.width, 0, w));
+            const y1: u32 = @intCast(std.math.clamp(r.y +| r.height, 0, h));
+            if (x1 <= x0 or y1 <= y0) continue;
+            var y = y0;
+            while (y < y1) : (y += 1) {
+                const at = (@as(usize, y) * fw + x0) * 4;
+                const len = @as(usize, x1 - x0) * 4;
+                toRgba(v.frame[at..][0..len], src[at..][0..len]);
+            }
+            const d = v.dirty;
+            v.dirty = if (d[2] == 0) .{ x0, y0, x1, y1 } else .{ @min(d[0], x0), @min(d[1], y0), @max(d[2], x1), @max(d[3], y1) };
+        }
+    }
     v.frame_new = true;
     if (!v.frame_sent) {
         v.frame_sent = true;
@@ -1067,16 +1093,36 @@ pub fn focus(v: *View, on: bool) void {
 }
 
 /// Copies the last frame into `out` when it is new. Gives the size, or
-/// null when no new frame exists.
+/// null when no new frame exists. When `out` has the size of the frame,
+/// only the dirty part changes, and `lastDirty` gives it.
 pub fn takeFrame(v: *View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator) ?[2]u32 {
     v.lock();
     defer v.mutex.unlock();
     v.frame_sent = false;
     if (!v.frame_new) return null;
     v.frame_new = false;
-    out.resize(alloc, v.frame.len) catch return null;
-    @memcpy(out.items, v.frame);
+    const d = v.dirty;
+    v.dirty = .{ 0, 0, 0, 0 };
+    if (out.items.len == v.frame.len and d[2] > 0) {
+        const len = @as(usize, d[2] - d[0]) * 4;
+        var y = d[1];
+        while (y < d[3]) : (y += 1) {
+            const at = (@as(usize, y) * v.fw + d[0]) * 4;
+            @memcpy(out.items[at..][0..len], v.frame[at..][0..len]);
+        }
+        v.taken = .{ d[0], d[1], d[2] - d[0], d[3] - d[1] };
+    } else {
+        out.resize(alloc, v.frame.len) catch return null;
+        @memcpy(out.items, v.frame);
+        v.taken = null;
+    }
     return .{ v.fw, v.fh };
+}
+
+/// The part (x, y, w, h) of the frame that the last `takeFrame` changed,
+/// or null for all of it.
+pub fn lastDirty(v: *View) ?[4]u32 {
+    return v.taken;
 }
 
 test "cef: premultiplied BGRA to straight RGBA" {

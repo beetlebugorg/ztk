@@ -29,7 +29,15 @@ const std = @import("std");
 
 /// `hole` erases: each pixel under the rounded rect keeps 1 - coverage of
 /// itself, so a material of the system under the window shows there.
-pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4, mesh = 5, ramp = 6 };
+///
+/// `ext` is an image of its own texture, not of the image page: an
+/// external image (`Ext`), such as the frame of a web view. `mesh[0]` has
+/// its id, and `uv` is in its texels. It draws as `image` does.
+pub const Kind = enum(u32) { box = 0, shadow = 1, glyph = 2, image = 3, hole = 4, mesh = 5, ramp = 6, ext = 7 };
+
+/// An external image: the texels of the quads of kind `ext` with its id,
+/// `w * h * 4` bytes of RGBA. Extern: the C ABI of the module takes it.
+pub const Ext = extern struct { id: u32, w: u32, h: u32, pixels: [*]const u8 };
 
 pub const Quad = extern struct {
     /// x, y, w, h
@@ -104,6 +112,13 @@ pub const Pages = struct {
     /// Three indices into them for each triangle.
     mesh_pts: []const [6]f32 = &.{},
     mesh_idx: []const u32 = &.{},
+    /// The external images, for the quads of kind `ext`.
+    exts: []const Ext = &.{},
+
+    fn ext(p: Pages, id: u32) ?Tex {
+        for (p.exts) |e| if (e.id == id) return .{ .pixels = e.pixels[0 .. @as(usize, e.w) * e.h * 4], .w = e.w, .h = e.h, .edge = true };
+        return null;
+    }
 };
 
 /// The distance from a point to a rounded rectangle. Negative inside.
@@ -997,44 +1012,58 @@ fn imageRow(comptime alpha: bool, dst: []u8, src: []const u8, opacity: f32) void
 /// atlas at each pixel center, with the straight average of the four
 /// texels, as the filter of a GPU does it. The border of each image in
 /// the page keeps the sample inside the image.
-fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void {
-    const page = pages.images;
-    if (page.len == 0) return;
+/// The texels that an image quad reads: the image page, or an external
+/// image (`Ext`). Rows of `w` texels of RGBA. An image of the page has a
+/// border of one texel that repeats its edge, so the reads of the page
+/// stay one texel inside it. An external image has no border (`edge`):
+/// its reads clamp to its last texel.
+const Tex = struct { pixels: []const u8, w: usize, h: usize, edge: bool = false };
+
+fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
+    const page = tex.pixels;
+    if (page.len == 0 or tex.w < 2 or tex.h < 2) return;
     const b = bounds(q, 0, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
     const stride: usize = @as(usize, img.width) * 4;
     const sx = q.uv[2] / q.rect[2];
     const sy = q.uv[3] / q.rect[3];
-    const size: f32 = @floatFromInt(pages.size);
+    const tw: f32 = @floatFromInt(tex.w);
+    const th: f32 = @floatFromInt(tex.h);
+    // The last texel that a read starts at, and the end of a 1:1 read.
+    const lx: f32 = if (tex.edge) tw - 1 else tw - 2;
+    const ly: f32 = if (tex.edge) th - 1 else th - 2;
+    const ex: f32 = if (tex.edge) tw else tw - 2;
+    const ey: f32 = if (tex.edge) th else th - 2;
     // A quad at whole positions and sizes that shows the image at its own size
     // reads the texel under each pixel and no other, inside the page.
     const whole = sx == 1 and sy == 1 and isWhole(q.uv[0]) and isWhole(q.uv[1]) and
         isWhole(q.rect[0]) and isWhole(q.rect[1]) and isWhole(q.rect[2]) and isWhole(q.rect[3]) and
         q.uv[0] + (@as(f32, @floatFromInt(b[0])) - q.rect[0]) >= 0 and
-        q.uv[0] + (@as(f32, @floatFromInt(b[2])) - q.rect[0]) <= size - 2 and
+        q.uv[0] + (@as(f32, @floatFromInt(b[2])) - q.rect[0]) <= ex and
         q.uv[1] + (@as(f32, @floatFromInt(b[1])) - q.rect[1]) >= 0 and
-        q.uv[1] + (@as(f32, @floatFromInt(b[3])) - q.rect[1]) <= size - 2;
+        q.uv[1] + (@as(f32, @floatFromInt(b[3])) - q.rect[1]) <= ey;
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
         const v = q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy - 0.5;
-        const ty = std.math.clamp(v, 0, size - 2);
+        const ty = std.math.clamp(v, 0, ly);
         const y0: usize = @intFromFloat(@floor(ty));
+        const y1: usize = @min(y0 + 1, tex.h - 1);
         const fy = ty - @floor(ty);
         var x = b[0];
         if (whole) {
             // One texel for each pixel: the weights are 1, 0, 0, 0.
-            const trow = page[y0 * pages.size * 4 ..];
+            const trow = page[y0 * tex.w * 4 ..];
             const ox: usize = @intFromFloat(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) - 0.5);
             imageRow(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. @as(usize, @intCast(b[2] - x)) * 4], trow[ox * 4 ..], q.params[3]);
             continue;
         }
         if (q.params[0] > 0.5) {
             // Nearest: the one texel under the center of each pixel.
-            const ny: usize = @intFromFloat(std.math.clamp(@floor(q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy), 0, size - 1));
+            const ny: usize = @intFromFloat(std.math.clamp(@floor(q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy), 0, th - 1));
             while (x < b[2]) : (x += 1) {
-                const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, size - 1));
-                const t = page[(ny * pages.size + nx) * 4 ..][0..4];
+                const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, tw - 1));
+                const t = page[(ny * tex.w + nx) * 4 ..][0..4];
                 const c: [4]f32 = .{ @as(f32, @floatFromInt(t[0])) / 255, @as(f32, @floatFromInt(t[1])) / 255, @as(f32, @floatFromInt(t[2])) / 255, @as(f32, @floatFromInt(t[3])) / 255 };
                 blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], .{ c[0], c[1], c[2] }, c[3] * q.params[3]);
             }
@@ -1042,16 +1071,17 @@ fn drawImage(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
         }
         while (x < b[2]) : (x += 1) {
             const u = q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx - 0.5;
-            const tx = std.math.clamp(u, 0, size - 2);
+            const tx = std.math.clamp(u, 0, lx);
             const x0: usize = @intFromFloat(@floor(tx));
             const fx = tx - @floor(tx);
+            const x1: usize = @min(x0 + 1, tex.w - 1);
             var c: [4]f32 = .{ 0, 0, 0, 0 };
             const taps = [_]struct { usize, usize, f32 }{
-                .{ x0, y0, (1 - fx) * (1 - fy) }, .{ x0 + 1, y0, fx * (1 - fy) },
-                .{ x0, y0 + 1, (1 - fx) * fy },   .{ x0 + 1, y0 + 1, fx * fy },
+                .{ x0, y0, (1 - fx) * (1 - fy) }, .{ x1, y0, fx * (1 - fy) },
+                .{ x0, y1, (1 - fx) * fy },       .{ x1, y1, fx * fy },
             };
             for (taps) |tap| {
-                const t = page[(tap[1] * pages.size + tap[0]) * 4 ..][0..4];
+                const t = page[(tap[1] * tex.w + tap[0]) * 4 ..][0..4];
                 inline for (0..4) |k| c[k] += @as(f32, @floatFromInt(t[k])) / 255 * tap[2];
             }
             blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], .{ c[0], c[1], c[2] }, c[3] * q.params[3]);
@@ -1202,7 +1232,8 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: 
             .box => drawBox(alpha, q, out),
             .shadow => drawShadow(alpha, q, out),
             .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
-            .image => if (pages.images.len > 0) drawImage(alpha, q, pages, out),
+            .image => if (pages.images.len > 0) drawImage(alpha, q, .{ .pixels = pages.images, .w = pages.size, .h = pages.size }, out),
+            .ext => if (pages.ext(q.mesh[0])) |t| drawImage(alpha, q, t, out),
             .hole => drawHole(q, out),
             .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
             .ramp => if (pages.images.len > 0) drawRamp(alpha, q, pages, out),
@@ -1240,7 +1271,7 @@ pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
     return switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
         .box => bounds(q, 1, img),
         .shadow => bounds(q, @max(q.params[2], 1) + 1, img),
-        .glyph, .image => bounds(q, 0, img),
+        .glyph, .image, .ext => bounds(q, 0, img),
         .hole => bounds(q, 1, img),
         .mesh => bounds(q, 1, img),
         .ramp => bounds(q, 1, img),

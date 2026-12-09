@@ -30,6 +30,10 @@ const renderer_mod = @import("renderer.zig");
 const batch_mod = @import("batch.zig");
 const Kind = scene_mod.Kind;
 const Atlas = @import("../text/atlas.zig").Atlas;
+const external = @import("../text/external.zig");
+
+/// The texture of an external image.
+const ExtTexture = struct { id: u32, w: u32, h: u32, texture: Id };
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const meshgpu = @import("meshgpu.zig");
@@ -256,13 +260,17 @@ const shader_source =
     \\    } else if (q.kind == 4u) {
     \\        // A hole: the pipeline of holes erases by the alpha.
     \\        return float4(0.0, 0.0, 0.0, boxCoverage(p, q).x);
-    \\    } else if (q.kind == 3u) {
-    \\        // The bilinear filter of the CPU renderer, on four texels of the image page.
-    \\        float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);
+    \\    } else if (q.kind == 3u || q.kind == 7u) {
+    \\        // The bilinear filter of the CPU renderer, on four texels of the image page,
+    \\        // or of an external image (kind 7, bound in place of the page), which has
+    \\        // no border: its reads clamp to its last texel.
+    \\        float2 last = q.kind == 7u ? float2(images.get_width() - 1, images.get_height() - 1) : float2(1022.0);
+    \\        float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, last);
     \\        float2 f = u - floor(u);
     \\        uint2 i = uint2(floor(u));
-    \\        float4 c = mix(mix(images.read(i), images.read(i + uint2(1, 0)), f.x),
-    \\                       mix(images.read(i + uint2(0, 1)), images.read(i + uint2(1, 1)), f.x), f.y);
+    \\        uint2 j = q.kind == 7u ? min(i + 1, uint2(last)) : i + 1;
+    \\        float4 c = mix(mix(images.read(i), images.read(uint2(j.x, i.y)), f.x),
+    \\                       mix(images.read(uint2(i.x, j.y)), images.read(j), f.x), f.y);
     \\        float a = c.a * opacity;
     \\        return float4(c.rgb * a, a);
     \\    } else if (q.kind == 6u) {
@@ -468,6 +476,8 @@ pub const Metal = struct {
     /// The RGBA image page of the atlas.
     image_texture: Id,
     image_generation: ?u32 = null,
+    /// A texture for each external image of the atlas (`text/external.zig`).
+    exts: std.ArrayListUnmanaged(ExtTexture) = .empty,
     instances: ?Id = null,
     instances_size: usize = 0,
     mesh_buf: ?Id = null,
@@ -592,6 +602,8 @@ pub const Metal = struct {
         if (m.readback) |b| objc.release(b);
         objc.release(m.atlas_texture);
         objc.release(m.image_texture);
+        for (m.exts.items) |e| objc.release(e.texture);
+        m.exts.deinit(m.gpa);
         m.rgba.release();
         m.bgra.release();
         m.batch.deinit();
@@ -645,6 +657,57 @@ pub const Metal = struct {
         }
     }
 
+    fn extTexture(m: *const Metal, id: u32) ?Id {
+        for (m.exts.items) |e| if (e.id == id) return e.texture;
+        return null;
+    }
+
+    /// Makes the textures of the external images of `atlas` follow its
+    /// images: a new image or a new size gets a new texture with all of its
+    /// pixels, a change uploads only the part that changed, and the texture
+    /// of an image that the atlas no longer has goes away. Call it before
+    /// each draw, after the patches of the frame.
+    pub fn syncExternals(m: *Metal, atlas: *Atlas) void {
+        const ext = &atlas.ext;
+        var k: usize = 0;
+        while (k < m.exts.items.len) {
+            const e = m.exts.items[k];
+            const keep = for (ext.images.items) |im| {
+                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+            } else false;
+            if (keep) {
+                k += 1;
+            } else {
+                objc.release(e.texture);
+                _ = m.exts.swapRemove(k);
+            }
+        }
+        for (ext.images.items, 0..) |im, i| {
+            const have = m.extTexture(im.id) != null;
+            if (!have) {
+                const desc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_rgba8, im.w, im.h, false });
+                callVoid(desc, "setUsage:", .{@as(usize, usage_shader_read)});
+                const tex = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, m.device, "newTextureWithDescriptor:", .{desc}) orelse continue;
+                m.exts.append(m.gpa, .{ .id = im.id, .w = im.w, .h = im.h, .texture = tex }) catch {
+                    objc.release(tex);
+                    continue;
+                };
+                _ = ext.takeDirty(i);
+                uploadPart(tex, im, .{ 0, 0, im.w, im.h });
+            } else if (ext.takeDirty(i)) |d| {
+                uploadPart(m.extTexture(im.id).?, im, d);
+            }
+        }
+    }
+
+    /// Copies the part D (x0, y0, x1, y1) of an external image to its texture.
+    fn uploadPart(tex: Id, im: external.Image, d: [4]u32) void {
+        const region = Region{ .origin = .{ .x = d[0], .y = d[1], .z = 0 }, .size = .{ .w = d[2] - d[0], .h = d[3] - d[1], .d = 1 } };
+        const row = @as(usize, im.w) * 4;
+        const at = @as(usize, d[1]) * row + @as(usize, d[0]) * 4;
+        objc.call(fn (Id, Sel, Region, usize, [*]const u8, usize) callconv(.c) void, tex, "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", .{ region, 0, im.pixels[at..].ptr, row });
+    }
+
     /// A shared buffer of at least `need` bytes in `slot`, grown by a factor of two.
     fn ensureBuffer(m: *Metal, slot: *?Id, size: *usize, need: usize) !Id {
         if (slot.* == null or size.* < need) {
@@ -693,7 +756,9 @@ pub const Metal = struct {
         defer flat_quads.deinit(m.gpa);
         const flat = try scene_in.flattened(m.gpa, &flat_quads);
         const scene = &flat;
-        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        // A change of an external image changes the key too, so the next
+        // draw draws all: the history of damage knows no texture of its own.
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation ^ (atlas.ext.generation *% 0x9E3779B1));
         var dmg: renderer_mod.Damage = .{};
         const whole = if (history) |h|
             !m.shortcuts or h.damage(scene, key, &dmg) or renderer_mod.History.mostly(&dmg, width, height)
@@ -799,9 +864,21 @@ pub const Metal = struct {
         var start: usize = 0;
         var run: usize = 0;
         while (start < quads.len) {
+            if (quads[start].kind == @backingInt(Kind.ext)) {
+                // An external image: one draw with its texture in place of the
+                // image page. An image with no texture draws nothing.
+                if (m.extTexture(quads[start].mesh[0])) |tex| {
+                    callVoid(enc, "setRenderPipelineState:", .{p.main});
+                    objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ tex, 1 });
+                    objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, 1, start });
+                    objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.image_texture, 1 });
+                }
+                start += 1;
+                continue;
+            }
             const pipe = pipeOf(p, &quads[start], fast);
             var end = start + 1;
-            while (end < quads.len and pipeOf(p, &quads[end], fast) == pipe) end += 1;
+            while (end < quads.len and quads[end].kind != @backingInt(Kind.ext) and pipeOf(p, &quads[end], fast) == pipe) end += 1;
             callVoid(enc, "setRenderPipelineState:", .{pipe});
             if (pipe == p.mesh) {
                 // The vertices of the meshes of one run follow each other.

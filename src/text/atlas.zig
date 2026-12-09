@@ -16,9 +16,14 @@
 //! border of one texel that repeats its edge, so a filtered sample at
 //! the edge stays inside the image. A full image page starts again
 //! empty: each image goes in again at its next use.
+//!
+//! `ext` holds the external images: an image with a texture of its own,
+//! too large for the image page, such as the frame of a web view
+//! (`external.zig`). Their patches go with the patches of the pages.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const Externals = @import("external.zig").Externals;
 const font_mod = @import("font.zig");
 const raster = @import("raster.zig");
 const AtlasPatch = @import("../scene.zig").AtlasPatch;
@@ -70,6 +75,7 @@ pub const Atlas = struct {
     /// The web build gives it to its tests (`ztk_glyphs_dropped`).
     dropped: u32 = 0,
     images: ImagePage = .{},
+    ext: Externals = .{},
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
         return .{ .gpa = gpa };
@@ -80,6 +86,7 @@ pub const Atlas = struct {
         a.pending.deinit(a.gpa);
         a.gpa.free(a.pixels);
         a.images.deinit(a.gpa);
+        a.ext.deinit(a.gpa);
     }
 
     /// The place of an RGBA image in the image page, in texels: x, y, w,
@@ -238,8 +245,9 @@ pub const Atlas = struct {
             }
             try out.append(gpa, .{ .x = r[0], .y = r[1], .w = r[2], .h = r[3], .bytes = bytes });
         }
-        const had = a.pending.items.len > 0 or a.images.pending.items.len > 0;
+        const had = a.pending.items.len > 0 or a.images.pending.items.len > 0 or a.ext.hasPending();
         try a.images.takePatches(gpa, out);
+        try a.ext.takePatches(gpa, out);
         if (had) a.takes +%= 1;
         a.pending.clearRetainingCapacity();
     }
@@ -259,6 +267,7 @@ pub const Atlas = struct {
             try out.append(gpa, .{ .x = 0, .y = 0, .w = page_size, .h = rows, .bytes = bytes });
             a.pending.clearRetainingCapacity();
             try a.images.takeAll(gpa, out);
+            try a.ext.takeAll(gpa, out);
             a.takes +%= 1;
         } else {
             try a.takePatches(gpa, out);
@@ -268,6 +277,7 @@ pub const Atlas = struct {
 
     /// Copies the bytes of a patch into the page. The render thread uses it on its own copy.
     pub fn applyPatch(a: *Atlas, p: AtlasPatch) !void {
+        if (p.ext != 0) return a.ext.apply(a.gpa, p);
         if (p.rgba) return a.images.apply(a.gpa, p);
         if (a.pixels.len == 0) {
             a.pixels = try a.gpa.alloc(u8, page_size * page_size);

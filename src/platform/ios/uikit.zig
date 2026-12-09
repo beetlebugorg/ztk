@@ -334,6 +334,7 @@ pub const UIKit = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .external_images = true,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .messageBox = vMessageBox,
@@ -701,6 +702,7 @@ pub const UIKit = struct {
         const t0 = nowUs();
         defer countFrame(w, t0);
         if (w.renderer) |m| {
+            m.syncExternals(&w.atlas);
             if (m.drawLayer(w.layer, sc, &w.atlas)) |_| return else |e| {
                 cpuPath("Metal failed: {s}", .{@errorName(e)});
                 m.deinit();

@@ -427,6 +427,8 @@ test {
         _ = @import("tests/focus.zig");
         _ = @import("tests/button.zig");
         _ = @import("tests/photo.zig");
+        _ = @import("tests/external.zig");
+        _ = @import("text/external.zig");
         _ = @import("tests/renderthread.zig");
         _ = @import("text/edit.zig");
         _ = vulkan;
