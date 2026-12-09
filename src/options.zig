@@ -69,6 +69,10 @@ pub const Spec = struct {
     allow_empty: bool = false,
     /// The option can be set only when the widget is made.
     create_only: bool = false,
+    /// A bad relief gives "bad relief", never "ambiguous relief", as
+    /// `Tk_GetRelief` of a widget with a `Tk_ConfigSpec` table (the
+    /// canvas) does.
+    bad_relief_only: bool = false,
     /// The style property that gives the value when the script did not set the option.
     style_prop: StyleProp = .none,
     /// The option is not in `configure` and a script cannot name it. A
@@ -323,7 +327,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .relief => {
             const i = matchWord(text, &relief_words) orelse
-                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{ badWord(text, &relief_words), text });
+                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{ if (spec.bad_relief_only) "bad" else badWord(text, &relief_words), text });
             if (!w.class.ttk) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
