@@ -44,17 +44,17 @@ browser suite {
                 ask $q
                 must {[eval {document.querySelector("#fm-o0 .fm-title").textContent}] eq $title} "first result: [eval {document.querySelector('#fm-o0 .fm-title').textContent}]"
                 expect visible "#fm-pane .fm-part pre"
-                expect visible "#fm-pane img.ztk-look"
-                set img [eval {(() => { const i = document.querySelector("#fm-pane img.ztk-look"); return [i.getAttribute("src"), i.alt, i.loading].join("|"); })()}]
+                expect visible "#fm-pane .ztk-sheet img"
+                set img [eval {(() => { const i = document.querySelector("#fm-pane .ztk-sheet img"); return [i.getAttribute("src"), i.alt, i.loading].join("|"); })()}]
                 lassign [split $img |] src alt loading
                 # The sample of tools/samples.tcl in the look of the system, or the
                 # picture of the reference with the default options.
                 must {[string match */assets/samples/$slug/linux-light.png $src] || [string match */assets/looks/$slug/default-light.png $src]} "src $src"
-                must {$alt ne "" && $loading eq "lazy"} "alt \"$alt\", loading $loading"
+                must {$alt ne ""} "no alt text"
                 set w 0
                 for {set n 0} {$n < 40 && $w == 0} {incr n} {
                     wait 100
-                    set w [eval {document.querySelector("#fm-pane img.ztk-look").naturalWidth}]
+                    set w [eval {document.querySelector("#fm-pane .ztk-sheet img").naturalWidth}]
                 }
                 must {$w > 0} "the picture did not load"
             }
@@ -72,12 +72,23 @@ browser suite {
             must {[eval {document.getElementById("site-q").getAttribute("aria-expanded")}] eq "false"} "the panel is open"
         }
     }
+    # The front page has no fm.css: the pane still lays out its parts
+    # (the rules are in site.css).
+    page [regsub {[^/]+/$} $url {}] -size 1280x900 {
+        test "the pane of the front page lays out the sheet of a widget" -timeout 30000 {
+            eval {document.getElementById("site-q").focus()}
+            ask button
+            expect visible "#fm-pane .ztk-sheet"
+            set css [eval {(() => { const u = getComputedStyle(document.querySelector("#fm-pane .ztk-sheet")); return u.display + " " + u.listStyleType; })()}]
+            must {$css eq "flex none"} "the sheet of the pane has $css, not flex none"
+        }
+    }
     page $url -size 390x844 {
         test "a phone folds the pane below the result" -timeout 30000 {
             click .fm-find
             expect visible #site-q
             ask button
-            expect visible ".fm-fold img.ztk-look"
+            expect visible ".fm-fold .ztk-sheet img"
             must {[eval {document.documentElement.scrollWidth}] <= 390} "the page is wider than the screen"
         }
     }

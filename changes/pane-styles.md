@@ -1,0 +1,1 @@
+- **The search pane lays out the sample sheet of a widget on each page**: the rules of the sheet moved from fm.css to site.css, so the front page, which has no fm.css, no longer shows the samples as a list with bullets.

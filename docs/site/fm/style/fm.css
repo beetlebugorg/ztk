@@ -20,39 +20,15 @@
 .prose .alert.important, .prose .alert.caution { border-left-color: var(--warn); background: var(--warn-soft); }
 .prose .alert-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sidebar details.sub li > a { padding-left: 24px; }
-/* The contact sheet of a widget page of the reference (ztk.tcl sheet):
- * a row of small pictures below the <h1>, each with a one-line caption,
- * in the first screen at 1280 by 800 and at 390 by 844. */
-:is(.prose, .fm-part, body) .ztk-sheet { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; list-style: none; margin: 4px 0 14px; padding: 0; }
-:is(.prose, .fm-part, body) .ztk-sheet > li.break { flex-basis: 100%; height: 0; margin: 0; padding: 0; }
-:is(.prose, .fm-part, body) .ztk-sheet li { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; }
-:is(.prose, .fm-part, body) .ztk-sheet a { display: block; line-height: 0; }
-:is(.prose, .fm-part, body) .ztk-sheet img { display: block; margin: 0; max-width: 112px; height: auto; border: 1px solid var(--line); border-radius: 4px; }
 /* A thumbnail of the box of the widgets: the link clips the picture,
    which has its size and its offset in its style attribute. */
-:is(.prose, .fm-part, body) .ztk-sheet a.crop { overflow: hidden; border: 1px solid var(--line); border-radius: 4px; box-sizing: content-box; }
-:is(.prose, .fm-part, body) .ztk-sheet a.crop img { max-width: none; border: 0; border-radius: 0; }
 /* A live cell (assets/sheet.js): the canvas goes over the picture, in
    the same box. */
-:is(.prose, .fm-part, body) .ztk-sheet li[data-live] a { position: relative; overflow: hidden; }
-:is(.prose, .fm-part, body) .ztk-sheet li[data-live] a.whole { border: 1px solid var(--line); border-radius: 4px; }
-:is(.prose, .fm-part, body) .ztk-sheet li[data-live] a.whole img { border: 0; border-radius: 0; }
-:is(.prose, .fm-part, body) .ztk-sheet li[data-live] a.live img { visibility: hidden; }
-:is(.prose, .fm-part, body) .ztk-sheet span { font-size: 12px; line-height: 1.3; color: var(--text-3); white-space: nowrap; }
 /* The sample cell is larger, and a live cell has a button Run under its
    caption (assets/sheet.js): a crisp outline button in the accent color,
    solid while it runs. */
-:is(.prose, .fm-part, body) .ztk-sheet li.big img { max-width: 224px; }
 /* A cropped picture has its own width and height inline, larger than its
    cell: a max-width would squeeze it, and the cell crops it. */
-:is(.prose, .fm-part, body) .ztk-sheet a.crop img { max-width: none; }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; padding: 3px 12px 3px 10px; font: 600 12px/1.4 var(--font-ui, inherit); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: transparent; border: 1.5px solid var(--accent); border-radius: 4px; cursor: pointer; }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run::before { content: ""; width: 0; height: 0; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run:hover { color: var(--bg); background: var(--accent); }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled { cursor: default; color: var(--bg); background: var(--accent); }
-:is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: currentColor; }
-:is(.prose, .fm-part, body) .ztk-sheet li[data-state="live"] a:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The rail of the reference (ztk.tcl and ztcl.tcl z::nav): an area is a
    <details class="cmd-area"> in a group, and its commands go below its
    heading, one step further in. */
