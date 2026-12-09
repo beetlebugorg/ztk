@@ -281,7 +281,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "8.6" };
+const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "8.6" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -348,6 +348,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     const heif_on = codecs_on and cfg.heif;
     opts.addOption(bool, "heif", heif_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
+    opts.addOption(u8, "test_group", cfg.test_group);
     opts.addOption([]const u8, "commit", commitOption(b));
     // The public key of the signature of the manifests of the runtimes
     // (`ztk runtime`, src/bundle/runtimes.zig): -Druntime-key=HEX, else
@@ -717,6 +718,10 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const filter = b.option([]const u8, "test-filter", "Run only the tests whose name has this text");
+    // `zig build test -Dtest-group=N` builds and runs one part of the
+    // tests, 1 to 4: one compile of all the tests needs more than 6 GB of
+    // address space, so CI and the release run the parts one by one.
+    const test_group = b.option(u8, "test-group", "Run only the part N (1 to 4) of the unit tests") orelse 0;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
@@ -730,7 +735,7 @@ pub fn build(b: *std.Build) void {
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
     const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 8.6 (the default), 9.0, or 9.1") orelse "8.6";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api };
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
