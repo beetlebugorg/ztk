@@ -16,3 +16,5 @@ __pycache__/
 .zig-global-cache/
 # The Ember guide: the pictures, rules, and PDFs that tools/guide/run.tcl makes.
 /tools/guide/out/
+# The test programs of `go test -c`.
+*.test

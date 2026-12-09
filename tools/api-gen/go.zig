@@ -325,7 +325,7 @@ fn abiShared(w: *Writer) !void {
         \\// values below.
         \\
         \\/*
-        \\#cgo CFLAGS: -I${SRCDIR}/../c
+        \\#cgo CFLAGS: -I${SRCDIR}/include
         \\#include <stdlib.h>
         \\#include "ztk.h"
         \\extern void ztkGoPress(void *data, ztk_widget w);
