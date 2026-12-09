@@ -1,0 +1,1 @@
+- **The links of the browser example** (#1862): a link of `examples/browser/` is in the accent of Ember in each scheme, a hover gives it a fill, and a press gives it a dark accent in place of black; a drag from a link selects no text. The hovers of the tabs and of the suggestions of the address bar fade in 120 ms, as the buttons of Ember do.

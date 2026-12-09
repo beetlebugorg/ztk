@@ -33,6 +33,7 @@ Frame.strip, Titlebar.strip { background-color: transparent; }
 Frame.tab {
   background-color: transparent;
   border-radius: var(--radius);
+  transition: background-color 120ms ease;
 }
 Frame.tab:hover { background-color: var(--track); }
 Frame.tab.current { background-color: var(--surface); box-shadow: 0 1px 2px var(--shade); }
@@ -61,7 +62,7 @@ Frame.suggest {
   box-shadow: 0 6px 18px var(--shade);
   padding: 4px 0;
 }
-Frame.suggestion { background-color: transparent; padding: 4px 8px; }
+Frame.suggestion { background-color: transparent; padding: 4px 8px; transition: background-color 120ms ease; }
 Frame.suggestion.hi { background-color: var(--track); }
 Frame.suggestion Label { background-color: transparent; font-size: 13px; }
 Label.kind { color: var(--muted); }

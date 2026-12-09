@@ -130,8 +130,59 @@ proc nav::url {{id ""}} {
 .page tag configure h1 -font [list $::family 24 bold] -spacing3 16
 .page tag configure p -spacing3 10
 .page tag configure link -underline 1
-.page tag bind link <Enter> {.page configure -cursor hand2}
-.page tag bind link <Leave> {.page configure -cursor arrow}
+
+# A link is in the accent of Ember. The pointer over it gives it the fill
+# of a hover, and a press gives it the dark accent until the release. A
+# click on a link selects no text.
+namespace eval page {}
+
+# The colors of the links in the scheme in use: the accent, the fill of a
+# hover (the track of Ember over the page), and the accent of a press.
+proc page::linkColors {} {
+    if {[ztk::style scheme] eq "dark"} {
+        lassign {#f2a36c #28292b #f8c8a2} fg fill press
+    } else {
+        lassign {#a3360e #efefef #6e2308} fg fill press
+    }
+    .page tag configure link -foreground $fg
+    .page tag configure linkhover -background $fill
+    .page tag configure linkpress -foreground $press -background $fill
+    .page tag raise linkhover
+    .page tag raise linkpress
+}
+
+# The tag linkN of the link under the pointer, or "".
+proc page::linkAt {} {
+    lsearch -inline -regexp [.page tag names current] {^link[0-9]+$}
+}
+
+# Puts the state STATE (linkhover or linkpress) on the link under the
+# pointer, or takes it off with ON 0.
+proc page::linkState {state on} {
+    set tag [linkAt]
+    if {$tag eq ""} return
+    if {$on} {
+        .page tag add $state {*}[.page tag ranges $tag]
+    } else {
+        .page tag remove $state 1.0 end
+    }
+}
+
+page::linkColors
+bind . <<SchemeChanged>> +page::linkColors
+.page tag bind link <Enter> {.page configure -cursor hand2; page::linkState linkhover 1}
+.page tag bind link <Leave> {
+    .page configure -cursor arrow
+    .page tag remove linkhover 1.0 end
+    .page tag remove linkpress 1.0 end
+}
+# While a link is down, a drag selects no text: the binding of .page
+# comes before the class bindings of Text and stops them.
+set page::down 0
+.page tag bind link <ButtonPress-1> {set page::down 1; page::linkState linkpress 1}
+.page tag bind link <ButtonRelease-1> {.page tag remove linkpress 1.0 end}
+bind .page <B1-Motion> {if {$page::down} break}
+bind .page <ButtonRelease-1> {+if {$page::down} {.page tag remove sel 1.0 end}; set page::down 0}
 
 # Shows the page of the current tab, and its address, title, and the
 # state of the buttons.
