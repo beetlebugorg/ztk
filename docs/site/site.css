@@ -762,6 +762,9 @@ html.one-lang .tabs > .tab { border-top: 0; padding-top: 0; }
 .lang-switch select { padding: 5px 26px 5px 10px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; color: var(--text); font: 500 13px/1.2 var(--head); appearance: none; cursor: pointer; }
 .lang-switch select:hover { background-color: var(--bg-soft); }
 .lang-switch select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The menu of the language and the button of the scheme stand side by
+   side in the header: the same height, so their borders line up. */
+.lang-switch select, .bb-theme { box-sizing: border-box; height: 32px; }
 .tabs.ref-langs > .tab > pre.ref-syn { margin-top: 8px; }
 .ref-lang td:first-child code { white-space: nowrap; }
 
