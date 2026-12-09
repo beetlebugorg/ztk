@@ -870,6 +870,25 @@ proc ::ztk::priv::sel::Opts {argsVar names} {
     return $opts
 }
 
+# The PRIMARY selection of an entry, a spinbox, or a ttk::entry with
+# -exportselection (exportSel of src/widgets/entry.zig): the selected
+# text, with the show character for each character of a hidden text.
+proc ::ztk::priv::sel::entryFetch {w offset max} {
+    if {![winfo exists $w] || ![$w cget -exportselection] || ![$w selection present]} {
+        return -code error "PRIMARY selection doesn't exist or form \"STRING\" not defined"
+    }
+    set s [string range [$w get] [$w index sel.first] [$w index sel.last]-1]
+    if {![catch {$w cget -show} show] && $show ne ""} {
+        set s [string repeat [string index $show 0] [string length $s]]
+    }
+    return [string range $s $offset [expr {$offset + $max - 1}]]
+}
+
+# The loss of PRIMARY clears the selection of the entry, as in Tk.
+proc ::ztk::priv::sel::entryLost {w} {
+    if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
+}
+
 proc ::selection {sub args} {
     variable ::ztk::priv::sel::owner
     variable ::ztk::priv::sel::lost
