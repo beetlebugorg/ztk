@@ -30,7 +30,8 @@ for v in 1.0.0 1.1.0; do
     mkdir -p "$tmp/pkg-$v/$target" "$tmp/dist/v$v"
     python3 -I -c 'import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1], "w")
-z.writestr("package.json", "{\"name\":\"chromium\",\"version\":\"%s\"}\n" % sys.argv[2])
+z.writestr("package.json", "{\"name\":\"chromium\",\"version\":\"%s\",\"executables\":[\"bin/run\"]}\n" % sys.argv[2])
+z.writestr("bin/run", "#!/bin/sh\necho run\n")
 z.writestr("lib/engine.txt", "the engine of the test\n")
 z.close()' "$tmp/pkg-$v/$target/package.zip" "$v"
     gzip -9n -c "$tmp/pkg-$v/$target/package.zip" > "$tmp/dist/v$v/ztk-runtime-$v-$target.gz"
@@ -48,6 +49,7 @@ mkdir -p "$HOME"
 ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.0.0" "$ztk" get chromium@1.0.0 > "$tmp/out" 2>&1 && ok install || { bad install; cat "$tmp/out"; }
 dir=$("$ztk" get path chromium)
 grep -q '"version":"1.0.0"' "$dir/package.json" && [ -f "$dir/lib/engine.txt" ] && ok folder || bad folder
+[ -x "$dir/bin/run" ] && [ ! -x "$dir/lib/engine.txt" ] && ok executables || bad executables
 "$ztk" get list | grep -q "1.0.0" && ok list || bad list
 # 2. A second install of the same version needs no network.
 "$ztk" get chromium@1.0.0 | grep -q installed && ok again || bad again
