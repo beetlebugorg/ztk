@@ -268,6 +268,19 @@ proc z::pages {list} {
         if {[regexp {^(toys/[a-z]+/)[a-z-]+/$} [dict get $p page] -> game]} { dict set p within $game }
         set p
     }]
+    # A page for each release of CHANGELOG.md (changelog/VERSION/), after
+    # the page of the changelog. They show in the menu only on the pages
+    # of the changelog.
+    set at [lsearch -exact [lmap p $out { dict get $p src }] CHANGELOG.md]
+    if {$at >= 0} {
+        set cl [lindex $out $at]
+        set add {}
+        foreach v [releases [fm::read CHANGELOG.md]] {
+            lappend add [dict create src CHANGELOG.md page changelog/[lindex $v 0]/ group [dict get $cl group] \
+                label [lindex $v 0] within changelog/]
+        }
+        set out [linsert $out [expr {$at + 1}] {*}$add]
+    }
     # The references.
     lappend out [dict create src docs/references/README.md page references/ group References label "All references"]
     dict set pageOf docs/references/README.md references/
@@ -909,12 +922,65 @@ proc z::changelog {text} {
     return [string range $text 0 [expr {$i - 1}]]$head$body[string range $text $end end]
 }
 
+# The releases of the changelog TEXT, newest first: a list of {VERSION
+# DATE START END}, START and END the range of the section in TEXT.
+proc z::releases {text} {
+    set out {}
+    set heads [regexp -all -indices -inline -line {^## (v[^ ]+)(?: \(([0-9-]+)\))?$} $text]
+    set n [llength $heads]
+    for {set i 0} {$i < $n} {incr i 3} {
+        lassign [lindex $heads $i] s -
+        set v [string range $text {*}[lindex $heads [expr {$i + 1}]]]
+        set d [string range $text {*}[lindex $heads [expr {$i + 2}]]]
+        set e [expr {$i + 3 < $n ? [lindex $heads [expr {$i + 3}] 0] - 1 : [string length $text] - 1}]
+        lappend out [list $v $d $s $e]
+    }
+    return $out
+}
+
+# The page P of the changelog TEXT: the page changelog/ has the changes
+# since the last release and the newest release; the page
+# changelog/VERSION/ has the one release. Each page starts with the
+# links to the other releases. Gives the Markdown, with the line FMZCLNAV
+# where the links go, and the HTML of the links.
+proc z::changelogPage {p text} {
+    set rels [releases $text]
+    set root [root $p]
+    set links {}
+    set here [expr {$p eq "changelog/" ? "" : [string trimright [string range $p 10 end] /]}]
+    set cur [expr {$here eq "" ? " aria-current=\"page\"" : ""}]
+    lappend links "<a href=\"${root}changelog/\"$cur>Latest</a>"
+    foreach r $rels {
+        set v [lindex $r 0]
+        set cur [expr {$v eq $here ? " aria-current=\"page\"" : ""}]
+        lappend links "<a href=\"${root}changelog/$v/\"$cur>[esc [regsub {^v1\.0\.0-} $v {}]]</a>"
+    }
+    set nav "<nav class=\"cl-releases\" aria-label=\"Releases\">[join $links {}]</nav>"
+    if {$here eq ""} {
+        set end [expr {[llength $rels] > 1 ? [lindex $rels 1 2] - 1 : [string length $text] - 1}]
+        return [list "# Changelog\n\nFMZCLNAV\n\n[string trim [string range $text [string first "## Unreleased" $text] $end]]\n" $nav]
+    }
+    foreach r $rels {
+        lassign $r v d s e
+        if {$v ne $here} { continue }
+        set body [string range $text [string first \n $text $s] $e]
+        set date [expr {$d ne "" ? "Released $d.\n\n" : ""}]
+        return [list "# $v\n\nFMZCLNAV\n\n$date[string trim $body]\n" $nav]
+    }
+    error "CHANGELOG.md has no release $here"
+}
+
 proc z::source {page text} {
-    if {[dict get $page src] eq "CHANGELOG.md"} { set text [changelog $text] }
     variable pg
     set p [dict get $page page]
     set src [dict get $page src]
     dict set pg $p [dict create marks {} holes {} scripts {}]
+    if {$src eq "CHANGELOG.md"} {
+        # The links to the releases go in a hole: the Markdown escapes HTML.
+        lassign [changelogPage $p [changelog $text]] text nav
+        dict set pg $p holes [list $nav]
+        set text [string map [list FMZCLNAV FMZHOLE0] $text]
+    }
     set blocks [blocks $text]
     set edits {}
     set heading ""

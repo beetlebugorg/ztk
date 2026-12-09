@@ -1,0 +1,1 @@
+- **A page for each release in the changelog** of the site: `changelog/` has the changes since the last release and the newest release, `changelog/VERSION/` has one release, and a row of links at the top of each page goes to the other releases.
