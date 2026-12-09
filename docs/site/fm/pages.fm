@@ -36,6 +36,7 @@ docs/web-port.md web-port/ "Put an app on the web"
 docs/embedding.md embedding/ "Embed in Zig"
 group "Other languages"
 docs/other-languages/README.md other-languages/ "Apps in Rust, Go, C, or JavaScript"
+docs/zig-api.md zig-api/ "The Zig API, and Go and Rust"
 docs/other-languages/window-api.md other-languages/window-api/ "The window API"
 docs/other-languages/phone-api.md other-languages/phone-api/ "The phone screen API"
 group Layout
