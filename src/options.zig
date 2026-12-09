@@ -667,6 +667,9 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const owned = if (same) slot.text else try gpa.dupe(u8, p.text);
         const prev = if (rec) try a.dupe(u8, try textOf(w, it, p.index)) else "";
         if (slot.set and !same) gpa.free(slot.text);
+        // A text that changes once the widget shows gets tabular digits
+        // (`style.autoNumeric`).
+        if (!same and w.mapped and std.mem.eql(u8, w.class.specs[p.index].name, "-text")) w.text_changed = true;
         slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src };
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };

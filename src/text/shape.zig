@@ -138,8 +138,56 @@ fn ceilWidth(dev: f32, scale: f32) i32 {
 }
 
 pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
-    if (needsBidi(text)) return shapeBidi(gpa, font, text);
-    return shapeLtr(gpa, font, text);
+    var r = if (needsBidi(text)) try shapeBidi(gpa, font, text) else try shapeLtr(gpa, font, text);
+    if (font.tabular) tabulate(font, text, &r);
+    return r;
+}
+
+/// Gives each ASCII digit of a run the width of the widest digit
+/// (`Font.digitWidth`), as the OpenType feature `tnum` does, for each
+/// face: a narrower digit gets the rest of the width on its two sides,
+/// and each glyph after it moves. A digit has no kerning with the glyphs
+/// next to it, so a number of one length has one width. A digit with a
+/// mark, a digit of a fallback face, and a run whose glyphs do not go
+/// from left to right stay as they are.
+fn tabulate(font: *Font, text: []const u8, r: *Run) void {
+    const gs = r.glyphs;
+    if (gs.len == 0) return;
+    for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return;
+    const dw = font.digitWidth();
+    const us = font.unitScale();
+    var shift: f32 = 0;
+    var any = false;
+    for (gs, 0..) |*g, k| {
+        const next_x = if (k + 1 < gs.len) gs[k + 1].x else r.end_x;
+        const step = next_x - g.x;
+        const own = digitAt(gs, text, k);
+        const adv = @as(f32, @floatFromInt(font.advance(g.id))) * us;
+        g.x += shift;
+        if (own) {
+            any = true;
+            g.x += (dw - adv) / 2;
+            shift += dw - step;
+        } else if (k + 1 < gs.len and digitAt(gs, text, k + 1) and alone(gs, k)) {
+            // The step to a digit loses its kerning.
+            shift += adv - step;
+        }
+    }
+    if (!any) return;
+    r.end_x += shift;
+    r.width = ceilWidth(r.end_x, font.scale);
+}
+
+/// True for a glyph that is the only glyph of its cluster.
+fn alone(gs: []const Glyph, k: usize) bool {
+    const c = gs[k].cluster;
+    return (k + 1 == gs.len or gs[k + 1].cluster != c) and (k == 0 or gs[k - 1].cluster != c);
+}
+
+/// True for a glyph of the first face that is an ASCII digit alone in its cluster.
+fn digitAt(gs: []const Glyph, text: []const u8, k: usize) bool {
+    const c = gs[k].cluster;
+    return gs[k].face == 0 and c < text.len and std.ascii.isDigit(text[c]) and alone(gs, k);
 }
 
 /// True for text with a code point that the bidirectional algorithm can
@@ -608,6 +656,11 @@ fn put(fonts: *Fonts, font: *Font, text: []const u8, key: []const u8) !Run {
 }
 
 fn computeWidth(gpa: std.mem.Allocator, font: *Font, text: []const u8) i32 {
+    if (font.tabular and std.mem.indexOfAny(u8, text, "0123456789") != null) {
+        var run = shape(gpa, font, text) catch return 0;
+        defer run.deinit(gpa);
+        return run.width;
+    }
     if (font.system) |s| if (s.vtable.shape != null) {
         var run = shape(gpa, font, text) catch return 0;
         defer run.deinit(gpa);

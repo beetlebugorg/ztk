@@ -111,6 +111,9 @@ pub const Widget = struct {
     /// Requested size.
     req: geom.Size = .{},
     mapped: bool = false,
+    /// The script changed `-text` after the widget was shown: the style
+    /// gives its digits one width (`style.autoNumeric`).
+    text_changed: bool = false,
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,

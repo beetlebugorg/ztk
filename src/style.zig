@@ -835,6 +835,7 @@ pub const StyleSet = struct {
             {
                 var out = e.memo;
                 if (part == null) applyOptions(w, &out);
+                autoNumeric(w, &out);
                 return out;
             }
         }
@@ -854,7 +855,7 @@ pub const StyleSet = struct {
         // Pass 1: the font. Pass 2: the other properties.
         for ([2]u8{ 0, 1 }) |pass| {
             for (matches_items) |m| for (m.decls) |d| {
-                const is_font = d.prop == .font_family or d.prop == .font_size or d.prop == .font_weight;
+                const is_font = d.prop == .font_family or d.prop == .font_size or d.prop == .font_weight or d.prop == .font_variant_numeric;
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
@@ -871,6 +872,7 @@ pub const StyleSet = struct {
             e.memo = st;
         }
         if (part == null) applyOptions(w, &st);
+        autoNumeric(w, &st);
         return st;
     }
 };
@@ -933,6 +935,23 @@ fn readableText(w: *const Widget, st: *Style, bg_set: bool, fg_set: bool) void {
 }
 
 /// The options that the script set on the widget: the origin `widget`.
+/// `font-variant-numeric: auto`, the default, gives tabular digits to
+/// text that changes, so a number that counts does not move the text
+/// after it (ztk#1938): the text of a `-textvariable`, a `-text` that the
+/// script changed after the widget was shown, and the classes that show
+/// a value (progress bar, spinbox, scale).
+fn autoNumeric(w: *const Widget, st: *Style) void {
+    if (st.font.numeric != .auto) return;
+    if (changingText(w)) st.font.numeric = .tabular;
+}
+
+fn changingText(w: *const Widget) bool {
+    if (w.text_changed) return true;
+    for ([_][]const u8{ "TProgressbar", "Spinbox", "TSpinbox", "Scale", "TScale" }) |c| if (std.mem.eql(u8, w.class.tk_class, c)) return true;
+    if (options.maybe(w, "-textvariable")) |v| if (v.set and v.text.len > 0) return true;
+    return false;
+}
+
 pub fn applyOptions(w: *const Widget, st: *Style) void {
     var bg_set = false;
     var fg_set = false;
@@ -1239,6 +1258,7 @@ const Ctx = struct {
                 .font_family => st.font.family = src.font.family,
                 .font_size => st.font.size = if (c.parent != null and isKeyword(v, "inherit")) c.parent_font_size else c.env.root_font_size,
                 .font_weight => st.font.weight = src.font.weight,
+                .font_variant_numeric => st.font.numeric = src.font.numeric,
                 .opacity => st.opacity = src.opacity,
                 .box_shadow => st.shadow = src.shadow,
                 .outline => {
@@ -1358,6 +1378,15 @@ const Ctx = struct {
                         if (std.ascii.eqlIgnoreCase(n, "normal")) st.font.weight = 400 else if (std.ascii.eqlIgnoreCase(n, "bold")) st.font.weight = 700;
                     },
                     .number => |n| st.font.weight = @intFromFloat(num.clampF(n, 100, 900)),
+                    else => {},
+                };
+            },
+            .font_variant_numeric => {
+                const t = trim(v);
+                if (t.len == 1) switch (t[0]) {
+                    .ident => |n| {
+                        if (std.ascii.eqlIgnoreCase(n, "tabular-nums")) st.font.numeric = .tabular else if (std.ascii.eqlIgnoreCase(n, "proportional-nums") or std.ascii.eqlIgnoreCase(n, "normal")) st.font.numeric = .proportional else if (std.ascii.eqlIgnoreCase(n, "auto")) st.font.numeric = .auto;
+                    },
                     else => {},
                 };
             },

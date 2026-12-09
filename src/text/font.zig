@@ -33,7 +33,14 @@ pub const FontDesc = struct {
     /// 100 to 900.
     weight: u16 = 400,
     italic: bool = false,
+    /// The width of the digits: `tabular` gives each ASCII digit the
+    /// width of the widest digit, so a number that changes keeps its
+    /// width. `auto` lets the style choose (`style.zig`); `Fonts.get`
+    /// reads it as `proportional`.
+    numeric: Numeric = .auto,
 };
+
+pub const Numeric = enum { auto, tabular, proportional };
 
 /// Logical pixels, rounded up.
 fn roundI16(v: f32) i16 {
@@ -76,6 +83,14 @@ pub const Font = struct {
     ascii: [128]u16 = @splat(0xffff),
     /// A direct-mapped cache of kerning pairs.
     kern_cache: [256]KernEntry = @splat(.{}),
+    /// Each ASCII digit has the width of the widest digit (`shape.tabulate`).
+    tabular: bool = false,
+    /// For a font with tabular digits, the font with the same glyphs, and
+    /// for that font, its twin with tabular digits (`Fonts.tabularOf`).
+    base: ?*Font = null,
+    twin: ?*Font = null,
+    /// The advance of the widest digit in device pixels. Below 0 is "not read yet".
+    digit_w: f32 = -1,
 
     const KernEntry = struct { key: u32 = 0xffff_ffff, value: i16 = 0 };
 
@@ -120,6 +135,16 @@ pub const Font = struct {
         return f.coords[0..f.face.axes.count];
     }
 
+    /// The advance of the widest ASCII digit in device pixels.
+    pub fn digitWidth(f: *Font) f32 {
+        if (f.digit_w < 0) {
+            var most: i32 = 0;
+            for ('0'..'9' + 1) |c| most = @max(most, f.advance(f.glyph(@intCast(c))));
+            f.digit_w = @as(f32, @floatFromInt(most)) * f.unitScale();
+        }
+        return f.digit_w;
+    }
+
     /// Device pixels for each font unit.
     pub fn unitScale(f: *const Font) f32 {
         return f.size * f.scale / @as(f32, @floatFromInt(f.faceMetrics().units_per_em));
@@ -149,6 +174,8 @@ pub const Fonts = struct {
     /// (`shape.zig`).
     last_resort: ?System = null,
     cache: std.AutoHashMapUnmanaged(FontKey, *Font) = .empty,
+    /// The fonts with tabular digits (`tabularOf`).
+    twins: std.ArrayListUnmanaged(*Font) = .empty,
     /// The installed fonts, when the program gives them.
     finder: ?Finder = null,
     /// The number in `faces` of each face of the finder, by its id.
@@ -263,6 +290,8 @@ pub const Fonts = struct {
             f.gpa.destroy(v.*);
         }
         f.cache.deinit(f.gpa);
+        for (f.twins.items) |x| f.gpa.destroy(x);
+        f.twins.deinit(f.gpa);
         f.found.deinit(f.gpa);
         // A slot of a built-in face that is not read has the regular face.
         for (f.faces.items, 0..) |face, k| {
@@ -500,6 +529,11 @@ pub const Fonts = struct {
     /// The font for a description at a scale. The result is cached and
     /// stays valid until `deinit`.
     pub fn get(f: *Fonts, desc: FontDesc, scale: f32) !*Font {
+        if (desc.numeric == .tabular) {
+            var plain = desc;
+            plain.numeric = .auto;
+            return f.tabularOf(try f.get(plain, scale));
+        }
         var idx: usize = 0;
         if (isMono(desc.family) and f.faces.items.len > mono_face) idx = mono_face;
         if (idx >= f.faces.items.len) idx = 0;
@@ -539,6 +573,22 @@ pub const Fonts = struct {
         errdefer f.gpa.free(font.advances);
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
+        return font;
+    }
+
+    /// The twin of a font with tabular digits. It shares the advances of
+    /// `plain`, and the atlas keeps the glyphs of the two fonts under
+    /// `plain` (`Font.base`), so the twin draws no glyph again.
+    fn tabularOf(f: *Fonts, plain: *Font) !*Font {
+        if (plain.twin) |t| return t;
+        const font = try f.gpa.create(Font);
+        errdefer f.gpa.destroy(font);
+        font.* = plain.*;
+        font.tabular = true;
+        font.digit_w = -1;
+        font.base = plain;
+        try f.twins.append(f.gpa, font);
+        plain.twin = font;
         return font;
     }
 
