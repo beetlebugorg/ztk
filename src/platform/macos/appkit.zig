@@ -51,7 +51,9 @@ const Target = @import("../../render/thread.zig").Target;
 const Atlas = @import("../../text/atlas.zig").Atlas;
 const mackeys = @import("mackeys.zig");
 const Pasteboard = @import("pasteboard.zig").Pasteboard;
-const Ime = @import("macime.zig").Ime;
+const macime = @import("macime.zig");
+const Ime = macime.Ime;
+const textdoc = @import("../textdoc.zig");
 const nsmenu = @import("nsmenu.zig");
 const macdock = @import("macdock.zig");
 const access = @import("access.zig");
@@ -112,7 +114,10 @@ pub const Win = struct {
     /// the widget in logical pixels, and the composition.
     ime_on: bool = false,
     ime_rect: geom.Rect = .{},
-    ime: Ime = .{},
+    /// The insert cursor of the focused text widget (`textCaret`), in
+    /// logical pixels of the window; h 0 when it is out of view.
+    caret_rect: geom.Rect = .{},
+    ime: Ime,
     /// The selected text of the text widget with the focus, and true when
     /// the widget accepts typed text: what the Services of macOS get and
     /// give back (ztk#1075).
@@ -305,6 +310,8 @@ pub const AppKit = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .textContext = vTextContext,
+        .textCaret = vTextCaret,
         .textSelection = vTextSelection,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
@@ -847,6 +854,7 @@ pub const AppKit = struct {
 
         w.* = .{
             .owner = a,
+            .ime = .init(a.gpa),
             .window = .{ .size = opts.size },
             .ns_window = ns_window,
             .view = view,
@@ -915,7 +923,7 @@ pub const AppKit = struct {
         objc.release(w.layer);
         w.renderer.deinit();
         w.atlas.deinit();
-        w.ime.deinit(a.gpa);
+        w.ime.deinit();
         a.gpa.destroy(w);
         a.windows -|= 1;
         for (a.wins.items, 0..) |x, k| if (x == w) {
@@ -1289,13 +1297,40 @@ pub const AppKit = struct {
         return copy;
     }
 
-    fn apply(w: *Win, act: Ime.Action) void {
+    /// Gives the core the edits of the input method, and frees them.
+    fn apply(w: *Win, out: *macime.Actions) void {
         const a = w.owner;
-        switch (act) {
-            .none => {},
-            .preedit => |p| if (a.keepText(p.text)) |x| a.push(.{ .preedit = .{ .window = &w.window, .text = x, .caret = p.caret } }),
-            .commit => |c| if (a.keepText(c)) |x| a.push(.{ .commit = .{ .window = &w.window, .text = x } }),
+        defer {
+            textdoc.Doc.freeActions(a.gpa, out.items);
+            out.deinit(a.gpa);
         }
+        for (out.items) |act| switch (act) {
+            .preedit => |p| if (a.keepText(p.text)) |x| a.push(.{ .preedit = .{ .window = &w.window, .text = x, .caret = p.caret } }),
+            .commit => |c| commitText(w, c),
+            .delete => |n| a.push(.{ .delete_surrounding = .{ .window = &w.window, .before = n, .after = 0 } }),
+            .move => |n| a.push(.{ .cursor_move = .{ .window = &w.window, .offset = n } }),
+        };
+    }
+
+    fn commitText(w: *Win, text: []const u8) void {
+        const a = w.owner;
+        if (a.keepText(text)) |x| a.push(.{ .commit = .{ .window = &w.window, .text = x } });
+    }
+
+    /// A range of AppKit, or null for `NSNotFound`.
+    fn rangeOf(r: NSRange) ?[2]usize {
+        if (r.location >= not_found) return null;
+        return .{ r.location, r.location +| r.length };
+    }
+
+    fn vTextContext(_: *anyopaque, win: *Window, before: []const u8, after: []const u8) void {
+        winOf(win).ime.setContext(before, after);
+    }
+
+    fn vTextCaret(_: *anyopaque, win: *Window, rect: geom.Rect) void {
+        const w = winOf(win);
+        w.caret_rect = rect;
+        if (w.ime_on) if (inputContext(w.view)) |ctx| objc.send(ctx, "invalidateCharacterCoordinates", .{});
     }
 
     fn vTextSelection(_: *anyopaque, win: *Window, text: []const u8, editable: bool) void {
@@ -1342,7 +1377,7 @@ pub const AppKit = struct {
         const w = dataOf(view) orelse return false;
         if (!w.sel_editable) return false;
         const s = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, board, "stringForType:", .{NSPasteboardTypeString}) orelse return false;
-        apply(w, .{ .commit = objc.utf8(s) });
+        commitText(w, objc.utf8(s));
         return true;
     }
 
@@ -1356,7 +1391,9 @@ pub const AppKit = struct {
         w.ime_on = on;
         if (!on) {
             if (inputContext(w.view)) |ctx| objc.send(ctx, "discardMarkedText", .{});
-            apply(w, w.ime.discard());
+            var out: macime.Actions = .empty;
+            w.ime.discard(&out) catch {};
+            apply(w, &out);
         }
     }
 
@@ -1379,33 +1416,38 @@ pub const AppKit = struct {
 
     fn onMarkedRange(view: Id, _: Sel) callconv(.c) NSRange {
         const w = dataOf(view) orelse return .{ .location = not_found, .length = 0 };
-        if (!w.ime.hasMarked()) return .{ .location = not_found, .length = 0 };
-        const s = objc.nsString(w.ime.marked.items);
-        defer objc.release(s);
-        return .{ .location = 0, .length = objc.call(fn (Id, Sel) callconv(.c) usize, s, "length", .{}) };
+        const r = w.ime.markedRange() orelse return .{ .location = not_found, .length = 0 };
+        return .{ .location = r[0], .length = r[1] };
     }
 
-    fn onSelectedRange(_: Id, _: Sel) callconv(.c) NSRange {
-        // The text of the widget stays in the core, so the input method
-        // sees an empty selection.
-        return .{ .location = not_found, .length = 0 };
+    /// The insert cursor in the text around it (`textContext`).
+    fn onSelectedRange(view: Id, _: Sel) callconv(.c) NSRange {
+        const w = dataOf(view) orelse return .{ .location = not_found, .length = 0 };
+        const r = w.ime.selectedRange();
+        return .{ .location = r[0], .length = r[1] };
     }
 
-    fn onSetMarked(view: Id, _: Sel, text: Id, selected: NSRange, _: NSRange) callconv(.c) void {
+    fn onSetMarked(view: Id, _: Sel, text: Id, selected: NSRange, replace: NSRange) callconv(.c) void {
         const w = dataOf(view) orelse return;
         const str = plainString(text);
-        apply(w, w.ime.setMarked(w.owner.gpa, objc.utf8(str), selected.location));
+        var out: macime.Actions = .empty;
+        w.ime.setMarked(&out, objc.utf8(str), selected.location, rangeOf(replace)) catch {};
+        apply(w, &out);
     }
 
     fn onUnmark(view: Id, _: Sel) callconv(.c) void {
         const w = dataOf(view) orelse return;
-        apply(w, w.ime.unmark());
+        var out: macime.Actions = .empty;
+        w.ime.unmark(&out) catch {};
+        apply(w, &out);
     }
 
-    fn onInsert(view: Id, _: Sel, text: Id, _: NSRange) callconv(.c) void {
+    fn onInsert(view: Id, _: Sel, text: Id, replace: NSRange) callconv(.c) void {
         const w = dataOf(view) orelse return;
         const str = plainString(text);
-        apply(w, w.ime.insert(objc.utf8(str)));
+        var out: macime.Actions = .empty;
+        w.ime.insert(&out, objc.utf8(str), rangeOf(replace)) catch {};
+        apply(w, &out);
     }
 
     fn onCommand(view: Id, _: Sel, _: Sel) callconv(.c) void {
@@ -1416,20 +1458,36 @@ pub const AppKit = struct {
         return objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSArray").?, "array", .{});
     }
 
-    fn onAttributedSubstring(_: Id, _: Sel, _: NSRange, _: ?*NSRange) callconv(.c) ?Id {
-        return null;
+    /// The text of a range around the cursor, for the input method: the
+    /// candidates of a word in context, and reconversion.
+    fn onAttributedSubstring(view: Id, _: Sel, range: NSRange, actual: ?*NSRange) callconv(.c) ?Id {
+        const w = dataOf(view) orelse return null;
+        if (range.location >= not_found) return null;
+        const gpa = w.owner.gpa;
+        const sub = w.ime.substring(range.location, range.length) catch return null;
+        defer gpa.free(sub.text);
+        if (actual) |r| r.* = .{ .location = sub.start, .length = sub.text.len };
+        const text = textdoc.utf8(gpa, sub.text) catch return null;
+        defer gpa.free(text);
+        const str = objc.nsString(text);
+        defer objc.release(str);
+        const cls = objc.class("NSAttributedString").?;
+        const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
+        const out = objc.call(fn (Id, Sel, Id) callconv(.c) Id, alloc, "initWithString:", .{str});
+        return objc.call(fn (Id, Sel) callconv(.c) Id, out, "autorelease", .{});
     }
 
     fn onCharacterIndex(_: Id, _: Sel, _: NSPoint) callconv(.c) usize {
         return not_found;
     }
 
-    /// The box of the text widget in screen coordinates, so the candidate
-    /// window of the input method opens below it.
-    fn onFirstRect(view: Id, _: Sel, _: NSRange, actual: ?*NSRange) callconv(.c) NSRect {
-        if (actual) |r| r.* = .{ .location = not_found, .length = 0 };
+    /// The insert cursor of the widget in screen coordinates, so the
+    /// candidate window of the input method opens below it, or the box of
+    /// the widget when the cursor is out of view.
+    fn onFirstRect(view: Id, _: Sel, range: NSRange, actual: ?*NSRange) callconv(.c) NSRect {
+        if (actual) |r| r.* = range;
         const w = dataOf(view) orelse return .{ .origin = .{ .x = 0, .y = 0 }, .size = .{ .w = 0, .h = 0 } };
-        const r = w.ime_rect;
+        const r = if (w.caret_rect.h > 0) w.caret_rect else w.ime_rect;
         // The view is flipped: the bottom left of the box has the larger y.
         const bottom_left = NSPoint{ .x = @floatFromInt(r.x), .y = @floatFromInt(r.y + r.h) };
         const in_window = objc.call(fn (Id, Sel, NSPoint, ?Id) callconv(.c) NSPoint, view, "convertPoint:toView:", .{ bottom_left, null });
