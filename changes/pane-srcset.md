@@ -1,0 +1,1 @@
+- **The search pane shows the pictures of the samples in the dark scheme**: Flight Manual at a commit that gives each URL of srcset its path from the root. Before, the pane showed the alt text of each picture.
