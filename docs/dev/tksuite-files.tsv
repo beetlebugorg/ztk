@@ -1,9 +1,9 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-09 at commit ffccc7ea, on ztcl generic.
+# 2026-12-09 at commit c38796f4, on ztcl generic.
 bell.test	8	5	3	0	0	ok
 bgerror.test	3	0	3	0	0	ok
-bind.test	544	301	236	7	0	ok
+bind.test	544	303	234	7	0	ok
 bitmap.test	7	1	1	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	56	22	29	5	0	ok
@@ -14,7 +14,7 @@ canvPs.test	11	9	1	1	0	ok
 canvRect.test	52	45	6	1	0	ok
 canvText.test	98	77	12	9	0	ok
 canvWind.test	5	1	4	0	0	ok
-canvas.test	137	123	12	2	0	ok
+canvas.test	137	128	7	2	0	ok
 choosedir.test	14	7	6	1	0	ok
 clipboard.test	41	30	11	0	0	ok
 clrpick.test	16	8	8	0	0	ok
@@ -24,7 +24,7 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	2	4	0	0	ok
 embed.test	7	2	3	2	0	ok
-entry.test	294	228	33	33	0	ok
+entry.test	294	231	30	33	0	ok
 event.test	19	10	8	1	0	ok
 filebox.test	104	54	46	8	0	ok
 focus.test	58	0	0	0	58	error
@@ -62,14 +62,14 @@ scale.test	208	159	31	18	0	ok
 scrollbar.test	178	121	24	33	0	ok
 select.test	111	34	61	16	0	ok
 send.test	74	7	7	60	0	ok
-spinbox.test	318	256	35	27	0	ok
+spinbox.test	318	257	34	27	0	ok
 text.test	692	556	129	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	114	280	3	0	ok
 textImage.test	26	24	1	1	0	ok
 textIndex.test	190	134	14	42	0	ok
 textMark.test	46	41	5	0	0	ok
-textTag.test	175	155	20	0	0	ok
+textTag.test	175	156	19	0	0	ok
 textWind.test	112	60	52	0	0	ok
 tk.test	37	15	21	1	0	ok
 unixButton.test	12	0	6	6	0	ok
@@ -107,6 +107,6 @@ ttk/scrollbar.test	9	5	1	3	0	ok
 ttk/spinbox.test	31	21	5	5	0	ok
 ttk/treetags.test	23	23	0	0	0	ok
 ttk/treeview.test	106	84	22	0	0	ok
-ttk/ttk.test	97	73	24	0	0	ok
+ttk/ttk.test	97	74	23	0	0	ok
 ttk/validate.test	32	20	6	6	0	ok
 ttk/vsapi.test	3	0	0	3	0	ok
