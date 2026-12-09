@@ -761,6 +761,42 @@ jobs:
           path: ${{ runner.temp }}/app-shots
           if-no-files-found: ignore
 
+  tksuite:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    # The test suite of Tk 8.6.16 on ztk --headless (tools/tksuite.tcl,
+    # ztk#1178). It fails when a test that passes in
+    # docs/dev/tksuite-tests.tsv does not pass, and when the counts of the
+    # docs (docs/compatibility.md, the chart of the home page, the README,
+    # and the FAQ) differ from the TSV files. The TSV files of the run are
+    # an artifact of the job.
+    name: Tk suite
+    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-zig
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc tcl8.6
+      - name: Check the counts of the docs
+        run: tclsh tools/tksuite-bucket.tcl --check
+      - name: Build
+        run: zig build -Doptimize=ReleaseSafe
+      - name: Run the suite
+        run: tclsh tools/tksuite.tcl -j 4 -o "$RUNNER_TEMP/tksuite-files.tsv" -p "$RUNNER_TEMP/tksuite-tests.tsv"
+      - name: Compare with docs/dev/tksuite-tests.tsv
+        run: tclsh tools/tksuite-bucket.tcl --compare "$RUNNER_TEMP/tksuite-tests.tsv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tksuite
+          path: ${{ runner.temp }}/tksuite-*.tsv
+          if-no-files-found: ignore
+
   # A failure of the scheduled full run opens an issue, so it is fixed
   # in the next batch of work.
   bindings:
@@ -806,7 +842,7 @@ jobs:
   report:
     name: Report a failure of the full run
     if: failure() && github.event_name == 'schedule'
-    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps]
+    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps, tksuite]
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       issues: write

@@ -4,6 +4,7 @@
 # Use: tclsh tools/tksuite-bucket.tcl [-o open.tsv] [tests.tsv]
 #      tclsh tools/tksuite-bucket.tcl --wish LOGS > tools/tksuite-wish-tests.tsv
 #      tclsh tools/tksuite-bucket.tcl --pages | --check
+#      tclsh tools/tksuite-bucket.tcl --compare NEW.tsv [OLD.tsv]
 #      tclsh tools/tksuite-bucket.tcl --self-test
 #
 # tests.tsv is the output of `tclsh tools/tksuite.tcl -p`,
@@ -45,6 +46,11 @@
 # (docs/dev/compat-chart.md of ztcl). --check writes no file, prints each
 # file that differs from what --pages writes, and exits with 1 if one
 # does.
+#
+# --compare reads two outputs of `tools/tksuite.tcl -p`, NEW and OLD
+# (docs/dev/tksuite-tests.tsv by default), prints each test that passes
+# in OLD and does not pass in NEW with its result, and the counts, and
+# exits with 1 when a test was lost. The scheduled run of CI uses it.
 
 set ROOT [file dirname [file dirname [file normalize [info script]]]]
 set BUCKETS {bug feature message platform internals fonts tcl}
@@ -201,7 +207,7 @@ proc selfTest {} {
 }
 
 proc usage {} {
-    puts stderr "use: tksuite-bucket.tcl \[-o open.tsv\] \[tests.tsv\] | --pages | --check | --self-test"
+    puts stderr "use: tksuite-bucket.tcl \[-o open.tsv\] \[tests.tsv\] | --pages | --check | --compare NEW \[OLD\] | --self-test"
     exit 2
 }
 
@@ -403,6 +409,37 @@ proc readFile {p} {
 }
 
 set args $argv
+# --compare NEW [OLD]: the tests that passed in OLD and do not pass in NEW.
+if {[lindex $args 0] eq "--compare" && [llength $args] in {2 3}} {
+    set new [lindex $args 1]
+    set old [expr {[llength $args] == 3 ? [lindex $args 2] : [file join $ROOT docs/dev/tksuite-tests.tsv]}]
+    foreach path [list $old $new] which {old new} {
+        set n($which) 0
+        foreach c [rows $path] {
+            lassign $c f kind name detail
+            if {$kind eq "pass"} {
+                set pass($which,$f/$name) 1
+                incr n($which)
+            } else {
+                set why($which,$f/$name) "$kind: $detail"
+            }
+        }
+    }
+    set lost 0
+    set gained 0
+    foreach k [lsort [array names pass old,*]] {
+        set t [string range $k 4 end]
+        if {[info exists pass(new,$t)]} continue
+        incr lost
+        set w [expr {[info exists why(new,$t)] ? $why(new,$t) : "absent"}]
+        puts "lost $t: [string range $w 0 200]"
+    }
+    foreach k [array names pass new,*] {
+        if {![info exists pass(old,[string range $k 4 end])]} {incr gained}
+    }
+    puts "pass: $n(old) before, $n(new) now; $lost lost, $gained new"
+    exit [expr {$lost > 0}]
+}
 if {$args in {--pages --check}} {
     set testsPath [file join $ROOT docs/dev/tksuite-tests.tsv]
     set tests [rows $testsPath]

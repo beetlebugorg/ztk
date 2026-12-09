@@ -1,0 +1,1 @@
+- **The full CI run runs the Tk 8.6.16 suite** (ztk#1178): the job Tk suite fails when a test that passes in `docs/dev/tksuite-tests.tsv` does not pass, or when the counts of the docs differ from the TSV files. `tclsh tools/tksuite-bucket.tcl --compare NEW.tsv` prints each lost test.
