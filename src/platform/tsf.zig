@@ -28,9 +28,13 @@
 //! document when the widget differs from `base`, and the store tells the
 //! sink of the changed range.
 //!
-//! The caret rectangle of `GetTextExt` is the rectangle of the last
-//! `focus`, in screen pixels, so the candidate window shows next to the
-//! widget.
+//! The rectangle of `GetTextExt` is the box of the insert cursor from
+//! `setCaret` (`textCaret` of the platform), in screen pixels, so the
+//! candidate window of an input method shows at the caret, below the
+//! start of the composition. With no box of the cursor, such as when the
+//! cursor is out of view, it is the rectangle of the widget from
+//! `setRect`. A change of either tells the sink that the layout changed,
+//! and the input method moves its window.
 //!
 //! The slots, the interface IDs, and the structures follow the C forms
 //! in `textstor.h` and `msctf.h` of the Windows SDK 10.0.26100.0.
@@ -122,6 +126,9 @@ pub const Store = struct {
     /// The scale of the window and the rectangle of the text widget, in logical pixels.
     scale: f32 = 1,
     rect: geom.Rect = .{},
+    /// The box of the insert cursor in the window, in logical pixels, or
+    /// null when the cursor is out of view.
+    caret: ?geom.Rect = null,
     sink: ?*anyopaque = null,
     /// The flags of the lock that runs, and of a lock that waits for it.
     lock: u32 = 0,
@@ -332,9 +339,30 @@ pub const Store = struct {
         s.hwnd = hwnd;
         s.scale = scale;
         s.rect = rect;
-        if (!same) if (s.sink) |k| {
-            _ = call(HRESULT, k, slot.sink_layout_change, .{ TS_LC_CHANGE, view_cookie });
-        };
+        if (!same) s.layoutChanged();
+    }
+
+    /// Sets the box of the insert cursor, in logical pixels of the window;
+    /// an empty box (no height) is a cursor out of view. The sink hears
+    /// that the layout changed.
+    pub fn setCaret(s: *Store, rect: geom.Rect) void {
+        const caret: ?geom.Rect = if (rect.h > 0) rect else null;
+        if (std.meta.eql(s.caret, caret)) return;
+        s.caret = caret;
+        s.layoutChanged();
+    }
+
+    fn layoutChanged(s: *Store) void {
+        if (s.sink) |k| _ = call(HRESULT, k, slot.sink_layout_change, .{ TS_LC_CHANGE, view_cookie });
+    }
+
+    /// The rectangle of the text for the input method, in screen pixels:
+    /// the box of the cursor, one pixel wide at least, or the widget.
+    pub fn textExt(s: *const Store) w32.RECT {
+        const c = s.caret orelse return s.screenRect(s.rect);
+        var r = s.screenRect(c);
+        if (r.right <= r.left) r.right = r.left + 1;
+        return r;
     }
 
     fn screenRect(s: *const Store, r: geom.Rect) w32.RECT {
@@ -573,7 +601,7 @@ pub const Store = struct {
 
     fn getTextExt(this: *anyopaque, _: u32, _: i32, _: i32, rc: *w32.RECT, clipped: *w32.BOOL) callconv(.winapi) HRESULT {
         const s = fromAcp(this);
-        rc.* = s.screenRect(s.rect);
+        rc.* = s.textExt();
         clipped.* = 0;
         return S_OK;
     }

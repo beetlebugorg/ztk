@@ -415,6 +415,42 @@ test "tsf: a second lock in a session waits, and a sync one fails" {
     try t.expectEqual(@as(i32, 0), read_sel.acpStart);
 }
 
+test "tsf: the text rectangle is the box of the caret, or the widget with none" {
+    var seen: Seen = .{};
+    defer seen.deinit();
+    const store = try tsf.Store.init(t.allocator, seen.owner());
+    defer store.deinit();
+    var sink: Sink = .{ .store = store };
+    const unk = store.unknown();
+    _ = call(HRESULT, unk, advise, .{ &tsf.IID_ITextStoreACPSink, @as(*anyopaque, @ptrCast(&sink.vt)), @as(u32, 0) });
+    // No window: the screen is the client area at 0, 0, at a scale of 2.
+    store.scale = 2;
+    store.rect = .{ .x = 10, .y = 20, .w = 200, .h = 80 };
+    const get_text_ext = 26;
+    var rc: @import("../platform/win32.zig").RECT = .{};
+    var clipped: c_int = 1;
+    _ = call(HRESULT, unk, get_text_ext, .{ @as(u32, 0), @as(i32, 0), @as(i32, 0), &rc, &clipped });
+    try t.expectEqual(@as(i32, 20), rc.left);
+    try t.expectEqual(@as(i32, 200), rc.bottom);
+    try t.expectEqual(@as(c_int, 0), clipped);
+    // The caret on the third line: the candidate window goes below it.
+    store.setCaret(.{ .x = 40, .y = 56, .w = 0, .h = 16 });
+    try t.expectEqual(@as(u32, 1), sink.layout_changes);
+    _ = call(HRESULT, unk, get_text_ext, .{ @as(u32, 0), @as(i32, 0), @as(i32, 0), &rc, &clipped });
+    try t.expectEqual(@as(i32, 80), rc.left);
+    try t.expectEqual(@as(i32, 81), rc.right);
+    try t.expectEqual(@as(i32, 112), rc.top);
+    try t.expectEqual(@as(i32, 144), rc.bottom);
+    // The same box again leaves the count of layout changes at one.
+    store.setCaret(.{ .x = 40, .y = 56, .w = 0, .h = 16 });
+    try t.expectEqual(@as(u32, 1), sink.layout_changes);
+    // A cursor out of view: the widget again.
+    store.setCaret(.{});
+    try t.expectEqual(@as(u32, 2), sink.layout_changes);
+    _ = call(HRESULT, unk, get_text_ext, .{ @as(u32, 0), @as(i32, 0), @as(i32, 0), &rc, &clipped });
+    try t.expectEqual(@as(i32, 20), rc.left);
+}
+
 test "tsf: the thread manager of Windows activates and accepts a store" {
     if (!(t.environ.contains(t.allocator, "ZTK_TEST_WINDOWS") catch false)) {
         return tst.skip("set ZTK_TEST_WINDOWS=1 to run the TSF test", .{});

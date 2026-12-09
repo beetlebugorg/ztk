@@ -386,6 +386,32 @@ test "windows: an entry with the focus gets the text store, and a commit inserts
     try t.expectEqualStrings("\u{672C}", try it.str(try it.eval(".e get")));
 }
 
+test "windows: the text store has the box of the insert cursor of a text" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = try App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .inline_draw, .animations = false });
+    defer app.deinit();
+    const store = b.storeOf(app.window.?) orelse {
+        return tst.skip("no TSF in this session", .{});
+    };
+    _ = try it.eval("text .t -width 20 -height 5; pack .t; .t insert end \"one\\ntwo\\nthree\"; focus -force .t; update");
+    const tw = app.find(".t").?;
+    // The cursor is at the end of the third line.
+    const end = store.caret orelse return error.NoCaret;
+    try t.expect(end.h > 0);
+    try t.expect(end.y > tw.geom.y + end.h);
+    try t.expect(end.x > tw.geom.x);
+    // A move of the cursor to the start moves the box up and left.
+    _ = try it.eval(".t mark set insert 1.0; update");
+    const start = store.caret orelse return error.NoCaret;
+    try t.expect(start.y < end.y);
+    try t.expect(start.x < end.x);
+}
+
 test "windows: the appearance of the system and its change message" {
     if (!enabled()) return;
     var events: std.ArrayListUnmanaged(Event) = .empty;
