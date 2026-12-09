@@ -1,0 +1,1 @@
+- **A double click is in one window** (#1851): a press in another window starts a new click count, as in wish, so a click on one widget and a click on another within the time of a double click are two single clicks. 7 more tests of `bind.test` of Tk 8.6.16 pass.

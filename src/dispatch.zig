@@ -26,7 +26,8 @@ const WidgetEvent = bind.WidgetEvent;
 const Value = ztcl.Value;
 
 /// The click that the count follows.
-const Click = struct { button: u8 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0 };
+/// The last press: its window (the serial of the widget), button, place, time, and click count.
+const Click = struct { win: u64 = 0, button: u8 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0 };
 
 pub const State = struct {
     /// The widget that has the hover bit.
@@ -198,16 +199,17 @@ fn updateHover(app: *App, under: ?*Widget, x: f32, y: f32, mods: event.Mods, tim
 /// still one double tap.
 const touch_click_slop: u32 = 24;
 
-fn clickCount(app: *App, button: u8, x: i32, y: i32, time_ms: u32) u8 {
+fn clickCount(app: *App, win: *const Widget, button: u8, x: i32, y: i32, time_ms: u32) u8 {
     const c = &app.dispatch.click;
     const dx = @abs(x - c.x);
     const dy = @abs(y - c.y);
     // Two taps of a finger land farther apart than two clicks of a mouse:
     // 11 to 16 pixels in recorded double taps on two touch panels.
     const r: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
-    const near = c.button == button and dx <= r and dy <= r and time_ms >= c.time_ms and time_ms - c.time_ms <= 500;
+    // As in wish, a press in another window starts a new count.
+    const near = c.win == win.serial and c.button == button and dx <= r and dy <= r and time_ms >= c.time_ms and time_ms - c.time_ms <= 500;
     const count: u8 = if (near and c.count < 4) c.count + 1 else if (near) 4 else 1;
-    c.* = .{ .button = button, .x = x, .y = y, .time_ms = time_ms, .count = count };
+    c.* = .{ .win = win.serial, .button = button, .x = x, .y = y, .time_ms = time_ms, .count = count };
     return count;
 }
 
@@ -342,7 +344,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 }
                 var e = pointerEvent(app, .button_press, target, b.x, b.y, b.mods, b.time_ms);
                 e.button = b.button;
-                e.count = clickCount(app, b.button, e.root_x, e.root_y, b.time_ms);
+                e.count = clickCount(app, target, b.button, e.root_x, e.root_y, b.time_ms);
                 bind.deliver(app, &e);
             } else {
                 const target = d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(b.x), num.pxFloor(b.y)));
@@ -685,7 +687,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         ev.text = ch;
     }
     if (ev.type == .button_press or ev.type == .button_release or ev.type == .key_press or ev.type == .key_release) {
-        ev.count = if (ev.type == .button_press) clickCount(app, ev.button, ev.x, ev.y, ev.time_ms) else app.dispatch.click.count;
+        ev.count = if (ev.type == .button_press) clickCount(app, ev.widget, ev.button, ev.x, ev.y, ev.time_ms) else app.dispatch.click.count;
         if (ev.count == 0) ev.count = 1;
     }
     bind.deliver(app, &ev);
