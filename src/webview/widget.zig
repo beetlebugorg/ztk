@@ -429,9 +429,29 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
         }
     }
     if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
-    if (d.ext != 0 and externalImages(w)) return b.external(r, d.ext, d.pw, d.ph, st.opacity);
+    // While the engine draws a frame of a new size, as in a drag of the
+    // window edge, the last frame keeps its own size at the top left of
+    // the widget, cut to the widget. A stretch of it to the new size, and
+    // then a snap when the new frame comes, flickered at each step.
+    const zoom = if (d.sent[2] > 0) d.sent[2] else b.scale;
+    const exact = @as(f32, @floatFromInt(d.pw)) == d.sent[0] and @as(f32, @floatFromInt(d.ph)) == d.sent[1];
+    const fr: geom.Rect = if (exact) r else .{
+        .x = r.x,
+        .y = r.y,
+        .w = @intFromFloat(@round(@as(f32, @floatFromInt(d.pw)) / zoom)),
+        .h = @intFromFloat(@round(@as(f32, @floatFromInt(d.ph)) / zoom)),
+    };
+    if (!exact) {
+        // The part that the last frame does not cover gets the color of
+        // its bottom right pixel, most often the background of the page.
+        const px = d.pixels.items[(@as(usize, d.pw) * d.ph - 1) * 4 ..][0..4];
+        try b.box(r, .{ .fill = .{ .r = px[0], .g = px[1], .b = px[2] } });
+        b.pushClip(r);
+    }
+    defer if (!exact) b.popClip();
+    if (d.ext != 0 and externalImages(w)) return b.external(fr, d.ext, d.pw, d.ph, st.opacity);
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
-    _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(r), st.opacity, false);
+    _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
 }
 
 /// The place of a view of an engine that shows the page in an element of
