@@ -7,9 +7,9 @@
 #
 #   ztk --allow webview tests/webview/contract.tcl
 #
-# tests/webview.sh runs it: on Linux in a private headless compositor,
-# with the headless backend of ztk and the engine on, and on Windows with
-# the Windows backend and WebView2.
+# tests/webview.sh runs it with the headless backend of ztk and the
+# engine on: on Linux in a private headless compositor, and on macOS and
+# Windows with no compositor.
 
 package require ztcl::json
 
