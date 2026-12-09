@@ -597,9 +597,13 @@ test "canvas: a tag expression with too many levels is an error" {
     try h.init();
     defer h.deinit();
     _ = try h.eval("canvas .c; pack .c; .c create rectangle 0 0 10 10 -tags foo");
-    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c find withtag [string repeat ( 100000]"));
-    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c itemconfigure [string repeat ! 100000]foo -fill red"));
-    try t.expectEqualStrings("1", try h.eval(".c find withtag [string repeat ( 200]foo[string repeat ) 200]"));
+    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c find withtag [string repeat (! 100000]x"));
+    try t.expectEqualStrings("too many nested levels in tag search expression", try h.evalError(".c itemconfigure [string repeat (! 100000]foo -fill red"));
+    // Two `!` in a row are an error of Tk.
+    try t.expectEqualStrings("too many '!' in tag search expression", try h.evalError(".c itemconfigure [string repeat ! 100000]foo -fill red"));
+    try t.expectEqualStrings("1", try h.eval(".c find withtag [string repeat ( 200]foo&&foo[string repeat ) 200]"));
+    // Parentheses with no operator are one tag, as in Tk.
+    try t.expectEqualStrings("", try h.eval(".c find withtag [string repeat ( 200]foo[string repeat ) 200]"));
 }
 
 test "canvas: an arc after a huge scale draws with a limited count of points" {

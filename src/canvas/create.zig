@@ -359,15 +359,42 @@ pub fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
             if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
             if (n < 4) return it.fail("wrong # coordinates: expected at least 4, got {d}", .{n});
         },
-        .polygon => {
-            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
-            if (n < 6) return it.fail("wrong # coordinates: expected at least 6, got {d}", .{n});
-        },
+        .polygon => if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n}),
         .path => {
             if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
             if (n < 2) return it.fail("wrong # coordinates: expected at least 2, got {d}", .{n});
         },
         else => if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n}),
+    }
+}
+
+/// Checks the count of the coordinates of an item of type `t` before a
+/// parse of their values, with the messages of Tk. `words` are the words
+/// of the coordinates: one word is a list. The words of a type of one
+/// point (text, bitmap, image, window) are at most two, and a rectangle,
+/// an oval, or an arc has four. Tk checks the count of the words first,
+/// so `.c create rect x 1 2` gives a wrong count, not a bad distance.
+/// From the procs `ArcCoords`, `RectOvalCoords`, `TextCoords`,
+/// `LineCoords`, and `PolygonCoords` of tkCanvArc.c, tkRectOval.c,
+/// tkCanvText.c, tkCanvLine.c, and tkCanvPoly.c of Tk 8.6.16.
+pub fn checkCoordWords(it: *ztcl.Interp, t: items.Type, words: []const Value) ztcl.Error!void {
+    const listed = words.len == 1;
+    const n = if (listed) (try it.list(words[0])).len else words.len;
+    switch (t) {
+        .arc => if (n != 4) return if (listed)
+            it.fail("wrong # coordinates: expected 4, got {d}", .{n})
+        else
+            it.fail("wrong # coordinates: expected 0 or 4, got {d}", .{n}),
+        .rectangle, .oval => if (n != 4) return it.fail("wrong # coordinates: expected 0 or 4, got {d}", .{n}),
+        .line => {
+            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
+            if (n < 4) return it.fail("wrong # coordinates: expected at least 4, got {d}", .{n});
+        },
+        .polygon => if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n}),
+        .path => {},
+        else => if (listed) {
+            if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n});
+        } else if (n != 2) return it.fail("wrong # coordinates: expected 0 or 2, got {d}", .{n}),
     }
 }
 
@@ -413,6 +440,9 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
     const t = ty.?;
+    // Tk asks for the coordinates with the type as the script wrote it
+    // (tkCanvas.c, CanvasWidgetCmd).
+    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
     // The id goes to the item before its coordinates and options: a
     // create that fails on them uses an id, as in Tk.
     const id = d.next_id;
@@ -422,6 +452,12 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     while (end < argv.len) : (end += 1) {
         const s = try it.str(argv[end]);
         if (s.len >= 2 and s[0] == '-' and std.ascii.isAlphabetic(s[1])) break;
+    }
+    // A type of one point takes one or two words of coordinates: the
+    // words after them are options (CreateText, CreateImage of Tk).
+    switch (t) {
+        .text, .bitmap, .image, .window => end = @min(end, 5),
+        else => {},
     }
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     // A path: one word of path data in place of the coordinates.
@@ -434,7 +470,10 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         end = 4;
         try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
         pathdata.points(segs, cs.items);
-    } else try readCoords(w, it, argv[3..end], &cs);
+    } else {
+        try checkCoordWords(it, t, argv[3..end]);
+        try readCoords(w, it, argv[3..end], &cs);
+    }
     try expectCoords(it, t, cs.items.len);
     const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
