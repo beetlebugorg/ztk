@@ -104,4 +104,4 @@ The next page, [Widgets](widgets.md), shows the widgets on an iPhone and an iPad
 
 ## An app in Rust or Go
 
-A WebAssembly app can use the native screens of the phone through the import module `native`, with the same views as the classes of [`ztk::ios`](../../commands/ios/README.md). [Native screens of a phone](../../wasm/native.md) has an example in Rust and the reference. No simulator and no device ran such an app yet.
+A WebAssembly app can use the native screens of the phone through the import module `native`, with the same views as the classes of [`ztk::ios`](../../commands/ios/README.md). [Native screens of a phone](../../other-languages/phone-api.md) has an example in Rust and the reference. No simulator and no device ran such an app yet.

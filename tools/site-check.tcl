@@ -19,6 +19,9 @@
 #   which has the style of the top bar and the sub-bar, and the palette
 #   of Ember, assets/ember.css, after site.css. The page of play/ is in
 #   this check too: it has a head of its own.
+# - no file of the repository names a page that moved (the list moved
+#   below), outside changes/ and CHANGELOG.md, and no page of OUT links
+#   to the old URL. The old URL is a redirect of docs/site/fm/ztk.tcl.
 #
 #   ztk --headless --allow file,channels,exec tools/site-check.tcl OUT
 #
@@ -114,6 +117,30 @@ foreach src [split [string trim [exec git ls-files -- README.md */README.md]] \n
         set target [join $parts /]
         if {[dict exists $pageOf $target]} {
             lappend bad "$src: $href is a page of the site: link to $site[dict get $pageOf $target][expr {$frag ne "" ? "#$frag" : ""}]"
+        }
+    }
+}
+
+# The pages that moved: the old source file and the old URL.
+set moved {
+    docs/wasm-apps.md wasm-apps/
+    docs/wasm/abi.md wasm/abi/
+    docs/wasm/native.md wasm/native/
+}
+foreach {file url} $moved {
+    set stem [file rootname [file tail $file]]
+    # git grep exits 1 when no line matches.
+    if {[catch {exec git -C $root grep -n -I -e $file -e $site$url -- . :!changes :!CHANGELOG.md :!tools/site-check.tcl} hits]} { set hits "" }
+    set hits [split [string trim $hits] \n]
+    foreach h $hits { if {$h ne ""} { lappend bad "names the moved page $file: $h" } }
+    foreach f [glob -nocomplain -directory $out -type f *.html */*.html */*/*.html */*/*/*.html] {
+        set text [readFile $f]
+        if {[string first {http-equiv="refresh"} $text] >= 0} continue
+        foreach {- href} [regexp -all -inline {href="([^"#]*)} $text] {
+            set abs [file normalize [file join [file dirname $f] $href]]
+            if {$abs eq [file normalize [file join $out $url]]} {
+                lappend bad "[string range $f [string length $out]+1 end]: link to the old URL $url"
+            }
         }
     }
 }

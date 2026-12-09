@@ -8,8 +8,8 @@
 // the views of a Tcl script and no more. docs/dev/wasm-native-ui.md is
 // the design.
 //
-// The page docs/wasm/native.md comes from this file: the text above the
-// tables is docs/wasm/native-intro.md, and the reference has a section
+// The page docs/other-languages/phone-api.md comes from this file: the text above the
+// tables is docs/other-languages/phone-api-intro.md, and the reference has a section
 // for each group `// ---- NAME ----` below, in this order. The comment
 // above a function is its text. A line `Errors:` gives the errors of the
 // function, and a line `Example:` gives a call in Rust.

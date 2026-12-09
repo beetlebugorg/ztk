@@ -1,6 +1,6 @@
-# The ABI
+# The window API
 
-The interface between an app and ztk is the WebAssembly import module `tk`. [tk.wit](../../src/library/wasm/tk.wit) defines it: the handles, the enums, and each function. `tools/wasm-tk-gen.py` writes this page, the glue of the host, and the import layer of each language from that file.
+The functions that an app in Rust, Go, C, or JavaScript calls to make a window and its widgets. ztk runs the app as a WebAssembly module, and the functions are its imports of the module `tk`. [tk.wit](../../src/library/wasm/tk.wit) defines it: the handles, the enums, and each function. `tools/wasm-tk-gen.py` writes this page, the glue of the host, and the import layer of each language from that file.
 
 An app is a core WebAssembly module with one linear memory. No Tcl text goes from the app to the host: a widget is a handle, an option is a case of an enum, and a number is a number. The function `call` is for a Tk command that the interface does not have. It gets a list of words, and no word goes through the Tcl parser.
 

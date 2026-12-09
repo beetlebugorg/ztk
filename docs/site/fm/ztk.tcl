@@ -58,6 +58,9 @@ namespace eval z {
         android/ platforms/android/
         mobile/ platforms/phones/
         commands/win/ commands/#windows
+        wasm-apps/ other-languages/
+        wasm/abi/ other-languages/window-api/
+        wasm/native/ other-languages/phone-api/
     }
     # The state of the build: the page of each source file, the pages of
     # the widget reference by title, the games, the sizes of the PNG

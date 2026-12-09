@@ -54,7 +54,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 - **[Native controls on phones.](https://beetlebug.org/ztk/platforms/ios/)** On iOS and Android, a script builds its screens from the views of the system: navigation stacks, lists, tabs, pickers, and alerts. The Tk widgets work there too.
 - **[A modern look.](https://beetlebug.org/ztk/styling/)** A CSS stylesheet styles each widget, in light and dark.
 - **[Fast.](https://beetlebug.org/ztk/performance/)** In `zig build bench`, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.
-- **[Other languages.](https://beetlebug.org/ztk/wasm-apps/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
+- **[Other languages.](https://beetlebug.org/ztk/other-languages/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
 
 #### Check it and ship it
 
@@ -96,7 +96,7 @@ ztk hello.tcl
 - [Security model](https://beetlebug.org/ztk/security/): what a script and an app from a URL can reach, and how to report a vulnerability
 - [Quick start](https://beetlebug.org/ztk/quickstart/) and [the widgets](https://beetlebug.org/ztk/widgets/)
 - [Styling and themes](https://beetlebug.org/ztk/styling/) and [animation](https://beetlebug.org/ztk/animation/)
-- [Apps in Rust, Go, or JavaScript](https://beetlebug.org/ztk/wasm-apps/): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
+- [Apps in Rust, Go, C, or JavaScript](https://beetlebug.org/ztk/other-languages/): a program that compiles to WebAssembly makes a native ztk window. The [demos](https://github.com/beetlebugorg/ztk-wasm-demos) have a spreadsheet and a vector app in each language.
 - [On the web](https://beetlebug.org/ztk/web/), [On Linux](https://beetlebug.org/ztk/platforms/linux/), [On macOS](https://beetlebug.org/ztk/platforms/macos/), [On Windows](https://beetlebug.org/ztk/platforms/windows/), and [embed in Zig](https://beetlebug.org/ztk/embedding/)
 - [Touch and the screen](https://beetlebug.org/ztk/platforms/phones/), [On iOS](https://beetlebug.org/ztk/platforms/ios/), and [On Android](https://beetlebug.org/ztk/platforms/android/)
 - [For agents](https://beetlebug.org/ztk/agents/): the tools that see, read, and drive a window

@@ -57,8 +57,8 @@ Commands with no form in Zig, Go, or Rust: `bell`, `bind`, `bindtags`, `clipboar
 Tab groups of the docs with no example in a language:
 
 - docs/commands/accessible.md:47: no Go, Rust
-- docs/wasm-apps.md:21: no Tcl, Zig
-- docs/wasm-apps.md:89: no Tcl, Zig
-- docs/wasm-apps.md:136: no Tcl, Zig
+- docs/other-languages/README.md:21: no Tcl, Zig
+- docs/other-languages/README.md:89: no Tcl, Zig
+- docs/other-languages/README.md:136: no Tcl, Zig
 - docs/zig-api.md:215: no Tcl, Zig
 - docs/zig-api.md:235: no Tcl, Zig

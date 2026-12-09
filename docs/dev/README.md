@@ -20,7 +20,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [android-first-class.md](android-first-class.md) | The plan to make Android a first-class platform: what first-class means, the state, the changes of Android 16, and the work in six phases. |
 | [android-selection.md](android-selection.md) | The native menubutton, option menu, combobox, and spinbox of Android (ztk#720): how they draw today, the native parts, `postList`, the styles shared with iOS, the fallbacks, and the PRs. |
 | [native-apis.md](native-apis.md) | The survey of the native services of each platform for apps (#730): games, purchases, sign-in, sharing, sensors, media, cloud, and the desktop, with the form, the command, the capability, the reach from Objective-C, and the priority of each. |
-| [wasm-apps.md](wasm-apps.md) | The runs behind the page of WebAssembly apps. |
+| [wasm-apps.md](wasm-apps.md) | The runs behind the page of apps in Rust, Go, C, or JavaScript. |
 | [widget-pages.md](widget-pages.md) | The shape of a widget page: the fixed size of its screenshot and its live snippet. |
 | [widget-reference.md](widget-reference.md) | The reference page of each widget: the bindings, the states, and the pictures of each option, drawn at each build of the site. |
 | [canvas-scene.md](canvas-scene.md) | The design of the canvas as the drawing of a vector app (#808): the state today, layers, groups, transforms, paths, paint, the view, snapping, the export, and the plan of tickets. |

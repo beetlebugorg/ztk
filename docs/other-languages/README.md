@@ -22,9 +22,9 @@ Build libztk with `zig build libztk`. Then give its folder to the toolchain:
 - C: include `bindings/c/ztk.h`, and link with the libraries of libztk: `-ltcl8.6 -ltk8.6` (on Windows, `tcl86t.lib` and `tk86t.lib`).
 - Go: import `github.com/beetlebugorg/ztk/bindings/go`, and set `CGO_LDFLAGS="-L/path/to/zig-out/lib"`. The build tag `tcl9` gives the ABI of Tcl 9.
 - Rust: add the crate `bindings/rust`, and set `ZTK_LIB_DIR` to the folder of libztk. The feature `tcl9` gives the ABI of Tcl 9.
-- Zig: import the module `ztk` of the package, and call the API of `src/api/` ([Embed in Zig](embedding.md)).
+- Zig: import the module `ztk` of the package, and call the API of `src/api/` ([Embed in Zig](../embedding.md)).
 
-Each page of the [command reference](reference/README.md) shows the native call of each command and option in C, Zig, Go, and Rust: select the language in the menu at the top of the page.
+Each page of the [command reference](../reference/README.md) shows the native call of each command and option in C, Zig, Go, and Rust: select the language in the menu at the top of the page.
 
 The rest of this page is about the WebAssembly way.
 
@@ -38,9 +38,9 @@ Each language has a binding: a library that puts the Tk API in the form of the l
 | Go | [ztk-go](https://github.com/beetlebugorg/ztk-go) | TinyGo with the target `wasm-unknown` |
 | JavaScript | [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos), folder `js` | QuickJS, built for `wasm32-wasi` with `zig cc`. The engine and the script are one module. |
 
-ztk itself also runs in a browser as WebAssembly, with an app in Tcl inside. [The observe panel, live](observe-live.md) is a folder of four files, made into one WebAssembly file with `ztk bundle --target wasm`.
+ztk itself also runs in a browser as WebAssembly, with an app in Tcl inside. [The observe panel, live](../observe-live.md) is a folder of four files, made into one WebAssembly file with `ztk bundle --target wasm`.
 
-[![The observe panel of a made-up program, running in a web page](site/shots/observe-live-light.png)](observe-live.md)
+[![The observe panel of a made-up program, running in a web page](../site/shots/observe-live-light.png)](../observe-live.md)
 
 ## The same app in each language
 
@@ -236,17 +236,17 @@ The run needs no display. The binding repositories test each example this way: `
 
 ## Native screens on a phone
 
-On iOS and Android a module can show the screens of the system in place of a Tk window: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. The import module `native` has these views. Each function goes to a class of [`ztk::ios`](commands/ios/README.md) or [`ztk::android`](commands/android/README.md), so a module gets the views of a Tcl script, with the same sandbox.
+On iOS and Android a module can show the screens of the system in place of a Tk window: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. The import module `native` has these views. Each function goes to a class of [`ztk::ios`](../commands/ios/README.md) or [`ztk::android`](../commands/android/README.md), so a module gets the views of a Tcl script, with the same sandbox.
 
 `native.platform()` gives `ios`, `android`, or `none`. On a desktop and in the browser it gives `none`, and the module builds its window with `tk`. `native.has(kind)` tells if the platform has a kind of view: Android has no Tk screen.
 
 A callback of `native` goes to the export `app_event`, as a callback of `tk` does. A list screen asks its callback for its rows and cells, and the module answers before `app_event` returns.
 
-[Native screens of a phone](wasm/native.md) has a full app in Rust, its build, the run with `ztk --ios` and `ztk --android`, the model of the events, and the reference of each function. A check script drives the views with [`ztk::wasm::view`](commands/wasm/view.md).
+[The phone screen API](phone-api.md) has a full app in Rust, its build, the run with `ztk --ios` and `ztk --android`, the model of the events, and the reference of each function. A check script drives the views with [`ztk::wasm::view`](../commands/wasm/view.md).
 
 ## From a module to one program file
 
-`ztk bundle` makes one app from a main script and its files ([An app in one file](install.md#an-app-in-one-file)). The main script of a module app is one line, which loads the module next to it:
+`ztk bundle` makes one app from a main script and its files ([An app in one file](../install.md#an-app-in-one-file)). The main script of a module app is one line, which loads the module next to it:
 
 ```tcl
 # main.tcl
@@ -275,7 +275,7 @@ The Tk API is a WebAssembly interface: an import module with the name `tk`. A mo
 | The canvas | `tk.canvas_rect(canvas, x1, y1, x2, y2)` gives an item handle, and `tk.item_move`, `tk.item_coords_set`, and `tk.item_set_color` change it. |
 | Each other Tk command | `tk.call(words)` with a list of words. A word needs no quoting. |
 
-The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the ABI](wasm/abi.md) has the core signature of each import and the exports of a module. `tools/wasm-tk-gen.py` writes the import layer of each language from that file, so a binding for one more language is that generated layer and a small library over it.
+The interface file is `src/library/wasm/tk.wit` of the ztk repository, and [the window API](window-api.md) has the core signature of each import and the exports of a module. `tools/wasm-tk-gen.py` writes the import layer of each language from that file, so a binding for one more language is that generated layer and a small library over it.
 
 ## What a module can reach
 

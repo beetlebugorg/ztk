@@ -53,4 +53,4 @@ if {[namespace exists ztk::ios]} {
 ## See also
 
 - [`ztk::wasm::run`](run.md), [`ztk::wasm::widget`](widget.md)
-- [Native screens of a phone](../../wasm/native.md)
+- [The phone screen API](../../other-languages/phone-api.md)

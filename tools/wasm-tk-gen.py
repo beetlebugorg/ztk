@@ -6,7 +6,7 @@ with ztk, and writes the files that follow from it:
                               core arguments, calls the proc
                               ztk::wasm::tk::NAME with Tcl values, and
                               writes the result
-  docs/wasm/abi.md            the core signature of each import
+  docs/other-languages/window-api.md  the core signature of each import
   zig-out/wasm-tk/rust/raw.rs the imports, the enums, and one safe
                               function for each import, for ztk-rust
   zig-out/wasm-tk/go/raw.go   the same for ztk-go
@@ -14,7 +14,7 @@ with ztk, and writes the files that follow from it:
 
 It then reads src/library/wasm/native.wit, the interface of the native
 screens of a phone, and writes the same files with the name native:
-src/library/wasm/native-glue.tcl, docs/wasm/native.md, native.rs, and
+src/library/wasm/native-glue.tcl, docs/other-languages/phone-api.md, native.rs, and
 native.go. The Rust file also goes into examples/wasm/native-rust/src.
 The JavaScript binding has only the module tk.
 
@@ -615,7 +615,7 @@ static JSValue new_str(JSContext *js, char *buf, int cap, int n) {
     (OUT / "js/raw.js").write_text("\n".join(out) + "\n", newline="\n")
 
 
-# ---- docs/abi.md ----
+# ---- docs/other-languages/window-api.md ----
 
 def core_sig(f):
     """The core import of a function, as `name(p: i32, ...) -> i32`."""
@@ -649,9 +649,9 @@ def native_reference():
     return out[:-1] if out[-1] == "" else out
 
 def gen_doc():
-    page = "abi" if MOD == "tk" else MOD
-    intro = (ROOT / f"docs/wasm/{page}-intro.md").read_text()
-    out = [f"<!-- {NOTE} The text above the tables is docs/{page}-intro.md. -->", "", intro.rstrip(), "",
+    page = "window-api" if MOD == "tk" else "phone-api"
+    intro = (ROOT / f"docs/other-languages/{page}-intro.md").read_text()
+    out = [f"<!-- {NOTE} The text above the tables is docs/other-languages/{page}-intro.md. -->", "", intro.rstrip(), "",
            "## Enums", "", "The number of a case is its place in the list, from 0.", "",
            "| Enum | Cases |", "|---|---|"]
     for name, cases in ENUMS.items():
@@ -665,7 +665,7 @@ def gen_doc():
     else:
         for f in FUNCS:
             out.append(f"| `{core_sig(f)}` | {f['doc']} |")
-    (ROOT / f"docs/wasm/{page}.md").write_text("\n".join(out) + "\n", newline="\n")
+    (ROOT / f"docs/other-languages/{page}.md").write_text("\n".join(out) + "\n", newline="\n")
 
 
 if __name__ == "__main__":
