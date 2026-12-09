@@ -369,6 +369,9 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
             d.mode = if (w.opts[i].value == .word) @fromBackingInt(@intCast(w.opts[i].value.word)) else .none;
         } else if (std.mem.eql(u8, name, "-placeholder")) {
             syncPlaceholder(w);
+        } else if (std.mem.eql(u8, name, "-exportselection")) {
+            // An entry that gets -exportselection 1 with a selection owns PRIMARY.
+            exportSel(w);
         } else if (std.mem.eql(u8, name, "-spellcheck") or std.mem.eql(u8, name, "-spelllanguage")) {
             syncSpell(w);
         } else if (std.mem.eql(u8, name, "-textvariable")) {
@@ -1287,6 +1290,7 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         if (w.state.disabled) return Value.empty;
         e.select(a1, b1);
         changed(w);
+        exportSel(w);
         return Value.empty;
     }
     if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection {s} index\"", .{ w.path, opt });
@@ -1312,6 +1316,26 @@ fn selectTo(w: *Widget, index: usize) void {
     if (e.anchor > e.len()) e.anchor = e.len();
     if (e.anchor <= index) e.select(e.anchor, index) else e.select(index, e.anchor);
     changed(w);
+    exportSel(w);
+}
+
+/// A selection of an entry with `-exportselection` makes it the owner of
+/// PRIMARY (`selection own` of src/library/tk.tcl), with
+/// `::ztk::priv::sel::entryFetch` as its handler and `entryLost` (it
+/// clears the selection) as the command of the loss. The call returns at
+/// once when the entry owns PRIMARY.
+fn exportSel(w: *Widget) void {
+    if (!dataOf(w).edit.hasSelection()) return;
+    const ex = slot(w, "-exportselection") orelse return;
+    if (!(ex.value == .boolean and ex.value.boolean)) return;
+    const it = w.app.it;
+    if (it.getVarOpt("::ztk::priv::sel::owner(PRIMARY)") catch null) |v| {
+        if (std.mem.eql(u8, it.str(v) catch "", w.path)) return;
+    }
+    const a = w.app.gpa;
+    const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::entryLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::entryFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
+    defer a.free(script);
+    _ = it.eval(script) catch {};
 }
 
 /// `xview ?index?`, `xview moveto f`, and `xview scroll n units|pages`. A
@@ -1480,6 +1504,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             },
             else => unreachable,
         }
+        exportSel(w);
         restartCaret(w);
         return Value.empty;
     }
@@ -1488,6 +1513,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             e.select(0, e.len());
             e.caret = e.len();
             d.typing = false;
+            exportSel(w);
         },
         .selectnone => e.clearSelection(),
         .move => {

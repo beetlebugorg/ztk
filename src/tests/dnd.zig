@@ -251,8 +251,8 @@ test "dnd: a tree, a text, a canvas, and entries give the boxes of the dragged i
         \\place .tv -x 0 -y 0 -width 150 -height 100
         \\place .tx -x 0 -y 120 -width 200 -height 80
         \\place .cv -x 250 -y 0
-        \\entry .en; .en insert end "hello world"; .en selection range 6 11
-        \\ttk::entry .te; .te insert end "hello world"; .te selection range 6 11
+        \\entry .en -exportselection 0; .en insert end "hello world"; .en selection range 6 11
+        \\ttk::entry .te -exportselection 0; .te insert end "hello world"; .te selection range 6 11
         \\place .en -x 0 -y 220 -width 150
         \\place .te -x 200 -y 220 -width 150
         \\update

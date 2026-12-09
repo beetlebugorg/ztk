@@ -89,6 +89,28 @@ test "entry2: selection from, to, and adjust, bbox, and scan" {
     try t.expectEqualStrings("1", try h.eval("expr {[lindex [.y xview] 0] > 0}"));
 }
 
+test "entry2: a selection with -exportselection owns PRIMARY, and the loss clears it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; .e insert end {This is a test string}; .e select from 1; .e select to 18");
+    try t.expectEqualStrings(".e", try h.eval("selection own"));
+    try t.expectEqualStrings("his is a test str", try h.eval("selection get"));
+    // A hidden text gives the show character for each character.
+    _ = try h.eval(".e configure -show *");
+    try t.expectEqualStrings("*****************", try h.eval("selection get"));
+    // A second entry gets PRIMARY, and the first one loses its selection.
+    _ = try h.eval("entry .f; .f insert end abc; .f selection range 0 2");
+    try t.expectEqualStrings(".f ab 0", try h.eval("list [selection own] [selection get] [.e selection present]"));
+    // With -exportselection 0 the entry gets no PRIMARY; the option set to 1 gets it.
+    _ = try h.eval(".e configure -exportselection 0; .e selection range 0 4");
+    try t.expectEqualStrings(".f", try h.eval("selection own"));
+    try t.expectEqualStrings("**** 0", try h.eval(".e configure -exportselection 1; list [selection get] [.f selection present]"));
+    // A spinbox exports its selection too.
+    _ = try h.eval("spinbox .s; .s insert end 12345; .s selection range 1 3");
+    try t.expectEqualStrings("23", try h.eval("selection get"));
+}
+
 test "entry2: the clipboard and its virtual events, and undo" {
     var h: Harness = undefined;
     try h.init();
