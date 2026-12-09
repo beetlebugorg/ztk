@@ -125,9 +125,12 @@ pub const Headless = struct {
     decor: plat.Decorations = .{},
     /// The last area of `titlebarArea`: the height asked for, or -1 when
     /// the system has the bar, the boxes of its widgets, and the count of
-    /// the calls. The bar of the system is 28 high, with 78 at the left
-    /// for the window buttons, as on macOS.
+    /// the calls. The bar of the system is 28 high, with `tb_left` at the
+    /// left for the window buttons.
     tb_height: f32 = -1,
+    /// The room of the window buttons at the left of the bar: 78, as on
+    /// macOS, or 0 for a window with no buttons, as a page of the web.
+    tb_left: f32 = 78,
     tb_holes: std.ArrayListUnmanaged(geom.Rect) = .empty,
     tb_calls: u32 = 0,
     actions: std.ArrayListUnmanaged(plat.WindowAction) = .empty,
@@ -809,7 +812,7 @@ pub const Headless = struct {
         h.tb_holes.clearRetainingCapacity();
         h.tb_holes.appendSlice(h.gpa, area.holes) catch {};
         if (area.height < 0) return .{};
-        return .{ .height = @max(area.height, 28), .left = 78, .right = 0 };
+        return .{ .height = @max(area.height, 28), .left = h.tb_left, .right = 0 };
     }
 
     /// True when a press at x, y of the window moves it: on the bar of

@@ -94,3 +94,19 @@ test "titlebar content: errors" {
     _ = try h.eval("frame .titlebar");
     try t.expectEqualStrings(".titlebar2", try h.eval("ztk::titlebar ."));
 }
+
+test "titlebar content: with no window buttons, as on the web, the bar is the full top row" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.tb_left = 0;
+    _ = try h.eval(
+        \\wm geometry . 500x300
+        \\set tb [ztk::titlebar .]
+        \\label $tb.l -text Tabs
+        \\pack $tb.l -side left
+        \\update
+    );
+    try t.expectEqual(@as(i32, 0), try int(&h, "winfo x .titlebar"));
+    try t.expectEqual(@as(i32, 500), try int(&h, "winfo width .titlebar"));
+}
