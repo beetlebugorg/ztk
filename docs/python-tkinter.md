@@ -34,7 +34,7 @@ cp zig-out/bin/tcl86t.dll zig-out/bin/tk86t.dll .
 
 The `_tkinter` of python.org links the Tcl and Tk DLLs of its own folder by name. The wheel ztk-tkinter (below) loads ours first, so tkinter runs on libztk with no change to the install.
 
-The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk. Use it with the Tcl headers of the kit of libztcl (`zig build libztcl` in ztcl) to build a C program such as SaVi.
+The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk. Use it with the Tcl headers of the SDK of libztcl (`zig build libztcl` in ztcl) to build a C program such as SaVi.
 
 ### The level of Tcl and Tk
 

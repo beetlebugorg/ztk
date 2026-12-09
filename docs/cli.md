@@ -13,7 +13,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
        ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
-       ztk sdk install|path|env                            the kit of libztk for C, Go, and Rust (ztk sdk --help)
+       ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
        ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
@@ -226,18 +226,18 @@ More: https://beetlebug.org/ztk/runtimes/
 
 ## ztk sdk
 
-`ztk sdk` downloads the kit of libztk that a program in C, Go, or Rust links, and gives its folder to go, cargo, cc, and pkg-config: the steps are in [The Zig API, and Go and Rust](zig-api.md).
+`ztk sdk` downloads the SDK of libztk that a program in C, Go, or Rust links, and gives its folder to go, cargo, cc, and pkg-config: the steps are in [The Zig API, and Go and Rust](zig-api.md).
 
 ```text
 usage: ztk sdk install
        ztk sdk path
        ztk sdk env [-shell sh|pwsh|cmd]
 
-The kit of libztk links a program in C, Go, or Rust with ztk: the
+The SDK of libztk links a program in C, Go, or Rust with ztk: the
 libraries, the headers, ztk.pc of pkg-config, and the Rust binding.
-`install` downloads the kit of this version of ztk and of this computer
+`install` downloads the SDK of this version of ztk and of this computer
 from the release on GitHub, checks the signature of the release and the
-SHA-256 of the kit, and keeps it in the cache of the user. Nothing
+SHA-256 of the SDK, and keeps it in the cache of the user. Nothing
 compiles. `env` prints the lines of the shell for go, cargo, and cc:
 
   eval "$(ztk sdk env)"                       sh, bash, zsh
