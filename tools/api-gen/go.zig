@@ -759,6 +759,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
                     try w.print("    if err != nil {{\n        return {s}err\n    }}\n", .{zero});
                 },
                 .size => try w.print("    a{d} := C.size_t({s})\n", .{ i, n }),
+                .enumeration => try w.print("    a{d} := C.int({s})\n", .{ i, n }),
                 .options => try w.print("    m{d} := u.sc.mark()\n    defer u.sc.pop(m{d})\n    a{d} := {s}.c(u)\n", .{ i, i, i, n }),
             }
         }
@@ -825,7 +826,7 @@ fn goNativeSig(w: *Writer, comptime k: type, comptime c: anytype, comptime name:
         switch (comptime argOf(Pt.?)) {
             .widget => try w.print("{s} Widget", .{n}),
             .size => try w.print("{s} int", .{n}),
-            .options => {
+            .enumeration, .options => {
                 try w.print("{s} ", .{n});
                 try goABIName(w, k, Pt.?);
             },

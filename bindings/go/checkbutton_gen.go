@@ -53,7 +53,9 @@ type CheckbuttonOptions struct {
 	// Runs on a click, after the value changed.
 	Command func(Widget)
 	State   State
-	// True while the box is on: `ui.variable(bool, false)`.
+	// True while the box is on: `ui.variable(bool, false)`. While
+	// the box is mixed it holds `tristatevalue`, which is no bool:
+	// the native call `get_value` reads the three values.
 	Variable            *Var[bool]
 	A11y                A11y
 	Activebackground    *string
@@ -731,4 +733,49 @@ func (x Checkbutton) GetWraplength() (int, error) {
 	r := C.ztk_go_checkbutton_get_wraplength(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// CheckbuttonTristate is a value of a native call.
+type CheckbuttonTristate int
+
+const (
+	CheckbuttonTristateOff   CheckbuttonTristate = 0
+	CheckbuttonTristateOn    CheckbuttonTristate = 1
+	CheckbuttonTristateMixed CheckbuttonTristate = 2
+)
+
+// The value that the checkbutton shows.
+//
+// GetValue calls ztk_checkbutton_get_value.
+func (x Checkbutton) GetValue() (CheckbuttonTristate, error) {
+	u := x.ui
+	var err error
+	var a0 C.ztk_widget
+	a0, err = u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int
+	err = u.check(C.ztk_checkbutton_get_value(u.abi(), a0, &out))
+	return CheckbuttonTristate(out), err
+}
+
+// Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+// mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+// mixed gives it the state `alternate` and keeps its variable, and on or
+// off takes the state away. The traces of the variable run; the
+// `-command` does not.
+//
+// SetValue calls ztk_checkbutton_set_value.
+func (x Checkbutton) SetValue(value CheckbuttonTristate) error {
+	u := x.ui
+	var err error
+	var a0 C.ztk_widget
+	a0, err = u.handle(x.Widget)
+	if err != nil {
+		return err
+	}
+	a1 := C.int(value)
+	err = u.check(C.ztk_checkbutton_set_value(u.abi(), a0, a1))
+	return err
 }

@@ -534,14 +534,6 @@ impl ViewAction {
         }
     }
 
-    /// The number of the value in the C ABI.
-    pub(crate) fn c(self) -> c_int {
-        match self {
-            ViewAction::Moveto => 0,
-            ViewAction::Scroll => 1,
-        }
-    }
-
     pub(crate) fn from_c(v: c_int) -> Result<Self> {
         match v {
             0 => Ok(ViewAction::Moveto),

@@ -35,7 +35,7 @@ count
 
 ### The checkbutton in Zig, Go, and Rust
 
-Its variable is a bool: true while the box is on. `invoke` clicks it, and `command` runs after the change ([the Zig API](../zig-api.md#variables)).
+Its variable is a bool: true while the box is on. `invoke` clicks it, and `command` runs after the change ([the Zig API](../zig-api.md#variables)). The mixed state has its own calls: `value` and `setValue` in Zig, `GetValue` and `SetValue` in Go, `get_value` and `set_value` in Rust, and `ztk_checkbutton_get_value` and `ztk_checkbutton_set_value` in C. Each takes or gives off, on, or mixed. A checkbutton shows mixed with its variable at `-tristatevalue`, and a `ttk::checkbutton` with the state `alternate`.
 
 <!-- tabs -->
 

@@ -259,3 +259,55 @@ extern "C" {
     fn ztk_ttk_checkbutton_get_style(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_checkbutton_get_class(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }
+
+extern "C" {
+    fn ztk_ttk_checkbutton_get_value(ui: *mut ZtkUi, ttk_checkbutton: u64, out: *mut c_int) -> c_int;
+    fn ztk_ttk_checkbutton_set_value(ui: *mut ZtkUi, ttk_checkbutton: u64, value: c_int) -> c_int;
+}
+
+/// A value of a native call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TtkCheckbuttonTristate {
+    Off = 0,
+    On = 1,
+    Mixed = 2,
+}
+
+impl TtkCheckbuttonTristate {
+    fn from_c(v: c_int) -> Result<Self> {
+        match v {
+            0 => Ok(Self::Off),
+            1 => Ok(Self::On),
+            2 => Ok(Self::Mixed),
+            _ => Err(Error::Native(Code::BadArgument)),
+        }
+    }
+}
+
+impl crate::TtkCheckbutton {
+    /// The value that the checkbutton shows.
+    ///
+    /// Calls `ztk_ttk_checkbutton_get_value`.
+    pub fn get_value(&self) -> Result<TtkCheckbuttonTristate> {
+        let u = ui(&self.w);
+        let a0 = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_ttk_checkbutton_get_value(u, a0, &mut out) })?;
+        TtkCheckbuttonTristate::from_c(out)
+    }
+
+    /// Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+    /// mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+    /// mixed gives it the state `alternate` and keeps its variable, and on or
+    /// off takes the state away. The traces of the variable run; the
+    /// `-command` does not.
+    ///
+    /// Calls `ztk_ttk_checkbutton_set_value`.
+    pub fn set_value(&self, value: TtkCheckbuttonTristate) -> Result<()> {
+        let u = ui(&self.w);
+        let a0 = handle(u, &self.w)?;
+        let a1 = value as c_int;
+        check(u, unsafe { ztk_ttk_checkbutton_set_value(u, a0, a1) })?;
+        Ok(())
+    }
+}

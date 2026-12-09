@@ -101,22 +101,24 @@ fn enumsFile(w: *Writer) !void {
             try camel(w, f);
             try w.print(" => \"{s}\",\n", .{f});
         }
-        if (comptime !common.kindsUse(E) and !common.callsUse(E) and !common.eventsUse(E)) {
-            try w.writeAll("        }\n    }\n}\n");
-            continue;
-        }
-        try w.writeAll("        }\n    }\n\n    /// The number of the value in the C ABI.\n    pub(crate) fn c(self) -> c_int {\n        match self {\n");
+        try w.writeAll("        }\n    }\n");
         const info = @typeInfo(E).@"enum";
-        inline for (info.field_names, info.field_values) |f, v| {
-            try w.print("            {s}::", .{n});
-            try camel(w, f);
-            try w.print(" => {d},\n", .{v});
+        // The number of a value that a call or an option takes.
+        if (comptime common.kindsUse(E) or common.callsUse(E)) {
+            try w.writeAll("\n    /// The number of the value in the C ABI.\n    pub(crate) fn c(self) -> c_int {\n        match self {\n");
+            inline for (info.field_names, info.field_values) |f, v| {
+                try w.print("            {s}::", .{n});
+                try camel(w, f);
+                try w.print(" => {d},\n", .{v});
+            }
+            try w.writeAll("        }\n    }\n");
         }
+        // The value of a number that an option or an event gives.
         if (comptime !common.kindsUse(E) and !common.eventsUse(E)) {
-            try w.writeAll("        }\n    }\n}\n");
+            try w.writeAll("}\n");
             continue;
         }
-        try w.writeAll("        }\n    }\n\n    pub(crate) fn from_c(v: c_int) -> Result<Self> {\n        match v {\n");
+        try w.writeAll("\n    pub(crate) fn from_c(v: c_int) -> Result<Self> {\n        match v {\n");
         inline for (info.field_names, info.field_values) |f, v| {
             try w.print("            {d} => Ok({s}::", .{ v, n });
             try camel(w, f);
@@ -700,6 +702,7 @@ fn abiExtern(w: *Writer, comptime k: type) !void {
             switch (comptime argOf(Pt.?)) {
                 .widget => try w.print(", {s}: u64", .{n}),
                 .size => try w.print(", {s}: usize", .{n}),
+                .enumeration => try w.print(", {s}: c_int", .{n}),
                 .options => {
                     try w.print(", {s}: *const C", .{n});
                     try goABIName(w, k, Pt.?);
@@ -804,6 +807,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             switch (comptime argOf(Pt.?)) {
                 .widget => if (i == 0) try w.print("        let a{d} = handle(u, &self.w)?;\n", .{i}) else try w.print("        let a{d} = handle(u, {s})?;\n", .{ i, n }),
                 .size => try w.print("        let a{d} = {s};\n", .{ i, n }),
+                .enumeration => try w.print("        let a{d} = {s} as c_int;\n", .{ i, n }),
                 .options => try w.print("        let mut keep{d} = Keep::new();\n        let a{d} = {s}.c(&mut keep{d});\n", .{ i, i, n, i }),
             }
         }
@@ -860,6 +864,10 @@ fn rustNativeSig(w: *Writer, comptime k: type, comptime c: anytype, comptime nam
         switch (comptime argOf(Pt.?)) {
             .widget => try w.print(", {s}: &Widget", .{n}),
             .size => try w.print(", {s}: usize", .{n}),
+            .enumeration => {
+                try w.print(", {s}: ", .{n});
+                try goABIName(w, k, Pt.?);
+            },
             .options => {
                 try w.print(", {s}: &", .{n});
                 try goABIName(w, k, Pt.?);

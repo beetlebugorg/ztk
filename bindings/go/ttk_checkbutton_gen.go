@@ -326,3 +326,48 @@ func (x TtkCheckbutton) GetClass() (string, error) {
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
+
+// TtkCheckbuttonTristate is a value of a native call.
+type TtkCheckbuttonTristate int
+
+const (
+	TtkCheckbuttonTristateOff   TtkCheckbuttonTristate = 0
+	TtkCheckbuttonTristateOn    TtkCheckbuttonTristate = 1
+	TtkCheckbuttonTristateMixed TtkCheckbuttonTristate = 2
+)
+
+// The value that the checkbutton shows.
+//
+// GetValue calls ztk_ttk_checkbutton_get_value.
+func (x TtkCheckbutton) GetValue() (TtkCheckbuttonTristate, error) {
+	u := x.ui
+	var err error
+	var a0 C.ztk_widget
+	a0, err = u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	var out C.int
+	err = u.check(C.ztk_ttk_checkbutton_get_value(u.abi(), a0, &out))
+	return TtkCheckbuttonTristate(out), err
+}
+
+// Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+// mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+// mixed gives it the state `alternate` and keeps its variable, and on or
+// off takes the state away. The traces of the variable run; the
+// `-command` does not.
+//
+// SetValue calls ztk_ttk_checkbutton_set_value.
+func (x TtkCheckbutton) SetValue(value TtkCheckbuttonTristate) error {
+	u := x.ui
+	var err error
+	var a0 C.ztk_widget
+	a0, err = u.handle(x.Widget)
+	if err != nil {
+		return err
+	}
+	a1 := C.int(value)
+	err = u.check(C.ztk_ttk_checkbutton_set_value(u.abi(), a0, a1))
+	return err
+}

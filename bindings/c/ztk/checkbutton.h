@@ -10,6 +10,24 @@
 extern "C" {
 #endif
 
+/* checkbutton */
+
+enum {
+    ZTK_CHECKBUTTON_TRISTATE_OFF = 0,
+    ZTK_CHECKBUTTON_TRISTATE_ON = 1,
+    ZTK_CHECKBUTTON_TRISTATE_MIXED = 2,
+};
+
+/* The value that the checkbutton shows. */
+int ztk_checkbutton_get_value(ztk_ui *ui, ztk_widget checkbutton, int *out);
+
+/* Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+ * mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+ * mixed gives it the state `alternate` and keeps its variable, and on or
+ * off takes the state away. The traces of the variable run; the
+ * `-command` does not. */
+int ztk_checkbutton_set_value(ztk_ui *ui, ztk_widget checkbutton, int value);
+
 /* checkbutton: create, set, and get */
 
 typedef struct {
@@ -19,7 +37,9 @@ typedef struct {
     void *command_data;
     bool set_state;
     int state;
-    /* True while the box is on: `ui.variable(bool, false)`. */
+    /* True while the box is on: `ui.variable(bool, false)`. While
+     * the box is mixed it holds `tristatevalue`, which is no bool:
+     * the native call `get_value` reads the three values. */
     ztk_var variable;
     const char *a11y_name;
     const char *a11y_description;

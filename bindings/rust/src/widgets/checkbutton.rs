@@ -15,7 +15,9 @@ pub struct CheckbuttonOptions {
     /// Runs on a click, after the value changed.
     pub command: Option<Command>,
     pub state: Option<State>,
-    /// True while the box is on: `ui.variable(bool, false)`.
+    /// True while the box is on: `ui.variable(bool, false)`. While
+    /// the box is mixed it holds `tristatevalue`, which is no bool:
+    /// the native call `get_value` reads the three values.
     pub variable: Option<Var<bool>>,
     pub a11y: A11y,
     pub activebackground: Option<String>,
@@ -582,4 +584,56 @@ extern "C" {
     fn ztk_checkbutton_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_checkbutton_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_checkbutton_get_wraplength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+}
+
+extern "C" {
+    fn ztk_checkbutton_get_value(ui: *mut ZtkUi, checkbutton: u64, out: *mut c_int) -> c_int;
+    fn ztk_checkbutton_set_value(ui: *mut ZtkUi, checkbutton: u64, value: c_int) -> c_int;
+}
+
+/// A value of a native call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckbuttonTristate {
+    Off = 0,
+    On = 1,
+    Mixed = 2,
+}
+
+impl CheckbuttonTristate {
+    fn from_c(v: c_int) -> Result<Self> {
+        match v {
+            0 => Ok(Self::Off),
+            1 => Ok(Self::On),
+            2 => Ok(Self::Mixed),
+            _ => Err(Error::Native(Code::BadArgument)),
+        }
+    }
+}
+
+impl crate::Checkbutton {
+    /// The value that the checkbutton shows.
+    ///
+    /// Calls `ztk_checkbutton_get_value`.
+    pub fn get_value(&self) -> Result<CheckbuttonTristate> {
+        let u = ui(&self.w);
+        let a0 = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_checkbutton_get_value(u, a0, &mut out) })?;
+        CheckbuttonTristate::from_c(out)
+    }
+
+    /// Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+    /// mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+    /// mixed gives it the state `alternate` and keeps its variable, and on or
+    /// off takes the state away. The traces of the variable run; the
+    /// `-command` does not.
+    ///
+    /// Calls `ztk_checkbutton_set_value`.
+    pub fn set_value(&self, value: CheckbuttonTristate) -> Result<()> {
+        let u = ui(&self.w);
+        let a0 = handle(u, &self.w)?;
+        let a1 = value as c_int;
+        check(u, unsafe { ztk_checkbutton_set_value(u, a0, a1) })?;
+        Ok(())
+    }
 }
