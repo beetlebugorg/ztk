@@ -18,10 +18,10 @@ ttk::treeview .t -columns {size modified} -height 6
 .t column size -width 70 -anchor e
 .t column modified -width 90
 .t insert {} end -id docs -text Documents -open 1
-.t insert docs end -text Report.pdf -values {"1.2 MB" "Nov 24"}
-.t insert docs end -text Budget.ods -values {"88 KB" "Nov 20"}
-.t insert {} end -id pics -text Pictures -values {"" "Nov 18"}
-.t insert pics end -text beach.png -values {"2.4 MB" "Nov 18"}
+.t insert docs end -text Report.pdf -values {"1.2 MB" 2026-11-24}
+.t insert docs end -text Budget.ods -values {"88 KB" 2026-11-20}
+.t insert {} end -id pics -text Pictures -values {"" 2026-11-18}
+.t insert pics end -text beach.png -values {"2.4 MB" 2026-11-18}
 .t insert {} end -text notes.txt -values {"4 KB" Today}
 label .info
 ztk::class .info add muted

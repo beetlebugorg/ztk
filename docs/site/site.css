@@ -524,6 +524,7 @@ figure.chart { margin: 0; }
 .live-demo[data-live="loading"] .ld-tag::after { visibility: visible; }
 /* The line of the renderer and the frame time: a fixed width, so a new
    time does not move the bar or wrap it. */
+.live-demo .ld-speech { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .live-demo .ld-hud { margin-left: auto; font: 12px var(--mono); width: 40ch; max-width: 100%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* With no JavaScript, the controls of the bar have no use: they are hidden. */
 html:not(.js) .live-demo .ld-bar [data-act] { display: none; }

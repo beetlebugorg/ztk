@@ -16,7 +16,10 @@ pack .banner.l -anchor w
 ztk::class .banner add banner
 button .close -text "Close…" -command {
     set r [tk_messageBox -message "Save the changes?" -detail "The changes are lost when you close the window." -type yesnocancel -icon question]
-    ztk::toast "You chose $r"
+    switch $r {
+        yes { ztk::toast "Saved" }
+        no { ztk::toast "Not saved" }
+    }
 }
 button .color -text "Banner color…" -command {
     set c [tk_chooseColor -initialcolor #2563eb]

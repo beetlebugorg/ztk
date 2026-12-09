@@ -35,10 +35,14 @@ wm title . "Build log"
 ztk::terminal .t -width 40 -height 12 -inputcommand echo
 pack .t -fill both -expand 1
 proc echo {data} {.t write [string map [list \r \r\n] $data]}
-.t write "\x1b\[1;32m$\x1b\[0m zig build test\r\n"
-.t write "\x1b\[32m✓\x1b\[0m 412 tests passed \x1b\[2m(3.1 s)\x1b\[0m\r\n"
-.t write "\x1b\[33m!\x1b\[0m 2 skipped: \x1b\[4mno GPU\x1b\[0m\r\n"
-.t write "╭──────────╮\r\n│ \x1b\[1mbuild ok\x1b\[0m │\r\n╰──────────╯\r\n\x1b\[1;32m$\x1b\[0m "
+set run "zig build test"
+set passed "412 tests passed"
+set skipped "2 skipped: no GPU"
+set done "Build ok"
+.t write "\x1b\[1;32m$\x1b\[0m $run\r\n"
+.t write "\x1b\[32m✓\x1b\[0m $passed \x1b\[2m(3.1 s)\x1b\[0m\r\n"
+.t write "\x1b\[33m!\x1b\[0m $skipped\r\n"
+.t write "\x1b\[1m$done\x1b\[0m\r\n\x1b\[1;32m$\x1b\[0m "
 focus .t
 ```
 

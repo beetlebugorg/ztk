@@ -23,10 +23,10 @@ foreach name {file edit view} { menu .bar.$name -tearoff 0 }
 .bar.edit add command -label Undo -accelerator Ctrl+Z -command {set status "Undid the last stroke"}
 .bar.edit add command -label Redo -state disabled
 .bar.view add checkbutton -label "Show grid" -variable grid -command {set status "Grid: $grid"}
-.bar.view add radiobutton -label Small -variable size -value small -command {set status "Size: $size"}
-.bar.view add radiobutton -label Large -variable size -value large -command {set status "Size: $size"}
+.bar.view add radiobutton -label Small -variable size -value Small -command {set status "Size: $size"}
+.bar.view add radiobutton -label Large -variable size -value Large -command {set status "Size: $size"}
 set grid 1
-set size small
+set size Small
 set status "Click File, press F10, or right-click"
 menubutton .mb -text "Brush size" -menu .bar.view -direction below
 label .status -textvariable status -anchor w

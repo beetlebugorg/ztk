@@ -33,10 +33,11 @@
 // and only while the snippet is on the screen. It measures the CPU time
 // of each frame for the line under the window.
 
-import { catalog, localize } from "./i18n.js";
+import { catalog, chooseLanguage, lang, languages, localize, scoped } from "./i18n.js";
 
 const base = new URL("../play/", import.meta.url);
-// The strings of the examples in the language of the reader (i18n.js).
+// The strings of the examples in the language of the reader (i18n.js):
+// null for English and on a page other than a widget page.
 const words = await catalog;
 const params = new URLSearchParams(location.search);
 const W = 360, H = 240;
@@ -192,7 +193,8 @@ class Demo {
     // The code of the page ends with a newline that its <pre> does not
     // show. The editor drops it, so its copy has the same lines and the
     // box keeps its height when the editor replaces the <pre>.
-    this.original = localize(fig.querySelector(".ld-code code").textContent.replace(/\n$/, ""), words);
+    this.english = fig.querySelector(".ld-code code").textContent.replace(/\n$/, "");
+    this.original = localize(this.english, words);
     this.h = null;
     // The probes of the Probe tab by "proc line kind", the breakpoints
     // by probe id, and the record of the breakpoint that stopped the
@@ -390,6 +392,30 @@ class Demo {
       }
       setTimeout(() => { share.textContent = "Copy link"; }, 1500);
     });
+    // The language of the example, on a widget page (i18n.js). A new
+    // language puts each example of the page back, as Reset does, in it.
+    if (scoped) {
+      const box = own("speech", () => {
+        const l = document.createElement("label");
+        l.className = "ld-speech";
+        l.title = "The language of the example: its title, labels, and text";
+        const p = document.createElement("select");
+        for (const [v, name] of Object.entries(languages)) p.add(new Option(name, v));
+        l.append("Example language ", p);
+        return l;
+      });
+      const speech = box.querySelector("select");
+      speech.value = lang;
+      speech.addEventListener("change", () => chooseLanguage(speech.value));
+      window.addEventListener("ztk-speech", (e) => {
+        speech.value = e.detail.code;
+        this.original = localize(this.english, e.detail.words);
+        this.ta.value = this.original;
+        this.paint();
+        this.first = null;
+        this.run();
+      });
+    }
     const pick = own("renderer", () => {
       const p = document.createElement("select");
       p.title = "The renderer of the window";
