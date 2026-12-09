@@ -286,7 +286,9 @@ jobs:
           T: ${{ matrix.target }}
         run: tclsh tools/libztk-kit.tcl "$VERSION" "$T" kit -runtime rt
       - name: Keep the archive
-        run: mkdir -p dist && mv kit/libztk-*.tar.gz kit/libztk-*.zip dist/ 2>/dev/null; ls -l dist
+        # A target has a .tar.gz or a .zip, so one of the two patterns
+        # matches nothing: nullglob drops it, and mv gets only the files.
+        run: shopt -s nullglob && mkdir -p dist && mv kit/libztk-*.tar.gz kit/libztk-*.zip dist/ && ls -l dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-libztk-${{ matrix.target }}
