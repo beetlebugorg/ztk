@@ -992,7 +992,9 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return e;
         };
         try reg.list.append(gpa, p);
-        try it.register(key(p.name), if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
+        // The name is in the memory of the interpreter, as for a widget
+        // (`widget.zig`): `image delete` frees `p.name`.
+        try it.register(try it.alloc().dupe(u8, key(p.name)), if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
         return .{ .str = try a.dupe(u8, name) };
     }
     if (std.mem.eql(u8, sub, "delete")) {

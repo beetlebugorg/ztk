@@ -880,6 +880,14 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     if (std.mem.eql(u8, text, "end")) return d.edit.len();
     if (std.mem.eql(u8, text, "insert")) return d.edit.caret;
     if (std.mem.eql(u8, text, "anchor")) return @min(d.edit.anchor, d.edit.len());
+    // As in Tk, an index that starts with s needs a selection, and then
+    // is sel.first or sel.last, or a start of 5 characters or more of one.
+    if (!w.class.ttk and text.len > 0 and text[0] == 's') {
+        if (!d.edit.hasSelection()) return failKind(it, w, "NO_SELECTION", null, "selection isn't in widget {s}", .{w.path});
+        if (text.len >= 5 and std.mem.startsWith(u8, "sel.first", text)) return d.edit.sel_first;
+        if (text.len >= 5 and std.mem.startsWith(u8, "sel.last", text)) return d.edit.sel_last;
+        return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
+    }
     if (std.mem.eql(u8, text, "sel.first") or std.mem.eql(u8, text, "sel.last")) {
         if (!d.edit.hasSelection()) return failKind(it, w, "NO_SELECTION", null, "selection isn't in widget {s}", .{w.path});
         return if (text[4] == 'f') d.edit.sel_first else d.edit.sel_last;
@@ -1557,7 +1565,14 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::entry move window step extend");
             const step = std.meta.stringToEnum(edit_mod.Edit.Step, try it.str(argv[3])) orelse return Value.empty;
             const extend = std.mem.eql(u8, try it.str(argv[4]), "1");
-            e.moveTo(e.target(step), extend);
+            // A word of a masked entry is the whole text, as in Tk: a jump
+            // by word gives away no length of a word of a password.
+            const masked = if (slot(w, "-show")) |sh| sh.set and sh.text.len > 0 else false;
+            const to = if (masked and step == .prev_word) 0 else if (masked and step == .next_word) e.len() else e.target(step);
+            // With no selection, a select key starts at the insert cursor,
+            // as `tk::EntryKeySelect` does.
+            if (extend and !e.hasSelection()) e.anchor = e.caret;
+            e.moveTo(to, extend);
             d.typing = false;
         },
         .backspace => if (normal) {
@@ -1657,6 +1672,18 @@ const bindings =
     \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W next_char 1}
     \\bind TAG <Control-Key-Left> {::ztk::priv::entry move %W prev_word 0}
     \\bind TAG <Control-Key-Right> {::ztk::priv::entry move %W next_word 0}
+    \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0}
+    \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0}
+    \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1}
+    \\bind TAG <<SelectNextChar>> {::ztk::priv::entry move %W next_char 1}
+    \\bind TAG <<PrevWord>> {::ztk::priv::entry move %W prev_word 0}
+    \\bind TAG <<NextWord>> {::ztk::priv::entry move %W next_word 0}
+    \\bind TAG <<SelectPrevWord>> {::ztk::priv::entry move %W prev_word 1}
+    \\bind TAG <<SelectNextWord>> {::ztk::priv::entry move %W next_word 1}
+    \\bind TAG <<LineStart>> {::ztk::priv::entry move %W line_start 0}
+    \\bind TAG <<LineEnd>> {::ztk::priv::entry move %W line_end 0}
+    \\bind TAG <<SelectLineStart>> {::ztk::priv::entry move %W line_start 1}
+    \\bind TAG <<SelectLineEnd>> {::ztk::priv::entry move %W line_end 1}
     \\bind TAG <Key-Home> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Key-End> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}

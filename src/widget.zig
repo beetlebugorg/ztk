@@ -649,7 +649,10 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     };
     try app.widgets.put(gpa, owned, w);
     errdefer _ = app.widgets.remove(owned);
-    try app.it.register(owned, widgetCommand);
+    // The name of the command is in the memory of the interpreter, as the
+    // name of a proc: a value of `info commands` keeps it after a destroy
+    // frees the path.
+    try app.it.register(try app.it.alloc().dupe(u8, owned), widgetCommand);
     errdefer {
         _ = app.it.commands.remove(owned);
         app.it.epoch += 1;

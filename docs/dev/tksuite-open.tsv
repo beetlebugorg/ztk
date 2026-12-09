@@ -753,7 +753,6 @@ embed.test	skip	embed-1.4.win	1	platform	a constraint of Windows or Aqua
 embed.test	skip	embed-1.5.win	1	platform	a constraint of Windows or Aqua
 embed.test	fail	embed-1.4.nonwin	1	message	the error message differs from wish
 embed.test	fail	embed-1.5.nonwin	1	message	the error message differs from wish
-entry.test	fail	entry-2.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.5	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.6	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-3.7	1	fonts	the metrics of the fonts of an X server
@@ -796,7 +795,6 @@ entry.test	fail	entry-8.18	1	bug	a difference from wish with no rule
 entry.test	skip	entry-10.1	1	fonts	the metrics of the fonts of an X server
 entry.test	fail	entry-10.6	1	bug	a difference from wish with no rule
 entry.test	skip	entry-13.11	1	platform	a constraint of Windows or Aqua
-entry.test	fail	entry-13.12	1	message	the error message differs from wish
 entry.test	skip	entry-13.13	1	platform	a constraint of Windows or Aqua
 entry.test	skip	entry-13.14	1	platform	a constraint of Windows or Aqua
 entry.test	skip	entry-13.14.1	1	platform	a constraint of Windows or Aqua
@@ -815,7 +813,6 @@ entry.test	fail	entry-17.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.4	1	bug	a difference from wish with no rule
 entry.test	fail	entry-18.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
-entry.test	fail	entry-25.3	1	bug	a difference from wish with no rule
 event.test	fail	event-3.1(click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-4.1(double-click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-4.2(double-click-drag)	1	bug	a difference from wish with no rule
@@ -1037,7 +1034,6 @@ frame.test	skip	frame-3.20	1	platform	a property of a real X11 display: a second
 frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	fail	frame-3.22	1	bug	a difference from wish with no rule
 frame.test	fail	frame-6.3	1	bug	a difference from wish with no rule
-frame.test	fail	frame-7.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-9.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-10.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-12.2	1	bug	a difference from wish with no rule
@@ -1193,7 +1189,6 @@ imgPhoto.test	fail	imgPhoto-1.5	1	bug	a difference from wish with no rule
 imgPhoto.test	fail	imgPhoto-1.6	1	bug	a difference from wish with no rule
 imgPhoto.test	fail	imgPhoto-1.7	1	message	the error message differs from wish
 imgPhoto.test	fail	imgPhoto-1.8	1	message	the error message differs from wish
-imgPhoto.test	fail	imgPhoto-2.2	1	bug	a difference from wish with no rule
 imgPhoto.test	fail	imgPhoto-4.3	1	message	wish gives an error and ztk does not
 imgPhoto.test	fail	imgPhoto-4.6	1	bug	a difference from wish with no rule
 imgPhoto.test	fail	imgPhoto-4.7	1	feature	a subcommand or an option that ztk does not have
@@ -1742,7 +1737,6 @@ scale.test	fail	scale-20.4	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.6	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.7	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.8	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-2.3	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.12	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.12.1	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.14	1	tcl	tcltest skips it in wish too
@@ -1943,7 +1937,6 @@ send.test	fail	send-13.1	1	feature	a second wish through a pipe; the runs of ztk
 send.test	fail	send-13.2	1	bug	a difference from wish with no rule
 send.test	skip	send-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-15.1	1	internals	a C test command of the Tk test binary
-spinbox.test	fail	spinbox-2.3	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.5	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.7	1	fonts	the metrics of the fonts of an X server
@@ -1982,7 +1975,6 @@ spinbox.test	fail	spinbox-8.17	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-8.18	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-10.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.11	1	platform	a constraint of Windows or Aqua
-spinbox.test	fail	spinbox-13.12	1	message	the error message differs from wish
 spinbox.test	skip	spinbox-13.13	1	platform	a constraint of Windows or Aqua
 spinbox.test	skip	spinbox-13.14	1	platform	a constraint of Windows or Aqua
 spinbox.test	skip	spinbox-13.14.1	1	platform	a constraint of Windows or Aqua
@@ -2003,7 +1995,6 @@ spinbox.test	fail	spinbox-20.9	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.10	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.12	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-24.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-25.3	1	bug	a difference from wish with no rule
 text.test	fail	text-1.59	1	bug	a difference from wish with no rule
 text.test	fail	text-1.63	1	bug	a difference from wish with no rule
 text.test	fail	text-1.67	1	bug	a difference from wish with no rule
@@ -3516,7 +3507,6 @@ ttk/entry.test	fail	entry-3.6	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-6.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-8.1	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-8.2	1	message	wish gives an error and ztk does not
-ttk/entry.test	fail	entry-11.2	1	bug	a difference from wish with no rule
 ttk/image.test	fail	image-1.1	1	message	wish gives an error and ztk does not
 ttk/labelframe.test	fail	labelframe-2.1	1	message	wish gives an error and ztk does not
 ttk/labelframe.test	fail	labelframe-2.2	1	message	wish gives an error and ztk does not
@@ -3585,7 +3575,6 @@ ttk/spinbox.test	skip	spinbox-2.4	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	fail	spinbox-4.0	1	bug	a difference from wish with no rule
 ttk/spinbox.test	fail	spinbox-4.1	1	bug	a difference from wish with no rule
 ttk/spinbox.test	fail	spinbox-4.2	1	bug	a difference from wish with no rule
-ttk/spinbox.test	fail	spinbox-11.2	1	bug	a difference from wish with no rule
 ttk/treeview.test	fail	treeview-1.4	1	message	the error message differs from wish
 ttk/treeview.test	fail	treeview-1.5	1	message	the error message differs from wish
 ttk/treeview.test	fail	treeview-3.11	1	message	wish gives an error and ztk does not

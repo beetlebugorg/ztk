@@ -527,3 +527,15 @@ test "lifetime: a release binding that destroys its toplevel ends the event" {
     try t.expectEqualStrings("0 0 0", try h.eval("list [winfo exists .u] [winfo exists .v] [winfo exists .w]"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "life: a value of info commands keeps the name after a destroy and an image delete" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The value of `info commands` keeps the text of the command name, so
+    // the name must outlive the widget and the image (entry-2.3 of Tk).
+    _ = try h.eval("proc f {} { entry .f; set r [info commands .f]; destroy .f; update; return $r }");
+    try t.expectEqualStrings(".f", try h.eval("f"));
+    _ = try h.eval("proc g {} { image create photo im1; set r [info commands im1]; image delete im1; update; return $r }");
+    try t.expectEqualStrings("im1", try h.eval("g"));
+}
