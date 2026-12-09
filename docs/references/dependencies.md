@@ -108,3 +108,7 @@ So a build with `-Dheif` is a choice of the person who builds it. The license te
 
 The backend links no library. `src/platform/wl/wire.zig` is a client of the wire protocol on the Unix socket of the compositor, and `src/platform/wl/xkb.zig` reads the key map of the compositor. [Wayland](wayland.md) lists the protocol documents and the files of `wayland-protocols` that they follow. The build option `-Dbackends=direct,headless` leaves the backend out.
 
+
+## CEF (the Chromium engine of ztk::webview)
+
+ztk holds and links no part of CEF or Chromium. `src/webview/cef_capi_linux.zig` holds the types of the C API of CEF, which `tools/cef-capi.tcl` writes from the headers of CEF with `zig translate-c`: the headers are Copyright (c) 2008-2020 Marshall A. Greenblatt and Copyright (c) 2006-2009 Google Inc., under the BSD 3-Clause license (`licenses/cef-license.txt`). The engine itself is the package `chromium` of `ztk get` (beetlebugorg/ztk-chromium), with the licenses of CEF and Chromium in its folder `licenses/`.
