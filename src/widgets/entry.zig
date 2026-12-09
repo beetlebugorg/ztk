@@ -305,6 +305,12 @@ pub fn writeVar(w: *Widget) void {
     d.writing = true;
     defer d.writing = false;
     it.setVar(name, .{ .str = value }) catch {};
+    // A write trace can change the value: the entry shows the value that
+    // the variable has after it, as in Tk.
+    if (w.life == .dead) return;
+    const now = (it.getVarOpt(name) catch null) orelse return;
+    if (w.life == .dead) return;
+    showValue(w, now);
 }
 
 fn readVar(w: *Widget) void {
