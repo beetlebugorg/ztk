@@ -29,9 +29,18 @@
 //!     browser process, where `on_process_message_received` gives the
 //!     text to the hub.
 //!
-//! The types of the C API are in `cef_capi_linux.zig`, which
-//! `tools/cef-capi.tcl` writes from the headers of CEF. This version
-//! runs on Linux with glibc; macOS and Windows come later.
+//! On macOS CEF has no loop on its own thread: its UI thread is the main
+//! thread of ztk, which runs `cef_do_message_loop_work` when CEF asks
+//! for it (`external_message_pump`, `cef_mac.zig`), so each task and
+//! each handler runs on the main thread. The library is the framework
+//! of the package; the subprocesses are this program, as on Linux, with
+//! no helper app. A key gives CEF the key code of macOS (`wk.special`),
+//! because CEF makes an NSEvent of it.
+//!
+//! The types of the C API are in `cef_capi_linux.zig` and
+//! `cef_capi_macos.zig`, which `tools/cef-capi.tcl` writes from the
+//! headers of CEF. This version runs on Linux with glibc and on macOS;
+//! Windows comes later.
 //!
 //! References: the C API of CEF (BSD license, `include/capi/` of the
 //! package), and its rule of the reference counts: a struct that a
@@ -43,11 +52,13 @@ const std = @import("std");
 const builtin = @import("builtin");
 const packages = @import("../bundle/packages.zig");
 const hub = @import("hub.zig");
-const c = @import("cef_capi_linux.zig");
+const is_mac = builtin.os.tag == .macos;
+const c = if (is_mac) @import("cef_capi_macos.zig") else @import("cef_capi_linux.zig");
+const mac = @import("cef_mac.zig");
 
-/// Linux with glibc: a static program of musl has no `dlopen` of a
-/// glibc library.
-pub const supported = builtin.os.tag == .linux and builtin.abi.isGnu();
+/// Linux with glibc (a static program of musl has no `dlopen` of a
+/// glibc library), and macOS.
+pub const supported = (builtin.os.tag == .linux and builtin.abi.isGnu()) or is_mac;
 
 /// The version of the C API of CEF that the types are for.
 const api_version = 15600;
@@ -99,7 +110,12 @@ const Fns = struct {
     cef_process_message_create: *const fn ([*c]const c.cef_string_t) callconv(.c) [*c]c.cef_process_message_t,
     cef_v8_value_create_function: *const fn ([*c]const c.cef_string_t, [*c]c.cef_v8_handler_t) callconv(.c) [*c]c.cef_v8_value_t,
     cef_v8_context_get_current_context: *const fn () callconv(.c) [*c]c.cef_v8_context_t,
+    cef_do_message_loop_work: *const fn () callconv(.c) void,
 };
+
+/// The library in the folder of the package: `libcef.so`, or the
+/// framework on macOS.
+const lib_name = if (is_mac) "Chromium Embedded Framework.framework/Chromium Embedded Framework" else "libcef.so";
 
 var f: Fns = undefined;
 var lib: ?std.DynLib = null;
@@ -109,9 +125,9 @@ var state: enum { closed, ready, failed } = .closed;
 /// the version of the C API.
 fn loadLib(dir: []const u8) bool {
     var buf: [std.fs.max_path_bytes]u8 = undefined;
-    const path = std.fmt.bufPrint(&buf, "{s}/libcef.so", .{dir}) catch return false;
+    const path = std.fmt.bufPrint(&buf, "{s}/" ++ lib_name, .{dir}) catch return false;
     var d = std.DynLib.open(path) catch {
-        setReason("the Chromium engine of {s} does not load (libcef.so)", .{dir});
+        setReason("the Chromium engine of {s} does not load (" ++ lib_name ++ ")", .{dir});
         return false;
     };
     const info = @typeInfo(Fns).@"struct";
@@ -182,9 +198,11 @@ fn release(p: anytype) void {
 var app: c.cef_app_t = undefined;
 var render_process: c.cef_render_process_handler_t = undefined;
 var v8_handler: c.cef_v8_handler_t = undefined;
+var browser_process: c.cef_browser_process_handler_t = undefined;
 
 fn initApp() void {
-    app = .{ .base = staticBase(c.cef_app_t), .on_before_command_line_processing = onCommandLine, .get_render_process_handler = getRenderProcess };
+    app = .{ .base = staticBase(c.cef_app_t), .on_before_command_line_processing = onCommandLine, .get_render_process_handler = getRenderProcess, .get_browser_process_handler = getBrowserProcess };
+    browser_process = .{ .base = staticBase(c.cef_browser_process_handler_t), .on_schedule_message_pump_work = onSchedule };
     render_process = .{ .base = staticBase(c.cef_render_process_handler_t), .on_context_created = onContextCreated };
     v8_handler = .{ .base = staticBase(c.cef_v8_handler_t), .execute = onV8Call };
 }
@@ -192,7 +210,12 @@ fn initApp() void {
 fn onCommandLine(_: [*c]c.cef_app_t, _: [*c]const c.cef_string_t, cl: [*c]c.struct__cef_command_line_t) callconv(.c) void {
     // The headless platform of Ozone draws with no display, and the
     // offscreen path needs no GPU.
-    const pairs = [_][2][]const u8{ .{ "ozone-platform", "headless" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } };
+    // macOS: the keychain of the user is not asked for the storage of
+    // the profile.
+    const pairs = if (is_mac)
+        [_][2][]const u8{ .{ "use-mock-keychain", "" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } }
+    else
+        [_][2][]const u8{ .{ "ozone-platform", "headless" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } };
     for (pairs) |p| {
         var k = str(p[0]);
         defer freeStr(&k);
@@ -204,6 +227,20 @@ fn onCommandLine(_: [*c]c.cef_app_t, _: [*c]const c.cef_string_t, cl: [*c]c.stru
             cl.*.append_switch_with_value.?(cl, &k, &v);
         }
     }
+}
+
+fn getBrowserProcess(_: [*c]c.cef_app_t) callconv(.c) [*c]c.cef_browser_process_handler_t {
+    return &browser_process;
+}
+
+/// macOS: CEF asks for `cef_do_message_loop_work` in `delay_ms`
+/// (`cef_mac.zig`). Linux runs the loop of CEF on its own thread.
+fn onSchedule(_: [*c]c.cef_browser_process_handler_t, delay_ms: i64) callconv(.c) void {
+    if (is_mac) mac.schedule(delay_ms);
+}
+
+fn doWork() callconv(.c) void {
+    f.cef_do_message_loop_work();
 }
 
 fn getRenderProcess(_: [*c]c.cef_app_t) callconv(.c) [*c]c.cef_render_process_handler_t {
@@ -295,7 +332,7 @@ pub fn open(io_or_null: ?std.Io) error{Unavailable}!void {
         return error.Unavailable;
     };
     if (comptime !supported) {
-        setReason("the Chromium engine of {s} runs on Linux for now", .{dir});
+        setReason("the Chromium engine of {s} runs on Linux and macOS for now", .{dir});
         return error.Unavailable;
     }
     state = .failed;
@@ -325,17 +362,29 @@ fn start(io: std.Io, a: std.mem.Allocator, dir: []const u8) bool {
     // The sandbox of Chromium on Linux needs chrome-sandbox with the set
     // user id of root, which a download into a cache cannot have.
     s.no_sandbox = 1;
-    s.multi_threaded_message_loop = 1;
+    // macOS has no loop of CEF on its own thread: the main loop of ztk
+    // runs its work (`cef_mac.zig`).
+    if (is_mac) {
+        s.external_message_pump = 1;
+        s.framework_dir_path = str(std.fs.path.join(a, &.{ dir, "Chromium Embedded Framework.framework" }) catch return false);
+    } else s.multi_threaded_message_loop = 1;
     s.windowless_rendering_enabled = 1;
     s.command_line_args_disabled = 1;
     s.log_severity = c.LOGSEVERITY_ERROR;
     s.browser_subprocess_path = str(exe);
-    s.resources_dir_path = str(dir);
-    s.locales_dir_path = str(std.fs.path.join(a, &.{ dir, "locales" }) catch return false);
+    // The resources and the locales: in the folder of the package, or in
+    // Resources of the framework on macOS.
+    const res = if (is_mac) std.fs.path.join(a, &.{ dir, "Chromium Embedded Framework.framework", "Resources" }) catch return false else dir;
+    s.resources_dir_path = str(res);
+    s.locales_dir_path = str(if (is_mac) res else std.fs.path.join(a, &.{ dir, "locales" }) catch return false);
     s.root_cache_path = str(profile);
     s.cache_path = str(profile);
     s.log_file = str(std.fs.path.join(a, &.{ profile, "cef.log" }) catch return false);
-    defer inline for (.{ "browser_subprocess_path", "resources_dir_path", "locales_dir_path", "root_cache_path", "cache_path", "log_file" }) |n| freeStr(&@field(s, n));
+    defer inline for (.{ "browser_subprocess_path", "resources_dir_path", "locales_dir_path", "root_cache_path", "cache_path", "log_file", "framework_dir_path" }) |n| freeStr(&@field(s, n));
+    if (is_mac and !mac.open(doWork)) {
+        setReason("the Chromium engine needs the run loop of macOS", .{});
+        return false;
+    }
     if (f.cef_initialize(&args, &s, &app, null) != 1) {
         setReason("the Chromium engine of {s} did not start (see {s}/cef.log)", .{ dir, profile });
         return false;
@@ -739,6 +788,16 @@ fn keyOn(v: *View, cmd: *const Cmd) void {
     ev.modifiers = mods;
     ev.windows_key_code = windowsKey(keysym);
     ev.native_key_code = @intCast(keysym);
+    // macOS: CEF makes an NSEvent of the key, which needs the key code of
+    // macOS and the character of NSEvent for a key with no text.
+    if (is_mac) {
+        ev.native_key_code = 0;
+        if (@import("wk.zig").special(keysym)) |sp| {
+            ev.native_key_code = sp.code;
+            ev.character = sp.char;
+            ev.unmodified_character = sp.char;
+        }
+    }
     ev.type = if (press) c.KEYEVENT_RAWKEYDOWN else c.KEYEVENT_KEYUP;
     h.*.send_key_event.?(h, &ev);
     if (!press) return;

@@ -615,7 +615,9 @@ pub fn scroll(v: *View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
 /// The key code of a Mac keyboard and the character of `NSEvent` for a
 /// keysym with no text, such as an arrow (the function keys of
 /// NSEvent.h).
-const Special = struct { sym: u32, code: u16, char: u16 };
+/// A key with no text: its X keysym, its key code of macOS, and the
+/// character of NSEvent for it. The Chromium engine uses it too.
+pub const Special = struct { sym: u32, code: u16, char: u16 };
 const specials = [_]Special{
     .{ .sym = 0xff0d, .code = 0x24, .char = 0x0d }, // Return
     .{ .sym = 0xff8d, .code = 0x4c, .char = 0x03 }, // KP_Enter
@@ -634,7 +636,7 @@ const specials = [_]Special{
     .{ .sym = 0xff54, .code = 0x7d, .char = 0xf701 }, // Down
 };
 
-fn special(sym: u32) ?Special {
+pub fn special(sym: u32) ?Special {
     for (specials) |s| if (s.sym == sym) return s;
     // F1 to F12: 0xffbe and up, the characters 0xf704 and up.
     const fcodes = [_]u16{ 0x7a, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6d, 0x67, 0x6f };
