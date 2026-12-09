@@ -11,7 +11,7 @@ async function core() {
   if (ex) return ex;
   const instance = await WebAssembly.instantiate(await compileModule(), {
     // The build runs no script and draws no text, so it needs no font.
-    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1 },
+    env: { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {} },
   });
   ex = instance.exports;
   return ex;

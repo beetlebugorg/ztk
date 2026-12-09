@@ -629,6 +629,162 @@ function cpu(canvas, ex, alpha = false) {
   };
 }
 
+/// The imports of the fonts of the browser (src/platform/webtext.zig): the
+/// text of a character that Inter and JetBrains Mono lack, such as Hangul,
+/// kana, Han, Devanagari, Thai, Arabic, or an emoji, measured and drawn
+/// with a 2D canvas, so the fonts of the system show it. A glyph is one
+/// cluster of the text (Intl.Segmenter), or a phrase of a script that
+/// joins its letters or runs from right to left, so the canvas joins and
+/// orders it. Its id names its text in `glyphs`, the same for each face;
+/// a full table gives 0, no glyph. A face is a CSS family, a weight, and
+/// a style, with units of a thousandth of the em. With no OffscreenCanvas
+/// (Node), each character has no glyph, as with no import at all.
+export function browserText(memory) {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(64, 64) : null;
+  const ctx = canvas ? canvas.getContext("2d", { willReadFrequently: true }) : null;
+  const graphemes = typeof Intl === "object" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  const faces = [];
+  const glyphs = [""];
+  const colors = [false];
+  const ids = new Map();
+  let shaped = [];
+  let pixels = null;
+  // The scripts that join their letters or run from right to left.
+  const joins = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Adlam}\p{Script=Mandaic}\p{Script=Samaritan}]/u;
+  const emoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+  const generic = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "emoji", "math"]);
+  const font = (face, px) => {
+    const f = faces[face] || faces[0];
+    return `${f.style} ${f.weight} ${px}px ${f.family}`;
+  };
+  const idOf = (text) => {
+    let id = ids.get(text);
+    if (id !== undefined) return id;
+    if (glyphs.length > 0xffff) return 0;
+    id = glyphs.length;
+    glyphs.push(text);
+    colors.push(emoji.test(text));
+    ids.set(text, id);
+    return id;
+  };
+  const mem = () => memory().buffer;
+  const clusters = (text) => graphemes ? Array.from(graphemes.segment(text), (s) => s.segment) : Array.from(text);
+  return {
+    ztk_text_open(p, n, weight, italic) {
+      if (!ctx) return -1;
+      const name = dec.decode(new Uint8Array(mem(), p, n));
+      const family = generic.has(name) ? name : `"${name.replace(/["\\]/g, "")}", sans-serif`;
+      faces.push({ family, weight: Math.min(Math.max(weight, 1), 1000), style: italic ? "italic" : "normal" });
+      return faces.length - 1;
+    },
+    ztk_text_metrics(face, out) {
+      if (!ctx) return;
+      ctx.font = font(face, 1000);
+      const m = ctx.measureText("Hg");
+      const up = m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent ?? 800;
+      const down = m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent ?? 200;
+      new Int32Array(mem(), out, 3).set([Math.round(up), -Math.round(down), 0]);
+    },
+    ztk_text_glyph: (cp) => (ctx && cp >= 0x20 && !(cp >= 0x7f && cp < 0xa0) ? idOf(String.fromCodePoint(cp)) : 0),
+    ztk_text_advance(face, g) {
+      if (!ctx || !glyphs[g]) return 0;
+      ctx.font = font(face, 1000);
+      return Math.round(ctx.measureText(glyphs[g]).width);
+    },
+    ztk_text_shape(face, em, p, n, widthOut) {
+      shaped = [];
+      if (!ctx) return 0;
+      const text = dec.decode(new Uint8Array(mem(), p, n));
+      ctx.font = font(face, em);
+      // The pieces: one cluster each, but a run of clusters of a script
+      // that joins, with the spaces between them, is one piece.
+      const pieces = [];
+      const parts = clusters(text);
+      for (let i = 0; i < parts.length; i++) {
+        const c = parts[i];
+        const last = pieces[pieces.length - 1];
+        if (last && last.join) {
+          if (joins.test(c)) { last.text += c; continue; }
+          if (/^\s+$/u.test(c)) {
+            let j = i + 1;
+            while (j < parts.length && /^\s+$/u.test(parts[j])) j++;
+            if (j < parts.length && joins.test(parts[j])) { last.text += c; continue; }
+          }
+        }
+        pieces.push({ text: c, join: joins.test(c) });
+      }
+      let prefix = "";
+      let bytes = 0;
+      for (const piece of pieces) {
+        const x = prefix ? ctx.measureText(prefix).width : 0;
+        const id = idOf(piece.text);
+        shaped.push(id, x, bytes, colors[id] ? 1 : 0);
+        prefix += piece.text;
+        bytes += enc.encode(piece.text).length;
+      }
+      new Float32Array(mem(), widthOut, 1)[0] = ctx.measureText(text).width;
+      return pieces.length;
+    },
+    ztk_text_glyphs(out) {
+      const u = new Uint32Array(mem(), out, shaped.length);
+      const f = new Float32Array(mem(), out, shaped.length);
+      for (let i = 0; i < shaped.length; i += 4) {
+        u[i] = shaped[i];
+        f[i + 1] = shaped[i + 1];
+        u[i + 2] = shaped[i + 2];
+        u[i + 3] = shaped[i + 3];
+      }
+    },
+    ztk_text_raster(face, g, em, subX, out) {
+      const box = new Int32Array(mem(), out, 4);
+      box.set([0, 0, 0, 0]);
+      pixels = null;
+      const text = glyphs[g];
+      if (!ctx || !text) return;
+      ctx.font = font(face, em);
+      const m = ctx.measureText(text);
+      const left = Math.floor(subX - (m.actualBoundingBoxLeft || 0)) - 1;
+      const right = Math.ceil(subX + (m.actualBoundingBoxRight || m.width)) + 1;
+      const top = Math.floor(-(m.actualBoundingBoxAscent || em)) - 1;
+      const bottom = Math.ceil(m.actualBoundingBoxDescent || 0) + 1;
+      const w = right - left;
+      const h = bottom - top;
+      if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return;
+      if (canvas.width < w) canvas.width = w;
+      if (canvas.height < h) canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = font(face, em);
+      ctx.fillStyle = "#fff";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(text, subX - left, -top);
+      const rgba = ctx.getImageData(0, 0, w, h).data;
+      pixels = new Uint8Array(w * h);
+      for (let i = 0; i < pixels.length; i++) pixels[i] = rgba[i * 4 + 3];
+      box.set([w, h, left, top]);
+    },
+    ztk_text_color(face, g, em, w, h, top) {
+      pixels = null;
+      const text = glyphs[g];
+      if (!ctx || !text || !colors[g] || w > 4096 || h > 4096) return false;
+      if (canvas.width < w) canvas.width = w;
+      if (canvas.height < h) canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = font(face, em);
+      ctx.fillStyle = "#000";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(text, 0, -top);
+      pixels = ctx.getImageData(0, 0, w, h).data;
+      return true;
+    },
+    ztk_text_pixels(out) {
+      if (pixels) new Uint8Array(mem(), out, pixels.length).set(pixels);
+      pixels = null;
+    },
+  };
+}
+
 /// Starts ztk.wasm on a canvas. `mount` is the API for a page. Options:
 /// module or wasm (the module, or the URL of ztk.wasm), renderer ("auto",
 /// "webgpu", "webgl2", or "cpu"), colorSpace ("srgb" or "display-p3" for
@@ -796,6 +952,7 @@ export async function start(firstCanvas, options = {}) {
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
       ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_share: share,
+      ...browserText(() => ex.memory),
       ztk_now_ms: () => performance.now(),
       ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),

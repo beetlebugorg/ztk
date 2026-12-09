@@ -31,7 +31,18 @@ pub const FaceMetrics = struct {
 /// line origin, and the byte index of its cluster in the text.
 /// `face` is 0 for the face of the font of the run, and k for the
 /// fallback face k of that font (`Font.fallback`, k links along).
-pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32, face: u8 = 0 };
+/// `color` marks a glyph of a system shaper with an image in color, such
+/// as an emoji, which `VTable.color` draws.
+pub const Glyph = struct { id: u16, x: f32, y: f32, cluster: u32, face: u8 = 0, color: bool = false };
+
+/// The box of the image of a glyph in color, in device pixels from its
+/// origin at an em size: one em up, 0.3 em down, and 1.4 em wide, so the
+/// place of a cached image needs no record of its own.
+pub fn colorBox(em_px: f32) struct { left: i32, top: i32, w: u32, h: u32 } {
+    const up: i32 = @intFromFloat(@ceil(em_px));
+    const down: i32 = @intFromFloat(@ceil(em_px * 0.3));
+    return .{ .left = 0, .top = -up, .w = @intFromFloat(@ceil(em_px * 1.4)), .h = @intCast(up + down) };
+}
 
 pub const System = struct {
     ctx: *anyopaque,
@@ -59,6 +70,10 @@ pub const System = struct {
         /// with `face` k comes from it. Null when the face has no such
         /// fallback.
         fallback: ?*const fn (ctx: *anyopaque, face: u32, k: u8) ?u32 = null,
+        /// The image in color of a glyph with `color`, in the box of
+        /// `colorBox` for `em_px`: straight RGBA, 4 bytes for each pixel.
+        /// Null when it has none.
+        color: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, face: u32, glyph: u16, em_px: f32) anyerror!?[]u8 = null,
     };
 
     pub fn open(s: System, desc: FontDesc) ?u32 {

@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-scripts.mjs: labels with text that the built-in
+     fonts lack, drawn with the fonts of the browser. ?renderer= picks
+     the renderer. -->
+<meta charset="utf-8">
+<title>ztk scripts</title>
+<style>body { margin: 0; background: #fff; }</style>
+<div id="app" style="width:600px;height:400px"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+const renderer = new URLSearchParams(location.search).get("renderer") || "auto";
+try {
+  const app = await ztk.mount(document.getElementById("app"), {
+    size: "fill", renderer,
+    script: `
+      foreach {w text} {.han 한 .guk 국 .smile 😀 .hello 안녕하세요 .latin abc .mixed {ab 한c} .arabic {مرحبا بالعالم} .hindi नमस्ते} {
+        label $w -text $text -font {TkDefaultFont 24}
+        pack $w -anchor w
+      }
+    `,
+  });
+  window.app = app;
+  window.ready = { ok: true, renderer: app.renderer };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>
