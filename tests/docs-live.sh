@@ -9,8 +9,8 @@
 # that the reader changed keeps its value when the code keeps its first
 # value, a new first value in the code wins, and an error keeps the last
 # good window. X-ray then draws boxes, and Inspect sets -cursor on the
-# first widget and writes it into the code. The stress button adds
-# 1,000 labels. The classic theme runs last. A drag of the grip of each
+# first widget and writes it into the code. The classic theme and the
+# theme Pixel run last. A drag of the grip of each
 # window with data-resize must change the canvas, the toplevel, and the
 # layout, and give a container .cards that wraps more lines.
 # Use: tests/docs-live.sh [page folder ...]     (after: zig build wasm)
@@ -81,7 +81,7 @@ for item in live:
     fail |= not ok
     print(("ok" if ok else "FAIL") + f" {tag}: {name} runs and equals its shot: {share*100:.3f} % of the pixels differ by more than 2 levels, worst {worst}")
 c = r.get("checks", {})
-for key, want in (("kept", "2"), ("added", "5"), ("changed", "3"), ("error", "invalid command name \"no_such_command\""), ("stayed", "5"), ("boxes", "yes"), ("cursor", "hand2"), ("written", "yes"), ("classic", "classic"), ("stress", "1000")):
+for key, want in (("kept", "2"), ("added", "5"), ("changed", "3"), ("error", "invalid command name \"no_such_command\""), ("stayed", "5"), ("boxes", "yes"), ("cursor", "hand2"), ("written", "yes"), ("classic", "classic"), ("pixel", "pixel")):
     got = c.get(key)
     ok = got == want
     fail |= not ok

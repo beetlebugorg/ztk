@@ -13,7 +13,7 @@ The site build makes each picture that a headless run of ztk can make (ztk#831).
 
 A stored file with the name of a made picture fails the site build.
 
-The pictures of the reference (`tools/ref-looks.tcl`) and the contact sheets are also made at each build of the site.
+The pictures of the reference (`tools/ref-looks.tcl`) and the contact sheets are also made at each build of the site. The pictures `theme-NAME-SCHEME.png` of the page Themes are `examples/theme-gallery.tcl` in each theme of `ztk::style themes`, from `tools/site-prepare.tcl`.
 
 ## The samples of the widgets
 

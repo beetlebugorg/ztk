@@ -112,7 +112,7 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 | `phosphor` | A green text terminal: green text on a black screen, the monospace font, square corners, and a selection in reverse video. No glow. The same in light and dark. |
 | `blueprint` | A technical drawing: ink on drafting paper in light, and white lines on blueprint blue in dark. Square corners, lines of 1 pixel, and the monospace font in the fields. |
 
-The [Themed widgets page](widgets/ttk.md) shows one window in both themes.
+The [Themed widgets page](widgets/ttk.md) shows one window in the modern and classic themes. The page [Themes](themes.md) has one live window in each theme, with a picture of each.
 
 ### Ember
 
