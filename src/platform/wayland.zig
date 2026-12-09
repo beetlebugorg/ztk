@@ -349,6 +349,15 @@ pub const Wayland = struct {
     /// A configure of the toplevel changed the size: the next configure
     /// of the xdg surface gives a frame.
     size_changed: bool = false,
+    /// A configure that changed the size waits for its ack until a frame
+    /// of that size commits (`commit`): the ack and the buffer go in one
+    /// commit, so the compositor shows no old frame at the new size. 0 for none.
+    ack_serial: u32 = 0,
+    ack_size: geom.Size = .{},
+    /// The commits since the configure of `ack_serial` with a frame of another size.
+    ack_misses: u8 = 0,
+    /// The logical size of the frame that draws now (`Frame.logical_w`).
+    draw_size: geom.Size = .{},
     /// The version of `wl_data_device_manager`.
     data_version: u32 = 0,
     /// The kinds of drops that the main window accepts, and the drag of
@@ -813,7 +822,14 @@ pub const Wayland = struct {
             },
             I.xdg_surface => {
                 const serial = a.uint();
-                w.req(e.id, 4, .{serial});
+                // A new size of the toplevel, or a configure after one
+                // that waits: the ack goes with the frame of the size.
+                const wait = e.id == w.xdg_surface and w.configured and (w.size_changed or w.ack_serial != 0);
+                if (wait) {
+                    w.ack_serial = serial;
+                    w.ack_size = if (w.window) |win| win.size else .{};
+                    w.ack_misses = 0;
+                } else w.req(e.id, 4, .{serial});
                 if (w.popById(e.id, .xdg_surface)) |p| {
                     if (p.configured) return;
                     p.configured = true;
@@ -2301,6 +2317,7 @@ pub const Wayland = struct {
         const scene = &frame.scene;
         const surface = w.surface;
         if (surface == 0) return;
+        w.draw_size = .{ .w = frame.logical_w, .h = frame.logical_h };
         if (vk_on) if (w.gpu) |v| {
             v.syncExternals(&w.atlas);
             if (w.drawGpu(v, win, scene)) return else |e| w.stopGpu(e);
@@ -2314,7 +2331,8 @@ pub const Wayland = struct {
     fn drawCpu(w: *Wayland, win: *Window, scene: *const Scene, patches: []const scene_mod.AtlasPatch) !void {
         const t0 = nowUs();
         const drawn = try w.back.draw(w.gpa, scene, &w.atlas, patches);
-        if (drawn.damage.n == 0) return;
+        // A configure that waits for its ack gets a commit with the same picture.
+        if (drawn.damage.n == 0 and w.ack_serial == 0) return;
         const t1 = nowUs();
         const format = if (w.shm_xbgr) shm_xbgr8888 else shm_xrgb8888;
         const buf = try w.freeBufferFor(&w.bufs, scene.width, scene.height, format);
@@ -2333,10 +2351,23 @@ pub const Wayland = struct {
     /// commits it. No damage range means the whole buffer.
     fn commit(w: *Wayland, win: *Window, buffer: u32, width: u32, height: u32, damage: []const renderer.Rect) void {
         const surface = w.surface;
-        w.setGeometry(&w.csd, w.xdg_surface, win.size);
+        // The size that the frame was drawn for: a configure that came
+        // after the draw started gets its own frame.
+        const size = if (w.draw_size.w > 0 and w.draw_size.h > 0) w.draw_size else win.size;
+        if (w.ack_serial != 0) {
+            const match = size.w == w.ack_size.w and size.h == w.ack_size.h;
+            // A frame of another size three times (the app keeps a
+            // size of its own): the ack goes now, so the resize goes on.
+            w.ack_misses +|= @intFromBool(!match);
+            if (match or w.ack_misses > 2) {
+                w.req(w.xdg_surface, 4, .{w.ack_serial});
+                w.ack_serial = 0;
+            }
+        }
+        w.setGeometry(&w.csd, w.xdg_surface, size);
         // The scale: a viewport for the fractional scale, or the integer buffer scale.
         if (w.viewport != 0) {
-            w.req(w.viewport, 2, .{ win.size.w, win.size.h });
+            w.req(w.viewport, 2, .{ size.w, size.h });
         } else if (w.compositor_version >= 3) {
             w.req(surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
@@ -2876,7 +2907,7 @@ pub const Wayland = struct {
     /// that equals the last one commits no buffer.
     fn drawGpu(w: *Wayland, v: *vulkan.Vulkan, win: *Window, scene: *const Scene) !void {
         const h = sceneHash(scene, &w.atlas);
-        if (h == w.scene_hash) return;
+        if (h == w.scene_hash and w.ack_serial == 0) return;
         const b = try w.gpuBufferFor(v, scene.width, scene.height);
         v.setTarget(b.target);
         try v.draw(scene, &w.atlas);

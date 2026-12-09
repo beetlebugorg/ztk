@@ -1,0 +1,1 @@
+- **Wayland live resize** (ztk#1938): During a drag of the window edge, ztk sends the ack of each new size with the commit of the frame drawn at that size. Before, it sent the ack at once and the next commit could carry the frame of the old size, so the compositor showed a stale or stretched frame.
