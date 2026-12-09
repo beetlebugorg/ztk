@@ -174,5 +174,15 @@ void ANativeActivity_onCreate(ANativeActivity *activity, void *saved, size_t sav
     (*env)->CallVoidMethod(env, col, add, lv);
     failed(env, "addView");
     (*env)->CallVoidMethod(env, act, (*env)->GetMethodID(env, ac, "setContentView", "(Landroid/view/View;)V"), col);
-    if (!failed(env, "setContentView")) LOG("views shown");
+    failed(env, "setContentView");
+    // The theme of an app with Java code has an action bar, and with the
+    // edge-to-edge of targetSdk 35 and later it covers the top of the
+    // content, where the Button is (ztk#1907). The views of ztk show in a
+    // dialog with no title; the probe hides the bar.
+    jobject bar = (*env)->CallObjectMethod(env, act, (*env)->GetMethodID(env, ac, "getActionBar", "()Landroid/app/ActionBar;"));
+    if (!failed(env, "getActionBar") && bar) {
+        jclass barc = (*env)->GetObjectClass(env, bar);
+        (*env)->CallVoidMethod(env, bar, (*env)->GetMethodID(env, barc, "hide", "()V"));
+    }
+    if (!failed(env, "hide")) LOG("views shown");
 }
