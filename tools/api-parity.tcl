@@ -35,7 +35,7 @@ proc readfile {path} {
 
 # The widget classes of ztk: the list of tools/api-index.tcl.
 set classes {}
-foreach cmd {
+set widgets {
     frame label button checkbutton radiobutton entry spinbox scale scrollbar
     listbox canvas labelframe message panedwindow menubutton menu toplevel
     text ttk::frame ttk::label ttk::button ttk::checkbutton
@@ -43,7 +43,8 @@ foreach cmd {
     ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip
     ttk::labelframe ttk::notebook ttk::panedwindow ttk::menubutton
     ttk::treeview ztk::terminal ztk::badge ztk::webview
-} {
+}
+foreach cmd $widgets {
     if {[llength [info commands $cmd]] == 0} continue
     set w .parity[incr n]
     if {[catch {$cmd $w}]} continue
@@ -66,7 +67,9 @@ set tkcmds {
 }
 foreach cmd [lsort [info commands ::ztk::*]] {
     set cmd [string trimleft $cmd :]
-    if {![dict exists $classes $cmd]} { lappend tkcmds $cmd }
+    # A widget that a headless app can not create, such as ztk::webview
+    # with no web engine, is still a widget, not a command.
+    if {![dict exists $classes $cmd] && $cmd ni $widgets} { lappend tkcmds $cmd }
 }
 
 # The Zig API: the Tk command and the option fields of each kind.
@@ -100,11 +103,11 @@ set covers {
     accessible ztk::accessible toast ztk::toast has ztk::has platformOs ztk::platform
     tooltip ztk::tooltip popup tk_popup messageBox tk_messageBox chooseColor tk_chooseColor
     getOpenFile tk_getOpenFile getSaveFile tk_getSaveFile chooseDirectory tk_chooseDirectory
-    styleAdd ztk::style classAdd ztk::class ttkStyleConfigure ttk::style
+    styleAdd ztk::style classAdd ztk::class ttkStyleSet ttk::style
     bindtagsGet bindtags fontCreate font imageCreatePhoto image optionAdd option
-    selectionGet selection tkAppname tk tkwaitVariable tkwait
-    clockGet ztk::clock snapshot ztk::snapshot widgetTree ztk::tree recentAdd ztk::recent
-    taskbarProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
+    selectionGet selection tkGetAppname tk tkwaitVariable tkwait
+    clockGet ztk::clock snapshot ztk::snapshot tree ztk::tree recentAdd ztk::recent
+    taskbarSetProgress ztk::taskbar hotkeyAdd ztk::hotkey limitCompute ztk::limit
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
     trayCreate ztk::tray dndDrag ztk::dnd titlebar ztk::titlebar
     debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene drawCreate ztk::draw

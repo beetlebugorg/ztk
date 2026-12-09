@@ -87,6 +87,26 @@ An app in Go, Rust, or C links libztk, the library of ztk. You do not build it: 
 
 <!-- tabs -->
 
+<!-- tab: Tcl -->
+
+```sh
+printf 'ttk::entry .e\npack .e -padx 8 -pady 8\n' > app.tcl
+ztk app.tcl
+```
+
+A Tcl app needs no kit: the `ztk` program runs the script.
+
+<!-- tab: Zig -->
+
+```sh
+mkdir app && cd app
+zig init
+zig fetch --save git+https://github.com/beetlebugorg/ztk
+curl -fsSL -o src/main.zig https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/zig/entry.zig
+```
+
+A Zig app needs no kit: zig builds ztk from source. Add the module to `build.zig` as [Embed in Zig](embedding.md#add-the-package) shows, then run `zig build run`.
+
 <!-- tab: Go -->
 
 ```sh

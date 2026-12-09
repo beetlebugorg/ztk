@@ -1,0 +1,1 @@
+- **The quick start of the Zig API has a Tcl tab and a Zig tab**: the group of Go, Rust, and C had no form in Tcl or Zig, so the menu of the language showed a note there.
