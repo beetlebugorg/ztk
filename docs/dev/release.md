@@ -16,10 +16,11 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ.
 3. Run `zig build test`.
 4. Push a tag. `.github/workflows/release.yml` runs.
+5. Push the tag of the Go module on the same commit: `git tag bindings/go/vVERSION vVERSION`, then `git push origin bindings/go/vVERSION`. With it, `go get github.com/beetlebugorg/ztk/bindings/go@vVERSION` gives that release, and not a pseudo-version of a commit. The `go.mod` in the root of the repository keeps the go command from a download of the whole repository (its comment has the reason).
 
 The workflow runs `tclsh tools/release-build.tcl`. The script builds `ztk` for Linux (x86_64, aarch64), macOS (x86_64, aarch64), and Windows (x86_64). The workflow publishes the archives and `SHA256SUMS`, then writes `Formula/ztk.rb` in `beetlebugorg/homebrew-tap`.
 
-The jobs run at the same time: the tests, one job for each target of the program (`tclsh tools/release-build.tcl VERSION dist TARGET`), one job for each runtime of `ztk runtime`, and the runtimes of iOS on macOS. A check of the Linux program reads its archive. The job Release needs each of them, so a failure in one stops the release, and it checks that it has the five archives. Only the job Release can write to the repository.
+The jobs run at the same time: the tests, one job for each target of the program (`tclsh tools/release-build.tcl VERSION dist TARGET`), one job for each runtime of `ztk runtime`, the runtimes of iOS on macOS, and one job for each kit of libztk (`tclsh tools/libztk-kit.tcl VERSION TARGET kit -runtime rt`). A kit is an archive of the release, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), and also the runtime `sdk-TARGET` of `ztk sdk install`. A check of the Linux program reads its archive. The job Release needs each of them, so a failure in one stops the release, and it checks that it has the five archives. Only the job Release can write to the repository.
 
 A dry run builds and checks each archive and each runtime, signs the runtimes with a key of the check (`tclsh tools/runtimes-check.tcl`), and makes no release. Start it by hand with the tag of a release:
 
