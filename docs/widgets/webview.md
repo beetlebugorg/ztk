@@ -112,6 +112,8 @@ package require ztcl::json
 | Headless | none | A box with the URL. The calls of the page do not run. |
 | Linux and macOS, with `-engine chromium` | Chromium 156 (CEF), the package of `ztk get chromium` | Chromium draws the page offscreen, with no display and no GPU, and the widget draws its pixels, as for WebKitGTK. The app needs the grant `chromium` (`ztk --allow chromium`). |
 
+With Chromium, the widget draws the open list of a `<select>` over the page, and the pointer takes the shape that the page asks for: a hand over a link, a text cursor over text. A `-cursor` of the widget comes first.
+
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
 
 ### Speed

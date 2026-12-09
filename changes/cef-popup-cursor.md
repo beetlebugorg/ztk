@@ -1,0 +1,1 @@
+- **ztk::webview:** With `-engine chromium`, the list of a `<select>` shows when it opens, and the pointer takes the shape of the page: a hand over a link and a text cursor over text.

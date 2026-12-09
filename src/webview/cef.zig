@@ -452,6 +452,17 @@ pub const View = struct {
     frame_sent: bool = false,
     /// The mouse buttons that are down, as flags of CEF.
     buttons: u32 = 0,
+    /// The page without the popup (the list of a `<select>`), in
+    /// premultiplied BGRA as CEF gives it, `fw` by `fh`.
+    page: []u8 = &.{},
+    /// The popup: its pixels (BGRA), its size in device pixels, and its
+    /// place in logical pixels of the view. `popup_on` is false when the
+    /// page has no popup open.
+    popup: []u8 = &.{},
+    pw: u32 = 0,
+    ph: u32 = 0,
+    popup_rect: c.cef_rect_t = .{},
+    popup_on: bool = false,
 
     fn lock(v: *View) void {
         while (!v.mutex.tryLock()) std.atomic.spinLoopHint();
@@ -469,10 +480,10 @@ pub fn create(id: u32, o: Options) !*View {
     const v = try gpa.create(View);
     v.* = .{ .id = id, .intercept = o.intercept };
     v.client = .{ .base = staticBase(c.cef_client_t), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .on_process_message_received = onMessage };
-    v.render = .{ .base = staticBase(c.cef_render_handler_t), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint };
+    v.render = .{ .base = staticBase(c.cef_render_handler_t), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize };
     v.life = .{ .base = staticBase(c.cef_life_span_handler_t), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
     v.load = .{ .base = staticBase(c.cef_load_handler_t), .on_load_end = onLoadEnd };
-    v.display = .{ .base = staticBase(c.cef_display_handler_t), .on_title_change = onTitle, .on_address_change = onAddress };
+    v.display = .{ .base = staticBase(c.cef_display_handler_t), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
     v.request = .{ .base = staticBase(c.cef_request_handler_t), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated };
     post(.{ .v = v, .op = .create, .bg = o.background });
     return v;
@@ -876,6 +887,8 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     if (v.page_url) |a| gpa.free(a);
     v.lock();
     gpa.free(v.frame);
+    gpa.free(v.page);
+    gpa.free(v.popup);
     gpa.destroy(v);
 }
 
@@ -904,7 +917,7 @@ fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.c
 }
 
 fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, _: usize, _: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
-    if (kind != c.PET_VIEW or w <= 0 or h <= 0) return;
+    if (w <= 0 or h <= 0) return;
     const v = viewOf("render", p);
     const fw: u32 = @intCast(w);
     const fh: u32 = @intCast(h);
@@ -912,6 +925,36 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
     const src: [*]const u8 = @ptrCast(buffer orelse return);
     v.lock();
     defer v.mutex.unlock();
+    if (kind == c.PET_POPUP) {
+        if (!keep(&v.popup, src[0..n])) return;
+        v.pw = fw;
+        v.ph = fh;
+    } else if (kind == c.PET_VIEW) {
+        if (!keep(&v.page, src[0..n])) return;
+        v.fw = fw;
+        v.fh = fh;
+    } else return;
+    compose(v);
+}
+
+/// Copies a buffer of CEF into `dst`, with a new size when it changed.
+fn keep(dst: *[]u8, src: []const u8) bool {
+    if (dst.len != src.len) {
+        gpa.free(dst.*);
+        dst.* = gpa.alloc(u8, src.len) catch {
+            dst.* = &.{};
+            return false;
+        };
+    }
+    @memcpy(dst.*, src);
+    return true;
+}
+
+/// Makes the frame: the page, and the popup over it when one is open.
+/// With the lock of the view held.
+fn compose(v: *View) void {
+    const n = v.page.len;
+    if (n == 0) return;
     if (v.frame.len != n) {
         gpa.free(v.frame);
         v.frame = gpa.alloc(u8, n) catch {
@@ -919,14 +962,73 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
             return;
         };
     }
-    v.fw = fw;
-    v.fh = fh;
-    toRgba(v.frame, src[0..n]);
+    toRgba(v.frame, v.page);
+    if (v.popup_on and v.popup.len == @as(usize, v.pw) * v.ph * 4) {
+        // The rectangle of the popup is in logical pixels; its buffer
+        // is in device pixels.
+        const x0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.x)) * v.zoom));
+        const y0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.y)) * v.zoom));
+        var row: u32 = 0;
+        while (row < v.ph) : (row += 1) {
+            const y = y0 + row;
+            if (y < 0 or y >= v.fh) continue;
+            const x_lo = @max(x0, 0);
+            const x_hi = @min(x0 + v.pw, @as(i64, v.fw));
+            if (x_hi <= x_lo) continue;
+            const s0: usize = (@as(usize, row) * v.pw + @as(usize, @intCast(x_lo - x0))) * 4;
+            const d0: usize = (@as(usize, @intCast(y)) * v.fw + @as(usize, @intCast(x_lo))) * 4;
+            const len: usize = @intCast((x_hi - x_lo) * 4);
+            toRgba(v.frame[d0 .. d0 + len], v.popup[s0 .. s0 + len]);
+        }
+    }
     v.frame_new = true;
     if (!v.frame_sent) {
         v.frame_sent = true;
         hub.push(v.id, .frame, "", 0);
     }
+}
+
+fn onPopupShow(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, show: c_int) callconv(.c) void {
+    const v = viewOf("render", p);
+    v.lock();
+    defer v.mutex.unlock();
+    v.popup_on = show != 0;
+    if (!v.popup_on) compose(v);
+}
+
+fn onPopupSize(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, r: [*c]const c.cef_rect_t) callconv(.c) void {
+    const v = viewOf("render", p);
+    v.lock();
+    defer v.mutex.unlock();
+    v.popup_rect = r.*;
+}
+
+/// The pointer shape of the page, as a CSS name for the widget.
+fn onCursor(p: [*c]c.cef_display_handler_t, _: [*c]c.cef_browser_t, _: c.cef_cursor_handle_t, kind: c.cef_cursor_type_t, _: [*c]const c.cef_cursor_info_t) callconv(.c) c_int {
+    const v = viewOf("display", p);
+    hub.push(v.id, .cursor, cursorName(@intCast(kind)), 0);
+    return 1;
+}
+
+/// The CSS name of a cursor type of CEF.
+fn cursorName(kind: c_int) []const u8 {
+    return switch (kind) {
+        c.CT_HAND => "pointer",
+        c.CT_IBEAM, c.CT_VERTICALTEXT => "text",
+        c.CT_CROSS => "crosshair",
+        c.CT_WAIT => "wait",
+        c.CT_PROGRESS => "progress",
+        c.CT_HELP => "help",
+        c.CT_MOVE, c.CT_MIDDLEPANNING => "move",
+        c.CT_NOTALLOWED, c.CT_NODROP => "not-allowed",
+        c.CT_GRAB => "grab",
+        c.CT_GRABBING => "grabbing",
+        c.CT_EASTWESTRESIZE, c.CT_COLUMNRESIZE => "ew-resize",
+        c.CT_NORTHSOUTHRESIZE, c.CT_ROWRESIZE => "ns-resize",
+        c.CT_NORTHWESTSOUTHEASTRESIZE => "nwse-resize",
+        c.CT_NORTHEASTSOUTHWESTRESIZE => "nesw-resize",
+        else => "default",
+    };
 }
 
 fn onLoadEnd(p: [*c]c.cef_load_handler_t, _: [*c]c.cef_browser_t, fr: [*c]c.cef_frame_t, _: c_int) callconv(.c) void {
@@ -1083,6 +1185,13 @@ test "cef: premultiplied BGRA to straight RGBA" {
     var out: [12]u8 = undefined;
     toRgba(&out, &.{ 10, 20, 30, 255, 0, 0, 0, 0, 0, 0, 64, 128 });
     try std.testing.expectEqualSlices(u8, &.{ 30, 20, 10, 255, 0, 0, 0, 0, 128, 0, 0, 128 }, &out);
+}
+
+test "cef: the cursor types give CSS names" {
+    try std.testing.expectEqualStrings("pointer", cursorName(c.CT_HAND));
+    try std.testing.expectEqualStrings("text", cursorName(c.CT_IBEAM));
+    try std.testing.expectEqualStrings("ew-resize", cursorName(c.CT_COLUMNRESIZE));
+    try std.testing.expectEqualStrings("default", cursorName(c.CT_POINTER));
 }
 
 test "cef: the key codes of the keysyms" {
