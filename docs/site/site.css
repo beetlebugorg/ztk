@@ -513,19 +513,44 @@ figure.chart { margin: 0; }
 .live-demo .ld-frame img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; object-fit: cover; }
 .live-demo .ld-frame canvas { display: block; touch-action: none; }
 .live-demo .ld-empty { color: var(--text-3); font-size: 14px; }
-.live-demo .ld-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-3); }
-.live-demo .ld-bar button, .live-demo .ld-bar select, .live-demo .ld-bar a { font: inherit; color: var(--text-2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 10px; cursor: pointer; text-decoration: none; }
-.live-demo .ld-bar button:hover, .live-demo .ld-bar a:hover { color: var(--accent); border-color: var(--accent); }
+/* The bar of a live demo (ztk#1856): one row of 44 px above the window,
+   which never wraps. Each control is 28 px high with one gap of 6 px,
+   in the type and the colors of Ember. live.js moves the controls that
+   do not fit into the menu More (.ld-menu), from the right. */
+.live-demo { position: relative; }
+.live-demo .ld-bar { order: -1; grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; height: 44px; box-sizing: border-box; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bg-soft); font: 13px/1 var(--sans, inherit); color: var(--text-3); white-space: nowrap; overflow: hidden; }
+.live-demo .ld-bar > *, .live-demo .ld-menu > * { flex: none; }
+/* The colors, the border, and the shade of the controls are the Ember
+   look of docs/site/fm/style/fm.css. */
+.live-demo .ld-bar button, .live-demo .ld-bar select, .live-demo .ld-bar a, .live-demo .ld-menu button, .live-demo .ld-menu select { box-sizing: border-box; height: 28px; margin: 0; font: inherit; cursor: pointer; text-decoration: none; }
+.live-demo .ld-bar .ld-icon { width: 28px; padding: 0; display: inline-grid; place-items: center; }
+.live-demo .ld-bar .ld-icon svg { display: block; }
+.live-demo .ld-bar [data-act="share"] { margin-left: auto; }
+.live-demo .ld-bar .ld-more-btn[hidden] { display: none; }
+/* The menu More: the controls that do not fit in the bar, one to a row,
+   under the right end of the bar. */
+.live-demo .ld-menu { position: absolute; z-index: 5; top: 44px; right: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 180px; max-height: calc(100% - 52px); overflow: auto; box-sizing: border-box; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-top: 0; font-size: 13px; color: var(--text-3); }
+.live-demo .ld-menu[hidden] { display: none; }
+.live-demo .ld-menu button { text-align: left; }
+.live-demo .ld-menu .ld-icon { width: auto; text-align: left; }
+.live-demo .ld-menu .ld-icon::after { content: " Copy link"; }
+.live-demo .ld-menu .ld-icon svg { display: inline-block; vertical-align: -3px; }
+.live-demo .ld-menu [data-act="share"] { margin-left: 0; }
+.live-demo .ld-more .ld-bar { order: 0; height: auto; min-height: 44px; border-bottom: 0; border-top: 1px solid var(--line); }
 .live-demo .ld-tag { font-weight: 650; color: var(--text-3); }
 .live-demo[data-live="1"] .ld-tag { color: var(--accent); }
-/* The tag keeps the width of "Live (loading)", so the buttons of the bar
-   do not move when a demo starts. */
-.live-demo .ld-tag::after { content: " (loading)"; font-weight: 400; visibility: hidden; }
-.live-demo[data-live="loading"] .ld-tag::after { visibility: visible; }
+/* While a demo loads, its tag pulses: the tag keeps its width, so the
+   controls of the bar do not move when the demo starts. */
+.live-demo[data-live="loading"] .ld-tag { animation: ld-pulse 1s ease-in-out infinite alternate; }
+@keyframes ld-pulse { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live-demo[data-live="loading"] .ld-tag { animation: none; opacity: .6; } }
+.live-demo .ld-tag { padding-right: 6px; }
 /* The line of the renderer and the frame time: a fixed width, so a new
    time does not move the bar or wrap it. */
 .live-demo .ld-speech { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.live-demo .ld-hud { margin-left: auto; font: 12px var(--mono); width: 40ch; max-width: 100%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The renderer and the frame time: a line in the bottom margin of the
+   view, under the window: a new time moves no other element. */
+.live-demo .ld-hud { position: absolute; left: 10px; right: 10px; bottom: 1px; font: 11px/14px var(--mono); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 /* With no JavaScript, the controls of the bar have no use: they are hidden. */
 html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 .live-demo .ld-err { grid-column: 1 / -1; margin: 0; padding: 10px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; color: var(--warn); background: var(--warn-soft); border-top: 1px solid var(--line); max-height: 10em; overflow: auto; }
@@ -533,7 +558,6 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
   .live-demo { grid-template-columns: minmax(0, 1fr); }
   .live-demo .ld-code, .live-demo > .ld-src { border-right: 0; border-bottom: 1px solid var(--line); order: 2; }
   .live-demo .ld-view { order: 1; }
-  .live-demo .ld-bar { order: 3; }
   .live-demo .ld-err { order: 4; }
 }
 
@@ -562,7 +586,7 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 .live-demo .ld-cell { border: 1px dashed var(--tok-str); opacity: .7; }
 .live-demo .ld-hot { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .live-demo .ld-hot::after { content: attr(data-label); position: absolute; left: -2px; top: -20px; font: 11px/18px var(--mono); padding: 0 6px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
-.live-demo .ld-bar button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.live-demo .ld-bar button[aria-pressed="true"], .live-demo .ld-menu button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .live-demo .ld-inspect { position: fixed; z-index: 60; display: flex; flex-direction: column; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px; overflow: hidden; }
 .live-demo .ld-inspect[hidden] { display: none; }
 .live-demo .ld-inspect .ld-iscroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -607,7 +631,6 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 .live-demo.stack { grid-template-columns: minmax(0, 1fr); margin: 0; box-shadow: var(--shadow); }
 .live-demo.stack .ld-code, .live-demo.stack > .ld-src { border-right: 0; border-top: 1px solid var(--line); order: 2; }
 .live-demo.stack .ld-view { order: 1; }
-.live-demo.stack .ld-bar { order: 3; }
 .live-demo.stack .ld-err { order: 4; }
 .live-demo.stack .ld-frame, .live-demo.stack .ld-win { position: relative; top: auto; }
 /* A window that the reader can resize (data-resize): the window above
@@ -617,7 +640,6 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 /* The editor in the tab Tcl of .ld-src has no border of its own: the border is on .ld-src. */
 .live-demo .ld-src .ld-code { border: 0; }
 .live-demo.resizable .ld-view { order: 1; }
-.live-demo.resizable .ld-bar { order: 3; }
 .live-demo.resizable .ld-err { order: 4; }
 .live-demo.resizable .ld-frame, .live-demo.resizable .ld-win { position: relative; top: auto; }
 
@@ -987,7 +1009,7 @@ table.spec { border-collapse: collapse; width: 100%; }
 /* The live snippets and the games: square frames, buttons in small capitals. */
 .live-demo { border-color: var(--line-strong); }
 .live-demo.stack { box-shadow: none; }
-.live-demo .ld-bar button, .live-demo .ld-bar select, .live-demo .ld-bar a, .toy-controls button, .stage .st-bar button, .replay .rp-bar button { border-radius: 0; }
+.toy-controls button, .stage .st-bar button, .replay .rp-bar button { border-radius: 0; }
 .live-demo .ld-tag { font: 700 15px/1 var(--head); font-variant-caps: all-small-caps; letter-spacing: .07em; }
 .live-demo .ld-frame { border-radius: 0; box-shadow: none; }
 .ld-win { border-radius: 4px; }
