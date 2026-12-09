@@ -333,3 +333,35 @@ test "frame stats: a frame that shows an input event gives one latency" {
     try t.expectEqual(n0 + 1, r.input_count);
     try t.expect(r.input_us[n0 % r.input_us.len] >= 0);
 }
+
+test "label: text-overflow ellipsis shortens a line to the box" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const w = h.app.find(".").?;
+    h.app.ensureStyle(w);
+    const font = paint.measureFont(h.app, w.style.font).?;
+    var buf: [1024]u8 = undefined;
+    const line = "Orbit Weather \u{2013} today and the next ten days";
+    // A line that fits stays as it is.
+    try t.expectEqualStrings(line, paint.fitLine(h.app, font, line, 10000, &buf));
+    // A shorter box gives a start of the line with an ellipsis, in the box,
+    // with no space before the ellipsis.
+    const full = try textWidth(&h, ".", line) - paint.insets(&w.style).horizontal();
+    const half = paint.fitLine(h.app, font, line, @divTrunc(full, 2), &buf);
+    try t.expect(std.mem.endsWith(u8, half, "\u{2026}"));
+    try t.expect(std.mem.startsWith(u8, line, half[0 .. half.len - 3]));
+    try t.expect(half[half.len - 4] != ' ');
+    try t.expect(try textWidth(&h, ".", half) - paint.insets(&w.style).horizontal() <= @divTrunc(full, 2));
+    try t.expect(std.unicode.utf8ValidateSlice(half));
+    // A cut inside the en dash moves back to its start.
+    for (1..40) |n| try t.expect(std.unicode.utf8ValidateSlice(paint.fitLine(h.app, font, line, @intCast(n * 8), &buf)));
+    // No room for a character: only the ellipsis.
+    try t.expectEqualStrings("\u{2026}", paint.fitLine(h.app, font, line, 1, &buf));
+
+    // A label with the property draws fewer glyphs than a clipped one.
+    _ = try h.eval("label .a -text {" ++ line ++ "}; label .b -text {" ++ line ++ "}; place .a -x 0 -y 0 -width 80; place .b -x 0 -y 40 -width 80; update");
+    const q0 = h.app.lastScene().quads.items.len;
+    _ = try h.eval("ztk::style add {Label.cut { text-overflow: ellipsis; }}; ztk::class .a add cut; update");
+    try t.expect(h.app.lastScene().quads.items.len < q0);
+}

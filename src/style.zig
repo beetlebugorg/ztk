@@ -144,6 +144,9 @@ pub const max_grad_stops = 10;
 /// A stop of a gradient: its place on the gradient line, 0 to 1.
 pub const GradStop = struct { offset: f32 = 0, color: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 } };
 
+/// The value of `text-overflow`.
+pub const TextOverflow = enum { clip, ellipsis };
+
 pub const Style = struct {
     color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     background: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -193,6 +196,9 @@ pub const Style = struct {
     animation: AnimationSpec = .{},
     caret_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     text_align: options.Justify = .left,
+    /// `text-overflow`: a line of a label wider than its box is clipped,
+    /// or ends with an ellipsis in the box (`paint.label`). Not inherited.
+    text_overflow: TextOverflow = .clip,
     /// The material of the system in place of the background
     /// (`backdrop`), on a backend with materials.
     backdrop: scene.Material = .none,
@@ -1257,6 +1263,7 @@ const Ctx = struct {
                 .caret_color => st.caret_color = src.caret_color,
                 .cursor => st.cursor = src.cursor,
                 .text_align => st.text_align = src.text_align,
+                .text_overflow => st.text_overflow = src.text_overflow,
                 .backdrop => st.backdrop = src.backdrop,
                 .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
@@ -1409,6 +1416,13 @@ const Ctx = struct {
                 if (t.len == 1 and t[0] == .ident) {
                     const n = t[0].ident;
                     if (std.ascii.eqlIgnoreCase(n, "left")) st.text_align = .left else if (std.ascii.eqlIgnoreCase(n, "center")) st.text_align = .center else if (std.ascii.eqlIgnoreCase(n, "right")) st.text_align = .right;
+                }
+            },
+            .text_overflow => {
+                const t = trim(v);
+                if (t.len == 1 and t[0] == .ident) {
+                    const n = t[0].ident;
+                    if (std.ascii.eqlIgnoreCase(n, "clip")) st.text_overflow = .clip else if (std.ascii.eqlIgnoreCase(n, "ellipsis")) st.text_overflow = .ellipsis;
                 }
             },
             .backdrop => {

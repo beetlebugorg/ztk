@@ -126,7 +126,8 @@ fn fill(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32, bw: [
             .border = bw,
             .border_color = if (first) style.border_color else clear,
             .radii = rad,
-            .smooth = style.corner_smooth, .step = style.corner_step,
+            .smooth = style.corner_smooth,
+            .step = style.corner_step,
             .opacity = style.opacity,
             .window = .{ s[i].offset, s[i + 1].offset, if (i == last) 1 else 0 },
         });
@@ -272,13 +273,14 @@ fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         .border = .{ ow, ow, ow, ow },
         .border_color = style.outline_color,
         .radii = rr,
-        .smooth = style.corner_smooth, .step = style.corner_step,
+        .smooth = style.corner_smooth,
+        .step = style.corner_step,
         .opacity = style.opacity,
     });
 }
 
 /// The font at the scale 1, for measures that do not depend on the window.
-fn measureFont(app: *App, desc: font_mod.FontDesc) ?*font_mod.Font {
+pub fn measureFont(app: *App, desc: font_mod.FontDesc) ?*font_mod.Font {
     return app.fonts.get(desc, 1) catch null;
 }
 
@@ -410,7 +412,18 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
     const mfont = measureFont(app, style.font) orelse return;
     const pfont = try app.fonts.get(style.font, win_scale);
     const m = font_mod.Fonts.metrics(mfont);
-    const size = textSize(app, text, style.font);
+    var size = textSize(app, text, style.font);
+    // With `text-overflow: ellipsis`, a line wider than the box ends with
+    // an ellipsis in the box. The block of the text then has the width of
+    // its widest line as shown, so the anchor and the justification place
+    // the shown lines.
+    var buf: [ellipsis_max]u8 = undefined;
+    const cut = style.text_overflow == .ellipsis and size.w > r.w;
+    if (cut) {
+        size.w = 0;
+        var lines = std.mem.splitScalar(u8, text, '\n');
+        while (lines.next()) |whole| size.w = @max(size.w, shape.measure(&app.fonts, mfont, fitLine(app, mfont, whole, r.w, &buf)));
+    }
     var bx: i32 = r.x;
     var by: i32 = r.y;
     switch (anchor) {
@@ -431,8 +444,9 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
     }
     var i: i32 = 0;
     var it = std.mem.splitScalar(u8, text, '\n');
-    while (it.next()) |line| : (i += 1) {
-        if (line.len == 0) continue;
+    while (it.next()) |whole| : (i += 1) {
+        if (whole.len == 0) continue;
+        const line = if (cut) fitLine(app, mfont, whole, r.w, &buf) else whole;
         const lw = shape.measure(&app.fonts, mfont, line);
         const lx = bx + switch (justify) {
             .left => 0,
@@ -442,6 +456,41 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
         var run = try shape.cached(&app.fonts, pfont, line);
         try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
     }
+}
+
+/// The longest line that `fitLine` shortens; a longer line is clipped.
+const ellipsis_max = 1024;
+const ellipsis = "\u{2026}";
+
+/// The line itself when it fits in `max_w`, else its longest start, at a
+/// character boundary and with no space at its end, followed by an
+/// ellipsis, that fits; only the ellipsis when no character fits. A line
+/// longer than `ellipsis_max` bytes is given back as it is, and the box
+/// clips it. The text goes into `buf`.
+pub fn fitLine(app: *App, font: *font_mod.Font, line: []const u8, max_w: i32, buf: *[ellipsis_max]u8) []const u8 {
+    if (shape.measure(&app.fonts, font, line) <= max_w) return line;
+    if (line.len + ellipsis.len > buf.len) return line;
+    // A binary search over the byte ends, each moved back to the start of
+    // its character: the width grows with the length of the start.
+    var lo: usize = 0;
+    var hi: usize = line.len;
+    while (lo < hi) {
+        var mid = lo + (hi - lo + 1) / 2;
+        while (mid > 0 and mid < line.len and (line[mid] & 0xC0) == 0x80) mid -= 1;
+        if (mid <= lo) {
+            hi = lo;
+            break;
+        }
+        const t = withEllipsis(std.mem.trimEnd(u8, line[0..mid], " \t"), buf);
+        if (shape.measure(&app.fonts, font, t) <= max_w) lo = mid else hi = mid - 1;
+    }
+    return withEllipsis(std.mem.trimEnd(u8, line[0..lo], " \t"), buf);
+}
+
+fn withEllipsis(start: []const u8, buf: *[ellipsis_max]u8) []const u8 {
+    @memcpy(buf[0..start.len], start);
+    @memcpy(buf[start.len..][0..ellipsis.len], ellipsis);
+    return buf[0 .. start.len + ellipsis.len];
 }
 
 const path = @import("path.zig");
