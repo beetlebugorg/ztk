@@ -52,3 +52,8 @@ pub fn focus(_: *View, _: bool) void {}
 pub fn takeFrame(_: *View, _: *std.ArrayListUnmanaged(u8), _: std.mem.Allocator) ?[2]u32 {
     return null;
 }
+
+/// No frame, so no part of one changed (`cef.lastDirty`).
+pub fn lastDirty(_: *View) ?[4]u32 {
+    return null;
+}
