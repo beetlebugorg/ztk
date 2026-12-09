@@ -92,7 +92,32 @@ proc ztk::search::slug {page} {
     lindex [split [string trim $page /] /] end
 }
 
+# panel.tcl reads $fm::find::pages and $fm::find::entries in the
+# namespace fm::panel. Tcl looks up such a relative name in the current
+# namespace and then in the global one; ztcl looks only in the current
+# one, so the pane of a command stopped after its usage line (ztk#1869).
+# A link from fm::panel::fm::find to fm::find gives both the same value.
+namespace eval ::fm::panel::fm::find {
+    namespace upvar ::fm::find pages pages entries entries
+}
+
+# The pane of a command or a subcommand, in EL. On the search page,
+# panel.tcl puts "Run it here" above the pane; the drop-down of the
+# header gets it here, at the same place. An error of the pane goes into
+# the attribute data-ztk-error of EL, where a test and a reader with the
+# inspector of the browser find it: panel.tcl writes it only to the
+# standard error of the interpreter, which the page does not show.
 proc ztk::search::preview {el r query} {
+    if {!$::fm::panel::page && $::fm::panel::runHere && [dict get $r kind] in {command subcommand} && [dict get $r data] ne ""} {
+        fm::panel::runBox $el $r
+    }
+    if {[catch {previewBody $el $r $query} msg]} {
+        dom attr $el data-ztk-error $msg
+        return -code error $msg
+    }
+}
+
+proc ztk::search::previewBody {el r query} {
     variable widgets
     variable samples
     set slug [slug [dict get $r page]]
