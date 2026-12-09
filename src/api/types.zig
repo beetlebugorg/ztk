@@ -830,6 +830,8 @@ pub const IndexOptionValue = struct { index: []const u8, option: []const u8, val
 pub const Mark = struct { mark: []const u8 };
 /// A mark of a text and an index.
 pub const MarkSet = struct { mark: []const u8, index: []const u8 };
+/// A mark of a text and its side: left or right.
+pub const MarkGravity = struct { mark: []const u8, gravity: []const u8 };
 /// The characters from first to last, and their new text.
 pub const Replace = struct { first: []const u8, last: []const u8, text: []const u8 };
 /// A pattern and the index where the search starts.

@@ -1,0 +1,1 @@
+- **Mark gravity**: `text_set_mark_gravity` sets the side of a mark of a text, left or right, and `text_get_mark_gravity` (before: `text_mark_gravity`) gives it.

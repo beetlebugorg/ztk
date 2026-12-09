@@ -60,7 +60,11 @@ int ztk_text_index(ztk_ui *ui, ztk_widget w, const char *index, const char **out
 int ztk_text_insert(ztk_ui *ui, ztk_widget w, const char *index, const char *text);
 
 /* The side of a mark: left or right (mark gravity). */
-int ztk_text_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark, const char **out, size_t *out_len);
+int ztk_text_get_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark, const char **out, size_t *out_len);
+
+/* Sets the side of a mark, left or right: the side of the text that the
+ * mark keeps when text goes in at it (mark gravity). */
+int ztk_text_set_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark, const char *gravity);
 
 /* Puts a mark at the index (mark set). */
 int ztk_text_mark_set(ztk_ui *ui, ztk_widget w, const char *mark, const char *index);
