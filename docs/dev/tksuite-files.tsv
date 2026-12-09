@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-09 at commit c38796f4, on ztcl generic.
+# 2026-12-09 at commit 1b45d41a, on ztcl generic.
 bell.test	8	5	3	0	0	ok
 bgerror.test	3	0	3	0	0	ok
 bind.test	544	303	234	7	0	ok
@@ -24,14 +24,14 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	2	4	0	0	ok
 embed.test	7	2	3	2	0	ok
-entry.test	294	231	30	33	0	ok
+entry.test	294	234	27	33	0	ok
 event.test	19	10	8	1	0	ok
 filebox.test	104	54	46	8	0	ok
 focus.test	58	0	0	0	58	error
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	180	79	33	0	ok
 fontchooser.test	19	3	6	10	0	ok
-frame.test	186	154	17	15	0	ok
+frame.test	186	155	16	15	0	ok
 geometry.test	14	7	7	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	23	5	1	0	ok
@@ -40,7 +40,7 @@ image.test	56	18	6	32	0	ok
 imgBmap.test	60	37	23	0	0	error
 imgPNG.test	7	6	1	0	0	error
 imgPPM.test	34	6	28	0	0	ok
-imgPhoto.test	149	70	75	4	0	error
+imgPhoto.test	149	71	74	4	0	error
 listbox.test	376	302	38	36	0	ok
 main.test	7	0	3	4	0	ok
 menu.test	536	485	42	9	0	ok
@@ -59,10 +59,10 @@ raise.test	34	10	11	13	0	ok
 safe.test	16	0	16	0	0	ok
 safePrimarySelection.test	60	12	48	0	0	ok
 scale.test	208	159	31	18	0	ok
-scrollbar.test	178	121	24	33	0	ok
+scrollbar.test	178	122	23	33	0	ok
 select.test	111	34	61	16	0	ok
 send.test	74	7	7	60	0	ok
-spinbox.test	318	257	34	27	0	ok
+spinbox.test	318	260	31	27	0	ok
 text.test	692	556	129	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	114	280	3	0	ok
@@ -95,7 +95,7 @@ wm.test	285	115	137	33	0	ok
 xmfbox.test	8	0	8	0	0	ok
 ttk/checkbutton.test	8	7	1	0	0	ok
 ttk/combobox.test	15	11	4	0	0	ok
-ttk/entry.test	37	26	11	0	0	ok
+ttk/entry.test	37	27	10	0	0	ok
 ttk/image.test	5	4	1	0	0	ok
 ttk/labelframe.test	19	4	15	0	0	ok
 ttk/layout.test	2	0	2	0	0	ok
@@ -104,7 +104,7 @@ ttk/panedwindow.test	38	31	7	0	0	ok
 ttk/progressbar.test	14	12	2	0	0	ok
 ttk/radiobutton.test	8	7	1	0	0	ok
 ttk/scrollbar.test	9	5	1	3	0	ok
-ttk/spinbox.test	31	21	5	5	0	ok
+ttk/spinbox.test	31	22	4	5	0	ok
 ttk/treetags.test	23	23	0	0	0	ok
 ttk/treeview.test	106	84	22	0	0	ok
 ttk/ttk.test	97	74	23	0	0	ok
