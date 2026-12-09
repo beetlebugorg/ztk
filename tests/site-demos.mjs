@@ -11,6 +11,12 @@
 // page again with the scripts off) plus 100 px. Eight pages load at the
 // same time, each in a tab of its own.
 //
+// Then the bar of the demos (ztk#1856) on a page of a fixed window
+// (widgets/text) and of a resizable window (flex), at 1280, 1024, 768,
+// 390, and 320 px, in light and in dark: the bar is one row of 44 px,
+// and each control of the bar is whole in the box of the bar.
+// A control that does not fit is in the menu More.
+//
 // Use: node tests/site-demos.mjs <chromium> <profile dir> <site folder> <url of the site root>
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -61,6 +67,7 @@ async function tab() {
   const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true }, s)).result?.result?.value;
   return {
     evaluate,
+    send: (method, params) => send(method, params, s),
     scripts: (on) => send("Emulation.setScriptExecutionDisabled", { value: !on }, s),
     async open(u) {
       await send("Page.navigate", { url: u }, s);
@@ -97,6 +104,39 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: Math.min(TABS, pages.length) }, worker));
+
+// The bar of the demos.
+const barRead = `(() => {
+  const bar = document.querySelector(".live-demo .ld-bar");
+  if (!bar) return null;
+  const b = bar.getBoundingClientRect();
+  const out = [];
+  for (const e of bar.children) {
+    if (getComputedStyle(e).display === "none") continue;
+    const r = e.getBoundingClientRect();
+    if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) out.push(e.dataset.act || e.className);
+  }
+  const menu = document.querySelector(".live-demo .ld-menu");
+  return { h: Math.round(b.height), clipped: out, more: menu ? menu.children.length : 0 };
+})()`;
+{
+  const t = await tab();
+  for (const p of ["widgets/text", "flex"]) {
+    if (!pages.includes(p)) { failed++; console.log(`FAIL /${p}: no live demo`); continue; }
+    for (const scheme of ["light", "dark"]) {
+      await t.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+      for (const w of [1280, 1024, 768, 390, 320]) {
+        await t.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+        await t.open(root.replace(/\/?$/, "/") + p + "/");
+        await sleep(1500);
+        const r = await t.evaluate(barRead);
+        const ok = r && r.h === 44 && r.clipped.length === 0;
+        if (!ok) failed++;
+        console.log(`${ok ? "ok" : "FAIL"} /${p} bar ${scheme} ${w}: ${JSON.stringify(r)}`);
+      }
+    }
+  }
+}
 child.kill();
 console.log(failed ? `site-demos: ${failed} failed of ${pages.length} pages` : `site-demos: ok, ${pages.length} pages`);
 process.exit(failed ? 1 : 0);

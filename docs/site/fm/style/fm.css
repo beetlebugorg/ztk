@@ -44,16 +44,19 @@
    pixel in the color of the text, a shade at the bottom of the inside,
    and the accent on hover, on focus, and on a pressed toggle. `body`
    makes the rules more specific than the rules of docs/site/site.css. */
-body .live-demo .ld-bar button, body .live-demo .ld-bar select { color: var(--text); background: var(--surface); border: 1px solid var(--text); border-radius: 3px; padding: 3px 12px; box-shadow: inset 0 -1px 4px 0 rgba(70, 35, 15, .14); }
-body .live-demo .ld-bar select { padding-right: 8px; }
-body .live-demo .ld-bar button:hover, body .live-demo .ld-bar select:hover { color: var(--text); border-color: var(--accent); }
-body .live-demo .ld-bar button:active { box-shadow: inset 0 1px 4px 0 rgba(70, 35, 15, .21); }
-body .live-demo .ld-bar button:focus-visible, body .live-demo .ld-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-body .live-demo .ld-bar button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--text); box-shadow: inset 0 1px 4px 0 rgba(0, 0, 0, .3); }
+body .live-demo :is(.ld-bar, .ld-menu) :is(button, select) { color: var(--text); background-color: var(--surface); border: 1px solid var(--text); border-radius: 3px; padding: 0 10px; box-shadow: inset 0 -1px 4px 0 rgba(70, 35, 15, .14); }
+/* A menu has an arrow of two strokes in the color of the text, narrower
+   than the arrow of the system. */
+body .live-demo :is(.ld-bar, .ld-menu) select { appearance: none; padding: 0 22px 0 8px; background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, var(--text) 50%, transparent 50%); background-position: right 12px center, right 7px center; background-size: 5px 5px; background-repeat: no-repeat; }
+body .live-demo :is(.ld-bar, .ld-menu) :is(button, select):hover { color: var(--text); border-color: var(--accent); }
+body .live-demo :is(.ld-bar, .ld-menu) button:active { box-shadow: inset 0 1px 4px 0 rgba(70, 35, 15, .21); }
+body .live-demo :is(.ld-bar, .ld-menu) :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body .live-demo :is(.ld-bar, .ld-menu) button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--accent-ink); background-color: var(--accent); border-color: var(--text); box-shadow: inset 0 1px 4px 0 rgba(0, 0, 0, .3); }
+body .live-demo .ld-bar .ld-icon { padding: 0; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body .live-demo .ld-bar :is(button, select) { border-color: var(--line-strong); box-shadow: inset 0 -1px 4px 0 rgba(0, 0, 0, .5); }
+  :root:not([data-theme="light"]) body .live-demo :is(.ld-bar, .ld-menu) :is(button, select) { border-color: var(--line-strong); box-shadow: inset 0 -1px 4px 0 rgba(0, 0, 0, .5); }
 }
-:root[data-theme="dark"] body .live-demo .ld-bar :is(button, select) { border-color: var(--line-strong); box-shadow: inset 0 -1px 4px 0 rgba(0, 0, 0, .5); }
+:root[data-theme="dark"] body .live-demo :is(.ld-bar, .ld-menu) :is(button, select) { border-color: var(--line-strong); box-shadow: inset 0 -1px 4px 0 rgba(0, 0, 0, .5); }
 /* The links to the releases at the top of each page of the changelog
    (z::changelogPage): one row of tabs, the current one filled. */
 .cl-releases { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 24px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 14px; }

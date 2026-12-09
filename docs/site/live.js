@@ -330,6 +330,49 @@ class Demo {
     }
   }
 
+  // The menu More of the bar: the controls that do not fit in its one
+  // row go into it, from the right, so the bar never wraps and no
+  // control is cut off. Each change of the width of the bar fits it
+  // again, with each control back in its place first.
+  overflow(bar) {
+    const items = [...bar.children].filter((e) => !e.classList.contains("ld-tag"));
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "ld-more-btn";
+    more.textContent = "More";
+    more.title = "The controls that do not fit in the bar";
+    more.setAttribute("aria-haspopup", "true");
+    more.setAttribute("aria-expanded", "false");
+    more.hidden = true;
+    bar.appendChild(more);
+    const menu = document.createElement("div");
+    menu.className = "ld-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "More controls");
+    bar.after(menu);
+    const open = (on) => {
+      menu.hidden = !on;
+      more.setAttribute("aria-expanded", String(on));
+    };
+    more.addEventListener("click", () => open(menu.hidden));
+    menu.addEventListener("click", (e) => { if (e.target.closest("button")) open(false); });
+    menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { open(false); more.focus(); } });
+    document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== more) open(false); });
+    const fit = () => {
+      for (const el of items) bar.insertBefore(el, more);
+      more.hidden = true;
+      if (bar.scrollWidth <= bar.clientWidth) {
+        open(false);
+        return;
+      }
+      more.hidden = false;
+      for (let i = items.length - 1; i >= 0 && bar.scrollWidth > bar.clientWidth; i--) menu.prepend(items[i]);
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => fit()).observe(bar);
+    fit();
+  }
+
   // The width that the window can take in logical pixels. With the code
   // beside the window, the column of the window is as wide as the
   // window (auto), so its width can not bound the window: the code keeps
@@ -401,7 +444,8 @@ class Demo {
       if (!el) {
         el = make();
         el.dataset.act = act;
-        bar.appendChild(el);
+        // A new control goes before Copy link, the last of the bar.
+        bar.insertBefore(el, bar.querySelector('[data-act="share"]'));
       }
       return el;
     };
@@ -422,14 +466,22 @@ class Demo {
       this.first = null;
       this.run();
     });
+    // Copy link is an icon (z::demobar): its name says what happened.
     const share = button("share", "Copy link", "Copy a link to this code in the playground", async () => {
+      let said = "Copied";
       try {
         await navigator.clipboard.writeText(this.link());
-        share.textContent = "Copied";
       } catch {
-        share.textContent = "No clipboard";
+        said = "No clipboard";
       }
-      setTimeout(() => { share.textContent = "Copy link"; }, 1500);
+      share.setAttribute("aria-label", said);
+      share.title = said;
+      share.setAttribute("aria-pressed", "true");
+      setTimeout(() => {
+        share.setAttribute("aria-label", "Copy link");
+        share.title = "Copy a link to this code in the playground";
+        share.removeAttribute("aria-pressed");
+      }, 1500);
     });
     // The language of the example, on a widget page (i18n.js). A new
     // language puts each example of the page back, as Reset does, in it.
@@ -437,10 +489,10 @@ class Demo {
       const box = own("speech", () => {
         const l = document.createElement("label");
         l.className = "ld-speech";
-        l.title = "The language of the example: its title, labels, and text";
+        l.title = "The language of the example: its title, labels, and text.";
         const p = document.createElement("select");
         for (const [v, name] of Object.entries(languages)) p.add(new Option(name, v));
-        l.append("Example language ", p);
+        l.append("Language", p);
         return l;
       });
       const speech = box.querySelector("select");
@@ -497,12 +549,12 @@ class Demo {
       con.setAttribute("aria-pressed", String(!this.consoleBox.hidden));
       if (!this.consoleBox.hidden) this.consoleInput.focus();
     });
-    this.hud = own("hud", () => {
-      const h = document.createElement("span");
-      h.className = "ld-hud";
-      h.setAttribute("aria-live", "off");
-      return h;
-    });
+    // The renderer and the frame time, under the window (ztk#1856).
+    this.hud = document.createElement("span");
+    this.hud.className = "ld-hud";
+    this.hud.setAttribute("aria-live", "off");
+    this.fig.querySelector(".ld-view").appendChild(this.hud);
+    this.overflow(bar);
     this.err = this.fig.querySelector(".ld-err");
     this.consoleBox = document.createElement("div");
     this.consoleBox.className = "ld-console";

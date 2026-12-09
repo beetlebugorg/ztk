@@ -1420,7 +1420,13 @@ proc z::titlebar {title} {
     return "<div class=\"ld-wbar\"><span class=\"ld-wtitle\">[esc $title]</span><span class=\"ld-wctl\" aria-hidden=\"true\"><i class=\"min\"></i><i class=\"max\"></i><i class=\"close\"></i></span></div>"
 }
 
-# The bar under a live example (build-docs.py demo_bar).
+# The bar of a live example, above its window (ztk#1856): one row of a
+# fixed height, in the order Live, the view (Narrow, Wide, Reset), the
+# look (the renderer and the theme), the tools (X-ray, Inspect, Console),
+# the language of the example (live.js adds it on a widget page), and
+# Copy link as an icon. live.js moves the controls that do not fit into
+# the menu More at the end, from the right. The frame time is under the
+# window (.ld-hud of live.js).
 proc z::demobar {resize} {
     set b [list apply {{act text title {extra ""}} {
         return "<button type=\"button\" data-act=\"$act\" title=\"[z::esc $title]\"$extra>$text</button>"
@@ -1432,13 +1438,12 @@ proc z::demobar {resize} {
         append out [{*}$b wide Wide "Make the window [lindex [split $hi x] 0] pixels wide"]
     }
     append out [{*}$b reset Reset "Put back the code of the page"]
-    append out [{*}$b share "Copy link" "Copy a link to this code in the playground"]
     append out {<select data-act="renderer" title="The renderer of the window" aria-label="Renderer"><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL 2</option><option value="cpu">CPU</option></select>}
     append out {<select data-act="theme" title="The theme of the window" aria-label="Theme"><option value="ember">Ember</option><option value="modern">Modern</option><option value="classic">Classic Tk</option><option value="pixel">Pixel</option><option value="mono">Mono</option><option value="phosphor">Phosphor</option><option value="blueprint">Blueprint</option></select>}
     append out [{*}$b xray X-ray "Show the box of each widget and the cells of each grid" { aria-pressed="false"}]
     append out [{*}$b inspect Inspect "Point at a widget to see its options; click it to edit them" { aria-pressed="false"}]
     append out [{*}$b console Console "Type Tcl commands, such as ztk::debug explain, into the running window" { aria-pressed="false"}]
-    append out {<span class="ld-hud" data-act="hud" aria-live="off"></span>}
+    append out [{*}$b share {<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.3 1.3a2.5 2.5 0 01-3.5-3.5L5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>} "Copy a link to this code in the playground" { class="ld-icon" aria-label="Copy link"}]
     return "<figcaption class=\"ld-bar\">$out</figcaption>"
 }
 
@@ -1480,7 +1485,7 @@ proc z::live {p meta code} {
         append cls " resizable"
     }
     set codeHtml [nativeTabs [dict get $meta id] $name $codeHtml]
-    return "<figure class=\"$cls\" id=\"[dict get $meta id]\"$data>$codeHtml<div class=\"ld-view\"><div class=\"ld-win\">[titlebar $title]<div class=\"ld-frame\">$pic</div></div></div>[demobar [dict get $meta resize]]<div class=\"ld-err\" role=\"status\" hidden></div></figure>\n"
+    return "<figure class=\"$cls\" id=\"[dict get $meta id]\"$data>[demobar [dict get $meta resize]]$codeHtml<div class=\"ld-view\"><div class=\"ld-win\">[titlebar $title]<div class=\"ld-frame\">$pic</div></div></div><div class=\"ld-err\" role=\"status\" hidden></div></figure>\n"
 }
 
 # The example NAME in the native API: the programs of examples/widgets/
