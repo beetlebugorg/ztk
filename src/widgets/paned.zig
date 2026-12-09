@@ -266,6 +266,9 @@ fn reqSize(w: *Widget) geom.Size {
     var n: i32 = 0;
     for (d.panes.items) |p| {
         if (p.hide) continue;
+        // A pane is a sibling or a cousin, so the measure of the
+        // panedwindow can come first: `winfo reqwidth` after `add`.
+        layout.measureNow(p.w);
         // `ttk::panedwindow` asks for the requested sizes, also after a sash move.
         along += if (w.class.ttk) (if (hz) p.w.req.w else p.w.req.h) else baseDim(w, p);
         cross = @max(cross, crossDim(w, p));
@@ -385,7 +388,13 @@ fn arrange(w: *Widget) void {
             for (d.panes.items) |p| p.dim = baseDim(w, p);
         }
         if (w.mapped) d.last_avail = avail;
-    } else stretchClassic(w, avail);
+    } else if (w.mapped) {
+        stretchClassic(w, avail);
+    } else {
+        // An unmapped panedwindow keeps the sizes that its panes ask for,
+        // as in wish: `sash dragto` and `sash coord` work before a map.
+        for (d.panes.items) |p| p.dim = baseDim(w, p);
+    }
     var at = b;
     for (d.panes.items) |p| {
         if (p.hide) {

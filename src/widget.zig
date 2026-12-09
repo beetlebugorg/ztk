@@ -281,6 +281,12 @@ pub const Widget = struct {
         if (d.measure) {
             var p = w.parent;
             while (p) |x| : (p = x.parent) x.dirty.measure = true;
+            // A container that is not the parent, such as a panedwindow or
+            // the window of `pack -in`, asks for a new size too.
+            if (w.manager) |m| if (m.container_of) |f| if (f(w)) |c| if (c != w.parent) {
+                var q: ?*Widget = c;
+                while (q) |x| : (q = x.parent) x.dirty.measure = true;
+            };
         }
         w.toplevel().dirty.paint = true;
         w.app.requestFrame();

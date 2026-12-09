@@ -1,0 +1,1 @@
+- **A panedwindow before its map** (#1851): `winfo reqwidth` and `reqheight` of a `panedwindow` give the size of its panes right after `add`, and after a pane changes its size; an unmapped panedwindow keeps the sizes that its panes ask for, so `sash dragto` and `sash coord` work before an update, as in wish. 72 more tests of `panedwindow.test` of Tk 8.6.16 pass (328 to 400).
