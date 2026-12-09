@@ -208,6 +208,8 @@ pub extern "user32" fn RegisterClassExW(cls: *const WNDCLASSEXW) callconv(.winap
 pub extern "user32" fn UnregisterClassW(name: LPCWSTR, inst: ?HINSTANCE) callconv(.winapi) BOOL;
 pub extern "user32" fn CreateWindowExW(ex_style: DWORD, class: LPCWSTR, title: LPCWSTR, style: DWORD, x: c_int, y: c_int, w: c_int, h: c_int, parent: ?HWND, menu: ?HMENU, inst: ?HINSTANCE, param: ?*anyopaque) callconv(.winapi) ?HWND;
 pub extern "user32" fn DestroyWindow(hwnd: HWND) callconv(.winapi) BOOL;
+pub extern "user32" fn SetTimer(hwnd: ?HWND, id: usize, ms: UINT, func: ?*const anyopaque) callconv(.winapi) usize;
+pub extern "user32" fn KillTimer(hwnd: ?HWND, id: usize) callconv(.winapi) BOOL;
 pub extern "user32" fn DefWindowProcW(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARAM) callconv(.winapi) LRESULT;
 pub extern "user32" fn ShowWindow(hwnd: HWND, cmd: c_int) callconv(.winapi) BOOL;
 pub extern "user32" fn SetWindowTextW(hwnd: HWND, text: LPCWSTR) callconv(.winapi) BOOL;

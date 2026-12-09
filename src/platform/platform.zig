@@ -114,9 +114,15 @@ pub const MenuHandler = struct {
 };
 
 /// The function of `setLiveResize`: lays out and draws `w` at `size` now.
+/// `tick`, for a backend whose live resize runs in a modal loop of the
+/// system (Win32): runs the work that other threads posted, such as a new
+/// frame of a web view, and draws `w` when it changed. The backend calls
+/// it from a timer of the modal loop, so the window changes while the
+/// mouse stays still too.
 pub const LiveResize = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, size: geom.Size) void,
+    tick: ?*const fn (ctx: *anyopaque, w: *Window) void = null,
 };
 
 /// One accessible node of a window, for the screen readers of the system

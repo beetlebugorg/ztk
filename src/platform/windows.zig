@@ -98,6 +98,11 @@ const class_name = std.unicode.utf8ToUtf16LeStringLiteral("ztk");
 const frame_us: i64 = 16_667;
 const max_ranges = 16;
 
+/// The id of the timer of a window during its live resize, and its
+/// period: about one frame at 60 Hz.
+const live_timer: usize = 0x7a6c;
+const live_tick_ms: u32 = 16;
+
 /// What the render thread owns for one window.
 const Surface = struct {
     host: *Win32,
@@ -1562,10 +1567,27 @@ pub const Win32 = struct {
             },
             w32.WM_ENTERSIZEMOVE => {
                 rec.sizing = true;
+                // The loop of ztk waits during the modal loop: a timer of
+                // the window runs the posted work of the core and its
+                // frame (`LiveResize.tick`), so a web view gets its new
+                // frames during the drag.
+                if (b.live_resize) |hook| if (hook.tick != null) {
+                    _ = w32.SetTimer(rec.hwnd, live_timer, live_tick_ms, null);
+                };
                 return 0;
             },
             w32.WM_EXITSIZEMOVE => {
                 rec.sizing = false;
+                _ = w32.KillTimer(rec.hwnd, live_timer);
+                return 0;
+            },
+            w32.WM_TIMER => {
+                if (wp != live_timer) return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+                if (rec.sizing and !rec.live_drawing) if (b.live_resize) |hook| if (hook.tick) |tick| {
+                    rec.live_drawing = true;
+                    defer rec.live_drawing = false;
+                    tick(hook.ctx, w);
+                };
                 return 0;
             },
             w32.WM_DPICHANGED => {

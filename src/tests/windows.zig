@@ -237,6 +237,72 @@ test "windows: a drag of the edge draws each new size before WM_SIZE returns" {
     try t.expect(has(events.items, .resize) == null);
 }
 
+/// The drain hook of the tick test: the work that a thread posted, as a
+/// new frame of a web view, changes the text of the label.
+var tick_drains: u32 = 0;
+fn tickDrain(app: *App) bool {
+    tick_drains += 1;
+    _ = app.it.eval(".l configure -text Posted") catch {};
+    return true;
+}
+
+/// Pumps the messages of the thread for about `ms`, as the modal loop of
+/// a drag does: the timer of the live resize runs in it.
+fn pumpFor(ms: i64) void {
+    const t0 = host.nowUs();
+    while (host.nowUs() - t0 < ms * 1000) {
+        var msg: w32.MSG = undefined;
+        while (w32.PeekMessageW(&msg, null, 0, 0, w32.PM_REMOVE) != 0) {
+            _ = w32.TranslateMessage(&msg);
+            _ = w32.DispatchMessageW(&msg);
+        }
+        t.io.sleep(.fromMilliseconds(2), .awake) catch {};
+    }
+}
+
+// During a drag the loop of ztk waits, so the work that other threads
+// post waits too, such as the new frames of a web view. The timer of the
+// live resize runs it, and draws the window, from `WM_ENTERSIZEMOVE` to
+// `WM_EXITSIZEMOVE`, also while the mouse stays still.
+test "windows: during a drag of the edge a timer runs the posted work and draws it" {
+    if (!enabled()) return;
+    const b = be.Win32.init(t.allocator, .{ .visible = false, .renderer = .d3d12 }) catch |e| {
+        tst.note("SKIP: no Win32 backend with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .threaded, .animations = false }) catch |e| {
+        tst.note("SKIP: no window with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer app.deinit();
+    _ = try it.eval("label .l -text Start; pack .l; update");
+    app.render.flush();
+    const hwnd = b.hwndOf(app.window.?).?;
+    const old_drain = app.inbox_drain;
+    defer app.inbox_drain = old_drain;
+    app.inbox_drain = tickDrain;
+    tick_drains = 0;
+
+    _ = w32.SendMessageW(hwnd, w32.WM_ENTERSIZEMOVE, 0, 0);
+    const n = b.gpu_frames.load(.monotonic);
+    app.post();
+    pumpFor(100);
+    try t.expectEqual(@as(u32, 1), tick_drains);
+    try t.expectEqualStrings("Posted", try it.str(try it.eval(".l cget -text")));
+    // The frame of the new text showed in the modal loop.
+    try t.expect(b.gpu_frames.load(.monotonic) > n);
+
+    // After the drag the timer stops: the loop of ztk runs the work again.
+    _ = w32.SendMessageW(hwnd, w32.WM_EXITSIZEMOVE, 0, 0);
+    app.post();
+    pumpFor(100);
+    try t.expectEqual(@as(u32, 1), tick_drains);
+}
+
 fn openHidden(out: *std.ArrayListUnmanaged(Event)) !struct { b: *be.Win32, w: *@import("../platform/platform.zig").Window, hwnd: w32.HWND } {
     const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
     errdefer b.deinit();
