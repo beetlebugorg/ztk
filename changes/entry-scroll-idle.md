@@ -1,0 +1,1 @@
+- An entry calls its `-xscrollcommand` again after an insert, a delete, a new text, or a new command, and `update idletasks` runs the scroll commands that a redraw queues, as Tk does. The Tk suite passes 13 more tests of entry, spinbox, and text files.

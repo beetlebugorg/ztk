@@ -315,3 +315,16 @@ test "entry: a focused entry does not keep a headless run alive" {
     try h.app.run();
     try t.expect(h.app.frames >= 1);
 }
+
+test "entry: update idletasks runs the scroll command of each change" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("set ::sc {}; .e configure -xscrollcommand {lappend ::sc}; update idletasks");
+    try t.expectEqualStrings("0.0 1.0", try h.eval("set ::sc"));
+    _ = try h.eval("set ::sc {}; .e insert 0 hello; update idletasks");
+    try t.expectEqualStrings("0.0 1.0", try h.eval("set ::sc"));
+    // A scroll command that destroys the entry runs in the same update.
+    _ = try h.eval(".e configure -xscrollcommand {destroy .e}; update idletasks");
+    try t.expectEqualStrings("0", try h.eval("winfo exists .e"));
+}
