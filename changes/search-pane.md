@@ -1,0 +1,1 @@
+- The drop-down search panel of the site shows the whole pane of a command again: the description, the example, "Run it here", and the options. `tests/site-panel.mjs` checks the pane in the drop-down and on the search page, and the docs workflow runs it before each deploy and on the deployed site.
