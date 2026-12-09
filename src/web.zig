@@ -1471,3 +1471,34 @@ export fn ztk_share_end(status: i32) void {
     if (!ready) return;
     head.shareAnswer(if (status == 0) .done else .cancelled, "");
 }
+
+// The views of `ztk::webview` (src/webview/web.zig): iframes of the page.
+const webview = @import("webview/widget.zig");
+const webview_hub = @import("webview/hub.zig");
+
+/// The grant of the embedder for `ztk::webview` (the "webview" of `allow`).
+export fn ztk_webview_allow() void {
+    app.webview_allowed = true;
+}
+
+var webview_places: [64]webview.Place = undefined;
+
+/// The count of views with a page. `ztk_webview_places` then gives 9
+/// numbers for each (`Place` of `webview/widget.zig`).
+export fn ztk_webviews() u32 {
+    return @intCast(webview.places(app, &webview_places));
+}
+
+export fn ztk_webview_places() [*]const i32 {
+    return @ptrCast(&webview_places);
+}
+
+/// A message of the iframe of view `id`: `kind` is a `Kind` of the hub,
+/// one of message, loaded, title, and url.
+export fn ztk_webview_post(id: u32, kind: u8, ptr: [*]const u8, len: usize) void {
+    const k = std.enums.fromInt(webview_hub.Kind, kind) orelse return;
+    switch (k) {
+        .message, .loaded, .title, .url => webview_hub.push(id, k, ptr[0..len], 0),
+        else => {},
+    }
+}

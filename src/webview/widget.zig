@@ -49,7 +49,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 /// The engine of this build. Each engine has the functions of `gtk.zig`.
-const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else @import("none.zig");
+const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
 
 const bridge_js: [:0]const u8 = @embedFile("bridge.js");
 
@@ -337,6 +337,64 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
     _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(r), st.opacity, false);
+}
+
+/// The place of a view of an engine that shows the page in an element of
+/// its own (the iframe of `web.zig`): the id, the content box in the
+/// window of ".", and the part of it that the parents show (x, y, w, h).
+/// The engine draws no frame, so this comes from the geometry: the
+/// widget asks for no paint when a parent moves it.
+pub const Place = [9]i32;
+
+/// The places of the views of `app` with a page, in `out`. A view of a
+/// widget that is not viewable gets a part of 0 by 0, so its element hides.
+pub fn places(app: *App, out: []Place) usize {
+    var n: usize = 0;
+    for (live.items) |w| {
+        if (n == out.len) break;
+        if (w.app != app or !w.alive()) continue;
+        const d = data(w);
+        if (d.view == null) continue;
+        out[n] = placeOf(w, d.id);
+        n += 1;
+    }
+    return n;
+}
+
+fn placeOf(w: *Widget, id: u32) Place {
+    const app = w.app;
+    const r = paint.contentRect(w, &w.style);
+    var x: i32 = r.x;
+    var y: i32 = r.y;
+    // The part that each parent shows, in the coordinates of the widget
+    // and then of each parent in turn.
+    var clip = r;
+    var shown = true;
+    var p: *Widget = w;
+    while (true) {
+        if (!p.mapped) shown = false;
+        clip = clip.intersect(.{ .x = 0, .y = 0, .w = p.geom.w, .h = p.geom.h });
+        if (p.isToplevel()) {
+            if (app.wmOf(p).withdrawn) shown = false;
+            if (app.winOf(p)) |win| if (app.window != win) {
+                x +|= win.pos.x;
+                y +|= win.pos.y;
+                clip.x +|= win.pos.x;
+                clip.y +|= win.pos.y;
+            };
+            break;
+        }
+        x +|= p.geom.x;
+        y +|= p.geom.y;
+        clip.x +|= p.geom.x;
+        clip.y +|= p.geom.y;
+        p = p.parent orelse {
+            shown = false;
+            break;
+        };
+    }
+    if (!shown or clip.w <= 0 or clip.h <= 0) clip = .{ .x = x, .y = y, .w = 0, .h = 0 };
+    return .{ @intCast(id), x, y, r.w, r.h, clip.x, clip.y, clip.w, clip.h };
 }
 
 // ---- Input ----

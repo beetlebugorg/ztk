@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-webview.mjs: an app with the grant "webview"
+     and a ztk::webview of -html, under a frame of 40 pixels. -->
+<meta charset="utf-8">
+<title>ztk webview</title>
+<style>body { margin: 0; } #app { width: 400px; height: 300px; }</style>
+<div id="app"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+try {
+  const app = await ztk.mount(document.getElementById("app"), {
+    size: [400, 300], allow: ["webview"],
+    script: `
+      frame .top -height 40 -bg #446688
+      pack .top -fill x
+      ztk::webview .w -width 300 -height 200 -borderwidth 0 -html {<!doctype html><title>first</title>
+        <body style="margin:0"><button id="b" style="width:100%;height:100vh"
+        onclick="ztk.call('add', 2, 3).then((v) => { document.title = 'sum ' + v; ztk.emit('done', v); })">go</button>}
+      pack .w
+      set ::log {}
+      .w bind add {apply {{a b} {expr {$a + $b}}}}
+      .w on done {apply {{d} {lappend ::log done=$d}}}
+      bind .w <<WebviewLoaded>> {lappend ::log loaded=%d}
+      bind .w <<WebviewTitle>> {lappend ::log title=%d}
+    `,
+  });
+  window.app = app;
+  window.ready = { ok: true };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>

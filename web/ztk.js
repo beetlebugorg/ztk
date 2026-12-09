@@ -947,8 +947,14 @@ export async function start(firstCanvas, options = {}) {
     });
     return 0;
   };
+  // The calls of the iframes of ztk::webview: the host is made with the layers below.
+  let webviewOp = () => {};
   const imports = {
     env: {
+      ztk_webview: (op, id, a, an, b, bn) => {
+        const m = new Uint8Array(ex.memory.buffer);
+        webviewOp(op, id, dec.decode(m.subarray(a, a + an)), dec.decode(m.subarray(b, b + bn)));
+      },
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
       ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_share: share,
@@ -977,7 +983,7 @@ export async function start(firstCanvas, options = {}) {
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
-    "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
+    "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_webviews", "ztk_webview_places", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
   // frame: a call first sets it to now. A page that calls frame() itself
@@ -1537,6 +1543,112 @@ export async function start(firstCanvas, options = {}) {
   layer.append(topLayer);
   const popLayer = layer;
   document.body.appendChild(layer);
+  // The iframes of ztk::webview (src/webview/web.zig) go in a first child,
+  // under the toplevels and the popups. A view has its iframe, its page
+  // (the text of -html, or null for a URL), and the scripts of Tcl that
+  // wait for the load of the page. The kinds of the messages are those
+  // of src/webview/hub.zig: message 0, loaded 1, title 2, url 3.
+  const webLayer = document.createElement("div");
+  webLayer.dataset.ztkWebviews = "";
+  layer.prepend(webLayer);
+  const views = new Map();
+  const viewPost = (id, kind, text) => withBytes(text, (p, n) => ex.ztk_webview_post(id, kind, p, n));
+  // With no allow-same-origin, a page of -html, and a page of the origin
+  // of the app, gets an opaque origin: it cannot reach the app or its storage.
+  const SANDBOX = "allow-scripts allow-forms allow-modals allow-popups allow-downloads";
+  const otherOrigin = (url) => { try { return new URL(url, location.href).origin !== location.origin; } catch (_) { return false; } };
+  const viewRun = (v, js) => {
+    if (v.ready) v.frame.contentWindow?.postMessage({ ztkRun: js }, "*");
+    else v.waiting.push(js);
+  };
+  webviewOp = (op, id, a, b) => {
+    const v = views.get(id);
+    if (op === 0) {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:absolute;border:0;display:none;";
+      f.setAttribute("allow", "fullscreen; clipboard-write");
+      f.setAttribute("sandbox", SANDBOX);
+      f.title = "web view";
+      const nv = { frame: f, bridge: a, html: null, url: "", ready: false, waiting: [] };
+      f.addEventListener("load", () => {
+        // The first load of an iframe with no page is about:blank.
+        if (nv.html == null && nv.url === "") return;
+        nv.ready = true;
+        for (const js of nv.waiting.splice(0)) f.contentWindow?.postMessage({ ztkRun: js }, "*");
+        const url = nv.html != null ? "about:srcdoc" : nv.url;
+        viewPost(id, 3, url);
+        viewPost(id, 1, url);
+      }, { signal });
+      views.set(id, nv);
+      webLayer.append(f);
+      return;
+    }
+    if (!v) return;
+    const f = v.frame;
+    switch (op) {
+      case 1: f.remove(); views.delete(id); break;
+      case 2:
+        v.html = null; v.url = a; v.ready = false;
+        f.removeAttribute("srcdoc");
+        f.setAttribute("sandbox", otherOrigin(a) ? SANDBOX + " allow-same-origin" : SANDBOX);
+        f.src = a;
+        break;
+      case 3: {
+        v.html = a; v.ready = false;
+        f.setAttribute("sandbox", SANDBOX);
+        f.removeAttribute("src");
+        // The bridge goes first, after a doctype, so the page keeps its mode.
+        const base = b ? `<base href="${b.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : "";
+        const head = `<script>window.__ztkWeb=true;${v.bridge.replace(/<\/(script)/gi, "<\\/$1")}</script>${base}`;
+        const doctype = /^\s*<!doctype[^>]*>/i.exec(a);
+        f.srcdoc = doctype ? doctype[0] + head + a.slice(doctype[0].length) : head + a;
+        break;
+      }
+      case 4: viewRun(v, a); break;
+      case 5: viewRun(v, "history.back()"); break;
+      case 6: viewRun(v, "history.forward()"); break;
+      case 7:
+        v.ready = false;
+        if (v.html != null) { f.srcdoc = f.srcdoc; } else f.src = v.url;
+        break;
+      case 8: viewRun(v, "window.stop()"); break;
+    }
+  };
+  addEventListener("message", (e) => {
+    for (const [id, v] of views) {
+      if (e.source !== v.frame.contentWindow) continue;
+      const d = e.data;
+      if (d && typeof d.ztk === "string") viewPost(id, 0, d.ztk);
+      else if (d && typeof d.ztkTitle === "string") viewPost(id, 2, d.ztkTitle);
+      return;
+    }
+  }, { signal });
+  // Each iframe at the place of its widget, cut to the part that the
+  // parents of the widget show (ztk_webview_places).
+  const placeViews = () => {
+    if (views.size === 0 || !ex.ztk_webviews) return;
+    const n = ex.ztk_webviews();
+    const all = new Int32Array(ex.memory.buffer, ex.ztk_webview_places(), n * 9);
+    const cr = canvas.getBoundingClientRect();
+    const q = shownK(cr);
+    const seen = new Set();
+    for (let i = 0; i < n; i++) {
+      const [id, x, y, w, h, cx, cy, cw, ch] = all.subarray(i * 9, i * 9 + 9);
+      const v = views.get(id);
+      if (!v) continue;
+      seen.add(id);
+      const st = v.frame.style;
+      if (cw <= 0 || ch <= 0) { st.display = "none"; continue; }
+      st.display = "block";
+      st.left = `${cr.left + x * q}px`;
+      st.top = `${cr.top + y * q}px`;
+      st.width = `${w * q}px`;
+      st.height = `${h * q}px`;
+      const cut = cx > x || cy > y || cx + cw < x + w || cy + ch < y + h;
+      st.clipPath = cut ? `inset(${(cy - y) * q}px ${(x + w - cx - cw) * q}px ${(y + h - cy - ch) * q}px ${(cx - x) * q}px)` : "";
+    }
+    for (const [id, v] of views) if (!seen.has(id)) v.frame.style.display = "none";
+  };
   const pops = [];
   const tops = [];
   let popDraws = -1;
@@ -1618,6 +1730,7 @@ export async function start(firstCanvas, options = {}) {
   };
   const drawPops = () => {
     syncCursor();
+    placeViews();
     const n = ex.ztk_popups();
     while (pops.length > n) pops.pop().remove();
     while (pops.length < n) pops.push(makeLayer(pops.length, "popup", popLayer));
@@ -1762,7 +1875,8 @@ export async function start(firstCanvas, options = {}) {
     return r;
   };
   // wakes: options.onwake is called (loop false), so the page can rest.
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
+  const allowWebview = () => ex.ztk_webview_allow?.();
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -1785,7 +1899,8 @@ export async function start(firstCanvas, options = {}) {
 ///   allow     ["file"]: the scripts get open, file, and glob on files in
 ///             memory, as an app with `allow file` in its manifest does.
 ///             `tk appdata` is /appdata, and a dialog of files gives
-///             paths there.
+///             paths there. ["webview"]: `ztk::webview` shows each page
+///             in an iframe over the canvas (docs/commands/webview.md).
 ///   storage   The key of the saved files of /appdata in IndexedDB. The
 ///             default is the path of the page. false: no save.
 ///   module, wasm, log, computeLimit, memLimit  As for start().
@@ -1832,6 +1947,7 @@ export async function mount(el, options = {}) {
     main = app.bundle();
     if (main != null) await app.prepareImages();
     if ((options.allow || []).includes("file")) app.allowFiles();
+    if ((options.allow || []).includes("webview")) app.allowWebview();
     if (app.filesOn()) await app.loadFiles();
   } catch (e) {
     app.destroy();
