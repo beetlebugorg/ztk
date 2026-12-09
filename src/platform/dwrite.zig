@@ -13,6 +13,15 @@
 //! matching font for the weight and the style gives the face, and each
 //! face stays open for the life of the backend.
 //!
+//! The shaper splits each run of one script where the face lacks the
+//! characters: the font fallback of the system (`IDWriteFontFallback`)
+//! maps them to another face, such as Malgun Gothic for Hangul, Yu
+//! Gothic or Microsoft YaHei for Han by the locale of the user, Nirmala
+//! UI for Devanagari, Leelawadee UI for Thai, and Segoe UI Emoji. Each
+//! face keeps the list of the faces that its text fell back to, and a
+//! glyph from face k of the list has `face` k + 1, the font k + 1 of the
+//! chain of `Font.fallback`.
+//!
 //! The metrics, the glyph of each code point, the advances, and the
 //! kerning pairs (`IDWriteFontFace1`) come from the face in design units.
 //! A glyph image comes from `IDWriteFactory2::CreateGlyphRunAnalysis` with
@@ -30,6 +39,7 @@ const Bitmap = @import("../text/raster.zig").Bitmap;
 const GUID = com.GUID;
 const HRESULT = com.HRESULT;
 
+extern "kernel32" fn GetUserDefaultLocaleName(name: [*]u16, len: i32) callconv(.winapi) i32;
 extern "dwrite" fn DWriteCreateFactory(kind: u32, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT;
 
 const IID_IDWriteFactory2 = GUID.parse("0439fc60-ca44-4994-8dee-3a9af7b732ec");
@@ -37,7 +47,15 @@ const IID_IDWriteFontFace1 = GUID.parse("a71efdb4-9fdb-4838-ad90-cfc3be8c3daf");
 
 // The slots of the methods, after the three of IUnknown.
 const factory_system_collection = 3;
+const factory2_system_fallback = 26;
 const factory2_glyph_run_analysis = 30;
+const fallback_map = 3;
+const font_get_family = 3;
+const font_get_weight = 4;
+const font_get_style = 6;
+const family_get_names = 6;
+const strings_get_length = 7;
+const strings_get_string = 8;
 const collection_get_family = 4;
 const collection_find_family = 5;
 const family_first_matching = 7;
@@ -104,6 +122,12 @@ comptime {
 
 const Face = struct {
     name: []u8,
+    /// The name in UTF-16, for the font fallback.
+    name16: [:0]u16,
+    /// The faces that the text of this face fell back to, in the order
+    /// of their first use.
+    fallbacks: [DWrite.max_fallbacks]u32 = undefined,
+    n_fallbacks: u8 = 0,
     weight: u16,
     italic: bool,
     face: *anyopaque,
@@ -119,6 +143,12 @@ pub const DWrite = struct {
     /// The shaper, or null when the system gives none.
     analyzer: ?*anyopaque = null,
     faces: std.ArrayListUnmanaged(Face) = .empty,
+    /// The font fallback of the system, or null when the system gives
+    /// none.
+    fallback: ?*anyopaque = null,
+
+    /// The most fallback faces of one face.
+    pub const max_fallbacks = 16;
 
     /// A backend on the shared factory of the process, or null when the
     /// system has no DirectWrite 2 (before Windows 8.1).
@@ -139,6 +169,9 @@ pub const DWrite = struct {
         d.* = .{ .gpa = gpa, .factory = factory, .collection = c.? };
         var an: ?*anyopaque = null;
         if (com.call(HRESULT, factory, factory_text_analyzer, .{&an}) >= 0) d.analyzer = an;
+        var fb: ?*anyopaque = null;
+        if (com.call(HRESULT, factory, factory2_system_fallback, .{&fb}) >= 0) d.fallback = fb;
+        if (GetUserDefaultLocaleName(&user_locale, user_locale.len) > 0) locale = std.mem.sliceTo(&user_locale, 0);
         return d;
     }
 
@@ -147,9 +180,11 @@ pub const DWrite = struct {
             if (f.face1) |x| com.release(x);
             com.release(f.face);
             d.gpa.free(f.name);
+            d.gpa.free(f.name16);
         }
         d.faces.deinit(d.gpa);
         if (d.analyzer) |x| com.release(x);
+        if (d.fallback) |x| com.release(x);
         com.release(d.collection);
         com.release(d.factory);
         d.gpa.destroy(d);
@@ -187,8 +222,15 @@ pub const DWrite = struct {
             com.release(ff.?);
             return null;
         };
+        const copy16 = d.gpa.dupeSentinel(u16, w, 0) catch {
+            d.gpa.free(copy);
+            if (f1) |x| com.release(x);
+            com.release(ff.?);
+            return null;
+        };
         d.faces.append(d.gpa, .{
             .name = copy,
+            .name16 = copy16,
             .weight = weight,
             .italic = italic,
             .face = ff.?,
@@ -197,11 +239,44 @@ pub const DWrite = struct {
             .metrics = .{ .units_per_em = m.designUnitsPerEm, .ascent = m.ascent, .descent = -@as(i32, m.descent), .line_gap = m.lineGap, .cap_height = m.capHeight },
         }) catch {
             d.gpa.free(copy);
+            d.gpa.free(copy16);
             if (f1) |x| com.release(x);
             com.release(ff.?);
             return null;
         };
         return @intCast(d.faces.items.len - 1);
+    }
+
+    /// The face of a font that the font fallback gives: the face of its
+    /// family, weight, and style.
+    fn faceOfFont(d: *DWrite, font: *anyopaque) ?u32 {
+        var fam: ?*anyopaque = null;
+        if (com.call(HRESULT, font, font_get_family, .{&fam}) < 0 or fam == null) return null;
+        defer com.release(fam.?);
+        var names: ?*anyopaque = null;
+        if (com.call(HRESULT, fam.?, family_get_names, .{&names}) < 0 or names == null) return null;
+        defer com.release(names.?);
+        var n: u32 = 0;
+        if (com.call(HRESULT, names.?, strings_get_length, .{ @as(u32, 0), &n }) < 0 or n == 0 or n > 255) return null;
+        var buf16: [256]u16 = undefined;
+        if (com.call(HRESULT, names.?, strings_get_string, .{ @as(u32, 0), &buf16, n + 1 }) < 0) return null;
+        var buf8: [768]u8 = undefined;
+        const len = std.unicode.utf16LeToUtf8(&buf8, buf16[0..n]) catch return null;
+        const weight = com.call(u32, font, font_get_weight, .{});
+        const style = com.call(u32, font, font_get_style, .{});
+        return d.face(buf8[0..len], @intCast(std.math.clamp(weight, 1, 999)), style != style_normal);
+    }
+
+    /// The place of `fb` in the fallback faces of `base`, from 1, added
+    /// at its first use; 0 for `base` itself or a full list.
+    fn fallbackSlot(d: *DWrite, base: u32, fb: u32) u8 {
+        if (fb == base) return 0;
+        const rec = &d.faces.items[base];
+        for (rec.fallbacks[0..rec.n_fallbacks], 0..) |x, i| if (x == fb) return @intCast(i + 1);
+        if (rec.n_fallbacks >= max_fallbacks) return 0;
+        rec.fallbacks[rec.n_fallbacks] = fb;
+        rec.n_fallbacks += 1;
+        return rec.n_fallbacks;
     }
 };
 
@@ -236,6 +311,12 @@ fn vOpen(ctx: *anyopaque, desc: FontDesc) ?u32 {
         if (d.face(name, desc.weight, desc.italic)) |id| return id;
     }
     return null;
+}
+
+fn vFallback(ctx: *anyopaque, f: u32, k: u8) ?u32 {
+    const rec = self(ctx).faces.items[f];
+    if (k == 0 or k > rec.n_fallbacks) return null;
+    return rec.fallbacks[k - 1];
 }
 
 fn vMetrics(ctx: *anyopaque, f: u32) system.FaceMetrics {
@@ -311,7 +392,10 @@ const SourceVtbl = extern struct {
     GetLocaleName: *const fn (*Source, u32, *u32, *?[*:0]const u16) callconv(.winapi) HRESULT,
     GetNumberSubstitution: *const fn (*Source, u32, *u32, *?*anyopaque) callconv(.winapi) HRESULT,
 };
-const locale = std.unicode.utf8ToUtf16LeStringLiteral("en-us");
+/// The locale of the text: the locale of the user, which picks the forms
+/// of Han for Japanese, Korean, or Chinese, and en-us before `init`.
+var locale: [:0]const u16 = std.unicode.utf8ToUtf16LeStringLiteral("en-us");
+var user_locale: [85:0]u16 = @splat(0);
 const source_vtbl: SourceVtbl = .{
     .QueryInterface = struct {
         fn f(s: *Source, iid: *const GUID, out: *?*anyopaque) callconv(.winapi) HRESULT {
@@ -365,7 +449,7 @@ const source_vtbl: SourceVtbl = .{
     .GetLocaleName = struct {
         fn f(s: *Source, pos: u32, len: *u32, name: *?[*:0]const u16) callconv(.winapi) HRESULT {
             len.* = s.len -| pos;
-            name.* = locale;
+            name.* = locale.ptr;
             return 0;
         }
     }.f,
@@ -477,10 +561,43 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
             return a.pos < b.pos;
         }
     }.less);
-    const face = d.faces.items[f].face;
     var pen: f32 = 0;
     for (runs.items) |r| {
-        const txt = units.items[r.pos..][0..r.len];
+        // The parts of the run for each face: the font fallback maps the
+        // characters that the face lacks to another face.
+        var at: u32 = r.pos;
+        const end = r.pos + r.len;
+        while (at < end) {
+            var n: u32 = end - at;
+            var fid = f;
+            if (d.fallback) |fb| {
+                var mapped: u32 = 0;
+                var font: ?*anyopaque = null;
+                var scale: f32 = 1;
+                const rec = d.faces.items[f];
+                if (com.call(HRESULT, fb, fallback_map, .{ &source, at, end - at, d.collection, rec.name16.ptr, @as(u32, rec.weight), @as(u32, if (rec.italic) style_italic else style_normal), @as(u32, stretch_normal), &mapped, &font, &scale }) >= 0) {
+                    if (mapped > 0) n = mapped;
+                    if (font) |x| {
+                        defer com.release(x);
+                        fid = d.faceOfFont(x) orelse f;
+                    }
+                }
+            }
+            const k = d.fallbackSlot(f, fid);
+            pen = try shapePart(d, gpa, an, if (k == 0) f else fid, k, .{ .pos = at, .len = n, .sa = r.sa }, units.items, bytes.items, em_px, pen, out);
+            at += n;
+        }
+    }
+    return pen;
+}
+
+/// Shapes the part `r` of a run on the face `f`, from `pen`, and gives the
+/// glyphs `face` k. Gives the pen after the part.
+fn shapePart(d: *DWrite, gpa: std.mem.Allocator, an: *anyopaque, f: u32, k: u8, r: Run, units: []const u16, bytes: []const u32, em_px: f32, pen_in: f32, out: *std.ArrayListUnmanaged(system.Glyph)) !f32 {
+    const face = d.faces.items[f].face;
+    var pen = pen_in;
+    {
+        const txt = units[r.pos..][0..r.len];
         var max: u32 = r.len * 3 / 2 + 16;
         const cmap = try gpa.alloc(u16, r.len);
         defer gpa.free(cmap);
@@ -516,7 +633,8 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
                 .id = gids[g],
                 .x = pen + offs[g].advanceOffset,
                 .y = -offs[g].ascenderOffset,
-                .cluster = bytes.items[r.pos + unit],
+                .cluster = bytes[r.pos + unit],
+                .face = k,
             });
             pen += adv[g];
         }
@@ -532,6 +650,7 @@ const vtable: system.System.VTable = .{
     .kern = vKern,
     .raster = vRaster,
     .shape = vShape,
+    .fallback = vFallback,
 };
 
 test "dwrite: Segoe UI gives metrics, glyphs, advances, and an image of a glyph" {
@@ -595,4 +714,39 @@ test "dwrite: the shaper kerns a pair and maps each glyph to its bytes" {
     try std.testing.expectEqual(@as(u32, 0), out.items[0].cluster);
     try std.testing.expectEqual(@as(u32, 2), out.items[1].cluster);
     try std.testing.expectEqual(@as(u32, 7), out.items[out.items.len - 1].cluster);
+}
+
+test "dwrite: the font fallback gives a face for the text of each script" {
+    const d = DWrite.init(std.testing.allocator) orelse return error.SkipZigTest;
+    defer d.deinit();
+    if (d.fallback == null) return error.SkipZigTest;
+    const s = d.backend();
+    const id = s.open(.{ .family = "system-ui", .size = 14 }) orelse return error.NoFont;
+    var out: std.ArrayListUnmanaged(system.Glyph) = .empty;
+    defer out.deinit(std.testing.allocator);
+    // Hangul, kana and Han, Han, Devanagari, Thai, Arabic, Hebrew,
+    // Georgian, Ethiopic, Tamil, and an emoji.
+    const samples = [_][]const u8{ "한국어", "日本語ひらがな", "中文汉字", "हिन्दी", "ไทย", "العربية", "עברית", "ქართული", "አማርኛ", "தமிழ்", "\u{1F600}" };
+    for (samples) |txt| {
+        out.clearRetainingCapacity();
+        _ = try s.vtable.shape.?(s.ctx, std.testing.allocator, id, 20, txt, &out);
+        // Each character has a glyph, from Segoe UI or a fallback face.
+        for (out.items) |g| {
+            try std.testing.expect(g.id != 0);
+            if (g.face > 0) try std.testing.expect(s.vtable.fallback.?(s.ctx, id, g.face) != null);
+        }
+    }
+    // Segoe UI has no Hangul: its glyphs come from a fallback face, and
+    // the same face each time.
+    out.clearRetainingCapacity();
+    _ = try s.vtable.shape.?(s.ctx, std.testing.allocator, id, 20, "한국어", &out);
+    try std.testing.expect(out.items[0].face > 0);
+    try std.testing.expectEqual(out.items[0].face, out.items[2].face);
+    // Latin stays on the face of the font, and a mixed line has both.
+    out.clearRetainingCapacity();
+    _ = try s.vtable.shape.?(s.ctx, std.testing.allocator, id, 20, "ab 한c", &out);
+    try std.testing.expectEqual(@as(u8, 0), out.items[0].face);
+    try std.testing.expect(out.items[3].face > 0);
+    try std.testing.expectEqual(@as(u8, 0), out.items[4].face);
+    try std.testing.expectEqual(@as(u32, 6), out.items[4].cluster);
 }

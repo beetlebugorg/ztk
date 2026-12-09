@@ -60,9 +60,13 @@ pub const Font = struct {
     /// Device pixels for each logical pixel.
     scale: f32,
     /// The font of the next fallback face at the same size and scale,
-    /// for a code point that this face lacks. A font of the system has
-    /// none: the system picks its own fallback faces.
+    /// for a code point that this face lacks. For a font of the system,
+    /// the chain of the fallback faces that its shaper found so far
+    /// (`System.VTable.fallback`), which `shape` extends.
     fallback: ?*Font = null,
+    /// The fonts that made a font of the system, for the fonts of its
+    /// fallback chain.
+    fonts: ?*Fonts = null,
     /// The normalized coordinates of a variable face, one for each axis,
     /// and the advance of each glyph at them, in font units. Empty for a
     /// face with no axes.
@@ -424,6 +428,36 @@ pub const Fonts = struct {
     /// The first face number of a fallback face in a `FontKey`.
     const fallback_base = 128;
 
+    /// Gives a font of the system the fonts of its first `n` fallback
+    /// faces of the system (`System.VTable.fallback`), each with the next
+    /// one. A font of the chain is the font of its place after its first
+    /// font: the key has the face of the first font and the place.
+    pub fn linkSystem(f: *Fonts, font: *Font, n: u8) !void {
+        const s = font.system orelse return;
+        const next = s.vtable.fallback orelse return;
+        var prev = font;
+        var k: u8 = 1;
+        while (k <= n) : (k += 1) {
+            if (prev.fallback) |x| {
+                prev = x;
+                continue;
+            }
+            const id = next(s.ctx, font.sys_face, k) orelse return;
+            var coords: [ttf.vary.max_axes]i16 = @splat(0);
+            coords[0] = k;
+            const key: FontKey = .{ .face = 254, .size = @bitCast(font.size), .scale = @bitCast(font.scale), .sys = font.sys_face, .coords = coords };
+            const fb = f.cache.get(key) orelse blk: {
+                const x = try f.gpa.create(Font);
+                errdefer f.gpa.destroy(x);
+                x.* = .{ .face = font.face, .size = font.size, .scale = font.scale, .system = s, .sys_face = id };
+                try f.cache.put(f.gpa, key, x);
+                break :blk x;
+            };
+            prev.fallback = fb;
+            prev = fb;
+        }
+    }
+
     /// Gives `font` its fallback fonts: one font for each fallback face
     /// at the size and the scale of `font`, each with the next one.
     fn link(f: *Fonts, font: *Font) !void {
@@ -475,7 +509,7 @@ pub const Fonts = struct {
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
-        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords };
+        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = if (sys_face != null) f else null };
         if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
             const adv = try f.gpa.alloc(i32, face.glyph_count);
             for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));

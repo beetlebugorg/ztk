@@ -88,6 +88,11 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     // A font of the system with a shaper of the system.
     if (font.system) |s| if (s.vtable.shape) |f| {
         const end = try f(s.ctx, gpa, font.sys_face, font.size * font.scale, text, &glyphs);
+        // The glyphs of the fallback faces of the system: the chain of
+        // `font` gets a font for each face up to the last one used.
+        var most: u8 = 0;
+        for (glyphs.items) |g| most = @max(most, g.face);
+        if (most > 0) if (font.fonts) |fs| try fs.linkSystem(font, most);
         const owned = try glyphs.toOwnedSlice(gpa);
         return .{ .font = font, .glyphs = owned, .width = ceilWidth(end, font.scale), .end_x = end };
     };
