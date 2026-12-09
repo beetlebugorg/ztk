@@ -16,6 +16,7 @@ extern void ztkGoRelease(void *data);
 extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
 extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
 extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
+extern void ztkGoView(void *data, ztk_widget w, ztk_view *ev);
 extern void ztkGoEvent(void *data, ztk_widget w, ztk_event *ev);
 */
 import "C"
@@ -223,6 +224,29 @@ type Validate struct {
 	Old    string // the text before the change (%s)
 	Change string // the text of the insert or delete (%S)
 	Reason string // key, focusin, focusout, or forced (%V)
+}
+
+// View is the event of the Command of a scrollbar. Moveto puts
+// Fraction of the content at the top or the left of the view; Scroll
+// moves the view by Number steps of What, back when negative. The
+// XviewMoveto and XviewScroll calls (or Yview) of the scrolled widget
+// take them.
+type View struct {
+	Action   ViewAction
+	Fraction float64
+	Number   int
+	What     ScrollUnit
+}
+
+func (u *App) viewCallback(f func(Widget, View)) (C.ztk_view_callback, unsafe.Pointer) {
+	return C.ztk_view_callback(C.ztkGoView), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+}
+
+//export ztkGoView
+func ztkGoView(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_view) {
+	k := cgo.Handle(data).Value().(hook)
+	v := View{viewActionOf(int(ev.action)), float64(ev.fraction), int(ev.number), scrollUnitOf(int(ev.what))}
+	k.run(h, func(w Widget) { k.f.(func(Widget, View))(w, v) })
 }
 
 // Event is the event of Bind (the % fields of Tk). A field that the

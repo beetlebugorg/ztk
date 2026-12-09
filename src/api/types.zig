@@ -47,6 +47,31 @@ pub const Press = struct { widget: Widget };
 /// content that the widget shows, as fractions from 0 to 1.
 pub const Scroll = struct { widget: Widget, first: f64, last: f64 };
 
+/// What the `command` of a scrollbar asks of the widget that it scrolls:
+/// a place, or a number of steps.
+pub const ViewAction = enum { moveto, scroll };
+/// The step of a scroll: a line (`units`) or a page.
+pub const ScrollUnit = enum { units, pages };
+
+/// The event of the `command` of a scrollbar. `moveto` puts `fraction`
+/// of the content at the top or the left of the view; `scroll` moves the
+/// view by `number` steps of `what`, back for a negative number. Pass the
+/// event to `KIND_xview_moveto` and `KIND_xview_scroll` (or `yview`) of
+/// the widget that the scrollbar scrolls.
+pub const View = struct {
+    widget: Widget,
+    action: ViewAction,
+    fraction: f64 = 0,
+    number: i32 = 0,
+    what: ScrollUnit = .units,
+};
+
+/// The place of `xview moveto` and `yview moveto`: the fraction of the
+/// content at the left or the top of the view.
+pub const ViewMoveto = struct { fraction: f64 };
+/// The steps of `xview scroll` and `yview scroll`.
+pub const ViewScroll = struct { number: i32, what: ScrollUnit };
+
 /// The event of a binding (`bind`): the `%` fields of Tk. A field that
 /// the kind of event does not have is 0 or empty.
 pub const Event = struct {

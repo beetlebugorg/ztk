@@ -81,6 +81,42 @@ fn word_callbacks() {
 }
 
 #[test]
+fn scrollbar_view() {
+    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let lb = ztk.listbox(&ztk.root(), ListboxOptions { height: Some(2), ..Default::default() }).unwrap();
+    lb.w.pack(Pack::default()).unwrap();
+    ztk.eval(&[&lb.w.path, "insert", "end", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]).unwrap();
+    ztk.update().unwrap();
+    let seen: Rc<Cell<Option<View>>> = Rc::new(Cell::new(None));
+    let (s2, l2) = (seen.clone(), lb.w.clone());
+    let sb = ztk
+        .scrollbar(
+            &ztk.root(),
+            ScrollbarOptions {
+                command: Some(Box::new(move |_, v| {
+                    s2.set(Some(*v));
+                    match v.action {
+                        ViewAction::Moveto => l2.text_yview_moveto(v.fraction).unwrap(),
+                        ViewAction::Scroll => l2.text_yview_scroll(v.number, v.what).unwrap(),
+                    }
+                })),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let steps = [
+        ("moveto 0.5", "0.5 0.7", View { action: ViewAction::Moveto, fraction: 0.5, number: 0, what: ScrollUnit::Units }),
+        ("scroll 1 units", "0.6 0.8", View { action: ViewAction::Scroll, fraction: 0.0, number: 1, what: ScrollUnit::Units }),
+        ("scroll -1 pages", "0.5 0.7", View { action: ViewAction::Scroll, fraction: 0.0, number: -1, what: ScrollUnit::Pages }),
+    ];
+    for (words, view, ev) in steps {
+        ztk.eval(&["eval", &format!("{{*}}[{} cget -command] {}", sb.w.path, words)]).unwrap();
+        assert_eq!(seen.get(), Some(ev), "{words}");
+        assert_eq!(lb.w.text_yview().unwrap(), view, "{words}");
+    }
+}
+
+#[test]
 fn geometry() {
     let ztk = Ztk::new(Options { headless: true }).unwrap();
     let f = ztk.frame(&ztk.root(), FrameOptions::default()).unwrap();

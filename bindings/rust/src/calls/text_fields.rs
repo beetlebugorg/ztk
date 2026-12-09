@@ -41,6 +41,20 @@ impl Widget {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// Scrolls the text of the field so that fraction of its width is at the left of the view (xview moveto).
+    pub fn entry_xview_moveto(&self, fraction: f64) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_entry_xview_moveto(u, h, fraction) })
+    }
+
+    /// Scrolls the text of the field by number units or pages, left when negative (xview scroll).
+    pub fn entry_xview_scroll(&self, number: i32, what: ScrollUnit) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_entry_xview_scroll(u, h, i64::from(number), what.c()) })
+    }
+
     /// Runs the validation command of the field, and gives its result (validate).
     pub fn entry_validate(&self) -> Result<bool> {
         let u = ui(self);
@@ -93,6 +107,8 @@ extern "C" {
     fn ztk_entry_bbox(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_entry_index(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut i64) -> c_int;
     fn ztk_entry_xview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_entry_xview_moveto(ui: *mut ZtkUi, w: u64, fraction: f64) -> c_int;
+    fn ztk_entry_xview_scroll(ui: *mut ZtkUi, w: u64, number: i64, what: c_int) -> c_int;
     fn ztk_entry_validate(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
     fn ztk_entry_scan_mark(ui: *mut ZtkUi, w: u64, x: i64) -> c_int;
     fn ztk_entry_scan_dragto(ui: *mut ZtkUi, w: u64, x: i64) -> c_int;

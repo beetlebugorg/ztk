@@ -12,7 +12,7 @@ use std::ffi::{c_char, c_int, c_void};
 #[derive(Default)]
 pub struct TtkScrollbarOptions {
     pub a11y: A11y,
-    pub command: Option<Command>,
+    pub command: Option<ViewCommand>,
     pub orient: Option<String>,
     pub takefocus: Option<String>,
     pub cursor: Option<String>,
@@ -25,7 +25,7 @@ pub struct TtkScrollbarOptions {
 struct CTtkScrollbarOptions {
     a11y_name: *const c_char,
     a11y_description: *const c_char,
-    command: CCallback,
+    command: CViewCallback,
     command_data: *mut c_void,
     orient: *const c_char,
     takefocus: *const c_char,
@@ -36,7 +36,7 @@ struct CTtkScrollbarOptions {
 
 impl TtkScrollbarOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CTtkScrollbarOptions {
-        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| view_callback(interp, f));
         CTtkScrollbarOptions {
             a11y_name: keep.opt(&self.a11y.name),
             a11y_description: keep.opt(&self.a11y.description),

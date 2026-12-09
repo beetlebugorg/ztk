@@ -81,7 +81,7 @@ pub fn classOf(comptime command: []const u8) *const Class {
 }
 
 /// The type of the field of an option, or null for no field.
-fn FieldType(comptime ty: Type, comptime name: []const u8) ?type {
+fn FieldType(comptime command: []const u8, comptime ty: Type, comptime name: []const u8) ?type {
     return switch (ty) {
         .string, .color, .font, .image, .cursor, .bitmap, .word, .state => ?[]const u8,
         .int, .pixels => ?i32,
@@ -91,7 +91,7 @@ fn FieldType(comptime ty: Type, comptime name: []const u8) ?type {
         .relief => ?t.Relief,
         .justify => ?t.Justify,
         .variable => ?Var([]const u8),
-        .script => ?t.Callback(eventOf(name) orelse return null),
+        .script => ?t.Callback(eventOf(command, name) orelse return null),
         .synonym => null,
     };
 }
@@ -112,8 +112,10 @@ pub fn tkName(comptime field: []const u8) []const u8 {
 }
 
 /// The event of the callback of a script option, by its name.
-fn eventOf(comptime name: []const u8) ?type {
+fn eventOf(comptime command: []const u8, comptime name: []const u8) ?type {
     const eq = std.mem.eql;
+    // A scrollbar appends `moveto F` or `scroll N units|pages`.
+    if (eq(u8, name, "command") and (eq(u8, command, "scrollbar") or eq(u8, command, "ttk::scrollbar"))) return t.View;
     if (eq(u8, name, "command") or eq(u8, name, "postcommand")) return t.Press;
     if (eq(u8, name, "xscrollcommand") or eq(u8, name, "yscrollcommand")) return t.Scroll;
     if (eq(u8, name, "exitcommand") or eq(u8, name, "inputcommand") or eq(u8, name, "tearoffcommand")) return t.Data;
@@ -133,7 +135,7 @@ pub fn Options(comptime command: []const u8, comptime Hand: type) type {
     inline for (specs) |sp| {
         if (sp.hidden) continue;
         const name = sp.name[1..];
-        const T = FieldType(sp.type, name) orelse continue;
+        const T = FieldType(command, sp.type, name) orelse continue;
         const field = fieldName(name);
         if (@hasField(Hand, field)) continue;
         const none: T = null;

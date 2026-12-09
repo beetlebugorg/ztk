@@ -345,3 +345,61 @@ fn treeview_yviewRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     try out.add(.{ .str = "yview" });
     return ui.runWidgetText(w, out.items());
 }
+
+export fn ztk_treeview_xview_moveto(ui: *Ui, w: u64, fraction: f64) c_int {
+    treeview_xview_movetoRun(ui, w, fraction) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_xview_movetoRun(ui: *Ui, w: u64, fraction: f64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "xview" });
+    try out.add(.{ .str = "moveto" });
+    try out.add(.{ .double = fraction });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_xview_scroll(ui: *Ui, w: u64, number: i64, what: c_int) c_int {
+    treeview_xview_scrollRun(ui, w, number, what) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_xview_scrollRun(ui: *Ui, w: u64, number: i64, what: c_int) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "xview" });
+    try out.add(.{ .str = "scroll" });
+    try out.add(.{ .int = number });
+    try out.add(.{ .str = @tagName(std.enums.fromInt(ztk.ScrollUnit, what) orelse return error.BadArgument) });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_yview_moveto(ui: *Ui, w: u64, fraction: f64) c_int {
+    treeview_yview_movetoRun(ui, w, fraction) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_yview_movetoRun(ui: *Ui, w: u64, fraction: f64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "yview" });
+    try out.add(.{ .str = "moveto" });
+    try out.add(.{ .double = fraction });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_yview_scroll(ui: *Ui, w: u64, number: i64, what: c_int) c_int {
+    treeview_yview_scrollRun(ui, w, number, what) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_yview_scrollRun(ui: *Ui, w: u64, number: i64, what: c_int) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "yview" });
+    try out.add(.{ .str = "scroll" });
+    try out.add(.{ .int = number });
+    try out.add(.{ .str = @tagName(std.enums.fromInt(ztk.ScrollUnit, what) orelse return error.BadArgument) });
+    try ui.runWidget(w, out.items());
+}

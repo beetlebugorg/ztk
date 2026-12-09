@@ -183,6 +183,19 @@ fn coreHeader(w: *Writer) !void {
         \\/* A callback of xscrollcommand or yscrollcommand: the part of the
         \\ * content that the widget shows, as fractions from 0 to 1. */
         \\typedef void (*ztk_scroll_callback)(void *data, ztk_widget w, double first, double last);
+        \\/* The words of the command of a scrollbar: action is
+        \\ * ZTK_VIEW_ACTION_MOVETO, to put fraction of the content at the top or
+        \\ * the left, or ZTK_VIEW_ACTION_SCROLL, to move number steps of what
+        \\ * (ZTK_SCROLL_UNIT_UNITS or ZTK_SCROLL_UNIT_PAGES), back when negative.
+        \\ * The xview_moveto and xview_scroll calls (or yview) of the scrolled
+        \\ * widget take them. */
+        \\typedef struct {
+        \\    int action;
+        \\    double fraction;
+        \\    int number;
+        \\    int what;
+        \\} ztk_view;
+        \\typedef void (*ztk_view_callback)(void *data, ztk_widget w, const ztk_view *ev);
         \\/* A callback with text, such as exitcommand: text and its length. */
         \\typedef void (*ztk_data_callback)(void *data, ztk_widget w, const char *text, size_t len);
         \\/* The fields of a validation (the % fields of Tk). */

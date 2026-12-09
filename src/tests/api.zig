@@ -1240,3 +1240,66 @@ test "api: the wm, winfo, geometry, and command calls of calls.zig" {
     try f.destroyWidget();
     try t.expect(try top.winfoExists());
 }
+
+test "api: the command of a scrollbar gives moveto and scroll, and the view calls take them" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const l = try api.Listbox.create(&ui, ui.root(), .{ .height = 2 });
+    try l.pack(.{});
+    try l.insert(.end, &.{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" });
+    try ui.update();
+    // The command of the scrollbar moves the view of the listbox, as
+    // `-command {.l yview}` does in Tcl.
+    const State = struct {
+        list: api.Widget,
+        seen: ?api.View = null,
+        fn view(s: *@This(), ev: api.View) void {
+            s.seen = ev;
+            switch (ev.action) {
+                .moveto => s.list.textYviewMoveto(ev.fraction) catch {},
+                .scroll => s.list.textYviewScroll(ev.number, ev.what) catch {},
+            }
+        }
+    };
+    var state: State = .{ .list = l.widget };
+    inline for (.{ "scrollbar", "ttk::scrollbar" }) |kind| {
+        const sb = try ui.create(kind, ui.root(), .{ .command = api.Callback(api.View).from(&state, State.view) });
+        const steps = [_]struct { words: []const u8, view: []const u8, ev: api.View }{
+            .{ .words = "moveto 0.5", .view = "0.5 0.7", .ev = .{ .widget = sb, .action = .moveto, .fraction = 0.5 } },
+            .{ .words = "scroll 1 units", .view = "0.6 0.8", .ev = .{ .widget = sb, .action = .scroll, .number = 1 } },
+            // Tk moves a page of a listbox by its lines less 2, at least 1.
+            .{ .words = "scroll -1 pages", .view = "0.5 0.7", .ev = .{ .widget = sb, .action = .scroll, .number = -1, .what = .pages } },
+        };
+        for (steps) |s| {
+            var buf: [128]u8 = undefined;
+            _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{{*}}[{s} cget -command] {s}", .{ sb.path, s.words }));
+            const seen = state.seen.?;
+            try t.expectEqual(s.ev.action, seen.action);
+            try t.expectEqual(s.ev.fraction, seen.fraction);
+            try t.expectEqual(s.ev.number, seen.number);
+            try t.expectEqual(s.ev.what, seen.what);
+            try t.expectEqualStrings(sb.path, seen.widget.path);
+            try t.expectEqualStrings(s.view, try l.widget.textYview());
+        }
+        // Words that are not a view call no callback.
+        state.seen = null;
+        var buf: [128]u8 = undefined;
+        _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{{*}}[{s} cget -command] scroll 1 lines", .{sb.path}));
+        try t.expect(state.seen == null);
+        try l.widget.textYviewMoveto(0);
+    }
+    // The other kinds: a canvas, a treeview, a text, and an entry.
+    const tv = try ui.create("ttk::treeview", ui.root(), .{ .height = 2 });
+    try tv.pack(.{});
+    _ = try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "foreach i {{0 1 2 3 4 5 6 7 8 9}} {{ {s} insert {{}} end -text $i }}", .{tv.path}));
+    try ui.update();
+    try tv.treeviewYviewMoveto(0.5);
+    try t.expectEqualStrings("0.5 0.7", try tv.treeviewYview());
+    try tv.treeviewYviewScroll(1, .units);
+    try t.expectEqualStrings("0.6 0.8", try tv.treeviewYview());
+    const c = try ui.create("canvas", ui.root(), .{ .width = 100, .height = 100, .scrollregion = "0 0 1000 1000" });
+    try c.pack(.{});
+    try c.canvasXviewMoveto(0.25);
+    try t.expectEqualStrings("0.25 0.35", try c.canvasXview());
+}

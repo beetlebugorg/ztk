@@ -20,7 +20,7 @@ import "unsafe"
 // TtkScrollbarOptions are the options of a ttk_scrollbar. A nil or empty field keeps its value.
 type TtkScrollbarOptions struct {
 	A11y      A11y
-	Command   func(Widget)
+	Command   func(w Widget, v View)
 	Orient    *string
 	Takefocus *string
 	Cursor    *string
@@ -40,7 +40,7 @@ func (o TtkScrollbarOptions) c(u *App) *C.ztk_ttk_scrollbar_options {
 		}
 	}
 	if o.Command != nil {
-		c.command, c.command_data = u.callback(o.Command)
+		c.command, c.command_data = u.viewCallback(o.Command)
 	}
 	if o.Orient != nil {
 		c.orient = ps.str(*o.Orient)

@@ -619,3 +619,67 @@ func (w Widget) CanvasYview() (string, error) {
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
+
+// CanvasXviewMoveto scrolls the canvas so that fraction of its width is at the left of the view (xview moveto).
+func (w Widget) CanvasXviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_xview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_canvas_xview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// CanvasXviewScroll scrolls the canvas by number units or pages, left when negative (xview scroll).
+func (w Widget) CanvasXviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_xview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_canvas_xview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}
+
+// CanvasYviewMoveto scrolls the canvas so that fraction of its height is at the top of the view (yview moveto).
+func (w Widget) CanvasYviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_yview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_canvas_yview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// CanvasYviewScroll scrolls the canvas by number units or pages, up when negative (yview scroll).
+func (w Widget) CanvasYviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_yview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_canvas_yview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}

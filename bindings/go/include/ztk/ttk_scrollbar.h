@@ -15,7 +15,7 @@ extern "C" {
 typedef struct {
     const char *a11y_name;
     const char *a11y_description;
-    ztk_callback command;
+    ztk_view_callback command;
     void *command_data;
     const char *orient;
     const char *takefocus;

@@ -111,7 +111,7 @@ fn enumsFile(w: *Writer) !void {
             try w.print(" {s} = \"{s}\"\n", .{ n, f });
         }
         try w.writeAll(")\n");
-        if (comptime !common.kindsUse(E) and !common.callsUse(E)) continue;
+        if (comptime !common.kindsUse(E) and !common.callsUse(E) and !common.eventsUse(E)) continue;
         try w.print("\n// index is the number of v in the C ABI (ZTK_*), and false for\n// the empty value.\nfunc (v {s}) index() (int, bool) {{\n    switch v {{\n", .{n});
         const info = @typeInfo(E).@"enum";
         inline for (info.field_names, info.field_values) |f, v| {
@@ -152,6 +152,7 @@ fn kindFile(g: *Gen, w: *Writer, comptime k: type) !void {
             .callback => switch (comptime evOf(FT)) {
                 .press => " func(Widget)\n",
                 .scroll => " func(w Widget, first, last float64)\n",
+                .view => " func(w Widget, v View)\n",
                 .data => " func(w Widget, text string)\n",
                 .validate => " func(w Widget, v Validate) bool\n",
                 .event => " func(w Widget, e Event)\n",
@@ -333,6 +334,7 @@ fn abiShared(w: *Writer) !void {
         \\extern void ztkGoScroll(void *data, ztk_widget w, double first, double last);
         \\extern void ztkGoData(void *data, ztk_widget w, char *text, size_t len);
         \\extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
+        \\extern void ztkGoView(void *data, ztk_widget w, ztk_view *ev);
         \\extern void ztkGoEvent(void *data, ztk_widget w, ztk_event *ev);
         \\*/
         \\import "C"
@@ -539,6 +541,29 @@ fn abiShared(w: *Writer) !void {
         \\    Old    string // the text before the change (%s)
         \\    Change string // the text of the insert or delete (%S)
         \\    Reason string // key, focusin, focusout, or forced (%V)
+        \\}
+        \\
+        \\// View is the event of the Command of a scrollbar. Moveto puts
+        \\// Fraction of the content at the top or the left of the view; Scroll
+        \\// moves the view by Number steps of What, back when negative. The
+        \\// XviewMoveto and XviewScroll calls (or Yview) of the scrolled widget
+        \\// take them.
+        \\type View struct {
+        \\    Action   ViewAction
+        \\    Fraction float64
+        \\    Number   int
+        \\    What     ScrollUnit
+        \\}
+        \\
+        \\func (u *App) viewCallback(f func(Widget, View)) (C.ztk_view_callback, unsafe.Pointer) {
+        \\    return C.ztk_view_callback(C.ztkGoView), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\}
+        \\
+        \\//export ztkGoView
+        \\func ztkGoView(data unsafe.Pointer, h C.ztk_widget, ev *C.ztk_view) {
+        \\    k := cgo.Handle(data).Value().(hook)
+        \\    v := View{viewActionOf(int(ev.action)), float64(ev.fraction), int(ev.number), scrollUnitOf(int(ev.what))}
+        \\    k.run(h, func(w Widget) { k.f.(func(Widget, View))(w, v) })
         \\}
         \\
         \\// Event is the event of Bind (the % fields of Tk). A field that the
@@ -908,6 +933,7 @@ fn goCallbackFn(comptime FT: type) []const u8 {
     return switch (evOf(FT)) {
         .press => "callback",
         .scroll => "scrollCallback",
+        .view => "viewCallback",
         .data => "dataCallback",
         .validate => "validateCallback",
         .event => "eventCallback",

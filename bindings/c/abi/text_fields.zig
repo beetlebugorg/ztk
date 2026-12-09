@@ -55,6 +55,35 @@ fn entry_xviewRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runWidgetText(w, out.items());
 }
 
+export fn ztk_entry_xview_moveto(ui: *Ui, w: u64, fraction: f64) c_int {
+    entry_xview_movetoRun(ui, w, fraction) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn entry_xview_movetoRun(ui: *Ui, w: u64, fraction: f64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "xview" });
+    try out.add(.{ .str = "moveto" });
+    try out.add(.{ .double = fraction });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_entry_xview_scroll(ui: *Ui, w: u64, number: i64, what: c_int) c_int {
+    entry_xview_scrollRun(ui, w, number, what) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn entry_xview_scrollRun(ui: *Ui, w: u64, number: i64, what: c_int) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "xview" });
+    try out.add(.{ .str = "scroll" });
+    try out.add(.{ .int = number });
+    try out.add(.{ .str = @tagName(std.enums.fromInt(ztk.ScrollUnit, what) orelse return error.BadArgument) });
+    try ui.runWidget(w, out.items());
+}
+
 export fn ztk_entry_validate(ui: *Ui, w: u64, out: *bool) c_int {
     out.* = entry_validateRun(ui, w) catch |e| return ui.fail(e);
     return 0;

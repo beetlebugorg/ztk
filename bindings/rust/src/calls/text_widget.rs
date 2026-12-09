@@ -312,6 +312,34 @@ impl Widget {
         check(u, unsafe { ztk_text_yview(u, h, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
+
+    /// Scrolls the widget so that fraction of its width is at the left of the view (xview moveto).
+    pub fn text_xview_moveto(&self, fraction: f64) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_text_xview_moveto(u, h, fraction) })
+    }
+
+    /// Scrolls the widget by number units or pages, left when negative (xview scroll).
+    pub fn text_xview_scroll(&self, number: i32, what: ScrollUnit) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_text_xview_scroll(u, h, i64::from(number), what.c()) })
+    }
+
+    /// Scrolls the widget so that fraction of its height is at the top of the view (yview moveto).
+    pub fn text_yview_moveto(&self, fraction: f64) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_text_yview_moveto(u, h, fraction) })
+    }
+
+    /// Scrolls the widget by number units or pages, up when negative (yview scroll).
+    pub fn text_yview_scroll(&self, number: i32, what: ScrollUnit) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_text_yview_scroll(u, h, i64::from(number), what.c()) })
+    }
 }
 
 extern "C" {
@@ -343,4 +371,8 @@ extern "C" {
     fn ztk_text_get_window(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_xview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_yview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_text_xview_moveto(ui: *mut ZtkUi, w: u64, fraction: f64) -> c_int;
+    fn ztk_text_xview_scroll(ui: *mut ZtkUi, w: u64, number: i64, what: c_int) -> c_int;
+    fn ztk_text_yview_moveto(ui: *mut ZtkUi, w: u64, fraction: f64) -> c_int;
+    fn ztk_text_yview_scroll(ui: *mut ZtkUi, w: u64, number: i64, what: c_int) -> c_int;
 }

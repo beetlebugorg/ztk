@@ -81,6 +81,16 @@ pub const Ui = struct {
     pub const Callback = ?*const fn (data: ?*anyopaque, w: u64) callconv(.c) void;
     /// A C callback of `xscrollcommand`: `f(data, handle, first, last)`.
     pub const ScrollCallback = ?*const fn (data: ?*anyopaque, w: u64, first: f64, last: f64) callconv(.c) void;
+    /// A C callback of the `command` of a scrollbar: `f(data, handle, view)`.
+    pub const ViewCallback = ?*const fn (data: ?*anyopaque, w: u64, ev: *const View) callconv(.c) void;
+    /// The words of the `command` of a scrollbar (`ztk_view`, the `View`
+    /// of the API); `action` and `what` are the numbers of their enums.
+    pub const View = extern struct {
+        action: c_int,
+        fraction: f64,
+        number: c_int,
+        what: c_int,
+    };
     /// A C callback with text: `f(data, handle, text, len)`.
     pub const DataCallback = ?*const fn (data: ?*anyopaque, w: u64, text: [*]const u8, len: usize) callconv(.c) void;
     /// A C callback of `validatecommand`: true takes the change.
@@ -116,6 +126,7 @@ pub const Ui = struct {
         return switch (E) {
             api_types.Press => Callback,
             api_types.Scroll => ScrollCallback,
+            api_types.View => ViewCallback,
             api_types.Data, api_types.Action => DataCallback,
             api_types.Validate => ValidateCallback,
             api_types.Event => EventCallback,
@@ -456,6 +467,10 @@ fn Trampoline(comptime E: type) type {
             switch (E) {
                 api_types.Press => f(h.data, h.h),
                 api_types.Scroll => f(h.data, h.h, ev.first, ev.last),
+                api_types.View => {
+                    const v: Ui.View = .{ .action = @backingInt(ev.action), .fraction = ev.fraction, .number = ev.number, .what = @backingInt(ev.what) };
+                    f(h.data, h.h, &v);
+                },
                 api_types.Data, api_types.Action => f(h.data, h.h, ev.data.ptr, ev.data.len),
                 api_types.Validate => {
                     const a = it.alloc();

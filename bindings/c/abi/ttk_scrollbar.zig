@@ -21,7 +21,7 @@ const ttk_scrollbar_api = ztk.api.TtkScrollbar.Options;
 pub const ztk_ttk_scrollbar_options = extern struct {
     a11y_name: ?[*:0]const u8 = null,
     a11y_description: ?[*:0]const u8 = null,
-    command: Ui.Callback = null,
+    command: Ui.ViewCallback = null,
     command_data: ?*anyopaque = null,
     orient: ?[*:0]const u8 = null,
     takefocus: ?[*:0]const u8 = null,
@@ -36,7 +36,7 @@ fn ttk_scrollbar_pairs(ui: *Ui, o: *const ztk_ttk_scrollbar_options, h: u64, buf
     if (o.command != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-command" };
-        buf[n + 1] = try ui.callbackOf(ztk.Press, o.command, o.command_data, h);
+        buf[n + 1] = try ui.callbackOf(ztk.View, o.command, o.command_data, h);
         n += 2;
     }
     if (o.orient != null) {

@@ -10,12 +10,13 @@ pub const Writer = std.Io.Writer;
 pub const Field = enum { string, int, float, boolean, enumeration, callback, variable, a11y };
 
 /// The event of a callback field (src/api/event.zig).
-pub const Ev = enum { press, scroll, data, validate, event };
+pub const Ev = enum { press, scroll, view, data, validate, event };
 
 pub fn evOf(comptime FT: type) Ev {
     return switch (Child(FT).Of) {
         api.Press => .press,
         api.Scroll => .scroll,
+        api.View => .view,
         // An Action is a Data with the field %a: one type in each language.
         api.Data, api.Action => .data,
         api.Validate => .validate,
@@ -30,6 +31,7 @@ pub fn evPrefix(comptime FT: type) []const u8 {
     return switch (evOf(FT)) {
         .press => "",
         .scroll => "Scroll",
+        .view => "View",
         .data => "Data",
         .validate => "Validate",
         .event => "Event",
@@ -42,6 +44,7 @@ pub fn evType(comptime FT: type) []const u8 {
     return switch (evOf(FT)) {
         .press => "Press",
         .scroll => "Scroll",
+        .view => "View",
         .data => "Data",
         .validate => "Validate",
         .event => "Event",
@@ -53,6 +56,7 @@ pub fn evSnake(comptime FT: type) []const u8 {
     return switch (evOf(FT)) {
         .press => "",
         .scroll => "scroll_",
+        .view => "view_",
         .data => "data_",
         .validate => "validate_",
         .event => "event_",
@@ -96,7 +100,7 @@ pub fn varType(comptime FT: type, comptime go: bool) []const u8 {
 }
 
 /// The enums of the options, in the order of the output.
-pub const enums = .{ api.Side, api.Fill, api.BorderMode, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.DrawCap, api.DrawJoin, api.SelectMode, api.Wrap };
+pub const enums = .{ api.Side, api.Fill, api.BorderMode, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.DrawCap, api.DrawJoin, api.SelectMode, api.Wrap, api.ViewAction, api.ScrollUnit };
 
 /// "api.ui.Side" → "Side".
 pub fn shortName(comptime T: type) []const u8 {
@@ -413,6 +417,15 @@ pub fn callsUse(comptime E: type) bool {
         inline for (@typeInfo(c.Options).@"struct".field_types) |FT| {
             if (Child(FT) == E) return true;
         }
+    }
+    return false;
+}
+
+/// True when a field of the event of a callback has the enum `E`: the
+/// binding then reads each value from its number in the C ABI.
+pub fn eventsUse(comptime E: type) bool {
+    inline for (@typeInfo(api.View).@"struct".field_types) |FT| {
+        if (FT == E) return true;
     }
     return false;
 }

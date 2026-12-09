@@ -873,6 +873,16 @@ pub fn entryXview(w: Widget) Error![]const u8 {
     return w.run(calls.entry_xview, .{});
 }
 
+/// Scrolls the text of the field so that fraction of its width is at the left of the view (xview moveto).
+pub fn entryXviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.entry_xview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the text of the field by number units or pages, left when negative (xview scroll).
+pub fn entryXviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.entry_xview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
 /// Runs the validation command of the field, and gives its result (validate).
 pub fn entryValidate(w: Widget) Error!bool {
     return w.run(calls.entry_validate, .{});
@@ -1124,6 +1134,26 @@ pub fn treeviewYview(w: Widget) Error![]const u8 {
     return w.run(calls.treeview_yview, .{});
 }
 
+/// Scrolls the tree so that fraction of its width is at the left of the view (xview moveto).
+pub fn treeviewXviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.treeview_xview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the tree by number units or pages, left when negative (xview scroll).
+pub fn treeviewXviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.treeview_xview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
+/// Scrolls the tree so that fraction of its height is at the top of the view (yview moveto).
+pub fn treeviewYviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.treeview_yview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the tree by number units or pages, up when negative (yview scroll).
+pub fn treeviewYviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.treeview_yview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
 /// Adds a tag to the items of a search: withtag, above, or below an item (addtag).
 pub fn canvasAddtag(w: Widget, tagname: []const u8, search: []const u8, item: []const u8) Error!void {
     return w.run(calls.canvas_addtag, types.AddTag{ .tagname = tagname, .search = search, .item = item });
@@ -1293,6 +1323,26 @@ pub fn canvasYview(w: Widget) Error![]const u8 {
     return w.run(calls.canvas_yview, .{});
 }
 
+/// Scrolls the canvas so that fraction of its width is at the left of the view (xview moveto).
+pub fn canvasXviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.canvas_xview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the canvas by number units or pages, left when negative (xview scroll).
+pub fn canvasXviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.canvas_xview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
+/// Scrolls the canvas so that fraction of its height is at the top of the view (yview moveto).
+pub fn canvasYviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.canvas_yview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the canvas by number units or pages, up when negative (yview scroll).
+pub fn canvasYviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.canvas_yview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
 /// The box of the character or the line at the index, as a list x y width height (bbox).
 pub fn textBbox(w: Widget, index: []const u8) Error![]const u8 {
     return w.run(calls.text_bbox, types.IndexArg{ .index = index });
@@ -1438,6 +1488,26 @@ pub fn textXview(w: Widget) Error![]const u8 {
 /// The first and the last fraction of the height that the widget shows (yview).
 pub fn textYview(w: Widget) Error![]const u8 {
     return w.run(calls.text_yview, .{});
+}
+
+/// Scrolls the widget so that fraction of its width is at the left of the view (xview moveto).
+pub fn textXviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.text_xview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the widget by number units or pages, left when negative (xview scroll).
+pub fn textXviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.text_xview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
+/// Scrolls the widget so that fraction of its height is at the top of the view (yview moveto).
+pub fn textYviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.text_yview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the widget by number units or pages, up when negative (yview scroll).
+pub fn textYviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.text_yview_scroll, types.ViewScroll{ .number = number, .what = what });
 }
 
 /// Makes the item or the entry at the index the active one (activate).

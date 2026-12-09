@@ -17,7 +17,7 @@ pub struct ScrollbarOptions {
     pub activerelief: Option<Relief>,
     pub background: Option<String>,
     pub borderwidth: Option<i32>,
-    pub command: Option<Command>,
+    pub command: Option<ViewCommand>,
     pub cursor: Option<String>,
     pub elementborderwidth: Option<i32>,
     pub highlightbackground: Option<String>,
@@ -44,7 +44,7 @@ struct CScrollbarOptions {
     background: *const c_char,
     set_borderwidth: bool,
     borderwidth: i64,
-    command: CCallback,
+    command: CViewCallback,
     command_data: *mut c_void,
     cursor: *const c_char,
     set_elementborderwidth: bool,
@@ -70,7 +70,7 @@ struct CScrollbarOptions {
 
 impl ScrollbarOptions {
     fn c(self, interp: *mut TclInterp, keep: &mut Keep) -> CScrollbarOptions {
-        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| callback(interp, f));
+        let (command, command_data) = self.command.map_or((None, std::ptr::null_mut()), |f| view_callback(interp, f));
         CScrollbarOptions {
             a11y_name: keep.opt(&self.a11y.name),
             a11y_description: keep.opt(&self.a11y.description),

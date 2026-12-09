@@ -81,6 +81,7 @@ fn goType(comptime FT: type) []const u8 {
         .callback => switch (common.evOf(FT)) {
             .press => "func(Widget)",
             .scroll => "func(w Widget, first, last float64)",
+            .view => "func(w Widget, v View)",
             .data => "func(w Widget, text string)",
             .validate => "func(w Widget, v Validate) bool",
             .event => "func(w Widget, e Event)",

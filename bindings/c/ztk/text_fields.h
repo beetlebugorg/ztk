@@ -21,6 +21,14 @@ int ztk_entry_index(ztk_ui *ui, ztk_widget w, const char *index, int64_t *out);
 /* The first and the last fraction of the text that the field shows (xview). */
 int ztk_entry_xview(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
+/* Scrolls the text of the field so that fraction of its width is at the
+ * left of the view (xview moveto). */
+int ztk_entry_xview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
+
+/* Scrolls the text of the field by number units or pages, left when
+ * negative (xview scroll). */
+int ztk_entry_xview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
+
 /* Runs the validation command of the field, and gives its result (validate). */
 int ztk_entry_validate(ztk_ui *ui, ztk_widget w, bool *out);
 
