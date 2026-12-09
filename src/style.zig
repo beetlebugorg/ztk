@@ -178,6 +178,9 @@ pub const Style = struct {
     /// `width-hold`: the width of a widget with no content shrinks only
     /// after its changes stop (`layout.holdWidth`).
     width_hold: bool = true,
+    /// `layout-animation`: a widget that a geometry manager moves goes to
+    /// its new place over 120 ms (`layout.startSlide`).
+    layout_animation: bool = true,
     opacity: f32 = 1,
     shadow: ?scene.Shadow = null,
     outline_width: f32 = 0,
@@ -1263,6 +1266,7 @@ const Ctx = struct {
                 .font_weight => st.font.weight = src.font.weight,
                 .font_variant_numeric => st.font.numeric = src.font.numeric,
                 .width_hold => st.width_hold = src.width_hold,
+                .layout_animation => st.layout_animation = src.layout_animation,
                 .opacity => st.opacity = src.opacity,
                 .box_shadow => st.shadow = src.shadow,
                 .outline => {
@@ -1382,6 +1386,15 @@ const Ctx = struct {
                         if (std.ascii.eqlIgnoreCase(n, "normal")) st.font.weight = 400 else if (std.ascii.eqlIgnoreCase(n, "bold")) st.font.weight = 700;
                     },
                     .number => |n| st.font.weight = @intFromFloat(num.clampF(n, 100, 900)),
+                    else => {},
+                };
+            },
+            .layout_animation => {
+                const t = trim(v);
+                if (t.len == 1) switch (t[0]) {
+                    .ident => |n| {
+                        if (std.ascii.eqlIgnoreCase(n, "none")) st.layout_animation = false else if (std.ascii.eqlIgnoreCase(n, "auto")) st.layout_animation = true;
+                    },
                     else => {},
                 };
             },
