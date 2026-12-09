@@ -82,6 +82,32 @@ ok "back goes to the page before" [expr {[address] eq $before}]
 click .toolbar.forward
 ok "forward comes back" [string match "Harbor Maps*" [title]]
 
+# A link: the accent of the scheme, a fill under the pointer, the dark
+# accent while it is down, and no selection from a drag (ztk#1862).
+proc linkTags {} {
+    set i [lindex [.page tag ranges link1] 0]
+    lsearch -all -inline [.page tag names "$i + 1c"] link*
+}
+set accent [expr {[ztk::style scheme] eq "dark" ? "#f2a36c" : "#a3360e"}]
+ok "a link has the accent" [expr {[.page tag cget link -foreground] eq $accent}]
+lassign [.page bbox "[lindex [.page tag ranges link1] 0] + 1c"] lx ly
+incr lx 2; incr ly 3
+event generate .page <Motion> -x $lx -y $ly
+event generate .page <Enter> -x $lx -y $ly
+update
+ok "a hover fills the link" [expr {"linkhover" in [linkTags]}]
+event generate .page <ButtonPress-1> -x $lx -y $ly
+update
+ok "a press gives the dark accent" [expr {"linkpress" in [linkTags] && [.page tag cget linkpress -foreground] ne "#000000"}]
+event generate .page <B1-Motion> -x [expr {$lx + 40}] -y $ly
+update
+ok "a drag from a link selects no text" [expr {[.page tag ranges sel] eq ""}]
+set before [address]
+event generate .page <ButtonRelease-1> -x $lx -y $ly
+update
+ok "the release opens the link" [expr {[address] ne $before && "linkpress" ni [linkTags]}]
+click .toolbar.back
+
 # The star: the page goes in the bookmarks, and the star fills.
 set n0 [llength $::bookmarks::list]
 click .toolbar.star
