@@ -1,0 +1,1 @@
+- **No flicker in a drag of a window with a Chromium page on macOS**: at each step of the drag the window waits a little (about one frame, at most 50 ms) for Chromium to draw the page at the new size, as Chrome does, so the page fills the window at each step and no step shows the last frame with a band of page color.

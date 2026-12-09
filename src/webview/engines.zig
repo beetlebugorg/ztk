@@ -151,6 +151,15 @@ pub fn takeFrame(v: View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Alloc
     };
 }
 
+/// Waits up to `timeout_ms` for a frame of `w` by `h` device pixels, for
+/// a live resize. Only Chromium on macOS waits; the others give false.
+pub fn awaitSize(v: View, w: u32, h: u32, timeout_ms: u32) bool {
+    return switch (v) {
+        .system => false,
+        .chromium => |c| cef.awaitSize(c, w, h, timeout_ms),
+    };
+}
+
 /// The part (x, y, w, h) of the frame that the last `takeFrame` changed,
 /// or null for all of it. Only Chromium gives the parts that changed.
 pub fn lastDirty(v: View) ?[4]u32 {

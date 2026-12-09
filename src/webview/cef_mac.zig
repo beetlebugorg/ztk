@@ -111,7 +111,7 @@ fn onWork(_: ?*anyopaque) callconv(.c) void {
     if (@atomicLoad(i64, &next_ns, .acquire) == 0) schedule(max_delay_ms);
 }
 
-fn nowNs() i64 {
+pub fn nowNs() i64 {
     var ts: std.c.timespec = undefined;
     _ = std.c.clock_gettime(.MONOTONIC, &ts);
     return @as(i64, ts.sec) * std.time.ns_per_s + @as(i64, ts.nsec);
