@@ -179,6 +179,8 @@ const codeBlock = (text) => { const pre = document.createElement("pre"); pre.cla
 const word = (v) => (/^[\w.#+:%@,-]+$/.test(v) ? v : /^[^{}\\]*$/.test(v) ? `{${v}}` : quote(v));
 
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// The least width of the code beside the window of a demo, in CSS pixels.
+const CODE_MIN = 320;
 const NAMES = { webgpu: "WebGPU", webgl2: "WebGL 2", cpu: "CPU" };
 
 class Demo {
@@ -288,7 +290,7 @@ class Demo {
     const [w, h] = r.result.split(" ").map(Number);
     if (!(w > 0 && h > 0)) return;
     this.req = [w, h];
-    if (w > this.W || h > this.H) this.sizeTo(Math.max(w, this.W), Math.max(h, this.H));
+    if (w > this.W || h > this.H) this.sizeTo(Math.min(Math.max(w, this.W), Math.max(this.W, this.room())), Math.max(h, this.H));
   }
 
   // CSS pixels for one logical pixel of the window.
@@ -301,11 +303,13 @@ class Demo {
   // pixels, in the bounds of data-resize and of the page, and the Tk
   // toplevel gets the same size.
   sizeTo(w, h) {
-    const room = this.fig.querySelector(".ld-view").clientWidth - 24;
+    const room = this.room();
     const maxW = Math.max(this.rmin[0], Math.min(this.rmax[0], room > 0 ? room : this.rmax[0]));
     // The least size is the larger of data-resize and the request of the
     // content (fit), so the resize never cuts the widgets off.
-    const least = [Math.max(this.rmin[0], this.req?.[0] ?? 0), Math.max(this.rmin[1], this.req?.[1] ?? 0)];
+    // The room of the page bounds it too: a text widget asks for 80
+    // characters, and a window that wide leaves the code no room.
+    const least = [Math.max(this.rmin[0], Math.min(this.req?.[0] ?? 0, room > 0 ? room : Infinity)), Math.max(this.rmin[1], this.req?.[1] ?? 0)];
     w = Math.round(Math.min(Math.max(w, least[0]), Math.max(maxW, least[0])));
     h = Math.round(Math.min(Math.max(h, least[1]), Math.max(this.rmax[1], least[1])));
     if (w === this.W && h === this.H) return;
@@ -326,10 +330,26 @@ class Demo {
     }
   }
 
+  // The width that the window can take in logical pixels. With the code
+  // beside the window, the column of the window is as wide as the
+  // window (auto), so its width can not bound the window: the code keeps
+  // CODE_MIN pixels, and the window gets the rest of the demo. Else the
+  // window has the width of the demo (ztk#1883).
+  room() {
+    const view = this.fig.querySelector(".ld-view");
+    const code = this.fig.querySelector(".ld-code, .ld-src");
+    const pad = 34;
+    if (code && view && code.offsetTop === view.offsetTop && code !== view) {
+      return this.fig.clientWidth - CODE_MIN - pad;
+    }
+    return (view ? view.clientWidth : this.fig.clientWidth) - pad;
+  }
+
   showSize() {
     const win = this.fig.querySelector(".ld-win");
     win.style.width = `${this.W + 2}px`;
     this.fig.querySelector(".ld-frame").style.aspectRatio = `${this.W} / ${this.H}`;
+    if (!this.grip) return;
     this.grip.setAttribute("aria-valuenow", String(this.W));
     this.grip.setAttribute("aria-valuetext", `${this.W} by ${this.H} pixels`);
     this.grip.title = `${this.W} × ${this.H}`;
