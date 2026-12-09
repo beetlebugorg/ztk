@@ -1,0 +1,1 @@
+- **The shortcuts of `grid` as in wish** (#1851): a line can start with `^` (`grid ^ .c`), a line of `^` and `x` works with `-in`, and the messages of a bad shortcut are the ones of wish: `invalid window shortcut`, `must specify window before shortcut '-'`, and `bad argument "foo": must be name of window`. 11 more tests of `grid.test` of Tk 8.6.16 pass (146 to 157).
