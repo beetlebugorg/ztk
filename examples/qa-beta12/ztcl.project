@@ -1,0 +1,10 @@
+# The project of the QA pages of beta.12. Run it from this folder:
+#   ztk run
+format   1
+kind     app
+name     qa-beta12
+version  0.1.0
+tcl      9.1
+main     index.tcl
+files    {paint.tcl path.tcl transform.tcl}
+allow    {event clock}
