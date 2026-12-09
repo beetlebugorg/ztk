@@ -115,7 +115,7 @@ The widget puts the object `ztk` in each page before the scripts of the page run
 | macOS, iOS | WKWebView | Planned. |
 | Windows | WebView2 (Edge), opened at run time | Planned. |
 | Android | `android.webkit.WebView` | Planned. |
-| Web | an `<iframe>` over the canvas | Planned. A page of another origin loads, and `eval`, `call`, `emit`, and the bridge work only in a page of the same origin. |
+| Web | an `<iframe>` over the canvas | Yes, with the grant `allow: ["webview"]` of `mount` in `web/ztk.js`. A page of `-html` is a sandboxed `srcdoc` with an opaque origin, and the bridge, `eval`, `call`, and `emit` work in it. A page of `-url` gets no bridge script, so `eval` and `call` wait until their time ends. The iframe is above the canvas, so it is cut to the part that the parents of the widget show, and it hides when the widget is not viewable. `-navigate` sees no request, `-devtools` has no effect (the inspector of the browser shows the iframe), `title` and `<<WebviewTitle>>` of a page of `-url` do not come, and a web view in a toplevel other than `.` draws under that toplevel. `engine` gives `iframe`. |
 | Headless | a placeholder box with the URL | `load`, `html`, `url`, `bind`, and `on` work. `eval` and `call` give `ZTK WEBVIEW NOENGINE`. |
 
 ## Example

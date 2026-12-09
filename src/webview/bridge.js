@@ -72,4 +72,20 @@
       });
     },
   };
+  // An iframe of the web build (src/webview/web.zig) sets __ztkWeb: the
+  // parent sends each script of Tcl with postMessage, and the title of
+  // the page goes to the parent at each change.
+  if (w.__ztkWeb && w.parent !== w) {
+    w.addEventListener('message', (e) => {
+      if (e.source === w.parent && e.data && typeof e.data.ztkRun === 'string') (0, eval)(e.data.ztkRun);
+    });
+    let shown = null;
+    const title = () => {
+      if (document.title === shown) return;
+      shown = document.title;
+      w.parent.postMessage({ ztkTitle: shown }, '*');
+    };
+    new MutationObserver(title).observe(document, { subtree: true, childList: true, characterData: true });
+    w.addEventListener('DOMContentLoaded', title);
+  }
 })();

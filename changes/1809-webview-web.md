@@ -1,0 +1,1 @@
+- **`ztk::webview` in the browser** (ztk#1809): the web build shows the page of a web view in an iframe over the canvas, with the grant `allow: ["webview"]` of `mount`. A page of `-html` gets the bridge, so `ztk.call`, `ztk.emit`, `eval`, and `call` work, in a sandbox with an opaque origin.
