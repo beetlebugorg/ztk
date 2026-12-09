@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause
-# Writes src/webview/cef_capi_linux.zig, the types of the C API of CEF for
+# Writes src/webview/cef_capi_linux.zig (or cef_capi_macos.zig), the types of the C API of CEF for
 # the Chromium engine of ztk::webview (src/webview/cef.zig, ztk#1871),
 # from the headers of a minimal distribution of CEF:
 #
@@ -30,7 +30,27 @@ set h "#define CEF_API_VERSION $api\n"
 foreach n $headers { append h "#include \"include/capi/cef_${n}_capi.h\"\n" }
 append h "#include \"include/cef_api_hash.h\"\n"
 set f [open $work/all.h w]; puts -nonewline $f $h; close $f
-set raw [exec zig translate-c -I $cef -lc $work/all.h]
+# For macOS (an OUT with "macos" in its name) the headers go through
+# the libc of Linux with __APPLE__, so CEF takes its types of macOS: the
+# libc of macOS has no uchar.h, and translate-c does not end on its
+# headers. The two shims give char16_t, char32_t, and the targets of
+# TargetConditionals.h. aarch64 Linux and macOS are both LP64, so the
+# sizes of the types are the same.
+set incs [list -I $cef]
+if {[string match *macos* [file tail $out]]} {
+    file mkdir $work/shim
+    set f [open $work/shim/uchar.h w]
+    puts $f "#include <stdint.h>\ntypedef uint_least16_t char16_t;\ntypedef uint_least32_t char32_t;"
+    close $f
+    set f [open $work/shim/TargetConditionals.h w]
+    puts $f "#define TARGET_OS_MAC 1\n#define TARGET_OS_OSX 1\n#define TARGET_OS_IPHONE 0\n#define TARGET_OS_IOS 0"
+    close $f
+    set incs [list -target aarch64-linux-gnu -D__APPLE__ -D__MACH__ -I $work/shim -I $cef]
+}
+# The output goes to a file: on macOS, zig translate-c does not end when
+# its standard output is a pipe.
+exec zig translate-c {*}$incs -lc $work/all.h > $work/raw.zig
+set f [open $work/raw.zig]; set raw [read $f]; close $f
 
 # The declarations of the top level, each from its "pub const" line.
 set decls [dict create]
@@ -80,7 +100,7 @@ for {set round 0} {$round < 40} {incr round} {
 }
 
 set f [open $out w]
-puts $f "//! The types of the C API of CEF (API version $api) for Linux, for"
+puts $f "//! The types of the C API of CEF (API version $api) for [expr {[string match *macos* [file tail $out]] ? "macOS" : "Linux"}], for"
 puts $f "//! the Chromium engine of `ztk::webview` (`cef.zig`, ztk#1871). Do not"
 puts $f "//! edit: `tools/cef-capi.tcl` writes it from the headers of a minimal"
 puts $f "//! distribution of CEF with `zig translate-c`, keeps the types, the"

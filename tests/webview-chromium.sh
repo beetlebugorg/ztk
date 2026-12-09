@@ -4,20 +4,25 @@
 # The engine is the package `chromium` of `ztk get`: the newest version
 # in the cache of the user, or with ZTK_CEF_TEST_DIR the folder of an
 # unpacked package or of the Release and Resources of CEF (the folder
-# with libcef.so), which a home folder of the test gets. With neither, the test skips.
+# with libcef.so, or with Chromium Embedded Framework.framework on
+# macOS), which a home folder of the test gets. With neither, the test skips.
 # Use: tests/webview-chromium.sh [ztk]      (after: zig build)
 # SPDX-License-Identifier: BSD-2-Clause
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="${1:-$root/zig-out/bin/ztk}"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
-[ "$(uname -s)" = Linux ] || { echo "SKIP: the Chromium engine runs on Linux for now"; exit 77; }
+case "$(uname -s)" in
+Linux) lib=libcef.so os=linux cache=cache ;;
+Darwin) lib="Chromium Embedded Framework.framework" os=macos cache=Library/Caches ;;
+*) echo "SKIP: the Chromium engine runs on Linux and macOS for now"; exit 77 ;;
+esac
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ztk-cef.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 if [ -n "${ZTK_CEF_TEST_DIR:-}" ]; then
-    [ -f "$ZTK_CEF_TEST_DIR/libcef.so" ] || { echo "FAIL: no libcef.so in $ZTK_CEF_TEST_DIR"; exit 1; }
-    arch=$(uname -m); [ "$arch" = aarch64 ] || arch=x86_64
-    pkg="$tmp/cache/ztk/packages/chromium/0.0.0/$arch-linux"
+    [ -e "$ZTK_CEF_TEST_DIR/$lib" ] || { echo "FAIL: no $lib in $ZTK_CEF_TEST_DIR"; exit 1; }
+    arch=$(uname -m); case "$arch" in aarch64 | arm64) arch=aarch64 ;; *) arch=x86_64 ;; esac
+    pkg="$tmp/$cache/ztk/packages/chromium/0.0.0/$arch-$os"
     mkdir -p "$pkg"
     src="$(cd "$ZTK_CEF_TEST_DIR" && pwd)"
     for e in "$src"/*; do ln -s "$e" "$pkg/"; done

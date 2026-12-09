@@ -110,7 +110,7 @@ package require ztcl::json
 | Linux | WebKitGTK 4.1 or 4.0 | WebKit draws the page offscreen on a thread of its own, and the widget draws its pixels. A clip, a scroll, and the stacking of the widgets apply to the page as to other widgets. |
 | Windows | WebView2 | The page draws into a visual of Windows.UI.Composition that no window shows, and Windows.Graphics.Capture gives its frames to the widget when the page changes. A clip, a scroll, and the stacking apply as on Linux. |
 | Headless | none | A box with the URL. The calls of the page do not run. |
-| Linux, with `-engine chromium` | Chromium 156 (CEF), the package of `ztk get chromium` | Chromium draws the page offscreen, with no display and no GPU, and the widget draws its pixels, as for WebKitGTK. The app needs the grant `chromium` (`ztk --allow chromium`). |
+| Linux and macOS, with `-engine chromium` | Chromium 156 (CEF), the package of `ztk get chromium` | Chromium draws the page offscreen, with no display and no GPU, and the widget draws its pixels, as for WebKitGTK. The app needs the grant `chromium` (`ztk --allow chromium`). |
 
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
 
