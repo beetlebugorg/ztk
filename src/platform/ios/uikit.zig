@@ -67,6 +67,7 @@ const objc = @import("../../sys/objc.zig");
 const geom = @import("../../base/geom.zig");
 const event = @import("../../base/event.zig");
 const plat = @import("../platform.zig");
+const coretext = @import("../macos/coretext.zig");
 const loop = @import("../../loop.zig");
 const metal = @import("../../render/metal.zig");
 const cpu = @import("../../render/cpu.zig");
@@ -192,6 +193,9 @@ pub const Win = struct {
 
 pub const UIKit = struct {
     gpa: std.mem.Allocator,
+    /// The text engine of the system (`coretext.zig`): the fonts of iOS
+    /// and their fallback faces for each script, made at the first use.
+    coretext: ?*coretext.CoreText = null,
     view_class: Class,
     events: std.ArrayListUnmanaged(Event) = .empty,
     /// The service of the last `shared` event, until the next poll.
@@ -234,6 +238,7 @@ pub const UIKit = struct {
 
     pub fn deinit(a: *UIKit) void {
         backend = null;
+        if (a.coretext) |c| c.deinit();
         a.views.deinit();
         if (a.app_data.len > 0) a.gpa.free(a.app_data);
         for (a.texts.items) |t| a.gpa.free(t);
@@ -308,8 +313,16 @@ pub const UIKit = struct {
         return orientation_mask;
     }
 
+    fn vTextSystem(ptr: *anyopaque) ?@import("../../text/system.zig").System {
+        const a = self(ptr);
+        if (a.coretext == null) a.coretext = coretext.CoreText.init(a.gpa);
+        const c = a.coretext orelse return null;
+        return c.backend();
+    }
+
     const vtable: Platform.VTable = .{
         .name = "ios",
+        .textSystem = vTextSystem,
         .deinit = vDeinit,
         .createWindow = vCreateWindow,
         .destroyWindow = vDestroyWindow,

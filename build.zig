@@ -422,7 +422,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
         ztk.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
         ztk.link_libc = true;
         ztk.linkSystemLibrary("objc", .{});
-        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "UniformTypeIdentifiers", "Metal", "QuartzCore", "CoreGraphics", "ImageIO" }) |f| ztk.linkFramework(f, .{});
+        for ([_][]const u8{ "Foundation", "CoreFoundation", "UIKit", "PhotosUI", "UniformTypeIdentifiers", "Metal", "QuartzCore", "CoreGraphics", "CoreText", "ImageIO" }) |f| ztk.linkFramework(f, .{});
     }
     if (codecs_on) {
         ztk.link_libc = true;
@@ -472,6 +472,7 @@ const ios_stubs = [_][]const u8{
     "System/Library/Frameworks/Metal.framework/Metal.tbd",
     "System/Library/Frameworks/QuartzCore.framework/QuartzCore.tbd",
     "System/Library/Frameworks/CoreGraphics.framework/CoreGraphics.tbd",
+    "System/Library/Frameworks/CoreText.framework/CoreText.tbd",
 };
 
 /// The iOS 27 SDK gives the stubs of the system for `arm64e-ios` only.

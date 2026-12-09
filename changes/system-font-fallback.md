@@ -1,0 +1,1 @@
+On macOS and iOS, text in a script that the font lacks draws in the face that Core Text picks for it: Hangul, kana, Han, Devanagari, Thai, Arabic, Hebrew, and the other scripts of the system, and emoji in color. Before, each such character drew as a black block on macOS and as a missing-glyph box on iOS. iOS now uses the fonts of the system, as macOS does.
