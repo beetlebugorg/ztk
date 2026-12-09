@@ -561,6 +561,7 @@ pub const Wayland = struct {
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
+        .external_images = true,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
@@ -2301,6 +2302,7 @@ pub const Wayland = struct {
         const surface = w.surface;
         if (surface == 0) return;
         if (vk_on) if (w.gpu) |v| {
+            v.syncExternals(&w.atlas);
             if (w.drawGpu(v, win, scene)) return else |e| w.stopGpu(e);
         };
         try w.drawCpu(win, scene, frame.patches.items);

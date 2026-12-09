@@ -1,0 +1,1 @@
+- **Linux:** A web view is sharp at scale 2 on Wayland (Vulkan and the CPU renderer) and on X11. Its frame is an external image with a texture of its own, as on macOS, so a wide page is no longer drawn at about 1x and scaled up.

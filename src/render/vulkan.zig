@@ -41,6 +41,7 @@ const renderer_mod = @import("renderer.zig");
 const batch_mod = @import("batch.zig");
 const pipelineOf = batch_mod.Batch.pipelineOf;
 const Atlas = @import("../text/atlas.zig").Atlas;
+const external = @import("../text/external.zig");
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 /// The offset of the 32-bit word of a quad with the shape in the low 16
@@ -224,6 +225,7 @@ const DeviceFns = struct {
     vkDestroyDescriptorPool: c.PFN_vkDestroyDescriptorPool = null,
     vkAllocateDescriptorSets: c.PFN_vkAllocateDescriptorSets = null,
     vkUpdateDescriptorSets: c.PFN_vkUpdateDescriptorSets = null,
+    vkFreeDescriptorSets: c.PFN_vkFreeDescriptorSets = null,
     vkCreatePipelineLayout: c.PFN_vkCreatePipelineLayout = null,
     vkDestroyPipelineLayout: c.PFN_vkDestroyPipelineLayout = null,
     vkCreateGraphicsPipelines: c.PFN_vkCreateGraphicsPipelines = null,
@@ -253,6 +255,26 @@ const DeviceFns = struct {
     vkCreateSemaphore: c.PFN_vkCreateSemaphore = null,
     vkDestroySemaphore: c.PFN_vkDestroySemaphore = null,
 };
+
+/// The texture of an external image: its image, memory, and view, and a
+/// descriptor set with the view at binding 1. `ready` once it has pixels.
+const ExtTexture = struct {
+    id: u32,
+    w: u32,
+    h: u32,
+    image: c.VkImage = null,
+    mem: c.VkDeviceMemory = null,
+    view: c.VkImageView = null,
+    set: c.VkDescriptorSet = null,
+    ready: bool = false,
+};
+
+/// A part (x0, y0, x1, y1) of an external image at `offset` in the
+/// staging buffer of the external images.
+const ExtUpload = struct { id: u32, part: [4]u32, offset: u64 };
+
+/// The most external images at once: the sets of their pool.
+const max_exts = 16;
 
 /// The most images of a swapchain that the renderer keeps.
 const max_swap_images = 8;
@@ -439,6 +461,15 @@ pub const Vulkan = struct {
     image_view: c.VkImageView = null,
     image_staging: Buffer = .{},
     image_generation: ?u32 = null,
+    /// A texture for each external image of the atlas (`text/external.zig`),
+    /// each with a descriptor set of its own: the set of the atlas with the
+    /// image at binding 1 in place of the image page.
+    exts: std.ArrayListUnmanaged(ExtTexture) = .empty,
+    ext_pool: c.VkDescriptorPool = null,
+    /// The parts of the external images to copy in the next `record`.
+    ext_uploads: std.ArrayListUnmanaged(ExtUpload) = .empty,
+    ext_staging: Buffer = .{},
+    ext_staging_size: u64 = 0,
     instances: Buffer = .{},
     /// The quads of the last frame that `Batch.build` kept, in paint order.
     batch: batch_mod.Batch,
@@ -534,6 +565,11 @@ pub const Vulkan = struct {
             v.destroyBuffer(&v.readback);
             v.destroyBuffer(&v.atlas_staging);
             v.destroyBuffer(&v.image_staging);
+            for (v.exts.items) |*e| v.destroyExt(e);
+            v.exts.deinit(v.gpa);
+            v.ext_uploads.deinit(v.gpa);
+            v.destroyBuffer(&v.ext_staging);
+            if (v.ext_pool != null) v.dfn.vkDestroyDescriptorPool.?(v.device, v.ext_pool, null);
             if (v.image_view != null) v.dfn.vkDestroyImageView.?(v.device, v.image_view, null);
             if (v.image_image != null) v.dfn.vkDestroyImage.?(v.device, v.image_image, null);
             if (v.image_mem != null) v.dfn.vkFreeMemory.?(v.device, v.image_mem, null);
@@ -1046,6 +1082,17 @@ pub const Vulkan = struct {
         dai.descriptorSetCount = 1;
         dai.pSetLayouts = &v.set_layout;
         try check(v.dfn.vkAllocateDescriptorSets.?(v.device, &dai, &v.desc_set));
+        // The pool of the sets of the external images, which come and go.
+        const esizes = [2]c.VkDescriptorPoolSize{
+            .{ .type = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = 2 * max_exts },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = 2 * max_exts },
+        };
+        var epi = zero(c.VkDescriptorPoolCreateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
+        epi.flags = c.VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+        epi.maxSets = max_exts;
+        epi.poolSizeCount = 2;
+        epi.pPoolSizes = &esizes;
+        try check(v.dfn.vkCreateDescriptorPool.?(v.device, &epi, null, &v.ext_pool));
 
         // The atlas image, its view, and its staging buffer.
         try v.createImage(atlas_size, atlas_size, c.VK_FORMAT_R8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &v.atlas_image, &v.atlas_mem);
@@ -1482,6 +1529,152 @@ pub const Vulkan = struct {
     fn syncAtlas(v: *Vulkan, atlas: *const Atlas) void {
         v.syncPage(v.atlas_image, &v.atlas_staging, &v.atlas_generation, atlas.generation, atlas.page());
         v.syncPage(v.image_image, &v.image_staging, &v.image_generation, atlas.images.generation, atlas.imagePage());
+        v.recordExtUploads();
+    }
+
+    // ---- External images ----
+
+    fn extOf(v: *const Vulkan, id: u32) ?*const ExtTexture {
+        for (v.exts.items) |*e| if (e.id == id) return e;
+        return null;
+    }
+
+    fn destroyExt(v: *Vulkan, e: *ExtTexture) void {
+        if (e.set != null) _ = v.dfn.vkFreeDescriptorSets.?(v.device, v.ext_pool, 1, &e.set);
+        if (e.view != null) v.dfn.vkDestroyImageView.?(v.device, e.view, null);
+        if (e.image != null) v.dfn.vkDestroyImage.?(v.device, e.image, null);
+        if (e.mem != null) v.dfn.vkFreeMemory.?(v.device, e.mem, null);
+    }
+
+    /// Makes the textures of the external images of `atlas` follow its
+    /// images, as `Metal.syncExternals`: a new image or a new size gets a
+    /// new texture with all of its pixels, a change copies only the part
+    /// that changed, and the texture of an image that the atlas no longer
+    /// has goes away. Call it before each draw, after the patches of the
+    /// frame. The copies go into a staging buffer here, and into the
+    /// command buffer in the next `record`.
+    pub fn syncExternals(v: *Vulkan, atlas: *Atlas) void {
+        const ext = &atlas.ext;
+        var k: usize = 0;
+        while (k < v.exts.items.len) {
+            const e = v.exts.items[k];
+            const live = for (ext.images.items) |im| {
+                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+            } else false;
+            if (live) {
+                k += 1;
+            } else {
+                v.destroyExt(&v.exts.items[k]);
+                _ = v.exts.swapRemove(k);
+            }
+        }
+        v.ext_uploads.clearRetainingCapacity();
+        // The parts to copy, and the bytes of the staging buffer they need.
+        var need: u64 = 0;
+        for (ext.images.items, 0..) |im, i| {
+            const part: ?[4]u32 = if (v.extOf(im.id) == null) blk: {
+                if (v.exts.items.len >= max_exts) continue;
+                v.createExt(im) catch continue;
+                _ = ext.takeDirty(i);
+                break :blk .{ 0, 0, im.w, im.h };
+            } else ext.takeDirty(i);
+            const d = part orelse continue;
+            v.ext_uploads.append(v.gpa, .{ .id = im.id, .part = d, .offset = need }) catch continue;
+            need += @as(u64, d[2] - d[0]) * (d[3] - d[1]) * 4;
+        }
+        if (need == 0) return;
+        if (need > v.ext_staging_size) {
+            v.destroyBuffer(&v.ext_staging);
+            v.ext_staging_size = 0;
+            v.createBuffer(&v.ext_staging, need, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT) catch {
+                v.ext_uploads.clearRetainingCapacity();
+                return;
+            };
+            v.ext_staging_size = need;
+        }
+        const dst = v.ext_staging.mapped.?;
+        for (v.ext_uploads.items) |u| {
+            const im = for (ext.images.items) |x| {
+                if (x.id == u.id) break x;
+            } else continue;
+            const d = u.part;
+            const row = @as(usize, d[2] - d[0]) * 4;
+            var at: usize = @intCast(u.offset);
+            var y = d[1];
+            while (y < d[3]) : (y += 1) {
+                const src = (@as(usize, y) * im.w + d[0]) * 4;
+                @memcpy(dst[at .. at + row], im.pixels[src .. src + row]);
+                at += row;
+            }
+        }
+    }
+
+    /// A texture of `im`, its view, and its descriptor set. Its layout
+    /// becomes defined with its first upload, which `syncExternals` adds.
+    fn createExt(v: *Vulkan, im: external.Image) !void {
+        var e: ExtTexture = .{ .id = im.id, .w = im.w, .h = im.h };
+        errdefer v.destroyExt(&e);
+        try v.createImage(im.w, im.h, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &e.image, &e.mem);
+        e.view = try v.createView(e.image, c.VK_FORMAT_R8G8B8A8_UNORM);
+        var dai = zero(c.VkDescriptorSetAllocateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
+        dai.descriptorPool = v.ext_pool;
+        dai.descriptorSetCount = 1;
+        dai.pSetLayouts = &v.set_layout;
+        try check(v.dfn.vkAllocateDescriptorSets.?(v.device, &dai, &e.set));
+        const infos = [2]c.VkDescriptorImageInfo{
+            .{ .sampler = null, .imageView = v.atlas_view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+            .{ .sampler = null, .imageView = e.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+        };
+        var writes: [2]c.VkWriteDescriptorSet = undefined;
+        for (&writes, 0..) |*wr, k| {
+            wr.* = zero(c.VkWriteDescriptorSet, c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
+            wr.dstSet = e.set;
+            wr.dstBinding = @intCast(k);
+            wr.descriptorCount = 1;
+            wr.descriptorType = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+            wr.pImageInfo = &infos[k];
+        }
+        v.dfn.vkUpdateDescriptorSets.?(v.device, 2, &writes, 0, null);
+        try v.exts.append(v.gpa, e);
+    }
+
+    /// Records the copies of `syncExternals`, each with its barriers.
+    fn recordExtUploads(v: *Vulkan) void {
+        for (v.ext_uploads.items) |u| {
+            const e = for (v.exts.items) |*x| {
+                if (x.id == u.id) break x;
+            } else continue;
+            const d = u.part;
+            const old: c.VkImageLayout = if (e.ready) c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL else c.VK_IMAGE_LAYOUT_UNDEFINED;
+            v.barrier(e.image, old, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT | c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
+            var region = std.mem.zeroes(c.VkBufferImageCopy);
+            region.bufferOffset = u.offset;
+            region.imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
+            region.imageOffset = .{ .x = @intCast(d[0]), .y = @intCast(d[1]), .z = 0 };
+            region.imageExtent = .{ .width = d[2] - d[0], .height = d[3] - d[1], .depth = 1 };
+            v.dfn.vkCmdCopyBufferToImage.?(v.cmd, v.ext_staging.buf, e.image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            v.barrier(e.image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_ACCESS_SHADER_READ_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+            e.ready = true;
+        }
+        v.ext_uploads.clearRetainingCapacity();
+    }
+
+    /// Gives the set of each external image the buffers of the set of the
+    /// atlas (bindings 2 and 3), which a draw can make again when they
+    /// grow. Before the render pass, so no bound set changes.
+    fn copyExtBuffers(v: *Vulkan) void {
+        for (v.exts.items) |e| {
+            var copies: [2]c.VkCopyDescriptorSet = undefined;
+            for (&copies, 0..) |*cp, k| {
+                cp.* = zero(c.VkCopyDescriptorSet, c.VK_STRUCTURE_TYPE_COPY_DESCRIPTOR_SET);
+                cp.srcSet = v.desc_set;
+                cp.srcBinding = @intCast(2 + k);
+                cp.dstSet = e.set;
+                cp.dstBinding = @intCast(2 + k);
+                cp.descriptorCount = 1;
+            }
+            v.dfn.vkUpdateDescriptorSets.?(v.device, 0, null, 2, &copies);
+        }
     }
 
     fn syncPage(v: *Vulkan, image: c.VkImage, staging: *Buffer, seen: *?u32, generation: u32, page: []const u8) void {
@@ -1514,7 +1707,8 @@ pub const Vulkan = struct {
     pub fn draw(v: *Vulkan, scene: *const Scene, atlas: *const Atlas) !void {
         const t = v.target orelse return error.NoTarget;
         const flat = try scene.flattened(v.gpa, &v.flat);
-        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        // A change of an external image changes the key too, as in Metal.
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation ^ (atlas.ext.generation *% 0x9E3779B1));
         var dmg: renderer_mod.Damage = .{};
         // A scroll of one node moves the pixels of its clip and draws the
         // part that comes into view.
@@ -1687,6 +1881,7 @@ pub const Vulkan = struct {
         const r1 = host.nowUs();
         v.stats.upload_us = r1 - r0;
         v.stats.quad_bytes = need;
+        v.copyExtBuffers();
         try v.begin();
         if (v.query_pool != null) {
             v.dfn.vkCmdResetQueryPool.?(v.cmd, v.query_pool, 0, 2);
@@ -1744,6 +1939,7 @@ pub const Vulkan = struct {
             // pipeline (solid, gradient, or main) is one draw.
             const quads = v.batch.kept.items;
             const mesh_kind: u32 = @backingInt(scene_mod.Kind.mesh);
+            const ext_kind: u32 = @backingInt(scene_mod.Kind.ext);
             for (boxes[0..nb]) |*box| {
                 if (v.load != null) {
                     const ca = c.VkClearAttachment{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = 0, .clearValue = clear };
@@ -1765,9 +1961,23 @@ pub const Vulkan = struct {
                         i += 1;
                         continue;
                     }
+                    if (quads[i].kind == ext_kind) {
+                        // An external image: one draw with its own set, in
+                        // which its texture takes the place of the image
+                        // page. An image with no texture draws nothing.
+                        if (v.extOf(quads[i].mesh[0])) |e| if (e.ready) {
+                            v.dfn.vkCmdBindPipeline.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
+                            v.dfn.vkCmdBindVertexBuffers.?(v.cmd, 0, 1, &v.instances.buf, &offset);
+                            v.dfn.vkCmdBindDescriptorSets.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipe_layout, 0, 1, &e.set, 0, null);
+                            v.dfn.vkCmdDraw.?(v.cmd, 4, 1, 0, @intCast(i));
+                            v.dfn.vkCmdBindDescriptorSets.?(v.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipe_layout, 0, 1, &v.desc_set, 0, null);
+                        };
+                        i += 1;
+                        continue;
+                    }
                     const kind = if (v.shortcuts) pipelineOf(&quads[i]) else 0;
                     var j = i + 1;
-                    while (j < n and quads[j].kind != mesh_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
+                    while (j < n and quads[j].kind != mesh_kind and quads[j].kind != ext_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
                     const pipe = switch (kind) {
                         1 => v.solid_pipeline,
                         2 => v.grad_pipeline,

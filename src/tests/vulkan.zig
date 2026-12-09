@@ -668,3 +668,99 @@ test "vulkan: a node that scales draws near the CPU renderer" {
     }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
+
+/// A frame with each pixel its own, as in `tests/external.zig`.
+fn extTexel(x: usize, y: usize) [4]u8 {
+    return .{ @intCast(x & 255), @intCast(y & 255), @intCast((x >> 8) | ((y >> 8) << 4)), 255 };
+}
+
+fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
+    var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
+    defer {
+        for (patches.items) |p| t.allocator.free(p.bytes);
+        patches.deinit(t.allocator);
+    }
+    try ui.takePatchesFor(t.allocator, &patches, seen);
+    for (patches.items) |p| try rs.applyPatch(p);
+}
+
+test "vulkan: an external image of 1920x1200 at scale 2 shows each pixel, and a change uploads its part" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const fw = 1920;
+    const fh = 1200;
+    const frame = try t.allocator.alloc(u8, fw * fh * 4);
+    defer t.allocator.free(frame);
+    for (0..fh) |y| for (0..fw) |x| {
+        frame[(y * fw + x) * 4 ..][0..4].* = extTexel(x, y);
+    };
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    defer ui.deinit();
+    var rs = atlas_mod.Atlas.init(t.allocator);
+    defer rs.deinit();
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    try ui.ext.set(t.allocator, 4, fw, fh, frame);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    try t.expectEqual(@as(usize, 1), v.exts.items.len);
+
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(fw, fh);
+    var b = scene_mod.Builder.init(t.allocator, &s, 2);
+    try b.external(.{ .x = 0, .y = 0, .w = fw / 2, .h = fh / 2 }, 4, fw, fh, 1);
+    const target = try v.createOffscreen(fw, fh);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &rs);
+    var img = try newImage(fw, fh);
+    defer t.allocator.free(img.pixels);
+    try v.readPixels(target, &img);
+    for (0..fh) |y| for (0..fw) |x| {
+        const got = img.pixels[(y * fw + x) * 4 ..][0..4].*;
+        if (!std.mem.eql(u8, &got, &extTexel(x, y))) {
+            std.debug.print("pixel {d},{d}: {any}, want {any}\n", .{ x, y, got, extTexel(x, y) });
+            return error.TestUnexpectedResult;
+        }
+    };
+
+    // A change of one pixel uploads it, and the draw shows it.
+    frame[(1100 * fw + 1800) * 4 ..][0..4].* = .{ 1, 2, 3, 255 };
+    try ui.ext.mark(t.allocator, 4, .{ 1800, 1100, 1, 1 });
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    try v.draw(&s, &rs);
+    try v.readPixels(target, &img);
+    try t.expectEqual([4]u8{ 1, 2, 3, 255 }, img.pixels[(1100 * fw + 1800) * 4 ..][0..4].*);
+
+    // A drop frees the texture.
+    try ui.ext.drop(t.allocator, 4);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    try t.expectEqual(@as(usize, 0), v.exts.items.len);
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+test "vulkan: a stretched external image is near the CPU renderer, edges included" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var frame: [40 * 30 * 4]u8 = undefined;
+    for (0..30) |y| for (0..40) |x| {
+        frame[(y * 40 + x) * 4 ..][0..4].* = .{ @intCast(x * 6), @intCast(y * 8), @intCast((x * y) & 255), 255 };
+    };
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    defer ui.deinit();
+    var rs = atlas_mod.Atlas.init(t.allocator);
+    defer rs.deinit();
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    try ui.ext.set(t.allocator, 2, 40, 30, &frame);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(120, 90);
+    s.clear = .{ 1, 1, 1, 1 };
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.external(.{ .x = 7, .y = 5, .w = 101, .h = 77 }, 2, 40, 30, 0.9);
+    try compare(v, "external-stretched", &s, &rs);
+}

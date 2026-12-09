@@ -230,6 +230,19 @@ void main() {
         }
         float a = c.a * opacity;
         out_color = vec4(c.rgb * a, a);
+    } else if (f_kind == 7u) {
+        // An external image, bound in place of the image page: the bilinear
+        // filter of kind 3, with the reads clamped to its last texel, as it
+        // has no border (text/external.zig).
+        vec2 last = vec2(textureSize(images, 0) - 1);
+        vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, vec2(0.0), last);
+        vec2 f = u - floor(u);
+        ivec2 i = ivec2(floor(u));
+        ivec2 j = min(i + 1, ivec2(last));
+        vec4 c = mix(mix(texelFetch(images, i, 0), texelFetch(images, ivec2(j.x, i.y), 0), f.x),
+                     mix(texelFetch(images, ivec2(i.x, j.y), 0), texelFetch(images, j, 0), f.x), f.y);
+        float a = c.a * opacity;
+        out_color = vec4(c.rgb * a, a);
     } else if (f_kind == 6u) {
         // A ramp: the shape of a box with no border, the colors of a row of the image page.
         float cov = boxCoverage(p).x;
