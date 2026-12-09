@@ -1,0 +1,1 @@
+- **ztk::webview:** With Chromium, a trackpad moves the page 1 pixel for each pixel of the fingers, and a notch of a mouse wheel moves it 100 pixels, as in Chrome. Before, a trackpad moved the page 3 times as far, and the fractions of a pixel were lost.

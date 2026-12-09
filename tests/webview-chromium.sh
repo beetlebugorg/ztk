@@ -33,7 +33,7 @@ elif ! "$ztk" get path chromium >/dev/null 2>&1; then
     exit 77
 fi
 fail=0
-for t in contract input; do
+for t in contract input chromium-scroll; do
     printf 'option add *Webview.engine chromium\nsource {%s}\n' "$root/tests/webview/$t.tcl" > "$tmp/$t.tcl"
     ZTK_WEBVIEW_ENGINE=1 "$ztk" --headless --clock real --allow chromium "$tmp/$t.tcl" > "$tmp/out" 2>&1 || fail=1
     grep -v '^\[\|slow frame' "$tmp/out" | grep "FAIL\|webview \(contract\|input\)\|^engine"
