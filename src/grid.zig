@@ -751,6 +751,8 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         const s = try strOf(it, args[n_words]);
         if (s.len > 1 and s[0] == '-') break;
         if (s.len == 0 or !(s[0] == '.' or isRelative(s))) {
+            if (s.len == 1) return it.fail("invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
+            if (n_words == 0) return it.fail("bad argument \"{s}\": must be name of window", .{s});
             return it.fail("unexpected parameter \"{s}\" in configure list: should be window name or option", .{s});
         }
     }
@@ -759,15 +761,28 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     if (opt_args.len % 2 != 0) return it.fail("extra option or option with no value", .{});
 
     // The container: -in, or the parent of the first window.
-    var first_window: ?*Widget = null;
+    // A `-` extends the window before it, so it cannot follow `x` or `^`.
+    var last: u8 = 0;
     for (words) |wd| {
         const s = try strOf(it, wd);
-        if (s[0] == '^' and first_window == null) return it.fail("can't use '^', cant find master", .{});
+        if (s[0] == '-' and (last == 'x' or last == '^')) return it.fail("must specify window before shortcut '-'", .{});
+        if (s[0] != '-') last = s[0];
+    }
+    // A `^` can come before the first window: `grid ^ .b` extends the
+    // window above in the container of `.b`.
+    var first_window: ?*Widget = null;
+    var caret = false;
+    for (words) |wd| {
+        const s = try strOf(it, wd);
+        if (s[0] == '^') caret = true;
         if (s[0] != '.') continue;
         const w = try findWidget(it, app, s);
         if (first_window == null) first_window = w;
     }
-    if (first_window == null) return it.fail("can't determine master window", .{});
+    const o = try parseOpts(it, app, opt_args);
+    // With `-in`, a line of `^` and `x` needs no window.
+    if (first_window == null) if (o.in) |c| if (caret) return place(it, app, words, c, o);
+    if (first_window == null) return it.fail("{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
     // Check each window name before the options.
     for (words) |wd| {
         const s = try strOf(it, wd);
@@ -776,7 +791,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
             if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{s});
         }
     }
-    return place(it, app, words, first_window.?, try parseOpts(it, app, opt_args));
+    return place(it, app, words, first_window.?, o);
 }
 
 /// Grids the windows and the relative words (`x`, `-`, `^`) of `words`

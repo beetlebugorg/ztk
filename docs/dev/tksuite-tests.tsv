@@ -2919,7 +2919,7 @@ grid.test	pass	grid-2.7
 grid.test	pass	grid-2.8	
 grid.test	pass	grid-2.9	
 grid.test	fail	grid-2.10	code 2/0,2: {165 165 0 0} {0 0 0 0} {165 165 0 0} | want: {0 0 165 165} {0 0 0 0} {165 165 0 0}
-grid.test	fail	grid-3.1	code 1/1: unexpected parameter "foo" in configure list: should be window name or option | want: bad argument "foo": must be name of window
+grid.test	pass	grid-3.1	
 grid.test	pass	grid-3.2	
 grid.test	pass	grid-3.3	
 grid.test	pass	grid-3.4	
@@ -2927,7 +2927,7 @@ grid.test	pass	grid-3.5
 grid.test	pass	grid-3.6	
 grid.test	pass	grid-3.7	
 grid.test	pass	grid-3.8	
-grid.test	fail	grid-3.9	code 1/1: unexpected parameter "y" in configure list: should be window name or option | want: invalid window shortcut, "y" should be '-', 'x', or '^'
+grid.test	pass	grid-3.9	
 grid.test	pass	grid-3.10	
 grid.test	pass	grid-3.11	
 grid.test	pass	grid-3.12	
@@ -2992,7 +2992,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: UUU | want: foo
+grid.test	fail	grid-10.20	code 0/0,2:     | want: foo
 grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -3008,27 +3008,27 @@ grid.test	pass	grid-10.32
 grid.test	fail	grid-10.33	code 1/1: must specify a single element on retrieval | want: expected integer but got "all" (when retrieving options only integer indices are allowed)
 grid.test	fail	grid-10.34	code 1/0,2: "100000" is out of range | want: -minsize 0 -pad 0 -uniform {} -weight 0
 grid.test	fail	grid-10.35	code 2/0,2: 0 {} 0 {} 0 {} 0 {} 0 {} 0 {} | want: 1 {column out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {row out of bounds}
-grid.test	fail	grid-10.36	code 2/0,2: 1 {can't use '^', cant find master} 0 {} 0 {} 0 {} | want: 1 {row out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {column out of bounds}
+grid.test	fail	grid-10.36	code 2/0,2: 0 {} 0 {} 0 {} 0 {} | want: 1 {row out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {column out of bounds}
 grid.test	pass	grid-11.1	
 grid.test	pass	grid-11.2	
 grid.test	pass	grid-11.3	
-grid.test	fail	grid-11.4	code 1/1: unexpected parameter "=" in configure list: should be window name or option | want: invalid window shortcut, "=" should be '-', 'x', or '^'
-grid.test	fail	grid-11.5	code 0/1:  | want: must specify window before shortcut '-'
+grid.test	pass	grid-11.4	
+grid.test	pass	grid-11.5	
 grid.test	pass	grid-11.6	
-grid.test	fail	grid-11.7	code 0/1:  | want: must specify window before shortcut '-'
-grid.test	fail	grid-11.8	code 1/1: can't find slave to extend with "^" | want: must specify window before shortcut '-'
+grid.test	pass	grid-11.7	
+grid.test	pass	grid-11.8	
 grid.test	pass	grid-11.9	
 grid.test	pass	grid-11.10	
 grid.test	pass	grid-11.11	
 grid.test	fail	grid-11.12	code 2/0,2: {0,0  75,50} {75,0  75,100} {150,0  75,50} {0,50  75,50} {0,0  75,50} {75,0  75,75} {150,0  75,50} {75,50  75,50} | want: {0,0  75,50} {75,0  75,100} {150,0  75,50} {0,50  75,50} {0,0  75,50} {75,0  75,100} {150,0  75,100} {75,50  75,50}
 grid.test	pass	grid-11.13	
-grid.test	fail	grid-11.14	code 1/0,2: can't use '^', cant find master | want: {0,30  60,60} {60,0  60,60} {60,60  60,60}
+grid.test	pass	grid-11.14	
 grid.test	pass	grid-11.15	
-grid.test	fail	grid-11.16	code 1/0,2: can't use '^', cant find master | want: 50 100 50
-grid.test	fail	grid-11.17	code 1/0,2: can't use '^', cant find master | want: 100 50 100
-grid.test	fail	grid-11.18	code 1/0,2: can't use '^', cant find master | want: 100 100 100 50
-grid.test	fail	grid-11.19	code 1/0,2: can't use '^', cant find master | want: 50 100 100 50
-grid.test	fail	grid-12.1	code 2/0,2: () 0 0 150 100 (n) 0 0 150 100 (s) 0 0 150 100 (e) 0 0 150 100 (w) 0 0 150 100 (ns) 0 0 150 100 (ew) 0 0 150 100 (nw) 0 0 150 100 (ne) 0 0 1 | want: () 25 25 200 100 (n) 25 0 200 100 (s) 25 50 200 100 (e) 50 25 200 100 (w) 0 25 200 100 (ns) 25 0 200 150 (ew) 0 25 250 100 (nw) 0 0 200 100
+grid.test	pass	grid-11.16	
+grid.test	pass	grid-11.17	
+grid.test	pass	grid-11.18	
+grid.test	pass	grid-11.19	
+grid.test	fail	grid-12.1	code 2/0,2: () 0 25 100 100 (n) 0 0 100 100 (s) 0 50 100 100 (e) 0 25 100 100 (w) 0 25 100 100 (ns) 0 0 100 150 (ew) 0 25 100 100 (nw) 0 0 100 100 (ne)  | want: () 25 25 200 100 (n) 25 0 200 100 (s) 25 50 200 100 (e) 50 25 200 100 (w) 0 25 200 100 (ns) 25 0 200 150 (ew) 0 25 250 100 (nw) 0 0 200 100
 grid.test	pass	grid-12.2	
 grid.test	pass	grid-12.3	
 grid.test	pass	grid-13.1	

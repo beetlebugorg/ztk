@@ -1160,8 +1160,6 @@ grab.test	fail	grab-1.9	1	message	wish gives an error and ztk does not
 grab.test	fail	grab-1.16	1	message	the error message differs from wish
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	fail	grid-2.10	1	bug	a difference from wish with no rule
-grid.test	fail	grid-3.1	1	message	the error message differs from wish
-grid.test	fail	grid-3.9	1	message	the error message differs from wish
 grid.test	fail	grid-6.6	1	bug	a difference from wish with no rule
 grid.test	fail	grid-6.7	1	bug	a difference from wish with no rule
 grid.test	fail	grid-6.8	1	bug	a difference from wish with no rule
@@ -1177,16 +1175,7 @@ grid.test	fail	grid-10.33	1	message	the error message differs from wish
 grid.test	fail	grid-10.34	1	bug	a difference from wish with no rule
 grid.test	fail	grid-10.35	1	bug	a difference from wish with no rule
 grid.test	fail	grid-10.36	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.4	1	message	the error message differs from wish
-grid.test	fail	grid-11.5	1	message	wish gives an error and ztk does not
-grid.test	fail	grid-11.7	1	message	wish gives an error and ztk does not
-grid.test	fail	grid-11.8	1	message	the error message differs from wish
 grid.test	fail	grid-11.12	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.14	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.16	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.17	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.18	1	bug	a difference from wish with no rule
-grid.test	fail	grid-11.19	1	bug	a difference from wish with no rule
 grid.test	fail	grid-12.1	1	bug	a difference from wish with no rule
 grid.test	fail	grid-13.4	1	message	wish gives an error and ztk does not
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
