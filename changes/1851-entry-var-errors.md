@@ -1,0 +1,1 @@
+- **An entry reports a failed write of its variable** (ztk#1851): as in Tk, `insert` and `delete` of an `entry` give the error when a write trace of the `-textvariable` fails or its namespace is gone, and the text still changes. A `-textvariable` in a namespace that does not exist is an error: `can't trace "ns::x": parent namespace doesn't exist`.

@@ -42,14 +42,14 @@ bind.test	pass	bind-4.4
 bind.test	pass	bind-4.5	
 bind.test	pass	bind-5.1	
 bind.test	pass	bind-6.1	
-bind.test	fail	bind-7.1	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+bind.test	pass	bind-7.1	
 bind.test	pass	bind-7.3	
 bind.test	pass	bind-7.4	
 bind.test	pass	bind-8.1	
-bind.test	fail	bind-9.1	code 1/0: missing ">" in binding | want: 
+bind.test	fail	bind-9.1	code 1/0: no event type or button # or keysym | want: 
 bind.test	pass	bind-9.2	
 bind.test	fail	bind-9.3	code 2/0,2: {<Alt-Button-1> <Alt-Double-Button-1> <Button-1>} {<Alt-Button-1> <Button-1>} <Alt-Button-1> {} | want: {<Button-1> <Double-Alt-Button-1> <Meta-Button-1>} {<Button-1> <Meta-Button-1>} <Meta-Button-1> {}
-bind.test	fail	bind-10.1	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+bind.test	pass	bind-10.1	
 bind.test	pass	bind-10.2	
 bind.test	fail	bind-11.1	code 0/0,2: <<Paste>> <Alt-Key-a> <Key-Acircumflex> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-asciitilde> <Key-braceleft> <Key-exclam> <Key-less> <Key- | want: ! <<Paste>> <Key-Acircumflex> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-less> <Key-space> <Meta-Key-a> a \{ ~
 bind.test	fail	bind-11.2	code 0/0,2: <Alt-Double-Enter> <Button-1> <Control-Alt-Key-a> <Double-Button-1> <Triple-Button-1> | want: <Button-1> <Control-Meta-Key-a> <Double-Alt-Enter> <Double-Button-1> <Triple-Button-1>
@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xdf8420
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x5f9718
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,7 +167,7 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0xdf8420
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x5f9718
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x834100" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x16088" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xdf8420
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x5f9718
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xdf8420
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x5f9718
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -1324,7 +1324,7 @@ canvas.test	pass	canvas-1.30
 canvas.test	pass	canvas-1.31	
 canvas.test	pass	canvas-1.32	
 canvas.test	pass	canvas-1.33	
-canvas.test	fail	canvas-1.34	code 1/1: ambiguous relief "r": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "r": must be flat, groove, raised, ridge, solid, or sunken
+canvas.test	pass	canvas-1.34	
 canvas.test	pass	canvas-1.35	
 canvas.test	pass	canvas-1.36	
 canvas.test	pass	canvas-1.37	
@@ -1339,7 +1339,7 @@ canvas.test	pass	canvas-1.45
 canvas.test	pass	canvas-1.46	
 canvas.test	pass	canvas-1.47	
 canvas.test	pass	canvas-2.1	
-canvas.test	fail	canvas-2.2	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+canvas.test	pass	canvas-2.2	
 canvas.test	pass	canvas-2.3	
 canvas.test	pass	canvas-2.4	
 canvas.test	pass	canvas-3.1	
@@ -1402,7 +1402,7 @@ canvas.test	pass	canvas-15.19
 canvas.test	pass	canvas-15.20	
 canvas.test	pass	canvas-15.21	
 canvas.test	pass	canvas-16.1	
-canvas.test	fail	canvas-17.1	code 1/0,2: expected boolean value but got "r" | want: 0 true true true raw raw true
+canvas.test	pass	canvas-17.1	
 canvas.test	pass	canvas-18.1	
 canvas.test	pass	canvas-18.2	
 canvas.test	pass	canvas-18.3	
@@ -1426,8 +1426,8 @@ canvas.test	pass	canvas-19.9
 canvas.test	pass	canvas-19.10	
 canvas.test	pass	canvas-19.11	
 canvas.test	pass	canvas-20.1	
-canvas.test	fail	canvas-20.2	code 0/0,2: {tagA tagB tagC} {tagB tagC} | want: {tagA tagB tagA tagA tagC tagA} {tagB tagC}
-canvas.test	fail	canvas-20.3	code 0/0,2: tagA {} | want: {tagA tagA tagA tagA tagA tagA} {}
+canvas.test	pass	canvas-20.2	
+canvas.test	pass	canvas-20.3	
 choosedir.test	pass	choosedir-1.1	
 choosedir.test	pass	choosedir-1.2	
 choosedir.test	pass	choosedir-1.3	
@@ -1876,11 +1876,11 @@ dialog.test	fail	dialog-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::
 dialog.test	fail	dialog-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: -1
 embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
-embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0xf964f8" | want: windows cannot have both the -use and the -container option set
+embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0x1964f8" | want: windows cannot have both the -use and the -container option set
 embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
-embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0xf7c010" | want: window ".container" doesn't have -container option set
-embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0xf7d780" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0x17c010" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0x17d780" | want: window ".container" doesn't have -container option set
 entry.test	pass	entry-1.1	
 entry.test	pass	entry-1.2	
 entry.test	pass	entry-1.3	
@@ -2169,9 +2169,9 @@ entry.test	pass	entry-20.6
 entry.test	pass	entry-20.7	
 entry.test	pass	entry-21.1	
 entry.test	pass	entry-22.1	
-entry.test	fail	entry-22.2	code 0/0,2: {a bmo} ::test::foo {} {} {can't read "::test::foo": no such variable} | want: {a bmo} ::test::foo {can*t set "::test::foo": parent namespace does*t exist} {can*t set "::test::foo": parent namespace does*t exist} {can*t
-entry.test	fail	entry-23.1	code 0/0,2: {} {} | want: {ca*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!}
-entry.test	fail	entry-24.1	code 0/0,2: .e | want: can*t trace "thisnsdoesntexist::myvar": parent namespace does*t exist
+entry.test	pass	entry-22.2	
+entry.test	pass	entry-23.1	
+entry.test	pass	entry-24.1	
 entry.test	pass	entry-25.1	
 entry.test	pass	entry-25.2	
 entry.test	fail	entry-25.3	code 0/0,2: {A sample password made of several words} {sample password made of several wordsA sample password made of several words} | want: {} {}
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1824300
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1992300
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1824300000
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1992300000
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1824300
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1992300
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,7 +2298,7 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1824300000
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1992300000
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
@@ -2712,7 +2712,7 @@ frame.test	pass	frame-2.14
 frame.test	skip	frame-2.15	haveDISPLAY
 frame.test	skip	frame-2.16	haveDISPLAY
 frame.test	fail	frame-2.17	code 0/1: .t | want: couldn't connect to display "bogus"
-frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0xc7ae48" | want: windows cannot have both the -use and the -container option set
+frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0x576e48" | want: windows cannot have both the -use and the -container option set
 frame.test	pass	frame-2.19	
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
@@ -2745,7 +2745,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x9fb7b8" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x2f77b8" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -6508,8 +6508,8 @@ spinbox.test	pass	spinbox-22.1
 spinbox.test	pass	spinbox-22.2	
 spinbox.test	pass	spinbox-22.3	
 spinbox.test	pass	spinbox-23.1	
-spinbox.test	fail	spinbox-24.1	code 0/0,2: mystring {} {} {} | want: {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*
-spinbox.test	fail	spinbox-25.1	code 0/0,2: .s | want: can*t trace "thisnsdoesntexist::myvar": parent namespace does*t exist
+spinbox.test	fail	spinbox-24.1	code 0/0,2: mystring {can't set "myvar": Intentional error here!} {can't set "myvar": Intentional error here!} {} | want: {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*
+spinbox.test	pass	spinbox-25.1	
 spinbox.test	fail	spinbox-25.3	code 0/0,2: A sample text | want: A sample 
 text.test	pass	text-1.1	
 text.test	pass	text-1.1b	
@@ -8069,7 +8069,7 @@ textTag.test	pass	textTag-3.6
 textTag.test	pass	textTag-3.7	
 textTag.test	pass	textTag-3.8	
 textTag.test	pass	textTag-3.9	
-textTag.test	fail	textTag-3.10	code 1/1: missing ">" in binding | want: no event type or button # or keysym
+textTag.test	pass	textTag-3.10	
 textTag.test	pass	textTag-4.1	
 textTag.test	pass	textTag-4.2	
 textTag.test	pass	textTag-4.3	
@@ -8620,7 +8620,7 @@ unixWm.test	pass	unixWm-16.3
 unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
 unixWm.test	pass	unixWm-17.2	
 unixWm.test	pass	unixWm-17.3	
-unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xe05078 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xf23078 | want: 1 {wrong # args: should be "wm frame window"}
 unixWm.test	skip	unixWm-18.2	nonPortable
 unixWm.test	skip	unixWm-18.3	nonPortable
 unixWm.test	pass	unixWm-19.1	
@@ -8718,7 +8718,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x99f1f8" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0xedd1f8" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8756,7 +8756,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . . . . {} | want: {} {} .t .t .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: invalid command name "load" | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: invalid command name "load" | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0x960168" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xed8168" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: . . . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: . . . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: . . | want: .t2 .t
@@ -9307,10 +9307,10 @@ winfo.test	fail	winfo-11.5	code 1/0,2: bad option "visualsa": must be cells, chi
 winfo.test	fail	winfo-11.6	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x8ea010" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x8eb6e0" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x8e8d70" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x8e62f8" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0xbee010" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xbef6e0" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xbecd70" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xbea2f8" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9378,7 +9378,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xed4850" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x7d4850" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9388,7 +9388,7 @@ wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or pas
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0xa99870 | want: wrong # args: should be "wm frame window"
+wm.test	fail	wm-frame-1.2	code 0/1: 0x141870 | want: wrong # args: should be "wm frame window"
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
@@ -9422,7 +9422,7 @@ wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-red
 wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xa2c8c8" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xbb88c8" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
@@ -9529,7 +9529,7 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xc83b98" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x649b98" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
@@ -10069,7 +10069,7 @@ ttk/ttk.test	fail	ttk-13.4	code 1/1: window name "tb1" already exists in parent 
 ttk/ttk.test	pass	ttk-13.5	
 ttk/ttk.test	fail	ttk-14.1	code 0/1: .tw | want: can*t trace "::nsn::foo": parent namespace does*t exist
 ttk/ttk.test	fail	ttk-14.2	code 0/1: .tw | want: can*t trace "::nsn::foo": parent namespace does*t exist
-ttk/ttk.test	fail	ttk-14.3	code 0/1: .tw | want: can*t trace "::nsn::foo": parent namespace does*t exist
+ttk/ttk.test	pass	ttk-14.3	
 ttk/ttk.test	pass	ttk-15.1	
 ttk/ttk.test	pass	ttk-15.2	
 ttk/ttk.test	pass	ttk-ensemble-0	

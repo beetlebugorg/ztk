@@ -140,6 +140,9 @@ pub const Data = struct {
     var_name: []u8 = &.{},
     /// True while the entry writes the variable.
     writing: bool = false,
+    /// The last write of the variable failed, with the message in the
+    /// result of the interpreter: `insert` and `delete` give it, as in Tk.
+    var_failed: bool = false,
     /// The mode of `-validate`. A validation can set it to `none`.
     mode: Mode = .none,
     /// The flags of the validation in Tk: a validation runs, a value is
@@ -303,14 +306,35 @@ pub fn writeVar(w: *Widget) void {
     const name = it.alloc().dupe(u8, d.var_name) catch return;
     const value = it.alloc().dupe(u8, d.edit.text()) catch return;
     d.writing = true;
-    defer d.writing = false;
-    it.setVar(name, .{ .str = value }) catch {};
+    var failed = false;
+    it.setVar(name, .{ .str = value }) catch {
+        failed = true;
+        // The message names the variable as the script gave it, as in Tk.
+        if (w.life != .dead) nameAsGiven(w, name);
+    };
+    if (w.life == .dead) return;
+    d.writing = false;
+    d.var_failed = failed;
+    if (failed) return;
     // A write trace can change the value: the entry shows the value that
     // the variable has after it, as in Tk.
     if (w.life == .dead) return;
     const now = (it.getVarOpt(name) catch null) orelse return;
     if (w.life == .dead) return;
     showValue(w, now);
+}
+
+/// Puts the text of -textvariable in place of the global name `name`
+/// in the message of the result.
+fn nameAsGiven(w: *Widget, name: []const u8) void {
+    const it = w.app.it;
+    const given = options.get(w, "-textvariable").text;
+    if (std.mem.eql(u8, given, name)) return;
+    const a = it.alloc();
+    const msg = it.str(it.result) catch return;
+    const quoted = std.fmt.allocPrint(a, "\"{s}\"", .{name}) catch return;
+    const at = std.mem.indexOf(u8, msg, quoted) orelse return;
+    it.result = .{ .str = std.fmt.allocPrint(a, "{s}\"{s}\"{s}", .{ msg[0..at], given, msg[at + quoted.len ..] }) catch return };
 }
 
 fn readVar(w: *Widget) void {
@@ -385,6 +409,9 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
             const new_name: []u8 = if (w.opts[i].text.len > 0) try widget.globalVar(app.gpa, w.opts[i].text) else &.{};
             defer if (new_name.len > 0) app.gpa.free(new_name);
             if (std.mem.eql(u8, new_name, d.var_name)) continue;
+            // Tk cannot trace a variable of a namespace that does not exist.
+            if (new_name.len > 0 and !app.it.parentNsExists(new_name[0 .. std.mem.indexOfScalar(u8, new_name, '(') orelse new_name.len]))
+                return app.it.fail("can't trace \"{s}\": parent namespace doesn't exist", .{w.opts[i].text});
             if (d.var_name.len > 0) {
                 const words = traceWords(w, d, "remove");
                 _ = app.callTrace(&words) catch {};
@@ -1193,7 +1220,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const index = try parseIndex(w, it, argv[2]);
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
+        d.var_failed = false;
         insertChars(w, index, try a.dupe(u8, try it.str(argv[3])));
+        if (w.life != .dead and d.var_failed and !w.class.ttk) return error.TclError;
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "delete")) {
@@ -1202,7 +1231,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const last = if (argv.len == 4) try parseIndex(w, it, argv[3]) else first + 1;
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
+        d.var_failed = false;
         deleteChars(w, first, last);
+        if (w.life != .dead and d.var_failed and !w.class.ttk) return error.TclError;
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "icursor")) {

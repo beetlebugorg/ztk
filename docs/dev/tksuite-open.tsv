@@ -8,10 +8,8 @@ bgerror.test	fail	bgerror-1.3	1	bug	a difference from wish with no rule
 bind.test	fail	bind-1.5	1	bug	a difference from wish with no rule
 bind.test	fail	bind-1.10	1	bug	a difference from wish with no rule
 bind.test	fail	bind-2.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-7.1	1	message	the error message differs from wish
 bind.test	fail	bind-9.1	1	bug	a difference from wish with no rule
 bind.test	fail	bind-9.3	1	bug	a difference from wish with no rule
-bind.test	fail	bind-10.1	1	message	the error message differs from wish
 bind.test	fail	bind-11.1	1	bug	a difference from wish with no rule
 bind.test	fail	bind-11.2	1	bug	a difference from wish with no rule
 bind.test	fail	bind-13.3	1	bug	a difference from wish with no rule
@@ -458,8 +456,6 @@ canvWind.test	fail	canvWind-1.1	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.2	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.3	1	bug	a difference from wish with no rule
 canvWind.test	fail	canvWind-1.4	1	bug	a difference from wish with no rule
-canvas.test	fail	canvas-1.34	1	message	the error message differs from wish
-canvas.test	fail	canvas-2.2	1	message	the error message differs from wish
 canvas.test	fail	canvas-6.4	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-6.5	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-7.1	1	bug	a difference from wish with no rule
@@ -467,11 +463,8 @@ canvas.test	fail	canvas-8.1	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-11.2	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-11.3	1	bug	a difference from wish with no rule
 canvas.test	fail	canvas-13.1	1	bug	a difference from wish with no rule
-canvas.test	fail	canvas-17.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
-canvas.test	fail	canvas-20.2	1	bug	a difference from wish with no rule
-canvas.test	fail	canvas-20.3	1	bug	a difference from wish with no rule
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
 choosedir.test	fail	choosedir-3.1	1	bug	a difference from wish with no rule
 choosedir.test	fail	choosedir-3.2	1	bug	a difference from wish with no rule
@@ -822,9 +815,6 @@ entry.test	fail	entry-17.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.4	1	bug	a difference from wish with no rule
 entry.test	fail	entry-18.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
-entry.test	fail	entry-22.2	1	bug	a difference from wish with no rule
-entry.test	fail	entry-23.1	1	bug	a difference from wish with no rule
-entry.test	fail	entry-24.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-25.3	1	bug	a difference from wish with no rule
 event.test	fail	event-3.1(click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-4.1(double-click-drag)	1	bug	a difference from wish with no rule
@@ -2013,7 +2003,6 @@ spinbox.test	fail	spinbox-20.9	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.10	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.12	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-24.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-25.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-25.3	1	bug	a difference from wish with no rule
 text.test	fail	text-1.59	1	bug	a difference from wish with no rule
 text.test	fail	text-1.63	1	bug	a difference from wish with no rule
@@ -2500,7 +2489,6 @@ textMark.test	fail	textMark-8.3	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-1.4	1	message	wish gives an error and ztk does not
 textTag.test	fail	textTag-1.8	1	message	wish gives an error and ztk does not
 textTag.test	fail	textTag-2.9	1	bug	a difference from wish with no rule
-textTag.test	fail	textTag-3.10	1	message	the error message differs from wish
 textTag.test	fail	textTag-5.21	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-5.22	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-5.23	1	bug	a difference from wish with no rule
@@ -3641,7 +3629,6 @@ ttk/ttk.test	fail	ttk-13.1	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-13.4	1	message	the error message differs from wish
 ttk/ttk.test	fail	ttk-14.1	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-14.2	1	message	wish gives an error and ztk does not
-ttk/ttk.test	fail	ttk-14.3	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-ensemble-4	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-ensemble-5	1	bug	a difference from wish with no rule
 ttk/validate.test	fail	validate-1.8	1	bug	a difference from wish with no rule
