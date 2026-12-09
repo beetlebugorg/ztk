@@ -1,0 +1,1 @@
+On macOS the input methods of Korean, Japanese, and Chinese read the text around the cursor, and their candidate window opens at the cursor, not under the whole text widget. The accent menu of a held key replaces the letter before the cursor (e becomes é, not eé), the reconversion of Japanese marks a word again, and a click away from a composition keeps its text in the widget.

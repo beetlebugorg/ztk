@@ -53,6 +53,17 @@ fn sendMouse(ns_window: objc.Id, kind: usize, x: f64, y: f64) void {
 }
 
 /// Polls until an event of kind `tag` comes, for at most two seconds.
+/// The first batch of events, in order, into `out`. The texts of the
+/// events live until the next poll, so the batch is the last poll.
+fn drain(p: plat.Platform, out: *std.ArrayListUnmanaged(event.Event)) !void {
+    out.clearRetainingCapacity();
+    const end = p.nowUs() + 2_000_000;
+    while (p.nowUs() < end and out.items.len == 0) {
+        p.wait(50_000);
+        try p.poll(t.allocator, out);
+    }
+}
+
 fn waitFor(p: plat.Platform, tag: std.meta.Tag(event.Event)) !event.Event {
     var list: std.ArrayListUnmanaged(event.Event) = .empty;
     defer list.deinit(t.allocator);
@@ -144,6 +155,59 @@ test "appkit: a window draws with Metal and gives frame, resize, and close event
     objc.call(fn (objc.Id, objc.Sel, objc.Id, Range) callconv(.c) void, w.view, "insertText:replacementRange:", .{ final, Range{ .location = std.math.maxInt(isize), .length = 0 } });
     const done = try waitFor(p, .commit);
     try t.expectEqualStrings("你", done.commit.text);
+
+    // The input method reads the text around the cursor that the core
+    // gives (`textContext`), in UTF-16 units.
+    p.textContext(win, "日本", "語です");
+    const Sub = fn (objc.Id, objc.Sel, Range, ?*Range) callconv(.c) ?objc.Id;
+    const sel_range = objc.callStruct(Range, w.view, "selectedRange");
+    try t.expectEqual(@as(usize, 2), sel_range.location);
+    try t.expectEqual(@as(usize, 0), sel_range.length);
+    var actual: Range = .{ .location = 0, .length = 0 };
+    const sub = objc.call(Sub, w.view, "attributedSubstringForProposedRange:actualRange:", .{ Range{ .location = 1, .length = 2 }, &actual }).?;
+    const sub_text = objc.call(fn (objc.Id, objc.Sel) callconv(.c) objc.Id, sub, "string", .{});
+    try t.expectEqualStrings("本語", objc.utf8(sub_text));
+    try t.expectEqual(@as(usize, 1), actual.location);
+    try t.expectEqual(@as(usize, 2), actual.length);
+
+    // The candidate window opens at the insert cursor, not at the box of
+    // the widget: x of the rectangle is that of the cursor.
+    const Rect = extern struct { x: f64, y: f64, w: f64, h: f64 };
+    const Pt = extern struct { x: f64, y: f64 };
+    p.textCaret(win, .{ .x = 150, .y = 12, .w = 0, .h = 18 });
+    const caret = objc.callStruct2(Rect, Range, ?*Range, w.view, "firstRectForCharacterRange:actualRange:", Range{ .location = 2, .length = 0 }, null);
+    const origin_win = objc.call(fn (objc.Id, objc.Sel, Pt, ?objc.Id) callconv(.c) Pt, w.view, "convertPoint:toView:", .{ Pt{ .x = 150, .y = 30 }, null });
+    const frame = objc.callStruct(Rect, w.ns_window, "frame");
+    try t.expectApproxEqAbs(frame.x + origin_win.x, caret.x, 0.5);
+    try t.expectApproxEqAbs(frame.y + origin_win.y, caret.y, 0.5);
+    try t.expectApproxEqAbs(@as(f64, 18), caret.h, 0.5);
+
+    // The accent menu of a held key: é replaces the e before the cursor,
+    // a delete of one character and a commit.
+    var got: std.ArrayListUnmanaged(event.Event) = .empty;
+    defer got.deinit(t.allocator);
+    p.textContext(win, "cafe", "");
+    const acute = objc.nsString("é");
+    defer objc.release(acute);
+    objc.call(fn (objc.Id, objc.Sel, objc.Id, Range) callconv(.c) void, w.view, "insertText:replacementRange:", .{ acute, Range{ .location = 3, .length = 1 } });
+    try drain(p, &got);
+    try t.expectEqual(@as(usize, 2), got.items.len);
+    try t.expectEqual(@as(u32, 1), got.items[0].delete_surrounding.before);
+    try t.expectEqualStrings("é", got.items[1].commit.text);
+
+    // Korean: a syllable composes in place, and unmarkText, as at a click
+    // away, keeps it in the widget.
+    const han = objc.nsString("한");
+    defer objc.release(han);
+    objc.call(fn (objc.Id, objc.Sel, objc.Id, Range, Range) callconv(.c) void, w.view, "setMarkedText:selectedRange:replacementRange:", .{ han, Range{ .location = 1, .length = 0 }, Range{ .location = std.math.maxInt(isize), .length = 0 } });
+    const marked_range = objc.callStruct(Range, w.view, "markedRange");
+    try t.expectEqual(@as(usize, 4), marked_range.location);
+    try t.expectEqual(@as(usize, 1), marked_range.length);
+    objc.call(fn (objc.Id, objc.Sel) callconv(.c) void, w.view, "unmarkText", .{});
+    try drain(p, &got);
+    try t.expectEqualStrings("한", got.items[0].preedit.text);
+    try t.expectEqualStrings("", got.items[1].preedit.text);
+    try t.expectEqualStrings("한", got.items[2].commit.text);
     p.textInput(win, false, .{});
 
     // The Services: the view is the requestor of a service of text when
