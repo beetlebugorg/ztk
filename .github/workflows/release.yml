@@ -7,7 +7,16 @@ name: release
 #   ztk-VERSION-{x86_64,aarch64}-linux-gnu.tar.gz (glibc 2.28 or newer)
 #   ztk-VERSION-{x86_64,aarch64}-macos.tar.gz
 #   ztk-VERSION-x86_64-windows.zip
+#   ztk-VERSION-{x86_64,aarch64}-{linux-musl,linux-gnu,macos}.symbols.tar.gz
+#   ztk-VERSION-x86_64-windows.symbols.tar.gz
+#   ztk-runtime-VERSION-TARGET.gz (each target of docs/runtimes.md)
+#   ztk-runtimes-VERSION.json
+#   ztk-runtimes-VERSION.json.sig
+#   libztk-VERSION-{x86_64,aarch64}-{linux,macos}.tar.gz
+#   libztk-VERSION-x86_64-windows.zip
 #   SHA256SUMS
+#
+# docs/kits.md has a row for each file (tools/check-repo.tcl).
 #
 # Each tag, also vX.Y.Z-alpha and vX.Y.Z-beta, is a full release, marked
 # as the latest.

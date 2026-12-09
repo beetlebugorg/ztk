@@ -1,0 +1,1 @@
+- **Programs, kits, and runtimes** (ztcl#2062): the page `docs/kits.md` tells which form of ztk a reader needs, with the files of each release, and tools/check-repo.tcl keeps it in line with the release.

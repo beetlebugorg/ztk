@@ -86,7 +86,51 @@ if {$zon eq "" || $zon ne $log || $zon ne $home} {
     puts stderr "error: the versions differ: build.zig.zon \"$zon\", CHANGELOG.md \"$log\", the home page \"$home\""
     set rc 1
 }
+# docs/kits.md names each file of a release: the list at the top of
+# .github/workflows/release.yml, with each {A,B} part as each choice.
+# A file of one target of many is on the page with TARGET in its name.
+set names {}
+set on 0
+set ch [open .github/workflows/release.yml r]
+set yml [read $ch]
+close $ch
+foreach line [split $yml \n] {
+    if {[string match "# The files of a release*" $line]} { set on 1; continue }
+    if {!$on} continue
+    if {![regexp {^#   (\S+)} $line -> name] || $name eq "SHA256SUMS"} break
+    set todo [list $name]
+    while {[llength $todo]} {
+        set todo [lassign $todo n]
+        if {[regexp {^(.*?)\{([^\}]*)\}(.*)$} $n -> a choices b]} {
+            foreach c [split $choices ,] { lappend todo $a$c$b }
+        } else {
+            lappend names $n
+        }
+    }
+}
+set ch [open docs/kits.md r]
+fconfigure $ch -encoding utf-8
+set kits [read $ch]
+close $ch
+set missing {}
+foreach n $names {
+    foreach {pat row} {
+        ztk-runtime-* ztk-runtime-VERSION-TARGET.gz
+        *.symbols.tar.gz ztk-VERSION-TARGET.symbols.tar.gz
+        libztk-*.tar.gz libztk-VERSION-TARGET.tar.gz
+    } {
+        if {[string match $pat $n]} { set n $row; break }
+    }
+    if {[string first $n $kits] < 0} { lappend missing $n }
+}
+if {![llength $names]} {
+    puts stderr "error: release.yml has no list of the files of a release"
+    set rc 1
+} elseif {[llength $missing]} {
+    puts stderr "error: docs/kits.md has no row for [join [lsort -unique $missing] {, }]"
+    set rc 1
+}
 if {$rc == 0} {
-    puts "check-repo: no local path, no restricted name, and one version ($zon)"
+    puts "check-repo: no local path, no restricted name, one version ($zon), and a row of docs/kits.md for each file of a release"
 }
 exit $rc
