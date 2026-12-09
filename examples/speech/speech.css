@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+/* The look of the dictation example (main.tcl), on the tokens of Ember:
+   --bg is the window, --surface a card, --field the text area, --rule a
+   thin line, --accent the one strong color, --safe the color of a check
+   that passed, --danger the color of a problem. Ember gives both
+   schemes, so this file has no color of its own. No rule here draws a
+   glow or a gradient: flat fills, one line, and a small shadow under a
+   card. The spacing is on the steps of Ember (4, 8, 12, 16, 24 px). */
+
+Frame.page { background-color: var(--bg); }
+Frame.page Frame, Frame.page Label { background-color: transparent; }
+
+Label.title { font-size: 22px; font-weight: 700; color: var(--fg); }
+Label.subtitle { font-size: 13px; color: var(--muted); }
+Label.note { font-size: 12px; color: var(--muted); }
+Label.status { font-size: 13px; color: var(--fg); }
+Label.status.done, Label.check.done { color: var(--safe); }
+Label.status.error, Label.check.error { color: var(--danger); }
+Label.check { font-size: 13px; color: var(--muted); }
+Label.empty { font-size: 13px; color: var(--muted); }
+
+/* ---- the cards ---- */
+
+Frame.page Frame.card {
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  corner-shape: squircle;
+  box-shadow: 0 1px 2px var(--shade);
+}
+Frame.page Frame.card Frame, Frame.page Frame.card Label { background-color: transparent; }
+Label.card-title { font-size: 15px; font-weight: 700; color: var(--fg); }
+Label.card-note { font-size: 13px; color: var(--fg); }
+Label.card-meta { font-size: 12px; color: var(--muted); }
+Label.card-state { font-size: 12px; font-weight: 700; color: var(--safe); }
+
+/* A card of a model: a hover gives a line, the choice the accent. */
+Frame.page Frame.card.model { transition: border-color 120ms ease; }
+Frame.page Frame.card.model:hover { border-color: var(--line); }
+Frame.page Frame.card.model.selected { border: 2px solid var(--accent); }
+
+/* ---- the steps ---- */
+
+Label.step-dot {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 11px;
+  padding: 2px 0;
+  color: var(--muted);
+  background-color: var(--track);
+}
+Label.step-name { font-size: 13px; color: var(--muted); }
+Frame.step.current Label.step-dot { background-color: var(--accent); color: var(--accent-fg); }
+Frame.step.current Label.step-name { color: var(--fg); font-weight: 700; }
+Frame.step.done Label.step-dot { background-color: var(--safe); color: var(--safe-fg); }
+Frame.step.done Label.step-name { color: var(--fg); }
+Frame.page Frame.step-rule { background-color: var(--rule); }
+
+/* ---- the search and the chips ---- */
+
+Entry.search { padding: 6px 10px; border-radius: 8px; }
+Button.chip {
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background-color: transparent;
+  border-color: var(--rule);
+  box-shadow: none;
+  color: var(--muted);
+}
+Button.chip:hover { background-color: var(--track); color: var(--fg); }
+Button.chip.on { background-color: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+/* ---- the main screen ---- */
+
+Menubutton.pill {
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  color: var(--fg);
+}
+Menubutton.pill:hover { background-color: var(--track); }
+
+Canvas.wave { background-color: var(--surface); border-width: 0; }
+
+/* The Dictate button: the accent when it can start, the color of the
+   text when it stops a dictation. */
+Button.dictate {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 22px;
+  border-radius: 20px;
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: none;
+}
+Button.dictate:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
+Button.dictate:active { background-color: var(--shade-accent-press); }
+Button.dictate.live { background-color: var(--fg); border-color: var(--fg); color: var(--bg); }
+Button.dictate:disabled { background-color: var(--off-bg); border-color: var(--off-line); color: var(--off-fg); }
+
+Text.doc {
+  font-size: 15px;
+  padding: 12px 14px;
+  background-color: transparent;
+  border-width: 0;
+  color: var(--fg);
+}
