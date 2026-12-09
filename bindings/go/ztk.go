@@ -6,16 +6,20 @@
 // Tcl/Tk 8.6. The files *_gen.go have the widget types:
 // tools/api-gen writes them from the Zig API (src/api/).
 //
-// Build libztk with `zig build libztk`, and give its folder to the
-// linker: CGO_LDFLAGS="-L/path/to/zig-out/lib". The build tag tcl9
-// gives the ABI of Tcl 9 (ztcl#1904).
+// The program links libztk from the kit of the release: `ztk sdk
+// install` downloads it, and `ztk sdk env` gives CGO_LDFLAGS with its
+// folder (docs/zig-api.md). The headers of the C ABI are in include/, a copy
+// that `zig build bindings` writes. The build tag tcl9 gives the ABI of
+// Tcl 9 (ztcl#1904).
 //
 // SPDX-License-Identifier: BSD-2-Clause
 package ztk
 
 /*
-#cgo !tcl9 LDFLAGS: -ltcl8.6 -ltk8.6
-#cgo tcl9 LDFLAGS: -ltcl9.0 -ltcl9tk9.0
+#cgo !tcl9,!windows LDFLAGS: -ltcl8.6 -ltk8.6
+#cgo tcl9,!windows LDFLAGS: -ltcl9.0 -ltcl9tk9.0
+#cgo !tcl9,windows LDFLAGS: -ltcl86t -ltk86t
+#cgo tcl9,windows LDFLAGS: -ltcl90 -ltcl9tk90
 #cgo tcl9 CFLAGS: -DZTK_TCL9
 #cgo CFLAGS: -DZTK_NO_DEPRECATED
 #include <stdlib.h>

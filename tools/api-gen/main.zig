@@ -18,6 +18,10 @@
 //!   and the Zig functions of libztk: bindings/c/abi_gen.zig and
 //!   bindings/c/abi/KIND.zig.
 //!
+//! - The headers of the C ABI also go to bindings/go/include/: the Go
+//!   module has only the files of its folder, so `go get` gives cgo the
+//!   headers with no checkout of ztk.
+//!
 //! - langs.zig: bindings/langs.json, the names of each widget and option
 //!   in each language, for the language switch of the command reference.
 //!
@@ -35,7 +39,7 @@ const common = @import("common.zig");
 const Writer = common.Writer;
 
 /// The folders where api-gen writes, and removes its old files.
-const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "rust/src/calls", "c", "c/ztk", "c/abi" };
+const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "rust/src/calls", "c", "c/ztk", "c/abi", "go/include", "go/include/ztk" };
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
@@ -66,6 +70,13 @@ pub fn main(init: std.process.Init) !void {
         const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, try moveCWraps(arena, f.out.written())))) else f.out.written();
         try root.writeFile(io, .{ .sub_path = f.path, .data = data });
         try written.put(arena, f.path, {});
+        // A copy of each header of the C ABI in the Go module.
+        if (std.mem.eql(u8, f.path, "c/ztk.h") or std.mem.startsWith(u8, f.path, "c/ztk/")) {
+            const copy = try std.fmt.allocPrint(arena, "go/include/{s}", .{f.path["c/".len..]});
+            if (std.fs.path.dirname(copy)) |d| try root.createDirPath(io, d);
+            try root.writeFile(io, .{ .sub_path = copy, .data = data });
+            try written.put(arena, copy, {});
+        }
     }
     // The old files of api-gen: only a file with the marker goes.
     for (dirs) |d| {
