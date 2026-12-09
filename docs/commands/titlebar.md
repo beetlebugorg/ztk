@@ -65,11 +65,11 @@ listbox .list
 pack .list -fill both -expand 1
 ```
 
-## Samples
+### Samples
 
 Each picture is the window of the script under it, captured on macOS, and on Windows 11 at a scale of 200%. The script is in `examples/titlebar/`.
 
-### A toolbar
+#### A toolbar
 
 Back and forward, a title, a search field, and a button share the row of the window buttons. The empty part of the bar still moves the window.
 
@@ -99,7 +99,7 @@ text .note -font TkDefaultFont -borderwidth 0 -highlightthickness 0 -padx 16 -pa
 pack .note -fill both -expand 1
 ```
 
-### A taller bar
+#### A taller bar
 
 The padding of a flex container makes the bar taller than the title bar of the system, and the window buttons of macOS go to the middle of its height. On Windows the buttons of the caption stay at the top. Two spacers that grow keep the switch of views in the middle.
 
