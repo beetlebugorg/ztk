@@ -457,6 +457,8 @@ pub const View = struct {
     taken: ?[4]u32 = null,
     /// The mouse buttons that are down, as flags of CEF.
     buttons: u32 = 0,
+    /// The fractions of a pixel of the scroll that wait for the next event.
+    wheel_rest: [2]f32 = .{ 0, 0 },
     /// The page without the popup (the list of a `<select>`), in
     /// premultiplied BGRA as CEF gives it, `fw` by `fh`.
     page: []u8 = &.{},
@@ -673,10 +675,18 @@ fn runOn(v: *View, cmd: *const Cmd) void {
             const h = host(v);
             defer release(h);
             var ev: c.cef_mouse_event_t = .{ .x = @intFromFloat(cmd.x), .y = @intFromFloat(cmd.y), .modifiers = flags(modsOf(cmd.i[2])) | v.buttons };
-            // A step of the wheel is 120 units of CEF; down is negative.
-            const dx: c_int = @intFromFloat(@as(f32, @floatFromInt(cmd.i[0])) / 1000 * -120);
-            const dy: c_int = @intFromFloat(@as(f32, @floatFromInt(cmd.i[1])) / 1000 * -120);
-            h.*.send_mouse_wheel_event.?(h, &ev, dx, dy);
+            // The deltas of CEF are pixels, as the point deltas of a
+            // trackpad: a step of the widget is 40 pixels, as for the other
+            // engines (wk.zig), so a trackpad moves the page 1 pixel for
+            // each pixel of the fingers. Down is negative. The fraction of
+            // a pixel waits for the next event.
+            v.wheel_rest[0] += @as(f32, @floatFromInt(cmd.i[0])) / 1000 * -40;
+            v.wheel_rest[1] += @as(f32, @floatFromInt(cmd.i[1])) / 1000 * -40;
+            const dx: c_int = @intFromFloat(@trunc(v.wheel_rest[0]));
+            const dy: c_int = @intFromFloat(@trunc(v.wheel_rest[1]));
+            v.wheel_rest[0] -= @floatFromInt(dx);
+            v.wheel_rest[1] -= @floatFromInt(dy);
+            if (dx != 0 or dy != 0) h.*.send_mouse_wheel_event.?(h, &ev, dx, dy);
         },
         .key => keyOn(v, cmd),
         .focus => {

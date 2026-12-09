@@ -543,12 +543,14 @@ fn onEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
         .enter => engine.pointer(v, .enter, x, y, 0, 0, m),
         .leave => engine.pointer(v, .leave, x, y, 0, 0, m),
         .button_press => {
-            if (ev.button == 4 or ev.button == 5) return engine.scroll(v, x, y, 0, if (ev.button == 4) -1 else 1, m);
+            if (ev.button == 4 or ev.button == 5) return engine.scroll(v, x, y, 0, @as(f32, if (ev.button == 4) -1 else 1) * @as(f32, if (data(w).kind == .chromium) 2.5 else 1), m);
             if (focus_mod.accepts(w)) focus_mod.set(w.app, w);
             engine.pointer(v, .press, x, y, ev.button, ev.count, m);
         },
         .button_release => if (ev.button < 4) engine.pointer(v, .release, x, y, ev.button, 1, m),
-        .mouse_wheel => engine.scroll(v, x, y, 0, -ev.delta / 120, m),
+        // A notch of a mouse wheel: 100 pixels in Chromium, as Chrome
+        // scrolls, and 40 in the engines of the system.
+        .mouse_wheel => engine.scroll(v, x, y, 0, -ev.delta / 120 * @as(f32, if (data(w).kind == .chromium) 2.5 else 1), m),
         .touchpad_scroll => {
             const dx: f32 = @floatFromInt(@as(i16, @truncate(ev.touch >> 16)));
             const dy: f32 = @floatFromInt(@as(i16, @truncate(ev.touch)));
