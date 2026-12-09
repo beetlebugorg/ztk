@@ -34,6 +34,7 @@ const keysym = @import("../base/keysym.zig");
 const plat = @import("platform.zig");
 const host = @import("../sys/host.zig");
 const wake_mod = @import("../sys/wake.zig");
+const hostloop = @import("../sys/hostloop.zig");
 const Wake = wake_mod.Wake;
 const Event = event.Event;
 const Mods = event.Mods;
@@ -988,6 +989,7 @@ pub const Headless = struct {
 
     fn vWake(ptr: *anyopaque) void {
         if (self(ptr).wake) |w| w.signal();
+        if (hostloop.loop) |l| l.wake();
     }
 
     fn vWait(ptr: *anyopaque, timeout_us: ?i64) void {
@@ -995,12 +997,19 @@ pub const Headless = struct {
         if (h.pending()) return;
         if (h.real_clock) {
             const t = @min(timeout_us orelse max_sleep_us, max_sleep_us);
+            // A run loop of the system, such as the one of WKWebView,
+            // runs in place of the sleep (sys/hostloop.zig).
+            if (hostloop.loop) |l| if (l.run(@max(t, 0))) {
+                h.now_us = host.nowUs();
+                return;
+            };
             if (h.wake) |w| {
                 _ = w.wait(@intCast(@divFloor(@max(t, 0) + 999, 1000)));
             } else host.sleepUs(t);
             h.now_us = host.nowUs();
             return;
         }
+        if (hostloop.loop) |l| _ = l.run(0);
         if (timeout_us) |t| h.now_us += @max(t, 0);
     }
 
