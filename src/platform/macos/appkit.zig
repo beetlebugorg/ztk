@@ -215,6 +215,7 @@ pub const AppKit = struct {
     hotkeys: machotkey.Hotkeys = undefined,
 
     pub fn init(gpa: std.mem.Allocator) !*AppKit {
+        resize_trace = std.c.getenv(resize_trace_env) != null;
         // AppKit makes windows only on the main thread.
         if (pthread_main_np() == 0) return error.NotMainThread;
         const pool = objc.Pool.push();
@@ -1147,6 +1148,21 @@ pub const AppKit = struct {
         for (frame.patches.items) |p| try w.atlas.applyPatch(p);
         w.renderer.syncExternals(&w.atlas);
         try w.renderer.drawLayer(w.layer, &frame.scene, &w.atlas);
+        if (resize_trace) traceFrame(w, frame);
+    }
+
+    /// `ZTK_RESIZE_TRACE=1`: a line on stderr for each frame that shows,
+    /// for the test of the live resize (tests/mac-live-resize.sh).
+    const resize_trace_env = "ZTK_RESIZE_TRACE";
+    var resize_trace: bool = false;
+
+    fn traceFrame(w: *Win, frame: *const Frame) void {
+        const main = objc.call(fn (Class, Sel) callconv(.c) bool, objc.class("NSThread").?, "isMainThread", .{});
+        const live = objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "inLiveResize", .{});
+        const txn = objc.call(fn (Id, Sel) callconv(.c) bool, w.layer, "presentsWithTransaction", .{});
+        const want_w: u32 = @intFromFloat(@round(@as(f32, @floatFromInt(w.window.size.w)) * w.window.scale));
+        const want_h: u32 = @intFromFloat(@round(@as(f32, @floatFromInt(w.window.size.h)) * w.window.scale));
+        std.debug.print("resize-trace main={d} live={d} txn={d} frame={d}x{d} window={d}x{d}\n", .{ @intFromBool(main), @intFromBool(live), @intFromBool(txn), frame.scene.width, frame.scene.height, want_w, want_h });
     }
 
     // ---- Input ----
@@ -1827,7 +1843,8 @@ pub const AppKit = struct {
         b.method("windowShouldClose:", @ptrCast(&onShouldClose), "c@:@");
         b.method("windowDidResize:", @ptrCast(&onResize), "v@:@");
         b.method("windowWillMove:", @ptrCast(&onUserPlace), "v@:@");
-        b.method("windowWillStartLiveResize:", @ptrCast(&onUserPlace), "v@:@");
+        b.method("windowWillStartLiveResize:", @ptrCast(&onLiveStart), "v@:@");
+        b.method("windowDidEndLiveResize:", @ptrCast(&onLiveEnd), "v@:@");
         b.method("windowDidBecomeKey:", @ptrCast(&onBecomeKey), "v@:@");
         b.method("windowDidResignKey:", @ptrCast(&onResignKey), "v@:@");
         b.method("windowDidChangeBackingProperties:", @ptrCast(&onBacking), "v@:@");
@@ -1908,6 +1925,20 @@ pub const AppKit = struct {
         w.auto_center = false;
     }
 
+    /// A drag of the edge starts: the window stays where the user puts
+    /// it, and until the drag ends each frame shows in the Core Animation
+    /// transaction of the new size, so no frame shows stretched or old.
+    fn onLiveStart(delegate: Id, s: Sel, n: Id) callconv(.c) void {
+        onUserPlace(delegate, s, n);
+        const w = dataOf(delegate) orelse return;
+        objc.send(w.layer, "setPresentsWithTransaction:", .{true});
+    }
+
+    fn onLiveEnd(delegate: Id, _: Sel, _: Id) callconv(.c) void {
+        const w = dataOf(delegate) orelse return;
+        objc.send(w.layer, "setPresentsWithTransaction:", .{false});
+    }
+
     fn onResize(delegate: Id, _: Sel, _: Id) callconv(.c) void {
         const w = dataOf(delegate) orelse return;
         placeWindowButtons(w);
@@ -1915,14 +1946,18 @@ pub const AppKit = struct {
         const size = geom.Size{ .w = @intFromFloat(@round(bounds.size.w)), .h = @intFromFloat(@round(bounds.size.h)) };
         if (size.w == w.window.size.w and size.h == w.window.size.h) return;
         w.window.size = size;
-        w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
         // While the user drags the edge, AppKit runs its own loop and the
-        // loop of ztk waits: the content draws here, at each new size, or
-        // the old image stays at the top left until the mouse goes up.
+        // loop of ztk waits: the hook handles the resize and draws here, at
+        // each new size, or the old image stays at the top left until the
+        // mouse goes up. It queues no event: after the drag the loop would
+        // handle the old sizes of the drag, and draw a frame at one of them.
         if (w.owner.live_resize) |hook| {
-            if (objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "inLiveResize", .{}))
+            if (objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "inLiveResize", .{})) {
                 hook.call(hook.ctx, &w.window, size);
+                return;
+            }
         }
+        w.owner.push(.{ .resize = .{ .window = &w.window, .size = size } });
     }
 
     fn onBecomeKey(delegate: Id, _: Sel, _: Id) callconv(.c) void {

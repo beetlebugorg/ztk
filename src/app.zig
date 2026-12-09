@@ -272,6 +272,9 @@ pub const App = struct {
     /// App starts one at its start, so the first toplevel opens with no
     /// thread start, and a toplevel that closes gives its thread back.
     render_pool: std.ArrayListUnmanaged(*render_thread.RenderThread) = .empty,
+    /// A frame of the live resize of the system runs: it draws on the UI
+    /// thread (`liveResize`).
+    live_resizing: bool = false,
     key_anims: std.ArrayListUnmanaged(anim.KeyAnim) = .empty,
     /// The animations of `ztk::animate`.
     opt_anims: @import("animate.zig").State = .{},
@@ -458,6 +461,10 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         app.handleEvent(.{ .resize = .{ .window = w, .size = size } });
         const top = app.topOfWindow(w) orelse return;
+        // The frame draws on this thread and shows before the system shows
+        // the new size (`RenderThread.submitHere`).
+        app.live_resizing = true;
+        defer app.live_resizing = false;
         _ = app.frame(top) catch |e| app.frameError(e);
     }
 
@@ -1695,7 +1702,7 @@ pub const App = struct {
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         app.stats.end(.paint, wall.*());
         app.stats.begin(.render, wall.*());
-        rend.submit();
+        if (app.live_resizing) rend.submitHere() else rend.submit();
         @import("widgets/menupop.zig").paintAll(app, top);
         @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());

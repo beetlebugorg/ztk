@@ -456,6 +456,8 @@ const Pipes = struct {
 };
 
 pub const Metal = struct {
+    /// The layer of the draw presents with its Core Animation transaction.
+    with_txn: bool = false,
     gpa: std.mem.Allocator,
     device: Id,
     queue: Id,
@@ -738,6 +740,9 @@ pub const Metal = struct {
         const want = CGSize{ .w = @floatFromInt(scene.width), .h = @floatFromInt(scene.height) };
         const have = objc.call(fn (Id, Sel) callconv(.c) CGSize, layer, "drawableSize", .{});
         if (have.w != want.w or have.h != want.h) objc.call(fn (Id, Sel, CGSize) callconv(.c) void, layer, "setDrawableSize:", .{want});
+        // During a live resize of a window the layer presents in the Core
+        // Animation transaction of the new size (`presentsWithTransaction`).
+        m.with_txn = objc.call(fn (Id, Sel) callconv(.c) bool, layer, "presentsWithTransaction", .{});
         // Null when no drawable is free within one second.
         const drawable = call(?Id, layer, "nextDrawable", .{}) orelse return error.NoDrawable;
         const tex = call(Id, drawable, "texture", .{});
@@ -852,8 +857,18 @@ pub const Metal = struct {
             }
         }
         callVoid(enc, "endEncoding", .{});
-        if (drawable) |d| callVoid(cmd, "presentDrawable:", .{d});
-        try commitAndWait(cmd);
+        if (drawable) |d| {
+            if (m.with_txn) {
+                // A layer that presents with the transaction: the frame is
+                // done on the GPU first, then the drawable goes into the
+                // transaction of the thread, with the new size of the window.
+                try commitAndWait(cmd);
+                callVoid(d, "present", .{});
+            } else {
+                callVoid(cmd, "presentDrawable:", .{d});
+                try commitAndWait(cmd);
+            }
+        } else try commitAndWait(cmd);
         if (history) |h| try h.remember(m.gpa, scene, key);
     }
 

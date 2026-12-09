@@ -23,6 +23,8 @@ const Probe = struct {
     entered: std.atomic.Value(bool) = .init(false),
     last_serial: std.atomic.Value(u64) = .init(0),
     last_width: std.atomic.Value(u32) = .init(0),
+    /// The thread of the last draw.
+    last_thread: std.atomic.Value(std.Thread.Id) = .init(0),
     atlas: atlas_mod.Atlas,
     order_ok: bool = true,
 
@@ -43,6 +45,7 @@ const Probe = struct {
         if (f.serial <= p.last_serial.load(.monotonic)) p.order_ok = false;
         p.last_serial.store(f.serial, .monotonic);
         p.last_width.store(f.scene.width, .monotonic);
+        p.last_thread.store(std.Thread.getCurrentId(), .monotonic);
     }
 };
 
@@ -317,4 +320,31 @@ test "renderthread: stopHeld ends the draws of a running animation" {
     before = h.head.frames_drawn;
     host.sleepUs(50_000);
     try t.expectEqual(before, h.head.frames_drawn);
+}
+
+test "renderthread: submitHere draws on the calling thread and shows before it returns" {
+    var p = Probe.init();
+    defer p.atlas.deinit();
+    p.sleep_ms = 5;
+    const r = try thread.RenderThread.init(t.allocator, t.io, .threaded, p.target());
+    defer r.deinit();
+    // A frame draws on the render thread, and one more waits.
+    r.back().scene.reset(100, 50);
+    r.submit();
+    r.back().scene.reset(200, 50);
+    r.submit();
+    // The frame of a live resize: it replaces the waiting one, and it
+    // draws here, after the draw that runs.
+    r.back().scene.reset(300, 50);
+    r.submitHere();
+    try t.expectEqual(@as(u32, 300), p.last_width.load(.monotonic));
+    try t.expectEqual(std.Thread.getCurrentId(), p.last_thread.load(.monotonic));
+    try t.expect(p.order_ok);
+    // The next frame goes to the render thread again.
+    r.back().scene.reset(400, 50);
+    r.submit();
+    r.flush();
+    try t.expectEqual(@as(u32, 400), p.last_width.load(.monotonic));
+    try t.expect(p.last_thread.load(.monotonic) != std.Thread.getCurrentId());
+    try t.expect(p.order_ok);
 }
