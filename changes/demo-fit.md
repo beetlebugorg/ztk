@@ -1,0 +1,1 @@
+- **A live demo of the docs shows all its widgets**: its window grows to the size that the content of its script requests, and its resize stops there, as a desktop window of ztk does.

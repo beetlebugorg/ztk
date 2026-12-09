@@ -186,6 +186,10 @@ class Demo {
     // The size of the window in logical pixels: data-size of a wide
     // snippet, or 360 by 240.
     [this.W, this.H] = (fig.dataset.size || `${W}x${H}`).split("x").map(Number);
+    // The bounds of the size: data-resize sets them (resizer), and a
+    // window with no resize only grows to its content (fit).
+    this.rmin = [1, 1];
+    this.rmax = [4096, 4096];
     this.fig = fig;
     // The replay player (assets/replay.js) drives the snippet through this.
     fig.ztkDemo = this;
@@ -275,6 +279,18 @@ class Demo {
     this.showSize();
   }
 
+  // The window grows to the size that its content requests, as a desktop
+  // window of ztk does (wm minsize): a script with more widgets than the
+  // size of data-size shows them all.
+  fit() {
+    const r = this.h.eval("list [winfo reqwidth .] [winfo reqheight .]");
+    if (!r.ok) return;
+    const [w, h] = r.result.split(" ").map(Number);
+    if (!(w > 0 && h > 0)) return;
+    this.req = [w, h];
+    if (w > this.W || h > this.H) this.sizeTo(Math.max(w, this.W), Math.max(h, this.H));
+  }
+
   // CSS pixels for one logical pixel of the window.
   scaleK() {
     const r = this.fig.querySelector(".ld-frame").getBoundingClientRect();
@@ -287,8 +303,11 @@ class Demo {
   sizeTo(w, h) {
     const room = this.fig.querySelector(".ld-view").clientWidth - 24;
     const maxW = Math.max(this.rmin[0], Math.min(this.rmax[0], room > 0 ? room : this.rmax[0]));
-    w = Math.round(Math.min(Math.max(w, this.rmin[0]), maxW));
-    h = Math.round(Math.min(Math.max(h, this.rmin[1]), this.rmax[1]));
+    // The least size is the larger of data-resize and the request of the
+    // content (fit), so the resize never cuts the widgets off.
+    const least = [Math.max(this.rmin[0], this.req?.[0] ?? 0), Math.max(this.rmin[1], this.req?.[1] ?? 0)];
+    w = Math.round(Math.min(Math.max(w, least[0]), Math.max(maxW, least[0])));
+    h = Math.round(Math.min(Math.max(h, least[1]), Math.max(this.rmax[1], least[1])));
     if (w === this.W && h === this.H) return;
     this.W = w;
     this.H = h;
@@ -601,6 +620,7 @@ class Demo {
     frame.style.cssText = "";
     this.retitle(h);
     this.h = h;
+    this.fit();
     // The probes were in the old instance.
     this.probes = new Map();
     this.breaks = new Map();
