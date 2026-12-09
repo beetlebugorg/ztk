@@ -31,6 +31,10 @@ cbuffer Push : register(b0) {
     // The index of the first quad of the draw: SV_InstanceID starts at 0
     // in each draw, with no StartInstanceLocation.
     uint base;
+    // The size in texels of the external image of a draw of one quad of
+    // kind 7, whose texels are at t2 in place of the image page.
+    uint ext_w;
+    uint ext_h;
 };
 
 StructuredBuffer<Quad> quads : register(t0);
@@ -159,6 +163,13 @@ float4 imageAt(int2 t) {
     return float4(float(word & 0xffu), float((word >> 8u) & 0xffu), float((word >> 16u) & 0xffu), float(word >> 24u)) / 255.0;
 }
 
+// The texel of the external image at `t` (kind 7): rows of `ext_w`
+// texels in the buffer of the image page.
+float4 extAt(int2 t) {
+    uint word = images.Load((uint(t.y) * ext_w + uint(t.x)) * 4u);
+    return float4(float(word & 0xffu), float((word >> 8u) & 0xffu), float((word >> 16u) & 0xffu), float(word >> 24u)) / 255.0;
+}
+
 // boxColor: the fill color of a box at p. A box with a window of the
 // gradient line (uv: start, end, 1 for the last part, 1) has no fill
 // outside the window.
@@ -273,6 +284,19 @@ float4 ps_main(VOut i) : SV_Target {
             c = lerp(lerp(imageAt(t), imageAt(t + int2(1, 0)), f.x),
                      lerp(imageAt(t + int2(0, 1)), imageAt(t + int2(1, 1)), f.x), f.y);
         }
+        float a = c.a * opacity;
+        o = float4(c.rgb * a, a);
+    } else if (q.kind == 7u) {
+        // An external image (text/external.zig): the bilinear filter of
+        // kind 3. The image has no border, so its reads clamp to its last
+        // texel.
+        float2 last = float2(float(ext_w), float(ext_h)) - 1.0;
+        float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, last);
+        float2 f = u - floor(u);
+        int2 t0 = int2(floor(u));
+        int2 t1 = min(t0 + 1, int2(last));
+        float4 c = lerp(lerp(extAt(t0), extAt(int2(t1.x, t0.y)), f.x),
+                        lerp(extAt(int2(t0.x, t1.y)), extAt(t1), f.x), f.y);
         float a = c.a * opacity;
         o = float4(c.rgb * a, a);
     } else if (q.kind == 6u) {

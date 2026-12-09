@@ -26,6 +26,13 @@
 //! `shaders/mesh.hlsl`, which reads them as the root view of the quads.
 //! The quads draw in runs between the mesh quads, so the paint order
 //! stays.
+//!
+//! An external image (`text/external.zig`), such as the frame of a web
+//! view, has a buffer of its own in an upload heap, of any size. Its
+//! quads (kind ext) draw one at a time with the main pipeline, the
+//! buffer of the image in place of the image page, and its size in the
+//! root constants. `syncExternals` copies to the buffer only the part
+//! that changed.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -35,6 +42,7 @@ const renderer_mod = @import("renderer.zig");
 const batch_mod = @import("batch.zig");
 const host = @import("../sys/host.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
+const external = @import("../text/external.zig");
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const Kind = scene_mod.Kind;
@@ -96,6 +104,9 @@ const Buffer = struct {
     size: usize = 0,
 };
 
+/// The buffer of an external image: `w * h` texels of RGBA.
+const ExtBuffer = struct { id: u32, w: u32, h: u32, buf: Buffer };
+
 pub const D3D12 = struct {
     gpa: std.mem.Allocator,
     lib: api.Lib,
@@ -134,6 +145,8 @@ pub const D3D12 = struct {
     /// The RGBA image page of the atlas, 4 bytes for each texel.
     images: Buffer = .{},
     images_generation: ?u32 = null,
+    /// A buffer for each external image of the atlas (`text/external.zig`).
+    exts: std.ArrayList(ExtBuffer) = .empty,
     readback: Buffer = .{},
     atlas_generation: ?u32 = null,
     target: ?*Target = null,
@@ -209,6 +222,8 @@ pub const D3D12 = struct {
         v.mesh_runs.deinit(v.gpa);
         v.destroyBuffer(&v.atlas);
         v.destroyBuffer(&v.images);
+        for (v.exts.items) |*e| v.destroyBuffer(&e.buf);
+        v.exts.deinit(v.gpa);
         v.destroyBuffer(&v.readback);
         api.release(v.pipeline_mesh);
         v.batch.deinit();
@@ -315,7 +330,7 @@ pub const D3D12 = struct {
 
     fn createPipeline(v: *D3D12) !void {
         const params = [_]api.ROOT_PARAMETER{
-            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 3 } } },
+            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 5 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 0 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 1 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 2 } } },
@@ -592,6 +607,59 @@ pub const D3D12 = struct {
         seen.* = generation;
     }
 
+    fn extOf(v: *const D3D12, id: u32) ?*const ExtBuffer {
+        for (v.exts.items) |*e| if (e.id == id) return e;
+        return null;
+    }
+
+    /// Makes the buffers of the external images of `atlas` follow its
+    /// images: a new image or a new size gets a new buffer with all of
+    /// its pixels, a change copies only the part that changed, and the
+    /// buffer of an image that the atlas no longer has goes away. Call it
+    /// before each draw, after the patches of the frame. The last draw
+    /// waited on its fence, so the GPU reads no buffer here.
+    pub fn syncExternals(v: *D3D12, atlas: *Atlas) void {
+        const ext = &atlas.ext;
+        var k: usize = 0;
+        while (k < v.exts.items.len) {
+            const e = &v.exts.items[k];
+            const keep = for (ext.images.items) |im| {
+                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+            } else false;
+            if (keep) {
+                k += 1;
+            } else {
+                v.destroyBuffer(&e.buf);
+                _ = v.exts.swapRemove(k);
+            }
+        }
+        for (ext.images.items, 0..) |im, i| {
+            if (v.extOf(im.id)) |e| {
+                if (ext.takeDirty(i)) |d| copyPart(e, im, d);
+                continue;
+            }
+            var buf: Buffer = .{};
+            v.createBuffer(&buf, @as(usize, im.w) * im.h * 4, api.HEAP_TYPE_UPLOAD) catch continue;
+            v.exts.append(v.gpa, .{ .id = im.id, .w = im.w, .h = im.h, .buf = buf }) catch {
+                v.destroyBuffer(&buf);
+                continue;
+            };
+            _ = ext.takeDirty(i);
+            copyPart(&v.exts.items[v.exts.items.len - 1], im, .{ 0, 0, im.w, im.h });
+        }
+    }
+
+    /// Copies the part D (x0, y0, x1, y1) of an external image to its buffer.
+    fn copyPart(e: *const ExtBuffer, im: external.Image, d: [4]u32) void {
+        const row = @as(usize, im.w) * 4;
+        const n = @as(usize, d[2] - d[0]) * 4;
+        var y = d[1];
+        while (y < d[3]) : (y += 1) {
+            const at = @as(usize, y) * row + @as(usize, d[0]) * 4;
+            @memcpy(e.buf.mapped.?[at..][0..n], im.pixels[at..][0..n]);
+        }
+    }
+
     /// Draws a scene to the current target. An offscreen target keeps what
     /// it holds (`Target.history`): a scene that differs from it in a few
     /// places keeps the texture and draws only the damage. Each box of it
@@ -605,7 +673,9 @@ pub const D3D12 = struct {
         defer flat_quads.deinit(std.heap.page_allocator);
         const flat = try scene_in.flattened(std.heap.page_allocator, &flat_quads);
         const scene = &flat;
-        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation);
+        // A change of an external image changes the key too, so the next
+        // draw draws all: the history of damage knows no buffer of its own.
+        const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation ^ (atlas.ext.generation *% 0x9E3779B1));
         var dmg: renderer_mod.Damage = .{};
         const whole = t.swap != null or !v.shortcuts or t.history.damage(scene, key, &dmg) or
             renderer_mod.History.mostly(&dmg, t.width, t.height);
@@ -677,14 +747,20 @@ pub const D3D12 = struct {
 
     /// One draw for each run of QUADS of one pipeline: a hole erases with
     /// its own blend, a mesh quad has its own triangles, and with FAST the
-    /// cheap pipelines draw the quads of `Batch.pipelineOf`.
+    /// cheap pipelines draw the quads of `Batch.pipelineOf`. The quad of
+    /// an external image draws alone (`drawExt`).
     fn drawRuns(v: *D3D12, quads: []const Quad, fast: bool) void {
         var mesh_at: usize = 0;
         var start: usize = 0;
         while (start < quads.len) {
+            if (quads[start].kind == @backingInt(Kind.ext)) {
+                v.drawExt(start, &quads[start]);
+                start += 1;
+                continue;
+            }
             const pso = v.psoOf(&quads[start], fast);
             var end = start + 1;
-            while (end < quads.len and v.psoOf(&quads[end], fast) == pso) end += 1;
+            while (end < quads.len and quads[end].kind != @backingInt(Kind.ext) and v.psoOf(&quads[end], fast) == pso) end += 1;
             if (pso == v.pipeline_mesh) {
                 for (start..end) |_| {
                     v.drawMesh(v.mesh_runs.items[mesh_at]);
@@ -699,6 +775,20 @@ pub const D3D12 = struct {
             call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, @intCast(end - start)), @as(u32, 0), @as(u32, 0) });
             start = end;
         }
+    }
+
+    /// Draws the quad of an external image, at index AT of the quads,
+    /// with the main pipeline, the buffer of the image at t2 in place of
+    /// the image page, and the size of the image in the root constants.
+    /// An image with no buffer gives no draw.
+    fn drawExt(v: *D3D12, at: usize, q: *const Quad) void {
+        const e = v.extOf(q.mesh[0]) orelse return;
+        call(void, v.list, slot.list_set_pipeline_state, .{v.pipeline});
+        const consts = [3]u32{ @intCast(at), e.w, e.h };
+        call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 3), &consts, @as(u32, 2) });
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 3), gpuAddress(&e.buf) });
+        call(void, v.list, slot.list_draw_instanced, .{ @as(u32, 4), @as(u32, 1), @as(u32, 0), @as(u32, 0) });
+        call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 3), gpuAddress(&v.images) });
     }
 
     fn psoOf(v: *const D3D12, q: *const Quad, fast: bool) *api.PipelineState {
