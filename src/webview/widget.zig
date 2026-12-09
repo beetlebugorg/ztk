@@ -443,8 +443,9 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     };
     if (!exact) {
         // The part that the last frame does not cover gets the color of
-        // its bottom right pixel, most often the background of the page.
-        const px = d.pixels.items[(@as(usize, d.pw) * d.ph - 1) * 4 ..][0..4];
+        // the most common color of the frame, most often the background of
+        // the page. A bar at an edge of the page does not grow.
+        const px = edgeColor(d.pixels.items, d.pw, d.ph);
         try b.box(r, .{ .fill = .{ .r = px[0], .g = px[1], .b = px[2] } });
         b.pushClip(r);
     }
@@ -452,6 +453,40 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     if (d.ext != 0 and externalImages(w)) return b.external(fr, d.ext, d.pw, d.ph, st.opacity);
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
     _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
+}
+
+/// The most common color of 64 samples, a grid of 8 by 8 over an RGBA
+/// frame of `w` by `h`. The background of a page covers most of it, and a
+/// bar at one edge takes one column of the grid. A tie keeps the first.
+fn edgeColor(px: []const u8, w: u32, h: u32) [3]u8 {
+    var cols: [64][3]u8 = undefined;
+    for (0..8) |j| for (0..8) |i| {
+        const x = @as(usize, w - 1) * i / 7;
+        const y = @as(usize, h - 1) * j / 7;
+        cols[j * 8 + i] = px[(y * w + x) * 4 ..][0..3].*;
+    };
+    var best: usize = 0;
+    var best_n: usize = 0;
+    for (cols, 0..) |c, i| {
+        var n: usize = 0;
+        for (cols) |o| {
+            if (std.mem.eql(u8, &c, &o)) n += 1;
+        }
+        if (n > best_n) {
+            best = i;
+            best_n = n;
+        }
+    }
+    return cols[best];
+}
+
+test "webview: the fill color is the most common one, not a bar at the edge" {
+    // A white frame of 40 by 30 with a blue bar of 2 columns at the right.
+    var f: [40 * 30 * 4]u8 = @splat(255);
+    for (0..30) |y| for (38..40) |x| {
+        f[(y * 40 + x) * 4 ..][0..3].* = .{ 0, 0, 255 };
+    };
+    try std.testing.expectEqual([3]u8{ 255, 255, 255 }, edgeColor(&f, 40, 30));
 }
 
 /// The place of a view of an engine that shows the page in an element of
