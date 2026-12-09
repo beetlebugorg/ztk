@@ -6,7 +6,7 @@
 #
 # URL is the root of the site, served over HTTP:
 #
-#     (cd site/.. \&\& python3 -m http.server 8123) \&
+#     (cd FOLDER && python3 -m http.server 8123) &   # FOLDER has the site in ztk/
 #     ztcl --allow file,channels,socket,package,clock,event,exec --tclsh tests/site-demo-fit.tcl http://127.0.0.1:8123/ztk/
 #
 # The exit code is 0 when the test passes.
