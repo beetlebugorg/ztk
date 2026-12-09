@@ -1,0 +1,1 @@
+- **A widget shows the new pixels of a photo again**: a change of the data of a photo did not show in a label or a button that shows it, because the widget drew its recorded picture with the old pixels.

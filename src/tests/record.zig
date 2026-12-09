@@ -29,6 +29,21 @@ test "record: a change of one widget replays the pictures of the others" {
     try t.expect(h.app.record_replays - before >= 7);
 }
 
+test "record: a new photo in a label paints again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.record = .check;
+    _ = try h.eval(
+        \\image create photo pic -width 8 -height 8
+        \\pic put red -to 0 0 8 8
+        \\label .p -image pic -bd 0; pack .p; update
+        \\pic put blue -to 0 0 8 8; update
+    );
+    // A replay of the old picture shows red: the check finds it.
+    try t.expectEqual(@as(u32, 0), h.app.record_mismatches);
+}
+
 test "record: with the check, each replay equals a paint, byte for byte" {
     var h: Harness = undefined;
     try h.init();

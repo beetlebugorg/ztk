@@ -184,6 +184,10 @@ pub const Key = struct {
     styles: u32,
     /// `Atlas.epoch`: the places of the images in the page.
     epoch: u32,
+    /// `ImageTable.generation`: a change of the pixels of a photo. A
+    /// picture keeps the photo as a quad of the page, so a replay after a
+    /// change shows the old pixels.
+    images: u32,
     /// The clip at the start of the paint, from the device origin of the
     /// widget: the clip of a mesh is in device pixels.
     clip: [4]f32,
