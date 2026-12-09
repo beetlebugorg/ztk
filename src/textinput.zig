@@ -13,7 +13,7 @@
 //! Services of macOS), `sync` gives the selected text of the widget and
 //! whether it accepts typed text, when they changed, and an empty text when
 //! no text widget has the focus. For a backend with `textCaret` (the
-//! candidates of an input method on iOS), `sync` gives the box of the
+//! candidates of an input method on iOS and Windows), `sync` gives the box of the
 //! insert cursor from `bbox insert` of the widget, when it changed.
 //! SPDX-License-Identifier: BSD-2-Clause
 

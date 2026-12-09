@@ -1,0 +1,1 @@
+- **Input methods on Windows**: the candidate window of an input method (Japanese, Chinese, Korean) shows at the insert cursor of an entry or a text, below the start of the composition, and moves with it. Before, it showed at the corner of the widget.

@@ -293,6 +293,7 @@ pub const Win32 = struct {
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
         .textContext = vTextContext,
+        .textCaret = vTextCaret,
         .appearance = vAppearance,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
@@ -1201,6 +1202,15 @@ pub const Win32 = struct {
         const rec = b.recOf(w) orelse return;
         const store = rec.store orelse return;
         store.setContext(before, after) catch {};
+    }
+
+    /// The box of the insert cursor of the focused widget, so the
+    /// candidate window of an input method shows at the caret.
+    fn vTextCaret(ptr: *anyopaque, w: *Window, rect: geom.Rect) void {
+        const b = self(ptr);
+        const rec = b.recOf(w) orelse return;
+        const store = rec.store orelse return;
+        store.setCaret(rect);
     }
 
     fn vTextInput(ptr: *anyopaque, w: *Window, on: bool, rect: geom.Rect) void {
