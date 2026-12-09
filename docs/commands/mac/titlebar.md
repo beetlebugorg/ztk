@@ -62,7 +62,7 @@ pack .side.first -anchor w -padx 12 -pady [list [expr {$top + 8}] 0]
 
 A sidebar that goes up under the traffic lights, with no title.
 
-## Sample
+### Sample
 
 A sidebar and a note that each go up to the top edge, under a transparent title bar with no title, as in Finder. The script is `examples/titlebar/sidebar.tcl`, captured on macOS.
 
