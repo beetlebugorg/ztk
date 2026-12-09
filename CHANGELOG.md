@@ -2,6 +2,73 @@
 
 ## Unreleased
 
+## v1.0.0-beta.16 (2026-12-09)
+
+An SDK of libztk and `ztk sdk` in each release for C, Zig, Go, and Rust, `ztk::webview` on Linux, text from right to left and in every script with input methods on Windows, macOS, and the web, live examples of the site in the language of the reader, and more tests of the Tk 8.6.16 suite that pass.
+
+### Native API in C, Zig, Go, and Rust
+
+- **The Go module has its headers, and `go get` is fast** (#1808): `go get github.com/beetlebugorg/ztk/bindings/go` gives cgo the headers of the C ABI in `bindings/go/include/`, a copy that `zig build bindings` writes. Before, `go build` stopped with "ztk.h file not found". A `go.mod` in the root of the repository stops the download of the whole repository as a second module. The Go binding links the names of the Windows DLLs, `tcl86t` and `tk86t`. The test binary `bindings/go/go.test` is gone.
+- **An SDK of libztk in each release, and `ztk sdk`** (#1808): the release has the SDK of libztk for Linux, macOS, and Windows (x86_64 and aarch64): the libraries, the headers of ztk, Tcl, and Tk, `ztk.pc` for pkg-config, and the crate of the Rust binding. `ztk sdk install` downloads the SDK of its version and checks its signature, and `ztk sdk env` gives it to go, cargo, cc, and pkg-config. An app in Go, Rust, or C now builds with no build of ztk. The `build.rs` of the Rust binding finds the kit, and links the names of each platform.
+- **A quick start for Go, Rust, and C** (#1808): the page of the Zig API has three steps from an empty folder to a running app in each language. `tests/sdk-user-path.tcl` runs those steps in a new folder against an SDK, and each release pushes the tag `bindings/go/vVERSION` of the Go module.
+- **The mixed state of a check box in the native API**: The native API reads and sets the mixed state of a check box. `checkbutton` and `ttk::checkbutton` get the native calls `get_value` and `set_value`, with the values off, on, and mixed (`Tristate`): `value` and `setValue` in Zig, `GetValue` and `SetValue` in Go, `get_value` and `set_value` in Rust. A checkbutton shows mixed with its variable at `-tristatevalue`, and a `ttk::checkbutton` with the state `alternate`. api-gen now writes a native call with an enum argument.
+- **The command of a scrollbar in the native API**: The native API gets the `command` of a scrollbar and the view calls that it drives. In Zig, C, Go, and Rust, the `command` of a `scrollbar` or a `ttk::scrollbar` gets a `View` event: `moveto` with a fraction, or `scroll` with a number of `units` or `pages`. The new calls `xview_moveto`, `xview_scroll`, `yview_moveto`, and `yview_scroll` of the listbox and the text (`text_*`), the canvas, and the treeview, and `entry_xview_moveto` and `entry_xview_scroll` of the entries, take the same values. api-gen now writes a positional argument with an enum, such as the `what` of a scroll.
+- **The examples of the options in the reference come in C, Zig, Go, and Rust**: an example that creates a widget with an option and reads it back is written with the fields, the types, and the getters of each binding. 778 of 1,337 examples have all five languages; each other one has a note that says why.
+- **The quick start of the Zig API has a Tcl tab and a Zig tab**: the group of Go, Rust, and C had no form in Tcl or Zig, so the menu of the language showed a note there.
+
+- **SDK, not kit** (ztcl#2062): the docs and `ztk sdk` call the libraries for C, Go, and Rust an SDK, because Tcl uses "kit" for a starkit. The page is now `docs/sdks.md`.
+
+### Widgets and windows
+
+- **`ztk::webview`, the web view of the system in a widget** (#1809): a page of WebKitGTK on Linux, opened at run time, with a bridge of calls and events between Tcl and the JavaScript of the page (`bind`, `on`, `eval`, `call`, `emit`, and `ztk.call` of the page). The grant `--allow webview` turns it on. The headless backend shows a placeholder. The other platforms come in later releases.
+- **A window does not get smaller than its content**: with no `wm minsize`, the least size of a toplevel is the size that its content requests, so a user who makes the window smaller does not cut the content off. `wm minsize` still chooses the least size, and a `wm minsize` from before the window shows now works too.
+- **A widget shows the new pixels of a photo again**: a change of the data of a photo did not show in a label or a button that shows it, because the widget drew its recorded picture with the old pixels.
+- **ztk::snapshot shows the open menus**: the picture of a window has its posted menus over it, as the screen shows them, and the picture of a posted menu is its box. Before, a menu did not show, and the picture of a menu was one pixel. The animations of a frame, such as the fade of a menu, are at the time of the clock.
+- **`text-overflow: ellipsis`**: The style property `text-overflow: ellipsis` ends a line of a label, a button, a menu entry, a tab, or a cell that is wider than its box with an ellipsis, at a character. `clip`, the default, clips the line as before.
+- **The title bar on the web fills the top row**: On the web, the frame of `ztk::titlebar` is the full top row of the canvas. Before, it started 78 pixels from the left edge, at the place of the window buttons of macOS, and left that room empty.
+- **A live demo of the docs shows all its widgets**: its window grows to the size that the content of its script requests, and its resize stops there, as a desktop window of ztk does.
+- **An example web browser**: The example `examples/browser/` is the window of a web browser: tabs in the title bar, an address bar with suggestions, a toolbar that the user can arrange, and a bar of bookmarks with overflow. The page "Example: a browser" of the docs shows it, and `tests/browser-example.sh` tests it in the light and the dark scheme.
+- **The links of the browser example** (#1862): a link of `examples/browser/` is in the accent of Ember in each scheme, a hover gives it a fill, and a press gives it a dark accent in place of black; a drag from a link selects no text. The hovers of the tabs and of the suggestions of the address bar fade in 120 ms, as the buttons of Ember do.
+
+### Tk compatibility
+
+- **`pack` after `pack forget` starts from the defaults** (#1851): a window that is packed again after `pack forget`, or after another geometry manager, gets the default options, as in Tk, and no longer keeps the `-padx`, `-ipadx`, `-side`, and the other options of its earlier `pack`. 80 more tests of `pack.test` of Tk 8.6.16 pass (93 to 173).
+- **A panedwindow before its map** (#1851): `winfo reqwidth` and `reqheight` of a `panedwindow` give the size of its panes right after `add`, and after a pane changes its size; an unmapped panedwindow keeps the sizes that its panes ask for, so `sash dragto` and `sash coord` work before an update, as in wish. 72 more tests of `panedwindow.test` of Tk 8.6.16 pass (328 to 400).
+- **The shortcuts of `grid` as in wish** (#1851): a line can start with `^` (`grid ^ .c`), a line of `^` and `x` works with `-in`, and the messages of a bad shortcut are the ones of wish: `invalid window shortcut`, `must specify window before shortcut '-'`, and `bad argument "foo": must be name of window`. 11 more tests of `grid.test` of Tk 8.6.16 pass (146 to 157).
+- **A double click is in one window** (#1851): a press in another window starts a new click count, as in wish, so a click on one widget and a click on another within the time of a double click are two single clicks. 7 more tests of `bind.test` of Tk 8.6.16 pass.
+- **The scroll command of an entry after each change** (#1851): an entry calls its `-xscrollcommand` again after an insert, a delete, a new text, or a new command, and `update idletasks` runs the scroll commands that a redraw queues, as Tk does. The Tk suite passes 13 more tests of entry, spinbox, and text files.
+
+### Text and input
+
+- **Arabic and Hebrew from right to left**: a line of text with a right-to-left script goes in the order of the bidirectional algorithm of Unicode (UAX #9, from `ztcl.text.bidi`), with the direction of its first strong letter. Numbers and Latin words inside it stay left to right, and brackets show their mirror. On Windows, DirectWrite shapes a right-to-left run in that direction, so Arabic joins its letters and its ligatures as it should. The caret of an entry sits at the right edge of a right-to-left character.
+- **Text in every script on macOS and iOS**: On macOS and iOS, text in a script that the font lacks draws in the face that Core Text picks for it: Hangul, kana, Han, Devanagari, Thai, Arabic, Hebrew, and the other scripts of the system, and emoji in color. Before, each such character drew as a black block on macOS and as a missing-glyph box on iOS. iOS now uses the fonts of the system, as macOS does.
+- **Text in every script on Windows**: a character that the font lacks, such as Hangul, kana, Han, Devanagari, Thai, Georgian, Tamil, or an emoji in Segoe UI, draws with a font of Windows that has it, from the font fallback of DirectWrite, in the place of a box. Han has the Japanese or the Chinese forms by the locale of the user. Arabic and Hebrew still draw left to right.
+- **Text in every script in the browser**: a character that Inter and JetBrains Mono lack, such as Hangul, kana, Han, Devanagari, Thai, Arabic, Hebrew, Georgian, Tamil, or an emoji, draws with the fonts of the browser in the place of a box. A phrase of Arabic or Hebrew joins its letters and runs from right to left, and an emoji draws in color. A host that instantiates `ztk.wasm` without `ztk.js` passes the new `ztk_text_*` imports (stubs that give 0 keep the old boxes).
+- **Input methods on macOS read the text around the cursor**: On macOS the input methods of Korean, Japanese, and Chinese read the text around the cursor, and their candidate window opens at the cursor, not under the whole text widget. The accent menu of a held key replaces the letter before the cursor (e becomes é, not eé), the reconversion of Japanese marks a word again, and a click away from a composition keeps its text in the widget.
+- **Input methods in the browser**: the composition of an input method (Japanese, Chinese, Korean, and others) shows in the text widget at the insert cursor while it is typed, and the browser opens the window of the candidates at that cursor, in the place of the top left corner of the page. An entry, a spinbox, and a combobox now draw a composition on every platform, underlined, with the text after the cursor moved right to make room for it.
+- **Input methods on Windows**: the candidate window of an input method (Japanese, Chinese, Korean) shows at the insert cursor of an entry or a text, below the start of the composition, and moves with it. Before, it showed at the corner of the widget.
+
+### Docs and site
+
+- **The widget examples of the site speak the language of the reader**: the title, labels, buttons, messages, lists, and text of each live example of the widget pages are in the language of the browser, from catalogs of 20 languages in `docs/site/i18n/`, and the code in the editor shows the same strings. The menu "Example language" in the toolbar of each example picks another language for each example of the page at once, and the site keeps the choice. The examples have short strings, each one in each catalog, and `tests/site-i18n.mjs` fails on a string of an example that stays in English. The examples of the other pages stay in English.
+- **The menu of the programming language works the same on each page with code**: the same five languages in the same order on each page, and a note when an example has no version in the chosen language, in place of Tcl with no word.
+- **The changelog of the site scales to many releases**: the tabs show the 5 newest releases and the release of the page, the page `changelog/all/` lists each release with its date and its summary, and the menu keeps one entry, Changelog.
+- **A page for each release in the changelog** of the site: `changelog/` has the changes since the last release and the newest release, `changelog/VERSION/` has one release, and a row of links at the top of each page goes to the other releases.
+- **The search pane shows the pictures of the samples in the dark scheme**: Flight Manual at a commit that gives each URL of srcset its path from the root. Before, the pane showed the alt text of each picture.
+- **The search pane lays out the sample sheet of a widget on each page**: the rules of the sheet moved from fm.css to site.css, so the front page, which has no fm.css, no longer shows the samples as a list with bullets.
+
+- **Programs, SDKs, and runtimes** (ztcl#2062): the page `docs/sdks.md` tells which form of ztk a reader needs, with the files of each release, and tools/check-repo.tcl keeps it in line with the release.
+- **The pages of other languages** (#1864): the pages of apps in Rust, Go, C, or JavaScript have new names and their own group of the menu, "Other languages": `other-languages/`, "The window API" at `other-languages/window-api/`, and "The phone screen API" at `other-languages/phone-api/`. The old URLs `wasm-apps/`, `wasm/abi/`, and `wasm/native/` redirect to them, and `tools/site-check.tcl` fails on a file or a page that still names them.
+- **The whole pane of a command in the search panel** (#1869): the drop-down search panel of the site shows the whole pane of a command again: the description, the example, "Run it here", and the options. `tests/site-panel.mjs` checks the pane in the drop-down and on the search page, and the docs workflow runs it before each deploy and on the deployed site.
+- **The search pane in the language of the menu** (#1869): the pane of a command in the search panel follows the language menu of the docs: in C, Zig, Go, or Rust, it shows the first example of the reference page in that language, with no "Run it here", and a command with no such form says that its code is in Tcl only.
+
+### Build and tests
+
+- **The unit tests build in 4 parts in CI and in the release**: `zig build test -Dtest-group=N`, N from 1 to 4. One compile of all the tests needed more than 6 GB of address space; each part needs at most 3.9 GB. `zig build test` with no option still runs each test.
+- **The web build of ztk builds again**: ztk::webview had a print to the standard error and the C allocator in code that the wasm build compiles.
+
+## v1.0.0-beta.15 (2026-12-08)
+
 ## v1.0.0-beta.15 (2026-12-08)
 
 Themes to pick from (Pixel, Mono, Phosphor, Blueprint), the microphone on each platform, a cleaner native API in C, Zig, Go, and Rust, and the pictures of the site made by each build.
