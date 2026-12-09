@@ -6,7 +6,8 @@
 #
 #   -r  The ztk program. The default is zig-out/bin/ztk.
 #   -j  The count of files that run at the same time. The default is 4.
-#   -o  Writes one line for each file: `file<TAB>total<TAB>pass<TAB>fail
+#   -o  Writes a head with the date and the commit of the run, then one
+#       line for each file: `file<TAB>total<TAB>pass<TAB>fail
 #       <TAB>skip<TAB>blocked<TAB>status`.
 #   -p  Writes one line for each test: `file<TAB>kind<TAB>name<TAB>detail`.
 #       The kind is pass, fail, or skip. The detail is the constraint of
@@ -140,7 +141,16 @@ set finished 0
 startNext
 if {!$finished} {vwait finished}
 
-if {$log ne ""} {set lg [open $log w]}
+if {$log ne ""} {
+    set lg [open $log w]
+    # The head gives the date and the commit of the run, for
+    # `tools/tksuite-bucket.tcl --pages`.
+    set commit unknown
+    catch {set commit [exec git -C $here rev-parse --short HEAD]}
+    puts $lg "# The result of each test file of Tk 8.6.16 on ztk: file, total, pass,"
+    puts $lg "# fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on"
+    puts $lg "# [clock format [clock seconds] -format %Y-%m-%d] at commit $commit, on $::tcl_platform(os) $::tcl_platform(machine)."
+}
 if {$plog ne ""} {
     set pg [open $plog w]
     fconfigure $pg -translation lf

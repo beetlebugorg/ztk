@@ -117,6 +117,8 @@ The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. I
 
 ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](https://beetlebug.org/ztk/differences/) lists what is missing, such as text peers and the selections of the system. AI coding agents wrote the code and the docs, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
 
+On the test suite of Tk 8.6.16, 6,330 of the 8,806 tests that apply pass (71.9 %), on the run of 2026-12-09. [Compatibility](https://beetlebug.org/ztk/compatibility/) has each area and each file.
+
 ## Contributing
 
 A contribution starts in a [Discussion](https://github.com/beetlebugorg/ztk/discussions): a bug with the smallest script that shows it, or an idea with the use that you have for it. A maintainer makes an issue from the Discussion, and an AI agent of the project does the work of the issue. Do not open an issue or a pull request yourself. [CONTRIBUTING.md](https://beetlebug.org/ztk/contributing/) has the steps, and [DISCUSSIONS.md](https://github.com/beetlebugorg/ztk/blob/main/DISCUSSIONS.md) has what a discussion of a bug, an idea, or a question must give.

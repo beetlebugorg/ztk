@@ -3,6 +3,7 @@
 #
 # Use: tclsh tools/tksuite-bucket.tcl [-o open.tsv] [tests.tsv]
 #      tclsh tools/tksuite-bucket.tcl --wish LOGS > tools/tksuite-wish-tests.tsv
+#      tclsh tools/tksuite-bucket.tcl --pages | --check
 #      tclsh tools/tksuite-bucket.tcl --self-test
 #
 # tests.tsv is the output of `tclsh tools/tksuite.tcl -p`,
@@ -32,6 +33,18 @@
 # `tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv` for
 # docs/dev/tksuite-tests.tsv. A tests.tsv can start with the line of the
 # names of its columns, as `tools/tksuite.tcl -p` writes it.
+#
+# --pages writes the results of docs/dev/tksuite-tests.tsv into the docs:
+# the page docs/compatibility.md, the chart of the home page between the
+# lines `<!-- compat-chart:start -->` and `<!-- compat-chart:end -->` of
+# docs/site/index.html, and the line of the pass rate in README.md and
+# docs/faq.md (the line that starts with "On the test suite of Tk"). The
+# date and the commit of the run are in the head of
+# docs/dev/tksuite-files.tsv, which `tools/tksuite.tcl -o` writes. The chart
+# has the markup and the classes of the chart of the ztcl site
+# (docs/dev/compat-chart.md of ztcl). --check writes no file, prints each
+# file that differs from what --pages writes, and exits with 1 if one
+# does.
 
 set ROOT [file dirname [file dirname [file normalize [info script]]]]
 set BUCKETS {bug feature message platform internals fonts tcl}
@@ -40,6 +53,9 @@ set BUCKETS {bug feature message platform internals fonts tcl}
 proc rows {path} {
     set ch [open $path r]
     fconfigure $ch -encoding utf-8
+    # A failure can print bytes that are not UTF-8. Tcl 9 and ztcl stop
+    # at them unless the profile replaces them; Tcl 8.6 has no profile.
+    catch {fconfigure $ch -profile replace}
     set data [read $ch]
     close $ch
     return [parseRows $data]
@@ -185,11 +201,232 @@ proc selfTest {} {
 }
 
 proc usage {} {
-    puts stderr "use: tksuite-bucket.tcl \[-o open.tsv\] \[tests.tsv\] | --self-test"
+    puts stderr "use: tksuite-bucket.tcl \[-o open.tsv\] \[tests.tsv\] | --pages | --check | --self-test"
     exit 2
 }
 
+# 1234567 as 1,234,567.
+proc num {n} {
+    set s ""
+    while {$n >= 1000} {
+        set s ,[format %03d [expr {$n % 1000}]]$s
+        set n [expr {$n / 1000}]
+    }
+    return $n$s
+}
+
+proc pct {a b} {
+    if {$b == 0} {return -}
+    return "[format %.1f [expr {100.0 * $a / $b}]] %"
+}
+
+# The results of the chart, in the order of the bar: key, label, group,
+# and the meaning on the page.
+set RESULTS {
+    {pass Pass pass {The test passes.}}
+    {bug Bug open {A bug in ztk.}}
+    {feature {Missing feature} open {ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too.}}
+    {message {Message differs} open {The error message or the `-errorcode` differs from wish.}}
+    {internals {Tk internals} na {The test needs a C test command of the Tk test binary.}}
+    {platform {Other platform} na {The test is for Windows or macOS (Aqua), or needs a property of a real X11 display.}}
+    {fonts {Exact fonts} na {The test needs the exact X fonts or the metrics of one font. ztk has its own fonts.}}
+    {tcl {Skipped by wish too} na {wish 8.6.16 skips or fails the test too.}}
+}
+
+# The text of each file that --pages writes, as a dict of path to text.
+proc pages {tests out} {
+    global ROOT RESULTS
+    # The counts of each result, of each file, and of each area.
+    foreach r $RESULTS {set total([lindex $r 0]) 0}
+    set files {}
+    foreach c $tests {
+        if {[lindex $c 1] ne "pass"} continue
+        set f [lindex $c 0]
+        incr total(pass)
+        dict incr files $f
+        incr byFile($f,pass)
+    }
+    foreach r $out {
+        lassign $r f kind name n bucket
+        incr total($bucket) $n
+        if {![dict exists $files $f]} {dict set files $f 0}
+        incr byFile($f,$bucket) $n
+    }
+    set all 0; set apply 0; set na 0
+    foreach r $RESULTS {
+        lassign $r key label group
+        incr all $total($key)
+        if {$group eq "na"} {incr na $total($key)} else {incr apply $total($key)}
+    }
+    set pass $total(pass)
+    set open [expr {$apply - $pass}]
+    set areaFiles {}
+    foreach c [rows [file join $ROOT tools/tksuite-areas.tsv]] {
+        dict lappend areaFiles [lindex $c 1] [lindex $c 0]
+    }
+    # file or area -> {apply pass bug feature message}
+    proc stats {fs} {
+        upvar byFile byFile
+        set s {0 0 0 0 0}
+        foreach f $fs {
+            foreach key {pass bug feature message} i {1 2 3 4} {
+                if {[info exists byFile($f,$key)]} {
+                    lset s $i [expr {[lindex $s $i] + $byFile($f,$key)}]
+                    lset s 0 [expr {[lindex $s 0] + $byFile($f,$key)}]
+                }
+            }
+        }
+        return $s
+    }
+    set areas {}
+    dict for {a fs} $areaFiles {
+        lappend areas [list $a [llength $fs] {*}[stats $fs]]
+    }
+    # The most open tests first, then by name.
+    proc byOpen {a b} {
+        set oa [expr {[lindex $a 2] - [lindex $a 3]}]
+        set ob [expr {[lindex $b 2] - [lindex $b 3]}]
+        if {$oa != $ob} {return [expr {$ob - $oa}]}
+        return [string compare [lindex $a 0] [lindex $b 0]]
+    }
+    set areas [lsort -command byOpen $areas]
+    # The date and the commit of the run, from the head of the files.
+    set head ""
+    set ch [open [file join $ROOT docs/dev/tksuite-files.tsv]]
+    foreach line [split [read $ch] \n] {
+        if {[string match #* $line]} {append head " " [string trimleft $line "# "]}
+    }
+    close $ch
+    if {![regexp {on\s+(\d{4}-\d\d-\d\d)\s+at\s+commit\s+(\w+)} $head -> date commit]} {
+        error "docs/dev/tksuite-files.tsv has no date and commit in its head"
+    }
+    set rate [pct $pass $apply]
+
+    # The chart of the home page.
+    set h "<tr><td class=\"val\"><b>$rate</b><span class=\"meter\"><i style=\"width:[string map {" %" %} $rate]\"></i></span></td>"
+    append h "<td class=\"what\">Pass rate of the [num $apply] tests that apply<small>[num $pass] of all [num $all] tests of the Tk 8.6.16 suite pass. [num $na] tests do not apply.</small></td></tr>\n"
+    append h "<tr><td colspan=\"2\" class=\"cchart-cell\"><div class=\"cchart\">\n"
+    append h "<p class=\"cchart-cap\">All [num $all] tests</p>\n"
+    set label {}
+    set bar ""
+    foreach r $RESULTS {
+        lassign $r key name group
+        lappend label "$name: [num $total($key)]"
+        append bar "<i class=\"cc-$key\" data-group=\"$group\" style=\"flex-grow:$total($key)\"></i>"
+    }
+    append h "<div class=\"cchart-bar\" role=\"img\" aria-label=\"All [num $all] tests. [join $label {; }].\">$bar</div>\n"
+    append h "<div class=\"cchart-keys\">\n"
+    foreach {g title n} [list apply Apply $apply na {Do not apply} $na] {
+        append h "<div class=\"cchart-legend\" data-group=\"$g\"><p>$title <b>[num $n]</b></p><ul>"
+        foreach r $RESULTS {
+            lassign $r key name group
+            if {($g eq "na") != ($group eq "na")} continue
+            append h "<li><i class=\"cc-$key\" data-group=\"$group\"></i>$name <b>[num $total($key)]</b></li>"
+        }
+        append h "</ul></div>\n"
+    }
+    append h "</div>\n"
+    append h "<p class=\"cchart-sub\">Where the open tests are</p><ol class=\"cchart-areas\">"
+    foreach a [lrange $areas 0 4] {
+        set o [expr {[lindex $a 2] - [lindex $a 3]}]
+        if {$o > 0} {append h "<li><span>[lindex $a 0]</span> <b>[num $o]</b></li>"}
+    }
+    append h "</ol>\n"
+    append h "<p class=\"cchart-more\"><a href=\"compatibility/\">Where the bugs are</a>: each area and each file</p>\n"
+    append h "</div></td></tr>\n"
+
+    # The page.
+    set m "# Compatibility\n\n"
+    append m "ztk runs the test suite of Tk 8.6.16: [dict size $files] files with [num $all] tests, on the headless backend with the classic theme. The run is from $date, at commit `$commit`. [num $na] of the tests do not apply to ztk. Of the [num $apply] tests that apply, [num $pass] pass ($rate) and [num $open] are open.\n\n"
+    append m "A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. \[Differences from Tk\](differences.md) gives the differences that a script can see, and the \[Tcl compatibility of ztcl\](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.\n\n"
+    append m "## Totals\n\n| Tests | Count | Share of all tests |\n|---|--:|--:|\n"
+    foreach {t n} [list "All tests" $all "Tests that apply" $apply Pass $pass Open $open "Do not apply" $na] {
+        append m "| $t | [num $n] | [pct $n $all] |\n"
+    }
+    append m "\n## What each result means\n\n| Result | Applies | Meaning | Tests |\n|---|---|---|--:|\n"
+    foreach r $RESULTS {
+        lassign $r key name group meaning
+        append m "| $name | [expr {$group eq "na" ? "No" : "Yes"}] | $meaning | [num $total($key)] |\n"
+    }
+    set cols "| Apply | Pass | Bug | Missing feature | Message differs | Pass % |"
+    append m "\n## Open tests by area\n\nEach test file has one area in `tools/tksuite-areas.tsv`. The table has the areas with the most open tests first.\n\n"
+    append m "| Area | Files $cols\n|---|--:|--:|--:|--:|--:|--:|--:|\n"
+    foreach a $areas {
+        lassign $a name nf ap ps bg ft ms
+        append m "| $name | $nf | [num $ap] | [num $ps] | [num $bg] | [num $ft] | [num $ms] | [pct $ps $ap] |\n"
+    }
+    append m "\n## Open tests by file\n\nThe table has the files with the most open tests first. A file with no test that applies has a dash in the column Pass %.\n\n"
+    append m "| File | Area $cols\n|---|---|--:|--:|--:|--:|--:|--:|\n"
+    set areaOf {}
+    dict for {a fs} $areaFiles {foreach f $fs {dict set areaOf $f $a}}
+    set rowsF {}
+    foreach f [dict keys $files] {
+        set s [stats [list $f]]
+        lappend rowsF [list $f [dict get $areaOf $f] {*}$s]
+    }
+    foreach r [lsort -command byOpen $rowsF] {
+        lassign $r f a ap ps bg ft ms
+        append m "| `$f` | $a | [num $ap] | [num $ps] | [num $bg] | [num $ft] | [num $ms] | [pct $ps $ap] |\n"
+    }
+
+    append m "\n## Run the suite again\n\nThe repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tag `core-8-6-16`. Then run the commands below. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv`, and this page reads them there.\n\n"
+    append m "```sh\ntclsh tools/tksuite.tcl -j 8 -o docs/dev/tksuite-files.tsv -p docs/dev/tksuite-tests.tsv\ntclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv\ntclsh tools/tksuite-bucket.tcl --pages\n```\n\n"
+    append m "`docs/dev/tksuite-tests.tsv` has each test with its result, and `docs/dev/tksuite-open.tsv` gives each open test its bucket and a reason.\n"
+
+    # The line of the pass rate.
+    set line "On the test suite of Tk 8.6.16, [num $pass] of the [num $apply] tests that apply pass ($rate), on the run of $date."
+
+    set result [dict create docs/compatibility.md $m]
+    set p docs/site/index.html
+    set text [readFile $p]
+    set re {(<!-- compat-chart:start -->\n).*?(<!-- compat-chart:end -->)}
+    if {![regsub $re $text "\\1[string map {\\ \\\\ & \\&} $h]\\2" text]} {error "$p has no compat-chart markers"}
+    dict set result $p $text
+    foreach {p link} {README.md https://beetlebug.org/ztk/compatibility/ docs/faq.md compatibility.md} {
+        set text [readFile $p]
+        set new "$line \[Compatibility\]($link) has each area and each file."
+        if {![regsub -line {^On the test suite of Tk\M.*$} $text [string map {\\ \\\\ & \\&} $new] text]} {
+            error "$p has no line that starts with \"On the test suite of Tk\""
+        }
+        dict set result $p $text
+    }
+    return $result
+}
+
+proc readFile {p} {
+    global ROOT
+    set ch [open [file join $ROOT $p]]
+    fconfigure $ch -encoding utf-8
+    set text [read $ch]
+    close $ch
+    return $text
+}
+
 set args $argv
+if {$args in {--pages --check}} {
+    set testsPath [file join $ROOT docs/dev/tksuite-tests.tsv]
+    set tests [rows $testsPath]
+    set rules [loadRules [file join $ROOT tools/tksuite-buckets.tsv]]
+    set wish [loadWish [file join $ROOT tools/tksuite-wish-tests.tsv]]
+    set bad 0
+    dict for {p text} [pages $tests [classify $rules $wish $tests]] {
+        set path [file join $ROOT $p]
+        set old ""
+        if {[file exists $path]} {set old [readFile $p]}
+        if {$old eq $text} continue
+        if {$args eq "--check"} {
+            puts "$p differs from `tclsh tools/tksuite-bucket.tcl --pages`"
+            set bad 1
+        } else {
+            set ch [open $path w]
+            fconfigure $ch -encoding utf-8
+            puts -nonewline $ch $text
+            close $ch
+            puts "wrote $p"
+        }
+    }
+    exit $bad
+}
 if {$args eq "--self-test"} {
     selfTest
     exit 0

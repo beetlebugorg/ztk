@@ -4,6 +4,8 @@
 
 Not yet. ztk has the widgets on [the widgets page](widgets/README.md), and a script that uses only those runs in ztk and in `wish` 8.6. [Differences from Tk](differences.md) lists what is missing.
 
+On the test suite of Tk 8.6.16, 6,330 of the 8,806 tests that apply pass (71.9 %), on the run of 2026-12-09. [Compatibility](compatibility.md) has each area and each file.
+
 ## Does it use the code of Tk?
 
 No. ztk has no code of Tk, and the only libraries it links are the decoders of JPEG and WebP, compiled in from source. It runs on [ztcl](https://beetlebug.org/ztcl/), a Tcl 8.6 interpreter in Zig. [References](references/README.md) credits Tk and the other sources.
