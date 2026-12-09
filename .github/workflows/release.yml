@@ -16,7 +16,7 @@ name: release
 #   libztk-VERSION-x86_64-windows.zip
 #   SHA256SUMS
 #
-# docs/kits.md has a row for each file (tools/check-repo.tcl).
+# docs/sdks.md has a row for each file (tools/check-repo.tcl).
 #
 # Each tag, also vX.Y.Z-alpha and vX.Y.Z-beta, is a full release, marked
 # as the latest.

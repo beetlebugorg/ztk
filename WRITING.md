@@ -38,7 +38,7 @@ Do not name an AI model or an AI vendor in the repository.
 
 ## Terms
 
-The forms of ztk and ztcl have five names, the same in both projects ([Programs, kits, and runtimes](docs/kits.md)). A program is a file that you run, such as `ztk` or `ztcl`. A kit is a set of files that a program in another language links: the libraries, their headers, and a pkg-config file. A binding is the code of one language over a kit. A runtime is a prebuilt program that `ztk bundle` or `ztcl build` puts scripts into. The web build is the WebAssembly files and the JavaScript module. Do not use other words for them, such as SDK, toolkit, or package, except in a command name such as `ztk sdk`.
+The forms of ztk and ztcl have five names, the same in both projects ([Programs, SDKs, and runtimes](docs/sdks.md)). A program is a file that you run, such as `ztk` or `ztcl`. An SDK is a set of files that a program in another language links: the libraries, their headers, and a pkg-config file. A binding is the code of one language over an SDK. A runtime is a prebuilt program that `ztk bundle` or `ztcl build` puts scripts into. The web build is the WebAssembly files and the JavaScript module. Do not use other words for them, such as kit, toolkit, or package. Tcl uses "kit" for a starkit or a tclkit, so do not use it for an SDK.
 
 The limit of CPU work of ztcl is the compute limit, and it counts compute units. Use these two terms. Do not call the limit a step limit or fuel. `ztk::limit -compute N` sets it.
 

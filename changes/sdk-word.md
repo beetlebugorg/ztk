@@ -1,0 +1,1 @@
+- **SDK, not kit** (ztcl#2062): the docs and `ztk sdk` call the libraries for C, Go, and Rust an SDK, because Tcl uses "kit" for a starkit. The page is now `docs/sdks.md`.

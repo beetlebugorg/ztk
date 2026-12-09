@@ -6,7 +6,7 @@
 group Start
 README.md overview/ Overview
 docs/install.md install/ Install
-docs/kits.md kits/ "Programs and kits"
+docs/sdks.md sdks/ "Programs and SDKs"
 docs/quickstart.md quickstart/ "Quick start"
 docs/why-ztk.md why/ "Why ztk?"
 docs/apps.md apps/ "Runs on ztk"

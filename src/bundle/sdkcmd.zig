@@ -1,14 +1,14 @@
-//! `ztk sdk`: the kit of libztk for the programs in C, Go, and Rust
-//! (docs/zig-api.md). The kit of this computer is the runtime
+//! `ztk sdk`: the SDK of libztk for the programs in C, Go, and Rust
+//! (docs/zig-api.md). The SDK of this computer is the runtime
 //! `sdk-TARGET` of the release (`runtimes.zig`): one zip with lib/
 //! (libtcl8.6 and libtk8.6 of ztk), include/ (ztk.h, tcl.h, tk.h),
 //! ztk.pc, rust/ (the crate of the Rust binding), and the license files.
 //! The download and its checks are the ones of `ztk runtime install`.
 //!
-//!   ztk sdk install       download, check, and install the kit
-//!   ztk sdk path          the folder of the kit
+//!   ztk sdk install       download, check, and install the SDK
+//!   ztk sdk path          the folder of the SDK
 //!   ztk sdk env [-shell sh|pwsh|cmd]
-//!                         the lines of the shell that give the kit to
+//!                         the lines of the shell that give the SDK to
 //!                         go, cargo, cc, and pkg-config
 //!
 //! `env` writes ZTK_SDK (the folder), ZTK_LIB_DIR (the libraries, for
@@ -29,11 +29,11 @@ pub const usage =
     \\       ztk sdk path
     \\       ztk sdk env [-shell sh|pwsh|cmd]
     \\
-    \\The kit of libztk links a program in C, Go, or Rust with ztk: the
+    \\The SDK of libztk links a program in C, Go, or Rust with ztk: the
     \\libraries, the headers, ztk.pc of pkg-config, and the Rust binding.
-    \\`install` downloads the kit of this version of ztk and of this computer
+    \\`install` downloads the SDK of this version of ztk and of this computer
     \\from the release on GitHub, checks the signature of the release and the
-    \\SHA-256 of the kit, and keeps it in the cache of the user. Nothing
+    \\SHA-256 of the SDK, and keeps it in the cache of the user. Nothing
     \\compiles. `env` prints the lines of the shell for go, cargo, and cc:
     \\
     \\  eval "$(ztk sdk env)"                       sh, bash, zsh
@@ -49,7 +49,7 @@ pub const usage =
 /// The shells of `env`.
 pub const Shell = enum { sh, pwsh, cmd };
 
-/// The name of the runtime of the kit of this computer.
+/// The name of the runtime of the SDK of this computer.
 pub fn targetName(a: std.mem.Allocator) ![]const u8 {
     return std.fmt.allocPrint(a, "sdk-{s}", .{ztcl.buildnative.hostTarget()});
 }
@@ -62,7 +62,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const sub = args[0];
     const name = try targetName(a);
     const t = runtimes.find(name) orelse {
-        try err.print("ztk sdk: ztk has no kit for {s}\n", .{ztcl.buildnative.hostTarget()});
+        try err.print("ztk sdk: ztk has no SDK for {s}\n", .{ztcl.buildnative.hostTarget()});
         return 1;
     };
     if (std.mem.eql(u8, sub, "install") and args.len == 1) {
@@ -98,17 +98,17 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     return 2;
 }
 
-/// The folder of the kit, or null with the reason on `err`.
+/// The folder of the SDK, or null with the reason on `err`.
 fn folder(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, t: runtimes.Target, err: *Io.Writer) !?[]const u8 {
     const p = try runtimes.cachedPath(a, env, t);
     if (!runtimes.exists(io, p)) {
-        try err.writeAll("ztk sdk: the kit is not on this computer: run `ztk sdk install`\n");
+        try err.writeAll("ztk sdk: the SDK is not on this computer: run `ztk sdk install`\n");
         return null;
     }
     return std.fs.path.dirname(p) orelse p;
 }
 
-/// Writes the lines of `shell` for the kit in `dir`. `windows`: the kit
+/// Writes the lines of `shell` for the SDK in `dir`. `windows`: the SDK
 /// of Windows, with its DLLs in bin/ and no run path.
 pub fn writeEnv(out: *Io.Writer, a: std.mem.Allocator, dir: []const u8, shell: Shell, windows: bool) !void {
     const sep: []const u8 = if (windows) "\\" else "/";

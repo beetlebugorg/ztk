@@ -33,7 +33,7 @@ const usage =
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\       ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
-    \\       ztk sdk install|path|env                            the kit of libztk for C, Go, and Rust (ztk sdk --help)
+    \\       ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
@@ -736,7 +736,7 @@ fn mainHost(init: std.process.Init) !void {
         err.flush() catch {};
         std.process.exit(code);
     }
-    // `ztk sdk`: the kit of libztk for C, Go, and Rust (bundle/sdkcmd.zig).
+    // `ztk sdk`: the SDK of libztk for C, Go, and Rust (bundle/sdkcmd.zig).
     if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "sdk")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(ztk.sdkcmd.usage);

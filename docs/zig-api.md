@@ -79,10 +79,10 @@ fn main() -> Result<()> {
 
 ## Start an app in Go, Rust, or C
 
-An app in Go, Rust, or C links libztk, the library of ztk. You do not build it: the release has a kit of libztk for each platform, with the libraries, the headers, `ztk.pc` for pkg-config, and the crate of the Rust binding. The `ztk` program downloads the kit of its own version ([Install](install.md)).
+An app in Go, Rust, or C links libztk, the library of ztk. You do not build it: the release has an SDK of libztk for each platform, with the libraries, the headers, `ztk.pc` for pkg-config, and the crate of the Rust binding. The `ztk` program downloads the SDK of its own version ([Install](install.md)).
 
-1. Get the kit: `ztk sdk install`. It downloads one archive of about 8 MB, checks the signature of the release, and keeps the kit in the cache of the user. The next run uses the cache.
-2. Give the kit to your tools in each new shell: `eval "$(ztk sdk env)"`. In PowerShell, use `ztk sdk env -shell pwsh | Invoke-Expression`. It sets `CGO_LDFLAGS`, `RUSTFLAGS`, `ZTK_LIB_DIR`, `PKG_CONFIG_PATH`, and `ZTK_SDK`. On Windows it puts the folder of the DLLs on `PATH` in place of `RUSTFLAGS`.
+1. Get the SDK: `ztk sdk install`. It downloads one archive of about 8 MB, checks the signature of the release, and keeps the SDK in the cache of the user. The next run uses the cache.
+2. Give the SDK to your tools in each new shell: `eval "$(ztk sdk env)"`. In PowerShell, use `ztk sdk env -shell pwsh | Invoke-Expression`. It sets `CGO_LDFLAGS`, `RUSTFLAGS`, `ZTK_LIB_DIR`, `PKG_CONFIG_PATH`, and `ZTK_SDK`. On Windows it puts the folder of the DLLs on `PATH` in place of `RUSTFLAGS`.
 3. Build and run the app of your language. The examples of the widget pages are in `examples/widgets/` ([Entry](widgets/entry.md) has `entry`).
 
 <!-- tabs -->
@@ -94,7 +94,7 @@ printf 'ttk::entry .e\npack .e -padx 8 -pady 8\n' > app.tcl
 ztk app.tcl
 ```
 
-A Tcl app needs no kit: the `ztk` program runs the script.
+A Tcl app needs no SDK: the `ztk` program runs the script.
 
 <!-- tab: Zig -->
 
@@ -105,7 +105,7 @@ zig fetch --save git+https://github.com/beetlebugorg/ztk
 curl -fsSL -o src/main.zig https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/zig/entry.zig
 ```
 
-A Zig app needs no kit: zig builds ztk from source. Add the module to `build.zig` as [Embed in Zig](embedding.md#add-the-package) shows, then run `zig build run`.
+A Zig app needs no SDK: zig builds ztk from source. Add the module to `build.zig` as [Embed in Zig](embedding.md#add-the-package) shows, then run `zig build run`.
 
 <!-- tab: Go -->
 
@@ -128,7 +128,7 @@ curl -fsSL -o src/main.rs https://raw.githubusercontent.com/beetlebugorg/ztk/mai
 cargo run
 ```
 
-The crate is in the kit, so cargo downloads nothing. Its `build.rs` finds the libraries through `ZTK_LIB_DIR`, `ZTK_SDK`, or `ztk sdk path`.
+The crate is in the SDK, so cargo downloads nothing. Its `build.rs` finds the libraries through `ZTK_LIB_DIR`, `ZTK_SDK`, or `ztk sdk path`.
 
 <!-- tab: C -->
 
@@ -142,7 +142,7 @@ With no pkg-config, give the folders yourself: `cc -o app entry.c -I"$ZTK_SDK/in
 
 <!-- end tabs -->
 
-A program that you give to other people needs the libraries of the kit: on Linux and macOS, `libtcl8.6` and `libtk8.6` from `lib/`, and on Windows, `tcl86t.dll` and `tk86t.dll` from `bin/`. Put them next to the program, or use [ztk bundle](cli.md) for a Tcl app. The release also has each kit as an archive, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), for a machine with no `ztk` program.
+A program that you give to other people needs the libraries of the SDK: on Linux and macOS, `libtcl8.6` and `libtk8.6` from `lib/`, and on Windows, `tcl86t.dll` and `tk86t.dll` from `bin/`. Put them next to the program, or use [ztk bundle](cli.md) for a Tcl app. The release also has each SDK as an archive, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), for a machine with no `ztk` program.
 
 ## The rules
 
@@ -387,7 +387,7 @@ ztk.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 
 ## Build the bindings from source
 
-This part is for the work on ztk itself. An app uses the kit of the release ([Start an app in Go, Rust, or C](#start-an-app-in-go-rust-or-c)).
+This part is for the work on ztk itself. An app uses the SDK of the release ([Start an app in Go, Rust, or C](#start-an-app-in-go-rust-or-c)).
 
 1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux and macOS. Windows comes next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
