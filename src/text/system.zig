@@ -55,6 +55,10 @@ pub const System = struct {
         /// advance in device pixels. Null: the system has no shaper, and
         /// `shape.zig` places each glyph by its advance.
         shape: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, face: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(Glyph)) anyerror!f32 = null,
+        /// The fallback face k (from 1) of a face: a glyph of `shape`
+        /// with `face` k comes from it. Null when the face has no such
+        /// fallback.
+        fallback: ?*const fn (ctx: *anyopaque, face: u32, k: u8) ?u32 = null,
     };
 
     pub fn open(s: System, desc: FontDesc) ?u32 {

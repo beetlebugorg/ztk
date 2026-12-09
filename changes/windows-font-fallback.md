@@ -1,0 +1,1 @@
+- **Text in every script on Windows**: a character that the font lacks, such as Hangul, kana, Han, Devanagari, Thai, Georgian, Tamil, or an emoji in Segoe UI, draws with a font of Windows that has it, from the font fallback of DirectWrite, in the place of a box. Han has the Japanese or the Chinese forms by the locale of the user. Arabic and Hebrew still draw left to right.
