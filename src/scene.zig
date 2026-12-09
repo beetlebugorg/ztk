@@ -1439,8 +1439,14 @@ fn mixQuad(p: Quad, q: Quad, t: f32) Quad {
 /// Writes the quads of each animation of the frame for a time. Returns
 /// true when an animation still runs at that time.
 pub fn applyAnims(f: *Frame, time_us: i64) bool {
+    return animsInto(f, f.scene.quads.items, time_us);
+}
+
+/// As `applyAnims`, into `quads`, a copy of the quads of the scene of
+/// the frame: `ztk::snapshot` draws a frame at the time of the clock and
+/// leaves the frame of the render thread as it is.
+pub fn animsInto(f: *const Frame, quads: []Quad, time_us: i64) bool {
     var running = false;
-    const quads = f.scene.quads.items;
     const src = f.anim_quads.items;
     const offs = f.anim_offsets.items;
     for (f.anims.items) |a| {

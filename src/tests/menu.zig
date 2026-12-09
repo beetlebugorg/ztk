@@ -609,6 +609,32 @@ test "menu: the popups of a closed menu fade out and then go away" {
     try t.expectEqual(@as(usize, 0), h.app.menu_pops.ng);
 }
 
+test "menu: ztk::snapshot shows a posted menu over its window, at the end of its fade" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 400x300; update");
+    _ = try h.eval(".m post 20 30");
+    h.head.advance(400);
+    try h.update();
+    const box = @import("../widgets/menupop.zig").boxOf(h.app, h.app.find(".m").?).?;
+    var buf: [128]u8 = undefined;
+    // A pixel of the box in the window, before and after the post.
+    const x = box.x + @divTrunc(box.w, 2);
+    const y = box.y + @divTrunc(box.h, 2);
+    const get = try std.fmt.bufPrint(&buf, "image create photo s1 -data [ztk::snapshot .]; s1 get {d} {d}", .{ x, y });
+    const with = try h.app.gpa.dupe(u8, try h.eval(get));
+    defer h.app.gpa.free(with);
+    // The picture of the menu is its box.
+    try expectEval(&h, "image create photo s2 -data [ztk::snapshot .m]; list [image width s2] [image height s2]", try std.fmt.bufPrint(&buf, "{d} {d}", .{ box.w, box.h }));
+    _ = try h.eval(".m unpost");
+    h.head.advance(400);
+    try h.update();
+    const get2 = try std.fmt.bufPrint(&buf, "image create photo s3 -data [ztk::snapshot .]; s3 get {d} {d}", .{ x, y });
+    try t.expect(!std.mem.eql(u8, with, try h.eval(get2)));
+}
+
 test "menu: a popup extends past the window when the screen has room" {
     var h: Harness = undefined;
     try h.init();

@@ -1,0 +1,1 @@
+- **ztk::snapshot shows the open menus**: the picture of a window has its posted menus over it, as the screen shows them, and the picture of a posted menu is its box. Before, a menu did not show, and the picture of a menu was one pixel. The animations of a frame, such as the fade of a menu, are at the time of the clock.
