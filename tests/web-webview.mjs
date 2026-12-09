@@ -82,6 +82,10 @@ if (ready?.ok) {
   })()`);
   const near = (a, b) => Math.abs(a - b) < 0.5;
   expect("the iframe is at the content box of the widget", box && box.shown && near(box.x, want.x) && near(box.y, want.y) && near(box.w, want.w) && near(box.h, want.h), { box, want });
+  // The page gets the click after two frames of the browser, when the
+  // iframe has its place and the page has its layout.
+  await value("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+  await wait(300);
   const c = await value(`(() => { const r = document.querySelector("[data-ztk-webviews] iframe").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   for (const type of ["mousePressed", "mouseReleased"]) {
     await send("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: 1 });
