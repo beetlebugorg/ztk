@@ -128,6 +128,10 @@ proc near {got want} {
 # so the picture of the widget has no page.
 if {[string match android* [.w engine]]} {
     puts "skip the page draws: the page is in a window of its own"
+    # tests/android-webview.sh saves a picture of the screen in these 3 s.
+    puts "webview shown"
+    after 3000 {set ::shown 1}
+    vwait ::shown
 } else {
     check "the page draws" {near [$::img get 160 120] {204 0 0}} {204 0 0}
 }
