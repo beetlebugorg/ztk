@@ -124,7 +124,13 @@ proc near {got want} {
     }
     return $want
 }
-check "the page draws" {near [$::img get 160 120] {204 0 0}} {204 0 0}
+# On Android the page shows in a window of its own over the Tk surface,
+# so the picture of the widget has no page.
+if {[string match android* [.w engine]]} {
+    puts "skip the page draws: the page is in a window of its own"
+} else {
+    check "the page draws" {near [$::img get 160 120] {204 0 0}} {204 0 0}
+}
 
 destroy .w
 puts "webview contract: $pass pass, $fail fail"

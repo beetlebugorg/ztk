@@ -131,6 +131,8 @@ const Data = struct {
     version: u32 = 0,
     /// The size and the zoom that the engine has.
     sent: [3]f32 = .{ 0, 0, 0 },
+    /// The device pixels in a logical pixel at the last paint.
+    scale: f32 = 1,
     /// The commands of `bind`: the first byte is `j` for `-json` and `s`
     /// for strings, then the command. One map type for `binds` and `ons`
     /// keeps the code of the widget small.
@@ -202,6 +204,7 @@ fn init(w: *Widget) anyerror!void {
     w.data = d;
     try live.append(app.gpa, w);
     app.inbox_drain = drain;
+    if (comptime engine.places) app.webview_frame = placeAll;
 }
 
 extern "kernel32" fn GetEnvironmentVariableA(name: [*:0]const u8, buf: [*]u8, size: u32) callconv(.winapi) u32;
@@ -376,6 +379,7 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
         const size = [3]f32{ @round(lw * zoom), @round(lh * zoom), zoom };
         if (!std.mem.eql(f32, &size, &d.sent)) {
             d.sent = size;
+            d.scale = b.scale;
             engine.resize(v, @intFromFloat(size[0]), @intFromFloat(size[1]), zoom);
         }
     }
@@ -404,6 +408,18 @@ pub fn places(app: *App, out: []Place) usize {
         n += 1;
     }
     return n;
+}
+
+/// The frame hook of an engine with a window of its own: the place of
+/// each view of `app`.
+fn placeAll(app: *App) void {
+    for (live.items) |w| {
+        if (w.app != app or !w.alive()) continue;
+        const d = data(w);
+        const v = d.view orelse continue;
+        const p = placeOf(w, d.id);
+        engine.place(v, p[1..9].*, d.scale);
+    }
 }
 
 fn placeOf(w: *Widget, id: u32) Place {
