@@ -5,8 +5,9 @@
 //! `enums.rs` the enums: tools/api-gen writes them from the Zig API
 //! (src/api/).
 //!
-//! Build libztk with `zig build libztk`, and set `ZTK_LIB_DIR` to its
-//! folder. The feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
+//! The program links libztk from the kit of the release: `ztk sdk
+//! install` downloads it, and build.rs finds it (docs/zig-api.md). The
+//! feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
 //!
 //! SPDX-License-Identifier: BSD-2-Clause
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
@@ -53,8 +54,6 @@ struct TclObj {
 }
 type ObjCmdProc = extern "C" fn(*mut c_void, *mut TclInterp, c_int, *const *mut TclObj) -> c_int;
 
-#[cfg_attr(not(feature = "tcl9"), link(name = "tcl8.6"))]
-#[cfg_attr(feature = "tcl9", link(name = "tcl9.0"))]
 extern "C" {
     fn Tcl_FindExecutable(argv0: *const c_char);
     fn Tcl_CreateInterp() -> *mut TclInterp;
@@ -69,8 +68,6 @@ extern "C" {
     fn Tcl_CreateObjCommand(i: *mut TclInterp, name: *const c_char, f: ObjCmdProc, cd: *mut c_void, del: extern "C" fn(*mut c_void)) -> *mut c_void;
 }
 
-#[cfg_attr(not(feature = "tcl9"), link(name = "tk8.6"))]
-#[cfg_attr(feature = "tcl9", link(name = "tcl9tk9.0"))]
 extern "C" {
     fn Tk_Init(i: *mut TclInterp) -> c_int;
     fn Tk_MainLoop();

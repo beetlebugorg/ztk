@@ -79,7 +79,7 @@ set count 0
 foreach d [lsort [glob -nocomplain -types d -directory $rt *]] {
     set t [file tail $d]
     set f ""
-    foreach n {libztk.so ztk.exe ztk ztk.wasm} {
+    foreach n {ztk.pc libztk.so ztk.exe ztk ztk.wasm} {
         if {[file isfile $d/$n]} {set f $n; break}
     }
     if {$f eq ""} {
@@ -112,6 +112,12 @@ foreach d [lsort [glob -nocomplain -types d -directory $rt *]] {
     # The web runtime is a folder: ztk.js comes with ztk.wasm.
     if {$f eq "ztk.wasm" && [catch {exec cmp -s [file dirname $got]/ztk.js $d/ztk.js}]} {
         puts "FAIL $t: no ztk.js next to $got"
+        set fail 1
+        continue
+    }
+    # The kit of libztk is a folder: its header ztk.h comes with ztk.pc.
+    if {$f eq "ztk.pc" && [catch {exec cmp -s [file dirname $got]/include/ztk.h $d/include/ztk.h}]} {
+        puts "FAIL $t: no include/ztk.h next to $got"
         set fail 1
         continue
     }

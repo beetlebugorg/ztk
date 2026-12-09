@@ -32,6 +32,10 @@ const targets = [_][2][]const u8{
     .{ "x86_64-linux-android", "libztk.so" },
     // The folder of the web build, in one zip (`tools/release-runtimes.tcl pack`).
     .{ "web", "web.zip" },
+    // The kits of libztk of `ztk sdk`, each one a zip of its folder.
+    .{ "sdk-x86_64-linux", "sdk.zip" }, .{ "sdk-aarch64-linux", "sdk.zip" },
+    .{ "sdk-x86_64-macos", "sdk.zip" }, .{ "sdk-aarch64-macos", "sdk.zip" },
+    .{ "sdk-x86_64-windows", "sdk.zip" },
 };
 
 pub fn main(init: std.process.Init) !void {

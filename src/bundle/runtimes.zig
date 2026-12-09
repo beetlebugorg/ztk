@@ -5,7 +5,8 @@
 //! A runtime is one file for each target (`ztk`, `ztk.exe`, or
 //! `libztk.so`, `targets`), or for `web` a folder: `ztk.wasm`, `ztk.js`,
 //! `webgpu.js`, and `fonts/`, the web build of `ztk bundle --target web`
-//! (ztk#1370). Its asset is a zip of the folder (`web.zip`). `bundle.zig` looks for it in this order: the
+//! (ztk#1370). Its asset is a zip of the folder (`web.zip`). The kit of
+//! libztk of `ztk sdk` (`sdk-TARGET`) is a folder too, in `sdk.zip`. `bundle.zig` looks for it in this order: the
 //! file of `--runner`, `lib/ztk/runtime/TARGET/` next to the program (a
 //! build of `zig build runtimes`, or a package), the cache of the user
 //! (`cacheDir`), and this program for the target of this computer.
@@ -81,6 +82,13 @@ pub const targets = [_]Target{
     .{ .name = "aarch64-linux-android", .file = "libztk.so", .kind = "Android" },
     .{ .name = "x86_64-linux-android", .file = "libztk.so", .kind = "Android" },
     .{ .name = "web", .file = "ztk.wasm", .kind = "Web" },
+    // The kits of libztk for C, Go, and Rust (`ztk sdk`): a zip of the
+    // folder of tools/libztk-kit.tcl, as web.
+    .{ .name = "sdk-x86_64-linux", .file = "ztk.pc", .kind = "SDK Linux" },
+    .{ .name = "sdk-aarch64-linux", .file = "ztk.pc", .kind = "SDK Linux" },
+    .{ .name = "sdk-x86_64-macos", .file = "ztk.pc", .kind = "SDK macOS" },
+    .{ .name = "sdk-aarch64-macos", .file = "ztk.pc", .kind = "SDK macOS" },
+    .{ .name = "sdk-x86_64-windows", .file = "ztk.pc", .kind = "SDK Windows" },
 };
 
 pub fn find(name: []const u8) ?Target {

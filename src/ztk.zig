@@ -60,6 +60,7 @@ pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
 /// `ztk runtime`: the runtimes of `ztk bundle` in the cache of the user.
 pub const runtimecmd = @import("bundle/runtimecmd.zig");
+pub const sdkcmd = @import("bundle/sdkcmd.zig");
 pub const android_run = @import("bundle/android_run.zig");
 pub const iosrun = @import("bundle/iosrun.zig");
 pub const elfload = @import("sys/elf/loader.zig");
@@ -301,6 +302,7 @@ test {
     _ = @import("bundle/iosplist.zig");
     _ = @import("bundle/opentypes.zig");
     _ = @import("bundle/runtimes.zig");
+    _ = @import("bundle/sdkcmd.zig");
     _ = @import("bundle/plist.zig");
     _ = @import("bundle/axml.zig");
     _ = @import("bundle/apksign.zig");

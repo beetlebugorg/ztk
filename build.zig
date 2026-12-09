@@ -596,7 +596,7 @@ fn tkHeader(b: *std.Build, l: TkLevel) std.Build.LazyPath {
 /// libtk8.6 with the Tk names, for Python's `_tkinter` and other programs
 /// that link Tk. `-Dtcl-api=9.0` or `9.1` builds the libraries of that
 /// level (ztk#883). `docs/python-tkinter.md` has the steps.
-fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
+fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, strip: ?bool, shaders: Shaders) void {
     const step = b.step("libztk", "Build libztk: the Tcl and Tk libraries of -Dtcl-api (libtcl8.6 and libtk8.6, tcl86t.dll and tk86t.dll by default) for Python's tkinter");
     const os = target.result.os.tag;
     if (os != .linux and os != .macos and os != .windows) {
@@ -625,6 +625,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
             .optimize = optimize,
             .link_libc = true,
             .pic = true,
+            .strip = strip,
             .imports = &.{
                 .{ .name = "ztcl", .module = m.ztcl },
                 .{ .name = "ztk", .module = m.ztk },
@@ -636,6 +637,13 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
             },
         }),
     });
+    // A program finds the libraries through its run path (`ztk sdk env`):
+    // on macOS each library names itself @rpath/NAME, and libtk finds
+    // libtcl in its own folder.
+    if (os == .macos) {
+        lib.install_name = b.fmt("@rpath/lib{s}.dylib", .{tcl_name});
+        lib.headerpad_size = 0x1000;
+    }
     step.dependOn(&b.addInstallArtifact(lib, .{}).step);
     // ztk.h of the native C ABI, and its headers in ztk/.
     step.dependOn(&b.addInstallFileWithDir(b.path("bindings/c/ztk.h"), .header, "ztk.h").step);
@@ -647,8 +655,13 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
         .optimize = optimize,
         .link_libc = true,
         .pic = true,
+        .strip = strip,
     }) });
     tk.root_module.linkLibrary(lib);
+    if (os == .macos) {
+        tk.install_name = b.fmt("@rpath/lib{s}.dylib", .{tk_name});
+        tk.root_module.addRPathSpecial("@loader_path");
+    } else if (os == .linux) tk.root_module.addRPathSpecial("$ORIGIN");
     step.dependOn(&b.addInstallArtifact(tk, .{}).step);
     // tk.h of the part of the Tk API that libztk has, beside the headers
     // of Tcl from the kit of ztcl.
@@ -882,7 +895,7 @@ pub fn build(b: *std.Build) void {
         };
     }
 
-    addLibztk(b, target, optimize, cfg, shaders);
+    addLibztk(b, target, optimize, cfg, strip, shaders);
     addBindings(b, cfg, shaders);
     addWidgetExamples(b, target, optimize, main_ztk);
 
