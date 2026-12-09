@@ -30,10 +30,25 @@ pub fn missing(msg: []const u8) ?Missing {
     const lead = "invalid command name \"";
     if (!std.mem.startsWith(u8, msg, lead) or !std.mem.endsWith(u8, msg, "\"")) return null;
     const name = msg[lead.len .. msg.len - 1];
-    const names = [_][]const u8{ "exec", "socket", "interp", "sqlite3" };
-    const caps = [_][]const u8{ "exec", "socket", "interp", "sqlite" };
-    for (names, caps) |n, c| {
+    // A command of a capability, by its name or by its namespace: the
+    // namespace `ztcl::audio` has `ztcl::audio` and `ztcl::audio::sound`.
+    const table = [_]struct { []const u8, []const u8 }{
+        .{ "exec", "exec" },                .{ "socket", "socket" },
+        .{ "interp", "interp" },            .{ "sqlite3", "sqlite" },
+        .{ "after", "event" },              .{ "vwait", "event" },
+        .{ "fileevent", "event" },          .{ "ztcl::audio", "audio" },
+        .{ "ztcl::sysinfo", "sysinfo" },    .{ "ztcl::notify", "notify" },
+        .{ "ztcl::open", "launch" },        .{ "ztcl::device", "device" },
+        .{ "ztcl::location", "location" },  .{ "ztcl::motion", "sensors" },
+        .{ "ztcl::meter", "meter" },        .{ "thread::create", "thread" },
+        .{ "tsv::set", "thread" },          .{ "tsv::get", "thread" },
+        .{ "ztk::hotkey", "hotkey" },
+    };
+    for (table) |row| {
+        const n, const c = row;
         if (std.mem.eql(u8, n, name)) return .{ .cap = c, .what = n };
+        if (std.mem.startsWith(u8, name, n) and std.mem.startsWith(u8, name[n.len..], "::"))
+            return .{ .cap = c, .what = n };
     }
     return null;
 }
@@ -268,6 +283,10 @@ test "missing names the capability of a command and of HOME" {
     try std.testing.expectEqualStrings("socket", missing("invalid command name \"socket\"").?.cap);
     try std.testing.expectEqualStrings("sqlite", missing("invalid command name \"sqlite3\"").?.cap);
     try std.testing.expectEqualStrings("env", missing("couldn't find HOME environment variable to expand path").?.cap);
+    try std.testing.expectEqualStrings("audio", missing("invalid command name \"ztcl::audio\"").?.cap);
+    try std.testing.expectEqualStrings("audio", missing("invalid command name \"ztcl::audio::sound\"").?.cap);
+    try std.testing.expectEqualStrings("event", missing("invalid command name \"after\"").?.cap);
+    try std.testing.expect(missing("invalid command name \"ztcl::audiox\"") == null);
     try std.testing.expect(missing("invalid command name \"clock\"") == null);
     try std.testing.expect(missing("can't read \"clock\": no such variable") == null);
 }
