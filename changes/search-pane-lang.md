@@ -1,0 +1,1 @@
+- The pane of a command in the search panel follows the language menu of the docs: in C, Zig, Go, or Rust, it shows the first example of the reference page in that language, with no "Run it here", and a command with no such form says that its code is in Tcl only.

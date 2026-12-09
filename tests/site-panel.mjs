@@ -111,6 +111,34 @@ for (const name of ["button", "winfo"]) {
   errs = errors();
   check(errs.length === 0, `search page ${name}: no error in the console ${errs.join(" | ")}`);
 }
+// The language of the menu (localStorage "ztk-docs-lang" of
+// docs/site/tabs.js): the pane of `button` shows its example in Go, with
+// no "Run it here", and the pane of `winfo`, which has no Go form, says
+// that its code is in Tcl only.
+await send("Page.navigate", { url: new URL("reference/place/", root).href });
+await until(`!!document.getElementById("site-q")`);
+await js(`localStorage.setItem("ztk-docs-lang", "Go")`);
+for (const [url, name] of [["reference/place/", "button"], ["search/?q=button", ""], ["reference/place/", "winfo"]]) {
+  const where = `Go ${url} ${name}`;
+  events.length = 0;
+  await send("Page.navigate", { url: new URL(url, root).href });
+  if (name) {
+    check(await until(`!!document.getElementById("site-q")`), `${where}: the page has the header field`);
+    await js(`document.getElementById("site-q").focus()`);
+    await send("Input.insertText", { text: name });
+  }
+  check(await until(`document.documentElement.dataset.fmReady === "1"`), `${where}: the panel starts`);
+  const pane = paneOf(".fm-pane-body");
+  if ((name || "button") === "button") {
+    check(await until(`!!${pane}?.querySelector('.ztk-lang-ex[data-lang="Go"] pre')`), `${where}: the example in Go`);
+    check(!(await js(`!!${pane}?.querySelector(".fm-run")`)), `${where}: no "Run it here"`);
+  } else {
+    check(await until(`(${pane}?.querySelector(".lang-note")?.textContent ?? "").includes("Tcl only")`), `${where}: the note "in Tcl only"`);
+  }
+  const errs = errors();
+  check(errs.length === 0, `${where}: no error in the console ${errs.join(" | ")}`);
+}
+await js(`localStorage.removeItem("ztk-docs-lang")`);
 child.kill();
 console.log(failed ? `site-panel: ${failed} failed` : "site-panel: ok");
 process.exit(failed ? 1 : 0);

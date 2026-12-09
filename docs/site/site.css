@@ -1139,6 +1139,17 @@ a.path:hover .path-link { text-decoration: underline; }
 /* The live window of a widget in the pane (docs/site/search-ext.tcl,
    ztk#1404): over its picture, at the same size. */
 .ztk-live-look { position: relative; max-width: 100%; }
+/* The example of the pane of a command in the language of the menu
+   (docs/site/search-ext.tcl, commandBody): the box of the Tcl example of
+   panel.css, with the name of the language above it. */
+.ztk-lang-ex { margin: 8px 0; }
+.ztk-lang-ex::before { content: attr(data-lang); display: block; margin-bottom: 4px; font: 600 12px/1.4 var(--sans, system-ui, sans-serif); color: var(--text-2, var(--text)); }
+.ztk-lang-ex pre {
+  margin: 0; padding: 8px 12px; font: 14px/1.5 var(--mono, ui-monospace, monospace);
+  background: var(--code-bg, Field); color: var(--text, CanvasText); border: 1px solid var(--line, GrayText);
+  border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ztk-lang-ex code { font: inherit; background: none; padding: 0; }
 .ztk-live-look > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ztk-live-look > .fm-live { position: absolute; inset: 0; }
 /* The gallery of the hero (index.html): three slides, the widgets, a
