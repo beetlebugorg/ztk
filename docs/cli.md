@@ -1,6 +1,6 @@
 # The ztk program
 
-This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
+This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, `ztk get`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, `ztk get --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
 
 `ztk script.tcl` runs a Tk script in a window. The flags of the interpreter, such as `--allow`, `--root`, and `--tcl`, are those of ztcl: see [the ztcl program](https://beetlebug.org/ztcl/cli/).
 
@@ -13,6 +13,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
        ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
+       ztk get NAME[@VERSION]|list|update|remove|path      the packages of ztk, such as chromium (ztk get --help)
        ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
        ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
@@ -222,6 +223,33 @@ Environment:
   ZTK_RUNTIME_URL=URL     the folder of the release, in place of GitHub
 
 More: https://beetlebug.org/ztk/runtimes/
+```
+
+## ztk get
+
+`ztk get` downloads, checks, and lists the packages of ztk, such as the Chromium engine of `ztk::webview`: the cache and the checks are in [Runtimes](runtimes.md#packages).
+
+```text
+usage: ztk get NAME[@VERSION] [--pre]
+       ztk get list
+       ztk get update [NAME]
+       ztk get remove NAME[@VERSION]
+       ztk get path NAME
+
+A package is a large part of ztk that the program does not hold, such as
+the Chromium engine of ztk::webview. `ztk get NAME` downloads the newest
+release of the package for this computer from its repository on GitHub,
+checks the signature of the release and the SHA-256 of the file, and
+keeps it in the cache of the user, one folder for each version. With
+--pre, a pre-release counts as the newest release.
+
+Packages:
+  chromium   the Chromium engine of ztk::webview (CEF)
+
+Environment:
+  ZTK_PACKAGE_URL=URL   the folder of the release, in place of GitHub
+
+More: https://beetlebug.org/ztk/packages/
 ```
 
 ## ztk sdk

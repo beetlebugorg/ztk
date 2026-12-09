@@ -10,7 +10,7 @@ ztk=${1:-zig-out/bin/ztk}
 cat <<'T'
 # The ztk program
 
-This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
+This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, `ztk get`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, `ztk get --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
 
 `ztk script.tcl` runs a Tk script in a window. The flags of the interpreter, such as `--allow`, `--root`, and `--tcl`, are those of ztcl: see [the ztcl program](https://beetlebug.org/ztcl/cli/).
 
@@ -39,6 +39,16 @@ cat <<'T'
 ```text
 T
 "$ztk" runtime --help
+echo '```'
+cat <<'T'
+
+## ztk get
+
+`ztk get` downloads, checks, and lists the packages of ztk, such as the Chromium engine of `ztk::webview`: the cache and the checks are in [Runtimes](runtimes.md#packages).
+
+```text
+T
+"$ztk" get --help
 echo '```'
 cat <<'T'
 
