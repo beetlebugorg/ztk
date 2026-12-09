@@ -243,6 +243,54 @@ proc ztk::search::sample {el r slug query} {
 }
 fm::panel::preview command ztk::search::preview
 fm::panel::preview subcommand ztk::search::preview
+fm::panel::preview option ztk::search::optionPreview
+
+# The pane of an option: the part of its page, as the panel shows it with
+# no preview of its own, and below it the block "Set and get" of the
+# option in the language of the menu (ztk#1868). The part of a page ends
+# at about 2,400 characters, before the block of the page, so the pane
+# makes the block with the procs of the page (docs/site/langopt.tcl) and
+# the options of optCode (assets/ztk-lang.tcl).
+proc ztk::search::optionPreview {el r query} {
+    if {[catch {
+        if {![fm::panel::partPreview $el $r]} { fm::panel::commandPreview $el $r $query }
+        optionBlock $el $r
+    } msg]} {
+        dom attr $el data-ztk-error $msg
+        return -code error $msg
+    }
+}
+
+proc ztk::search::optionBlock {el r} {
+    variable optCode
+    set slug [slug [dict get $r page]]
+    set o [dict get $r anchor]
+    if {![dict exists $optCode $slug opts $o]} { return }
+    set w [dict get $optCode $slug w]
+    lassign [dict get $optCode $slug opts $o] packed v
+    set h [dom create p]
+    dom class $h add ref-sg
+    dom text $h "Set and get"
+    dom append $el $h
+    set l [lang]
+    if {$l eq "Tcl"} {
+        set lines {}
+        foreach {mark text} [ztk::langopt::tcl $w $o $v] {
+            lappend lines [expr {$mark in {"" "#"} ? $text : "$mark $text"}]
+        }
+        fm::panel::codeBlock $el [join $lines \n]
+        return
+    }
+    lassign [ztk::langopt::code [string tolower $l] $w [ztk::langopt::unpack $o $packed] $v] kind text
+    if {$kind eq "pre"} {
+        fm::panel::codeBlock $el $text
+    } else {
+        set n [dom create p]
+        dom class $n add lang-note
+        dom html $n $text
+        dom append $el $n
+    }
+}
 
 # --- The widget strip of the search page ---
 #
@@ -453,7 +501,7 @@ proc ztk::search::runCode {code} {
     return "try [list $code] on ok {r} {\n    foreach w \[winfo children .\] { if {\[winfo manager \$w\] eq {}} { pack \$w } }\n    set r\n}"
 }
 
-namespace eval ztk::search { variable langCode {} }
+namespace eval ztk::search { variable langCode {}; variable optCode {} }
 if {[set m [dom query {.lang-switch select}]] ne ""} { dom on $m change ztk::search::langChanged }
 
 if {$::fm::panel::live} {
