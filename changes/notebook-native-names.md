@@ -1,0 +1,1 @@
+- **Notebook native names**: `ztk_notebook_selected`, `ztk_notebook_tab_text`, and `ztk_notebook_tab_state` are `ztk_notebook_get_selected`, `ztk_notebook_get_tab_text`, and `ztk_notebook_get_tab_state`, as the other getters of the native API are (`GetSelected` in Go, `get_selected` in Rust). The old names stay for one release, marked deprecated.

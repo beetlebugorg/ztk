@@ -49,10 +49,10 @@ int main(int argc, char **argv) {
     size_t n = 0;
     ztk_notebook_count(ui, nb, &n);
     ztk_widget cur = 0;
-    ztk_notebook_selected(ui, nb, &cur);
+    ztk_notebook_get_selected(ui, nb, &cur);
     const char *text;
     size_t len;
-    ztk_notebook_tab_text(ui, nb, a, &text, &len);
+    ztk_notebook_get_tab_text(ui, nb, a, &text, &len);
     printf("count %zu selected-is-a %d text %.*s\n", n, cur == a, (int)len, text);
     /* The same state by Tcl. */
     Tcl_Eval(in, "list [.nb index end] [.nb select] [.nb tab 0 -text] [.nb tab 1 -state]");

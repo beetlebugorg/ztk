@@ -32,6 +32,8 @@ const kindName = common.kindName;
 const argNames = common.argNames;
 const goABIName = common.goABIName;
 const snake = common.snake;
+const cCallName = common.cCallName;
+const cCallOld = common.cCallOld;
 const upperSnake = common.upperSnake;
 const optFieldOf = common.optFieldOf;
 const comment = common.comment;
@@ -666,8 +668,7 @@ fn abiExtern(w: *Writer, comptime k: type) !void {
     inline for (k.c_calls) |c| {
         const f = @field(k.Native, c[0]);
         const names = comptime argNames(k, c);
-        try w.print("    fn ztk_{s}_", .{kn});
-        try snake(w, c[0]);
+        try w.print("    fn ztk_{s}_{s}", .{ kn, comptime cCallName(c) });
         try w.writeAll("(ui: *mut ZtkUi");
         inline for (comptime Params(f), names) |Pt, n| {
             switch (comptime argOf(Pt.?)) {
@@ -770,30 +771,9 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
         const d = g.docs.get("{s}.native.{s}", .{ kn, c[0] }) orelse g.docs.get("{s}.{s}", .{ kn, c[0] });
         try comment(w, d, "    ", "/// ");
         if (d != null) try w.writeAll("    ///\n");
-        try w.print("    /// Calls `ztk_{s}_", .{kn});
-        try snake(w, c[0]);
-        try w.writeAll("`.\n    pub fn ");
-        try snake(w, c[0]);
-        try w.writeAll("(&self");
-        inline for (comptime Params(f)[1..], names[1..]) |Pt, n| {
-            switch (comptime argOf(Pt.?)) {
-                .widget => try w.print(", {s}: &Widget", .{n}),
-                .size => try w.print(", {s}: usize", .{n}),
-                .options => {
-                    try w.print(", {s}: &", .{n});
-                    try goABIName(w, k, Pt.?);
-                },
-            }
-        }
-        try w.writeAll(") -> Result<");
-        switch (comptime retOf(R)) {
-            .none => try w.writeAll("()"),
-            .widget => try w.writeAll("Option<Widget>"),
-            .size => try w.writeAll("usize"),
-            .string => try w.writeAll("String"),
-            .enumeration => try goABIName(w, k, R),
-        }
-        try w.writeAll("> {\n        let u = ui(&self.w);\n");
+        try w.print("    /// Calls `ztk_{s}_{s}`.\n", .{ kn, comptime cCallName(c) });
+        try rustNativeSig(w, k, c, comptime cCallName(c));
+        try w.writeAll("        let u = ui(&self.w);\n");
         inline for (comptime Params(f), names, 0..) |Pt, n, i| {
             switch (comptime argOf(Pt.?)) {
                 .widget => if (i == 0) try w.print("        let a{d} = handle(u, &self.w)?;\n", .{i}) else try w.print("        let a{d} = handle(u, {s})?;\n", .{ i, n }),
@@ -808,8 +788,7 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             .string => try w.writeAll("        let mut out: *const u8 = std::ptr::null();\n        let mut n = 0usize;\n"),
             .enumeration => try w.writeAll("        let mut out: c_int = 0;\n"),
         }
-        try w.print("        check(u, unsafe {{ ztk_{s}_", .{kn});
-        try snake(w, c[0]);
+        try w.print("        check(u, unsafe {{ ztk_{s}_{s}", .{ kn, comptime cCallName(c) });
         try w.writeAll("(u");
         inline for (comptime Params(f), 0..) |Pt, i| {
             if (comptime argOf(Pt.?) == .options) try w.print(", &a{d}", .{i}) else try w.print(", a{d}", .{i});
@@ -832,6 +811,42 @@ fn abiKind(g: *Gen, w: *Writer, comptime k: type) !void {
             },
         }
         try w.writeAll("    }\n");
+        // The old name of a renamed call, for one release.
+        if (comptime cCallOld(c)) |old| {
+            try w.print("\n    /// The old name of `{s}`.\n    #[deprecated(note = \"use {s}\")]\n", .{ comptime cCallName(c), comptime cCallName(c) });
+            try rustNativeSig(w, k, c, old);
+            try w.print("        self.{s}(", .{comptime cCallName(c)});
+            inline for (names[1..], 0..) |n, i| try w.print("{s}{s}", .{ if (i > 0) ", " else "", n });
+            try w.writeAll(")\n    }\n");
+        }
     }
     try w.writeAll("}\n");
+}
+
+/// The line that opens the method `name` of a native call of `k`:
+/// `pub fn name(&self, args) -> Result<T> {`.
+fn rustNativeSig(w: *Writer, comptime k: type, comptime c: anytype, comptime name: []const u8) !void {
+    const f = @field(k.Native, c[0]);
+    const names = comptime argNames(k, c);
+    const R = Payload(f);
+    try w.print("    pub fn {s}(&self", .{name});
+    inline for (comptime Params(f)[1..], names[1..]) |Pt, n| {
+        switch (comptime argOf(Pt.?)) {
+            .widget => try w.print(", {s}: &Widget", .{n}),
+            .size => try w.print(", {s}: usize", .{n}),
+            .options => {
+                try w.print(", {s}: &", .{n});
+                try goABIName(w, k, Pt.?);
+            },
+        }
+    }
+    try w.writeAll(") -> Result<");
+    switch (comptime retOf(R)) {
+        .none => try w.writeAll("()"),
+        .widget => try w.writeAll("Option<Widget>"),
+        .size => try w.writeAll("usize"),
+        .string => try w.writeAll("String"),
+        .enumeration => try goABIName(w, k, R),
+    }
+    try w.writeAll("> {\n");
 }

@@ -11,13 +11,13 @@ fn notebook_and_menu() {
     nb.add(&a.w, &NotebookTabOptions { text: Some("General".into()), ..Default::default() }).unwrap();
     nb.add(&b.w, &NotebookTabOptions { text: Some("Advanced".into()), ..Default::default() }).unwrap();
     nb.select(&b.w).unwrap();
-    assert_eq!(nb.selected().unwrap().map(|w| w.path), Some(b.w.path.clone()));
-    assert_eq!(nb.tab_text(&a.w).unwrap(), "General");
+    assert_eq!(nb.get_selected().unwrap().map(|w| w.path), Some(b.w.path.clone()));
+    assert_eq!(nb.get_tab_text(&a.w).unwrap(), "General");
     // The errors of the native calls.
     assert!(matches!(nb.add(&nb.w, &NotebookTabOptions::default()), Err(Error::Native(Code::CannotManage))));
     nb.set_tab(&a.w, &NotebookTabOptions { state: Some(NotebookTabState::Disabled), ..Default::default() }).unwrap();
     assert!(matches!(nb.select(&a.w), Err(Error::Native(Code::PageDisabled))));
-    assert_eq!(nb.tab_state(&a.w).unwrap(), NotebookTabState::Disabled);
+    assert_eq!(nb.get_tab_state(&a.w).unwrap(), NotebookTabState::Disabled);
     let c = ztk.frame(&nb.w, FrameOptions::default()).unwrap();
     assert!(matches!(nb.index(&c.w), Err(Error::Native(Code::NotAPage))));
     let bar = ztk.menu(&ztk.root(), MenuOptions { tearoff: Some(false), ..Default::default() }).unwrap();

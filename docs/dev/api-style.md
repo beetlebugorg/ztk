@@ -115,11 +115,12 @@ These calls have new names. Each old name stays for one release in `.old` of the
 
 The setters of the window manager, of the geometry managers, and of `tk caret` came after 1.0.0-beta.14 with no `set_`, such as `wm_minsize` and `grid_propagate`. They have the names of rule 3 now, such as `wm_set_minsize`, `wm_set_protocol`, `grid_set_propagate`, and `tk_set_caret`, with no old names: no release had them.
 
+The native calls of the notebook have the `get_` names too: `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state` (`GetSelected` in Go, `get_selected` in Rust). An entry of `c_calls` of a kind can give a C name after its Zig function and the old C name, and api-gen writes the old name as it does for `.old`. The Zig functions of `Notebook` keep their names.
+
 The Zig methods of `Ui` and `Widget` take the new names in camel case (`wmSetTitle`), and each old method stays as a `pub const` of the new one for one release. The ops of `ztk_batch` take the new names too (`ZTK_OP_ENTRY_SET_CURSOR`), with the old ones as deprecated aliases in C and Rust.
 
 Left for later PRs, because each needs more than a new name:
 
-- **The native calls of the notebook.** `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state`. The old names of a native call of a kind need the support that `.old` gives a call.
 - **`text_mark_gravity`.** `text_get_mark_gravity`, with a new `text_set_mark_gravity`.
 - **The `text_*` calls on a listbox or a menu, and `listbox_activate` on a menu.** `widget_*`: a method of kinds of no one family.
 
@@ -141,6 +142,6 @@ Not names, for later PRs:
 3. **Get and set.** When `G_set_X` exists, `G_X` does not: the reader is `G_get_X`. The same for `G_select` and `G_selected`.
 4. **Verbs.** No `configure` or `cget` in a name, no `destroy` in the name of a call that frees no widget, and no pair `G_X_on`, `G_X_off`.
 
-Each break that the check finds today is in `known` of `style.zig`, so the check passes: `notebook_selected`, of the list of later PRs above. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. A call that another call with a new form replaces, such as `debug_sources_on` and `debug_sources_off` beside `debug_set_sources(on)`, has `.deprecated` with the name of the new call: it stays for one release, marked deprecated in each language as an old name is, and the check skips it. Some rows of the table of renames needed a reader: the check has no way to know that `wm_title` sets a value.
+A break that the check finds goes in `known` of `style.zig` until a PR fixes it, so the check passes; the list is empty today. A name of `known` that the check no longer finds fails it too, so the list shrinks with each rename. The old names of a renamed call are in `.old` of its `Spec`, and the check skips them. A call that another call with a new form replaces, such as `debug_sources_on` and `debug_sources_off` beside `debug_set_sources(on)`, has `.deprecated` with the name of the new call: it stays for one release, marked deprecated in each language as an old name is, and the check skips it. Some rows of the table of renames needed a reader: the check has no way to know that `wm_title` sets a value.
 
 The docs job of CI also runs `tools/api-gen/coverage.tcl -max N`: the pages of the command reference with no native call. N is the count of today (9), and a PR that covers a page lowers it.

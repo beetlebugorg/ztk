@@ -42,23 +42,26 @@ pub const Notebook = struct {
 
     /// The native calls, for the C ABI (tools/api-gen/).
     pub const Native = native;
-    /// The native calls of the C ABI, and the names of their arguments
-    /// after the notebook: `ztk_notebook_select(ui, nb, page)`.
     /// The file of `Native`, for the doc comments of the bindings.
     pub const native_src = "ttk/notebook.zig";
+    /// The native calls of the C ABI, and the names of their arguments
+    /// after the notebook: `ztk_notebook_select(ui, nb, page)`. A third
+    /// element is the C name when it differs from the Zig name in snake
+    /// case, and a fourth is the old C name, kept for one release
+    /// (docs/dev/api-style.md).
     pub const c_calls = .{
         .{ "add", "page opts" },
         .{ "insert", "at page opts" },
         .{ "forget", "page" },
         .{ "hide", "page" },
         .{ "select", "page" },
-        .{ "selected", "" },
+        .{ "selected", "", "get_selected", "selected" },
         .{ "count", "" },
         .{ "index", "page" },
         .{ "pageAt", "at" },
         .{ "setTab", "page opts" },
-        .{ "tabText", "page" },
-        .{ "tabState", "page" },
+        .{ "tabText", "page", "get_tab_text", "tab_text" },
+        .{ "tabState", "page", "get_tab_state", "tab_state" },
     };
 
     /// The errors of the calls of a notebook.
