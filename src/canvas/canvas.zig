@@ -106,7 +106,7 @@ pub const specs = [_]Spec{
     .{ .name = "-insertontime", .db_name = "insertOnTime", .db_class = "OnTime", .type = .int, .default = "600" },
     .{ .name = "-insertwidth", .db_name = "insertWidth", .db_class = "InsertWidth", .type = .pixels, .default = "2" },
     .{ .name = "-offset", .db_name = "offset", .db_class = "Offset", .type = .string, .default = "0,0", .check = options.checkOffset },
-    .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat" },
+    .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .bad_relief_only = true },
     .{ .name = "-scrollregion", .db_name = "scrollRegion", .db_class = "ScrollRegion", .type = .string, .allow_empty = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
     .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1" },

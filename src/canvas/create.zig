@@ -241,12 +241,11 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         const i = try findOpt(it, opts, try it.str(pairs[k]));
         const text = try it.str(pairs[k + 1]);
         if (opts[i].field == .tags) {
+            // The list as given, with a name twice when the script gives
+            // it twice: `gettags` shows it so, as in Tk. The tag index is
+            // a set, so a second copy changes no search.
             var list: std.ArrayListUnmanaged([]const u8) = .empty;
-            outer: for (try it.list(pairs[k + 1])) |tv| {
-                const t = try it.str(tv);
-                for (list.items) |x| if (std.mem.eql(u8, x, t)) continue :outer;
-                try list.append(it.alloc(), t);
-            }
+            for (try it.list(pairs[k + 1])) |tv| try list.append(it.alloc(), try it.str(tv));
             try setTags(w, item, list.items);
             continue;
         }
@@ -278,7 +277,7 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
 }
 
-/// Gives `item` the tags of `names`, a list with no name twice.
+/// Gives `item` the tags of `names`. A name can be in the list twice.
 pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     const d = dataOf(w);
     const gpa = w.app.gpa;

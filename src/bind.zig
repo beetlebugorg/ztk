@@ -385,7 +385,13 @@ pub fn parsePattern(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
         var n: usize = undefined;
         if (rest[0] == '<') {
             if (std.mem.startsWith(u8, rest, "<<")) return it.fail("virtual events may not be composed", .{});
-            n = 1 + (std.mem.indexOfScalar(u8, rest, '>') orelse return it.fail("missing \">\" in binding", .{}));
+            n = 1 + (std.mem.indexOfScalar(u8, rest, '>') orelse {
+                // Tk reads the fields before it looks for the `>`, so a
+                // `<` with no field gives the error of no event type
+                // (ParseEventDescription of generic/tkBind.c).
+                if (std.mem.trim(u8, rest[1..], " \t\n-").len == 0) return it.fail("no event type or button # or keysym", .{});
+                return it.fail("missing \">\" in binding", .{});
+            });
         } else {
             n = std.unicode.utf8ByteSequenceLength(rest[0]) catch return it.fail("bad event type or keysym \"{s}\"", .{text});
             if (n > rest.len) return it.fail("bad event type or keysym \"{s}\"", .{text});

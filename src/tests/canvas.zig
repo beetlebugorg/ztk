@@ -214,7 +214,7 @@ test "canvas: coordinates, bbox, find, tags, and text editing as in wish" {
         .{ ".c bbox nothing", "" },
         .{ ".c insert 6 2 {7 8}; .c coords 6", "50.0 50.0 7.0 8.0 10.0 0.0 5.0 10.0" },
         .{ ".c dchars 6 2; .c coords 6", "50.0 50.0 10.0 0.0 5.0 10.0" },
-        .{ ".c itemconfigure 4 -tags {a b a}; .c gettags 4", "a b" },
+        .{ ".c itemconfigure 4 -tags {a b a}; .c gettags 4", "a b a" },
         .{ ".c delete a; .c find withtag b", "" },
     });
 }
@@ -2161,4 +2161,14 @@ test "canvas: a glyph page that starts again in the paint of the retained copy d
     // A later frame with the same content keeps the glyphs right.
     _ = try h.eval("frame .f2 -height 4; pack .f2; update");
     try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+}
+
+test "canvas: -smooth prefixes, a relief message, and tags given twice, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; set id [.c create line {0 0 1 1 2 2}]");
+    try t.expectEqualStrings("0 true raw raw true", try h.eval("set r [.c itemcget $id -smooth]; foreach s {yes raw r b} {.c itemconfigure $id -smooth $s; lappend r [.c itemcget $id -smooth]}; set r"));
+    try t.expectEqualStrings("bad relief \"r\": must be flat, groove, raised, ridge, solid, or sunken", try h.evalError(".c configure -relief r"));
+    try t.expectEqualStrings("{a b a a} b 1", try h.eval(".c itemconfigure $id -tags {a b a a}; set r [list [.c gettags $id]]; .c dtag $id a; lappend r [.c gettags $id] [llength [.c find withtag b]]"));
 }

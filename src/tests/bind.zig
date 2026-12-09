@@ -54,6 +54,7 @@ test "bind-pattern: equal forms and modifiers" {
     try t.expectEqualStrings("bad event type or keysym \"Foo\"", try h.evalError("bind .f <1><Foo> x"));
     try t.expectEqualStrings("missing \">\" in binding", try h.evalError("bind .f <1><2 x"));
     try t.expectEqualStrings("no event type or button # or keysym", try h.evalError("bind .f <> x"));
+    try t.expectEqualStrings("no event type or button # or keysym", try h.evalError("bind .f < x"));
     try t.expectEqualStrings("extra characters after detail in binding", try h.evalError("bind .f <1-2> x"));
 }
 

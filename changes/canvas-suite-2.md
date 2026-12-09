@@ -1,0 +1,1 @@
+- **Canvas:** `-smooth` takes a prefix of a method name (`r` is `raw`, `b` is `bezier`). A bad `-relief` of the canvas says `bad relief`, as in Tk. `-tags` keeps a name given twice, and `gettags` shows it. `bind` with only `<` says that the event type is missing.

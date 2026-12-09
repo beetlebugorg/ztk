@@ -625,9 +625,13 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
         .join => a.join = word(Join, text, &.{ "bevel", "miter", "round" }) orelse
             return std.fmt.bufPrint(buf, "bad join style \"{s}\": must be bevel, miter, or round", .{text}) catch "bad",
         .smooth => {
-            if (std.mem.eql(u8, text, "raw")) {
+            // A prefix of a method name first, then a boolean, as
+            // TkSmoothParseProc of generic/tkCanvUtil.c of Tk 8.6.16.
+            if (text.len == 0) {
+                a.smooth = .none;
+            } else if (std.mem.startsWith(u8, "raw", text)) {
                 a.smooth = .raw;
-            } else if (std.mem.eql(u8, text, "bezier")) {
+            } else if (std.mem.startsWith(u8, "bezier", text)) {
                 a.smooth = .bezier;
             } else {
                 const b = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad";
