@@ -667,6 +667,23 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     // tk.h of the part of the Tk API that libztk has, beside the headers
     // of Tcl from the kit of ztcl.
     step.dependOn(&b.addInstallFileWithDir(tkHeader(b, level), .header, "tk.h").step);
+    // lib/pkgconfig/ztk.pc: the Go binding links through pkg-config
+    // (ztk#1854), so a local build is PKG_CONFIG_PATH=zig-out/lib/pkgconfig.
+    const rpath = if (os == .windows) "" else " -Wl,-rpath,${libdir}";
+    const pc = b.addWriteFiles().add("ztk.pc", b.fmt(
+        \\prefix=${{pcfiledir}}/../..
+        \\libdir=${{prefix}}/lib
+        \\includedir=${{prefix}}/include
+        \\
+        \\Name: ztk
+        \\Description: Tk on ztcl: the C ABI of ztk and the C API of Tcl and Tk, a local build
+        \\Version: {s}
+        \\URL: https://beetlebug.org/ztk/
+        \\Libs: -L${{libdir}}{s} -l{s} -l{s}
+        \\Cflags: -I${{includedir}}
+        \\
+    , .{ @import("build.zig.zon").version, rpath, tk_name, tcl_name }));
+    step.dependOn(&b.addInstallFileWithDir(pc, .lib, "pkgconfig/ztk.pc").step);
 }
 
 /// `zig build bindings`: writes the widget code of the Go and Rust

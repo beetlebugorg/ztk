@@ -114,10 +114,11 @@ mkdir app && cd app
 go mod init example.com/app
 curl -fsSLO https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/go/entry/main.go
 go get github.com/beetlebugorg/ztk/bindings/go
+go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk@latest install
 go build -o app && ./app
 ```
 
-The Go module has only the binding and its headers. cgo compiles the binding in some seconds, and nothing of ztk.
+A Go app needs no `ztk` program and no `ztk sdk env`: the command `ztk-sdk` of the module downloads and checks the SDK of the version of the module, and sets `go env PKG_CONFIG` so that `go build` finds it. The binding links through `pkg-config` and the `ztk.pc` of the SDK, so with no SDK `go build` stops with `Package ztk was not found`. The Go module has only the binding and its headers: cgo compiles the binding in some seconds, and no code of ztk. On Windows, put the folder `lib` of the SDK on `PATH` to run the app. [The README of the binding](https://github.com/beetlebugorg/ztk/tree/main/bindings/go) has the details.
 
 <!-- tab: Rust -->
 
@@ -128,7 +129,7 @@ curl -fsSL -o src/main.rs https://raw.githubusercontent.com/beetlebugorg/ztk/mai
 cargo run
 ```
 
-The crate is in the SDK, so cargo downloads nothing. Its `build.rs` finds the libraries through `ZTK_LIB_DIR`, `ZTK_SDK`, or `ztk sdk path`.
+The crate is in the SDK, so cargo downloads no crate of ztk. Its `build.rs` finds the libraries through `ZTK_LIB_DIR`, `ZTK_SDK`, the folder `lib` next to the crate in the SDK, or `ztk sdk path`.
 
 <!-- tab: C -->
 

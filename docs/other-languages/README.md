@@ -20,7 +20,7 @@ Use native code for a full app that needs the system, or for the most speed. Use
 Build libztk with `zig build libztk`. Then give its folder to the toolchain:
 
 - C: include `bindings/c/ztk.h`, and link with the libraries of libztk: `-ltcl8.6 -ltk8.6` (on Windows, `tcl86t.lib` and `tk86t.lib`).
-- Go: import `github.com/beetlebugorg/ztk/bindings/go`, and set `CGO_LDFLAGS="-L/path/to/zig-out/lib"`. The build tag `tcl9` gives the ABI of Tcl 9.
+- Go: import `github.com/beetlebugorg/ztk/bindings/go`, and set `PKG_CONFIG_PATH=/path/to/zig-out/lib/pkgconfig`: the binding links through pkg-config, and `zig build libztk` writes `ztk.pc` there. The build tag `tcl9` gives the ABI of Tcl 9.
 - Rust: add the crate `bindings/rust`, and set `ZTK_LIB_DIR` to the folder of libztk. The feature `tcl9` gives the ABI of Tcl 9.
 - Zig: import the module `ztk` of the package, and call the API of `src/api/` ([Embed in Zig](../embedding.md)).
 

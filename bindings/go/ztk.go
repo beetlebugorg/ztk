@@ -6,9 +6,15 @@
 // Tcl/Tk 8.6. The files *_gen.go have the widget types:
 // tools/api-gen writes them from the Zig API (src/api/).
 //
-// The program links libztk from the kit of the release: `ztk sdk
-// install` downloads it, and `ztk sdk env` gives CGO_LDFLAGS with its
-// folder (docs/zig-api.md). The headers of the C ABI are in include/, a copy
+// The program links libztk from the SDK of the release, through
+// pkg-config and the ztk.pc of the SDK (ztk#1854). The command
+// cmd/ztk-sdk downloads the SDK with no ztk program and makes go find it:
+//
+//	go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk@latest install
+//
+// With the ztk program, `ztk sdk install` and `eval "$(ztk sdk env)"` do
+// the same (docs/zig-api.md). With no SDK, go build stops with "Package
+// ztk was not found". The headers of the C ABI are in include/, a copy
 // that `zig build bindings` writes. The build tag tcl9 gives the ABI of
 // Tcl 9 (ztcl#1904).
 //
@@ -16,9 +22,8 @@
 package ztk
 
 /*
-#cgo !tcl9,!windows LDFLAGS: -ltcl8.6 -ltk8.6
+#cgo !tcl9 pkg-config: ztk
 #cgo tcl9,!windows LDFLAGS: -ltcl9.0 -ltcl9tk9.0
-#cgo !tcl9,windows LDFLAGS: -ltcl86t -ltk86t
 #cgo tcl9,windows LDFLAGS: -ltcl90 -ltcl9tk90
 #cgo tcl9 CFLAGS: -DZTK_TCL9
 #cgo CFLAGS: -DZTK_NO_DEPRECATED

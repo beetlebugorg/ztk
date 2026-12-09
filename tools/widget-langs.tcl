@@ -162,7 +162,8 @@ foreach d [list [expr {[info exists env(TCL_INCLUDE)] ? $env(TCL_INCLUDE) : ""}]
 # The builds that cover each program of a language at once.
 set goErr ""
 if {$go ne "" && [llength $names]} {
-    set ::env(CGO_LDFLAGS) "-L$lib -Wl,-rpath,$lib"
+    # The binding links through pkg-config: the ztk.pc of `zig build libztk`.
+    set ::env(PKG_CONFIG_PATH) [file join $lib pkgconfig]
     if {[catch {exec sh -c "cd examples/widgets/go && go vet ./... 2>&1"} out]} { set goErr "go vet: $out" }
 }
 set rustErr ""
