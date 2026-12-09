@@ -137,8 +137,11 @@ fn coreHeader(w: *Writer) !void {
         \\#endif
         \\
         \\/* The mark of an old name of a call, kept for one release: the
-        \\ * compiler warns where a program uses it. */
-        \\#if defined(__GNUC__) || defined(__clang__)
+        \\ * compiler warns where a program uses it. A binding with marks of
+        \\ * its own, as Go, defines ZTK_NO_DEPRECATED. */
+        \\#if defined(ZTK_NO_DEPRECATED)
+        \\#define ZTK_DEPRECATED(msg)
+        \\#elif defined(__GNUC__) || defined(__clang__)
         \\#define ZTK_DEPRECATED(msg) __attribute__((deprecated(msg)))
         \\#elif defined(_MSC_VER)
         \\#define ZTK_DEPRECATED(msg) __declspec(deprecated(msg))
