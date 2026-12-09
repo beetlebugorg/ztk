@@ -1,13 +1,13 @@
-# Native screens of a phone
+# The phone screen API
 
-The import module `native` gives a WebAssembly app the screens of iOS and Android: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. Each function goes to a class of [`ztk::ios`](../commands/ios/README.md) or [`ztk::android`](../commands/android/README.md), so a module gets the views of a Tcl script, in the same sandbox.
+The functions that an app in Rust, Go, C, or JavaScript calls to show the native screens of iOS and Android. ztk runs the app as a WebAssembly module, and the functions are its imports of the module `native`. They give the app the screens of iOS and Android: a navigation stack, screens of labels, buttons, switches, and text fields, list screens, tabs, alerts, and the photo picker. Each function goes to a class of [`ztk::ios`](../commands/ios/README.md) or [`ztk::android`](../commands/android/README.md), so a module gets the views of a Tcl script, in the same sandbox.
 
 <!-- figure: ios-wasm-plants-list | A list screen Plants with the rows Basil, Fern, and Mint, on iOS | The example on iOS -->
 <!-- figure: android-wasm-plants-list | The same list screen Plants on Android | The same module on Android -->
 
-Use `native` for the screens of a phone app: lists, forms, and settings that look and feel as the system does. Use [`tk`](abi.md) for a window that is the same on each platform, such as a canvas, a game, or an app for a desktop. One module can use both: it asks `platform()` at the start, and builds its window with `tk` when the answer is `none`.
+Use `native` for the screens of a phone app: lists, forms, and settings that look and feel as the system does. Use [the window API](window-api.md) for a window that is the same on each platform, such as a canvas, a game, or an app for a desktop. One module can use both: it asks `platform()` at the start, and builds its window with `tk` when the answer is `none`.
 
-[native.wit](../../src/library/wasm/native.wit) defines the interface, with the core form of each type of [tk.wit](../../src/library/wasm/tk.wit) ([the ABI of tk](abi.md)). `tools/wasm-tk-gen.py` writes this page, the glue of the host, and the import layer of Rust from that file.
+[native.wit](../../src/library/wasm/native.wit) defines the interface, with the core form of each type of [tk.wit](../../src/library/wasm/tk.wit) ([the window API](window-api.md)). `tools/wasm-tk-gen.py` writes this page, the glue of the host, and the import layer of Rust from that file.
 
 ## Build and run the example
 
@@ -83,7 +83,7 @@ pub extern "C" fn app_init() {
 }
 ```
 
-The bindings of Go and JavaScript have no layer for `native` yet. A module in another language calls the core imports of [the reference](#reference) directly, with the rules of [the ABI of tk](abi.md).
+The bindings of Go and JavaScript have no layer for `native` yet. A module in another language calls the core imports of [the reference](#reference) directly, with the rules of [the window API](window-api.md).
 
 ## How events work
 

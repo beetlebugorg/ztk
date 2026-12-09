@@ -87,4 +87,4 @@ The next page, [Widgets](widgets.md), shows the widgets on an Android phone.
 
 ## An app in Rust or Go
 
-A WebAssembly app can use the native screens of the phone through the import module `native`, with the same views as the classes of [`ztk::android`](../../commands/android/README.md). [Native screens of a phone](../../wasm/native.md) has an example in Rust and the reference. An Android emulator runs the example and shows its list of plants.
+A WebAssembly app can use the native screens of the phone through the import module `native`, with the same views as the classes of [`ztk::android`](../../commands/android/README.md). [Native screens of a phone](../../other-languages/phone-api.md) has an example in Rust and the reference. An Android emulator runs the example and shows its list of plants.

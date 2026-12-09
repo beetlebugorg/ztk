@@ -56,7 +56,7 @@ failed_test() {
 ztk="${ZTK:-$root/zig-out/bin/ztk}"
 "$ztk" --headless --allow interp,exec,file,channels,event,package,clock "$root/tools/site.tcl" "$work/site" >/dev/null || { echo "FAIL: the site build"; exit 1; }
 # No page shows a comment of the Markdown as text (`&lt;!--`), as the note
-# of tools/wasm-tk-gen.py at the top of docs/wasm/native.md once did.
+# of tools/wasm-tk-gen.py at the top of docs/other-languages/phone-api.md once did.
 hits="$(grep -rl --include=index.html '&lt;!--' "$work/site" || true)"
 [ -z "$hits" ] || { echo "FAIL: a comment of the Markdown shows as text on these pages:"; echo "$hits" | sed "s|^$work/site/||"; failed_test comments; }
 # The command reference: its index page, the links to it in the top bar

@@ -42,6 +42,6 @@ The bindings for Rust, Go, and JavaScript are in their own repositories. Each bi
 
 ## Links
 
-- [Rust, Go, or JavaScript](../wasm-apps.md): set up a project, build, test, and bundle.
+- [Rust, Go, C, or JavaScript](../other-languages/README.md): set up a project, build, test, and bundle.
 - [ztk-rust](https://github.com/beetlebugorg/ztk-rust), [ztk-go](https://github.com/beetlebugorg/ztk-go), and [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos): the bindings and the examples.
 - [`ztk::wasm::run`](../commands/wasm/run.md): run a module from a Tcl script.

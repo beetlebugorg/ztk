@@ -56,4 +56,4 @@ update
 ## See also
 
 - [`ztk::wasm::widget`](widget.md), [`ztk::wasm::item`](item.md), [`ztk::inject`](../inject.md)
-- [Apps in Rust, Go, or JavaScript](../../wasm-apps.md#test-an-app)
+- [Apps in Rust, Go, C, or JavaScript](../../other-languages/README.md#test-an-app)

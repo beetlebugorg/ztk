@@ -52,4 +52,4 @@ set msg
 ## See also
 
 - [`ztk::wasm::run`](run.md), [`ztk::wasm::widget`](widget.md)
-- [Apps in Rust, Go, or JavaScript](../../wasm-apps.md#test-an-app)
+- [Apps in Rust, Go, C, or JavaScript](../../other-languages/README.md#test-an-app)

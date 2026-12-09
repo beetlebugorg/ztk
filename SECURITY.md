@@ -87,7 +87,7 @@ The sandbox does not limit these things:
 - What the app draws in its own windows. An app can show a window that looks like the window of another program. Read the address before you type a password into it.
 - CPU time. The app has no compute limit, so a module can keep the processor busy. Close the window of an app that does not answer.
 
-The module runs in the WebAssembly engine of ztcl. On x86-64 Linux and macOS, the engine compiles the module to machine code, so the engine and its JIT are part of the attack surface. [Rust, Go, or JavaScript](docs/wasm-apps.md#run-an-app-from-a-url) has the steps to run an app.
+The module runs in the WebAssembly engine of ztcl. On x86-64 Linux and macOS, the engine compiles the module to machine code, so the engine and its JIT are part of the attack surface. [Rust, Go, or JavaScript](docs/other-languages/README.md#run-an-app-from-a-url) has the steps to run an app.
 
 ## The ztk library
 

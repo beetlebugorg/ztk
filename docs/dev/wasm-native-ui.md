@@ -1,6 +1,6 @@
 # Native screens for a WebAssembly app: the design
 
-A WebAssembly app reaches Tk through the import module `tk` (`src/library/wasm/tk.wit`, [Apps in Rust, Go, or JavaScript](../wasm-apps.md)). A Tcl script on a phone also has the native screens of `ztk::ios` and `ztk::android` ([native-mobile-ui.md](native-mobile-ui.md)). This page is the design of the import module `native`, which gives those screens to a WebAssembly app. Then an app in Rust, Go, or another language that compiles to WebAssembly has the same native UI as a Tcl script.
+A WebAssembly app reaches Tk through the import module `tk` (`src/library/wasm/tk.wit`, [Apps in Rust, Go, C, or JavaScript](../other-languages/README.md)). A Tcl script on a phone also has the native screens of `ztk::ios` and `ztk::android` ([native-mobile-ui.md](native-mobile-ui.md)). This page is the design of the import module `native`, which gives those screens to a WebAssembly app. Then an app in Rust, Go, or another language that compiles to WebAssembly has the same native UI as a Tcl script.
 
 ## Decisions
 
@@ -25,7 +25,7 @@ The `tk` interface calls the export `app_event(callback)` of the module, and the
 | The files of the photo picker | `photos` | `picked` |
 | The questions of a list screen | `list-screen` (the source) | `sections` to `move` |
 
-`event-kind()` gives the kind, and `event-count()`, `event-int(i)`, and `event-str(i)` give the words. docs/wasm/native.md has the words of each kind.
+`event-kind()` gives the kind, and `event-count()`, `event-int(i)`, and `event-str(i)` give the words. docs/other-languages/phone-api.md has the words of each kind.
 
 A list screen needs an answer at once. The fake and the real backends ask `ztk::ios::_query`, and the class runs its method `rows`, `cell`, and the others. The subclass of the host calls `app_event` with the source callback, and the module answers with `answer-int`, `answer-str`, `answer-action`, and `cell-set` before it returns. A question that comes while the module runs gets the default of the class, and `ztk::wasm::native::Flush` reloads the list after the module returns.
 
