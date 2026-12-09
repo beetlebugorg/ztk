@@ -48,6 +48,7 @@ const package_targets = [_]release.Target{
 
 pub const all = [_]Info{
     .{ .name = "chromium", .repo = "beetlebugorg/ztk-chromium", .what = "the Chromium engine of ztk::webview (CEF)" },
+    .{ .name = "chromium-codecs", .repo = "beetlebugorg/ztk-chromium-codecs", .what = "the Chromium engine with H.264 and AAC (CEF)" },
 };
 
 /// The release code of the package `p`.
