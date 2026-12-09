@@ -93,6 +93,25 @@ pub const Handle = struct {
     next: ?*Handle,
 };
 
+/// A widget whose width changes again within `layout.hold_us` keeps its
+/// widest width until the changes stop (`layout.holdWidth`).
+pub const Hold = struct {
+    /// The time of the last change of the measured width.
+    last_us: ?i64 = null,
+    /// The width that the geometry managers give the widget while the
+    /// hold lasts, 0 for no hold. `req` keeps the measured width, so
+    /// `winfo reqwidth` gives it as in Tk.
+    w: i32 = 0,
+    /// The timer that measures the widget again when the hold ends.
+    timer: ?u64 = null,
+};
+
+/// The width that a geometry manager reads for a widget: its requested
+/// width, or the wider width of a hold (`layout.holdWidth`).
+pub fn layoutWidth(w: *const Widget) i32 {
+    return @max(w.req.w, w.hold.w);
+}
+
 pub const Widget = struct {
     app: *App,
     /// Owned by the App allocator, for example ".f.ok".
@@ -114,6 +133,8 @@ pub const Widget = struct {
     /// The script changed `-text` after the widget was shown: the style
     /// gives its digits one width (`style.autoNumeric`).
     text_changed: bool = false,
+    /// The hold of the width of the widget (`layout.holdWidth`).
+    hold: Hold = .{},
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,
@@ -729,6 +750,8 @@ fn finish(w: *Widget) void {
     const app = w.app;
     // A Destroy binding can use `grid` on the widget again.
     release(w);
+    if (w.hold.timer) |id| _ = app.loop.cancel(id);
+    w.hold.timer = null;
     if (w.class.teardown) |f| f(w);
     // A frame of `wm manage` closes its window.
     if (w.wm_top == true and !w.class.is_toplevel) @import("widgets/toplevel.zig").closeWindow(w);

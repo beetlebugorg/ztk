@@ -74,7 +74,7 @@ pub fn arrange(c: *Widget) void {
         const y1 = @as(f64, @floatFromInt(e.y + oy)) + e.rely * fh;
         var x = roundAway(x1);
         var y = roundAway(y1);
-        var w: i32 = s.req.w;
+        var w: i32 = widget_mod.layoutWidth(s);
         var h: i32 = s.req.h;
         if (e.width != null or e.relwidth != null) {
             w = e.width orelse 0;

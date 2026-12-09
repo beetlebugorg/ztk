@@ -109,7 +109,7 @@ fn vertical(s: Side) bool {
 /// The size of the parcel that a widget needs on one axis: its size, two
 /// times its internal padding, and its external padding.
 fn need(s: *const Widget, e: *const Entry, x_axis: bool) i32 {
-    if (x_axis) return num.add(num.add(s.req.w, num.px(2 * @as(i64, e.ipadx))), num.add(e.padx[0], e.padx[1]));
+    if (x_axis) return num.add(num.add(widget_mod.layoutWidth(s), num.px(2 * @as(i64, e.ipadx))), num.add(e.padx[0], e.padx[1]));
     return num.add(num.add(s.req.h, num.px(2 * @as(i64, e.ipady))), num.add(e.pady[0], e.pady[1]));
 }
 
@@ -207,7 +207,7 @@ fn arrange(w: *Widget) void {
         const inset_y: [2]i32 = if (e.old_style) .{ 0, 0 } else e.pady;
         const room_w = pw - inset_x[0] - inset_x[1];
         const room_h = ph - inset_y[0] - inset_y[1];
-        var sw = num.add(s.req.w, num.px(2 * @as(i64, e.ipadx)));
+        var sw = num.add(widget_mod.layoutWidth(s), num.px(2 * @as(i64, e.ipadx)));
         var sh = num.add(s.req.h, num.px(2 * @as(i64, e.ipady)));
         if (e.fill.x or sw > room_w) sw = room_w;
         if (e.fill.y or sh > room_h) sh = room_h;

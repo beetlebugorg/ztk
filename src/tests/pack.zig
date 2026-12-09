@@ -270,3 +270,52 @@ test "pack: the old syntax of Tk 3" {
     _ = try h.eval("pack configure .p.a -side bottom -padx 10 -pady 15 -anchor n; update");
     try t.expectEqualStrings("45 65 10 20", try geo(&h, ".p.a"));
 }
+
+test "pack and grid: a width that shrinks right after a change waits 1 s (ztk#1938)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [frame .p] [frame .g] -side top
+        \\pack [label .p.a -text 9] [label .p.b -text x] -in .p -side left
+        \\grid [label .g.a -text 9] [label .g.b -text x]
+        \\proc spots {} {
+        \\    list [winfo reqwidth .p.a] [winfo x .p.b] [winfo reqwidth .g.a] [winfo x .g.b]
+        \\}
+    );
+    try h.update();
+    const start = try std.fmt.allocPrint(t.allocator, "{s}", .{try h.eval("spots")});
+    defer t.allocator.free(start);
+    // A first change, a growth, moves the next widget at once.
+    _ = try h.eval(".p.a configure -text 10; .g.a configure -text 10");
+    try h.update();
+    const grown = try std.fmt.allocPrint(t.allocator, "{s}", .{try h.eval("spots")});
+    defer t.allocator.free(grown);
+    try t.expect(!std.mem.eql(u8, start, grown));
+    // Back to 9 within 1 s: the request is exact, as in Tk, and the next
+    // widget stays where it is.
+    h.head.advance(100);
+    _ = try h.eval(".p.a configure -text 9; .g.a configure -text 9");
+    try h.update();
+    const held = try h.eval("spots");
+    var it = std.mem.tokenizeScalar(u8, held, ' ');
+    var gt = std.mem.tokenizeScalar(u8, grown, ' ');
+    var st = std.mem.tokenizeScalar(u8, start, ' ');
+    for (0..4) |k| {
+        const v = it.next().?;
+        const g = gt.next().?;
+        const s = st.next().?;
+        try t.expectEqualStrings(if (k % 2 == 0) s else g, v);
+    }
+    // 1 s after the last change, the width shrinks.
+    h.head.advance(1000);
+    try h.update();
+    try h.update();
+    try t.expectEqualStrings(start, try h.eval("spots"));
+    // With width-hold: none, the width shrinks at once.
+    _ = try h.eval("ztk::style add {Label { width-hold: none }}; .p.a configure -text 10; update");
+    h.head.advance(100);
+    _ = try h.eval(".p.a configure -text 9");
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo x .p.b] == [winfo reqwidth .p.a]}"));
+}

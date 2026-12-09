@@ -281,7 +281,7 @@ fn reqSize(w: *Widget) geom.Size {
     var cw: i32 = 0;
     var ch: i32 = 0;
     for (d.tabs.items) |t| {
-        cw = @max(cw, t.w.req.w + t.pad.horizontal());
+        cw = @max(cw, widget.layoutWidth(t.w) + t.pad.horizontal());
         ch = @max(ch, t.w.req.h + t.pad.vertical());
     }
     const ow = options.get(w, "-width").value;
@@ -333,7 +333,7 @@ fn arrange(w: *Widget) void {
         const so = t.sticky & 4 != 0;
         const we = t.sticky & 8 != 0;
         if (!(e and we)) {
-            r.w = @min(t.w.req.w, cell.w);
+            r.w = @min(widget.layoutWidth(t.w), cell.w);
             r.x = if (we) cell.x else if (e) cell.x + cell.w - r.w else cell.x + @divTrunc(cell.w - r.w, 2);
         }
         if (!(n and so)) {

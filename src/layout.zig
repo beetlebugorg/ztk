@@ -59,6 +59,49 @@ pub fn insets(c: *Widget) geom.Insets {
     return i;
 }
 
+/// How long a widget keeps its widest width after a change of its width.
+pub const hold_us: i64 = 1_000_000;
+
+/// The hold of the width of a shown widget with text that changes
+/// (`style.changingText`) and no content (ztk#1938). A
+/// width that shrinks within `hold_us` of the last change of the
+/// measured width keeps the old width for the geometry managers
+/// (`widget.layoutWidth`), and a timer ends the hold `hold_us` after the
+/// last change. So a number that goes 9, 10, 9 does not move the widgets
+/// next to it back and forth, and the width shrinks once the changes
+/// stop. A first change, a growth, and a widget with `width-hold: none`
+/// in its style take the new width at once. `winfo reqwidth` gives the
+/// measured width, as in Tk.
+fn holdWidth(w: *Widget, old_w: i32, old_lw: i32) void {
+    if (w.req.w == old_w) return;
+    w.app.ensureStyle(w);
+    if (!w.mapped or w.class.is_toplevel or !w.style.width_hold or !@import("style.zig").changingText(w)) {
+        w.hold.w = 0;
+        return;
+    }
+    const clock = w.app.loop.clock;
+    const now = clock.now(clock.ctx);
+    const active = if (w.hold.last_us) |t| now - t < hold_us else false;
+    w.hold.last_us = now;
+    if (w.req.w >= old_lw or !active) {
+        w.hold.w = 0;
+        return;
+    }
+    w.hold.w = old_lw;
+    if (w.hold.timer) |id| _ = w.app.loop.cancel(id);
+    w.hold.timer = w.app.loop.addNativeWeak(hold_us, endHold, w) catch null;
+}
+
+fn endHold(ctx: ?*anyopaque) void {
+    const w: *Widget = @ptrCast(@alignCast(ctx.?));
+    w.hold.timer = null;
+    if (!w.alive() or w.hold.w == 0) return;
+    w.hold.w = 0;
+    // The container lays out its content again with the measured width.
+    const c = if (w.manager) |m| (if (m.container_of) |f| f(w) else w.parent) else w.parent;
+    if (c) |p| p.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
 /// Stores the requested size. The size is at least 1 by 1. A manager
 /// calls it from `measure`. `run` compares the result with the old size.
 pub fn setReq(w: *Widget, size: geom.Size) void {
@@ -122,6 +165,7 @@ fn measureNode(w: *Widget) void {
     }
     w.dirty.measure = false;
     const old = w.req;
+    const old_lw = widget.layoutWidth(w);
     var size: geom.Size = .{};
     if (w.class.measure) |f| size = f(w);
     // As in Tk, a container with content, with propagation off, and with
@@ -131,7 +175,7 @@ fn measureNode(w: *Widget) void {
     // with no manager before its measure.
     flex.sync(w);
     if (size.w > 0 or size.h > 0 or !hasContent(w) or propagates(w)) setReq(w, size);
-    if (w.container_manager) |m| m.measure(w);
+    if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.req.w != old.w or w.req.h != old.h) {
         w.dirty.layout = true;
         if (w.parent) |p| {
