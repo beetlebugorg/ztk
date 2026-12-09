@@ -9,10 +9,10 @@ use std::ffi::{c_char, c_int, c_void};
 
 impl Widget {
     /// Sets the limits of the aspect ratio of the window (wm aspect).
-    pub fn wm_aspect(&self, minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32) -> Result<()> {
+    pub fn wm_set_aspect(&self, minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_aspect(u, h, i64::from(minnumer), i64::from(mindenom), i64::from(maxnumer), i64::from(maxdenom)) })
+        check(u, unsafe { ztk_wm_set_aspect(u, h, i64::from(minnumer), i64::from(mindenom), i64::from(maxnumer), i64::from(maxdenom)) })
     }
 
     /// The attributes of the window and their values, as a list (wm attributes).
@@ -56,12 +56,12 @@ impl Widget {
     }
 
     /// Sets the focus model of the window: active or passive (wm focusmodel).
-    pub fn wm_focusmodel(&self, value: &str) -> Result<()> {
+    pub fn wm_set_focusmodel(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_focusmodel(u, h, value) })
+        check(u, unsafe { ztk_wm_set_focusmodel(u, h, value) })
     }
 
     /// Makes a toplevel window a widget in its parent again (wm forget).
@@ -82,69 +82,69 @@ impl Widget {
     }
 
     /// Makes the window resize in steps of a grid (wm grid).
-    pub fn wm_grid(&self, basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32) -> Result<()> {
+    pub fn wm_set_grid(&self, basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_grid(u, h, i64::from(basewidth), i64::from(baseheight), i64::from(widthinc), i64::from(heightinc)) })
+        check(u, unsafe { ztk_wm_set_grid(u, h, i64::from(basewidth), i64::from(baseheight), i64::from(widthinc), i64::from(heightinc)) })
     }
 
     /// Puts the window in the group of the leader window (wm group).
-    pub fn wm_group(&self, other: &Widget) -> Result<()> {
+    pub fn wm_set_group(&self, other: &Widget) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let other = handle(u, other)?;
-        check(u, unsafe { ztk_wm_group(u, h, other) })
+        check(u, unsafe { ztk_wm_set_group(u, h, other) })
     }
 
     /// Sets the bitmap of the icon of the window (wm iconbitmap).
-    pub fn wm_iconbitmap(&self, value: &str) -> Result<()> {
+    pub fn wm_set_iconbitmap(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_iconbitmap(u, h, value) })
+        check(u, unsafe { ztk_wm_set_iconbitmap(u, h, value) })
     }
 
     /// Sets the mask bitmap of the icon of the window (wm iconmask).
-    pub fn wm_iconmask(&self, value: &str) -> Result<()> {
+    pub fn wm_set_iconmask(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_iconmask(u, h, value) })
+        check(u, unsafe { ztk_wm_set_iconmask(u, h, value) })
     }
 
     /// Sets the name of the icon of the window (wm iconname).
-    pub fn wm_iconname(&self, value: &str) -> Result<()> {
+    pub fn wm_set_iconname(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_iconname(u, h, value) })
+        check(u, unsafe { ztk_wm_set_iconname(u, h, value) })
     }
 
     /// Sets a photo image as the icon of the window (wm iconphoto).
-    pub fn wm_iconphoto(&self, image: &str) -> Result<()> {
+    pub fn wm_set_iconphoto(&self, image: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let image = keep.arg(image);
-        check(u, unsafe { ztk_wm_iconphoto(u, h, image) })
+        check(u, unsafe { ztk_wm_set_iconphoto(u, h, image) })
     }
 
     /// Sets the place of the icon of the window (wm iconposition).
-    pub fn wm_iconposition(&self, x: i32, y: i32) -> Result<()> {
+    pub fn wm_set_iconposition(&self, x: i32, y: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_iconposition(u, h, i64::from(x), i64::from(y)) })
+        check(u, unsafe { ztk_wm_set_iconposition(u, h, i64::from(x), i64::from(y)) })
     }
 
     /// Uses a window as the icon of the window (wm iconwindow).
-    pub fn wm_iconwindow(&self, other: &Widget) -> Result<()> {
+    pub fn wm_set_iconwindow(&self, other: &Widget) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let other = handle(u, other)?;
-        check(u, unsafe { ztk_wm_iconwindow(u, h, other) })
+        check(u, unsafe { ztk_wm_set_iconwindow(u, h, other) })
     }
 
     /// Makes a frame widget a toplevel window (wm manage).
@@ -155,59 +155,59 @@ impl Widget {
     }
 
     /// Sets the largest size of the window (wm maxsize).
-    pub fn wm_maxsize(&self, width: i32, height: i32) -> Result<()> {
+    pub fn wm_set_maxsize(&self, width: i32, height: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_maxsize(u, h, i64::from(width), i64::from(height)) })
+        check(u, unsafe { ztk_wm_set_maxsize(u, h, i64::from(width), i64::from(height)) })
     }
 
     /// Sets the smallest size of the window (wm minsize).
-    pub fn wm_minsize(&self, width: i32, height: i32) -> Result<()> {
+    pub fn wm_set_minsize(&self, width: i32, height: i32) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_minsize(u, h, i64::from(width), i64::from(height)) })
+        check(u, unsafe { ztk_wm_set_minsize(u, h, i64::from(width), i64::from(height)) })
     }
 
     /// Removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-    pub fn wm_overrideredirect(&self, flag: bool) -> Result<()> {
+    pub fn wm_set_overrideredirect(&self, flag: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_overrideredirect(u, h, flag) })
+        check(u, unsafe { ztk_wm_set_overrideredirect(u, h, flag) })
     }
 
     /// Sets the source of the place of the window: program or user (wm positionfrom).
-    pub fn wm_positionfrom(&self, value: &str) -> Result<()> {
+    pub fn wm_set_positionfrom(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_positionfrom(u, h, value) })
+        check(u, unsafe { ztk_wm_set_positionfrom(u, h, value) })
     }
 
     /// Calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol).
-    pub fn wm_protocol(&self, name: &str, command: Command) -> Result<()> {
+    pub fn wm_set_protocol(&self, name: &str, command: Command) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let name = keep.arg(name);
         let (command, command_data) = callback(self.interp, command);
-        check(u, unsafe { ztk_wm_protocol(u, h, name, command, command_data) })
+        check(u, unsafe { ztk_wm_set_protocol(u, h, name, command, command_data) })
     }
 
     /// Sets if the user can change the width and the height of the window (wm resizable).
-    pub fn wm_resizable(&self, width: bool, height: bool) -> Result<()> {
+    pub fn wm_set_resizable(&self, width: bool, height: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_wm_resizable(u, h, width, height) })
+        check(u, unsafe { ztk_wm_set_resizable(u, h, width, height) })
     }
 
     /// Sets the source of the size of the window: program or user (wm sizefrom).
-    pub fn wm_sizefrom(&self, value: &str) -> Result<()> {
+    pub fn wm_set_sizefrom(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_wm_sizefrom(u, h, value) })
+        check(u, unsafe { ztk_wm_set_sizefrom(u, h, value) })
     }
 
     /// The toplevel windows from the bottom to the top, as a list (wm stackorder).
@@ -221,39 +221,39 @@ impl Widget {
     }
 
     /// Makes the window a transient window of a container window, such as a dialog (wm transient).
-    pub fn wm_transient(&self, other: &Widget) -> Result<()> {
+    pub fn wm_set_transient(&self, other: &Widget) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let other = handle(u, other)?;
-        check(u, unsafe { ztk_wm_transient(u, h, other) })
+        check(u, unsafe { ztk_wm_set_transient(u, h, other) })
     }
 }
 
 extern "C" {
-    fn ztk_wm_aspect(ui: *mut ZtkUi, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) -> c_int;
+    fn ztk_wm_set_aspect(ui: *mut ZtkUi, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) -> c_int;
     fn ztk_wm_attributes(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_wm_client(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_wm_colormapwindows(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_wm_command(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_wm_focusmodel(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_focusmodel(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
     fn ztk_wm_forget(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wm_frame(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_wm_grid(ui: *mut ZtkUi, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) -> c_int;
-    fn ztk_wm_group(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
-    fn ztk_wm_iconbitmap(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
-    fn ztk_wm_iconmask(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
-    fn ztk_wm_iconname(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
-    fn ztk_wm_iconphoto(ui: *mut ZtkUi, w: u64, image: *const c_char) -> c_int;
-    fn ztk_wm_iconposition(ui: *mut ZtkUi, w: u64, x: i64, y: i64) -> c_int;
-    fn ztk_wm_iconwindow(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
+    fn ztk_wm_set_grid(ui: *mut ZtkUi, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) -> c_int;
+    fn ztk_wm_set_group(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
+    fn ztk_wm_set_iconbitmap(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_iconmask(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_iconname(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_iconphoto(ui: *mut ZtkUi, w: u64, image: *const c_char) -> c_int;
+    fn ztk_wm_set_iconposition(ui: *mut ZtkUi, w: u64, x: i64, y: i64) -> c_int;
+    fn ztk_wm_set_iconwindow(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
     fn ztk_wm_manage(ui: *mut ZtkUi, w: u64) -> c_int;
-    fn ztk_wm_maxsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
-    fn ztk_wm_minsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
-    fn ztk_wm_overrideredirect(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
-    fn ztk_wm_positionfrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
-    fn ztk_wm_protocol(ui: *mut ZtkUi, w: u64, name: *const c_char, command: CCallback, command_data: *mut c_void) -> c_int;
-    fn ztk_wm_resizable(ui: *mut ZtkUi, w: u64, width: bool, height: bool) -> c_int;
-    fn ztk_wm_sizefrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_maxsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
+    fn ztk_wm_set_minsize(ui: *mut ZtkUi, w: u64, width: i64, height: i64) -> c_int;
+    fn ztk_wm_set_overrideredirect(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
+    fn ztk_wm_set_positionfrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_wm_set_protocol(ui: *mut ZtkUi, w: u64, name: *const c_char, command: CCallback, command_data: *mut c_void) -> c_int;
+    fn ztk_wm_set_resizable(ui: *mut ZtkUi, w: u64, width: bool, height: bool) -> c_int;
+    fn ztk_wm_set_sizefrom(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
     fn ztk_wm_stackorder(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_wm_transient(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
+    fn ztk_wm_set_transient(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;
 }

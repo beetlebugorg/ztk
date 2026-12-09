@@ -108,12 +108,12 @@ fn tk_busyRun(ui: *Ui, w: u64, o: *const ztk_busy_options) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_tk_caret(ui: *Ui, w: u64, o: *const ztk_caret_options) c_int {
-    tk_caretRun(ui, w, o) catch |e| return ui.fail(e);
+export fn ztk_tk_set_caret(ui: *Ui, w: u64, o: *const ztk_caret_options) c_int {
+    tk_set_caretRun(ui, w, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn tk_caretRun(ui: *Ui, w: u64, o: *const ztk_caret_options) ztk.abi.Error!void {
+fn tk_set_caretRun(ui: *Ui, w: u64, o: *const ztk_caret_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "tk" });
     try out.add(.{ .str = "caret" });

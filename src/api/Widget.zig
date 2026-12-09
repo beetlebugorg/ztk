@@ -1584,8 +1584,8 @@ pub fn panedwindowSashCoord(w: Widget, index: i32) Error![]const u8 {
 }
 
 /// Sets the limits of the aspect ratio of the window (wm aspect).
-pub fn wmAspect(w: Widget, minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32) Error!void {
-    return w.run(calls.wm_aspect, types.Aspect{ .minnumer = minnumer, .mindenom = mindenom, .maxnumer = maxnumer, .maxdenom = maxdenom });
+pub fn wmSetAspect(w: Widget, minnumer: i32, mindenom: i32, maxnumer: i32, maxdenom: i32) Error!void {
+    return w.run(calls.wm_set_aspect, types.Aspect{ .minnumer = minnumer, .mindenom = mindenom, .maxnumer = maxnumer, .maxdenom = maxdenom });
 }
 
 /// The attributes of the window and their values, as a list (wm attributes).
@@ -1609,8 +1609,8 @@ pub fn wmCommand(w: Widget) Error![]const u8 {
 }
 
 /// Sets the focus model of the window: active or passive (wm focusmodel).
-pub fn wmFocusmodel(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_focusmodel, types.Word{ .value = value });
+pub fn wmSetFocusmodel(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_focusmodel, types.Word{ .value = value });
 }
 
 /// Makes a toplevel window a widget in its parent again (wm forget).
@@ -1624,43 +1624,43 @@ pub fn wmFrame(w: Widget) Error![]const u8 {
 }
 
 /// Makes the window resize in steps of a grid (wm grid).
-pub fn wmGrid(w: Widget, basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32) Error!void {
-    return w.run(calls.wm_grid, types.WmGrid{ .basewidth = basewidth, .baseheight = baseheight, .widthinc = widthinc, .heightinc = heightinc });
+pub fn wmSetGrid(w: Widget, basewidth: i32, baseheight: i32, widthinc: i32, heightinc: i32) Error!void {
+    return w.run(calls.wm_set_grid, types.WmGrid{ .basewidth = basewidth, .baseheight = baseheight, .widthinc = widthinc, .heightinc = heightinc });
 }
 
 /// Puts the window in the group of the leader window (wm group).
-pub fn wmGroup(w: Widget, other: Widget) Error!void {
-    return w.run(calls.wm_group, types.Other{ .other = other });
+pub fn wmSetGroup(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_set_group, types.Other{ .other = other });
 }
 
 /// Sets the bitmap of the icon of the window (wm iconbitmap).
-pub fn wmIconbitmap(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_iconbitmap, types.Word{ .value = value });
+pub fn wmSetIconbitmap(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_iconbitmap, types.Word{ .value = value });
 }
 
 /// Sets the mask bitmap of the icon of the window (wm iconmask).
-pub fn wmIconmask(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_iconmask, types.Word{ .value = value });
+pub fn wmSetIconmask(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_iconmask, types.Word{ .value = value });
 }
 
 /// Sets the name of the icon of the window (wm iconname).
-pub fn wmIconname(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_iconname, types.Word{ .value = value });
+pub fn wmSetIconname(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_iconname, types.Word{ .value = value });
 }
 
 /// Sets a photo image as the icon of the window (wm iconphoto).
-pub fn wmIconphoto(w: Widget, image: []const u8) Error!void {
-    return w.run(calls.wm_iconphoto, types.ImageName{ .image = image });
+pub fn wmSetIconphoto(w: Widget, image: []const u8) Error!void {
+    return w.run(calls.wm_set_iconphoto, types.ImageName{ .image = image });
 }
 
 /// Sets the place of the icon of the window (wm iconposition).
-pub fn wmIconposition(w: Widget, x: i32, y: i32) Error!void {
-    return w.run(calls.wm_iconposition, types.Xy{ .x = x, .y = y });
+pub fn wmSetIconposition(w: Widget, x: i32, y: i32) Error!void {
+    return w.run(calls.wm_set_iconposition, types.Xy{ .x = x, .y = y });
 }
 
 /// Uses a window as the icon of the window (wm iconwindow).
-pub fn wmIconwindow(w: Widget, other: Widget) Error!void {
-    return w.run(calls.wm_iconwindow, types.Other{ .other = other });
+pub fn wmSetIconwindow(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_set_iconwindow, types.Other{ .other = other });
 }
 
 /// Makes a frame widget a toplevel window (wm manage).
@@ -1669,38 +1669,38 @@ pub fn wmManage(w: Widget) Error!void {
 }
 
 /// Sets the largest size of the window (wm maxsize).
-pub fn wmMaxsize(w: Widget, width: i32, height: i32) Error!void {
-    return w.run(calls.wm_maxsize, types.Size{ .width = width, .height = height });
+pub fn wmSetMaxsize(w: Widget, width: i32, height: i32) Error!void {
+    return w.run(calls.wm_set_maxsize, types.Size{ .width = width, .height = height });
 }
 
 /// Sets the smallest size of the window (wm minsize).
-pub fn wmMinsize(w: Widget, width: i32, height: i32) Error!void {
-    return w.run(calls.wm_minsize, types.Size{ .width = width, .height = height });
+pub fn wmSetMinsize(w: Widget, width: i32, height: i32) Error!void {
+    return w.run(calls.wm_set_minsize, types.Size{ .width = width, .height = height });
 }
 
 /// Removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-pub fn wmOverrideredirect(w: Widget, flag: bool) Error!void {
-    return w.run(calls.wm_overrideredirect, types.Flag{ .flag = flag });
+pub fn wmSetOverrideredirect(w: Widget, flag: bool) Error!void {
+    return w.run(calls.wm_set_overrideredirect, types.Flag{ .flag = flag });
 }
 
 /// Sets the source of the place of the window: program or user (wm positionfrom).
-pub fn wmPositionfrom(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_positionfrom, types.Word{ .value = value });
+pub fn wmSetPositionfrom(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_positionfrom, types.Word{ .value = value });
 }
 
 /// Calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol).
-pub fn wmProtocol(w: Widget, name: []const u8, cmd: types.Callback(types.Press)) Error!void {
-    return w.run(calls.wm_protocol, types.Protocol{ .name = name, .command = cmd });
+pub fn wmSetProtocol(w: Widget, name: []const u8, cmd: types.Callback(types.Press)) Error!void {
+    return w.run(calls.wm_set_protocol, types.Protocol{ .name = name, .command = cmd });
 }
 
 /// Sets if the user can change the width and the height of the window (wm resizable).
-pub fn wmResizable(w: Widget, width: bool, height: bool) Error!void {
-    return w.run(calls.wm_resizable, types.Resizable{ .width = width, .height = height });
+pub fn wmSetResizable(w: Widget, width: bool, height: bool) Error!void {
+    return w.run(calls.wm_set_resizable, types.Resizable{ .width = width, .height = height });
 }
 
 /// Sets the source of the size of the window: program or user (wm sizefrom).
-pub fn wmSizefrom(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.wm_sizefrom, types.Word{ .value = value });
+pub fn wmSetSizefrom(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.wm_set_sizefrom, types.Word{ .value = value });
 }
 
 /// The toplevel windows from the bottom to the top, as a list (wm stackorder).
@@ -1709,8 +1709,8 @@ pub fn wmStackorder(w: Widget) Error![]const u8 {
 }
 
 /// Makes the window a transient window of a container window, such as a dialog (wm transient).
-pub fn wmTransient(w: Widget, other: Widget) Error!void {
-    return w.run(calls.wm_transient, types.Other{ .other = other });
+pub fn wmSetTransient(w: Widget, other: Widget) Error!void {
+    return w.run(calls.wm_set_transient, types.Other{ .other = other });
 }
 
 /// The count of the cells of the color map of the widget (winfo cells).
@@ -1909,13 +1909,13 @@ pub fn gridLocation(w: Widget, x: i32, y: i32) Error![]const u8 {
 }
 
 /// Sets the place of the grid in a container that is too large, such as nw or center (grid anchor).
-pub fn gridAnchor(w: Widget, value: []const u8) Error!void {
-    return w.run(calls.grid_anchor, types.Word{ .value = value });
+pub fn gridSetAnchor(w: Widget, value: []const u8) Error!void {
+    return w.run(calls.grid_set_anchor, types.Word{ .value = value });
 }
 
 /// Sets if the grid sets the size of this container (grid propagate).
-pub fn gridPropagate(w: Widget, flag: bool) Error!void {
-    return w.run(calls.grid_propagate, types.Flag{ .flag = flag });
+pub fn gridSetPropagate(w: Widget, flag: bool) Error!void {
+    return w.run(calls.grid_set_propagate, types.Flag{ .flag = flag });
 }
 
 /// The pack options of the widget, as a list (pack info).
@@ -1924,8 +1924,8 @@ pub fn packInfo(w: Widget) Error![]const u8 {
 }
 
 /// Sets if pack sets the size of this container (pack propagate).
-pub fn packPropagate(w: Widget, flag: bool) Error!void {
-    return w.run(calls.pack_propagate, types.Flag{ .flag = flag });
+pub fn packSetPropagate(w: Widget, flag: bool) Error!void {
+    return w.run(calls.pack_set_propagate, types.Flag{ .flag = flag });
 }
 
 /// The packed widgets of this container, in order, as a list (pack slaves).
@@ -1989,8 +1989,8 @@ pub fn tkBusy(w: Widget, o: types.Busy) Error!void {
 }
 
 /// Sets the place of the text cursor of the window for the input methods (tk caret).
-pub fn tkCaret(w: Widget, o: types.Caret) Error!void {
-    return w.run(calls.tk_caret, o);
+pub fn tkSetCaret(w: Widget, o: types.Caret) Error!void {
+    return w.run(calls.tk_set_caret, o);
 }
 
 /// Shows the font chooser of the system (tk fontchooser show).

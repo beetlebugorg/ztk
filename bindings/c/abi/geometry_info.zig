@@ -118,12 +118,12 @@ fn grid_locationRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_grid_anchor(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    grid_anchorRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_grid_set_anchor(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    grid_set_anchorRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn grid_anchorRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn grid_set_anchorRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "anchor" });
@@ -132,12 +132,12 @@ fn grid_anchorRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_grid_propagate(ui: *Ui, w: u64, flag: bool) c_int {
-    grid_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
+export fn ztk_grid_set_propagate(ui: *Ui, w: u64, flag: bool) c_int {
+    grid_set_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn grid_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
+fn grid_set_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "grid" });
     try out.add(.{ .str = "propagate" });
@@ -161,12 +161,12 @@ fn pack_infoRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_pack_propagate(ui: *Ui, w: u64, flag: bool) c_int {
-    pack_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
+export fn ztk_pack_set_propagate(ui: *Ui, w: u64, flag: bool) c_int {
+    pack_set_propagateRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn pack_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
+fn pack_set_propagateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "pack" });
     try out.add(.{ .str = "propagate" });

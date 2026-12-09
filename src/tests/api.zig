@@ -1191,8 +1191,8 @@ test "api: the wm, winfo, geometry, and command calls of calls.zig" {
     const eq = t.expectEqualStrings;
 
     const top = (try api.Toplevel.create(&ui, ui.root(), .{})).widget;
-    try top.wmMinsize(100, 80);
-    try top.wmResizable(false, true);
+    try top.wmSetMinsize(100, 80);
+    try top.wmSetResizable(false, true);
     var rbuf: [64]u8 = undefined;
     try eq("0 1", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&rbuf, "wm resizable {s}", .{top.path}))));
     const f = (try api.Frame.create(&ui, top, .{})).widget;
@@ -1201,7 +1201,7 @@ test "api: the wm, winfo, geometry, and command calls of calls.zig" {
     try eq(top.path, try f.winfoToplevel());
     try f.grid(.{});
     try eq(f.path, try top.gridSlaves());
-    try top.gridPropagate(false);
+    try top.gridSetPropagate(false);
     try eq("0", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&rbuf, "grid propagate {s}", .{top.path}))));
     try f.gridRemove();
     try eq("", try top.gridSlaves());

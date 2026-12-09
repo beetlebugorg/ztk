@@ -142,8 +142,8 @@ func (w Widget) GridLocation(x int, y int) (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// GridAnchor sets the place of the grid in a container that is too large, such as nw or center (grid anchor).
-func (w Widget) GridAnchor(value string) error {
+// GridSetAnchor sets the place of the grid in a container that is too large, such as nw or center (grid anchor).
+func (w Widget) GridSetAnchor(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -153,23 +153,23 @@ func (w Widget) GridAnchor(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_grid_anchor, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_grid_set_anchor, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_grid_anchor(u.abi(), h, valueC))
+	err = u.check(C.ztk_grid_set_anchor(u.abi(), h, valueC))
 	return err
 }
 
-// GridPropagate sets if the grid sets the size of this container (grid propagate).
-func (w Widget) GridPropagate(flag bool) error {
+// GridSetPropagate sets if the grid sets the size of this container (grid propagate).
+func (w Widget) GridSetPropagate(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_grid_propagate, uint64(h), boolWord(flag))
+		return u.queue(op_grid_set_propagate, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_grid_propagate(u.abi(), h, C.bool(flag)))
+	err = u.check(C.ztk_grid_set_propagate(u.abi(), h, C.bool(flag)))
 	return err
 }
 
@@ -190,17 +190,17 @@ func (w Widget) PackInfo() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// PackPropagate sets if pack sets the size of this container (pack propagate).
-func (w Widget) PackPropagate(flag bool) error {
+// PackSetPropagate sets if pack sets the size of this container (pack propagate).
+func (w Widget) PackSetPropagate(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_pack_propagate, uint64(h), boolWord(flag))
+		return u.queue(op_pack_set_propagate, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_pack_propagate(u.abi(), h, C.bool(flag)))
+	err = u.check(C.ztk_pack_set_propagate(u.abi(), h, C.bool(flag)))
 	return err
 }
 

@@ -113,6 +113,8 @@ These calls have new names. Each old name stays for one release in `.old` of the
 | `canvas_icursor`, `canvas_select_clear` | `canvas_set_cursor`, `canvas_clear_selection` | the names of the entry |
 | `listbox_curselection`, `listbox_selection_set` | `listbox_get_selection`, `listbox_set_selection` | the names of the treeview |
 
+The setters of the window manager, of the geometry managers, and of `tk caret` came after 1.0.0-beta.14 with no `set_`, such as `wm_minsize` and `grid_propagate`. They have the names of rule 3 now, such as `wm_set_minsize`, `wm_set_protocol`, `grid_set_propagate`, and `tk_set_caret`, with no old names: no release had them.
+
 The Zig methods of `Ui` and `Widget` take the new names in camel case (`wmSetTitle`), and each old method stays as a `pub const` of the new one for one release. The ops of `ztk_batch` take the new names too (`ZTK_OP_ENTRY_SET_CURSOR`), with the old ones as deprecated aliases in C and Rust.
 
 Left for later PRs, because each needs more than a new name:
@@ -124,7 +126,7 @@ Left for later PRs, because each needs more than a new name:
 Not names, for later PRs:
 
 - **Lists as text.** `class_names`, `notebook_tabs`, `panedwindow_panes`, `treeview_children`, `treeview_get_selection`, `bindtags_get`, `font_families`, `image_names`, `hotkey_names`, `tray_names`, `draw_names`, `debug_marks`, `entry_bbox`, `treeview_bbox`, `scale_coords`, `scrollbar_get`, and the `xview` and `yview` calls give one string with a Tcl list. They become lists when api-gen has a list result.
-- **Words as text.** `style_set_scheme`, `wm_get_state`, `tk_windowingsystem`, `platform_os`, and `platform_form` take or give a string of a closed set, and so do the search of the canvas (`withtag`, `above`, `below`), the part of a treeview, the kind of a menu entry, the state of a tab, `wm_focusmodel`, `wm_positionfrom`, `wm_sizefrom`, `grid_anchor`, the kind of `win_backdrop`, the axis of a native stack, the mode of `mac_tabbing`, and the style and the fit of a native view. They become enums.
+- **Words as text.** `style_set_scheme`, `wm_get_state`, `tk_windowingsystem`, `platform_os`, and `platform_form` take or give a string of a closed set, and so do the search of the canvas (`withtag`, `above`, `below`), the part of a treeview, the kind of a menu entry, the state of a tab, `wm_set_focusmodel`, `wm_set_positionfrom`, `wm_set_sizefrom`, `grid_set_anchor`, the kind of `win_backdrop`, the axis of a native stack, the mode of `mac_tabbing`, and the style and the fit of a native view. They become enums.
 - **Field names.** The field of a Tk option has the name of the option: `tagname` is `tag`, `newpath` is `path`, `kinds` (the types of tkdnd) is `types`. The native label has no `align` yet.
 - **Setters with no getter.** Many `wm_set_*` calls have no `wm_get_*`, and some calls of `winfo` and `tk` with an optional value have one form only. Each setter gets its getter.
 - **Forms of api-gen.** It has no callback field of a call (`-command`), and no call of the form `IMAGENAME SUB`: the 9 pages of `image` that `tools/api-gen/coverage.tcl` lists wait for it.
