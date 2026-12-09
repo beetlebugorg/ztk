@@ -1,0 +1,1 @@
+- **Ember:** the lines of panels, fields, and buttons in the light mode are gray (#85827b) in place of near black. They keep a contrast of 3 to 1 with the background.

@@ -36,7 +36,7 @@ set spec::site {
 set spec::palette {
     light {
         bg #ecebe6 surface #f6f5f1 control #ffffff fg #1c1d1f muted #585b61
-        line #1c1d1f rule #e2e0da field #ffffff
+        line #85827b rule #e2e0da field #ffffff
         accent #a3360e accent-fg #ffffff focus #a3360e ring #e4d8cf
         warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff safe #2f6b3a safe-fg #ffffff
         off-fg #8d8f93 off-bg #f0efeb off-line #c9c7c0
