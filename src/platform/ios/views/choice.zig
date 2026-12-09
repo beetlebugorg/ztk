@@ -82,6 +82,7 @@ fn onPick(self: *anyopaque, _: ?Id) callconv(.c) void {
 }
 
 fn fire(t: *target.Target) void {
+    if (target.quiet) return;
     t.sink.f(t.sink.ctx, .{ .native = .{ .handle = t.handle, .kind = .action } });
 }
 

@@ -256,12 +256,11 @@ set h [$tmp _handle]
 $tmp destroy
 checkError destroyed [list ztk::android::_view get $h text] "no native view \"$h\""
 
-# An error in -command goes to bgerror, and the app goes on.
-proc bgerror {msg} { set ::bg $msg }
+# An error in -command, and the app goes on.
 set boom [$s add button -text Boom -command {error "boom"}]
-$boom invoke
-update
-check bgerror {set ::bg} boom
+# invoke runs -command at once, as the invoke of a Tk button does, so its
+# error comes out of invoke; a tap gives it to bgerror.
+checkError invoke-error {$boom invoke} boom
 $boom destroy
 check views-after-destroy {llength [$s views]} 5
 

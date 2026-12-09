@@ -92,7 +92,13 @@ fn targetClass() Class {
     return b.finish();
 }
 
+/// True during a `send` of `invoke`: the action runs, and its event does
+/// not go to the core, because `invoke` runs the command itself. UIKit
+/// calls the targets inside `sendActionsForControlEvents:`.
+pub var quiet: bool = false;
+
 fn fire(target: Id, kind: event.NativeEvent) void {
+    if (quiet) return;
     const t: *Target = @ptrCast(@alignCast(objc.getData(target) orelse return));
     t.sink.f(t.sink.ctx, .{ .native = .{ .handle = t.handle, .kind = kind } });
 }

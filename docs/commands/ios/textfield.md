@@ -22,7 +22,7 @@ $screen add textfield ?OPTION VALUE ...?
 | `-changecommand` | script | empty | Runs at the global level at each change of the text by the user, with the field appended. |
 | `-accessory` | list | empty | The labels of a row of buttons over the soft keyboard, such as `{Next Done}`. The last button is at the right edge. An empty list shows no row. |
 | `-accessorycommand` | script | empty | Runs at the global level at a tap on a button of the row, with the field and the label appended. |
-| `invoke` | method | | Runs the action of Return. |
+| `invoke` | method | | Runs the action of Return. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `focus` | method | | Gives the keyboard focus to the field, and the keyboard opens. |
 | `blur` | method | | Takes the keyboard focus from the field, and the keyboard closes. |
 | `tapAccessory INDEX` | method | | Runs `-accessorycommand` for the button `INDEX` of the row, as a tap does. |

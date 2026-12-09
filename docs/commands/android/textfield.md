@@ -20,7 +20,7 @@ $screen add textfield ?OPTION VALUE ...?
 | `-enabled` | boolean | 1 | 0 dims the field, and it ignores taps. |
 | `-command` | script | empty | Runs at the done key of the keyboard, with the field appended. |
 | `-changecommand` | script | empty | Runs at each change of the text, with the field appended. A change with `configure -text` runs it too. |
-| `invoke` | method | | Runs the action of the done key. |
+| `invoke` | method | | Runs the action of the done key. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-accessory` | list | empty | The labels of a row of buttons over the soft keyboard, such as `{Next Done}`, at the right edge. An empty list shows no row. The row shows while the field has the focus, as for a [text view](textview.md). |
 | `-accessorycommand` | script | empty | Runs at the global level at a tap on a button of the row, with the field and the label appended. |
 | `focus` | method | | Gives the keyboard focus to the field, and the keyboard opens. |

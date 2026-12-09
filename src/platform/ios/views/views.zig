@@ -271,9 +271,12 @@ pub const Views = struct {
             _ = objc.call(fn (Id, Sel, bool) callconv(.c) ?Id, e.obj, "popViewControllerAnimated:", .{true});
             return true;
         }
+        // send HANDLE ?quiet?: with quiet, no event (target.quiet).
         if (eql(op, "send")) {
-            if (args.len != 2) return error.Usage;
+            if (args.len != 2 and !(args.len == 3 and eql(args[2], "quiet"))) return error.Usage;
             if (!e.kind.isControl()) return fail(gpa, out, "\"{s}\" is not a control", .{handle});
+            target.quiet = args.len == 3;
+            defer target.quiet = false;
             if (e.kind == .picker) {
                 choice.sendPick(@ptrCast(@alignCast(e.data.?)));
                 return true;

@@ -90,7 +90,7 @@ ztk --headless --fake-native android app-test.tcl
 The fake views:
 
 - keep the last value of each option, and `cget` gives it back;
-- run `-command` after `invoke`, and turn a switch first;
+- run `-command` in `invoke`, before it returns, as the `invoke` of a Tk button does, so a test needs no `update`, and turn a switch first;
 - ask a list for its sections, titles, rows, and cells at `reload`, `insertRows`, and `deleteRows`, as a table does;
 - give `closed` to a screen at `pop`.
 

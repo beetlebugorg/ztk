@@ -24,7 +24,7 @@ $screen add datepicker ?OPTION VALUE ...?
 | `-style` | `compact`, `inline`, `wheels`, `automatic` | `compact` | `compact`: a field that opens a calendar or a clock. `inline`: a calendar in the page. `wheels`: turning wheels. |
 | `-enabled` | boolean | 1 | 0 dims the picker, and it ignores taps. |
 | `-command` | script | empty | Runs at the global level after each change by the user, with the picker appended. |
-| `invoke` | method | | Runs `-command`, as a change does. |
+| `invoke` | method | | Runs `-command`, as a change does. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 
