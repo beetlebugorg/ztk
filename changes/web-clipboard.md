@@ -1,0 +1,1 @@
+- **Web:** Copy, Cut, and Paste of the browser (Ctrl+C, Ctrl+X, Ctrl+V, Cmd on macOS, and the menu of the browser) reach the text widget or the entry with the focus, and move the text to and from the clipboard of the system. Before, a copy stayed in the clipboard of the app. `tests/clipboard-web.mjs` tests it.

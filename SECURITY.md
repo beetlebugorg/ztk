@@ -101,7 +101,7 @@ A script in the `ztk` program reaches parts of the desktop through the backend o
 
 | Part | What a script can do | Notes |
 |---|---|---|
-| The clipboard | Read and write the text of the clipboard of the system with `clipboard`. | Windows, macOS, and Wayland. On X11 and in the browser, the clipboard is local to the app. |
+| The clipboard | Read and write the text of the clipboard of the system with `clipboard`. | Windows, macOS, and Wayland. On X11, the clipboard is local to the app. In the browser, the `clipboard` command is local to the app. The Copy, Cut, and Paste of the browser (its keys and its menu) move text between the widget with the focus and the clipboard of the system, as the user asks for each one. |
 | Drag and drop | Get the paths of the files and the text that the user drops on a window of `ztk::dnd`. Start a drag out of a window. | [`ztk::dnd`](docs/commands/dnd.md) |
 | File dialogs | Show the dialog of the system and get the path that the user picks. | They need `file`. On Linux they go through the `FileChooser` portal when the session bus has one. |
 | Global shortcuts | Get a key of the desktop with `ztk::hotkey`. | Only with `--allow hotkey`. |

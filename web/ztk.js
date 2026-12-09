@@ -1475,6 +1475,47 @@ export async function start(firstCanvas, options = {}) {
   };
   on(input, "keydown", (e) => key(e, true));
   on(input, "keyup", (e) => key(e, false));
+  // The clipboard of the system. Copy, Cut, and Paste of the browser
+  // (the keys of the system or its menu) come to the hidden input as the
+  // events copy, cut, and paste. They need no permission. A copy sends
+  // <<Copy>> to the widget with the focus and puts the text that it
+  // copied on the clipboard of the system. A paste puts the text of the
+  // system on the clipboard of the app and sends <<Paste>>. With no text
+  // to copy, the event goes on as before.
+  const CLIP_TAKE = `apply {{ev} {
+    set w [focus]
+    if {$w eq ""} { return -code error none }
+    if {[catch {clipboard get} old]} { set old "" }
+    clipboard clear
+    event generate $w $ev
+    if {[catch {clipboard get} t] || $t eq ""} {
+      clipboard clear
+      if {$old ne ""} { clipboard append $old }
+      return -code error none
+    }
+    return $t
+  }}`;
+  const CLIP_PUT = `apply {{t} {
+    clipboard clear
+    clipboard append $t
+    set w [focus]
+    if {$w ne ""} { event generate $w <<Paste>> }
+  }}`;
+  const clipTake = (ev) => (withBytes(`${CLIP_TAKE} ${ev}`, (p, n) => ex.ztk_eval(p, n)) === 0 ? result() : null);
+  for (const [type, ev] of [["copy", "<<Copy>>"], ["cut", "<<Cut>>"]]) {
+    on(input, type, (e) => {
+      const t = clipTake(ev);
+      if (t == null || !e.clipboardData) return;
+      e.clipboardData.setData("text/plain", t);
+      e.preventDefault();
+    });
+  }
+  on(input, "paste", (e) => {
+    const t = e.clipboardData?.getData("text/plain");
+    if (!t) return;
+    e.preventDefault();
+    withBytes(`${CLIP_PUT} ${tclWord(t)}`, (p, n) => ex.ztk_eval(p, n));
+  });
   // A change of devicePixelRatio sends the new scale, so the next frame is
   // drawn sharp at the new scale. A change of the size of the page does
   // not resize the window: in Tk a toplevel keeps its own size, and a
