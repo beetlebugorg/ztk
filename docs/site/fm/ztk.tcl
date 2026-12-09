@@ -1367,7 +1367,37 @@ proc z::live {p meta code} {
         append data " data-resize=\"[dict get $meta resize]\""
         append cls " resizable"
     }
+    set codeHtml [nativeTabs [dict get $meta id] $name $codeHtml]
     return "<figure class=\"$cls\" id=\"[dict get $meta id]\"$data>$codeHtml<div class=\"ld-view\"><div class=\"ld-win\">[titlebar $title]<div class=\"ld-frame\">$pic</div></div></div>[demobar [dict get $meta resize]]<div class=\"ld-err\" role=\"status\" hidden></div></figure>\n"
+}
+
+# The example NAME in the native API: the programs of examples/widgets/
+# in C, Zig, Go, and Rust (tools/widget-langs.tcl builds and checks
+# them). With one or more of them, the code of the figure is a tab group:
+# the tab Tcl has CODEHTML, the editor of the live window, and each other
+# tab has the program of its language. docs/site/tabs.js opens the tab of
+# the language menu of the page. The leading comment lines of a program
+# (its license line) do not show.
+proc z::nativeTabs {id name codeHtml} {
+    if {$name eq ""} { return $codeHtml }
+    set tabs {}
+    foreach {label lang file} [list C c examples/widgets/c/$name.c Zig zig examples/widgets/zig/$name.zig \
+            Go go examples/widgets/go/$name/main.go Rust rust examples/widgets/rust/src/bin/$name.rs] {
+        if {![isfile $file]} { continue }
+        set lines [split [string trimright [fm::read $file] \n] \n]
+        while {[llength $lines] && [regexp {^(//.*|\s*)$} [lindex $lines 0]]} { set lines [lrange $lines 1 end] }
+        lappend tabs $label "<p class=\"ld-runs\">The window runs the Tcl version.</p><pre><code class=\"language-$lang\">[esc [join $lines \n]]</code></pre>"
+    }
+    if {![llength $tabs]} { return $codeHtml }
+    set g "<div class=\"ld-src\"><div class=\"tabs ld-langs\">"
+    set k 0
+    foreach {label html} [list Tcl $codeHtml {*}$tabs] {
+        set key $id-lang$k
+        set cls [expr {$k == 0 ? "tab" : "tab ld-native"}]
+        append g "<input type=\"radio\" name=\"$id-lang\" id=\"$key\" data-tab=\"$label\"[expr {$k == 0 ? " checked" : ""}]><label for=\"$key\">$label</label><div class=\"$cls\">$html</div>"
+        incr k
+    }
+    return "$g</div></div>"
 }
 
 # ---- fence

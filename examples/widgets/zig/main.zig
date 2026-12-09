@@ -1,0 +1,24 @@
+//! The program ztk-widget-examples (`zig build widget-examples`): the Zig
+//! version of each example of the widget pages. `ztk-widget-examples NAME`
+//! runs the `main` of NAME.zig. tools/widget-langs.tcl checks that each
+//! file of this folder is in `examples`.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+const std = @import("std");
+
+const examples = .{
+    .{ "entry", @import("entry.zig") },
+    .{ "scale", @import("scale.zig") },
+    .{ "spinbox", @import("spinbox.zig") },
+};
+
+pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    if (args.len == 2) {
+        inline for (examples) |e| {
+            if (std.mem.eql(u8, args[1], e[0])) return e[1].main(init);
+        }
+    }
+    std.debug.print("usage: ztk-widget-examples NAME\n", .{});
+    std.process.exit(2);
+}

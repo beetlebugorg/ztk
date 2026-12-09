@@ -35,6 +35,11 @@ next_var: u32 = 0,
 holds: std.ArrayList(*Hold) = .empty,
 /// The count of the callback commands made: the number of the next name.
 cb_count: u64 = 0,
+/// The io of `init`, for the file of `screenshot`.
+io: ?std.Io = null,
+/// `ZTK_SCREENSHOT=FILE` of the environment of `init`, in the arena:
+/// `run` writes the frame of the main window to FILE and returns.
+screenshot: ?[]const u8 = null,
 
 /// A callback that lives as a Tcl command: its data and how to free it.
 pub const Hold = struct {
@@ -87,6 +92,10 @@ pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
     };
     errdefer if (ui.own) |b| b.deinit();
     ui.app = try App.init(gpa, &ui.it, .{ .platform = platform, .dark = opts.dark, .io = opts.io, .render_mode = .inline_draw, .animations = false });
+    ui.io = opts.io;
+    if (opts.environ_map) |m| if (m.get("ZTK_SCREENSHOT")) |file| {
+        ui.screenshot = try ui.arena.allocator().dupe(u8, file);
+    };
 }
 
 pub fn deinit(ui: *Ui) void {
@@ -114,9 +123,24 @@ pub fn window(ui: *Ui, path: []const u8) Widget {
     return .{ .ui = ui, .path = path };
 }
 
-/// Runs the event loop until the main window closes.
+/// Runs the event loop until the main window closes. With
+/// `ZTK_SCREENSHOT=FILE` in the environment of `init`, it runs the
+/// pending events, writes the frame of the main window to FILE as a PNG
+/// (`ztk::snapshot .`), and returns: a test gets the picture of a program
+/// with no change to the program.
 pub fn run(ui: *Ui) Error!void {
+    if (ui.screenshot) |file| return ui.writeScreenshot(file);
     ui.app.run() catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+}
+
+fn writeScreenshot(ui: *Ui, file: []const u8) Error!void {
+    try ui.update();
+    const text = try ui.root().snapshot();
+    const d = std.base64.standard.Decoder;
+    const n = d.calcSizeForSlice(text) catch return error.Refused;
+    const png = try ui.arena.allocator().alloc(u8, n);
+    d.decode(png, text) catch return error.Refused;
+    std.Io.Dir.cwd().writeFile(ui.io.?, .{ .sub_path = file, .data = png }) catch return error.Refused;
 }
 
 /// Runs the pending events and draws the frame, as `update` does.

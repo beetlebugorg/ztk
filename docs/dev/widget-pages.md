@@ -8,4 +8,13 @@ The user asked on 2026-11-25 that each widget page be interactive. Each widget t
 
 The line `<!-- widget: NAME; shot: SCRIPT -->` before the block marks the snippet. The site build draws the shots from it (`tools/pictures.py`), and the plugin of the site (`docs/site/fm/ztk.tcl`) makes it a live snippet (`docs/site/live.js`). SCRIPT runs after the snippet for the shot only. Use `update` for a shot of the first frame, and `tests/docs-live.sh` then compares that shot with the first frame in the browser. A line `<!-- live -->` makes a live snippet with no shot.
 
+The same example in the native API is a program in each language in `examples/widgets/`: `c/NAME.c`, `zig/NAME.zig` (listed in `zig/main.zig`), `go/NAME/main.go`, and `rust/src/bin/NAME.rs`. The language menu of the page shows the program of its language in place of the Tcl code, and the live window keeps the Tcl version. Each program makes the same window as the snippet. `tools/widget-langs.tcl` builds each program, runs it with the headless backend, and compares its picture with the picture of the snippet:
+
+```sh
+zig build && zig build libztk && zig build widget-examples
+TCL_INCLUDE=PATH zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl
+```
+
+TCL_INCLUDE is the folder of `tcl.h` of Tcl 8.6, such as `packaging/libztcl/include` of ztcl. The check needs `go` and `cargo` for Go and Rust, and skips a language with no tool unless `-strict` is given. The job Bindings of the full CI run runs it with `-strict`, with the headers of the package `tcl8.6-dev`.
+
 A snippet uses only the commands of ztk, packs or grids its widgets into `.`, and has no `exit`. It shows the widget in a state that a reader can try: a menu bar with a menu that opens, a list with rows.

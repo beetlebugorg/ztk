@@ -562,6 +562,27 @@ test "api: Ui.init picks the backend from the environment" {
     try t.expectError(error.NoPlatform, none.init(t.allocator, .{ .io = t.io }));
 }
 
+test "api: run with ZTK_SCREENSHOT writes the picture and returns" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const n = try tmp.dir.realPathFile(t.io, ".", &buf);
+    const file = try std.fmt.allocPrint(t.allocator, "{s}/shot.png", .{buf[0..n]});
+    defer t.allocator.free(file);
+    var env: std.process.Environ.Map = .init(t.allocator);
+    defer env.deinit();
+    try env.put("ZTK_HEADLESS", "1");
+    try env.put("ZTK_SCREENSHOT", file);
+    var ui: api.Ui = undefined;
+    try ui.init(t.allocator, .{ .io = t.io, .environ_map = &env });
+    defer ui.deinit();
+    try (try api.Label.create(&ui, ui.root(), .{ .text = "Hi" })).pack(.{});
+    try ui.run();
+    const png = try tmp.dir.readFileAlloc(t.io, "shot.png", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(png);
+    try t.expect(std.mem.startsWith(u8, png, "\x89PNG"));
+}
+
 test "api: the methods of the widgets of calls.zig" {
     var ui: api.Ui = undefined;
     try start(&ui);
