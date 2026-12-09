@@ -35,6 +35,20 @@
 //!     controller), the end of a load, a navigation that waits for
 //!     `-navigate`, and the end of the web process; key-value observing
 //!     gives the title and the URL. Each goes to `hub.push`.
+//!
+//! iOS has the same engine, with three changes:
+//!
+//!   - The web view is a subview of the first window of the app, under
+//!     the view of ztk, which hides it. iOS has no window off the screen
+//!     and no detection of occlusion of a covered view, so the page runs
+//!     its timers and draws, and the snapshots show it. The web view
+//!     takes no touch.
+//!   - iOS has no API that makes a touch or a key, so the engine gives
+//!     each pointer, wheel, and key event of the widget to `input.js`,
+//!     a script of the page, which makes the DOM events and does their
+//!     default action: the focus of a field, a click, a scroll, an edit.
+//!   - The image of a snapshot is a `UIImage`, and the scale is the scale
+//!     of the screen.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -48,7 +62,10 @@ const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
 
-pub const supported = builtin.os.tag == .macos;
+pub const supported = builtin.os.tag == .macos or builtin.os.tag == .ios;
+const is_ios = builtin.os.tag == .ios;
+
+const input_js: [:0]const u8 = @embedFile("input.js");
 
 const gpa = std.heap.c_allocator;
 
@@ -69,19 +86,26 @@ const Fns = struct {
     CFRunLoopGetMain: *const fn () callconv(.c) *anyopaque,
     CFRunLoopWakeUp: *const fn (rl: *anyopaque) callconv(.c) void,
     CFRelease: *const fn (obj: *anyopaque) callconv(.c) void,
-    CGColorSpaceCreateDeviceRGB: *const fn () callconv(.c) ?*anyopaque,
+    CGColorSpaceCreateWithName: *const fn (name: *const anyopaque) callconv(.c) ?*anyopaque,
     CGColorSpaceRelease: *const fn (space: *anyopaque) callconv(.c) void,
     CGBitmapContextCreate: *const fn (data: ?*anyopaque, w: usize, h: usize, bits: usize, row: usize, space: *anyopaque, info: u32) callconv(.c) ?*anyopaque,
     CGContextRelease: *const fn (ctx: *anyopaque) callconv(.c) void,
     CGContextSetRGBFillColor: *const fn (ctx: *anyopaque, r: f64, g: f64, b: f64, a: f64) callconv(.c) void,
     CGContextFillRect: *const fn (ctx: *anyopaque, r: Rect) callconv(.c) void,
     CGContextDrawImage: *const fn (ctx: *anyopaque, r: Rect, img: *anyopaque) callconv(.c) void,
+};
+
+/// The events of CoreGraphics, which only macOS has.
+const MacFns = struct {
     CGEventCreateScrollWheelEvent2: *const fn (source: ?*anyopaque, units: u32, count: u32, wheel1: i32, wheel2: i32, wheel3: i32) callconv(.c) ?*anyopaque,
     CGEventSetLocation: *const fn (ev: *anyopaque, p: Point) callconv(.c) void,
     CGEventSetFlags: *const fn (ev: *anyopaque, flags: u64) callconv(.c) void,
 };
 
 var f: Fns = undefined;
+/// kCGColorSpaceSRGB.
+var srgb_name: *const anyopaque = undefined;
+var mf: MacFns = undefined;
 /// `kCFRunLoopDefaultMode` and `kCFRunLoopCommonModes`.
 var default_mode: *const anyopaque = undefined;
 var common_modes: *const anyopaque = undefined;
@@ -129,36 +153,44 @@ pub fn open() error{Unavailable}!void {
         why = "no web view on this system: WebKit.framework did not load";
         return error.Unavailable;
     }
-    for ([_][*:0]const u8{ "WKWebView", "WKWebViewConfiguration", "WKUserScript", "WKSnapshotConfiguration", "NSWindow", "NSApplication" }) |n| {
+    const needed = [_][*:0]const u8{ "WKWebView", "WKWebViewConfiguration", "WKUserScript", "WKSnapshotConfiguration" } ++ if (is_ios) [_][*:0]const u8{ "UIApplication", "UIImage" } else [_][*:0]const u8{ "NSWindow", "NSApplication" };
+    for (needed) |n| {
         if (objc.class(n) == null) {
             why = "no web view: WebKit has no class it needs";
             return error.Unavailable;
         }
     }
-    const info = @typeInfo(Fns).@"struct";
-    inline for (info.field_names) |fname| {
+    inline for (@typeInfo(Fns).@"struct".field_names) |fname| {
         @field(f, fname) = @ptrCast(@alignCast(dlsym(rtldDefault(), fname) orelse {
             why = "no web view: the system has no " ++ fname;
             return error.Unavailable;
         }));
     }
+    if (!is_ios) inline for (@typeInfo(MacFns).@"struct".field_names) |fname| {
+        @field(mf, fname) = @ptrCast(@alignCast(dlsym(rtldDefault(), fname) orelse {
+            why = "no web view: the system has no " ++ fname;
+            return error.Unavailable;
+        }));
+    };
     const dm: ?*const *const anyopaque = @ptrCast(@alignCast(dlsym(rtldDefault(), "kCFRunLoopDefaultMode")));
     const cm: ?*const *const anyopaque = @ptrCast(@alignCast(dlsym(rtldDefault(), "kCFRunLoopCommonModes")));
     if (dm == null or cm == null) {
         why = "no web view: the system has no modes of the run loop";
         return error.Unavailable;
     }
+    const sn: ?*const *const anyopaque = @ptrCast(@alignCast(dlsym(rtldDefault(), "kCGColorSpaceSRGB")));
+    if (sn == null) {
+        why = "no web view: the system has no sRGB color space";
+        return error.Unavailable;
+    }
+    srgb_name = sn.?.*;
     default_mode = dm.?.*;
     common_modes = cm.?.*;
     const pool = objc.Pool.push();
     defer pool.pop();
     // A headless run has no app of AppKit yet; a window of WebKit needs
-    // one. It shows no icon in the Dock.
-    const nsapp: ?*?Id = @ptrCast(@alignCast(dlsym(rtldDefault(), "NSApp")));
-    const had_app = if (nsapp) |p| p.* != null else false;
-    const app = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSApplication"), "sharedApplication", .{});
-    // NSApplicationActivationPolicyProhibited
-    if (!had_app) _ = objc.call(fn (Id, Sel, isize) callconv(.c) bool, app, "setActivationPolicy:", .{2});
+    // one. It shows no icon in the Dock. On iOS the app of UIKit runs.
+    if (!is_ios) openApp();
     if (!makeClasses()) {
         why = "no web view: the classes of the engine did not register";
         return error.Unavailable;
@@ -172,6 +204,14 @@ pub fn open() error{Unavailable}!void {
     version_len = text.len;
     hostloop.loop = .{ .run = runLoop, .wake = wakeLoop };
     state = .ready;
+}
+
+fn openApp() void {
+    const nsapp: ?*?Id = @ptrCast(@alignCast(dlsym(rtldDefault(), "NSApp")));
+    const had_app = if (nsapp) |p| p.* != null else false;
+    const app = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSApplication"), "sharedApplication", .{});
+    // NSApplicationActivationPolicyProhibited
+    if (!had_app) _ = objc.call(fn (Id, Sel, isize) callconv(.c) bool, app, "setActivationPolicy:", .{2});
 }
 
 fn runLoop(timeout_us: i64) bool {
@@ -197,6 +237,7 @@ fn makeClasses() bool {
     _ = h.protocol("WKScriptMessageHandler");
     _ = h.protocol("WKNavigationDelegate");
     handler_class = h.finish();
+    if (is_ios) return true;
     const w = objc.ClassBuilder.begin("NSWindow", "ZtkWebViewWindow") orelse return false;
     w.method("isKeyWindow", @ptrCast(&windowIsKey), "c@:");
     w.method("canBecomeKeyWindow", @ptrCast(&windowNo), "c@:");
@@ -211,6 +252,9 @@ pub const View = struct {
     id: u32,
     web: ?Id = null,
     win: ?Id = null,
+    /// iOS: the window of the app that holds the web view. The view does
+    /// not own it.
+    host: ?Id = null,
     handler: ?Id = null,
     timer: ?Id = null,
     /// The size in device pixels and the zoom (the scale of ztk).
@@ -273,22 +317,65 @@ pub fn create(id: u32, o: Options) !*View {
     const script = objc.call(fn (Id, Sel, Id, isize, bool) callconv(.c) Id, script_obj, "initWithSource:injectionTime:forMainFrameOnly:", .{ objc.tempString(o.bridge), 0, true });
     objc.call(fn (Id, Sel, Id) callconv(.c) void, ucc, "addUserScript:", .{script});
     objc.release(script);
+    if (is_ios) {
+        const in_obj = objc.call(fn (Class, Sel) callconv(.c) Id, cls("WKUserScript"), "alloc", .{});
+        const in_script = objc.call(fn (Id, Sel, Id, isize, bool) callconv(.c) Id, in_obj, "initWithSource:injectionTime:forMainFrameOnly:", .{ objc.tempString(input_js), 0, true });
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, ucc, "addUserScript:", .{in_script});
+        objc.release(in_script);
+    }
     const frame: Rect = .{ .origin = .{ .x = 0, .y = 0 }, .size = logical(v) };
     const web_obj = objc.call(fn (Class, Sel) callconv(.c) Id, cls("WKWebView"), "alloc", .{});
     const web = objc.call(fn (Id, Sel, Rect, Id) callconv(.c) Id, web_obj, "initWithFrame:configuration:", .{ frame, cfg });
     v.web = web;
     objc.call(fn (Id, Sel, ?Id) callconv(.c) void, web, "setNavigationDelegate:", .{handler});
     // The page draws on the background of the widget (`toRgba`).
-    objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, web, "setValue:forKey:", .{ boolNumber(false), objc.tempString("drawsBackground") });
+    if (is_ios) {
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, web, "setOpaque:", .{false});
+        const clear = objc.call(fn (Class, Sel) callconv(.c) Id, cls("UIColor"), "clearColor", .{});
+        objc.call(fn (Id, Sel, Id) callconv(.c) void, web, "setBackgroundColor:", .{clear});
+        objc.call(fn (Id, Sel, bool) callconv(.c) void, web, "setUserInteractionEnabled:", .{false});
+        // The web view is at the top of the window, under the status bar:
+        // with no inset of the safe area, the page starts at the top of
+        // the frame. (UIScrollViewContentInsetAdjustmentNever)
+        const sv = objc.call(fn (Id, Sel) callconv(.c) Id, web, "scrollView", .{});
+        objc.call(fn (Id, Sel, isize) callconv(.c) void, sv, "setContentInsetAdjustmentBehavior:", .{2});
+    } else {
+        objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, web, "setValue:forKey:", .{ boolNumber(false), objc.tempString("drawsBackground") });
+    }
     for ([_][]const u8{ "title", "URL" }) |k| {
         // NSKeyValueObservingOptionNew
         objc.call(fn (Id, Sel, Id, Id, usize, ?*anyopaque) callconv(.c) void, web, "addObserver:forKeyPath:options:context:", .{ handler, objc.tempString(k), 1, null });
     }
     if (responds(web, "_setWindowOcclusionDetectionEnabled:")) objc.call(fn (Id, Sel, bool) callconv(.c) void, web, "_setWindowOcclusionDetectionEnabled:", .{false});
     setDevtools(v, o.devtools);
+    if (is_ios) {
+        attach(v);
+    } else makeWindow(v, web, frame.size);
+    const timer = objc.call(fn (Class, Sel, f64, Id, Sel, ?Id, bool) callconv(.c) Id, cls("NSTimer"), "timerWithTimeInterval:target:selector:userInfo:repeats:", .{ 1.0 / 60.0, handler, objc.sel("tick:"), null, true });
+    v.timer = objc.call(fn (Id, Sel) callconv(.c) Id, timer, "retain", .{});
+    const rl = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSRunLoop"), "mainRunLoop", .{});
+    objc.call(fn (Id, Sel, Id, *const anyopaque) callconv(.c) void, rl, "addTimer:forMode:", .{ timer, common_modes });
+    return v;
+}
+
+/// iOS: puts the web view in the first window of the app, under the
+/// view of ztk. A view made before the app has a window waits for the
+/// next tick.
+fn attach(v: *View) void {
+    if (v.host != null) return;
+    const web = v.web orelse return;
+    const app = objc.call(fn (Class, Sel) callconv(.c) Id, cls("UIApplication"), "sharedApplication", .{});
+    const windows = objc.call(fn (Id, Sel) callconv(.c) Id, app, "windows", .{});
+    const win = objc.call(fn (Id, Sel) callconv(.c) ?Id, windows, "firstObject", .{}) orelse return;
+    objc.call(fn (Id, Sel, Id, isize) callconv(.c) void, win, "insertSubview:atIndex:", .{ web, 0 });
+    v.host = win;
+}
+
+/// macOS: the borderless window off the screen that holds the web view.
+fn makeWindow(v: *View, web: Id, size: Size) void {
     const win_obj = objc.call(fn (Class, Sel) callconv(.c) Id, window_class.?, "alloc", .{});
     // NSWindowStyleMaskBorderless, NSBackingStoreBuffered.
-    const win = objc.call(fn (Id, Sel, Rect, usize, usize, bool) callconv(.c) Id, win_obj, "initWithContentRect:styleMask:backing:defer:", .{ Rect{ .origin = .{ .x = offscreen, .y = offscreen }, .size = frame.size }, 0, 2, false });
+    const win = objc.call(fn (Id, Sel, Rect, usize, usize, bool) callconv(.c) Id, win_obj, "initWithContentRect:styleMask:backing:defer:", .{ Rect{ .origin = .{ .x = offscreen, .y = offscreen }, .size = size }, 0, 2, false });
     v.win = win;
     objc.setData(win, null);
     objc.call(fn (Id, Sel, bool) callconv(.c) void, win, "setReleasedWhenClosed:", .{false});
@@ -300,11 +387,6 @@ pub fn create(id: u32, o: Options) !*View {
     objc.call(fn (Id, Sel, Id) callconv(.c) void, win, "setContentView:", .{web});
     objc.call(fn (Id, Sel) callconv(.c) void, win, "orderFrontRegardless", .{});
     objc.setData(win, v);
-    const timer = objc.call(fn (Class, Sel, f64, Id, Sel, ?Id, bool) callconv(.c) Id, cls("NSTimer"), "timerWithTimeInterval:target:selector:userInfo:repeats:", .{ 1.0 / 60.0, handler, objc.sel("tick:"), null, true });
-    v.timer = objc.call(fn (Id, Sel) callconv(.c) Id, timer, "retain", .{});
-    const rl = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSRunLoop"), "mainRunLoop", .{});
-    objc.call(fn (Id, Sel, Id, *const anyopaque) callconv(.c) void, rl, "addTimer:forMode:", .{ timer, common_modes });
-    return v;
 }
 
 fn responds(obj: Id, selector: [*:0]const u8) bool {
@@ -340,6 +422,7 @@ pub fn destroy(v: *View) void {
         const ucc = objc.call(fn (Id, Sel) callconv(.c) Id, cfg, "userContentController", .{});
         objc.call(fn (Id, Sel, Id) callconv(.c) void, ucc, "removeScriptMessageHandlerForName:", .{objc.tempString("ztk")});
     }
+    if (is_ios) if (v.web) |web| objc.call(fn (Id, Sel) callconv(.c) void, web, "removeFromSuperview", .{});
     if (v.win) |win| {
         objc.setData(win, null);
         objc.call(fn (Id, Sel) callconv(.c) void, win, "close", .{});
@@ -363,6 +446,11 @@ pub fn resize(v: *View, w: u32, h: u32, zoom: f32) void {
     v.w = @max(w, 1);
     v.h = @max(h, 1);
     v.zoom = if (zoom > 0) zoom else 1;
+    if (is_ios) {
+        const web = v.web orelse return;
+        objc.call(fn (Id, Sel, Rect) callconv(.c) void, web, "setFrame:", .{Rect{ .origin = .{ .x = 0, .y = 0 }, .size = logical(v) }});
+        return;
+    }
     const win = v.win orelse return;
     objc.call(fn (Id, Sel, Size) callconv(.c) void, win, "setContentSize:", .{logical(v)});
     objc.call(fn (Id, Sel, Point) callconv(.c) void, win, "setFrameOrigin:", .{Point{ .x = offscreen, .y = offscreen }});
@@ -468,6 +556,7 @@ fn inWindow(v: *const View, x: f32, y: f32) Point {
 
 /// A pointer event at `x`, `y` in logical pixels of the page.
 pub fn pointer(v: *View, kind: PointerKind, x: f32, y: f32, button: u8, count: u8, mods: Mods) void {
+    if (is_ios) return pageCall(v, "__ztkIn.p({d},{d},{d},{d},{d},{d})", .{ @intFromEnum(kind), x, y, button, count, @as(u8, @bitCast(mods)) });
     const win = v.win orelse return;
     const pool = objc.Pool.push();
     defer pool.pop();
@@ -498,12 +587,13 @@ pub fn pointer(v: *View, kind: PointerKind, x: f32, y: f32, button: u8, count: u
 /// A wheel or a touchpad scroll: `dx`, `dy` in steps of the wheel, down
 /// and right positive.
 pub fn scroll(v: *View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
+    if (is_ios) return pageCall(v, "__ztkIn.w({d},{d},{d},{d},{d})", .{ x, y, dx * 40, dy * 40, @as(u8, @bitCast(mods)) });
     const web = v.web orelse return;
     const pool = objc.Pool.push();
     defer pool.pop();
     // kCGScrollEventUnitPixel: 40 pixels for a step of the wheel; up and
     // left are positive in CoreGraphics.
-    const cg = f.CGEventCreateScrollWheelEvent2(null, 0, 2, @intFromFloat(-dy * 40), @intFromFloat(-dx * 40), 0) orelse return;
+    const cg = mf.CGEventCreateScrollWheelEvent2(null, 0, 2, @intFromFloat(-dy * 40), @intFromFloat(-dx * 40), 0) orelse return;
     defer f.CFRelease(cg);
     // An event that CoreGraphics makes has no window, so its location in
     // the window is its location on the screen: the engine gives it the
@@ -513,8 +603,8 @@ pub fn scroll(v: *View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
     const p = inWindow(v, x, y);
     const screen = objc.call(fn (Class, Sel) callconv(.c) ?Id, cls("NSScreen"), "mainScreen", .{});
     const top: f64 = if (screen) |sc| objc.call(fn (Id, Sel) callconv(.c) Rect, sc, "frame", .{}).size.h else 0;
-    f.CGEventSetLocation(cg, .{ .x = p.x, .y = top - p.y });
-    f.CGEventSetFlags(cg, flags(mods));
+    mf.CGEventSetLocation(cg, .{ .x = p.x, .y = top - p.y });
+    mf.CGEventSetFlags(cg, flags(mods));
     const ev = objc.call(fn (Class, Sel, *anyopaque) callconv(.c) ?Id, cls("NSEvent"), "eventWithCGEvent:", .{cg}) orelse return;
     objc.call(fn (Id, Sel, Id) callconv(.c) void, web, "scrollWheel:", .{ev});
 }
@@ -551,6 +641,17 @@ fn special(sym: u32) ?Special {
 
 /// A key: `keysym` is an X keysym; `text` is what the key types.
 pub fn key(v: *View, press: bool, keysym: u32, text: []const u8, mods: Mods) void {
+    if (is_ios) {
+        const k = keyName(keysym) orelse if (text.len > 0) text else return;
+        const t = if (keyName(keysym) != null) "" else text;
+        var kb: std.Io.Writer.Allocating = .init(gpa);
+        defer kb.deinit();
+        var tb: std.Io.Writer.Allocating = .init(gpa);
+        defer tb.deinit();
+        std.json.Stringify.value(k, .{}, &kb.writer) catch return;
+        std.json.Stringify.value(t, .{}, &tb.writer) catch return;
+        return pageCall(v, "__ztkIn.k({d},{s},{s},{d})", .{ @intFromBool(press), kb.written(), tb.written(), @as(u8, @bitCast(mods)) });
+    }
     const win = v.win orelse return;
     const pool = objc.Pool.push();
     defer pool.pop();
@@ -573,6 +674,11 @@ pub fn key(v: *View, press: bool, keysym: u32, text: []const u8, mods: Mods) voi
 /// The focus of the widget: the window says that it is key, and WebKit
 /// hears of the change.
 pub fn focus(v: *View, on: bool) void {
+    if (is_ios) {
+        v.focused = on;
+        if (!on) pageCall(v, "__ztkIn.blur()", .{});
+        return;
+    }
     const win = v.win orelse return;
     const web = v.web orelse return;
     const pool = objc.Pool.push();
@@ -583,6 +689,38 @@ pub fn focus(v: *View, on: bool) void {
     const center = objc.call(fn (Class, Sel) callconv(.c) Id, cls("NSNotificationCenter"), "defaultCenter", .{});
     const note = objc.tempString(if (on) "NSWindowDidBecomeKeyNotification" else "NSWindowDidResignKeyNotification");
     objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, center, "postNotificationName:object:", .{ note, win });
+}
+
+/// iOS: runs a call of `input.js` in the page.
+fn pageCall(v: *View, comptime fmt: []const u8, args: anytype) void {
+    var buf: [512]u8 = undefined;
+    const js = std.fmt.bufPrint(&buf, fmt, args) catch {
+        const big = std.fmt.allocPrint(gpa, fmt, args) catch return;
+        defer gpa.free(big);
+        return run(v, big);
+    };
+    run(v, js);
+}
+
+/// The key of a KeyboardEvent for a keysym with no text, or null.
+fn keyName(sym: u32) ?[]const u8 {
+    return switch (sym) {
+        0xff08 => "Backspace",
+        0xff09, 0xfe20 => "Tab",
+        0xff0d, 0xff8d => "Enter",
+        0xff1b => "Escape",
+        0xffff => "Delete",
+        0xff50 => "Home",
+        0xff57 => "End",
+        0xff55 => "PageUp",
+        0xff56 => "PageDown",
+        0xff51 => "ArrowLeft",
+        0xff52 => "ArrowUp",
+        0xff53 => "ArrowRight",
+        0xff54 => "ArrowDown",
+        0xffbe...0xffc9 => ([_][]const u8{ "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" })[sym - 0xffbe],
+        else => null,
+    };
 }
 
 /// Copies the last frame into `out` (resized to `w * h * 4`) when it is
@@ -674,13 +812,20 @@ fn onTick(self: Id, _: Sel, _: Id) callconv(.c) void {
     const v = viewOf(self) orelse return;
     if (v.busy or v.dead) return;
     const web = v.web orelse return;
-    const win = v.win orelse return;
     const pool = objc.Pool.push();
     defer pool.pop();
+    if (is_ios) {
+        attach(v);
+        if (v.host == null) return;
+    }
     const cfg = objc.call(fn (Id, Sel) callconv(.c) Id, objc.new(cls("WKSnapshotConfiguration")), "autorelease", .{});
     // The width of the image in points: the device pixels over the
-    // scale of the window, so the image has the pixels of the view.
-    const scale = objc.call(fn (Id, Sel) callconv(.c) f64, win, "backingScaleFactor", .{});
+    // scale of the window or the screen, so the image has the pixels of
+    // the view.
+    const scale = if (is_ios)
+        objc.call(fn (Id, Sel) callconv(.c) f64, objc.call(fn (Class, Sel) callconv(.c) Id, cls("UIScreen"), "mainScreen", .{}), "scale", .{})
+    else
+        objc.call(fn (Id, Sel) callconv(.c) f64, v.win orelse return, "backingScaleFactor", .{});
     const width = objc.call(fn (Class, Sel, f64) callconv(.c) Id, cls("NSNumber"), "numberWithDouble:", .{@as(f64, @floatFromInt(v.w)) / @max(scale, 1)});
     objc.call(fn (Id, Sel, Id) callconv(.c) void, cfg, "setSnapshotWidth:", .{width});
     const b = SnapBlock.createHeap(@ptrCast(&onSnapshot), &snap_descriptor, .{ .view = v }) catch return;
@@ -698,7 +843,10 @@ fn onSnapshot(p: *anyopaque, image: ?Id, _: ?Id) callconv(.c) void {
         return;
     }
     const img = image orelse return;
-    const cg = objc.call(fn (Id, Sel, ?*anyopaque, ?Id, ?Id) callconv(.c) ?*anyopaque, img, "CGImageForProposedRect:context:hints:", .{ null, null, null }) orelse return;
+    const cg = if (is_ios)
+        objc.call(fn (Id, Sel) callconv(.c) ?*anyopaque, img, "CGImage", .{}) orelse return
+    else
+        objc.call(fn (Id, Sel, ?*anyopaque, ?Id, ?Id) callconv(.c) ?*anyopaque, img, "CGImageForProposedRect:context:hints:", .{ null, null, null }) orelse return;
     const w: usize = v.w;
     const h: usize = v.h;
     if (v.next.len != w * h * 4) {
@@ -724,7 +872,8 @@ fn onSnapshot(p: *anyopaque, image: ?Id, _: ?Id) callconv(.c) void {
 /// color `bg`. Over an opaque color each pixel has an alpha of 255, so
 /// the premultiplied pixels of CoreGraphics are straight RGBA.
 fn toRgba(dst: []u8, w: usize, h: usize, img: *anyopaque, bg: [4]u8) void {
-    const space = f.CGColorSpaceCreateDeviceRGB() orelse return;
+    // The colors of ztk are sRGB; a snapshot of iOS has a wider space.
+    const space = f.CGColorSpaceCreateWithName(srgb_name) orelse return;
     defer f.CGColorSpaceRelease(space);
     // kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big: R G B A
     // in memory.

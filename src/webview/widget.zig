@@ -146,6 +146,18 @@ const Data = struct {
     gone: bool = false,
 };
 
+/// A line of ZTK_WEBVIEW_STATS on standard error. An app of iOS stops
+/// at `std.debug.print`, so Apple systems write the line with `write`.
+/// A wasm build has no standard error, and no web engine either.
+fn stats(comptime fmt: []const u8, args: anytype) void {
+    if (comptime builtin.cpu.arch.isWasm()) return;
+    if (comptime builtin.os.tag.isDarwin()) {
+        var buf: [128]u8 = undefined;
+        const line = std.fmt.bufPrint(&buf, fmt, args) catch return;
+        _ = std.c.write(2, line.ptr, line.len);
+    } else std.debug.print(fmt, args);
+}
+
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
@@ -231,7 +243,7 @@ fn freeRequest(app: *App, r: *Request) void {
 fn teardown(w: *Widget) void {
     const d = data(w);
     d.gone = true;
-    if (comptime !builtin.cpu.arch.isWasm()) if (d.view != null and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: {d} frames in {d} ms\n", .{ d.version, @divTrunc(w.app.platform.nowUs() - d.created_us, 1000) });
+    if (d.view != null and envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: {d} frames in {d} ms\n", .{ d.version, @divTrunc(w.app.platform.nowUs() - d.created_us, 1000) });
     if (d.view) |v| {
         engine.destroy(v);
         w.app.inbox_sources -|= 1;
@@ -476,8 +488,7 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         .frame => {
             const v = d.view orelse return;
             if (engine.takeFrame(v, &d.pixels, app.gpa)) |size| {
-                // A wasm build has no standard error, and no web engine either.
-                if (comptime !builtin.cpu.arch.isWasm()) if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
+                if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
                 d.pw = size[0];
                 d.ph = size[1];
                 d.version +%= 1;

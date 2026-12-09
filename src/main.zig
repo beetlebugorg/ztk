@@ -781,6 +781,8 @@ fn mainHost(init: std.process.Init) !void {
         script = b.main;
         root_dir = b.root;
         allow_bits = b.allow;
+        webview = b.webview;
+        hotkeys = b.hotkey;
         rest = args[1..];
         // ztk.conf checked the line (`bundle.parseConf`).
         ztcl.limitflags.parseText(&thread_limits, b.limits) catch {};
