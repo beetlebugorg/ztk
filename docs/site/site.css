@@ -468,6 +468,11 @@ figure.chart { margin: 0; }
 /* The selection hides the highlighted copy under it, so the selected text is the text of the text area (ztk#813). */
 .live-demo .ld-code textarea::selection { background: var(--accent-soft); color: var(--text); }
 .live-demo .ld-code:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+/* The example in C, Zig, Go, and Rust (z::nativeTabs): a tab group in place of the editor. The tab Tcl has the editor. */
+.live-demo > .ld-src { min-width: 0; border-right: 1px solid var(--line); background: var(--code-bg); }
+.live-demo .ld-src > .tabs { margin: 0; }
+.live-demo .ld-native pre { margin: 0; padding: 6px 16px 14px; border: 0; border-radius: 0; background: none; font: 13px/1.55 var(--mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
+.live-demo .ld-src .ld-runs { margin: 10px 16px 0; font-size: 13px; color: var(--text-2); }
 .live-demo .ld-view { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--bg-soft); position: relative; }
 .live-demo .ld-frame { width: 360px; max-width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow); display: grid; place-items: center; background: var(--surface); }
 /* The window of an example (docs/site/fm/ztk.tcl): a title bar, and the
@@ -525,7 +530,7 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 .live-demo .ld-err { grid-column: 1 / -1; margin: 0; padding: 10px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; color: var(--warn); background: var(--warn-soft); border-top: 1px solid var(--line); max-height: 10em; overflow: auto; }
 @media (max-width: 1100px) {
   .live-demo { grid-template-columns: minmax(0, 1fr); }
-  .live-demo .ld-code { border-right: 0; border-bottom: 1px solid var(--line); order: 2; }
+  .live-demo .ld-code, .live-demo > .ld-src { border-right: 0; border-bottom: 1px solid var(--line); order: 2; }
   .live-demo .ld-view { order: 1; }
   .live-demo .ld-bar { order: 3; }
   .live-demo .ld-err { order: 4; }
@@ -599,7 +604,7 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 
 /* The live snippet of the landing page: the window above the code. */
 .live-demo.stack { grid-template-columns: minmax(0, 1fr); margin: 0; box-shadow: var(--shadow); }
-.live-demo.stack .ld-code { border-right: 0; border-top: 1px solid var(--line); order: 2; }
+.live-demo.stack .ld-code, .live-demo.stack > .ld-src { border-right: 0; border-top: 1px solid var(--line); order: 2; }
 .live-demo.stack .ld-view { order: 1; }
 .live-demo.stack .ld-bar { order: 3; }
 .live-demo.stack .ld-err { order: 4; }
@@ -607,7 +612,9 @@ html:not(.js) .live-demo .ld-bar [data-act] { display: none; }
 /* A window that the reader can resize (data-resize): the window above
    the code, over the width of the page, so it has room to grow. */
 .live-demo.resizable { grid-template-columns: minmax(0, 1fr); }
-.live-demo.resizable .ld-code { border-right: 0; border-top: 1px solid var(--line); order: 2; }
+.live-demo.resizable .ld-code, .live-demo.resizable > .ld-src { border-right: 0; border-top: 1px solid var(--line); order: 2; }
+/* The editor in the tab Tcl of .ld-src has no border of its own: the border is on .ld-src. */
+.live-demo .ld-src .ld-code { border: 0; }
 .live-demo.resizable .ld-view { order: 1; }
 .live-demo.resizable .ld-bar { order: 3; }
 .live-demo.resizable .ld-err { order: 4; }

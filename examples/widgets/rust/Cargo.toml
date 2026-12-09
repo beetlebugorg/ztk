@@ -1,0 +1,11 @@
+# The examples of the widget pages in Rust (docs/widgets/): one program
+# in src/bin/ for each example. tools/widget-langs.tcl builds them.
+[package]
+name = "ztk-widget-examples"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-2-Clause"
+publish = false
+
+[dependencies]
+ztk = { path = "../../../bindings/rust" }

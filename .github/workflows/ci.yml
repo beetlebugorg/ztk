@@ -775,7 +775,7 @@ jobs:
       - name: Install the build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y glslc golang-go cargo
+          sudo apt-get install -y glslc golang-go cargo tcl8.6-dev
       - name: Check that the generated files match src/api/
         run: |
           zig build bindings
@@ -790,6 +790,11 @@ jobs:
       - name: Test the Rust binding
         working-directory: bindings/rust
         run: ZTK_LIB_DIR="$GITHUB_WORKSPACE/zig-out/lib" cargo test
+      - name: Check the examples of the widget pages in C, Zig, Go, and Rust
+        run: |
+          zig build
+          zig build widget-examples
+          zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict
 
   report:
     name: Report a failure of the full run

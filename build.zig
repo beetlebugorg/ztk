@@ -676,6 +676,21 @@ fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
     step.dependOn(&run.step);
 }
 
+/// `zig build widget-examples`: the program ztk-widget-examples, with the
+/// Zig version of each example of the widget pages
+/// (examples/widgets/zig/main.zig lists them). `ztk-widget-examples NAME`
+/// runs the example NAME. tools/widget-langs.tcl builds and checks it.
+fn addWidgetExamples(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, m: Built) void {
+    const exe = b.addExecutable(.{ .name = "ztk-widget-examples", .use_llvm = m.use_llvm, .use_lld = m.use_lld, .root_module = b.createModule(.{
+        .root_source_file = b.path("examples/widgets/zig/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = m.libc,
+        .imports = &.{.{ .name = "ztk", .module = m.ztk }},
+    }) });
+    b.step("widget-examples", "Build the Zig examples of the widget pages (examples/widgets/zig/)").dependOn(&b.addInstallArtifact(exe, .{}).step);
+}
+
 /// The targets of `ztk bundle --target`, and of `zig build runtimes`.
 // No aarch64-windows: the file layer of ztcl has Windows for x86-64 only.
 const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows" };
@@ -865,6 +880,7 @@ pub fn build(b: *std.Build) void {
 
     addLibztk(b, target, optimize, cfg, shaders);
     addBindings(b, cfg, shaders);
+    addWidgetExamples(b, target, optimize, main_ztk);
 
     const run = b.addRunArtifact(exe);
     run.addPassthruArgs();

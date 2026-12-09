@@ -87,12 +87,18 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"runtime/cgo"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"unsafe"
 )
+
+// The main goroutine stays on the main thread of the process. libztk
+// keeps the apps of each thread apart, so Run on another thread than New
+// finds no main window and returns at once.
+func init() { runtime.LockOSThread() }
 
 // ErrDestroyed is the error of a call on a widget after Destroy.
 var ErrDestroyed = errors.New("ztk: the widget was destroyed")
