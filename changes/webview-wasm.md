@@ -1,0 +1,1 @@
+- **The web build of ztk builds again**: ztk::webview had a print to the standard error and the C allocator in code that the wasm build compiles.

@@ -54,7 +54,9 @@ var views: std.ArrayListUnmanaged(Entry) = .empty;
 var queue: std.ArrayListUnmanaged(Msg) = .empty;
 var next_id: u32 = 1;
 
-const gpa = std.heap.c_allocator;
+// The threads of the engines allocate here; a wasm build links no libc,
+// and its hub stays empty.
+const gpa = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.c_allocator;
 
 fn lock() void {
     while (!mutex.tryLock()) std.atomic.spinLoopHint();
