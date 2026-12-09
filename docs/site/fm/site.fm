@@ -21,6 +21,9 @@ search  1
 # button that says Go" gets the ztk code and the live widget. The model
 # of the request is text2ui-model.b64 in this folder.
 panel   1
+# The panel draws its widgets live with the web build of ztk in play/
+# (ztk.js and ztk.wasm, ztk#1404), in place of ztcl-host.wasm.
+ztk     play/
 # Other words for a word of a query: the names of Tk for the names of
 # other toolkits (build-docs.py SEARCH_SYNONYMS).
 synonyms {
