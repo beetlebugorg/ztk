@@ -1568,7 +1568,227 @@ proc z::langs {p body} {
         }
         set body [string replace $body {*}$m [langTabs opt$slug $tabs]]
     }
+    set body [langOptExamples $slug $w $body]
     return [langScript $p $body]
+}
+
+# The examples of the options of a widget page of the reference in each
+# language of the native API (Q366). An example in the form
+#
+#     % W .p -opt VALUE ...      (the create, with options)
+#     > .p configure -opt VALUE  (a change, any count)
+#     > .p cget -opt             (a read)
+#     RESULT
+#
+# gets a tab for C, Zig, Go, and Rust, with the fields, the types, and the
+# getters of bindings/langs.json. An example of another form, or with an
+# option that is no field of the native API, gets a tab with a note: the
+# switch of the language never shows Tcl in the place of another
+# language with no word about it.
+proc z::langOptExamples {slug w body} {
+    set opts [dict create]
+    foreach o [dict get $w options] { dict set opts [lindex $o 0] $o }
+    set out ""
+    set at 0
+    set k 0
+    foreach {all err code} [regexp -all -inline -indices {<pre class="ref-ex( ref-ex-err)??"><code>(.*?)</code></pre>} $body] {
+        set html [string range $body {*}$all]
+        set text [unesc [regsub -all {<[^>]+>} [string range $body {*}$code] ""]]
+        set isErr [expr {[lindex $err 0] >= 0 && [lindex $err 1] >= [lindex $err 0]}]
+        set tabs [list Tcl $html]
+        foreach lang {C Zig Go Rust} {
+            lappend tabs $lang [langOptOne [string tolower $lang] $w $opts $text $isErr]
+        }
+        append out [string range $body $at [expr {[lindex $all 0] - 1}]] [langTabs optex$slug$k $tabs]
+        set at [expr {[lindex $all 1] + 1}]
+        incr k
+    }
+    append out [string range $body $at end]
+    return $out
+}
+
+# The code of the example TEXT (the plain text of the Tcl example) in
+# LANG, or a note when it has no form in LANG.
+proc z::langOptOne {lang w opts text isErr} {
+    set name [dict get {c C zig Zig go Go rust Rust} $lang]
+    set note "<p class=\"ref-p lang-none\">This example has no $name form: [esc $name] sets an option as a field of the native API, and"
+    # The lines: the commands (with % or >) and the results.
+    set cmds {}
+    set results {}
+    foreach line [split [string trim $text] \n] {
+        if {[regexp {^[%>] (.*)$} $line -> c]} { lappend cmds $c } else { lappend results $line }
+    }
+    if {![llength $cmds] || [catch {set first [lindex $cmds 0]; llength $first}]} {
+        return "$note the example is not a create with options.</p>"
+    }
+    set first [lindex $cmds 0]
+    if {[lindex $first 0] ne [dict get $w command] || [llength $first] % 2} {
+        return "$note the example is not a create with options.</p>"
+    }
+    set path [lindex $first 1]
+    set lines {}
+    set sets {}
+    foreach {o v} [lrange $first 2 end] {
+        if {![dict exists $opts $o]} {
+            if {$isErr} { return "<p class=\"ref-p lang-none\">In [esc $name], this error can not happen: the options are fields, and the compiler refuses a field <code>[esc $o]</code>.</p>" }
+            return "$note <code>[esc $o]</code> is no field of the native API: use <code>configure</code> and <code>cget</code> with the name of the option.</p>"
+        }
+        set f [langOptField $lang [dict get $opts $o] $v]
+        if {$f eq ""} {
+            if {$isErr} { return "<p class=\"ref-p lang-none\">In [esc $name], this error can not happen: the field of <code>[esc $o]</code> has the type <code>[esc [langOptType $lang [dict get $opts $o]]]</code>, and the compiler refuses the value <code>[esc $v]</code>.</p>" }
+            return "$note the value <code>[esc $v]</code> of <code>[esc $o]</code> has no form of the field.</p>"
+        }
+        lappend sets $f
+    }
+    set t [dict get $w type]
+    set var [string tolower [string index $t 0]][string range $t 1 end]
+    set kind [dict get $w kind]
+    if {$isErr} {
+        set msg [string trim [lindex $results 0]]
+        lappend lines {*}[langOptCreate $lang $w $var $sets 1 $msg]
+        return [langPre $lang [join $lines \n]]
+    }
+    lappend lines {*}[langOptCreate $lang $w $var $sets 0 ""]
+    set r 0
+    foreach c [lrange $cmds 1 end] {
+        if {[lindex $c 0] ne $path} { return "$note a line of the example is not a call of the widget.</p>" }
+        switch -- [lindex $c 1] {
+            configure {
+                set s {}
+                foreach {o v} [lrange $c 2 end] {
+                    if {![dict exists $opts $o]} { return "$note <code>[esc $o]</code> is no field of the native API.</p>" }
+                    set f [langOptField $lang [dict get $opts $o] $v]
+                    if {$f eq ""} { return "$note the value <code>[esc $v]</code> of <code>[esc $o]</code> has no form of the field.</p>" }
+                    lappend s $f
+                }
+                lappend lines [langOptSet $lang $w $var $s]
+            }
+            cget {
+                set o [lindex $c 2]
+                if {![dict exists $opts $o]} { return "$note <code>[esc $o]</code> is no field of the native API.</p>" }
+                set res [lindex $results $r]
+                incr r
+                lappend lines {*}[langOptGet $lang $w $var [dict get $opts $o] $res]
+            }
+            default { return "$note <code>[esc [lindex $c 1]]</code> is a command of the widget, not an option.</p>" }
+        }
+    }
+    return [langPre $lang [join $lines \n]]
+}
+
+# The type of the field O (a row of the options of langs.json) in LANG.
+proc z::langOptType {lang o} {
+    lassign $o - field go zigT cT goT rustT
+    switch -- $lang {
+        zig { return $zigT }
+        c { return [lindex [split $cT ,] 0] }
+        go { return $goT }
+        rust { return $rustT }
+    }
+}
+
+# The kind of the type of a field: string, int, float, bool, enum, or ""
+# (a callback, a variable, or the accessibility record).
+proc z::langOptKind {type} {
+    switch -exact -- $type {
+        {?[]const u8} { return string }
+        ?i32 { return int }
+        ?f64 { return float }
+        ?bool { return bool }
+    }
+    if {[regexp {^\?[A-Z][A-Za-z]*$} $type]} { return enum }
+    return ""
+}
+
+# A camel name such as EntryState as ENTRY_STATE.
+proc z::langOptUpper {name} { string toupper [regsub -all {([a-z])([A-Z])} $name {\1_\2}] }
+
+# The value V of the field O (a row of the options of langs.json) in LANG,
+# or "" when V has no form of the field.
+proc z::langOptValue {lang o v} {
+    lassign $o - field go zigT cT goT rustT
+    set kind [langOptKind $zigT]
+    switch -- $kind {
+        string { return [expr {$lang eq "rust" ? "\"[string map {\\ \\\\ \" \\\"} $v]\".into()" : "\"[string map {\\ \\\\ \" \\\"} $v]\""}] }
+        int { if {![string is integer -strict $v]} { return "" }; return $v }
+        float { if {![string is double -strict $v]} { return "" }; return $v }
+        bool { if {![string is boolean -strict $v]} { return "" }; return [expr {$v ? "true" : "false"}] }
+        enum {
+            if {![regexp {^[a-z]+$} $v]} { return "" }
+            set T [string range $zigT 1 end]
+            set cap [string toupper [string index $v 0]][string range $v 1 end]
+            switch -- $lang {
+                zig { return .$v }
+                go { return ztk.$T$cap }
+                rust { return ${T}::$cap }
+                c { return ZTK_[langOptUpper $T]_[string toupper $v] }
+            }
+        }
+    }
+    return ""
+}
+
+# The setting of a field in a struct of options in LANG, or "".
+proc z::langOptField {lang o v} {
+    lassign $o - field go zigT cT goT rustT
+    set val [langOptValue $lang $o $v]
+    if {$val eq ""} { return "" }
+    switch -- $lang {
+        zig { return ".$field = $val" }
+        go { return "$go: [expr {[string match {\**} $goT] ? "ztk.Ptr($val)" : $val}]" }
+        rust { return "$field: Some($val)" }
+        c { return [expr {[string match *,* $cT] ? ".$field = $val, .set_$field = true" : ".$field = $val"}] }
+    }
+}
+
+proc z::langOptCreate {lang w var sets fails msg} {
+    set t [dict get $w type]
+    set end [expr {$fails ? "  // fails: $msg" : ""}]
+    switch -- $lang {
+        zig {
+            if {$fails} { return [list "_ = ztk.$t.create(&ui, parent, .{ [join $sets {, }] }) catch |e| e;$end"] }
+            return [list "const $var = try [dict get $w zig](&ui, parent, .{ [join $sets {, }] });"]
+        }
+        go { return [list "$var, err := [dict get $w go](parent, [dict get $w go_options]{[join $sets {, }]})$end"] }
+        rust {
+            if {$fails} { return [list "let r = [dict get $w rust](&parent, [dict get $w rust_options] { [join $sets {, }], ..Default::default() });$end"] }
+            return [list "let $var = [dict get $w rust](&parent, [dict get $w rust_options] { [join $sets {, }], ..Default::default() })?;"]
+        }
+        c {
+            set end [expr {$fails ? "  /* fails: $msg */" : ""}]
+            return [list "[dict get $w c_options] opts = { [join $sets {, }] };" "ztk_widget $var;" "int rc = [dict get $w c](ui, parent, &opts, &$var);$end"]
+        }
+    }
+}
+
+proc z::langOptSet {lang w var sets} {
+    switch -- $lang {
+        zig { return "try $var.set(.{ [join $sets {, }] });" }
+        go { return "err = $var.Set([dict get $w go_options]{[join $sets {, }]})" }
+        rust { return "$var.set([dict get $w rust_options] { [join $sets {, }], ..Default::default() })?;" }
+        c { return "rc = ztk_[dict get $w kind]_set(ui, $var, &([dict get $w c_options]){ [join $sets {, }] });" }
+    }
+}
+
+proc z::langOptGet {lang w var o res} {
+    lassign $o - field go zigT cT goT rustT
+    set kind [langOptKind $zigT]
+    if {$kind eq ""} { return [list "// $field has no getter"] }
+    switch -- $lang {
+        zig { return [list "const v = try $var.get(.$field); // $res"] }
+        go { return [list "v, err := $var.Get${go}() // $res"] }
+        rust { return [list "let v = $var.get_${field}()?; // $res"] }
+        c {
+            set g "ztk_[dict get $w kind]_get_$field"
+            switch -- $kind {
+                string { return [list "const char *v; size_t n;" "rc = ${g}(ui, $var, &v, &n); /* $res */"] }
+                int { return [list "int64_t v;" "rc = ${g}(ui, $var, &v); /* $res */"] }
+                float { return [list "double v;" "rc = ${g}(ui, $var, &v); /* $res */"] }
+                bool { return [list "bool v;" "rc = ${g}(ui, $var, &v); /* $res */"] }
+                enum { return [list "int v;" "rc = ${g}(ui, $var, &v); /* $res */"] }
+            }
+        }
+    }
 }
 
 # The script of the tab groups. The pages of the reference get no hook
@@ -1845,9 +2065,11 @@ proc z::html {page body} {
     }
     set body $out[string range $body $at end]
     if {[string match docs/platforms/* $src]} { set body [onpage $body] }
-    # The script of the tab groups: it opens the same tab in each group,
-    # and keeps it for the next page.
-    if {[string first {class="tabs} $body] >= 0} {
+    # The script of the tab groups and of the menu of the language: it
+    # opens the same tab in each group, and keeps it for the next page. A
+    # page with code and no group gets it too, so the menu is on each page
+    # with code (tests/site-langs.tcl).
+    if {[string first {class="tabs} $body] >= 0 || [string first {class="language-} $body] >= 0} {
         append body "\n<script src=\"[root $p]assets/tabs.js\" defer></script>"
     }
     return $body

@@ -1205,3 +1205,7 @@ a.path:hover .path-link { text-decoration: underline; }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled { cursor: default; color: var(--bg); background: var(--accent); }
 :is(.prose, .fm-part, body) .ztk-sheet .ztk-run:disabled::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: currentColor; }
 :is(.prose, .fm-part, body) .ztk-sheet li[data-state="live"] a:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The notes of the language switch (tabs.js): a group with no tab of the
+   language, a page with code only in Tcl, and an example of the reference
+   with no form in a language. */
+.lang-note, .lang-none { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--bg-soft); color: var(--text-2, var(--text)); font-size: 14px; }
