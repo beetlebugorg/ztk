@@ -1,0 +1,1 @@
+- **Microphone**: `ztcl::audio listen` and `ztcl::audio inputs` work in ztk with the capability `mic`, on Windows through WASAPI and on Linux through ALSA. A headless run that listens needs `--clock real`, as a run that plays sound does.
