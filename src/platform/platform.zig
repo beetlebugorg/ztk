@@ -903,7 +903,8 @@ pub const Platform = struct {
         /// window at a new size at once. A system that runs a loop of its
         /// own while the user drags the edge of a window (the live resize of
         /// AppKit) calls it for each new size, so the content follows the
-        /// edge; the queued resize event comes after the drag as well.
+        /// edge. The backend queues no resize event for a size that the
+        /// hook handled.
         setLiveResize: ?*const fn (ptr: *anyopaque, hook: LiveResize) void = null,
         /// Gives the backend the function that lists the accessible nodes
         /// of a window. A backend with the entry gives the nodes to the

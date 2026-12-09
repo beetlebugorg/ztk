@@ -1,0 +1,1 @@
+- **A smooth live resize on macOS**: while you drag the edge of a window, each step shows the content laid out and drawn at the new size, in the same update of the screen as the new size of the window. Before, a step could show the old frame at the top left of the larger window, and after the drag one frame showed at a size of the drag.

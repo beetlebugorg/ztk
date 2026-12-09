@@ -194,6 +194,64 @@ pub const RenderThread = struct {
         r.cond.signal(r.io);
     }
 
+    /// Draws the back frame on the calling thread and returns when it
+    /// shows, as a frame of the live resize of a window needs: the system
+    /// shows the new size of the window with this frame, so the frame
+    /// must be done before the call returns. The render thread waits: it
+    /// first ends the draw that runs, a frame that waits is replaced, and
+    /// the held frame goes. A failed move of the patches of a waiting frame
+    /// falls back to `submit` and `flush`.
+    pub fn submitHere(r: *RenderThread) void {
+        if (r.mode == .inline_draw) return r.submit();
+        r.mutex.lockUncancelable(r.io);
+        while (r.drawing != null or r.held_drawing) r.cond.waitUncancelable(r.io, &r.mutex);
+        const f = r.back_frame;
+        if (r.waiting) |old| {
+            f.patches.insertSlice(r.gpa, 0, old.patches.items) catch {
+                r.mutex.unlock(r.io);
+                r.submit();
+                r.flush();
+                return;
+            };
+            old.patches.clearRetainingCapacity();
+            if (old.input_us != 0 and (f.input_us == 0 or old.input_us < f.input_us)) f.input_us = old.input_us;
+            _ = r.replaced.fetchAdd(1, .monotonic);
+            r.pushFree(old);
+            r.waiting = null;
+        }
+        if (r.held) |h| {
+            r.pushFree(h);
+            r.held = null;
+        }
+        r.serial += 1;
+        f.serial = r.serial;
+        f.wall_us = host.nowUs();
+        // The render thread sees a frame that draws, and waits.
+        r.drawing = f;
+        const next = r.popFree();
+        next.reset(r.gpa);
+        next.input_us = 0;
+        r.back_frame = next;
+        const ser = r.ptr_serial;
+        const px = r.ptr_x;
+        const py = r.ptr_y;
+        r.mutex.unlock(r.io);
+
+        const running = scene.applyAnims(f, f.time_us);
+        if (ser != 0) scene.applyDrags(f, px, py);
+        r.last_draw_us = host.nowUs();
+        r.draw(f);
+
+        r.mutex.lockUncancelable(r.io);
+        r.drawing = null;
+        r.last = f;
+        r.held_ptr = ser;
+        r.held_running = running;
+        if (keeps(f, running)) r.held = f else r.pushFree(f);
+        r.cond.broadcast(r.io);
+        r.mutex.unlock(r.io);
+    }
+
     /// Notes an input event for the latency of the next frame. `time_ms`
     /// is the time of the event on the monotonic clock of the system, in
     /// milliseconds that wrap at 32 bits, as a backend gives it, or null.
