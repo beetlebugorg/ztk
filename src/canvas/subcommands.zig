@@ -394,6 +394,7 @@ fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
 /// (src/abi_fast.zig).
 pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value) ztcl.Error!void {
     var cs: std.ArrayListUnmanaged(f64) = .empty;
+    if (item.type != .path) try @import("create.zig").checkCoordWords(it, item.type, words);
     try readCoords(w, it, words, &cs);
     try expectCoords(it, item.type, cs.items.len);
     try setCoords(w, item, cs.items);

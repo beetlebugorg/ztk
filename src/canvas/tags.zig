@@ -1,9 +1,21 @@
 //! The `tagOrId` argument of the canvas: an item id, `all`, one tag, or
-//! a tag expression with `!`, `&&`, `^`, `||`, and parentheses. A text
-//! with none of the characters `!&|^()` is one tag. An expression
-//! compiles to a postfix program. `!` binds the tightest, then `&&`, then
-//! `^`, then `||`, as in C. A tag in double quotes can have each of these
-//! characters.
+//! a tag expression with `!`, `&&`, `^`, `||`, and parentheses.
+//!
+//! A text is an expression when it has `&&`, `||`, `^`, or `!` outside a
+//! pair of double quotes. Else it is one tag, also with a single `&`, a
+//! single `|`, or parentheses in it, as in Tk.
+//!
+//! An expression goes through two steps. The scan, the rules of Tk, reads
+//! it into tokens: a tag (with no quotes, or in double quotes with `\`
+//! before a character to keep it), a `!` before a tag or a `(`, the open
+//! and the close of parentheses, and the operators. It gives the errors of
+//! Tk, with their words. A `)` at the top level ends the scan, and the end
+//! of the text closes each open parenthesis. The parse then compiles the
+//! tokens to a postfix program: `!` binds the tightest, then `&&`, then
+//! `^`, then `||`, as in C.
+//!
+//! The scan follows `TagSearchScan` and `TagSearchScanExpr` of
+//! generic/tkCanvas.c of Tk 8.6.16.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -23,29 +35,57 @@ pub const Query = union(enum) {
     expr: []const Op,
 };
 
-pub const Error = error{ MissingTag, Unbalanced, BadOperator, MissingQuote, TooDeep, OutOfMemory };
+pub const Error = error{
+    MissingTag,
+    BadOperator,
+    MissingQuote,
+    TooDeep,
+    Unexpected,
+    TooManyNot,
+    EmptyQuote,
+    SingleAnd,
+    SingleOr,
+    OutOfMemory,
+};
 
-/// The most levels of `!` and of parentheses in one expression. The
-/// parser calls itself for each level, so a text with no limit used the
-/// native stack until the program ended.
+/// The most levels of parentheses in one expression. The parser calls
+/// itself for each level, so a text with no limit used the native stack
+/// until the program ended.
 pub const max_depth = 256;
 
 pub fn message(e: Error) []const u8 {
     return switch (e) {
         error.MissingTag => "missing tag in tag search expression",
-        error.Unbalanced => "unbalanced parentheses in tag search expression",
         error.BadOperator => "invalid boolean operator in tag search expression",
         error.MissingQuote => "missing endquote in tag search expression",
         error.TooDeep => "too many nested levels in tag search expression",
+        error.Unexpected => "unexpected operator in tag search expression",
+        error.TooManyNot => "too many '!' in tag search expression",
+        error.EmptyQuote => "null quoted tag string in tag search expression",
+        error.SingleAnd => "singleton '&' in tag search expression",
+        error.SingleOr => "singleton '|' in tag search expression",
         error.OutOfMemory => "out of memory",
     };
 }
 
+/// True when `text` is an expression: it has `&&`, `||`, `^`, or `!`
+/// outside double quotes (TagSearchScan).
 fn isExpr(text: []const u8) bool {
-    for (text) |c| switch (c) {
-        '!', '&', '|', '^', '(', ')', '"' => return true,
-        else => {},
-    };
+    var i: usize = 0;
+    while (i < text.len) : (i += 1) {
+        const c = text[i];
+        if (c == '"') {
+            i += 1;
+            while (i < text.len) : (i += 1) {
+                if (text[i] == '\\') {
+                    i += 1;
+                    continue;
+                }
+                if (text[i] == '"') break;
+            }
+        } else if ((c == '&' and i + 1 < text.len and text[i + 1] == '&') or
+            (c == '|' and i + 1 < text.len and text[i + 1] == '|') or c == '^' or c == '!') return true;
+    }
     return false;
 }
 
@@ -56,111 +96,170 @@ pub fn parse(a: std.mem.Allocator, text: []const u8) Error!Query {
     }
     if (std.mem.eql(u8, text, "all")) return .all;
     if (!isExpr(text)) return .{ .tag = text };
-    var p: Parser = .{ .a = a, .s = text };
+    var sc: Scanner = .{ .a = a, .s = text };
+    try sc.scan(0);
+    var p: Parser = .{ .a = a, .toks = sc.toks.items };
     try p.orExpr();
-    p.skip();
-    // A close parenthesis with no open one.
-    if (p.i < p.s.len) return error.Unbalanced;
     return .{ .expr = try p.out.toOwnedSlice(a) };
 }
 
-const Parser = struct {
+const Tok = union(enum) {
+    tag: []const u8,
+    not,
+    open,
+    close,
+    @"and",
+    @"or",
+    xor,
+};
+
+/// The scan of Tk: tags and operators in turn, with its errors.
+const Scanner = struct {
     a: std.mem.Allocator,
     s: []const u8,
     i: usize = 0,
-    out: std.ArrayListUnmanaged(Op) = .empty,
-    depth: u32 = 0,
-    /// The levels of `!` and `(` that are open now.
-    nest: u32 = 0,
+    toks: std.ArrayListUnmanaged(Tok) = .empty,
 
-    fn skip(p: *Parser) void {
-        while (p.i < p.s.len and std.ascii.isWhitespace(p.s[p.i])) p.i += 1;
+    fn white(c: u8) bool {
+        return c == ' ' or c == '\t' or c == '\n' or c == '\r';
     }
 
-    fn peek2(p: *Parser, two: []const u8) bool {
-        return std.mem.startsWith(u8, p.s[p.i..], two);
+    /// Reads to the end of the text, or to the `)` of a level that
+    /// `depth` is more than 0 for (TagSearchScanExpr).
+    fn scan(sc: *Scanner, depth: u32) Error!void {
+        if (depth > max_depth) return error.TooDeep;
+        var looking: u8 = 1;
+        var found = false;
+        while (sc.i < sc.s.len) {
+            const c = sc.s[sc.i];
+            sc.i += 1;
+            if (looking > 0) switch (c) {
+                ' ', '\t', '\n', '\r' => {},
+                '!' => {
+                    if (looking > 1) return error.TooManyNot;
+                    looking += 1;
+                    try sc.toks.append(sc.a, .not);
+                },
+                '(' => {
+                    try sc.toks.append(sc.a, .open);
+                    try sc.scan(depth + 1);
+                    looking = 0;
+                    found = true;
+                },
+                '"' => {
+                    var tag: std.ArrayListUnmanaged(u8) = .empty;
+                    var ended = false;
+                    while (sc.i < sc.s.len) {
+                        var ch = sc.s[sc.i];
+                        sc.i += 1;
+                        if (ch == '\\' and sc.i < sc.s.len) {
+                            ch = sc.s[sc.i];
+                            sc.i += 1;
+                        } else if (ch == '"') {
+                            ended = true;
+                            break;
+                        }
+                        try tag.append(sc.a, ch);
+                    }
+                    if (!ended) return error.MissingQuote;
+                    if (tag.items.len == 0) return error.EmptyQuote;
+                    try sc.toks.append(sc.a, .{ .tag = tag.items });
+                    looking = 0;
+                    found = true;
+                },
+                '&', '|', '^', ')' => return error.Unexpected,
+                else => {
+                    const start = sc.i - 1;
+                    while (sc.i < sc.s.len) : (sc.i += 1) switch (sc.s[sc.i]) {
+                        '!', '&', '|', '^', '(', ')', '"' => break,
+                        else => {},
+                    };
+                    var stop = sc.i;
+                    while (stop > start and white(sc.s[stop - 1])) stop -= 1;
+                    try sc.toks.append(sc.a, .{ .tag = sc.s[start..stop] });
+                    looking = 0;
+                    found = true;
+                },
+            } else switch (c) {
+                ' ', '\t', '\n', '\r' => {},
+                '&', '|' => {
+                    if (sc.i >= sc.s.len or sc.s[sc.i] != c) return if (c == '&') error.SingleAnd else error.SingleOr;
+                    sc.i += 1;
+                    try sc.toks.append(sc.a, if (c == '&') .@"and" else .@"or");
+                    looking = 1;
+                },
+                '^' => {
+                    try sc.toks.append(sc.a, .xor);
+                    looking = 1;
+                },
+                ')' => {
+                    try sc.toks.append(sc.a, .close);
+                    // At the top level, a close ends the scan, as in Tk.
+                    if (depth == 0) sc.i = sc.s.len;
+                    break;
+                },
+                else => return error.BadOperator,
+            }
+        }
+        if (!(found and looking == 0)) return error.MissingTag;
+    }
+};
+
+/// Compiles the tokens of a scan, which has checked their order, to a
+/// postfix program.
+const Parser = struct {
+    a: std.mem.Allocator,
+    toks: []const Tok,
+    i: usize = 0,
+    out: std.ArrayListUnmanaged(Op) = .empty,
+
+    fn at(p: *Parser, t: std.meta.Tag(Tok)) bool {
+        return p.i < p.toks.len and p.toks[p.i] == t;
     }
 
     fn orExpr(p: *Parser) Error!void {
         try p.xorExpr();
-        while (true) {
-            p.skip();
-            if (p.peek2("||")) {
-                p.i += 2;
-                try p.xorExpr();
-                try p.out.append(p.a, .@"or");
-            } else if (p.i < p.s.len and p.s[p.i] == '|') return error.BadOperator else return;
+        while (p.at(.@"or")) {
+            p.i += 1;
+            try p.xorExpr();
+            try p.out.append(p.a, .@"or");
         }
     }
 
     fn xorExpr(p: *Parser) Error!void {
         try p.andExpr();
-        while (true) {
-            p.skip();
-            if (p.i < p.s.len and p.s[p.i] == '^') {
-                p.i += 1;
-                try p.andExpr();
-                try p.out.append(p.a, .xor);
-            } else return;
+        while (p.at(.xor)) {
+            p.i += 1;
+            try p.andExpr();
+            try p.out.append(p.a, .xor);
         }
     }
 
     fn andExpr(p: *Parser) Error!void {
         try p.unary();
-        while (true) {
-            p.skip();
-            if (p.peek2("&&")) {
-                p.i += 2;
-                try p.unary();
-                try p.out.append(p.a, .@"and");
-            } else if (p.i < p.s.len and p.s[p.i] == '&') return error.BadOperator else return;
+        while (p.at(.@"and")) {
+            p.i += 1;
+            try p.unary();
+            try p.out.append(p.a, .@"and");
         }
     }
 
     fn unary(p: *Parser) Error!void {
-        p.skip();
-        if (p.i >= p.s.len) return error.MissingTag;
-        const c = p.s[p.i];
-        if (c == '!') {
-            p.i += 1;
-            p.nest += 1;
-            if (p.nest > max_depth) return error.TooDeep;
-            try p.unary();
-            p.nest -= 1;
-            try p.out.append(p.a, .not);
-            return;
+        if (p.i >= p.toks.len) return error.MissingTag;
+        const t = p.toks[p.i];
+        p.i += 1;
+        switch (t) {
+            .not => {
+                try p.unary();
+                try p.out.append(p.a, .not);
+            },
+            .open => {
+                try p.orExpr();
+                if (p.at(.close)) p.i += 1;
+            },
+            .tag => |s| try p.out.append(p.a, .{ .tag = s }),
+            else => return error.MissingTag,
         }
-        if (c == '(') {
-            p.i += 1;
-            p.depth += 1;
-            p.nest += 1;
-            if (p.nest > max_depth) return error.TooDeep;
-            try p.orExpr();
-            p.skip();
-            // `wish` accepts the end of the text as the close of an open parenthesis.
-            if (p.i < p.s.len) {
-                if (p.s[p.i] != ')') return error.Unbalanced;
-                p.i += 1;
-            }
-            p.depth -= 1;
-            p.nest -= 1;
-            return;
-        }
-        if (c == '"') {
-            const end = std.mem.indexOfScalarPos(u8, p.s, p.i + 1, '"') orelse return error.MissingQuote;
-            try p.out.append(p.a, .{ .tag = p.s[p.i + 1 .. end] });
-            p.i = end + 1;
-            return;
-        }
-        if (c == ')' or c == '&' or c == '|' or c == '^') return error.MissingTag;
-        const start = p.i;
-        while (p.i < p.s.len) : (p.i += 1) switch (p.s[p.i]) {
-            '!', '&', '|', '^', '(', ')', '"' => break,
-            else => {},
-        };
-        const tag = std.mem.trim(u8, p.s[start..p.i], " \t\n");
-        if (tag.len == 0) return error.MissingTag;
-        try p.out.append(p.a, .{ .tag = tag });
     }
 };
 
@@ -217,8 +316,19 @@ test "canvas tags: expressions" {
     }
     try testing.expectError(error.MissingTag, parse(a, "a &&"));
     try testing.expectError(error.MissingTag, parse(a, "!"));
-    try testing.expectError(error.BadOperator, parse(a, "a & b"));
-    try testing.expectError(error.Unbalanced, parse(a, "a)"));
+    try testing.expectError(error.SingleAnd, parse(a, "a && b & c"));
+    try testing.expectError(error.SingleOr, parse(a, "a || b | c"));
+    try testing.expectError(error.Unexpected, parse(a, "&&c"));
+    try testing.expectError(error.TooManyNot, parse(a, "!!c"));
+    try testing.expectError(error.EmptyQuote, parse(a, "d&&\"\""));
+    try testing.expectError(error.BadOperator, parse(a, "a&&\"x y\"z"));
+    // A single `&` or `|`, and parentheses, with no operator of an
+    // expression: one tag, as in Tk.
+    try testing.expectEqual(Query{ .tag = "a & b" }, try parse(a, "a & b"));
+    try testing.expectEqual(Query{ .tag = "t(x&y|z)" }, try parse(a, "t(x&y|z)"));
+    // A `)` at the top level ends the scan.
+    const q = try parse(a, "foo) && x");
+    try testing.expectEqual(true, eval(q.expr, item, hasIn));
     try testing.expectEqual(Query{ .id = 12 }, try parse(a, "12"));
 }
 
@@ -227,26 +337,30 @@ test "canvas tags: an expression has at most max_depth levels" {
     defer arena.deinit();
     const a = arena.allocator();
     const item: []const []const u8 = &.{"foo"};
-    // The limit of levels: parentheses, then `!`, then both in turn.
-    for ([_][]const u8{ "(", "!", "(!" }) |unit| {
+    // The limit of levels, with `!` before each parenthesis: a text with
+    // parentheses and no operator is one tag.
+    for ([_][]const u8{"(!"}) |unit| {
         var ok: std.ArrayListUnmanaged(u8) = .empty;
         for (0..max_depth / unit.len) |_| try ok.appendSlice(a, unit);
         try ok.appendSlice(a, "foo");
         const q = try parse(a, ok.items);
-        // An even count of `!` keeps the tag, and 256 is even.
+        // An even count of `!` keeps the tag, and 128 is even.
         try testing.expectEqual(true, eval(q.expr, item, hasIn));
         var deep: std.ArrayListUnmanaged(u8) = .empty;
-        for (0..max_depth / unit.len + 1) |_| try deep.appendSlice(a, unit);
+        for (0..max_depth + 1) |_| try deep.appendSlice(a, unit);
         try deep.appendSlice(a, "foo");
         try testing.expectError(error.TooDeep, parse(a, deep.items));
     }
-    // A text of 100,000 open parentheses, and of 100,000 `!`: an error
-    // and no use of the native stack for each one.
-    for ([_]u8{ '(', '!' }) |ch| {
-        const long = try a.alloc(u8, 100_000);
-        @memset(long, ch);
-        try testing.expectError(error.TooDeep, parse(a, long));
-    }
+    // A text of 100,000 levels: an error, and no use of the native stack
+    // for each one. Two `!` in a row are an error of Tk.
+    var long: std.ArrayListUnmanaged(u8) = .empty;
+    for (0..100_000) |_| try long.appendSlice(a, "(!");
+    try testing.expectError(error.TooDeep, parse(a, long.items));
+    @memset(long.items, '!');
+    try testing.expectError(error.TooManyNot, parse(a, long.items));
+    // Open parentheses with no operator: one tag.
+    @memset(long.items, '(');
+    try testing.expectEqual(Query{ .tag = long.items }, try parse(a, long.items));
     // A long expression with no nesting has no limit.
     var flat: std.ArrayListUnmanaged(u8) = .empty;
     for (0..5000) |_| try flat.appendSlice(a, "bar||");
