@@ -1,0 +1,1 @@
+- **The microphone in a bundle**: `ztk bundle --allow ...,mic` writes `NSMicrophoneUsageDescription` in the `Info.plist` of a macOS or iOS app (a key of `--ios-plist` keeps its own text), and `android.permission.RECORD_AUDIO` in an Android app, so `ztcl::audio listen` can ask for the microphone. ztcl moves to the commit with the CoreAudio input of macOS and iOS (ztcl#2013).

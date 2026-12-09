@@ -17,6 +17,11 @@
 //! collected data. An app that collects data, or reads the files that the
 //! user picks, gives its own manifest with `--ios-privacy`.
 //!
+//! With `microphone` (the capability `mic`), `info` writes
+//! `NSMicrophoneUsageDescription` with a plain text, unless `--ios-plist`
+//! gives the key with the text of the app: iOS ends an app that uses the
+//! microphone with no such key.
+//!
 //! With `background_audio`, `info` writes `UIBackgroundModes` `audio`, so
 //! iOS keeps the sound of the app in the background (ztcl#1141). App
 //! Review rejects the key for an app that plays no sound there, so
@@ -34,7 +39,13 @@ pub const Info = struct {
     version: []const u8 = "1.0",
     /// `UIBackgroundModes` `audio`: the sound goes on in the background.
     background_audio: bool = false,
+    /// `NSMicrophoneUsageDescription`, for the capability `mic`.
+    microphone: bool = false,
 };
+
+/// The text of the prompt for the microphone, when `--ios-plist` gives
+/// none: iOS and macOS show it under the question of the system.
+pub const mic_text = "The app listens to the microphone.";
 
 /// The keys that `info` writes. A key of the icon comes from `actool`.
 const own_keys = [_][]const u8{
@@ -130,6 +141,7 @@ pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const
     try w.print("\t<key>CFBundleSupportedPlatforms</key>\n\t<array><string>{s}</string></array>\n", .{if (simulator) "iPhoneSimulator" else "iPhoneOS"});
     try w.writeAll(icon_keys);
     try w.writeAll(extra);
+    if (o.microphone and !hasKey(extra, "NSMicrophoneUsageDescription")) try plist.key(w, "NSMicrophoneUsageDescription", mic_text);
     if (o.background_audio) try w.writeAll("\t<key>UIBackgroundModes</key>\n\t<array><string>audio</string></array>\n");
     try w.writeAll(
         \\    <key>LSRequiresIPhoneOS</key>
@@ -199,4 +211,16 @@ test "iosplist: background_audio writes UIBackgroundModes audio, and only then" 
     const without = try info(tt.allocator, .{ .name = "Drum", .id = "org.ztk.drum" }, false, "", "");
     defer tt.allocator.free(without);
     try tt.expect(std.mem.indexOf(u8, without, "UIBackgroundModes") == null);
+}
+
+test "iosplist: the capability mic writes the text of the microphone once" {
+    const tt = std.testing;
+    const text = try info(tt.allocator, .{ .name = "Tuner", .id = "org.ztk.tuner", .microphone = true }, true, "", "");
+    defer tt.allocator.free(text);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>NSMicrophoneUsageDescription</key>\n\t<string>" ++ mic_text) != null);
+    // A text of --ios-plist stays, and the key is there one time.
+    const own = try info(tt.allocator, .{ .name = "Tuner", .id = "org.ztk.tuner", .microphone = true }, true, "", "\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Tune the strings.</string>\n");
+    defer tt.allocator.free(own);
+    try tt.expectEqual(@as(usize, 1), std.mem.count(u8, own, "NSMicrophoneUsageDescription"));
+    try tt.expect(std.mem.indexOf(u8, own, "Tune the strings.") != null);
 }
