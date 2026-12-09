@@ -234,6 +234,12 @@ pub const App = struct {
     script_top: bool = false,
     /// True while the App is deleted: no Destroy binding runs.
     closing: bool = false,
+    /// The state of the dialog that asks for a capability (capask.zig),
+    /// in a run with a window.
+    capask: ?*@import("capask.zig").State = null,
+    /// Above 0 while `event generate` or `ztk::inject` gives an event:
+    /// a sealed widget drops it (capask.zig).
+    synthetic: u32 = 0,
     /// The count of frames that were drawn.
     frames: u64 = 0,
     /// `run` returns after this count of frames.
@@ -774,12 +780,13 @@ pub const App = struct {
     /// The widget of a path, when it is alive.
     pub fn find(app: *App, path: []const u8) ?*Widget {
         const w = app.widgets.get(path) orelse return null;
-        return if (w.alive()) w else null;
+        return if (w.alive() and !w.sealed) w else null;
     }
 
     /// The widget of a path, also when it is in the state `destroying`.
     pub fn lookup(app: *App, path: []const u8) ?*Widget {
-        return app.widgets.get(path);
+        const w = app.widgets.get(path) orelse return null;
+        return if (w.sealed) null else w;
     }
 
     /// Starts a stretch of Zig code that holds widget pointers across a

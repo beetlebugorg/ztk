@@ -198,7 +198,8 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const a = it.alloc();
     if (argv.len == 1) {
         const c = app.focus.current orelse return Value.empty;
-        if (!app.focus.window_focused) return Value.empty;
+        // A script does not see the focus in a dialog of ztk (capask.zig).
+        if (!app.focus.window_focused or c.sealed) return Value.empty;
         return .{ .str = try a.dupe(u8, c.path) };
     }
     const first = try it.str(argv[1]);
@@ -210,7 +211,7 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         switch (which) {
             0 => {
                 const c = app.focus.current orelse return Value.empty;
-                if (!app.focus.window_focused) return Value.empty;
+                if (!app.focus.window_focused or c.sealed) return Value.empty;
                 return .{ .str = try a.dupe(u8, c.path) };
             },
             1 => {
@@ -219,7 +220,8 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             },
             else => {
                 const top = w.toplevel();
-                const c = app.focus.current orelse top;
+                const cur = app.focus.current orelse top;
+                const c = if (cur.sealed) top else cur;
                 return .{ .str = try a.dupe(u8, c.path) };
             },
         }

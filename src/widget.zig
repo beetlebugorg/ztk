@@ -144,6 +144,10 @@ pub const Widget = struct {
     text_changed: bool = false,
     /// The hold of the width of the widget (`layout.holdWidth`).
     hold: Hold = .{},
+    /// A widget of a dialog of ztk that no script reaches (capask.zig):
+    /// `App.find` and `App.lookup` do not give it, it has no command, and
+    /// it runs no binding.
+    sealed: bool = false,
     /// The move of the widget to its new place (`layout.slideOffset`).
     slide: ?Slide = null,
     /// The place of the widget in the last paint, and the frame of its
@@ -523,6 +527,8 @@ fn commandWidget(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.interp.
     const found = c orelse return null;
     if (!isWidgetCommand(found)) return null;
     const h: *Handle = @ptrCast(@alignCast(found.ctx orelse return null));
+    // A sealed widget has no command for a script (capask.zig).
+    if (h.widget) |w| if (w.sealed) return null;
     return h.widget;
 }
 

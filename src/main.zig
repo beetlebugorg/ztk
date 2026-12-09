@@ -1474,6 +1474,26 @@ fn mainHost(init: std.process.Init) !void {
             }
         }
     }
+    // A run with a window asks for a capability at its first use
+    // (capask.zig). A script gets the capabilities of its lines in the
+    // store of "Always allow" at the start.
+    if (!headless and !shell_mode and !mcp and !mcp_window and own_app == null and in_bundle == null and !harness and !top_mode and web_check_ms == null and !from_url) {
+        const home = init.environ_map.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME");
+        var store: ztk.capask.Store = .none;
+        if (run_prep) |p| {
+            store = .{ .project = p.code };
+        } else if (run_payload == null and path.len > 0 and !ztk.wasmapp.isModule(path)) {
+            if (Io.Dir.cwd().realPathFileAlloc(io, path, arena)) |real| {
+                const key = ztcl.scriptallow.hash(real, text);
+                store = .{ .script = key };
+                const bits = ztk.capask.storedScript(io, arena, home, &key);
+                if (bits != 0) try it.allow(bits);
+            } else |_| {}
+        }
+        const name = if (run_prep) |p| p.name else std.fs.path.basename(if (path.len == 0) "the script" else path);
+        try ztk.capask.install(app, .{ .io = io, .home = home, .name = name, .store = store });
+    }
+    defer ztk.capask.deinit(app);
     var status: u8 = 0;
     if (app.runScript(text)) |_| {
         if (time_ms) |ms| if (head) |h| {
@@ -1510,7 +1530,9 @@ fn mainHost(init: std.process.Init) !void {
         // Allow runs the program again with the capability.
         if (e == error.TclError and !headless and !shell_mode and !mcp and !mcp_window and own_app == null) {
             if (ztk.errreport.missing(it.str(it.result) catch "")) |m| {
-                if (askPermission(&it, m, path)) {
+                // The dialog of capask.zig asked already for a command.
+                const asked = app.capask != null and !std.mem.eql(u8, m.cap, "env");
+                if (!asked and askPermission(&it, m, path)) {
                     var again: std.ArrayList([]const u8) = .empty;
                     try withCapability(arena, &again, args, m.cap);
                     err.flush() catch {};

@@ -45,7 +45,7 @@ pub fn bitsOf(allow: []const []const u8) ?u32 {
     return bits;
 }
 
-fn asker(io: Io, a: std.mem.Allocator, home: ?[]const u8) consent.Asker {
+pub fn asker(io: Io, a: std.mem.Allocator, home: ?[]const u8) consent.Asker {
     const S = struct {
         var in: Io.Reader = .fixed("");
         var buf: [64]u8 = undefined;

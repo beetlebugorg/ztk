@@ -114,6 +114,7 @@ pub const splash = @import("splash.zig");
 pub const observe = @import("observe.zig");
 pub const runproject = @import("runproject.zig");
 pub const runperm = @import("runperm.zig");
+pub const capask = @import("capask.zig");
 /// The Zig API: the main entry point (docs/dev/zig-api.md). Its names
 /// are also at the root, so an app writes `ztk.Button.create`. A test
 /// below checks that each public name of `api` is here too.
@@ -307,6 +308,7 @@ test {
     if (comptime test_group == 0 or test_group == 2) {
         _ = @import("hotkey.zig");
         _ = @import("tests/dialogs.zig");
+        _ = @import("tests/capask.zig");
         _ = @import("tests/locale.zig");
         _ = @import("a11y.zig");
         _ = @import("tests/a11y.zig");
