@@ -55,6 +55,7 @@ pub const Recording = struct {
         /// `uv` is a place in the image page: a restart of the atlas
         /// makes it stale (`Atlas.epoch`).
         image: struct { r: geom.Rect, uv: [4]f32, opacity: f32 },
+        external: struct { r: geom.Rect, id: u32, w: u32, h: u32, opacity: f32 },
         /// The pixels of `src` belong to the photo; a new version of the
         /// photo invalidates its widget.
         image_tiles: struct { src: scene.ImageSrc, rect: [4]f32, opacity: f32, nearest: bool, origin: [2]f32 },
@@ -128,6 +129,7 @@ pub const Recording = struct {
                 _ = try b.textTurned(atlas, &rn, x.ox + d[0], x.oy + d[1], x.turn, x.color);
             },
             .image => |x| try b.image(x.r, x.uv, x.opacity),
+            .external => |x| try b.external(x.r, x.id, x.w, x.h, x.opacity),
             .image_tiles => |x| {
                 const d = delta(x.origin, b.origin());
                 _ = try b.imageTiles(atlas, x.src, moved(x.rect, d), x.opacity, x.nearest);

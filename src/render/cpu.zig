@@ -41,13 +41,32 @@ pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Ima
     var pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
     pages.mesh_pts = scene.mesh_pts.items;
     pages.mesh_idx = scene.mesh_idx.items;
+    // The external images of the atlas (`text/external.zig`), for the quads
+    var exts: [max_exts]raster.Ext = undefined;
+    if (atlas) |a| {
+        // The copies of a render side, or the pixels that the owners gave on
+        // the UI side, for a draw of the UI thread such as `ztk::snapshot`.
+        var n: usize = 0;
+        for (a.ext.images.items) |im| if (n < max_exts) {
+            exts[n] = .{ .id = im.id, .w = im.w, .h = im.h, .pixels = im.pixels.ptr };
+            n += 1;
+        };
+        for (a.ext.live.items) |im| if (n < max_exts) {
+            exts[n] = .{ .id = im.id, .w = im.w, .h = im.h, .pixels = im.pixels.ptr };
+            n += 1;
+        };
+        pages.exts = exts[0..n];
+    }
     if (raster_lib) {
         const q = scene.quads.items;
-        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, out.pixels.ptr, out.width, out.height, &region);
+        ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, pages.exts.ptr, pages.exts.len, out.pixels.ptr, out.width, out.height, &region);
     } else {
         raster.renderRegion(scene.quads.items, scene.clear, pages, out.*, region);
     }
 }
+
+/// The most external images of one draw.
+const max_exts = 32;
 
 /// The most threads of `renderBands`.
 pub const max_bands = 8;
@@ -92,6 +111,8 @@ extern fn ztk_raster_render(
     mesh_pts_len: usize,
     mesh_idx: [*]const u32,
     mesh_idx_len: usize,
+    exts: [*]const raster.Ext,
+    exts_len: usize,
     pixels: [*]u8,
     width: u32,
     height: u32,

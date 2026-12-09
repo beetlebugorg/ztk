@@ -1206,6 +1206,7 @@ fn paintAll(b: *Builder, atlas: *atlas_mod.Atlas, fonts: *font_mod.Fonts, big: [
     const texels = [16]u8{ 204, 51, 51, 255, 255, 255, 255, 255, 255, 255, 255, 255, 51, 102, 204, 255 };
     const uv = (try atlas.image(0x51, 2, 2, &texels)).?;
     try b.image(.{ .x = 80, .y = 40, .w = 16, .h = 16 }, uv, 0.8);
+    try b.external(.{ .x = 100, .y = 40, .w = 24, .h = 16 }, 9, 48, 32, 0.9);
     _ = try b.imageTiles(atlas, .{ .key = 0x52, .width = big_w, .height = big_h, .rgba = big }, b.deviceRect(.{ .x = 110, .y = 40, .w = 60, .h = 12 }), 1, false);
     const f = try fonts.get(.{ .size = 13 }, b.scale);
     const run = try shape_mod.cached(fonts, f, "Rec 7");

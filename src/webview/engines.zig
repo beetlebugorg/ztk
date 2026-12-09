@@ -151,6 +151,15 @@ pub fn takeFrame(v: View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Alloc
     };
 }
 
+/// The part (x, y, w, h) of the frame that the last `takeFrame` changed,
+/// or null for all of it. Only Chromium gives the parts that changed.
+pub fn lastDirty(v: View) ?[4]u32 {
+    return switch (v) {
+        .system => null,
+        .chromium => |c| cef.lastDirty(c),
+    };
+}
+
 /// The kind of the value of `-engine`, or null for a bad value.
 pub fn kindOf(text: []const u8) ?Kind {
     if (text.len == 0 or std.mem.eql(u8, text, "system")) return .system;

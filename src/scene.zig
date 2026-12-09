@@ -22,7 +22,11 @@ pub const Quad = @import("raster").Quad;
 
 /// A region of a page of the atlas with its new bytes: rows of `w` bytes
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
-pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false };
+/// A patch with `ext` is a part of the external image of that id, of
+/// size `ext_w` by `ext_h`, in rows of `w * 4` bytes; a size of 0 frees
+/// the image (`text/external.zig`). The three fields of 16 bits fit in
+/// the padding after `rgba`, so a patch stays 40 bytes.
+pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false, ext: u16 = 0, ext_w: u16 = 0, ext_h: u16 = 0 };
 
 /// The materials of the system that the CSS property `backdrop` names
 /// (ztk#1073). A backend with materials shows the material under each
@@ -253,6 +257,7 @@ pub const Scene = struct {
                 .shadow => "shadow",
                 .glyph => "glyph",
                 .image => "image",
+                .ext => "ext",
                 .hole => "hole",
                 .mesh => "mesh",
                 .ramp => "ramp",
@@ -1055,6 +1060,22 @@ pub const Builder = struct {
         var q = b.base(.image, rect);
         q.uv = uv;
         q.params[3] = opacity;
+        try b.scene.quads.append(b.gpa, q);
+    }
+
+    /// Adds the quad of the external image `id` (`text/external.zig`) of
+    /// `w` by `h` texels, stretched to `r`. The atlas has the pixels.
+    pub fn external(b: *Builder, r: geom.Rect, id: u32, w: u32, h: u32, opacity: f32) !void {
+        if (b.failed) return error.NestingTooDeep;
+        b.note(.{ .external = .{ .r = r, .id = id, .w = w, .h = h, .opacity = opacity } });
+        const rect = b.deviceRect(r);
+        if (rect[2] <= 0 or rect[3] <= 0 or w == 0 or h == 0) return;
+        const vis = intersect(rect, b.clip);
+        if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
+        var q = b.base(.ext, rect);
+        q.uv = .{ 0, 0, @floatFromInt(w), @floatFromInt(h) };
+        q.params[3] = opacity;
+        q.mesh = .{ id, 0 };
         try b.scene.quads.append(b.gpa, q);
     }
 

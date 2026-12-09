@@ -198,6 +198,14 @@ pub fn patchDamage(cur: []const scene.Quad, patches: []const scene.AtlasPatch, w
     if (patches.len == 0) return;
     for (cur) |*q| {
         const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
+        if (kind == .ext) {
+            // An external image: the quad shows its whole image.
+            for (patches) |p| if (p.ext == q.mesh[0]) {
+                out.add(raster.quadBounds(q, width, height));
+                break;
+            };
+            continue;
+        }
         if (kind != .glyph and kind != .image and kind != .ramp) continue;
         // One texel more on each side, for the filter of an image.
         const tu0 = q.uv[0] - 1;
@@ -205,7 +213,7 @@ pub fn patchDamage(cur: []const scene.Quad, patches: []const scene.AtlasPatch, w
         const tu1 = q.uv[0] + @max(q.uv[2], q.rect[2]) + 1;
         const tv1 = q.uv[1] + @max(q.uv[3], q.rect[3]) + 1;
         for (patches) |p| {
-            if (p.rgba != (kind != .glyph)) continue;
+            if (p.ext != 0 or p.rgba != (kind != .glyph)) continue;
             const px0: f32 = @floatFromInt(p.x);
             const py0: f32 = @floatFromInt(p.y);
             const px1: f32 = @floatFromInt(p.x + p.w);

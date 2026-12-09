@@ -25,6 +25,7 @@ The commands of a recording are the calls of the Builder with their arguments as
 | `text` | `text` | the font and a copy of the glyphs of the run, the point, the color |
 | `textTurned` | `text_turned` | the same, with the turn and the origin in device pixels |
 | `image` | `image` | the rect, the place in the image page, the opacity |
+| `external` | `external` | the rect, the id and the size of the external image, the opacity |
 | `imageTiles` | `image_tiles` | the key, the size, and the pixels of the photo, the rect in device pixels, the opacity, the filter |
 | `meshDevice` | `mesh` | a copy of the mesh, the color, the opacity, the half width, the clip in device pixels |
 | `pushOffset`, `popOffset` | `offset`, `pop_offset` | the offset |

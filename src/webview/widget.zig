@@ -7,8 +7,12 @@
 //! web process. An engine that draws offscreen (WebKitGTK) sends frames;
 //! the widget keeps the last frame in its own RGBA buffer and draws it
 //! as an image of the image page. The frame has the size of the content
-//! box in device pixels, up to the size that the image page holds in one
-//! piece (`max_side`); a larger widget gets a frame at a smaller scale.
+//! box in device pixels. Where the renderer draws external images
+//! (`Platform.VTable.external_images`, `text/external.zig`), the frame is
+//! an external image with a texture of its own, up to `ext_max_side` on a
+//! side, and a new frame moves only the part that changed. Elsewhere the
+//! frame goes in the image page, up to the size that the page holds in
+//! one piece (`max_side`); a larger widget gets a frame at a smaller scale.
 //! On the headless backend, and with no engine in the build, the widget
 //! is a placeholder: a box with the URL.
 //!
@@ -56,6 +60,18 @@ const bridge_js: [:0]const u8 = @embedFile("bridge.js");
 /// The largest side of a frame in device pixels: the image page holds
 /// a frame of this size in one piece.
 const max_side: f32 = 1020;
+
+/// The largest side of a frame that is an external image: a texture of
+/// 8192 texels on a side works on each GPU of the renderers.
+const ext_max_side: f32 = 8192;
+
+/// The id of the external image of the next view; 0 is no image.
+var next_ext: u32 = 0;
+
+fn newExtId() u32 {
+    next_ext = if (next_ext >= @import("../text/external.zig").max_id) 1 else next_ext + 1;
+    return next_ext;
+}
 
 pub const specs = [_]Spec{
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#ffffff", .from_style = true, .style_prop = .background },
@@ -139,6 +155,8 @@ const Data = struct {
     pw: u32 = 0,
     ph: u32 = 0,
     version: u32 = 0,
+    /// The id of the external image of the frame, or 0.
+    ext: u32 = 0,
     /// The size and the zoom that the engine has.
     sent: [3]f32 = .{ 0, 0, 0 },
     /// The device pixels in a logical pixel at the last paint.
@@ -229,11 +247,27 @@ fn envOn(comptime name: [:0]const u8) bool {
     return std.mem.eql(u8, std.mem.span(v), "1");
 }
 
+fn externalImages(w: *const Widget) bool {
+    return w.app.platform.vtable.external_images;
+}
+
+/// Gives a new frame to the external image of the view: the part that
+/// changed, or all of it (`text/external.zig`).
+fn giveFrame(w: *Widget, d: *Data, dirty: ?[4]u32) void {
+    const gpa = w.app.gpa;
+    const ext = &w.app.atlas.ext;
+    if (d.pw > @import("../text/external.zig").max_side or d.ph > @import("../text/external.zig").max_side) return;
+    if (d.ext == 0) d.ext = newExtId();
+    ext.set(gpa, d.ext, d.pw, d.ph, d.pixels.items) catch return;
+    ext.mark(gpa, d.ext, dirty orelse .{ 0, 0, d.pw, d.ph }) catch {};
+}
+
 fn deinit(w: *Widget) void {
     const d = data(w);
     const gpa = w.app.gpa;
     d.url.deinit(gpa);
     d.title.deinit(gpa);
+    if (d.ext != 0) w.app.atlas.ext.drop(gpa, d.ext) catch {};
     d.pixels.deinit(gpa);
     freeMap(gpa, &d.binds);
     freeMap(gpa, &d.ons);
@@ -385,7 +419,8 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     if (ensureView(w)) |v| {
         const lw: f32 = @floatFromInt(r.w);
         const lh: f32 = @floatFromInt(r.h);
-        const zoom = @min(b.scale, @min(max_side / lw, max_side / lh));
+        const side = if (externalImages(w)) ext_max_side else max_side;
+        const zoom = @min(b.scale, @min(side / lw, side / lh));
         const size = [3]f32{ @round(lw * zoom), @round(lh * zoom), zoom };
         if (!std.mem.eql(f32, &size, &d.sent)) {
             d.sent = size;
@@ -394,6 +429,7 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
         }
     }
     if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
+    if (d.ext != 0 and externalImages(w)) return b.external(r, d.ext, d.pw, d.ph, st.opacity);
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
     _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(r), st.opacity, false);
 }
@@ -536,6 +572,7 @@ fn handle(w: *Widget, m: hub.Msg) !void {
                 d.pw = size[0];
                 d.ph = size[1];
                 d.version +%= 1;
+                if (externalImages(w)) giveFrame(w, d, engine.lastDirty(v));
                 w.invalidate(.{});
             }
         },
