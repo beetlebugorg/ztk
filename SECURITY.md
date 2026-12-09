@@ -30,9 +30,10 @@ The `ztk` program turns on three capabilities of ztcl with no flag. `src/main.zi
 | `channels` | `open`, `source`, `read`, `gets`, `puts` to a channel, and the other channel commands. `image create photo -file` reads its file through `open`. | On |
 | `clock` | `clock`, `time`, and `timerate`. | On |
 | `hotkey` | `ztk::hotkey`: global shortcuts of the desktop. This grant is of ztk, and ztcl has no such capability. | Off |
+| `webview` | `ztk::webview`: a page of the web view of the system, which reaches the network and the files of its origin. This grant is of ztk. | Off |
 | The other capabilities of ztcl | `socket`, `exec`, `env`, `thread`, `event`, `package`, and the others of the [table of ztcl](https://beetlebug.org/ztcl/security/#capabilities). | Off |
 
-`--allow a,b` turns on more capabilities, with the names of the `ztcl` runner and `hotkey`. As in ztcl, `exec` includes `env`: a program of `exec` reads the environment anyway, so `--allow exec` also gives the array `env`, and `exec` and `auto_execok` search the `PATH` of the process. These commands work with no capability:
+`--allow a,b` turns on more capabilities, with the names of the `ztcl` runner, `hotkey`, and `webview`. As in ztcl, `exec` includes `env`: a program of `exec` reads the environment anyway, so `--allow exec` also gives the array `env`, and `exec` and `auto_execok` search the `PATH` of the process. These commands work with no capability:
 
 - `after`, `update`, and the event loop of the window.
 - `interp create`. At its first call, the ztk library turns on the capability `interp` of ztcl. A child interpreter never has more capabilities than its parent, so a child gets no host access from it.
@@ -77,7 +78,7 @@ The JIT of ztcl is on. A macOS app of `ztk bundle` has the entitlement `com.appl
 
 - The URL on the command line must start with `https://`. The file has at most 64 MB and must start with the magic number of WebAssembly. A Tcl script from a URL does not run.
 - The interpreter has no capability of ztcl. `--allow` and `--root` with a URL are an error.
-- Before the module starts, the sandbox removes each command that reaches outside the window of the app: `send`, `interp`, `package`, `source`, `open`, `file`, `exec`, `socket`, `load`, the file dialogs, `ztk::hotkey`, `ztk::tray`, `ztk::recent`, `ztk::taskbar`, `ztk::dnd`, `ztk::toast`, `ztk::terminal`, `ztk::inject`, `ztk::snapshot`, `ztk::debug`, the commands of `ztk::mac` and `ztk::win`, and each `ztcl::` command except `ztcl::wasm`.
+- Before the module starts, the sandbox removes each command that reaches outside the window of the app: `send`, `interp`, `package`, `source`, `open`, `file`, `exec`, `socket`, `load`, the file dialogs, `ztk::hotkey`, `ztk::tray`, `ztk::recent`, `ztk::taskbar`, `ztk::dnd`, `ztk::toast`, `ztk::terminal`, `ztk::webview`, `ztk::inject`, `ztk::snapshot`, `ztk::debug`, the commands of `ztk::mac` and `ztk::win`, and each `ztcl::` command except `ztcl::wasm`.
 - The app has its own clipboard. It does not read and does not write the clipboard of the system.
 - The memory limit is 1 GiB for the interpreter and the module.
 
@@ -104,6 +105,7 @@ A script in the `ztk` program reaches parts of the desktop through the backend o
 | Drag and drop | Get the paths of the files and the text that the user drops on a window of `ztk::dnd`. Start a drag out of a window. | [`ztk::dnd`](docs/commands/dnd.md) |
 | File dialogs | Show the dialog of the system and get the path that the user picks. | They need `file`. On Linux they go through the `FileChooser` portal when the session bus has one. |
 | Global shortcuts | Get a key of the desktop with `ztk::hotkey`. | Only with `--allow hotkey`. |
+| Web pages | Show a page of the web view of the system with `ztk::webview`, and call the commands of `bind` from its JavaScript. | Only with `--allow webview`. [`ztk::webview`](docs/commands/webview.md) |
 | The tray, the taskbar, recent documents, and notifications | `ztk::tray`, `ztk::taskbar`, `ztk::recent`, and `ztk::toast`. | [The ztk:: commands](docs/commands/README.md) |
 
 ## Tools that drive the UI

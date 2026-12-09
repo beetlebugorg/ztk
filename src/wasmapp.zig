@@ -122,7 +122,7 @@ const sandbox_script =
     \\    send interp package zipfs source cd pwd glob open file exec socket load
     \\    tk_getOpenFile tk_getSaveFile tk_chooseDirectory
     \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast
-    \\    ztk::terminal ztk::inject ztk::snapshot ztk::debug
+    \\    ztk::terminal ztk::webview ztk::inject ztk::snapshot ztk::debug
     \\} { catch {rename $ztk_c {}} }
     \\foreach ztk_c [concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*] [info commands ::ztcl::*]] {
     \\    if {$ztk_c ne "::ztcl::wasm"} { catch {rename $ztk_c {}} }

@@ -17,6 +17,44 @@ after 1000 {.w emit clock [clock format [clock seconds] -format %T]}
 
 [`ztk::webview`](../commands/webview.md) has each option, subcommand, and error.
 
+The same view in the other languages of ztk ([the Zig API](../zig-api.md)). The native API loads pages, moves in the history, and sends events to the page; the calls of the page to the app are in Tcl.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+ztk::webview .w -width 360 -height 220
+pack .w -fill both -expand 1
+.w load https://example.org/
+```
+
+<!-- tab: Zig -->
+
+```zig
+const w = try ztk.Webview.create(&ui, ui.root(), .{ .width = 360, .height = 220 });
+try w.pack(.{ .fill = .both, .expand = true });
+try w.load(.{ .url = "https://example.org/" });
+```
+
+<!-- tab: Go -->
+
+```go
+w, _ := ztk.NewWebview(ztk.Root(), ztk.WebviewOptions{Width: ztk.Ptr(360), Height: ztk.Ptr(220)})
+w.Pack(ztk.Pack{})
+w.Load(ztk.WebviewPage{Url: ztk.Ptr("https://example.org/")})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let w = ztk.webview(&ztk.root(), WebviewOptions { width: Some(360), height: Some(220), ..Default::default() })?;
+w.w.pack(Pack::default())?;
+w.load(&WebviewPage { url: Some("https://example.org/".into()), ..Default::default() })?;
+```
+
+<!-- end tabs -->
+
 ### The grant
 
 A page can reach the network and the files of its origin, so the web view is a capability of the embedder. It is off by default. The `ztk` program turns it on with `--allow webview`. An embedder of the library sets `Options.webview` of the `App`. With no grant, `ztk::webview` gives an error with the code `ZTK WEBVIEW GRANT`.
@@ -73,3 +111,19 @@ package require ztcl::json
 | Headless | none | A box with the URL. The calls of the page do not run. |
 
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
+
+### Speed
+
+The view is made at the first paint of the widget, so a web view that never shows costs no engine. A call goes through the message channel of the engine, and no timer polls it. These are the times of `tests/webview/bench.tcl` on Linux, with WebKitGTK 2.54.1 in a headless Weston, on an Intel Core i7-6700K (2026-12-08):
+
+| Measure | Time |
+|---|---|
+| `ztk.call` of the page, a round trip of 10 bytes | 0.51 ms |
+| `ztk.call` of the page, a round trip of 1 MB | 74 ms |
+| `.w eval` of a small script, with its value | 0.68 ms |
+| `.w call` of a small function, with its value | 0.63 ms |
+| `.w call` with 1 MB in and out | 84 ms |
+| The create to the first frame | 420 ms to 730 ms |
+| The create to `<<WebviewLoaded>>` | 1000 ms |
+
+Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl`.

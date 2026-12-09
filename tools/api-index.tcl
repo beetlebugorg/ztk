@@ -19,7 +19,7 @@ set widgets {
     ttk::entry ttk::combobox ttk::spinbox ttk::scale ttk::scrollbar
     ttk::progressbar ttk::separator ttk::sizegrip ttk::labelframe
     ttk::notebook ttk::panedwindow ttk::menubutton ttk::treeview
-    ztk::terminal text
+    ztk::terminal ztk::webview text
 }
 set rows {}
 set n 0

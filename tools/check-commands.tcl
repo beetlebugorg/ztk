@@ -216,7 +216,9 @@ if {$ztk ne ""} {
         set dir [expr {[string match docs/commands/wasm/* $src] ? [file join $root tests wasm] : $work}]
         set here [pwd]
         cd $dir
-        set failed [catch {exec $ztk --headless $file 2>@1} out]
+        # A command with a grant of ztk runs with that grant.
+        set grant [expr {$src eq "docs/commands/webview.md" ? {--allow webview} : {}}]
+        set failed [catch {exec $ztk --headless {*}$grant $file 2>@1} out]
         cd $here
         if {$failed} { lappend bad "$src: the example fails: [string range [string trim $out] end-299 end]" }
     }

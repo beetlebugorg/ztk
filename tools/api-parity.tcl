@@ -12,9 +12,9 @@
 # `-xy`; `a11y` is no Tk option.
 #
 # Use, from the top of the repository:
-#   zig-out/bin/ztk --headless --exit-after-frames 1 tools/api-parity.tcl report
+#   zig-out/bin/ztk --headless --exit-after-frames 1 --allow exec,webview tools/api-parity.tcl report
 #     prints the table of coverage in Markdown
-#   zig-out/bin/ztk --headless --exit-after-frames 1 tools/api-parity.tcl check
+#   zig-out/bin/ztk --headless --exit-after-frames 1 --allow exec,webview tools/api-parity.tcl check
 #     compares the counts of gaps with tools/api-parity.txt, and exits
 #     with 1 when a count is larger. A smaller count prints the new
 #     line to put in the file.
@@ -42,7 +42,7 @@ foreach cmd {
     ttk::radiobutton ttk::entry ttk::combobox ttk::spinbox ttk::scale
     ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip
     ttk::labelframe ttk::notebook ttk::panedwindow ttk::menubutton
-    ttk::treeview ztk::terminal ztk::badge
+    ttk::treeview ztk::terminal ztk::badge ztk::webview
 } {
     if {[llength [info commands $cmd]] == 0} continue
     set w .parity[incr n]

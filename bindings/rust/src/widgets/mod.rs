@@ -40,6 +40,7 @@ mod ttk_menubutton;
 mod treeview;
 mod terminal;
 mod badge;
+mod webview;
 
 pub use frame::*;
 pub use label::*;
@@ -79,3 +80,4 @@ pub use ttk_menubutton::*;
 pub use treeview::*;
 pub use terminal::*;
 pub use badge::*;
+pub use webview::*;

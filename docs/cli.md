@@ -52,7 +52,7 @@ usage: ztk [flags] script.tcl [arguments]
   --dark                   the dark color scheme
   --theme NAME             the look: ember (the default), modern, classic, or another name of ztk::style themes
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
-  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on)
+  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey and webview of ztk
   --root DIR               the folder of the file commands (default: the paths of the host)
   --threads N           the most threads at one time at the level interp (default: 256)
   --threads-process N   the most threads at the level process (default: 32)

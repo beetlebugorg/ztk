@@ -19,11 +19,12 @@ pub fn table(comptime Feature: type) [names.len]Feature {
         .{ .name = "canvas", .kind = .commands, .commands = &.{"canvas"} },
         .{ .name = "treeview", .kind = .commands, .commands = &.{"ttk::treeview"} },
         .{ .name = "notebook", .kind = .commands, .commands = &.{"ttk::notebook"} },
+        .{ .name = "webview", .kind = .commands, .commands = &.{"ztk::webview"} },
     };
 }
 
 /// The names of the features, in the order of `table`.
-pub const names = [_][]const u8{ "text", "terminal", "canvas", "treeview", "notebook" };
+pub const names = [_][]const u8{ "text", "terminal", "canvas", "treeview", "notebook", "webview" };
 
 /// The index of the feature `name`, or null.
 pub fn index(name: []const u8) ?usize {

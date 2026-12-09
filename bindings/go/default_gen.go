@@ -196,6 +196,11 @@ func NewBadge(parent Widget, o BadgeOptions) (Badge, error) {
 	return Default().Badge(parent, o)
 }
 
+// NewWebview makes a webview in parent (ztk_webview_create).
+func NewWebview(parent Widget, o WebviewOptions) (Webview, error) {
+	return Default().Webview(parent, o)
+}
+
 // NewMessageBox shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
 func NewMessageBox(o MessageBox) (string, error) {
 	return Default().MessageBox(o)
