@@ -15,6 +15,9 @@
 //! no text widget has the focus. For a backend with `textCaret` (the
 //! candidates of an input method on iOS and Windows), `sync` gives the box of the
 //! insert cursor from `bbox insert` of the widget, when it changed.
+//! A widget with `wants_text` of its class (a web view on iOS) turns the
+//! input method on while the hook says so; it has no text, caret, or
+//! selection for the backend.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -63,6 +66,12 @@ pub const State = struct {
     }
 };
 
+/// True while the class hook `wants_text` says the widget takes typed text.
+fn wantsText(w: *const Widget) bool {
+    const hook = w.class.wants_text orelse return false;
+    return hook(w);
+}
+
 /// True for a widget for typed text: an entry, a spinbox, a combobox, or a text.
 pub fn isTextWidget(w: *const Widget) bool {
     const r = w.class.role;
@@ -92,9 +101,10 @@ fn shownBox(app: *App, w: *Widget) geom.Rect {
 /// Gives the backend the text widget with the focus, when it changed.
 pub fn sync(app: *App) void {
     const s = &app.text_input;
-    const f: ?*Widget = if (app.focus.current) |c| (if (c.alive() and isTextWidget(c)) c else null) else null;
+    const f: ?*Widget = if (app.focus.current) |c| (if (c.alive() and (isTextWidget(c) or wantsText(c))) c else null) else null;
     const win = if (f) |w| app.winOf(w.toplevel()) else null;
-    syncSelection(app, f, win);
+    const text_widget = if (f) |w| isTextWidget(w) else false;
+    syncSelection(app, if (text_widget) f else null, win);
     if (f == null) {
         if (!s.on) return;
         s.on = false;
@@ -102,9 +112,11 @@ pub fn sync(app: *App) void {
         return;
     }
     const target = win orelse return;
-    syncContext(app, f.?, target);
     const rect = shownBox(app, f.?);
-    syncCaret(app, f.?, target, rect);
+    if (text_widget) {
+        syncContext(app, f.?, target);
+        syncCaret(app, f.?, target, rect);
+    }
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);

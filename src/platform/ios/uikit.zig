@@ -899,7 +899,9 @@ pub const UIKit = struct {
     /// replaces the UTF-16 units A to B of the document with T, as
     /// autocorrect does, `<CARET>` prints the rectangle of
     /// `firstRectForRange:` of the selection, where the candidates of an
-    /// input method show, and another part is the text of `insertText:`.
+    /// input method show, `<RESPONDER>` prints whether the view is the
+    /// first responder, so the soft keyboard shows, and another part is
+    /// the text of `insertText:`.
     var test_text: ?[]const u8 = null;
 
     fn onTestText(view: Id, _: Sel) callconv(.c) void {
@@ -919,6 +921,10 @@ pub const UIKit = struct {
             objc.call(fn (Id, Sel, Id, textinput.NSRange) callconv(.c) void, view, "setMarkedText:selectedRange:", .{ text, textinput.NSRange{ .location = n, .length = 0 } });
         } else if (std.mem.eql(u8, part, "<UNMARK>")) {
             objc.send(view, "unmarkText", .{});
+        } else if (std.mem.eql(u8, part, "<RESPONDER>")) {
+            const on = objc.call(fn (Id, Sel) callconv(.c) bool, view, "isFirstResponder", .{});
+            const line: []const u8 = if (on) "ztk: test responder 1\n" else "ztk: test responder 0\n";
+            _ = std.c.write(2, line.ptr, line.len);
         } else if (std.mem.eql(u8, part, "<CARET>")) {
             if (objc.call(fn (Id, Sel) callconv(.c) ?Id, view, "selectedTextRange", .{})) |r| {
                 const c = objc.callStruct1(textinput.CGRect, Id, view, "firstRectForRange:", r);

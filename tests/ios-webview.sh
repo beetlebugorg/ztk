@@ -58,5 +58,27 @@ run() {
 
 run contract tests/webview/contract.tcl "webview contract:"
 run input tests/webview/input.tcl "webview input:"
+
+# keys NAME TAPS TEXT WANT: starts the app of tests/ios/webview-keys.tcl
+# with ZTK_TEST_TAPS and ZTK_TEST_TEXT, and checks the lines of the
+# responder and the last value of the field: WANT.
+app=$out/keys.app
+rm -rf "$app"
+zig-out/bin/ztk bundle -o "$app" --target "$target" --id org.ztk.webviewkeys --name WebviewKeys --allow webview tests/ios/webview-keys.tcl
+xcrun simctl install "$udid" "$app"
+keys() {
+    log=$out/keys-$1.txt
+    SIMCTL_CHILD_ZTK_TEST_TAPS="$2" SIMCTL_CHILD_ZTK_TEST_TEXT="$3" xcrun simctl launch --console-pty --terminate-running-process "$udid" org.ztk.webviewkeys >"$log" 2>&1 &
+    pid=$!
+    sleep 12
+    kill $pid 2>/dev/null || true
+    xcrun simctl terminate "$udid" org.ztk.webviewkeys 2>/dev/null || true
+    got="$(tr -d '\r' <"$log" | grep -a 'ztk: test responder' | sed 's/.*responder //' | tr '\n' ' ')value $(tr -d '\r' <"$log" | grep -a '^webview keys: value' | tail -1 | sed 's/^webview keys: value *//')"
+    if [ "$got" = "$4" ]; then echo "ok   keyboard: $1"; else echo "FAIL keyboard: $1: got {$got}, want {$4}"; fail=1; fi
+}
+# A tap on the field shows the keyboard, and its text goes in.
+keys field "@4000 50,25" "<RESPONDER>|hi|<BS>|X|<RESPONDER>" "1 1 value hX"
+# A tap on the page outside the field hides it.
+keys outside "@4000 50,25 @1000 160,150" "<RESPONDER>" "0 value "
 [ $fail = 0 ] && echo "PASS: ztk::webview on iOS" || echo "FAIL: ztk::webview on iOS"
 exit $fail

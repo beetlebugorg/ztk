@@ -69,6 +69,17 @@
     }
     window.scrollBy(dx, dy);
   };
+  // The soft keyboard of ztk shows while a field of the page has the
+  // focus: the engine hears of each change (the handler ztkInput).
+  let editing = false;
+  const tell = () => {
+    const on = editable(document.activeElement);
+    if (on === editing) return;
+    editing = on;
+    window.webkit.messageHandlers.ztkInput.postMessage(on ? '1' : '0');
+  };
+  document.addEventListener('focusin', tell, true);
+  document.addEventListener('focusout', () => setTimeout(tell, 0), true);
   window.__ztkIn = {
     // kind: 0 motion, 1 press, 2 release, 3 enter, 4 leave. b: the
     // button of Tk, 1 left, 2 middle, 3 right. n: the count of clicks.
