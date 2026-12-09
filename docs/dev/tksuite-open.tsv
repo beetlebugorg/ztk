@@ -233,19 +233,14 @@ bind.test	fail	bind-31.7	1	feature	a command, a subcommand, or an option that zt
 bind.test	fail	bind-32.3	1	bug	a difference from wish with no rule
 bind.test	fail	bind-32.4	1	bug	a difference from wish with no rule
 bind.test	fail	bind-32.6	1	feature	a command, a subcommand, or an option that ztk does not have
-bind.test	fail	bind-32.7	1	bug	a difference from wish with no rule
 bind.test	fail	bind-32.8	1	bug	a difference from wish with no rule
 bind.test	fail	bind-32.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.2	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.5	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.6	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.7	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.8	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.9	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.10	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.11	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.13	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.14	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.15	1	bug	a difference from wish with no rule
 bind.test	fail	bind-34.1	1	bug	a difference from wish with no rule
 bind.test	skip	bind-35.0	1	platform	a constraint of Windows or Aqua
@@ -808,9 +803,6 @@ entry.test	fail	entry-3.9	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.10	1	fonts	the metrics of the fonts of an X server
 entry.test	fail	entry-3.15	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.46	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-3.50.1	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.57	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.58	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.65	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.67	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.70	1	bug	a difference from wish with no rule
@@ -820,7 +812,6 @@ entry.test	fail	entry-3.76	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.80	1	bug	a difference from wish with no rule
 entry.test	fail	entry-3.86	1	bug	a difference from wish with no rule
 entry.test	fail	entry-5.4	1	bug	a difference from wish with no rule
-entry.test	fail	entry-5.5	1	bug	a difference from wish with no rule
 entry.test	fail	entry-5.7	1	bug	a difference from wish with no rule
 entry.test	skip	entry-5.8	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-5.9	1	fonts	the metrics of the fonts of an X server
@@ -848,7 +839,6 @@ entry.test	fail	entry-9.1	1	bug	a difference from wish with no rule
 entry.test	skip	entry-10.1	1	fonts	the metrics of the fonts of an X server
 entry.test	fail	entry-10.6	1	bug	a difference from wish with no rule
 entry.test	fail	entry-12.1	1	bug	a difference from wish with no rule
-entry.test	fail	entry-13.10	1	message	wish gives an error and ztk does not
 entry.test	skip	entry-13.11	1	platform	a constraint of Windows or Aqua
 entry.test	fail	entry-13.12	1	message	the error message differs from wish
 entry.test	skip	entry-13.13	1	platform	a constraint of Windows or Aqua
@@ -861,10 +851,6 @@ entry.test	skip	entry-13.19	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-13.20	1	fonts	the metrics of the fonts of an X server
 entry.test	fail	entry-13.21	1	bug	a difference from wish with no rule
 entry.test	skip	entry-13.26	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-14.1	1	bug	a difference from wish with no rule
-entry.test	fail	entry-14.2	1	bug	a difference from wish with no rule
-entry.test	fail	entry-14.3	1	bug	a difference from wish with no rule
-entry.test	fail	entry-15.1	1	bug	a difference from wish with no rule
 entry.test	skip	entry-16.1	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-16.2	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-16.3	1	platform	a constraint of Windows or Aqua
@@ -876,13 +862,11 @@ entry.test	fail	entry-19.17	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
 entry.test	fail	entry-20.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-20.4	1	bug	a difference from wish with no rule
-entry.test	fail	entry-21.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-22.2	1	bug	a difference from wish with no rule
 entry.test	fail	entry-23.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-24.1	1	bug	a difference from wish with no rule
 entry.test	fail	entry-25.3	1	bug	a difference from wish with no rule
 event.test	fail	event-3.1(click-drag)	1	bug	a difference from wish with no rule
-event.test	fail	event-3.2(click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-4.1(double-click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-4.2(double-click-drag)	1	bug	a difference from wish with no rule
 event.test	fail	event-5.1(triple-click-drag)	1	bug	a difference from wish with no rule
@@ -1362,7 +1346,6 @@ listbox.test	fail	listbox-3.126	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.1	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-4.2	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-4.3	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-4.4	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-4.5	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.6	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-4.8	1	bug	a difference from wish with no rule
@@ -1730,13 +1713,7 @@ safe.test	fail	safe-6.1	1	feature	a procedure of the library of Tk that ztk does
 safe.test	fail	safe-6.2	1	bug	a difference from wish with no rule
 safe.test	fail	safe-7.1	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-1.1	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.2	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.3	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-1.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.5	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.6	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.7	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.8	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-1.9	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-1.10	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-2.1	1	feature	`package require Tk` in a child interpreter
@@ -1760,13 +1737,7 @@ safePrimarySelection.test	fail	safePrimarySelection-3.8	1	bug	a difference from 
 safePrimarySelection.test	fail	safePrimarySelection-3.9	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-3.10	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-4.1	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.2	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.3	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-4.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.5	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.6	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.7	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.8	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-4.9	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-4.10	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-5.1	1	feature	`package require Tk` in a child interpreter
@@ -2058,9 +2029,6 @@ spinbox.test	fail	spinbox-3.9	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.10	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-3.15	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.46	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-3.50.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.57	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.58	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.65	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.67	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.70	1	bug	a difference from wish with no rule
@@ -2070,7 +2038,6 @@ spinbox.test	fail	spinbox-3.76	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.80	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-3.81	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-5.4	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-5.5	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-5.7	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-5.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-5.9	1	fonts	the metrics of the fonts of an X server
@@ -2094,7 +2061,6 @@ spinbox.test	fail	spinbox-8.18	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-9.1	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-10.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-12.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-13.10	1	message	wish gives an error and ztk does not
 spinbox.test	skip	spinbox-13.11	1	platform	a constraint of Windows or Aqua
 spinbox.test	fail	spinbox-13.12	1	message	the error message differs from wish
 spinbox.test	skip	spinbox-13.13	1	platform	a constraint of Windows or Aqua
@@ -2106,9 +2072,6 @@ spinbox.test	skip	spinbox-13.18	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.19	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-13.21	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-14.1	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-14.3	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-15.1	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-17.2	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-17.3	1	bug	a difference from wish with no rule
@@ -2120,7 +2083,6 @@ spinbox.test	fail	spinbox-20.8	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.9	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.10	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.12	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-23.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-24.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-25.1	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-25.3	1	bug	a difference from wish with no rule
@@ -2180,8 +2142,6 @@ text.test	fail	text-14.3	1	bug	a difference from wish with no rule
 text.test	fail	text-14.4	1	bug	a difference from wish with no rule
 text.test	fail	text-14.6	1	bug	a difference from wish with no rule
 text.test	fail	text-14.10	1	bug	a difference from wish with no rule
-text.test	fail	text-14.12	1	bug	a difference from wish with no rule
-text.test	fail	text-14.13	1	bug	a difference from wish with no rule
 text.test	fail	text-14.14	1	bug	a difference from wish with no rule
 text.test	fail	text-14.15	1	bug	a difference from wish with no rule
 text.test	fail	text-14.17	1	bug	a difference from wish with no rule
@@ -2617,7 +2577,6 @@ textMark.test	fail	textMark-8.3	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-1.4	1	message	wish gives an error and ztk does not
 textTag.test	fail	textTag-1.8	1	message	wish gives an error and ztk does not
 textTag.test	fail	textTag-2.9	1	bug	a difference from wish with no rule
-textTag.test	fail	textTag-2.10	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-3.10	1	message	the error message differs from wish
 textTag.test	fail	textTag-5.21	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-5.22	1	bug	a difference from wish with no rule
@@ -3636,7 +3595,6 @@ ttk/combobox.test	fail	combobox-1.1	1	message	wish gives an error and ztk does n
 ttk/combobox.test	fail	combobox-2.8	1	message	the error message differs from wish
 ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/entry.test	fail	entry-1.3	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-2.1.1	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-2.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.1	1	bug	a difference from wish with no rule
@@ -3644,9 +3602,6 @@ ttk/entry.test	fail	entry-3.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.3	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.4	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.6	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-4.1	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-4.3	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-4.4	1	message	wish gives an error and ztk does not
 ttk/entry.test	fail	entry-6.1	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-6.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-8.1	1	bug	a difference from wish with no rule

@@ -1,0 +1,1 @@
+- **An entry owns PRIMARY** (ztk#1851): an `entry` or `ttk::entry` with `-exportselection` owns PRIMARY when it has a selection, as in Tk. `selection get` reads the selected text, and a new owner clears the selection of the entry.
