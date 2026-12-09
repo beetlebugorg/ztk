@@ -1,0 +1,12 @@
+# The project of the title bar examples. Run it from this folder:
+#   ztk run            the sidebar layout
+#   ztk run tall       the tall title bar
+#   ztk run toolbar    the toolbar in the title bar
+format   1
+kind     app
+name     titlebar
+version  0.1.0
+tcl      9.1
+main     run.tcl
+files    {sidebar.tcl tall.tcl toolbar.tcl}
+allow    {}

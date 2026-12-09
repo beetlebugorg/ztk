@@ -1,0 +1,1 @@
+- **Examples:** The browser, observe-mock, web-notepad, titlebar, and qa-beta12 examples are projects, so `ztk run` in their folders starts them. `ztk run tall` and `ztk run toolbar` in examples/titlebar start the other two title bar examples. ztk takes ztcl at the commit where `allow` of a project takes `webview`, `chromium`, and `hotkey`.

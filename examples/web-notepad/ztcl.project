@@ -1,0 +1,9 @@
+# The project of the notepad. Run it from this folder:
+#   ztk run
+format   1
+kind     app
+name     notepad
+version  0.1.0
+tcl      9.1
+main     main.tcl
+allow    {file channels}

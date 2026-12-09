@@ -1,0 +1,10 @@
+# The project of the Observe mock-up. Run it from this folder:
+#   ztk run
+format   1
+kind     app
+name     observe-mock
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {charts.tcl data.tcl app.css}
+allow    {event}

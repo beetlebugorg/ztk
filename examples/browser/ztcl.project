@@ -1,0 +1,11 @@
+# The project of the browser example. Run it from this folder:
+#   ztk run
+#   ztk run -engine chromium   (after ztk get chromium)
+format   1
+kind     app
+name     browser
+version  0.1.0
+tcl      9.1
+main     main.tcl
+files    {address.tcl bookmarks.tcl data.tcl icons.tcl tabs.tcl toolbar.tcl web.tcl browser.css}
+allow    {event file channels webview chromium}
