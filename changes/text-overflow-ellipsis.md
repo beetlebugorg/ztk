@@ -1,0 +1,1 @@
+The style property `text-overflow: ellipsis` ends a line of a label, a button, a menu entry, a tab, or a cell that is wider than its box with an ellipsis, at a character. `clip`, the default, clips the line as before.
