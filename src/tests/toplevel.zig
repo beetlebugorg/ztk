@@ -294,3 +294,35 @@ test "toplevel: the first text with -setgrid holds the grid of its toplevel" {
         };
     }
 }
+
+test "toplevel: the least size is the request of the content, or the size of wm minsize" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 120 -height 80; pack .f; update");
+    var m = h.head.minSize(h.win);
+    try t.expectEqual(@as(i32, 120), m.w);
+    try t.expectEqual(@as(i32, 80), m.h);
+    // The request grows, and the least size with it.
+    _ = try h.eval(".f configure -width 150; update");
+    m = h.head.minSize(h.win);
+    try t.expectEqual(@as(i32, 150), m.w);
+    // wm minsize chooses the least size, and wm minsize gives it back.
+    _ = try h.eval("wm minsize . 40 30; update");
+    m = h.head.minSize(h.win);
+    try t.expectEqual(@as(i32, 40), m.w);
+    try t.expectEqual(@as(i32, 30), m.h);
+    _ = try h.eval(".f configure -width 200; update");
+    try t.expectEqual(@as(i32, 40), h.head.minSize(h.win).w);
+    const got = try h.eval("wm minsize .");
+    try t.expectEqualStrings("40 30", got);
+}
+
+test "toplevel: with no propagation, the least size is that of Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("pack propagate . 0; frame .f -width 120 -height 80; pack .f; update");
+    try t.expectEqual(@as(i32, 1), h.head.minSize(h.win).w);
+    try t.expectEqualStrings("1 1", try h.eval("wm minsize ."));
+}

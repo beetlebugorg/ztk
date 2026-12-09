@@ -21,6 +21,12 @@ pub const State = struct {
     /// The size that the script set, or null.
     geometry: ?geom.Size = null,
     minsize: geom.Size = .{ .w = 1, .h = 1 },
+    /// True after `wm minsize` with a size: the script chose the least
+    /// size. Else the least size is the requested size of the content
+    /// (`App.syncMinSize`), so a smaller window never cuts it off.
+    minsize_set: bool = false,
+    /// The least size that the backend has, or null before the first.
+    min_sent: ?geom.Size = null,
     maxsize: geom.Size = .{ .w = 10000, .h = 10000 },
     resizable: [2]bool = .{ true, true },
     /// The script of WM_DELETE_WINDOW, owned.
@@ -276,7 +282,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[0])});
         const ht = options.parsePixels(try it.str(args[1]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[1])});
         cur.* = .{ .w = wd, .h = ht };
-        if (is_min) if (app.winOf(w)) |win| app.platform.vtable.setMinSize(app.platform.ptr, win, cur.*);
+        // The next frame gives the backend the least size (App.syncMinSize).
+        if (is_min) st.minsize_set = true;
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         return Value.empty;
     }

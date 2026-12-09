@@ -1546,6 +1546,22 @@ pub const App = struct {
         _ = layout.run(top);
     }
 
+    /// The least size of a toplevel: the size of `wm minsize`, or, with no
+    /// `wm minsize`, the size that its content requests, so that a user
+    /// who makes the window smaller does not cut the content off. A
+    /// toplevel whose geometry does not propagate (`pack propagate . 0`)
+    /// keeps the least size of Tk, 1x1. The backend gets the size when it
+    /// changes, also a size of `wm minsize` from before the window.
+    fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
+        const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
+            .w = std.math.clamp(top.req.w, 1, @max(wms.maxsize.w, 1)),
+            .h = std.math.clamp(top.req.h, 1, @max(wms.maxsize.h, 1)),
+        } else .{ .w = 1, .h = 1 };
+        if (wms.min_sent) |old| if (old.w == want.w and old.h == want.h) return;
+        wms.min_sent = want;
+        app.platform.vtable.setMinSize(app.platform.ptr, win, want);
+    }
+
     /// Restyles a toplevel when its width crossed a `min-width` or
     /// `max-width` of a media query. The restyle marks the measure flags,
     /// so the relayout loop of `frame` lays the window out again.
@@ -1598,6 +1614,7 @@ pub const App = struct {
         app.stats.end(.layout, wall.*());
         app.fitTop(top, wms);
         app.mediaCheck(top, wms);
+        app.syncMinSize(top, wms, win);
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
@@ -1615,6 +1632,7 @@ pub const App = struct {
             _ = layout.run(top);
             app.fitTop(top, wms);
             app.mediaCheck(top, wms);
+            app.syncMinSize(top, wms, win);
             top.dirty.measure = false;
             top.dirty.layout = false;
             app.reportGeometry(top);
