@@ -415,7 +415,7 @@ fn solveAxis(gpa: std.mem.Allocator, c: *const Container, axis: Axis, n: usize, 
     for (c.slaves.items, items) |s, *it| {
         const cell = cellOf(s).?;
         if (axis == .x) {
-            it.* = .{ .first = cell.column, .span = cell.columnspan, .size = num.px(@as(i64, s.req.w) + 2 * @as(i64, cell.ipadx) + cell.padx[0] + cell.padx[1]) };
+            it.* = .{ .first = cell.column, .span = cell.columnspan, .size = num.px(@as(i64, widget_mod.layoutWidth(s)) + 2 * @as(i64, cell.ipadx) + cell.padx[0] + cell.padx[1]) };
         } else {
             it.* = .{ .first = cell.row, .span = cell.rowspan, .size = num.px(@as(i64, s.req.h) + 2 * @as(i64, cell.ipady) + cell.pady[0] + cell.pady[1]) };
         }
@@ -485,7 +485,7 @@ fn arrange(w: *Widget) void {
         const cy1 = l.y0 + l.row_off[r0 + cell.rowspan] - cell.pady[1];
         const aw = cx1 - cx0;
         const ah = cy1 - cy0;
-        var width = num.add(s.req.w, num.px(2 * @as(i64, cell.ipadx)));
+        var width = num.add(widget_mod.layoutWidth(s), num.px(2 * @as(i64, cell.ipadx)));
         var height = num.add(s.req.h, num.px(2 * @as(i64, cell.ipady)));
         if (cell.sticky.e and cell.sticky.w) width = aw;
         if (cell.sticky.n and cell.sticky.s) height = ah;

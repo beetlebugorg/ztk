@@ -256,7 +256,7 @@ fn itemOf(s: *Widget) solve.Item {
     const m = e.margin orelse .{ f.margin.top, f.margin.right, f.margin.bottom, f.margin.left };
     const basis = e.basis orelse f.basis;
     return .{
-        .content = .{ @floatFromInt(s.req.w), @floatFromInt(s.req.h) },
+        .content = .{ @floatFromInt(widget_mod.layoutWidth(s)), @floatFromInt(s.req.h) },
         .size = .{ opt(f.width), opt(f.height) },
         .min = .{ @floatFromInt(s.style.min_width), @floatFromInt(s.style.min_height) },
         .max = .{ opt(f.max_width), opt(f.max_height) },

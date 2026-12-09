@@ -175,6 +175,9 @@ pub const Style = struct {
     corner_step: f32 = 0,
     padding: geom.Insets = .{},
     font: font_mod.FontDesc = .{},
+    /// `width-hold`: the width of a widget with no content shrinks only
+    /// after its changes stop (`layout.holdWidth`).
+    width_hold: bool = true,
     opacity: f32 = 1,
     shadow: ?scene.Shadow = null,
     outline_width: f32 = 0,
@@ -945,7 +948,7 @@ fn autoNumeric(w: *const Widget, st: *Style) void {
     if (changingText(w)) st.font.numeric = .tabular;
 }
 
-fn changingText(w: *const Widget) bool {
+pub fn changingText(w: *const Widget) bool {
     if (w.text_changed) return true;
     for ([_][]const u8{ "TProgressbar", "Spinbox", "TSpinbox", "Scale", "TScale" }) |c| if (std.mem.eql(u8, w.class.tk_class, c)) return true;
     if (options.maybe(w, "-textvariable")) |v| if (v.set and v.text.len > 0) return true;
@@ -1259,6 +1262,7 @@ const Ctx = struct {
                 .font_size => st.font.size = if (c.parent != null and isKeyword(v, "inherit")) c.parent_font_size else c.env.root_font_size,
                 .font_weight => st.font.weight = src.font.weight,
                 .font_variant_numeric => st.font.numeric = src.font.numeric,
+                .width_hold => st.width_hold = src.width_hold,
                 .opacity => st.opacity = src.opacity,
                 .box_shadow => st.shadow = src.shadow,
                 .outline => {
@@ -1378,6 +1382,15 @@ const Ctx = struct {
                         if (std.ascii.eqlIgnoreCase(n, "normal")) st.font.weight = 400 else if (std.ascii.eqlIgnoreCase(n, "bold")) st.font.weight = 700;
                     },
                     .number => |n| st.font.weight = @intFromFloat(num.clampF(n, 100, 900)),
+                    else => {},
+                };
+            },
+            .width_hold => {
+                const t = trim(v);
+                if (t.len == 1) switch (t[0]) {
+                    .ident => |n| {
+                        if (std.ascii.eqlIgnoreCase(n, "none")) st.width_hold = false else if (std.ascii.eqlIgnoreCase(n, "auto")) st.width_hold = true;
+                    },
                     else => {},
                 };
             },
