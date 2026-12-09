@@ -220,3 +220,60 @@ test "headless: the clock of a test moves by the timeout, and the real clock sle
     try std.testing.expect(slept >= 10_000);
     try std.testing.expect(slept < 20_000 + 500_000);
 }
+
+/// The x of the first box of the scene with the fill #ff0000.
+fn redX(h: *Harness) !f32 {
+    var out: std.Io.Writer.Allocating = .init(t.allocator);
+    defer out.deinit();
+    try h.app.lastScene().dump(&out.writer);
+    var lines = std.mem.splitScalar(u8, out.written(), '\n');
+    while (lines.next()) |l| {
+        if (!std.mem.startsWith(u8, l, "box rect (") or std.mem.indexOf(u8, l, "fill #ff0000ff") == null) continue;
+        const rest = l["box rect (".len..];
+        return std.fmt.parseFloat(f32, rest[0..std.mem.indexOfScalar(u8, rest, ',').?]);
+    }
+    return error.NoRedBox;
+}
+
+test "anim: a widget that pack moves goes to its new place over 120 ms (ztk#1938)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.animations = true;
+    _ = try h.eval("frame .a -width 20 -height 10; frame .b -width 20 -height 10 -background #ff0000; pack .a .b -side left -anchor nw; update");
+    try h.update();
+    const x0 = try redX(&h);
+    // The request grows by 40: winfo has the new place at once, and the
+    // paint starts at the old place.
+    _ = try h.eval(".a configure -width 60");
+    try h.update();
+    try t.expectEqualStrings("60", try h.eval("winfo x .b"));
+    try t.expectEqual(x0, try redX(&h));
+    // Half of the time: more than half of the way (ease-out).
+    h.head.advance(60);
+    try h.update();
+    const mid = try redX(&h);
+    try t.expect(mid > x0 + 20 and mid < x0 + 40);
+    h.head.advance(60);
+    try h.update();
+    try t.expectEqual(x0 + 40, try redX(&h));
+    // layout-animation: none moves the widget at once.
+    _ = try h.eval("ztk::style add {Frame { layout-animation: none }}; .a configure -width 20");
+    try h.update();
+    try t.expectEqual(x0, try redX(&h));
+    // A resize of the window by the user moves the widgets at once: .b
+    // sits at the right edge.
+    _ = try h.eval("pack .b -side right; update");
+    try h.update();
+    h.head.advance(200);
+    try h.update();
+    const right = try redX(&h);
+    h.head.resize(h.win, .{ .w = 300, .h = 100 });
+    try h.update();
+    try t.expectEqual(@as(f32, 280), try redX(&h));
+    try t.expect(right != 280);
+    // So does the setting of the system for less motion.
+    _ = try h.eval("ztk::style add {Frame { layout-animation: auto }}; ztk::animate reduce 1; .a configure -width 60");
+    try h.update();
+    try t.expectEqual(x0 + 40, try redX(&h));
+}

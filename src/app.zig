@@ -354,6 +354,15 @@ pub const App = struct {
     /// The accent color of the system, when the backend gives one. The themes do not use it yet.
     accent: ?geom.Color = null,
     anim_last_us: i64 = -1,
+    /// The end of the last move of a widget to its new place (`layout.startSlide`).
+    slide_until_us: i64 = 0,
+    /// True from a resize of a window by the user to the end of the next
+    /// frame: the layout moves the widgets at once.
+    no_slide: bool = false,
+    /// The frame count of the window that paints now (`Widget.painted`).
+    paint_frame: u32 = 0,
+    /// True when the last paint drew a widget on the way to its place.
+    slides_painted: bool = false,
     anim_requested_us: i64 = -1,
     stats: stats_mod.Stats = .{},
     start_us: i64 = 0,
@@ -1138,7 +1147,11 @@ pub const App = struct {
     /// content (`clips_children`) keeps each child inside its box.
     pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
-        b.pushOffset(w.geom.x, w.geom.y);
+        // The time of the frame (`anim.tick`), so each widget moves by one time.
+        const slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
+        if (w.slide != null) app.slides_painted = true;
+        b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
         defer b.popOffset();
         const outer = b.clip;
         const ov = paint.reach(w, &w.style);
@@ -1602,6 +1615,12 @@ pub const App = struct {
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
         var animating = anim.tick(app, now) or opt_running;
+        // A widget moves to its new place (`layout.startSlide`).
+        // A frame paints until a paint has no widget on the way.
+        if ((app.slide_until_us > 0 and now <= app.slide_until_us) or app.slides_painted) {
+            top.dirty.paint = true;
+            animating = true;
+        }
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
@@ -1666,6 +1685,9 @@ pub const App = struct {
         // A glyph page that starts again in the frame moves the glyphs
         // that the frame drew before, so the frame paints again (ztk#779).
         app.atlas.beginPaint();
+        top.frames +%= 1;
+        app.paint_frame = top.frames;
+        app.slides_painted = false;
         while (true) {
             fr.reset(app.gpa);
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
@@ -1700,6 +1722,7 @@ pub const App = struct {
         @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());
         top.dirty = widget.Dirty.none;
+        app.no_slide = false;
         app.anim_more_us = now;
         app.frames += 1;
         if (app.dbg.trace.mask != 0) @import("debug.zig").frame(app, top, wall.*() - wall0);
@@ -1891,6 +1914,7 @@ pub const App = struct {
                 // A backend can report any size.
                 top.geom.w = std.math.clamp(r.size.w, 1, max_window);
                 top.geom.h = std.math.clamp(r.size.h, 1, max_window);
+                app.no_slide = true;
                 top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
                 // The backend sends a resize when the drawn frame changes.
                 @import("titlebar.zig").sync(app, top);

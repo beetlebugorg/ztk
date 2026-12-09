@@ -112,6 +112,15 @@ pub fn layoutWidth(w: *const Widget) i32 {
     return @max(w.req.w, w.hold.w);
 }
 
+/// A widget that a geometry manager moved paints at an offset from its
+/// place that goes to 0 (`layout.startSlide`).
+pub const Slide = struct {
+    /// The offset at the start, in logical pixels.
+    dx: f32,
+    dy: f32,
+    start_us: i64,
+};
+
 pub const Widget = struct {
     app: *App,
     /// Owned by the App allocator, for example ".f.ok".
@@ -135,6 +144,13 @@ pub const Widget = struct {
     text_changed: bool = false,
     /// The hold of the width of the widget (`layout.holdWidth`).
     hold: Hold = .{},
+    /// The move of the widget to its new place (`layout.slideOffset`).
+    slide: ?Slide = null,
+    /// The place of the widget in the last paint, and the frame of its
+    /// window (`frames`) of that paint.
+    painted: ?struct { x: i32, y: i32, frame: u32 } = null,
+    /// For a toplevel: the count of its frames that painted.
+    frames: u32 = 0,
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,

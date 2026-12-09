@@ -59,6 +59,55 @@ pub fn insets(c: *Widget) geom.Insets {
     return i;
 }
 
+/// The length of the move of a widget to its new place.
+pub const slide_us: i64 = 120_000;
+
+/// A shown widget that a geometry manager moves goes to its new place
+/// over `slide_us` with an ease-out curve (ztk#1938): `geom` gets the new
+/// place at once, so `winfo` and the hit tests see it, and the paint
+/// draws the widget and its subtree at an offset from it that goes to 0
+/// (`slideOffset`). A move during a move starts from the shown place. A
+/// new widget, a resize of the window by the user, `ZTK_NO_ANIMATION=1`,
+/// the setting of the system for less motion, and `layout-animation:
+/// none` in the style of the widget move it at once. The size changes at
+/// once.
+fn startSlide(w: *Widget, r: geom.Rect) void {
+    const app = w.app;
+    // The place where the last frame of the window painted the widget. A
+    // widget that the last frame did not paint appears at once. A widget
+    // that a manager hid for a moment in the frame keeps its place.
+    const p = w.painted orelse return;
+    if (p.frame != w.toplevel().frames) return;
+    if (p.x == r.x and p.y == r.y) return;
+    if (!app.animations or app.reduce_motion or app.no_slide or w.class.is_toplevel or !w.style.layout_animation) {
+        w.slide = null;
+        return;
+    }
+    const now = app.platform.nowUs();
+    const cur = slideOffset(w, now);
+    w.slide = .{
+        .dx = cur[0] + @as(f32, @floatFromInt(p.x - r.x)),
+        .dy = cur[1] + @as(f32, @floatFromInt(p.y - r.y)),
+        .start_us = now,
+    };
+    app.slide_until_us = @max(app.slide_until_us, now + slide_us);
+    app.requestFrame();
+}
+
+/// The offset of the paint of a widget from its place at a time, in
+/// logical pixels: the offset at the start of its move times 1 - e(t),
+/// with the ease-out e(t) = 1 - (1 - t)^3.
+pub fn slideOffset(w: *Widget, now_us: i64) [2]f32 {
+    const s = w.slide orelse return .{ 0, 0 };
+    const t = @as(f32, @floatFromInt(now_us - s.start_us)) / @as(f32, @floatFromInt(slide_us));
+    if (t >= 1 or t < 0) {
+        if (t >= 1) w.slide = null;
+        return .{ 0, 0 };
+    }
+    const k = (1 - t) * (1 - t) * (1 - t);
+    return .{ s.dx * k, s.dy * k };
+}
+
 /// How long a widget keeps its widest width after a change of its width.
 pub const hold_us: i64 = 1_000_000;
 
@@ -114,6 +163,7 @@ pub fn setReq(w: *Widget, size: geom.Size) void {
 pub fn setGeom(w: *Widget, r: geom.Rect, mapped: bool) bool {
     const same = w.geom.x == r.x and w.geom.y == r.y and w.geom.w == r.w and w.geom.h == r.h and w.mapped == mapped;
     if (same) return false;
+    if (mapped) startSlide(w, r);
     w.geom = r;
     w.mapped = mapped;
     w.dirty.layout = true;
