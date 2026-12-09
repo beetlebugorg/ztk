@@ -33,7 +33,11 @@
 // and only while the snippet is on the screen. It measures the CPU time
 // of each frame for the line under the window.
 
+import { catalog, localize } from "./i18n.js";
+
 const base = new URL("../play/", import.meta.url);
+// The strings of the examples in the language of the reader (i18n.js).
+const words = await catalog;
 const params = new URLSearchParams(location.search);
 const W = 360, H = 240;
 let lib = null;
@@ -188,7 +192,7 @@ class Demo {
     // The code of the page ends with a newline that its <pre> does not
     // show. The editor drops it, so its copy has the same lines and the
     // box keeps its height when the editor replaces the <pre>.
-    this.original = fig.querySelector(".ld-code code").textContent.replace(/\n$/, "");
+    this.original = localize(fig.querySelector(".ld-code code").textContent.replace(/\n$/, ""), words);
     this.h = null;
     // The probes of the Probe tab by "proc line kind", the breakpoints
     // by probe id, and the record of the breakpoint that stopped the

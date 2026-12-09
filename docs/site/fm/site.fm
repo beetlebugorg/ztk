@@ -73,6 +73,8 @@ assets {
     docs/site/toysound.js    assets
     docs/site/showcase.js    assets
     docs/site/tabs.js        assets
+    docs/site/i18n.js        assets
+    docs/site/i18n           assets/i18n
     docs/site/sheet.js       assets
     docs/site/app.js         assets
     docs/site/social.png     assets

@@ -7,6 +7,7 @@
 // app animates. Below 640 CSS pixels the app gets its narrow size and
 // the variable ::ztk_narrow, for a layout that fits a phone. The app
 // starts when the stage comes near the view.
+import { catalog, localize } from "./i18n.js";
 
 const base = new URL("../play/", import.meta.url);
 const load = () => (globalThis.ztkDocsModule ??= import(new URL("ztk.js", base).href)
@@ -30,7 +31,8 @@ const narrow = () => matchMedia("(max-width: 639px)").matches;
 
 async function start(fig) {
   const stage = fig.querySelector(".sc-stage");
-  const code = fig.querySelector("pre code").textContent;
+  // The strings of the piece in the language of the reader (i18n.js).
+  const code = localize(fig.querySelector("pre code").textContent, await catalog);
   const small = narrow();
   const [w, h] = (small ? fig.dataset.narrow : fig.dataset.size).split("x").map(Number);
   fig.classList.toggle("sc-narrow", small);

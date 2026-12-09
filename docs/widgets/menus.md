@@ -12,10 +12,10 @@ wm title . "Sketch"
 ztk::style add {Label.muted { color: var(--muted); }}
 menu .bar
 . configure -menu .bar
-foreach {name text} {file File edit Edit view View} {
-    menu .bar.$name -tearoff 0
-    .bar add cascade -label $text -menu .bar.$name -underline 0
-}
+foreach name {file edit view} { menu .bar.$name -tearoff 0 }
+.bar add cascade -label File -menu .bar.file -underline 0
+.bar add cascade -label Edit -menu .bar.edit -underline 0
+.bar add cascade -label View -menu .bar.view -underline 0
 .bar.file add command -label New -accelerator Ctrl+N -command {set status "New sketch"}
 .bar.file add command -label Open... -accelerator Ctrl+O -command {set status "Open a sketch"}
 .bar.file add separator
