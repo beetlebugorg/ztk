@@ -161,3 +161,24 @@ Each one goes into `zig-out/lib/ztk/runtime/TARGET/`, where `zig-out/bin/ztk` fi
 - [The ztk program](cli.md): the options of `ztk runtime` and `ztk bundle`.
 - [An app in one file](install.md#an-app-in-one-file): `ztk bundle`.
 - [Develop on iOS](platforms/ios/develop.md) and [Develop on Android](platforms/android/develop.md).
+
+## Packages
+
+A package is a large part of ztk that the `ztk` program does not hold, such as the Chromium engine of `ztk::webview`. Each package has a repository of its own, with releases of its own versions. `ztk get` downloads a package for your computer, checks it as it checks a runtime, and keeps each version in its own folder of the cache.
+
+| Command | What it does |
+|---|---|
+| `ztk get NAME` | Installs the newest release of the package. `--pre` lets a pre-release count. |
+| `ztk get NAME@VERSION` | Installs one version of the package. |
+| `ztk get list` | Gives each package and the versions on this computer. |
+| `ztk get update [NAME]` | Installs the newest release of each package that has a version on this computer. |
+| `ztk get remove NAME[@VERSION]` | Removes one version, or each version. |
+| `ztk get path NAME` | Gives the folder of the newest version on this computer. |
+
+| Package | Repository | What it is |
+|---|---|---|
+| `chromium` | `beetlebugorg/ztk-chromium` | The Chromium engine of `ztk::webview` (CEF), for Linux, macOS, and Windows |
+
+The folder of a version is `packages/NAME/VERSION/TARGET/` in the cache of ztk: `~/.cache/ztk/` on Linux, `~/Library/Caches/ztk/` on macOS, and `%LOCALAPPDATA%\ztk\` on Windows. Each folder has the file `package.json`. A phone has no packages, because an app store does not allow a download of code.
+
+The release of a version has `ztk-runtimes-VERSION.json` and its signature, in the form of the release of ztk, with one zip for each target. The key of the signature is the key of the runtimes. `ZTK_PACKAGE_URL` gives another folder of the release, such as a mirror. The signature still checks.

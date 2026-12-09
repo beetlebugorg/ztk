@@ -60,6 +60,8 @@ pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
 /// `ztk runtime`: the runtimes of `ztk bundle` in the cache of the user.
 pub const runtimecmd = @import("bundle/runtimecmd.zig");
+pub const getcmd = @import("bundle/getcmd.zig");
+pub const packages = @import("bundle/packages.zig");
 pub const sdkcmd = @import("bundle/sdkcmd.zig");
 pub const android_run = @import("bundle/android_run.zig");
 pub const iosrun = @import("bundle/iosrun.zig");
@@ -231,6 +233,7 @@ const test_group = @import("build_options").test_group;
 test {
     if (comptime test_group == 0 or test_group == 1) {
         _ = @import("testproject.zig");
+        _ = packages;
         _ = @import("splash.zig");
         _ = num;
         _ = geom;

@@ -33,6 +33,7 @@ const usage =
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
     \\       ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
+    \\       ztk get NAME[@VERSION]|list|update|remove|path      the packages of ztk, such as chromium (ztk get --help)
     \\       ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
@@ -732,6 +733,19 @@ fn mainHost(init: std.process.Init) !void {
             std.process.exit(0);
         };
         const code = ztk.runtimecmd.run(io, arena, init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk runtime: {s}\n", .{@errorName(e)});
+        out.flush() catch {};
+        err.flush() catch {};
+        std.process.exit(code);
+    }
+    // `ztk get`: the packages of ztk, such as the Chromium engine of
+    // ztk::webview (bundle/getcmd.zig, ztk#1871).
+    if (own_app == null and args.len > 1 and std.mem.eql(u8, args[1], "get")) {
+        for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(ztk.getcmd.usage);
+            try out.flush();
+            std.process.exit(0);
+        };
+        const code = ztk.getcmd.run(io, arena, init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk get: {s}\n", .{@errorName(e)});
         out.flush() catch {};
         err.flush() catch {};
         std.process.exit(code);
