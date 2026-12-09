@@ -1,0 +1,1 @@
+The example `examples/browser/` is the window of a web browser: tabs in the title bar, an address bar with suggestions, a toolbar that the user can arrange, and a bar of bookmarks with overflow. The page "Example: a browser" of the docs shows it, and `tests/browser-example.sh` tests it in the light and the dark scheme.

@@ -304,6 +304,9 @@ jobs:
       - name: Run the drag and drop example in the light and the dark scheme
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/dnd-example.sh
+      - name: Run the browser example in the light and the dark scheme
+        if: hashFiles('build.zig') != '' && runner.os == 'Linux'
+        run: sh tests/browser-example.sh
       - name: The observe panel (ztk top) with recorded and hostile snapshots
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         run: sh tests/top.sh
