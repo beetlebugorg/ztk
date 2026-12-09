@@ -93,12 +93,12 @@ impl Widget {
     }
 
     /// Sets the place of the text cursor of the window for the input methods (tk caret).
-    pub fn tk_caret(&self, o: Caret) -> Result<()> {
+    pub fn tk_set_caret(&self, o: Caret) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let c = o.c(u, &mut keep)?;
-        check(u, unsafe { ztk_tk_caret(u, h, &c) })
+        check(u, unsafe { ztk_tk_set_caret(u, h, &c) })
     }
 
     /// Shows the font chooser of the system (tk fontchooser show).
@@ -150,7 +150,7 @@ extern "C" {
     fn ztk_tk_insets(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_tk_touchscreen(ui: *mut ZtkUi, out: *mut bool) -> c_int;
     fn ztk_tk_busy(ui: *mut ZtkUi, w: u64, o: *const CBusy) -> c_int;
-    fn ztk_tk_caret(ui: *mut ZtkUi, w: u64, o: *const CCaret) -> c_int;
+    fn ztk_tk_set_caret(ui: *mut ZtkUi, w: u64, o: *const CCaret) -> c_int;
     fn ztk_tk_fontchooser_show(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_tk_inactive(ui: *mut ZtkUi, out: *mut i64) -> c_int;
     fn ztk_tk_useinputmethods(ui: *mut ZtkUi, out: *mut bool) -> c_int;

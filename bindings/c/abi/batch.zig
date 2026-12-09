@@ -230,35 +230,35 @@ extern fn ztk_menu_post(ui: *Ui, u64, i64, i64) c_int;
 extern fn ztk_menu_postcascade(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_menu_unpost(ui: *Ui, u64) c_int;
 extern fn ztk_panedwindow_set_pane(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
-extern fn ztk_wm_aspect(ui: *Ui, u64, i64, i64, i64, i64) c_int;
-extern fn ztk_wm_focusmodel(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_aspect(ui: *Ui, u64, i64, i64, i64, i64) c_int;
+extern fn ztk_wm_set_focusmodel(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_wm_forget(ui: *Ui, u64) c_int;
-extern fn ztk_wm_grid(ui: *Ui, u64, i64, i64, i64, i64) c_int;
-extern fn ztk_wm_group(ui: *Ui, u64, u64) c_int;
-extern fn ztk_wm_iconbitmap(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_iconmask(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_iconname(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_iconphoto(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_iconposition(ui: *Ui, u64, i64, i64) c_int;
-extern fn ztk_wm_iconwindow(ui: *Ui, u64, u64) c_int;
+extern fn ztk_wm_set_grid(ui: *Ui, u64, i64, i64, i64, i64) c_int;
+extern fn ztk_wm_set_group(ui: *Ui, u64, u64) c_int;
+extern fn ztk_wm_set_iconbitmap(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_iconmask(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_iconname(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_iconphoto(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_iconposition(ui: *Ui, u64, i64, i64) c_int;
+extern fn ztk_wm_set_iconwindow(ui: *Ui, u64, u64) c_int;
 extern fn ztk_wm_manage(ui: *Ui, u64) c_int;
-extern fn ztk_wm_maxsize(ui: *Ui, u64, i64, i64) c_int;
-extern fn ztk_wm_minsize(ui: *Ui, u64, i64, i64) c_int;
-extern fn ztk_wm_overrideredirect(ui: *Ui, u64, bool) c_int;
-extern fn ztk_wm_positionfrom(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_resizable(ui: *Ui, u64, bool, bool) c_int;
-extern fn ztk_wm_sizefrom(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_wm_transient(ui: *Ui, u64, u64) c_int;
+extern fn ztk_wm_set_maxsize(ui: *Ui, u64, i64, i64) c_int;
+extern fn ztk_wm_set_minsize(ui: *Ui, u64, i64, i64) c_int;
+extern fn ztk_wm_set_overrideredirect(ui: *Ui, u64, bool) c_int;
+extern fn ztk_wm_set_positionfrom(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_resizable(ui: *Ui, u64, bool, bool) c_int;
+extern fn ztk_wm_set_sizefrom(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_wm_set_transient(ui: *Ui, u64, u64) c_int;
 extern fn ztk_grid_remove(ui: *Ui, u64) c_int;
-extern fn ztk_grid_anchor(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_grid_propagate(ui: *Ui, u64, bool) c_int;
-extern fn ztk_pack_propagate(ui: *Ui, u64, bool) c_int;
+extern fn ztk_grid_set_anchor(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_grid_set_propagate(ui: *Ui, u64, bool) c_int;
+extern fn ztk_pack_set_propagate(ui: *Ui, u64, bool) c_int;
 extern fn ztk_pack_append(ui: *Ui, u64, u64) c_int;
 extern fn ztk_pack_before(ui: *Ui, u64, u64) c_int;
 extern fn ztk_pack_after(ui: *Ui, u64, u64) c_int;
 extern fn ztk_pack_unpack(ui: *Ui, u64) c_int;
 extern fn ztk_tk_busy(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_tk_caret(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_tk_set_caret(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_tk_fontchooser_show(ui: *Ui, u64) c_int;
 extern fn ztk_font_load(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_event_add(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
@@ -1702,12 +1702,12 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             223 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
-                break :r ztk_wm_aspect(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
+                break :r ztk_wm_set_aspect(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
             },
             224 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_focusmodel(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_focusmodel(ui, a[0], @ptrFromInt(a[1]));
             },
             225 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -1717,42 +1717,42 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             226 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
-                break :r ztk_wm_grid(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
+                break :r ztk_wm_set_grid(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
             },
             227 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_group(ui, a[0], a[1]);
+                break :r ztk_wm_set_group(ui, a[0], a[1]);
             },
             228 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_iconbitmap(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_iconbitmap(ui, a[0], @ptrFromInt(a[1]));
             },
             229 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_iconmask(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_iconmask(ui, a[0], @ptrFromInt(a[1]));
             },
             230 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_iconname(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_iconname(ui, a[0], @ptrFromInt(a[1]));
             },
             231 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_iconphoto(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_iconphoto(ui, a[0], @ptrFromInt(a[1]));
             },
             232 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_wm_iconposition(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
+                break :r ztk_wm_set_iconposition(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
             233 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_iconwindow(ui, a[0], a[1]);
+                break :r ztk_wm_set_iconwindow(ui, a[0], a[1]);
             },
             234 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -1762,37 +1762,37 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             235 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_wm_maxsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
+                break :r ztk_wm_set_maxsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
             236 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_wm_minsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
+                break :r ztk_wm_set_minsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
             237 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_overrideredirect(ui, a[0], a[1] != 0);
+                break :r ztk_wm_set_overrideredirect(ui, a[0], a[1] != 0);
             },
             238 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_positionfrom(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_positionfrom(ui, a[0], @ptrFromInt(a[1]));
             },
             239 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_wm_resizable(ui, a[0], a[1] != 0, a[2] != 0);
+                break :r ztk_wm_set_resizable(ui, a[0], a[1] != 0, a[2] != 0);
             },
             240 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_sizefrom(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_wm_set_sizefrom(ui, a[0], @ptrFromInt(a[1]));
             },
             241 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_wm_transient(ui, a[0], a[1]);
+                break :r ztk_wm_set_transient(ui, a[0], a[1]);
             },
             242 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
@@ -1802,17 +1802,17 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             243 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_grid_anchor(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_grid_set_anchor(ui, a[0], @ptrFromInt(a[1]));
             },
             244 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_grid_propagate(ui, a[0], a[1] != 0);
+                break :r ztk_grid_set_propagate(ui, a[0], a[1] != 0);
             },
             245 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_pack_propagate(ui, a[0], a[1] != 0);
+                break :r ztk_pack_set_propagate(ui, a[0], a[1] != 0);
             },
             246 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -1842,7 +1842,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             251 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_tk_caret(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_tk_set_caret(ui, a[0], @ptrFromInt(a[1]));
             },
             252 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);

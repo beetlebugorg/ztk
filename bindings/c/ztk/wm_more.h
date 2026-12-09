@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 /* Sets the limits of the aspect ratio of the window (wm aspect). */
-int ztk_wm_aspect(ztk_ui *ui, ztk_widget w, int64_t minnumer, int64_t mindenom, int64_t maxnumer, int64_t maxdenom);
+int ztk_wm_set_aspect(ztk_ui *ui, ztk_widget w, int64_t minnumer, int64_t mindenom, int64_t maxnumer, int64_t maxdenom);
 
 /* The attributes of the window and their values, as a list (wm attributes). */
 int ztk_wm_attributes(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
@@ -28,7 +28,7 @@ int ztk_wm_colormapwindows(ztk_ui *ui, ztk_widget w, const char **out, size_t *o
 int ztk_wm_command(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Sets the focus model of the window: active or passive (wm focusmodel). */
-int ztk_wm_focusmodel(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_focusmodel(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Makes a toplevel window a widget in its parent again (wm forget). */
 int ztk_wm_forget(ztk_ui *ui, ztk_widget w);
@@ -37,56 +37,56 @@ int ztk_wm_forget(ztk_ui *ui, ztk_widget w);
 int ztk_wm_frame(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 /* Makes the window resize in steps of a grid (wm grid). */
-int ztk_wm_grid(ztk_ui *ui, ztk_widget w, int64_t basewidth, int64_t baseheight, int64_t widthinc, int64_t heightinc);
+int ztk_wm_set_grid(ztk_ui *ui, ztk_widget w, int64_t basewidth, int64_t baseheight, int64_t widthinc, int64_t heightinc);
 
 /* Puts the window in the group of the leader window (wm group). */
-int ztk_wm_group(ztk_ui *ui, ztk_widget w, ztk_widget other);
+int ztk_wm_set_group(ztk_ui *ui, ztk_widget w, ztk_widget other);
 
 /* Sets the bitmap of the icon of the window (wm iconbitmap). */
-int ztk_wm_iconbitmap(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_iconbitmap(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Sets the mask bitmap of the icon of the window (wm iconmask). */
-int ztk_wm_iconmask(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_iconmask(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Sets the name of the icon of the window (wm iconname). */
-int ztk_wm_iconname(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_iconname(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Sets a photo image as the icon of the window (wm iconphoto). */
-int ztk_wm_iconphoto(ztk_ui *ui, ztk_widget w, const char *image);
+int ztk_wm_set_iconphoto(ztk_ui *ui, ztk_widget w, const char *image);
 
 /* Sets the place of the icon of the window (wm iconposition). */
-int ztk_wm_iconposition(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y);
+int ztk_wm_set_iconposition(ztk_ui *ui, ztk_widget w, int64_t x, int64_t y);
 
 /* Uses a window as the icon of the window (wm iconwindow). */
-int ztk_wm_iconwindow(ztk_ui *ui, ztk_widget w, ztk_widget other);
+int ztk_wm_set_iconwindow(ztk_ui *ui, ztk_widget w, ztk_widget other);
 
 /* Makes a frame widget a toplevel window (wm manage). */
 int ztk_wm_manage(ztk_ui *ui, ztk_widget w);
 
 /* Sets the largest size of the window (wm maxsize). */
-int ztk_wm_maxsize(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
+int ztk_wm_set_maxsize(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
 
 /* Sets the smallest size of the window (wm minsize). */
-int ztk_wm_minsize(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
+int ztk_wm_set_minsize(ztk_ui *ui, ztk_widget w, int64_t width, int64_t height);
 
 /* Removes the frame of the window manager from the window, or puts it back
  * (wm overrideredirect). */
-int ztk_wm_overrideredirect(ztk_ui *ui, ztk_widget w, bool flag);
+int ztk_wm_set_overrideredirect(ztk_ui *ui, ztk_widget w, bool flag);
 
 /* Sets the source of the place of the window: program or user (wm
  * positionfrom). */
-int ztk_wm_positionfrom(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_positionfrom(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* Calls command for a protocol of the window manager, such as
  * WM_DELETE_WINDOW (wm protocol). */
-int ztk_wm_protocol(ztk_ui *ui, ztk_widget w, const char *name, ztk_callback command, void *command_data);
+int ztk_wm_set_protocol(ztk_ui *ui, ztk_widget w, const char *name, ztk_callback command, void *command_data);
 
 /* Sets if the user can change the width and the height of the window (wm
  * resizable). */
-int ztk_wm_resizable(ztk_ui *ui, ztk_widget w, bool width, bool height);
+int ztk_wm_set_resizable(ztk_ui *ui, ztk_widget w, bool width, bool height);
 
 /* Sets the source of the size of the window: program or user (wm sizefrom). */
-int ztk_wm_sizefrom(ztk_ui *ui, ztk_widget w, const char *value);
+int ztk_wm_set_sizefrom(ztk_ui *ui, ztk_widget w, const char *value);
 
 /* The toplevel windows from the bottom to the top, as a list (wm
  * stackorder). */
@@ -94,7 +94,7 @@ int ztk_wm_stackorder(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_le
 
 /* Makes the window a transient window of a container window, such as a
  * dialog (wm transient). */
-int ztk_wm_transient(ztk_ui *ui, ztk_widget w, ztk_widget other);
+int ztk_wm_set_transient(ztk_ui *ui, ztk_widget w, ztk_widget other);
 
 #ifdef __cplusplus
 }

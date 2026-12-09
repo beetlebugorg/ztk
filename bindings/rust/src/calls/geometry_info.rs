@@ -76,19 +76,19 @@ impl Widget {
     }
 
     /// Sets the place of the grid in a container that is too large, such as nw or center (grid anchor).
-    pub fn grid_anchor(&self, value: &str) -> Result<()> {
+    pub fn grid_set_anchor(&self, value: &str) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let value = keep.arg(value);
-        check(u, unsafe { ztk_grid_anchor(u, h, value) })
+        check(u, unsafe { ztk_grid_set_anchor(u, h, value) })
     }
 
     /// Sets if the grid sets the size of this container (grid propagate).
-    pub fn grid_propagate(&self, flag: bool) -> Result<()> {
+    pub fn grid_set_propagate(&self, flag: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_grid_propagate(u, h, flag) })
+        check(u, unsafe { ztk_grid_set_propagate(u, h, flag) })
     }
 
     /// The pack options of the widget, as a list (pack info).
@@ -102,10 +102,10 @@ impl Widget {
     }
 
     /// Sets if pack sets the size of this container (pack propagate).
-    pub fn pack_propagate(&self, flag: bool) -> Result<()> {
+    pub fn pack_set_propagate(&self, flag: bool) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
-        check(u, unsafe { ztk_pack_propagate(u, h, flag) })
+        check(u, unsafe { ztk_pack_set_propagate(u, h, flag) })
     }
 
     /// The packed widgets of this container, in order, as a list (pack slaves).
@@ -198,10 +198,10 @@ extern "C" {
     fn ztk_grid_size(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_grid_bbox(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_grid_location(ui: *mut ZtkUi, w: u64, x: i64, y: i64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_grid_anchor(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
-    fn ztk_grid_propagate(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
+    fn ztk_grid_set_anchor(ui: *mut ZtkUi, w: u64, value: *const c_char) -> c_int;
+    fn ztk_grid_set_propagate(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
     fn ztk_pack_info(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_pack_propagate(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
+    fn ztk_pack_set_propagate(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
     fn ztk_pack_slaves(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_pack_content(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_pack_append(ui: *mut ZtkUi, w: u64, other: u64) -> c_int;

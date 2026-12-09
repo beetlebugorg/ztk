@@ -13,12 +13,12 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_wm_aspect(ui: *Ui, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) c_int {
-    wm_aspectRun(ui, w, minnumer, mindenom, maxnumer, maxdenom) catch |e| return ui.fail(e);
+export fn ztk_wm_set_aspect(ui: *Ui, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) c_int {
+    wm_set_aspectRun(ui, w, minnumer, mindenom, maxnumer, maxdenom) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_aspectRun(ui: *Ui, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) ztk.abi.Error!void {
+fn wm_set_aspectRun(ui: *Ui, w: u64, minnumer: i64, mindenom: i64, maxnumer: i64, maxdenom: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "aspect" });
@@ -90,12 +90,12 @@ fn wm_commandRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_wm_focusmodel(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_focusmodelRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_focusmodel(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_focusmodelRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_focusmodelRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_focusmodelRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "focusmodel" });
@@ -132,12 +132,12 @@ fn wm_frameRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_wm_grid(ui: *Ui, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) c_int {
-    wm_gridRun(ui, w, basewidth, baseheight, widthinc, heightinc) catch |e| return ui.fail(e);
+export fn ztk_wm_set_grid(ui: *Ui, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) c_int {
+    wm_set_gridRun(ui, w, basewidth, baseheight, widthinc, heightinc) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_gridRun(ui: *Ui, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) ztk.abi.Error!void {
+fn wm_set_gridRun(ui: *Ui, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, heightinc: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "grid" });
@@ -149,12 +149,12 @@ fn wm_gridRun(ui: *Ui, w: u64, basewidth: i64, baseheight: i64, widthinc: i64, h
     try ui.run(out.items());
 }
 
-export fn ztk_wm_group(ui: *Ui, w: u64, other: u64) c_int {
-    wm_groupRun(ui, w, other) catch |e| return ui.fail(e);
+export fn ztk_wm_set_group(ui: *Ui, w: u64, other: u64) c_int {
+    wm_set_groupRun(ui, w, other) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_groupRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
+fn wm_set_groupRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "group" });
@@ -163,12 +163,12 @@ fn wm_groupRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconbitmap(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_iconbitmapRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconbitmap(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_iconbitmapRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconbitmapRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_iconbitmapRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconbitmap" });
@@ -177,12 +177,12 @@ fn wm_iconbitmapRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconmask(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_iconmaskRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconmask(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_iconmaskRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconmaskRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_iconmaskRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconmask" });
@@ -191,12 +191,12 @@ fn wm_iconmaskRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconname(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_iconnameRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconname(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_iconnameRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconnameRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_iconnameRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconname" });
@@ -205,12 +205,12 @@ fn wm_iconnameRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconphoto(ui: *Ui, w: u64, image: [*:0]const u8) c_int {
-    wm_iconphotoRun(ui, w, image) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconphoto(ui: *Ui, w: u64, image: [*:0]const u8) c_int {
+    wm_set_iconphotoRun(ui, w, image) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconphotoRun(ui: *Ui, w: u64, image: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_iconphotoRun(ui: *Ui, w: u64, image: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconphoto" });
@@ -219,12 +219,12 @@ fn wm_iconphotoRun(ui: *Ui, w: u64, image: [*:0]const u8) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconposition(ui: *Ui, w: u64, x: i64, y: i64) c_int {
-    wm_iconpositionRun(ui, w, x, y) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconposition(ui: *Ui, w: u64, x: i64, y: i64) c_int {
+    wm_set_iconpositionRun(ui, w, x, y) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconpositionRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error!void {
+fn wm_set_iconpositionRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconposition" });
@@ -234,12 +234,12 @@ fn wm_iconpositionRun(ui: *Ui, w: u64, x: i64, y: i64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_iconwindow(ui: *Ui, w: u64, other: u64) c_int {
-    wm_iconwindowRun(ui, w, other) catch |e| return ui.fail(e);
+export fn ztk_wm_set_iconwindow(ui: *Ui, w: u64, other: u64) c_int {
+    wm_set_iconwindowRun(ui, w, other) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_iconwindowRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
+fn wm_set_iconwindowRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "iconwindow" });
@@ -261,12 +261,12 @@ fn wm_manageRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_maxsize(ui: *Ui, w: u64, width: i64, height: i64) c_int {
-    wm_maxsizeRun(ui, w, width, height) catch |e| return ui.fail(e);
+export fn ztk_wm_set_maxsize(ui: *Ui, w: u64, width: i64, height: i64) c_int {
+    wm_set_maxsizeRun(ui, w, width, height) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_maxsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
+fn wm_set_maxsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "maxsize" });
@@ -276,12 +276,12 @@ fn wm_maxsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_minsize(ui: *Ui, w: u64, width: i64, height: i64) c_int {
-    wm_minsizeRun(ui, w, width, height) catch |e| return ui.fail(e);
+export fn ztk_wm_set_minsize(ui: *Ui, w: u64, width: i64, height: i64) c_int {
+    wm_set_minsizeRun(ui, w, width, height) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_minsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
+fn wm_set_minsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "minsize" });
@@ -291,12 +291,12 @@ fn wm_minsizeRun(ui: *Ui, w: u64, width: i64, height: i64) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_overrideredirect(ui: *Ui, w: u64, flag: bool) c_int {
-    wm_overrideredirectRun(ui, w, flag) catch |e| return ui.fail(e);
+export fn ztk_wm_set_overrideredirect(ui: *Ui, w: u64, flag: bool) c_int {
+    wm_set_overrideredirectRun(ui, w, flag) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_overrideredirectRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
+fn wm_set_overrideredirectRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "overrideredirect" });
@@ -305,12 +305,12 @@ fn wm_overrideredirectRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
     try ui.run(out.items());
 }
 
-export fn ztk_wm_positionfrom(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_positionfromRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_positionfrom(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_positionfromRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_positionfromRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_positionfromRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "positionfrom" });
@@ -319,12 +319,12 @@ fn wm_positionfromRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void 
     try ui.run(out.items());
 }
 
-export fn ztk_wm_protocol(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, command_data: ?*anyopaque) c_int {
-    wm_protocolRun(ui, w, name, command, command_data) catch |e| return ui.fail(e);
+export fn ztk_wm_set_protocol(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, command_data: ?*anyopaque) c_int {
+    wm_set_protocolRun(ui, w, name, command, command_data) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_protocolRun(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, command_data: ?*anyopaque) ztk.abi.Error!void {
+fn wm_set_protocolRun(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, command_data: ?*anyopaque) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "protocol" });
@@ -334,12 +334,12 @@ fn wm_protocolRun(ui: *Ui, w: u64, name: [*:0]const u8, command: Ui.Callback, co
     try ui.run(out.items());
 }
 
-export fn ztk_wm_resizable(ui: *Ui, w: u64, width: bool, height: bool) c_int {
-    wm_resizableRun(ui, w, width, height) catch |e| return ui.fail(e);
+export fn ztk_wm_set_resizable(ui: *Ui, w: u64, width: bool, height: bool) c_int {
+    wm_set_resizableRun(ui, w, width, height) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_resizableRun(ui: *Ui, w: u64, width: bool, height: bool) ztk.abi.Error!void {
+fn wm_set_resizableRun(ui: *Ui, w: u64, width: bool, height: bool) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "resizable" });
@@ -349,12 +349,12 @@ fn wm_resizableRun(ui: *Ui, w: u64, width: bool, height: bool) ztk.abi.Error!voi
     try ui.run(out.items());
 }
 
-export fn ztk_wm_sizefrom(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
-    wm_sizefromRun(ui, w, value) catch |e| return ui.fail(e);
+export fn ztk_wm_set_sizefrom(ui: *Ui, w: u64, value: [*:0]const u8) c_int {
+    wm_set_sizefromRun(ui, w, value) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_sizefromRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
+fn wm_set_sizefromRun(ui: *Ui, w: u64, value: [*:0]const u8) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "sizefrom" });
@@ -378,12 +378,12 @@ fn wm_stackorderRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_wm_transient(ui: *Ui, w: u64, other: u64) c_int {
-    wm_transientRun(ui, w, other) catch |e| return ui.fail(e);
+export fn ztk_wm_set_transient(ui: *Ui, w: u64, other: u64) c_int {
+    wm_set_transientRun(ui, w, other) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wm_transientRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
+fn wm_set_transientRun(ui: *Ui, w: u64, other: u64) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "wm" });
     try out.add(.{ .str = "transient" });

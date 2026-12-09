@@ -45,7 +45,7 @@ int ztk_tk_busy(ztk_ui *ui, ztk_widget w, const ztk_busy_options *opts);
 
 /* Sets the place of the text cursor of the window for the input methods (tk
  * caret). */
-int ztk_tk_caret(ztk_ui *ui, ztk_widget w, const ztk_caret_options *opts);
+int ztk_tk_set_caret(ztk_ui *ui, ztk_widget w, const ztk_caret_options *opts);
 
 /* Shows the font chooser of the system (tk fontchooser show). */
 int ztk_tk_fontchooser_show(ztk_ui *ui, ztk_widget w);

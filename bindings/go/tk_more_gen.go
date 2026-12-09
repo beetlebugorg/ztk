@@ -138,8 +138,8 @@ func (w Widget) TkBusy(o Busy) error {
 	return err
 }
 
-// TkCaret sets the place of the text cursor of the window for the input methods (tk caret).
-func (w Widget) TkCaret(o Caret) error {
+// TkSetCaret sets the place of the text cursor of the window for the input methods (tk caret).
+func (w Widget) TkSetCaret(o Caret) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -152,9 +152,9 @@ func (w Widget) TkCaret(o Caret) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_tk_caret, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+		return u.queue(op_tk_set_caret, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
 	}
-	err = u.check(C.ztk_tk_caret(u.abi(), h, c))
+	err = u.check(C.ztk_tk_set_caret(u.abi(), h, c))
 	return err
 }
 

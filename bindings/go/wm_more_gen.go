@@ -20,17 +20,17 @@ import "C"
 
 import "unsafe"
 
-// WmAspect sets the limits of the aspect ratio of the window (wm aspect).
-func (w Widget) WmAspect(minnumer int, mindenom int, maxnumer int, maxdenom int) error {
+// WmSetAspect sets the limits of the aspect ratio of the window (wm aspect).
+func (w Widget) WmSetAspect(minnumer int, mindenom int, maxnumer int, maxdenom int) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_aspect, uint64(h), uint64(int64(minnumer)), uint64(int64(mindenom)), uint64(int64(maxnumer)), uint64(int64(maxdenom)))
+		return u.queue(op_wm_set_aspect, uint64(h), uint64(int64(minnumer)), uint64(int64(mindenom)), uint64(int64(maxnumer)), uint64(int64(maxdenom)))
 	}
-	err = u.check(C.ztk_wm_aspect(u.abi(), h, C.int64_t(minnumer), C.int64_t(mindenom), C.int64_t(maxnumer), C.int64_t(maxdenom)))
+	err = u.check(C.ztk_wm_set_aspect(u.abi(), h, C.int64_t(minnumer), C.int64_t(mindenom), C.int64_t(maxnumer), C.int64_t(maxdenom)))
 	return err
 }
 
@@ -102,8 +102,8 @@ func (w Widget) WmCommand() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// WmFocusmodel sets the focus model of the window: active or passive (wm focusmodel).
-func (w Widget) WmFocusmodel(value string) error {
+// WmSetFocusmodel sets the focus model of the window: active or passive (wm focusmodel).
+func (w Widget) WmSetFocusmodel(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -113,9 +113,9 @@ func (w Widget) WmFocusmodel(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_focusmodel, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_focusmodel, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_focusmodel(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_focusmodel(u.abi(), h, valueC))
 	return err
 }
 
@@ -150,22 +150,22 @@ func (w Widget) WmFrame() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// WmGrid makes the window resize in steps of a grid (wm grid).
-func (w Widget) WmGrid(basewidth int, baseheight int, widthinc int, heightinc int) error {
+// WmSetGrid makes the window resize in steps of a grid (wm grid).
+func (w Widget) WmSetGrid(basewidth int, baseheight int, widthinc int, heightinc int) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_grid, uint64(h), uint64(int64(basewidth)), uint64(int64(baseheight)), uint64(int64(widthinc)), uint64(int64(heightinc)))
+		return u.queue(op_wm_set_grid, uint64(h), uint64(int64(basewidth)), uint64(int64(baseheight)), uint64(int64(widthinc)), uint64(int64(heightinc)))
 	}
-	err = u.check(C.ztk_wm_grid(u.abi(), h, C.int64_t(basewidth), C.int64_t(baseheight), C.int64_t(widthinc), C.int64_t(heightinc)))
+	err = u.check(C.ztk_wm_set_grid(u.abi(), h, C.int64_t(basewidth), C.int64_t(baseheight), C.int64_t(widthinc), C.int64_t(heightinc)))
 	return err
 }
 
-// WmGroup puts the window in the group of the leader window (wm group).
-func (w Widget) WmGroup(other Widget) error {
+// WmSetGroup puts the window in the group of the leader window (wm group).
+func (w Widget) WmSetGroup(other Widget) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -176,14 +176,14 @@ func (w Widget) WmGroup(other Widget) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_group, uint64(h), uint64(otherH))
+		return u.queue(op_wm_set_group, uint64(h), uint64(otherH))
 	}
-	err = u.check(C.ztk_wm_group(u.abi(), h, otherH))
+	err = u.check(C.ztk_wm_set_group(u.abi(), h, otherH))
 	return err
 }
 
-// WmIconbitmap sets the bitmap of the icon of the window (wm iconbitmap).
-func (w Widget) WmIconbitmap(value string) error {
+// WmSetIconbitmap sets the bitmap of the icon of the window (wm iconbitmap).
+func (w Widget) WmSetIconbitmap(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -193,14 +193,14 @@ func (w Widget) WmIconbitmap(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_iconbitmap, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_iconbitmap, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_iconbitmap(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_iconbitmap(u.abi(), h, valueC))
 	return err
 }
 
-// WmIconmask sets the mask bitmap of the icon of the window (wm iconmask).
-func (w Widget) WmIconmask(value string) error {
+// WmSetIconmask sets the mask bitmap of the icon of the window (wm iconmask).
+func (w Widget) WmSetIconmask(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -210,14 +210,14 @@ func (w Widget) WmIconmask(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_iconmask, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_iconmask, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_iconmask(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_iconmask(u.abi(), h, valueC))
 	return err
 }
 
-// WmIconname sets the name of the icon of the window (wm iconname).
-func (w Widget) WmIconname(value string) error {
+// WmSetIconname sets the name of the icon of the window (wm iconname).
+func (w Widget) WmSetIconname(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -227,14 +227,14 @@ func (w Widget) WmIconname(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_iconname, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_iconname, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_iconname(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_iconname(u.abi(), h, valueC))
 	return err
 }
 
-// WmIconphoto sets a photo image as the icon of the window (wm iconphoto).
-func (w Widget) WmIconphoto(image string) error {
+// WmSetIconphoto sets a photo image as the icon of the window (wm iconphoto).
+func (w Widget) WmSetIconphoto(image string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -244,28 +244,28 @@ func (w Widget) WmIconphoto(image string) error {
 	defer u.sc.pop(m)
 	imageC := u.sc.str(image)
 	if u.bat != nil {
-		return u.queue(op_wm_iconphoto, uint64(h), uint64(uintptr(unsafe.Pointer(imageC))))
+		return u.queue(op_wm_set_iconphoto, uint64(h), uint64(uintptr(unsafe.Pointer(imageC))))
 	}
-	err = u.check(C.ztk_wm_iconphoto(u.abi(), h, imageC))
+	err = u.check(C.ztk_wm_set_iconphoto(u.abi(), h, imageC))
 	return err
 }
 
-// WmIconposition sets the place of the icon of the window (wm iconposition).
-func (w Widget) WmIconposition(x int, y int) error {
+// WmSetIconposition sets the place of the icon of the window (wm iconposition).
+func (w Widget) WmSetIconposition(x int, y int) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_iconposition, uint64(h), uint64(int64(x)), uint64(int64(y)))
+		return u.queue(op_wm_set_iconposition, uint64(h), uint64(int64(x)), uint64(int64(y)))
 	}
-	err = u.check(C.ztk_wm_iconposition(u.abi(), h, C.int64_t(x), C.int64_t(y)))
+	err = u.check(C.ztk_wm_set_iconposition(u.abi(), h, C.int64_t(x), C.int64_t(y)))
 	return err
 }
 
-// WmIconwindow uses a window as the icon of the window (wm iconwindow).
-func (w Widget) WmIconwindow(other Widget) error {
+// WmSetIconwindow uses a window as the icon of the window (wm iconwindow).
+func (w Widget) WmSetIconwindow(other Widget) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -276,9 +276,9 @@ func (w Widget) WmIconwindow(other Widget) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_iconwindow, uint64(h), uint64(otherH))
+		return u.queue(op_wm_set_iconwindow, uint64(h), uint64(otherH))
 	}
-	err = u.check(C.ztk_wm_iconwindow(u.abi(), h, otherH))
+	err = u.check(C.ztk_wm_set_iconwindow(u.abi(), h, otherH))
 	return err
 }
 
@@ -296,50 +296,50 @@ func (w Widget) WmManage() error {
 	return err
 }
 
-// WmMaxsize sets the largest size of the window (wm maxsize).
-func (w Widget) WmMaxsize(width int, height int) error {
+// WmSetMaxsize sets the largest size of the window (wm maxsize).
+func (w Widget) WmSetMaxsize(width int, height int) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_maxsize, uint64(h), uint64(int64(width)), uint64(int64(height)))
+		return u.queue(op_wm_set_maxsize, uint64(h), uint64(int64(width)), uint64(int64(height)))
 	}
-	err = u.check(C.ztk_wm_maxsize(u.abi(), h, C.int64_t(width), C.int64_t(height)))
+	err = u.check(C.ztk_wm_set_maxsize(u.abi(), h, C.int64_t(width), C.int64_t(height)))
 	return err
 }
 
-// WmMinsize sets the smallest size of the window (wm minsize).
-func (w Widget) WmMinsize(width int, height int) error {
+// WmSetMinsize sets the smallest size of the window (wm minsize).
+func (w Widget) WmSetMinsize(width int, height int) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_minsize, uint64(h), uint64(int64(width)), uint64(int64(height)))
+		return u.queue(op_wm_set_minsize, uint64(h), uint64(int64(width)), uint64(int64(height)))
 	}
-	err = u.check(C.ztk_wm_minsize(u.abi(), h, C.int64_t(width), C.int64_t(height)))
+	err = u.check(C.ztk_wm_set_minsize(u.abi(), h, C.int64_t(width), C.int64_t(height)))
 	return err
 }
 
-// WmOverrideredirect removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
-func (w Widget) WmOverrideredirect(flag bool) error {
+// WmSetOverrideredirect removes the frame of the window manager from the window, or puts it back (wm overrideredirect).
+func (w Widget) WmSetOverrideredirect(flag bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_overrideredirect, uint64(h), boolWord(flag))
+		return u.queue(op_wm_set_overrideredirect, uint64(h), boolWord(flag))
 	}
-	err = u.check(C.ztk_wm_overrideredirect(u.abi(), h, C.bool(flag)))
+	err = u.check(C.ztk_wm_set_overrideredirect(u.abi(), h, C.bool(flag)))
 	return err
 }
 
-// WmPositionfrom sets the source of the place of the window: program or user (wm positionfrom).
-func (w Widget) WmPositionfrom(value string) error {
+// WmSetPositionfrom sets the source of the place of the window: program or user (wm positionfrom).
+func (w Widget) WmSetPositionfrom(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -349,14 +349,14 @@ func (w Widget) WmPositionfrom(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_positionfrom, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_positionfrom, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_positionfrom(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_positionfrom(u.abi(), h, valueC))
 	return err
 }
 
-// WmProtocol calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol).
-func (w Widget) WmProtocol(name string, command func(w Widget)) error {
+// WmSetProtocol calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol).
+func (w Widget) WmSetProtocol(name string, command func(w Widget)) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -366,26 +366,26 @@ func (w Widget) WmProtocol(name string, command func(w Widget)) error {
 	defer u.sc.pop(m)
 	nameC := u.sc.str(name)
 	commandC, commandData := u.callback(command)
-	err = u.check(C.ztk_wm_protocol(u.abi(), h, nameC, commandC, commandData))
+	err = u.check(C.ztk_wm_set_protocol(u.abi(), h, nameC, commandC, commandData))
 	return err
 }
 
-// WmResizable sets if the user can change the width and the height of the window (wm resizable).
-func (w Widget) WmResizable(width bool, height bool) error {
+// WmSetResizable sets if the user can change the width and the height of the window (wm resizable).
+func (w Widget) WmSetResizable(width bool, height bool) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_resizable, uint64(h), boolWord(width), boolWord(height))
+		return u.queue(op_wm_set_resizable, uint64(h), boolWord(width), boolWord(height))
 	}
-	err = u.check(C.ztk_wm_resizable(u.abi(), h, C.bool(width), C.bool(height)))
+	err = u.check(C.ztk_wm_set_resizable(u.abi(), h, C.bool(width), C.bool(height)))
 	return err
 }
 
-// WmSizefrom sets the source of the size of the window: program or user (wm sizefrom).
-func (w Widget) WmSizefrom(value string) error {
+// WmSetSizefrom sets the source of the size of the window: program or user (wm sizefrom).
+func (w Widget) WmSetSizefrom(value string) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -395,9 +395,9 @@ func (w Widget) WmSizefrom(value string) error {
 	defer u.sc.pop(m)
 	valueC := u.sc.str(value)
 	if u.bat != nil {
-		return u.queue(op_wm_sizefrom, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
+		return u.queue(op_wm_set_sizefrom, uint64(h), uint64(uintptr(unsafe.Pointer(valueC))))
 	}
-	err = u.check(C.ztk_wm_sizefrom(u.abi(), h, valueC))
+	err = u.check(C.ztk_wm_set_sizefrom(u.abi(), h, valueC))
 	return err
 }
 
@@ -418,8 +418,8 @@ func (w Widget) WmStackorder() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
-// WmTransient makes the window a transient window of a container window, such as a dialog (wm transient).
-func (w Widget) WmTransient(other Widget) error {
+// WmSetTransient makes the window a transient window of a container window, such as a dialog (wm transient).
+func (w Widget) WmSetTransient(other Widget) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -430,8 +430,8 @@ func (w Widget) WmTransient(other Widget) error {
 		return err
 	}
 	if u.bat != nil {
-		return u.queue(op_wm_transient, uint64(h), uint64(otherH))
+		return u.queue(op_wm_set_transient, uint64(h), uint64(otherH))
 	}
-	err = u.check(C.ztk_wm_transient(u.abi(), h, otherH))
+	err = u.check(C.ztk_wm_set_transient(u.abi(), h, otherH))
 	return err
 }

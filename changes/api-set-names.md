@@ -1,0 +1,1 @@
+- **Setter names**: the 22 setters of `wm`, `grid`, `pack`, and `tk caret` that came after 1.0.0-beta.14 have `set_` in their names, as the other setters of the native API do: `wm_set_minsize`, `wm_set_transient`, `wm_set_protocol`, `grid_set_anchor`, `pack_set_propagate`, `tk_set_caret`, and 16 more.
