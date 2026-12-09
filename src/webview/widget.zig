@@ -247,6 +247,22 @@ fn envOn(comptime name: [:0]const u8) bool {
     return std.mem.eql(u8, std.mem.span(v), "1");
 }
 
+/// The longest wait of a step of a live resize for the page at the new
+/// size: about three frames at 60 Hz.
+const live_wait_ms = 50;
+
+/// Takes the new frame of the engine, when it has one.
+fn takeNewFrame(w: *Widget, d: *Data, v: engine.View) bool {
+    const app = w.app;
+    const size = engine.takeFrame(v, &d.pixels, app.gpa) orelse return false;
+    if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
+    d.pw = size[0];
+    d.ph = size[1];
+    d.version +%= 1;
+    if (externalImages(w)) giveFrame(w, d, engine.lastDirty(v));
+    return true;
+}
+
 fn externalImages(w: *const Widget) bool {
     return w.app.platform.vtable.external_images;
 }
@@ -426,6 +442,16 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
             d.sent = size;
             d.scale = b.scale;
             engine.resize(v, @intFromFloat(size[0]), @intFromFloat(size[1]), zoom);
+            // In a live resize of the window the system shows this frame
+            // with the new size of the window: wait a little for the page
+            // at that size, so no step shows the last frame and then the
+            // new one.
+            if (w.app.live_resizing) {
+                const t0 = w.app.platform.nowUs();
+                const came = engine.awaitSize(v, @intFromFloat(size[0]), @intFromFloat(size[1]), live_wait_ms);
+                if (came) _ = takeNewFrame(w, d, v);
+                if (envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: live resize {s} after {d} us\n", .{ if (came) "exact" else "held", w.app.platform.nowUs() - t0 });
+            }
         }
     }
     if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
@@ -587,14 +613,7 @@ fn handle(w: *Widget, m: hub.Msg) !void {
     switch (m.kind) {
         .frame => {
             const v = d.view orelse return;
-            if (engine.takeFrame(v, &d.pixels, app.gpa)) |size| {
-                if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
-                d.pw = size[0];
-                d.ph = size[1];
-                d.version +%= 1;
-                if (externalImages(w)) giveFrame(w, d, engine.lastDirty(v));
-                w.invalidate(.{});
-            }
+            if (takeNewFrame(w, d, v)) w.invalidate(.{});
         },
         .title => {
             try setText(app, &d.title, m.text);

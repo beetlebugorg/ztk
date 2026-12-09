@@ -1229,6 +1229,29 @@ pub fn focus(v: *View, on: bool) void {
 /// Copies the last frame into `out` when it is new. Gives the size, or
 /// null when no new frame exists. When `out` has the size of the frame,
 /// only the dirty part changes, and `lastDirty` gives it.
+/// Runs the work of CEF on this thread until the view has a new frame of
+/// `w` by `h` device pixels, for at most `timeout_ms`, and gives whether
+/// it came. A live resize of a macOS window waits so, after the new
+/// size: the window then shows the page at that size and not the last
+/// frame, as Chrome does in a resize. macOS only, where the UI thread of
+/// CEF is the main thread; elsewhere false at once.
+pub fn awaitSize(v: *View, w: u32, h: u32, timeout_ms: u32) bool {
+    if (!is_mac) return false;
+    const end = mac.nowNs() + @as(i64, timeout_ms) * std.time.ns_per_ms;
+    while (true) {
+        v.lock();
+        const ok = v.frame_new and v.fw == w and v.fh == h;
+        v.mutex.unlock();
+        if (ok) return true;
+        if (mac.nowNs() >= end) return false;
+        f.cef_do_message_loop_work();
+        // The renderer and the GPU process draw on their own: a short
+        // sleep between two works.
+        var ts: std.c.timespec = .{ .sec = 0, .nsec = 500 * std.time.ns_per_us };
+        _ = std.c.nanosleep(&ts, null);
+    }
+}
+
 pub fn takeFrame(v: *View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator) ?[2]u32 {
     v.lock();
     defer v.mutex.unlock();
