@@ -35,6 +35,12 @@
 
 import { catalog, chooseLanguage, lang, languages, localize, scoped } from "./i18n.js";
 
+// The order in which the controls of the bar of a live example go into
+// the menu More when the bar is too narrow: the first goes first. A
+// control with no name here goes before each of them. The language of
+// the example goes last, as a reader of a widget page looks for it.
+const DROP = ["console", "inspect", "xray", "renderer", "theme", "wide", "narrow", "reset", "share", "speech"];
+
 const base = new URL("../play/", import.meta.url);
 // The strings of the examples in the language of the reader (i18n.js):
 // null for English and on a page other than a widget page.
@@ -331,9 +337,13 @@ class Demo {
   }
 
   // The menu More of the bar: the controls that do not fit in its one
-  // row go into it, from the right, so the bar never wraps and no
-  // control is cut off. Each change of the width of the bar fits it
-  // again, with each control back in its place first.
+  // row go into it, so the bar never wraps and no control is cut off.
+  // They go in the order of DROP: the tools first, the language of the
+  // example last, as a reader looks for it. After that, each control in
+  // the menu goes back to the bar if it fits there, the most important
+  // first, so no room is left empty. The menu keeps the order of the bar.
+  // Each change of the width of the bar fits it again, with each control
+  // back in its place first.
   overflow(bar) {
     const items = [...bar.children].filter((e) => !e.classList.contains("ld-tag"));
     const more = document.createElement("button");
@@ -359,15 +369,36 @@ class Demo {
     menu.addEventListener("click", (e) => { if (e.target.closest("button")) open(false); });
     menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { open(false); more.focus(); } });
     document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== more) open(false); });
+    const fits = () => bar.scrollWidth <= bar.clientWidth;
+    const rank = (el) => DROP.indexOf(el.dataset.act);
+    const byDrop = [...items].sort((a, b) => rank(a) - rank(b));
     const fit = () => {
       for (const el of items) bar.insertBefore(el, more);
       more.hidden = true;
-      if (bar.scrollWidth <= bar.clientWidth) {
+      if (fits()) {
         open(false);
         return;
       }
       more.hidden = false;
-      for (let i = items.length - 1; i >= 0 && bar.scrollWidth > bar.clientWidth; i--) menu.prepend(items[i]);
+      const out = new Set();
+      for (const el of byDrop) {
+        if (fits()) break;
+        out.add(el);
+        menu.append(el);
+      }
+      // Put back what fits, the most important first, each in its place.
+      for (const el of [...byDrop].reverse()) {
+        if (!out.has(el)) continue;
+        const next = items.slice(items.indexOf(el) + 1).find((e) => !out.has(e));
+        bar.insertBefore(el, next ?? more);
+        if (fits()) out.delete(el);
+        else menu.append(el);
+      }
+      menu.replaceChildren(...items.filter((e) => out.has(e)));
+      if (out.size === 0) {
+        more.hidden = true;
+        open(false);
+      }
     };
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => fit()).observe(bar);
     fit();

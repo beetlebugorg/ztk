@@ -1,0 +1,1 @@
+- **Site:** The bar of a live example keeps the language selector when it is too narrow for each control. The tools (Console, Inspect, X-ray) go into the menu More first, and each control in the menu goes back to the bar when it fits.
