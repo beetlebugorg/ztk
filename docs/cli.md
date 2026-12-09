@@ -249,7 +249,7 @@ Packages:
 Environment:
   ZTK_PACKAGE_URL=URL   the folder of the release, in place of GitHub
 
-More: https://beetlebug.org/ztk/packages/
+More: https://beetlebug.org/ztk/runtimes/#packages
 ```
 
 ## ztk sdk
