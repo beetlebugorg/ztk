@@ -77,6 +77,53 @@ fn main() -> Result<()> {
 
 <!-- end tabs -->
 
+## Start an app in Go, Rust, or C
+
+An app in Go, Rust, or C links libztk, the library of ztk. You do not build it: the release has a kit of libztk for each platform, with the libraries, the headers, `ztk.pc` for pkg-config, and the crate of the Rust binding. The `ztk` program downloads the kit of its own version ([Install](install.md)).
+
+1. Get the kit: `ztk sdk install`. It downloads one archive of about 8 MB, checks the signature of the release, and keeps the kit in the cache of the user. The next run uses the cache.
+2. Give the kit to your tools in each new shell: `eval "$(ztk sdk env)"`. In PowerShell, use `ztk sdk env -shell pwsh | Invoke-Expression`. It sets `CGO_LDFLAGS`, `RUSTFLAGS`, `ZTK_LIB_DIR`, `PKG_CONFIG_PATH`, and `ZTK_SDK`. On Windows it puts the folder of the DLLs on `PATH` in place of `RUSTFLAGS`.
+3. Build and run the app of your language. The examples of the widget pages are in `examples/widgets/` ([Entry](widgets/entry.md) has `entry`).
+
+<!-- tabs -->
+
+<!-- tab: Go -->
+
+```sh
+mkdir app && cd app
+go mod init example.com/app
+curl -fsSLO https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/go/entry/main.go
+go get github.com/beetlebugorg/ztk/bindings/go
+go build -o app && ./app
+```
+
+The Go module has only the binding and its headers. cgo compiles the binding in some seconds, and nothing of ztk.
+
+<!-- tab: Rust -->
+
+```sh
+cargo new app && cd app
+cargo add ztk --path "$ZTK_SDK/rust"
+curl -fsSL -o src/main.rs https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/rust/src/bin/entry.rs
+cargo run
+```
+
+The crate is in the kit, so cargo downloads nothing. Its `build.rs` finds the libraries through `ZTK_LIB_DIR`, `ZTK_SDK`, or `ztk sdk path`.
+
+<!-- tab: C -->
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/beetlebugorg/ztk/main/examples/widgets/c/entry.c
+cc -o app entry.c $(pkg-config --cflags --libs ztk)
+./app
+```
+
+With no pkg-config, give the folders yourself: `cc -o app entry.c -I"$ZTK_SDK/include" -L"$ZTK_SDK/lib" -Wl,-rpath,"$ZTK_SDK/lib" -ltk8.6 -ltcl8.6`. On Windows the libraries are `-ltk86t -ltcl86t`, and the DLLs are in `$ZTK_SDK/bin`.
+
+<!-- end tabs -->
+
+A program that you give to other people needs the libraries of the kit: on Linux and macOS, `libtcl8.6` and `libtk8.6` from `lib/`, and on Windows, `tcl86t.dll` and `tk86t.dll` from `bin/`. Put them next to the program, or use [ztk bundle](cli.md) for a Tcl app. The release also has each kit as an archive, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), for a machine with no `ztk` program.
+
 ## The rules
 
 - The app is `ztk.Ui` in Zig, the default app of `ztk.Init` in Go, and `Ztk` in Rust, which a program names `ztk`. So each language reads `ztk.` and the widget: `ztk.Label.create(...)` in Zig, `ztk.NewLabel(...)` in Go, and `ztk.label(...)` in Rust. A Go program with more than one app calls the same methods on each `*ztk.App` of `ztk.New`. The old names `UI` (Go) and `Ui` (Rust) work until the next beta. In Zig, `ui.init` needs an allocator and `std.Io`, and `Ui` stays at its address until `deinit`. `.headless = true` gives an app with no window on the screen, for tests and servers. With `.environ_map = init.environ_map`, `ui.init` picks the backend of the system, as Go and Rust do: AppKit on macOS, Win32 on Windows, Wayland or X11 on Linux, and the headless backend with `ZTK_HEADLESS=1`. With `ZTK_SCREENSHOT=FILE` too, `ui.run` runs the pending events, writes the picture of the main window to FILE as a PNG, and returns: a test gets the picture of a program with no change to the program. A Go, Rust, or C program on libztk does the same with `ZTK_SCRIPT`, a script that libztk sources at the first idle time.
@@ -318,10 +365,12 @@ ztk.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 
 <!-- end tabs -->
 
-## Build the bindings
+## Build the bindings from source
+
+This part is for the work on ztk itself. An app uses the kit of the release ([Start an app in Go, Rust, or C](#start-an-app-in-go-rust-or-c)).
 
 1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux and macOS. Windows comes next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
 3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
 
-`zig build bindings` writes the widget code of the bindings (`bindings/go/KIND_gen.go`, `bindings/go/tk/tk.go`, `bindings/rust/src/widgets/KIND.rs`, and the C header `bindings/c/ztk.h` with `bindings/c/ztk/KIND.h`) from `src/api/`.
+`zig build bindings` writes the widget code of the bindings (`bindings/go/KIND_gen.go`, `bindings/go/tk/tk.go`, `bindings/rust/src/widgets/KIND.rs`, and the C header `bindings/c/ztk.h` with `bindings/c/ztk/KIND.h`) from `src/api/`. It also writes a copy of the C headers in `bindings/go/include/`, because the Go module has only the files of its own folder. CI checks that the files in the repository are the output of `zig build bindings`.

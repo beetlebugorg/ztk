@@ -1,0 +1,1 @@
+- **A quick start for Go, Rust, and C** (#1808): the page of the Zig API has three steps from nothing to a running app in each language. `tests/sdk-user-path.tcl` runs those steps in a new folder against a kit, and each release pushes the tag `bindings/go/vVERSION` of the Go module.
