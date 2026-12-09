@@ -1,0 +1,1 @@
+- **Docs:** The page "Compatibility" gives the results of the Tk 8.6.16 test suite on ztk, as the page of ztcl does: the totals, the meaning of each result, and the open tests by area and by file. `tools/tksuite-pages.tcl` writes it. The security page lists the tests that prove each rule.

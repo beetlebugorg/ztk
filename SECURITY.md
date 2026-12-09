@@ -118,6 +118,28 @@ These tools act on the widgets of the app with no person at the keyboard:
 
 Each script has `ztk::inject` and `ztk::debug`. They act only on the windows of the app. An app from a URL has neither of them. See [MCP tools](docs/debug/mcp.md).
 
+## Tests of the security model
+
+These tests prove the rules of this page. `zig build test` runs the unit tests, and the scripts of `tests/` run on the `ztk` program.
+
+| Rule | Test |
+|---|---|
+| A grant of ztk is off until `--allow` turns it on, and the error names the grant | `webview: no grant is an error with a code` (`src/tests/webview.zig`); `missing names the capability of a command and of HOME` (`src/errreport.zig`) |
+| The Chromium engine needs its own grant | `webview: -engine chromium needs its own grant, and a bad engine is an error (ztk#1871)` (`src/tests/webview.zig`) |
+| A file dialog needs `file` | `filedialog: the errors of the options and of the capability` (`src/tests/filedialog.zig`) |
+| A file that the system opens in the app, out of the root folder, is copied into the root | `inject: a file out of the root folder is copied to /ztk-opened (#904)` (`src/tests/inject.zig`) |
+| A network policy other than `loopback` needs the consent of the user | `runproject: the network policy needs consent unless it is loopback` (`src/runproject.zig`) |
+| An app from a URL runs with no capability and without the commands of the host | `wasm app: a module of a URL runs with no capability and without the host commands` (`src/tests/wasmapp.zig`) |
+| A test file of `ztk test` has no capability of the host | `ztk test: the file has no capability of the host` (`src/testproject.zig`) |
+| The saves of a game stay in memory with no folder and no capability, and in the root folder with one | `game: with no folder of the app and no capability file, the saves stay in memory` and `game: with the capability file and a root folder, the saves go to the root` (`src/game/game_tests.zig`) |
+| No sound plays with no `audio` capability | `splash: the jingle is silent with no audio capability` (`src/tests/splash.zig`) |
+| The APIs of one platform give an error on another | `mobile: ztk::ios is absent from a backend with no native views` (`src/tests/mobile.zig`); `tray: a direct command of Windows gives ZTK WIN UNAVAILABLE on another backend` (`src/tests/tray.zig`) |
+| The capabilities of a bundle become the permissions of its Android manifest, and no more | `the capabilities give the permissions of the Android manifest` (`src/bundle.zig`) |
+| A bad file of the user cannot crash the program | `png: decode refuses bad input` (`src/tests/scene.zig`); `a GIF wider than 32,768 pixels is refused` (`src/base/gif.zig`); `peres: a file that is not a program is refused` (`src/tests/peres.zig`) |
+| An isolated thread runs in the sandbox of the system | `tests/isolation.sh`: a thread of `-isolation process` on the `ztk` program, with a dynamic and a static build |
+
+The rules of the interpreter, such as the capabilities, the root folder, the network policy, and the limits, have the tests of ztcl: [the security page of ztcl](https://beetlebug.org/ztcl/security/) lists them, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of `safe.test` and `interp.test`.
+
 ## Report a vulnerability
 
 Send a private report through the GitHub **Security** tab of [beetlebugorg/ztk](https://github.com/beetlebugorg/ztk/security/advisories/new). Do not file a public issue or start a public Discussion.
