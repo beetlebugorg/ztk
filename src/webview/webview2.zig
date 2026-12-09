@@ -253,6 +253,9 @@ var CreateDirect3D11DeviceFromDXGIDevice: *const fn (P, *P) callconv(.winapi) HR
 // ---- The state of the engine ----
 
 var state: enum { closed, failed, ready } = .closed;
+/// The lookup of the DLL of the runtime. A test points it at no runtime or
+/// at a DLL that does not exist.
+pub var find: *const fn (*[1024]u16) ?[*:0]const u16 = runtimeDll;
 var why: []const u8 = "";
 var version_buf: [64]u8 = undefined;
 var version_len: usize = 0;
@@ -296,7 +299,7 @@ pub fn open() error{Unavailable}!void {
     }
     state = .failed;
     var path: [1024]u16 = undefined;
-    const dll = runtimeDll(&path) orelse {
+    const dll = find(&path) orelse {
         why = "no web view on this system (install the WebView2 Runtime)";
         return error.Unavailable;
     };
@@ -304,10 +307,10 @@ pub fn open() error{Unavailable}!void {
         why = "no web view: the WebView2 Runtime did not load";
         return error.Unavailable;
     };
-    create_env = @ptrCast(GetProcAddress(lib, "CreateWebViewEnvironmentWithOptionsInternal") orelse {
+    create_env = @ptrCast(@alignCast(GetProcAddress(lib, "CreateWebViewEnvironmentWithOptionsInternal") orelse {
         why = "no web view: the WebView2 Runtime has no CreateWebViewEnvironmentWithOptionsInternal";
         return error.Unavailable;
-    });
+    }));
     if (!loadSystem()) {
         why = "no web view: Windows has no Windows.Graphics.Capture (Windows 10 1903 or later)";
         return error.Unavailable;
@@ -382,13 +385,13 @@ fn loadSystem() bool {
     const cb = LoadLibraryExW(W("combase.dll"), null, sys32) orelse return false;
     const cm = LoadLibraryExW(W("CoreMessaging.dll"), null, sys32) orelse return false;
     const d3 = LoadLibraryExW(W("d3d11.dll"), null, sys32) orelse return false;
-    WindowsCreateString = @ptrCast(GetProcAddress(cb, "WindowsCreateString") orelse return false);
-    WindowsDeleteString = @ptrCast(GetProcAddress(cb, "WindowsDeleteString") orelse return false);
-    RoActivateInstance = @ptrCast(GetProcAddress(cb, "RoActivateInstance") orelse return false);
-    RoGetActivationFactory = @ptrCast(GetProcAddress(cb, "RoGetActivationFactory") orelse return false);
-    CreateDispatcherQueueController = @ptrCast(GetProcAddress(cm, "CreateDispatcherQueueController") orelse return false);
-    D3D11CreateDevice = @ptrCast(GetProcAddress(d3, "D3D11CreateDevice") orelse return false);
-    CreateDirect3D11DeviceFromDXGIDevice = @ptrCast(GetProcAddress(d3, "CreateDirect3D11DeviceFromDXGIDevice") orelse return false);
+    WindowsCreateString = @ptrCast(@alignCast(GetProcAddress(cb, "WindowsCreateString") orelse return false));
+    WindowsDeleteString = @ptrCast(@alignCast(GetProcAddress(cb, "WindowsDeleteString") orelse return false));
+    RoActivateInstance = @ptrCast(@alignCast(GetProcAddress(cb, "RoActivateInstance") orelse return false));
+    RoGetActivationFactory = @ptrCast(@alignCast(GetProcAddress(cb, "RoGetActivationFactory") orelse return false));
+    CreateDispatcherQueueController = @ptrCast(@alignCast(GetProcAddress(cm, "CreateDispatcherQueueController") orelse return false));
+    D3D11CreateDevice = @ptrCast(@alignCast(GetProcAddress(d3, "D3D11CreateDevice") orelse return false));
+    CreateDirect3D11DeviceFromDXGIDevice = @ptrCast(@alignCast(GetProcAddress(d3, "CreateDirect3D11DeviceFromDXGIDevice") orelse return false));
     return true;
 }
 
@@ -1309,4 +1312,36 @@ test "webview2: the virtual key of a keysym" {
     try std.testing.expectEqual(virtualKey('a'), .{ 'A', false });
     try std.testing.expectEqual(virtualKey('A'), .{ 'A', true });
     try std.testing.expectEqual(virtualKey(0xffbe), .{ 0x70, false });
+}
+
+/// Gives `open` its first state again, for a test that changed `find`.
+/// Only for an engine that did not start: a started thread stays.
+pub fn reset() void {
+    if (state != .ready) state = .closed;
+    find = runtimeDll;
+}
+
+fn noRuntime(_: *[1024]u16) ?[*:0]const u16 {
+    return null;
+}
+
+fn missingDll(_: *[1024]u16) ?[*:0]const u16 {
+    return W("C:\\ztk-test-no-such-folder\\EmbeddedBrowserWebView.dll");
+}
+
+test "webview2: no runtime and a DLL that does not load are clear errors" {
+    if (comptime !supported) return error.SkipZigTest;
+    if (state == .ready) return error.SkipZigTest;
+    defer reset();
+    reset();
+    find = noRuntime;
+    try std.testing.expectError(error.Unavailable, open());
+    try std.testing.expectEqualStrings("no web view on this system (install the WebView2 Runtime)", reason());
+    // A failed open stays failed, with the same reason.
+    try std.testing.expectError(error.Unavailable, open());
+    try std.testing.expectEqualStrings("no web view on this system (install the WebView2 Runtime)", reason());
+    reset();
+    find = missingDll;
+    try std.testing.expectError(error.Unavailable, open());
+    try std.testing.expectEqualStrings("no web view: the WebView2 Runtime did not load", reason());
 }

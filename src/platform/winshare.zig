@@ -119,10 +119,10 @@ fn combase() ?Combase {
     // LOAD_LIBRARY_SEARCH_SYSTEM32
     const lib = LoadLibraryExW(std.unicode.utf8ToUtf16LeStringLiteral("combase.dll"), null, 0x800) orelse return null;
     combase_fns = .{
-        .create = @ptrCast(GetProcAddress(lib, "WindowsCreateString") orelse return null),
-        .delete = @ptrCast(GetProcAddress(lib, "WindowsDeleteString") orelse return null),
-        .raw = @ptrCast(GetProcAddress(lib, "WindowsGetStringRawBuffer") orelse return null),
-        .factory = @ptrCast(GetProcAddress(lib, "RoGetActivationFactory") orelse return null),
+        .create = @ptrCast(@alignCast(GetProcAddress(lib, "WindowsCreateString") orelse return null)),
+        .delete = @ptrCast(@alignCast(GetProcAddress(lib, "WindowsDeleteString") orelse return null)),
+        .raw = @ptrCast(@alignCast(GetProcAddress(lib, "WindowsGetStringRawBuffer") orelse return null)),
+        .factory = @ptrCast(@alignCast(GetProcAddress(lib, "RoGetActivationFactory") orelse return null)),
     };
     return combase_fns;
 }
