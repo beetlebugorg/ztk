@@ -9,7 +9,8 @@
 #       of the web build (ztk.wasm, ztk.js, webgpu.js, fonts/).
 #   tclsh tools/release-runtimes.tcl pack VERSION RUNTIMES DIST
 #       writes DIST/ztk-runtime-VERSION-TARGET.gz for each runtime of
-#       RUNTIMES (for web, of OUT/web/web.zip, a zip of the folder), and
+#       RUNTIMES (for web, of OUT/web/web.zip, a zip of the folder; for
+#       a kit of libztk, OUT/sdk-TARGET/sdk.zip), and
 #       the manifest and its signature with tools/runtime-sign.zig and the
 #       secret key of ZTK_RUNTIME_SIGNING_KEY.
 #
@@ -76,10 +77,20 @@ switch -- $cmd {
                 cd $old
                 file rename -force $rt/.web.zip $d/web.zip
             }
+            # The kit of libztk of `ztk sdk` (tools/libztk-kit.tcl) is one
+            # zip of its folder.
+            if {[file isfile $d/ztk.pc]} {
+                file delete -force $rt/.sdk.zip $d/sdk.zip
+                set old [pwd]
+                cd $d
+                run zip -qr9 ../.sdk.zip {*}[lsort [glob *]]
+                cd $old
+                file rename -force $rt/.sdk.zip $d/sdk.zip
+            }
             # The runtime of the folder: libztk.so, ztk.exe, ztk, or web.zip
             # (a folder of Windows also has ztk.pdb).
             set f ""
-            foreach n {libztk.so ztk.exe ztk web.zip} {
+            foreach n {sdk.zip libztk.so ztk.exe ztk web.zip} {
                 if {[file isfile $d/$n]} {set f $n; break}
             }
             if {$f eq ""} {

@@ -10,7 +10,7 @@ ztk=${1:-zig-out/bin/ztk}
 cat <<'T'
 # The ztk program
 
-This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, and `ztk runtime`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, and `ztk runtime --help`), through `tools/cli-doc.sh`.
+This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
 
 `ztk script.tcl` runs a Tk script in a window. The flags of the interpreter, such as `--allow`, `--root`, and `--tcl`, are those of ztcl: see [the ztcl program](https://beetlebug.org/ztcl/cli/).
 
@@ -39,4 +39,14 @@ cat <<'T'
 ```text
 T
 "$ztk" runtime --help
+echo '```'
+cat <<'T'
+
+## ztk sdk
+
+`ztk sdk` downloads the kit of libztk that a program in C, Go, or Rust links, and gives its folder to go, cargo, cc, and pkg-config: the steps are in [The Zig API, and Go and Rust](zig-api.md).
+
+```text
+T
+"$ztk" sdk --help
 echo '```'
