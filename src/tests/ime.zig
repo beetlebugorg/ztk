@@ -56,3 +56,30 @@ test "ime: a click on an entry turns the input method on in one pass of the even
     try t.expectEqualStrings(".e", try h.eval("focus"));
     try t.expect(h.head.ime_on);
 }
+
+fn glyphQuads(h: *Harness) usize {
+    const f = h.app.render.last orelse return 0;
+    var n: usize = 0;
+    for (f.scene.quads.items) |q| {
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.glyph)) n += 1;
+    }
+    return n;
+}
+
+test "ime: an entry draws the composition at its caret, and the commit ends it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; .e insert end ab; .e icursor 1; focus -force .e; update");
+    const before = glyphQuads(&h);
+    try t.expect(before >= 2);
+    try h.head.imePreedit(h.win, "xyz", 3);
+    try h.update();
+    // The three glyphs of the composition, and the text on each side.
+    try t.expect(glyphQuads(&h) >= before + 3);
+    try t.expectEqualStrings("ab", try h.eval(".e get"));
+    try h.head.imeCommit(h.win, "xyz");
+    try h.update();
+    try t.expectEqualStrings("axyzb", try h.eval(".e get"));
+    try t.expectEqual(before + 3, glyphQuads(&h));
+}

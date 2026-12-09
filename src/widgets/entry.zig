@@ -656,6 +656,29 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     var sel_x0: i32 = 0;
     var sel_x1: i32 = 0;
     const has_sel = d.edit.hasSelection();
+    // The text of an input method shows at the caret, underlined: the
+    // text after the caret moves right to make room for it.
+    const ti = &app.text_input;
+    if (ti.preedit_widget == w and ti.preedit.items.len > 0 and w.state.focus) {
+        var prun = try shape.shape(a, pfont, ti.preedit.items);
+        defer prun.deinit(a);
+        var prun1 = try shape.shape(a, mfont, ti.preedit.items);
+        defer prun1.deinit(a);
+        const pw = prun1.width;
+        const cx = x0 + caret_x;
+        b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(cx - content.x, 0), .h = content.h });
+        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+        b.popClip();
+        b.pushClip(.{ .x = cx + pw, .y = content.y, .w = @max(content.x + content.w - cx - pw, 0), .h = content.h });
+        try b.textLifted(&app.atlas, &run, x0 + pw, base_y, lift, st.color);
+        b.popClip();
+        try b.textLifted(&app.atlas, &prun, cx, base_y, lift, st.color);
+        try b.box(.{ .x = cx, .y = base_y + @max(@divTrunc(m.descent, 2), 1), .w = pw, .h = 1 }, .{ .fill = st.color });
+        const cc = setColor(w, "-insertbackground") orelse st.caret_color;
+        const at = prun1.caretX(ti.preedit.items, @min(ti.preedit_caret, ti.preedit.items.len));
+        try b.box(.{ .x = cx + at, .y = base_y - m.ascent, .w = insw, .h = m.line_height }, .{ .fill = cc });
+        return;
+    }
     if (has_sel) {
         sel_x0 = x0 + run1.caretX(shown, shownByte(w, shown, d.edit.sel_first));
         sel_x1 = x0 + run1.caretX(shown, shownByte(w, shown, d.edit.sel_last));

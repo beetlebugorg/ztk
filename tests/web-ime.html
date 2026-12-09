@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-ime.mjs: an entry with the focus, for the
+     composition of an input method. ?renderer= picks the renderer. -->
+<meta charset="utf-8">
+<title>ztk input method</title>
+<style>body { margin: 0; background: #fff; }</style>
+<div id="app" style="width:600px;height:300px"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+const renderer = new URLSearchParams(location.search).get("renderer") || "auto";
+try {
+  const app = await ztk.mount(document.getElementById("app"), {
+    size: "fill", renderer,
+    script: `
+      label .l -text Name
+      entry .e -font {TkDefaultFont 24} -width 20
+      pack .l -anchor w -padx 40 -pady {80 0}
+      pack .e -anchor w -padx 40
+      .e insert end ab
+      focus .e
+    `,
+  });
+  window.app = app;
+  window.ready = { ok: true, renderer: app.renderer };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>
