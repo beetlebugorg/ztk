@@ -49,7 +49,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 /// The engine of this build. Each engine has the functions of `gtk.zig`.
-const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
+const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
 
 const bridge_js: [:0]const u8 = @embedFile("bridge.js");
 
@@ -137,7 +137,6 @@ const Data = struct {
     gone: bool = false,
 };
 
-
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
@@ -217,6 +216,7 @@ fn freeRequest(app: *App, r: *Request) void {
 fn teardown(w: *Widget) void {
     const d = data(w);
     d.gone = true;
+    if (comptime !builtin.cpu.arch.isWasm()) if (d.view != null and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: {d} frames in {d} ms\n", .{ d.version, @divTrunc(w.app.platform.nowUs() - d.created_us, 1000) });
     if (d.view) |v| {
         engine.destroy(v);
         w.app.inbox_sources -|= 1;
