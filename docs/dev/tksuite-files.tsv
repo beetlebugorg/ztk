@@ -51,7 +51,7 @@ msgbox.test	63	16	45	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
 option.test	104	75	28	1	0	ok
-pack.test	193	93	99	1	0	ok
+pack.test	193	173	19	1	0	ok
 packgrid.test	18	10	8	0	0	ok
 panedwindow.test	427	328	97	2	0	ok
 place.test	55	35	19	1	0	ok

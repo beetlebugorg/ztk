@@ -238,7 +238,14 @@ fn unlink(c: *Container, s: *Widget) void {
     };
 }
 
-/// Ends the management of a widget. Its options stay until it is deleted.
+fn unlinkManaged(e: *Entry, s: *Widget) void {
+    if (containerOf(e.in)) |c| unlink(c, s);
+    e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    e.managed = false;
+}
+
+/// Ends the management of a widget. Its options stay until it is packed
+/// again, which starts from the defaults, or until it is deleted.
 fn forgetWidget(s: *Widget) void {
     const e = entryOf(s) orelse return;
     if (e.managed) {
@@ -617,10 +624,13 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
         w.pack_data = ne;
         break :blk ne;
     };
-    if (e.managed) {
-        if (containerOf(e.in)) |c| unlink(c, w);
-        e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-        e.managed = false;
+    if (e.managed and w.manager == &manager) {
+        unlinkManaged(e, w);
+    } else {
+        // A window that is not packed now starts from the defaults, as in
+        // Tk: the options of an earlier `pack` do not come back.
+        if (e.managed) unlinkManaged(e, w);
+        e.* = .{ .in = container };
     }
     e.old_style = false;
     if (o.side) |v| e.side = v;
