@@ -1,0 +1,178 @@
+# Compatibility
+
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-05, at commit `ea23def`. 1,420 of the tests do not apply to ztk. Of the 8,802 tests that apply, 6,326 pass (71.9 %) and 2,476 are open.
+
+A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language.
+
+## Totals
+
+| Tests | Count | Share of all tests |
+|---|--:|--:|
+| All tests | 10,221 | 100 % |
+| Tests that apply | 8,802 | 86.1 % |
+| Pass | 6,326 | 61.9 % |
+| Open | 2,476 | 24.2 % |
+| Do not apply | 1,420 | 13.9 % |
+
+## What each result means
+
+| Result | Applies | Meaning | Tests |
+|---|---|---|--:|
+| Pass | Yes | The test passes. | 6,326 |
+| Bug | Yes | A bug in ztk. | 1,548 |
+| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 520 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 408 |
+| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 548 |
+| Tk internals | No | The test needs a C test command of the Tk test binary. | 614 |
+| Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
+| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 132 |
+
+## Open tests by area
+
+The table has the areas with the most open tests first.
+
+| Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Text | 8 | 1,666 | 1,213 | 403 | 39 | 11 | 72.8 % |
+| Window manager | 6 | 534 | 208 | 178 | 78 | 70 | 39.0 % |
+| Events and bindings | 6 | 686 | 363 | 113 | 167 | 43 | 52.9 % |
+| Buttons, scales, and other classic widgets | 8 | 1,377 | 1,217 | 140 | 0 | 20 | 88.4 % |
+| Core, options, and send | 20 | 482 | 331 | 60 | 39 | 52 | 68.7 % |
+| Clipboard and selection | 5 | 215 | 65 | 53 | 68 | 29 | 30.2 % |
+| ttk widgets | 17 | 488 | 353 | 99 | 2 | 34 | 72.3 % |
+| Images | 6 | 269 | 138 | 32 | 27 | 72 | 51.3 % |
+| Menus | 5 | 790 | 665 | 40 | 80 | 5 | 84.2 % |
+| Dialogs | 8 | 199 | 83 | 98 | 8 | 10 | 41.7 % |
+| Fonts | 4 | 323 | 216 | 79 | 11 | 17 | 66.9 % |
+| Entry and spinbox | 2 | 552 | 448 | 100 | 0 | 4 | 81.2 % |
+| Geometry managers | 6 | 572 | 487 | 70 | 1 | 14 | 85.1 % |
+| Canvas | 7 | 309 | 246 | 38 | 0 | 25 | 79.6 % |
+| Listbox | 1 | 340 | 293 | 45 | 0 | 2 | 86.2 % |
+
+## Open tests by file
+
+The table has the files with the most open tests first. A file with no test that applies has a dash in the column Pass %.
+
+| File | Area | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
+|---|---|--:|--:|--:|--:|--:|--:|
+| `bind.test` | Events and bindings | 537 | 296 | 94 | 109 | 38 | 55.1 % |
+| `textDisp.test` | Text | 337 | 114 | 216 | 7 | 0 | 33.8 % |
+| `text.test` | Text | 685 | 548 | 131 | 0 | 6 | 80.0 % |
+| `wm.test` | Window manager | 247 | 115 | 46 | 19 | 67 | 46.6 % |
+| `unixWm.test` | Window manager | 205 | 81 | 121 | 3 | 0 | 39.5 % |
+| `font.test` | Fonts | 255 | 180 | 63 | 1 | 11 | 70.6 % |
+| `imgPhoto.test` | Images | 144 | 70 | 10 | 23 | 41 | 48.6 % |
+| `select.test` | Clipboard and selection | 95 | 34 | 15 | 23 | 23 | 35.8 % |
+| `safePrimarySelection.test` | Clipboard and selection | 60 | 0 | 36 | 24 | 0 | 0.0 % |
+| `focus.test` | Events and bindings | 58 | 0 | 0 | 58 | 0 | 0.0 % |
+| `unixEmbed.test` | Window manager | 56 | 0 | 0 | 56 | 0 | 0.0 % |
+| `entry.test` | Entry and spinbox | 261 | 209 | 50 | 0 | 2 | 80.1 % |
+| `spinbox.test` | Entry and spinbox | 291 | 239 | 50 | 0 | 2 | 82.1 % |
+| `textWind.test` | Text | 112 | 60 | 30 | 21 | 1 | 53.6 % |
+| `unixMenu.test` | Menus | 117 | 66 | 1 | 50 | 0 | 56.4 % |
+| `listbox.test` | Listbox | 340 | 293 | 45 | 0 | 2 | 86.2 % |
+| `button.test` | Buttons, scales, and other classic widgets | 388 | 343 | 32 | 0 | 13 | 88.4 % |
+| `filebox.test` | Dialogs | 95 | 50 | 37 | 0 | 8 | 52.6 % |
+| `msgbox.test` | Dialogs | 61 | 16 | 45 | 0 | 0 | 26.2 % |
+| `menu.test` | Menus | 525 | 485 | 27 | 9 | 4 | 92.4 % |
+| `grid.test` | Geometry managers | 193 | 157 | 28 | 0 | 8 | 81.3 % |
+| `canvas.test` | Canvas | 135 | 101 | 15 | 0 | 19 | 74.8 % |
+| `scale.test` | Buttons, scales, and other classic widgets | 190 | 156 | 31 | 0 | 3 | 82.1 % |
+| `busy.test` | Core, options, and send | 51 | 22 | 7 | 0 | 22 | 43.1 % |
+| `option.test` | Core, options, and send | 104 | 75 | 27 | 1 | 1 | 72.1 % |
+| `imgPPM.test` | Images | 34 | 6 | 3 | 0 | 25 | 17.6 % |
+| `scrollbar.test` | Buttons, scales, and other classic widgets | 145 | 118 | 27 | 0 | 0 | 81.4 % |
+| `ttk/notebook.test` | ttk widgets | 58 | 31 | 24 | 0 | 3 | 53.4 % |
+| `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 400 | 23 | 0 | 2 | 94.1 % |
+| `menuDraw.test` | Menus | 57 | 33 | 3 | 21 | 0 | 57.9 % |
+| `ttk/ttk.test` | ttk widgets | 97 | 73 | 12 | 0 | 12 | 75.3 % |
+| `imgBmap.test` | Images | 60 | 37 | 18 | 2 | 3 | 61.7 % |
+| `winfo.test` | Core, options, and send | 65 | 42 | 13 | 3 | 7 | 64.6 % |
+| `ttk/treeview.test` | ttk widgets | 106 | 84 | 17 | 0 | 5 | 79.2 % |
+| `frame.test` | Buttons, scales, and other classic widgets | 171 | 150 | 19 | 0 | 2 | 87.7 % |
+| `textTag.test` | Text | 175 | 154 | 7 | 11 | 3 | 88.0 % |
+| `tk.test` | Core, options, and send | 36 | 15 | 8 | 2 | 11 | 41.7 % |
+| `unixSelect.test` | Clipboard and selection | 19 | 1 | 0 | 18 | 0 | 5.3 % |
+| `pack.test` | Geometry managers | 190 | 173 | 15 | 0 | 2 | 91.1 % |
+| `place.test` | Geometry managers | 52 | 35 | 13 | 0 | 4 | 67.3 % |
+| `ttk/entry.test` | ttk widgets | 37 | 20 | 15 | 0 | 2 | 54.1 % |
+| `fontchooser.test` | Fonts | 19 | 3 | 0 | 10 | 6 | 15.8 % |
+| `safe.test` | Core, options, and send | 16 | 0 | 1 | 14 | 1 | 0.0 % |
+| `unixFont.test` | Fonts | 49 | 33 | 16 | 0 | 0 | 67.3 % |
+| `ttk/labelframe.test` | ttk widgets | 19 | 4 | 11 | 0 | 4 | 21.1 % |
+| `canvText.test` | Canvas | 89 | 75 | 11 | 0 | 3 | 84.3 % |
+| `textIndex.test` | Text | 148 | 134 | 14 | 0 | 0 | 90.5 % |
+| `clipboard.test` | Clipboard and selection | 41 | 30 | 2 | 3 | 6 | 73.2 % |
+| `raise.test` | Window manager | 21 | 10 | 11 | 0 | 0 | 47.6 % |
+| `menubut.test` | Menus | 90 | 80 | 9 | 0 | 1 | 88.9 % |
+| `window.test` | Core, options, and send | 13 | 3 | 1 | 9 | 0 | 23.1 % |
+| `event.test` | Events and bindings | 18 | 9 | 9 | 0 | 0 | 50.0 % |
+| `canvRect.test` | Canvas | 51 | 43 | 6 | 0 | 2 | 84.3 % |
+| `clrpick.test` | Dialogs | 16 | 8 | 7 | 0 | 1 | 50.0 % |
+| `packgrid.test` | Geometry managers | 18 | 10 | 8 | 0 | 0 | 55.6 % |
+| `xmfbox.test` | Dialogs | 8 | 0 | 0 | 8 | 0 | 0.0 % |
+| `focusTcl.test` | Events and bindings | 42 | 35 | 7 | 0 | 0 | 83.3 % |
+| `geometry.test` | Geometry managers | 14 | 7 | 6 | 1 | 0 | 50.0 % |
+| `send.test` | Core, options, and send | 14 | 7 | 2 | 5 | 0 | 50.0 % |
+| `ttk/panedwindow.test` | ttk widgets | 38 | 31 | 5 | 0 | 2 | 81.6 % |
+| `choosedir.test` | Dialogs | 13 | 7 | 6 | 0 | 0 | 53.8 % |
+| `ttk/validate.test` | ttk widgets | 26 | 20 | 6 | 0 | 0 | 76.9 % |
+| `unixButton.test` | Buttons, scales, and other classic widgets | 6 | 0 | 6 | 0 | 0 | 0.0 % |
+| `grab.test` | Events and bindings | 28 | 23 | 0 | 0 | 5 | 82.1 % |
+| `main.test` | Core, options, and send | 5 | 0 | 0 | 5 | 0 | 0.0 % |
+| `textMark.test` | Text | 46 | 41 | 5 | 0 | 0 | 89.1 % |
+| `ttk/spinbox.test` | ttk widgets | 26 | 21 | 4 | 0 | 1 | 80.8 % |
+| `canvWind.test` | Canvas | 5 | 1 | 4 | 0 | 0 | 20.0 % |
+| `color.test` | Core, options, and send | 4 | 0 | 0 | 0 | 4 | 0.0 % |
+| `dialog.test` | Dialogs | 6 | 2 | 3 | 0 | 1 | 33.3 % |
+| `image.test` | Images | 22 | 18 | 1 | 2 | 1 | 81.8 % |
+| `ttk/combobox.test` | ttk widgets | 15 | 11 | 0 | 2 | 2 | 73.3 % |
+| `bell.test` | Core, options, and send | 8 | 5 | 0 | 0 | 3 | 62.5 % |
+| `bgerror.test` | Events and bindings | 3 | 0 | 3 | 0 | 0 | 0.0 % |
+| `embed.test` | Window manager | 5 | 2 | 0 | 0 | 3 | 40.0 % |
+| `visual.test` | Core, options, and send | 11 | 8 | 1 | 0 | 2 | 72.7 % |
+| `canvPs.test` | Canvas | 10 | 8 | 2 | 0 | 0 | 80.0 % |
+| `message.test` | Buttons, scales, and other classic widgets | 52 | 50 | 2 | 0 | 0 | 96.2 % |
+| `ttk/layout.test` | ttk widgets | 2 | 0 | 1 | 0 | 1 | 0.0 % |
+| `ttk/progressbar.test` | ttk widgets | 14 | 12 | 2 | 0 | 0 | 85.7 % |
+| `bitmap.test` | Images | 2 | 1 | 0 | 0 | 1 | 50.0 % |
+| `canvImg.test` | Canvas | 11 | 10 | 0 | 0 | 1 | 90.9 % |
+| `cursor.test` | Core, options, and send | 84 | 83 | 0 | 0 | 1 | 98.8 % |
+| `imgPNG.test` | Images | 7 | 6 | 0 | 0 | 1 | 85.7 % |
+| `textImage.test` | Text | 25 | 24 | 0 | 0 | 1 | 96.0 % |
+| `ttk/checkbutton.test` | ttk widgets | 8 | 7 | 1 | 0 | 0 | 87.5 % |
+| `ttk/image.test` | ttk widgets | 5 | 4 | 0 | 0 | 1 | 80.0 % |
+| `ttk/radiobutton.test` | ttk widgets | 8 | 7 | 1 | 0 | 0 | 87.5 % |
+| `ttk/scrollbar.test` | ttk widgets | 6 | 5 | 0 | 0 | 1 | 83.3 % |
+| `border.test` | Core, options, and send | 7 | 7 | 0 | 0 | 0 | 100.0 % |
+| `canvMoveto.test` | Canvas | 8 | 8 | 0 | 0 | 0 | 100.0 % |
+| `cmds.test` | Core, options, and send | 6 | 6 | 0 | 0 | 0 | 100.0 % |
+| `config.test` | Core, options, and send | 27 | 27 | 0 | 0 | 0 | 100.0 % |
+| `get.test` | Core, options, and send | 15 | 15 | 0 | 0 | 0 | 100.0 % |
+| `obj.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
+| `oldpack.test` | Geometry managers | 105 | 105 | 0 | 0 | 0 | 100.0 % |
+| `textBTree.test` | Text | 138 | 138 | 0 | 0 | 0 | 100.0 % |
+| `ttk/treetags.test` | ttk widgets | 23 | 23 | 0 | 0 | 0 | 100.0 % |
+| `ttk/vsapi.test` | ttk widgets | 0 | 0 | 0 | 0 | 0 | - |
+| `util.test` | Core, options, and send | 12 | 12 | 0 | 0 | 0 | 100.0 % |
+| `visual_bb.test` | Core, options, and send | 0 | 0 | 0 | 0 | 0 | - |
+| `winButton.test` | Buttons, scales, and other classic widgets | 0 | 0 | 0 | 0 | 0 | - |
+| `winClipboard.test` | Clipboard and selection | 0 | 0 | 0 | 0 | 0 | - |
+| `winDialog.test` | Dialogs | 0 | 0 | 0 | 0 | 0 | - |
+| `winFont.test` | Fonts | 0 | 0 | 0 | 0 | 0 | - |
+| `winMenu.test` | Menus | 1 | 1 | 0 | 0 | 0 | 100.0 % |
+| `winMsgbox.test` | Dialogs | 0 | 0 | 0 | 0 | 0 | - |
+| `winSend.test` | Core, options, and send | 0 | 0 | 0 | 0 | 0 | - |
+| `winWm.test` | Window manager | 0 | 0 | 0 | 0 | 0 | - |
+
+## Run the suite again
+
+The repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tag `core-8-6-16`. Then:
+
+```sh
+tclsh tools/tksuite.tcl -j 8 -o docs/dev/tksuite-files.tsv -p docs/dev/tksuite-tests.tsv
+tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv
+tclsh tools/tksuite-pages.tcl
+```
+
+`docs/dev/tksuite-tests.tsv` has each test with its result, and `docs/dev/tksuite-open.tsv` gives each open test its bucket and a reason.
