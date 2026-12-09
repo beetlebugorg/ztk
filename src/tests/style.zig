@@ -528,3 +528,38 @@ test "style: -highlightthickness 0 turns off the focus ring (#1493)" {
         try t.expectEqual(std.mem.eql(u8, p, ".a"), ring);
     }
 }
+
+test "style: digits of changing text get one width, and font-variant-numeric sets it (ztk#1938)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The widths of a label for each text, after a frame.
+    _ = try h.eval(
+        \\proc widths {w texts} {
+        \\    set r {}
+        \\    foreach s $texts { $w configure -text $s; update; lappend r [winfo reqwidth $w] }
+        \\    return $r
+        \\}
+        \\proc same {l} { expr {[llength [lsort -unique $l]] == 1} }
+        \\set nums {11.1% 47.3% 00.0%}
+    );
+    // A label that the script never changed keeps proportional digits.
+    try t.expectEqualStrings("1", try h.eval("label .s -text 11.1%; label .z -text 00.0%; pack .s .z; update; expr {[winfo reqwidth .s] < [winfo reqwidth .z]}"));
+    // A -text that changes after the first frame gets one width.
+    try t.expectEqualStrings("1", try h.eval("label .a -text 0; pack .a; update; same [widths .a $nums]"));
+    // So does the text of a -textvariable.
+    try t.expectEqualStrings("1", try h.eval(
+        \\set v 11.1%; ttk::label .b -textvariable v; pack .b; update
+        \\set r {}
+        \\foreach x $nums { set v $x; update; lappend r [winfo reqwidth .b] }
+        \\same $r
+    ));
+    // The style turns it off, and on for any label.
+    _ = try h.eval("ztk::style add {#c { font-variant-numeric: proportional-nums } #d { font-variant-numeric: tabular-nums } #e { font-variant-numeric: tabular-nums }}");
+    try t.expectEqualStrings("0", try h.eval("label .c -text 0; pack .c; update; same [widths .c $nums]"));
+    try t.expectEqualStrings("1", try h.eval("label .d -text 11.1%; label .e -text 00.0%; pack .d .e; update; expr {[winfo reqwidth .d] == [winfo reqwidth .e]}"));
+    try t.expect(styleOf(&h, ".d").font.numeric == .tabular);
+    _ = try h.eval("ttk::progressbar .p; pack .p; update");
+    try t.expect(styleOf(&h, ".p").font.numeric == .tabular);
+    try t.expect(styleOf(&h, ".s").font.numeric == .auto);
+}

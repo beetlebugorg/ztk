@@ -356,6 +356,26 @@ test "shape: the right edge of the last glyph is near the width at each scale" {
     }
 }
 
+test "shape: tabular digits give each number of one length one width" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    for ([_]f32{ 1, 1.5, 2 }) |scale| {
+        const prop = try fonts.get(.{ .size = 13 }, scale);
+        const tab = try fonts.get(.{ .size = 13, .numeric = .tabular }, scale);
+        try t.expect(prop != tab);
+        // Inter has proportional digits: 1 is narrower than 0.
+        try t.expect(shape_mod.measure(&fonts, prop, "11.1%") < shape_mod.measure(&fonts, prop, "00.0%"));
+        const want = shape_mod.measure(&fonts, tab, "00.0%");
+        for ([_][]const u8{ "11.1%", "47.3%", "98.8%" }) |s| try t.expectEqual(want, shape_mod.measure(&fonts, tab, s));
+        // The letters keep their width, and the glyphs keep their order.
+        try t.expectEqual(shape_mod.measure(&fonts, prop, "Wait"), shape_mod.measure(&fonts, tab, "Wait"));
+        var run = try shape_mod.shape(t.allocator, tab, "a1b");
+        defer run.deinit(t.allocator);
+        try t.expect(run.glyphs[0].x < run.glyphs[1].x and run.glyphs[1].x < run.glyphs[2].x);
+        try t.expectEqual(run.width, shape_mod.measure(&fonts, tab, "a1b"));
+    }
+}
+
 test "shape: caret positions" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();

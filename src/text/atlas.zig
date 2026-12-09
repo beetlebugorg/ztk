@@ -142,7 +142,7 @@ pub const Atlas = struct {
 
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
     pub fn get(a: *Atlas, font: *Font, glyph: u16, sub: u2) !AtlasGlyph {
-        const key: Key = .{ .font = font, .glyph = glyph, .sub = sub };
+        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub };
         if (a.map.get(key)) |g| return g;
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
         const bm = try glyphBitmap(a.gpa, font, glyph, sub_x);
@@ -159,7 +159,7 @@ pub const Atlas = struct {
     /// goes along the direction (cos, -sin) of the turn. A font of the
     /// system has no outline to turn: error.NoOutline.
     pub fn getTurned(a: *Atlas, font: *Font, glyph: u16, sub_x: u2, sub_y: u2, turn: u16) !AtlasGlyph {
-        const key: Key = .{ .font = font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
+        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
         if (a.map.get(key)) |g| return g;
         if (font.system != null) return error.NoOutline;
         const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
