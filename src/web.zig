@@ -262,6 +262,9 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     head = Headless.init(gpa) catch return false;
     @import("imagefile.zig").host_decode = browserDecode;
     head.skip_draw = true;
+    // A page has no window buttons: the bar of `ztk::titlebar` starts at
+    // the left edge of the canvas.
+    head.tb_left = 0;
     // A browser gives the momentum of a touchpad fling in its wheel events.
     head.system_momentum = true;
     head.draw_popups = true;
