@@ -8,9 +8,10 @@
 #
 # The binding is the one of this checkout (a replace in go.mod), and the
 # SDK is the one of a release: VERSION, or by default the newest tag v*
-# of the repository. GOENV, GOFLAGS, and XDG_CACHE_HOME point into a
-# temporary folder, so the run changes no setting of go and no cache of
-# the user. It needs go, pkg-config, and the network to GitHub.
+# of the repository. GOENV, GOCACHE, HOME, XDG_CACHE_HOME, and
+# LOCALAPPDATA point into a temporary folder, so the run changes no setting of go and no cache of
+# the user. It needs go, a C compiler for cgo (CC), pkg-config, and the
+# network to GitHub. On Windows it runs in Git Bash.
 # Use: tests/go-sdk.sh [VERSION]
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,7 +19,14 @@ version=${1:-$(git -C "$root" tag -l 'v*' --sort=-v:refname | head -1)}
 version=${version#v}
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-export GOENV="$dir/goenv" GOFLAGS=-mod=mod XDG_CACHE_HOME="$dir/cache"
+# go keeps its modules in GOPATH, below the real HOME by default.
+GOPATH=$(go env GOPATH)
+export GOPATH
+# The cache of the SDK follows XDG_CACHE_HOME on Linux, HOME on macOS,
+# and LOCALAPPDATA on Windows. A new GOCACHE builds the binding again, so
+# the first go build runs pkg-config.
+export GOENV="$dir/goenv" GOFLAGS=-mod=mod GOCACHE="$dir/gocache" XDG_CACHE_HOME="$dir/cache" HOME="$dir/home" LOCALAPPDATA="$dir/local"
+mkdir -p "$HOME" "$LOCALAPPDATA"
 mkdir "$dir/app"
 cd "$dir/app"
 go mod init example.com/app > /dev/null 2>&1
@@ -56,10 +64,14 @@ fi
 grep -q "Package ztk was not found" build.log || { cat build.log; fail "go build with no SDK does not name the package ztk"; }
 echo "ok: go build with no SDK names the package ztk"
 go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk install -version "$version" || fail "ztk-sdk install"
-[ -f "$XDG_CACHE_HOME/ztk/runtime/$version/sdk-$(uname -m | sed 's/arm64/aarch64/')-$(uname -s | tr A-Z a-z | sed 's/darwin/macos/')/ztk.pc" ] || fail "no ztk.pc in the cache"
+sdk=$(go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk path -version "$version") || fail "ztk-sdk path"
+case "$sdk" in "$dir"/*) ;; *) fail "the SDK is outside the temporary folder: $sdk" ;; esac
+[ -f "$sdk/ztk.pc" ] || fail "no ztk.pc in $sdk"
 echo "ok: ztk-sdk install $version"
 go build -o app . || fail "go build after the install"
 echo "ok: go build"
+# On Windows the DLLs are in bin/ of the SDK.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) PATH="$sdk/bin:$PATH" ;; esac
 out=$(./app)
 [ "$out" = "class = Label <nil>" ] || fail "the run printed: $out"
 echo "ok: the program runs: $out"

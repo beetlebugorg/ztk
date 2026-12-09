@@ -400,7 +400,7 @@ func usePkgConfig(dir string) error {
 	}
 	fmt.Printf("go env PKG_CONFIG is now %s: go build finds the SDK. `go env -u PKG_CONFIG` removes it.\n", dest)
 	if runtime.GOOS == "windows" {
-		fmt.Printf("Put %s on PATH to run the program: it has the DLLs of ztk.\n", filepath.Join(dir, "lib"))
+		fmt.Printf("Put %s on PATH to run the program: it has the DLLs of ztk.\n", filepath.Join(dir, "bin"))
 	}
 	return nil
 }
@@ -409,7 +409,8 @@ func printEnv(dir, shell string) error {
 	lib := filepath.Join(dir, "lib")
 	vars := [][2]string{{"ZTK_SDK", dir}, {"ZTK_LIB_DIR", lib}, {"PKG_CONFIG_PATH", dir}}
 	if runtime.GOOS == "windows" {
-		vars = append(vars, [2]string{"PATH", lib + string(os.PathListSeparator) + os.Getenv("PATH")})
+		// The DLLs are in bin/; lib/ has their import libraries.
+		vars = append(vars, [2]string{"PATH", filepath.Join(dir, "bin") + string(os.PathListSeparator) + os.Getenv("PATH")})
 	} else {
 		vars = append(vars, [2]string{"RUSTFLAGS", "-C link-arg=-Wl,-rpath," + lib})
 	}
