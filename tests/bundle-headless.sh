@@ -5,7 +5,9 @@
 # window, so the run checks that each word goes to the script and that
 # the headless backend runs it. A second app checks the limit flag of
 # threads of the bundle. A bundle into a folder that does not exist
-# makes the folder (ztk#1024).
+# makes the folder (ztk#1024). The words run and test go to the script of
+# a bundled app, in one program file and in the layout of a macOS app,
+# and the app reads no ztcl.project of the current folder (ztk#1921).
 # Use: tests/bundle-headless.sh [ztk]
 set -eu
 ztk="${1:-zig-out/bin/ztk}"
@@ -27,6 +29,32 @@ if [ "$out" != "$want" ]; then
     printf 'bundle-headless: got:\n%s\nwant:\n%s\n' "$out" "$want" >&2
     exit 1
 fi
+# run and test are words of the script, in a folder with a project.
+mkdir "$dir/proj"
+printf 'format 1\nkind app\nname p\nversion 0.1.0\nmain nope.tcl\n' > "$dir/proj/ztcl.project"
+for word in run test; do
+    out="$(cd "$dir/proj" && env -u WAYLAND_DISPLAY -u DISPLAY ZTK_HEADLESS=1 timeout 60 "$dir/app" $word x | tr -d '\r')"
+    if [ "$out" != "args=$word x
+w=1" ]; then
+        printf 'bundle-headless: app %s: got:\n%s\n' "$word" "$out" >&2
+        exit 1
+    fi
+done
+# The layout of a macOS app: Name.app/Contents/MacOS/PROGRAM with
+# Resources/ztk.conf and Resources/app/.
+mac="$dir/A.app/Contents"
+mkdir -p "$mac/MacOS" "$mac/Resources/app"
+cp "$ztk" "$mac/MacOS/a"
+cp "$dir/app.tcl" "$mac/Resources/app/main.tcl"
+printf 'main=main.tcl\n' > "$mac/Resources/ztk.conf"
+for word in run test bundle; do
+    out="$(cd "$dir/proj" && env -u WAYLAND_DISPLAY -u DISPLAY ZTK_HEADLESS=1 timeout 60 "$mac/MacOS/a" $word x | tr -d '\r')"
+    if [ "$out" != "args=$word x
+w=1" ]; then
+        printf 'bundle-headless: A.app %s: got:\n%s\n' "$word" "$out" >&2
+        exit 1
+    fi
+done
 # --threads goes to the program: with --threads 10, ten threads start
 # and the 11th fails with the name of the flag (ztk#791).
 cat > "$dir/threads.tcl" <<'TCL'

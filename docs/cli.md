@@ -17,10 +17,11 @@ usage: ztk [flags] script.tcl [arguments]
        ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
        ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
        ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
+       ztk --ios [--device NAME] [--yes] run [ARG...]             the same with the project of this folder; ztk run --ios [ARG...] too
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
        ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
        ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
-       ztk test [FILE...]                                  run the tests of the project of this folder headless, with tcltest
+       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
        ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
   --headless               use the headless backend and the CPU renderer
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -53,7 +54,7 @@ usage: ztk [flags] script.tcl [arguments]
   --dark                   the dark color scheme
   --theme NAME             the look: ember (the default), modern, classic, or another name of ztk::style themes
   --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
-  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey and webview of ztk
+  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey, webview, and chromium of ztk
   --root DIR               the folder of the file commands (default: the paths of the host)
   --threads N           the most threads at one time at the level interp (default: 256)
   --threads-process N   the most threads at the level process (default: 32)

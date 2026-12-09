@@ -10,6 +10,12 @@
 //! `simctl launch --console-pty`, so the output of the app comes to the
 //! terminal until the app ends. The app stays installed.
 //!
+//! With no script, `ztk --ios`, `ztk --ios run [ARG ...]`, and `ztk run
+//! --ios [ARG ...]` run the project of the current folder (ztk#1921):
+//! `bundle.run` with no script reads `ztcl.project`, its main, files,
+//! data, allow, and targets. `--allow` adds to the key allow. The words
+//! after `run` go to the script, as with `ztk run`.
+//!
 //! The commands of `xcrun simctl` need Xcode. When `DEVELOPER_DIR` is
 //! not set and `xcode-select` gives the command line tools, the commands
 //! get `DEVELOPER_DIR` of `/Applications/Xcode.app`.
@@ -18,10 +24,14 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const bundle = @import("../bundle.zig");
+const ztcl = @import("ztcl");
 const Io = std.Io;
 
 pub const Options = struct {
-    script: []const u8,
+    /// The main script, or null for the project of the current folder.
+    script: ?[]const u8,
+    /// The words of the script, for the project (`ztk --ios run ARG ...`).
+    args: []const []const u8 = &.{},
     /// More files of the app, as for `ztk bundle`.
     files: []const [:0]const u8 = &.{},
     /// The simulator, a name or a UDID (--device).
@@ -38,7 +48,6 @@ const xcode_developer = "/Applications/Xcode.app/Contents/Developer";
 
 /// Runs the script in the simulator. Gives the exit code.
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o: Options, err: *Io.Writer) !u8 {
-    const script = o.script;
     if (builtin.os.tag != .macos) {
         try err.print("ztk: --ios runs the iOS Simulator, which needs macOS and Xcode\n", .{});
         return 1;
@@ -47,21 +56,33 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     var cmd_env = try env.clone(a);
     try developerDir(io, a, &cmd_env);
 
-    const stem = appName(std.fs.path.stem(script));
+    const cwd = Io.Dir.cwd();
+    // The project gives the name and its key allow; --allow adds to it.
+    var allow: ?[]const u8 = if (o.allow) |v| try std.fmt.allocPrint(a, "file,channels,clock,{s}", .{v}) else null;
+    const stem = if (o.script) |script| appName(std.fs.path.stem(script)) else blk: {
+        cwd.access(io, "ztcl.project", .{}) catch {
+            try err.print("ztk --ios: needs a script, or a ztcl.project in this folder\n", .{});
+            return 1;
+        };
+        const proj = try ztcl.runcmd.readProject(io, a, cwd, "ztk --ios", err) orelse return 1;
+        if (o.allow) |v| allow = if (proj.allow.len == 0) v else try std.fmt.allocPrint(a, "{s},{s}", .{ try std.mem.join(a, ",", proj.allow), v });
+        break :blk appName(proj.name orelse std.fs.path.stem(proj.main orelse ""));
+    };
     const id = try std.fmt.allocPrint(a, "org.ztk.run.{s}", .{try idPart(a, stem)});
     const tmp = env.get("TMPDIR") orelse "/tmp";
     const out_dir = try std.fs.path.join(a, &.{ tmp, "ztk-ios" });
     const app_path = try std.fs.path.join(a, &.{ out_dir, try std.fmt.allocPrint(a, "{s}.app", .{stem}) });
-    const cwd = Io.Dir.cwd();
     cwd.deleteTree(io, app_path) catch {};
 
     var bargs: std.ArrayList([:0]const u8) = .empty;
     for ([_][]const u8{ "-o", app_path, "--target", target, "--id", id, "--name", stem }) |w| try bargs.append(a, try a.dupeSentinel(u8, w, 0));
-    if (o.allow) |v| try bargs.appendSlice(a, &.{ "--allow", try std.fmt.allocPrintSentinel(a, "file,channels,clock,{s}", .{v}, 0) });
+    if (allow) |v| try bargs.appendSlice(a, &.{ "--allow", try a.dupeSentinel(u8, v, 0) });
     if (o.tcl) |v| try bargs.appendSlice(a, &.{ "--tcl", try a.dupeSentinel(u8, v, 0) });
     if (o.yes) try bargs.append(a, "--yes");
-    try bargs.append(a, try a.dupeSentinel(u8, script, 0));
-    try bargs.appendSlice(a, o.files);
+    if (o.script) |script| {
+        try bargs.append(a, try a.dupeSentinel(u8, script, 0));
+        try bargs.appendSlice(a, o.files);
+    }
     const made = try bundle.run(io, a, env, bargs.items, err);
     if (made != 0) return made;
 
@@ -72,8 +93,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     if (!try simctl(io, a, &cmd_env, &.{ "install", udid, app_path }, err)) return 1;
     try err.print("ztk: {s} runs in the simulator {s}; its output follows. Ctrl-C stops the output.\n", .{ id, udid });
     try err.flush();
+    var launch: std.ArrayList([]const u8) = .empty;
+    try launch.appendSlice(a, &.{ "xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, id });
+    try launch.appendSlice(a, o.args);
     var child = std.process.spawn(io, .{
-        .argv = &.{ "xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, id },
+        .argv = launch.items,
         .environ_map = &cmd_env,
     }) catch |e| {
         try err.print("ztk: xcrun simctl launch: {s}\n", .{@errorName(e)});
