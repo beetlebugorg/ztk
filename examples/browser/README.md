@@ -13,6 +13,25 @@ Run it from this folder:
 ztk main.tcl
 ```
 
+## Real pages
+
+With the grant of the web view, each tab shows real pages in a
+`ztk::webview`:
+
+```sh
+ztk --allow webview main.tcl
+ztk --allow chromium main.tcl -engine chromium
+```
+
+Each tab has its own view, so a tab keeps its page and its history.
+The new-tab page has a search field and a tile for each bookmark. The
+bookmarks have folders. A middle click opens a bookmark in a new tab, and
+the right button gives Open, Open in new tab, Edit, and Delete. The star
+adds the page and takes it off again. The bookmarks (`bookmarks.txt`) and
+the history (`history.txt`) stay in `tk appdata`, and the address bar
+suggests from that history. With no grant, the example shows the made-up
+pages and loads nothing.
+
 ## The parts
 
 Each part of the window is a module with a small interface, in its own
@@ -26,6 +45,7 @@ keys, and the theme.
 | `toolbar.tcl` | The toolbar. Its menu has "Customize toolbar": a palette shows the items that are not in the toolbar, and a drag moves an item into the toolbar, to another place in it, or back to the palette. The layout is saved in `toolbar.txt` of `tk appdata`, and Reset gives the first layout again. |
 | `bookmarks.tcl` | The bar of bookmarks. The bookmarks that do not fit go in the menu of the » button. The star of the toolbar adds the page. |
 | `icons.tcl` | The icons: an image of the type `icon` for each one, a path on a grid of 24. An icon takes the color of the text of its widget, so it follows the scheme, a hover, and a disabled button. |
+| `web.tcl` | The web views: one for each tab, the new-tab page, and a copy of the history of each tab for the back and forward buttons. |
 | `data.tcl` | The sites, the bookmarks, the history, and the text of each page. |
 | `browser.css` | The look, on the tokens of Ember. It has no color of its own, so the light and the dark scheme both work. |
 
