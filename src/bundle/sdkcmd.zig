@@ -156,23 +156,23 @@ test "sdkcmd: the lines of each shell" {
     var arena: std.heap.ArenaAllocator = .init(t.allocator);
     defer arena.deinit();
     var buf: Io.Writer.Allocating = .init(arena.allocator());
-    try writeEnv(&buf.writer, arena.allocator(), "/home/a b/kit", .sh, false);
+    try writeEnv(&buf.writer, arena.allocator(), "/opt/a b/kit", .sh, false);
     try t.expectEqualStrings(
-        \\export ZTK_SDK='/home/a b/kit'
-        \\export ZTK_LIB_DIR='/home/a b/kit/lib'
-        \\export CGO_LDFLAGS='-L/home/a b/kit/lib -Wl,-rpath,/home/a b/kit/lib'
-        \\export PKG_CONFIG_PATH='/home/a b/kit'
-        \\export RUSTFLAGS='-C link-arg=-Wl,-rpath,/home/a b/kit/lib'
+        \\export ZTK_SDK='/opt/a b/kit'
+        \\export ZTK_LIB_DIR='/opt/a b/kit/lib'
+        \\export CGO_LDFLAGS='-L/opt/a b/kit/lib -Wl,-rpath,/opt/a b/kit/lib'
+        \\export PKG_CONFIG_PATH='/opt/a b/kit'
+        \\export RUSTFLAGS='-C link-arg=-Wl,-rpath,/opt/a b/kit/lib'
         \\
     , buf.written());
     buf.clearRetainingCapacity();
-    try writeEnv(&buf.writer, arena.allocator(), "C:\\Users\\o'k\\kit", .pwsh, true);
+    try writeEnv(&buf.writer, arena.allocator(), "C:\\Tools\\o'k\\kit", .pwsh, true);
     try t.expectEqualStrings(
-        \\$env:ZTK_SDK = 'C:\Users\o''k\kit'
-        \\$env:ZTK_LIB_DIR = 'C:\Users\o''k\kit\lib'
-        \\$env:CGO_LDFLAGS = '-LC:\Users\o''k\kit\lib'
-        \\$env:PKG_CONFIG_PATH = 'C:\Users\o''k\kit'
-        \\$env:PATH = "C:\Users\o'k\kit\bin;" + $env:PATH
+        \\$env:ZTK_SDK = 'C:\Tools\o''k\kit'
+        \\$env:ZTK_LIB_DIR = 'C:\Tools\o''k\kit\lib'
+        \\$env:CGO_LDFLAGS = '-LC:\Tools\o''k\kit\lib'
+        \\$env:PKG_CONFIG_PATH = 'C:\Tools\o''k\kit'
+        \\$env:PATH = "C:\Tools\o'k\kit\bin;" + $env:PATH
         \\
     , buf.written());
 }
