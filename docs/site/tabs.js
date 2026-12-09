@@ -11,47 +11,74 @@
 // first tab. The menu keeps the language in localStorage for the next
 // page.
 // A new key: the old key "ztk-docs-tab" kept the last tab of any group.
+//
+// The menu is on each page with code, with the same languages in the same
+// order, so a reader finds it in one place. When a group has no tab of the
+// language, or the page has code only in Tcl, a note says so: the switch
+// never shows Tcl in the place of another language with no word.
 const key = "ztk-docs-lang";
-const order = ["Tcl", "C", "Zig", "Go", "Rust", "JavaScript"];
+const order = ["Tcl", "C", "Zig", "Go", "Rust"];
 const groups = [...document.querySelectorAll(".tabs")];
 const tabsOf = (g) => [...g.querySelectorAll(":scope > input[data-tab]")];
+const hasCode = groups.length > 0 || document.querySelector("pre code[class*='language-']") !== null;
+// A page with JavaScript tabs (the web pages) has it at the end.
+const extra = [...new Set(groups.flatMap((g) => tabsOf(g).map((i) => i.dataset.tab)))].filter((n) => !order.includes(n));
+const langs = [...order, ...extra];
 
-// The languages of the page, in the order of the menu, then the other
-// names of tabs in the order of the page.
-const names = [...new Set(groups.flatMap((g) => tabsOf(g).map((i) => i.dataset.tab)))];
-const langs = [...order.filter((n) => names.includes(n)), ...names.filter((n) => !order.includes(n))];
+function note(where, text) {
+  let n = where.querySelector(":scope > .lang-note");
+  if (!text) { n?.remove(); return; }
+  if (!n) {
+    n = document.createElement("p");
+    n.className = "lang-note";
+    where.prepend(n);
+  }
+  n.textContent = text;
+}
 
 function choose(name) {
   for (const g of groups) {
     const tabs = tabsOf(g);
-    (tabs.find((i) => i.dataset.tab === name) ?? tabs[0]).checked = true;
+    const tab = tabs.find((i) => i.dataset.tab === name);
+    (tab ?? tabs[0]).checked = true;
+    note(g, tab ? "" : `No ${name} version of this example yet: it is in ${tabs[0].dataset.tab}.`);
   }
   document.documentElement.dataset.lang = name;
+  // A page with code and no tab group has its code only in Tcl.
+  const main = document.querySelector("article, main");
+  if (main && !groups.length) note(main, name === "Tcl" ? "" : `The code of this page is in Tcl only.`);
 }
 
-if (langs.length > 1) {
+if (hasCode) {
   let saved = null;
   try { saved = localStorage.getItem(key); } catch { /* A private window has no storage. */ }
-  const start = langs.includes(saved) ? saved : langs.includes("Tcl") ? "Tcl" : langs[0];
+  const start = langs.includes(saved) ? saved : "Tcl";
 
   const label = document.createElement("label");
   label.className = "lang-switch";
   const menu = document.createElement("select");
-  menu.setAttribute("aria-label", "Language");
+  menu.setAttribute("aria-label", "Programming language");
   for (const n of langs) menu.append(new Option(n, n, false, n === start));
   label.append(menu);
   const end = document.querySelector(".bb-end");
   if (end) end.insertBefore(label, end.querySelector(".bb-theme"));
-  else (groups[0].closest("article, main") ?? document.body).prepend(label);
+  else (document.querySelector("article, main") ?? document.body).prepend(label);
 
   menu.addEventListener("change", () => {
     // The page keeps its scroll position: a group above the reader can
     // change its height with the language.
     const anchor = groups.find((g) => g.getBoundingClientRect().bottom > 0) ?? groups[0];
-    const top = anchor.getBoundingClientRect().top;
+    const top = anchor?.getBoundingClientRect().top ?? 0;
     choose(menu.value);
-    window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
     try { localStorage.setItem(key, menu.value); } catch { /* A private window has no storage. */ }
+  });
+  // A page shown again from the cache of the browser keeps the language of
+  // the other pages.
+  window.addEventListener("pageshow", () => {
+    let s = null;
+    try { s = localStorage.getItem(key); } catch { /* none */ }
+    if (s && langs.includes(s) && s !== menu.value) { menu.value = s; choose(s); }
   });
   document.documentElement.classList.add("one-lang");
   choose(start);

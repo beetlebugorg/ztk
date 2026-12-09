@@ -1,0 +1,2 @@
+- **The menu of the programming language works the same on each page with code**: the same five languages in the same order on each page, and a note when an example has no version in the chosen language, in place of Tcl with no word.
+- **The examples of the options in the reference come in C, Zig, Go, and Rust**: an example that creates a widget with an option and reads it back is written with the fields, the types, and the getters of each binding. 778 of 1,337 examples have all five languages; each other one has a note that says why.
