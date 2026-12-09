@@ -7,9 +7,12 @@
 const std = @import("std");
 
 const examples = .{
+    .{ "button", @import("button.zig") },
     .{ "entry", @import("entry.zig") },
+    .{ "labelframe", @import("labelframe.zig") },
     .{ "scale", @import("scale.zig") },
     .{ "spinbox", @import("spinbox.zig") },
+    .{ "tooltip", @import("tooltip.zig") },
 };
 
 pub fn main(init: std.process.Init) !void {

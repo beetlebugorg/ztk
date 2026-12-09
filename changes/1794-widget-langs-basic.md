@@ -1,0 +1,1 @@
+- **The examples of the page of frames, labels, and buttons in C, Zig, Go, and Rust** (#1794): the button, labelframe, and tooltip examples have a program in each language, which the language menu of the page shows.
