@@ -1,0 +1,1 @@
+- **The live demo of the text widget keeps its size** (ztk#1883): a demo no longer grows its window to the 80 characters of a text widget and wraps its code in a column 1 px wide, and a test of the site checks the height of each live demo before a deploy.

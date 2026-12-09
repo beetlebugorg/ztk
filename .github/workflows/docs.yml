@@ -30,6 +30,7 @@ on:
       - "examples/**"
       - "tests/site-panel.mjs"
       - "tests/site-header.mjs"
+      - "tests/site-demos.mjs"
   workflow_dispatch:
 
 env:
@@ -128,9 +129,10 @@ jobs:
         with:
           node-version: 24
       # The pane of a command in the drop-down of the header field and on
-      # the search page (ztk#1869), and the top bar in Chromium and in
-      # Firefox (ztk#1874). A failure stops the deploy.
-      - name: Check the search panel and the top bar
+      # the search page (ztk#1869), the top bar in Chromium and in
+      # Firefox (ztk#1874), and the height of each live demo (ztk#1883).
+      # A failure stops the deploy.
+      - name: Check the search panel, the top bar, and the live demos
         run: |
           python3 -m http.server 8765 --directory site --bind 127.0.0.1 &
           sleep 1
@@ -138,6 +140,7 @@ jobs:
           node tests/site-header.mjs chromium google-chrome "$RUNNER_TEMP/header-chrome" http://127.0.0.1:8765/reference/button/
           mkdir -p "$RUNNER_TEMP/header-firefox"
           node tests/site-header.mjs firefox firefox "$RUNNER_TEMP/header-firefox" http://127.0.0.1:8765/reference/button/
+          node tests/site-demos.mjs google-chrome "$RUNNER_TEMP/demos" site http://127.0.0.1:8765/
       - name: Add the 404 page of the lamplighter
         run: cp "$GITHUB_WORKSPACE/.github/pages-404.html" "$GITHUB_WORKSPACE/site/404.html"
       - name: Upload the site
