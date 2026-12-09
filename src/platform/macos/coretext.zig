@@ -47,8 +47,11 @@ extern "CoreText" fn CTRunGetGlyphs(run: *anyopaque, range: CFRange, out: [*]u16
 extern "CoreText" fn CTRunGetPositions(run: *anyopaque, range: CFRange, out: [*]CGPoint) void;
 extern "CoreText" fn CTRunGetStringIndices(run: *anyopaque, range: CFRange, out: [*]isize) void;
 extern "CoreText" fn CTRunGetAttributes(run: *anyopaque) Id;
+extern "CoreText" fn CTFontGetSymbolicTraits(font: CTFont) u32;
+extern "CoreText" fn CTFontCreateWithName(name: Id, size: CGFloat, matrix: ?*const anyopaque) ?CTFont;
 
 extern "CoreGraphics" fn CGColorSpaceCreateDeviceGray() ?*anyopaque;
+extern "CoreGraphics" fn CGColorSpaceCreateDeviceRGB() ?*anyopaque;
 extern "CoreGraphics" fn CGColorSpaceRelease(space: ?*anyopaque) void;
 extern "CoreGraphics" fn CGBitmapContextCreate(data: ?*anyopaque, w: usize, h: usize, bits: usize, row: usize, space: ?*anyopaque, info: u32) ?CGContext;
 extern "CoreGraphics" fn CGContextRelease(ctx: CGContext) void;
@@ -69,6 +72,14 @@ const Face = struct {
     font: Id,
     upem: f64,
     metrics: system.FaceMetrics,
+    /// The faces that the shaper took for the characters this face lacks,
+    /// in the order of their first use: the fallback k + 1 of a glyph.
+    links: [max_links]u32 = undefined,
+    n_links: u8 = 0,
+    /// True for a face with color glyphs, such as Apple Color Emoji.
+    color: bool = false,
+    /// True for a face that the shaper took, which no description opens.
+    fallback: bool = false,
 
     fn ct(f: Face) CTFont {
         return @ptrCast(f.font);
@@ -79,6 +90,11 @@ const Face = struct {
         return @intFromFloat(@round(v * f.upem / f.size));
     }
 };
+
+/// The most fallback faces of one face.
+const max_links = 32;
+/// kCTFontColorGlyphsTrait of CTFontTraits.h.
+const color_glyphs_trait: u32 = 1 << 13;
 
 pub const CoreText = struct {
     gpa: std.mem.Allocator,
@@ -106,15 +122,42 @@ pub const CoreText = struct {
     fn open(c: *CoreText, desc: FontDesc) ?u32 {
         const size = if (desc.size > 0) desc.size else 13;
         for (c.faces.items, 0..) |f, i| {
-            if (f.size == size and f.weight == desc.weight and f.italic == desc.italic and std.ascii.eqlIgnoreCase(f.family, desc.family)) return @intCast(i);
+            if (!f.fallback and f.size == size and f.weight == desc.weight and f.italic == desc.italic and std.ascii.eqlIgnoreCase(f.family, desc.family)) return @intCast(i);
         }
         const font = make(desc.family, size, desc.weight, desc.italic) orelse return null;
+        return c.add(font, desc.family, size, desc.weight, desc.italic, false);
+    }
+
+    /// The face of a font that the shaper took for a run: a face that
+    /// is there, or a new one with a retain of the font.
+    fn faceOfRun(c: *CoreText, font: Id) ?u32 {
+        for (c.faces.items, 0..) |f, i| {
+            if (objc.call(fn (Id, Sel, Id) callconv(.c) bool, f.font, "isEqual:", .{font})) return @intCast(i);
+        }
+        const kept = objc.call(fn (Id, Sel) callconv(.c) Id, font, "retain", .{});
+        const size: f32 = @floatCast(CTFontGetSize(@ptrCast(font)));
+        return c.add(kept, "", size, 400, false, true);
+    }
+
+    /// The fallback number, from 1, of the face `sub` in the links of
+    /// the face `of`: its place, or a new place. Null when the links are full.
+    fn linkOf(c: *CoreText, of: u32, sub: u32) ?u8 {
+        const f = &c.faces.items[of];
+        for (f.links[0..f.n_links], 0..) |id, k| if (id == sub) return @intCast(k + 1);
+        if (f.n_links == max_links) return null;
+        f.links[f.n_links] = sub;
+        f.n_links += 1;
+        return f.n_links;
+    }
+
+    /// Adds a face for a retained font, or releases it.
+    fn add(c: *CoreText, font: Id, family_name: []const u8, size: f32, weight: u16, italic: bool, fallback: bool) ?u32 {
         const ctf: CTFont = @ptrCast(font);
-        const family = c.gpa.dupe(u8, desc.family) catch {
+        const family = c.gpa.dupe(u8, family_name) catch {
             objc.release(font);
             return null;
         };
-        var f: Face = .{ .family = family, .size = size, .weight = desc.weight, .italic = desc.italic, .font = font, .upem = @floatFromInt(CTFontGetUnitsPerEm(ctf)), .metrics = undefined };
+        var f: Face = .{ .family = family, .size = size, .weight = weight, .italic = italic, .font = font, .upem = @floatFromInt(CTFontGetUnitsPerEm(ctf)), .metrics = undefined, .fallback = fallback, .color = CTFontGetSymbolicTraits(ctf) & color_glyphs_trait != 0 };
         f.metrics = .{
             .units_per_em = @intCast(@min(CTFontGetUnitsPerEm(ctf), std.math.maxInt(u16))),
             .ascent = f.units(CTFontGetAscent(ctf)),
@@ -140,12 +183,16 @@ fn cls(name: [*:0]const u8) Class {
     return objc.class(name).?;
 }
 
-/// A retained NSFont for a description, or null.
+/// True on iOS, where the class of a font is UIFont, with the same
+/// methods for the system fonts and the descriptors, and no NSFontManager.
+const ios = @import("builtin").os.tag == .ios;
+
+/// A retained NSFont (UIFont on iOS) for a description, or null.
 fn make(family: []const u8, size: f32, weight: u16, italic: bool) ?Id {
     const pool = objc.Pool.push();
     defer pool.pop();
     const sz: CGFloat = size;
-    const nsfont = cls("NSFont");
+    const nsfont = cls(if (ios) "UIFont" else "NSFont");
     const ui = family.len == 0 or std.ascii.eqlIgnoreCase(family, "system-ui") or std.ascii.eqlIgnoreCase(family, "sans-serif") or
         std.ascii.eqlIgnoreCase(family, "TkDefaultFont") or std.ascii.eqlIgnoreCase(family, "Helvetica");
     const mono = std.ascii.eqlIgnoreCase(family, "monospace") or std.ascii.eqlIgnoreCase(family, "Courier") or std.ascii.eqlIgnoreCase(family, "TkFixedFont");
@@ -154,6 +201,13 @@ fn make(family: []const u8, size: f32, weight: u16, italic: bool) ?Id {
         font = objc.call(fn (Class, Sel, CGFloat, CGFloat) callconv(.c) ?Id, nsfont, "systemFontOfSize:weight:", .{ sz, nsWeight(weight) });
     } else if (mono) {
         font = objc.call(fn (Class, Sel, CGFloat, CGFloat) callconv(.c) ?Id, nsfont, "monospacedSystemFontOfSize:weight:", .{ sz, nsWeight(weight) });
+    } else if (ios) {
+        // A family or a PostScript name; Core Text gives its own face for
+        // a name that it does not know.
+        const name: []const u8 = if (std.ascii.eqlIgnoreCase(family, "serif") or std.ascii.eqlIgnoreCase(family, "Times")) "Times New Roman" else family;
+        const fam = objc.nsString(name);
+        defer objc.release(fam);
+        if (CTFontCreateWithName(fam, sz, null)) |made| font = objc.call(fn (Id, Sel) callconv(.c) Id, @as(Id, @ptrCast(made)), "autorelease", .{});
     } else {
         const name: []const u8 = if (std.ascii.eqlIgnoreCase(family, "serif") or std.ascii.eqlIgnoreCase(family, "Times")) "Times" else family;
         const fam = objc.nsString(name);
@@ -256,7 +310,8 @@ fn vRaster(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, g: u16, em_px: f32, 
 /// the glyphs of the face for its characters, since a glyph of `out`
 /// names no face; the fallback of ztk is above the shaper.
 fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []const u8, out: *std.ArrayListUnmanaged(system.Glyph)) anyerror!f32 {
-    const face = self(ctx).faces.items[f];
+    const c = self(ctx);
+    const face = c.faces.items[f];
     const k: f64 = @as(f64, em_px) / face.size;
     // The byte index in `text` of each UTF-16 unit, and the code point.
     var byte_of: std.ArrayListUnmanaged(u32) = .empty;
@@ -315,11 +370,17 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
         CTRunGetStringIndices(run, all, idx.ptr);
         const run_font = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, CTRunGetAttributes(run), "objectForKey:", .{key});
         const same = if (run_font) |rf| objc.call(fn (Id, Sel, Id) callconv(.c) bool, rf, "isEqual:", .{face.font}) else false;
+        // A run in another font: the cascade of Core Text for the
+        // characters that the face lacks. Its glyphs keep that font, as a
+        // fallback face of this face.
+        const link: ?u8 = if (same) 0 else if (run_font) |rf| (if (c.faceOfRun(rf)) |sub| c.linkOf(f, sub) else null) else null;
         try out.ensureUnusedCapacity(gpa, n);
         for (glyphs, pos, idx) |gl, p, u| {
             const unit: usize = @intCast(@max(0, @min(u, @as(isize, @intCast(byte_of.items.len - 1)))));
             out.appendAssumeCapacity(.{
-                .id = if (same) gl else glyphOf(face.ct(), cps.items[unit]),
+                .id = if (link != null) gl else glyphOf(face.ct(), cps.items[unit]),
+                .face = link orelse 0,
+                .color = link != null and c.faces.items[if (link.? == 0) f else c.faces.items[f].links[link.? - 1]].color,
                 .x = @floatCast(p.x * k),
                 .y = @floatCast(-p.y * k),
                 .cluster = byte_of.items[unit],
@@ -327,6 +388,47 @@ fn vShape(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []c
         }
     }
     return @floatCast(CTLineGetTypographicBounds(line, null, null, null) * k);
+}
+
+/// The fallback face k, from 1, of a face.
+fn vFallback(ctx: *anyopaque, f: u32, k: u8) ?u32 {
+    const face = self(ctx).faces.items[f];
+    if (k == 0 or k > face.n_links) return null;
+    return face.links[k - 1];
+}
+
+/// The color image of a glyph of a face with color glyphs, the emoji
+/// face, drawn by Core Text in the box of `system.colorBox`: straight
+/// RGBA, the first row on top.
+fn vColor(ctx: *anyopaque, gpa: std.mem.Allocator, f: u32, g: u16, em_px: f32) anyerror!?[]u8 {
+    const face = self(ctx).faces.items[f];
+    if (!face.color) return null;
+    const k: f64 = @as(f64, em_px) / face.size;
+    const box = system.colorBox(em_px);
+    const pixels = try gpa.alloc(u8, @as(usize, box.w) * box.h * 4);
+    errdefer gpa.free(pixels);
+    @memset(pixels, 0);
+    const space = CGColorSpaceCreateDeviceRGB();
+    defer CGColorSpaceRelease(space);
+    // kCGImageAlphaPremultipliedLast with kCGBitmapByteOrder32Big: the
+    // bytes R, G, B, A of each pixel.
+    const cg = CGBitmapContextCreate(pixels.ptr, box.w, box.h, 8, @as(usize, box.w) * 4, space, 1 | (4 << 12)) orelse return error.GlyphImage;
+    defer CGContextRelease(cg);
+    // The origin of the glyph is `left` from the left of the box and
+    // `top` below its top; y goes up from the bottom here.
+    const base_y: f64 = @as(f64, @floatFromInt(box.h)) + @as(f64, @floatFromInt(box.top));
+    CGContextTranslateCTM(cg, -@as(f64, @floatFromInt(box.left)), base_y);
+    CGContextScaleCTM(cg, k, k);
+    const origin: CGPoint = .{ .x = 0, .y = 0 };
+    CTFontDrawGlyphs(face.ct(), @ptrCast(&g), @ptrCast(&origin), 1, cg);
+    // Straight alpha.
+    var i: usize = 0;
+    while (i < pixels.len) : (i += 4) {
+        const a: u32 = pixels[i + 3];
+        if (a == 0 or a == 255) continue;
+        for (pixels[i .. i + 3]) |*ch| ch.* = @intCast(@min(255, (@as(u32, ch.*) * 255 + a / 2) / a));
+    }
+    return pixels;
 }
 
 const vtable: system.System.VTable = .{
@@ -337,6 +439,8 @@ const vtable: system.System.VTable = .{
     .kern = vKern,
     .raster = vRaster,
     .shape = vShape,
+    .fallback = vFallback,
+    .color = vColor,
 };
 
 test "coretext: the system font has the metrics of NSFont" {
@@ -417,4 +521,70 @@ test "coretext: the optical size stays at a larger device size" {
     out.clearRetainingCapacity();
     const wbig = try vShape(c, gpa, big, 26, "Settings", &out);
     try std.testing.expect(@abs(wbig - w2) > 0.5);
+}
+
+test "coretext: a character that the face lacks takes a fallback face of the system" {
+    const gpa = std.testing.allocator;
+    const c = CoreText.init(gpa).?;
+    defer c.deinit();
+    const f = c.open(.{ .family = "system-ui", .size = 13 }).?;
+    var out: std.ArrayListUnmanaged(system.Glyph) = .empty;
+    defer out.deinit(gpa);
+    // Latin, Hangul, Han, Devanagari, and Thai: SF Pro has the Latin only.
+    _ = try vShape(c, gpa, f, 26, "a한中हไ", &out);
+    try std.testing.expectEqual(@as(u8, 0), out.items[0].face);
+    var faces: std.ArrayListUnmanaged(u8) = .empty;
+    defer faces.deinit(gpa);
+    for (out.items[1..]) |g| {
+        // Each glyph is in a fallback face, which has a real glyph for it:
+        // an image with ink, not the box of a missing glyph.
+        try std.testing.expect(g.face > 0);
+        try std.testing.expect(!g.color);
+        const sub = vFallback(c, f, g.face).?;
+        try std.testing.expect(sub != f);
+        try std.testing.expect(g.id != 0);
+        const b = try vRaster(c, gpa, sub, g.id, 26, 0);
+        defer b.deinit(gpa);
+        var ink: usize = 0;
+        for (b.pixels) |p| ink += @intFromBool(p > 128);
+        try std.testing.expect(ink > 10);
+        if (std.mem.indexOfScalar(u8, faces.items, g.face) == null) try faces.append(gpa, g.face);
+    }
+    // Hangul, Han, Devanagari, and Thai are in more than one face, and the
+    // same line again reuses its links. (Core Text picks the face of Han
+    // by its neighbors, so another line can add a link.)
+    try std.testing.expect(faces.items.len >= 2);
+    const links = c.faces.items[f].n_links;
+    out.clearRetainingCapacity();
+    _ = try vShape(c, gpa, f, 26, "a한中हไ", &out);
+    try std.testing.expectEqual(links, c.faces.items[f].n_links);
+    try std.testing.expect(vFallback(c, f, links + 1) == null);
+}
+
+test "coretext: an emoji has a color image" {
+    const gpa = std.testing.allocator;
+    const c = CoreText.init(gpa).?;
+    defer c.deinit();
+    const f = c.open(.{ .family = "system-ui", .size = 13 }).?;
+    var out: std.ArrayListUnmanaged(system.Glyph) = .empty;
+    defer out.deinit(gpa);
+    _ = try vShape(c, gpa, f, 26, "😀", &out);
+    try std.testing.expectEqual(@as(usize, 1), out.items.len);
+    try std.testing.expect(out.items[0].color);
+    const sub = vFallback(c, f, out.items[0].face).?;
+    // The face of the text has no color glyphs; the emoji face has.
+    try std.testing.expect((try vColor(c, gpa, f, vGlyph(c, f, 'a'), 26)) == null);
+    const px = (try vColor(c, gpa, sub, out.items[0].id, 26)).?;
+    defer gpa.free(px);
+    const box = system.colorBox(26);
+    try std.testing.expectEqual(@as(usize, box.w) * box.h * 4, px.len);
+    const img = struct { pixels: []u8 }{ .pixels = px };
+    // The yellow of the face: a pixel with much more red than blue.
+    var yellow: usize = 0;
+    var i: usize = 0;
+    while (i < img.pixels.len) : (i += 4) {
+        const p = img.pixels[i..][0..4];
+        if (p[3] > 200 and p[0] > 200 and p[2] < 120) yellow += 1;
+    }
+    try std.testing.expect(yellow > 50);
 }
