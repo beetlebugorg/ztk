@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+/* The look of the browser example (main.tcl), on the tokens of Ember:
+   --bg is the chrome of the window, --surface a raised part, --control
+   and --field the page and the fields, --rule a thin line, --accent the
+   one strong color. Ember gives both schemes, so this file has no color
+   of its own and follows light and dark as they are.
+
+   The spacing is on the steps of Ember (4, 8, 12, 16, 24 px). The tab
+   strip and the bars are flat: the current tab joins the toolbar below
+   it with the same fill, as a tab of a folder does. */
+
+/* ---- the flat buttons ----
+   The buttons of the chrome (the toolbar, the tabs, the bookmarks) have
+   no border, shadow, or ring of Ember in any state: a hover gives them a
+   fill, and a press a darker one. The class of each part sets its size. */
+
+Button.flat, Menubutton.flat {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline-width: 0;
+  color: var(--fg);
+  border-radius: var(--radius);
+}
+Button.flat:hover, Menubutton.flat:hover { background-color: var(--track); border-color: transparent; }
+Button.flat:active, Menubutton.flat:active { background-color: var(--line); border-color: transparent; box-shadow: none; }
+Button.flat:focus { outline-width: 0; }
+Button.flat:disabled { background-color: transparent; border-color: transparent; color: var(--off-fg); }
+
+/* ---- the tab strip ---- */
+
+Frame.strip, Titlebar.strip { background-color: transparent; }
+Frame.tab {
+  background-color: transparent;
+  border-radius: var(--radius);
+}
+Frame.tab:hover { background-color: var(--track); }
+Frame.tab.current { background-color: var(--surface); box-shadow: 0 1px 2px var(--shade); }
+Label.tab-title { background-color: transparent; color: var(--muted); font-size: 12px; text-overflow: ellipsis; }
+Frame.tab.current Label.tab-title { color: var(--fg); }
+Button.tab-close, Button.tab-button, Menubutton.tab-button { color: var(--muted); padding: 2px; }
+Button.tab-close:hover, Button.tab-button:hover, Menubutton.tab-button:hover { color: var(--fg); }
+
+/* ---- the toolbar and the address bar ---- */
+
+Frame.toolbar {
+  background-color: var(--surface);
+  padding: 6px 8px;
+  border-width: 0 0 1px 0;
+  border-color: var(--rule);
+}
+Frame.toolbar.customizing { border: 1px dashed var(--accent); }
+Button.tool { padding: 6px; }
+Frame.address { background-color: transparent; }
+
+/* The suggestions: a card under the field. */
+Frame.suggest {
+  background-color: var(--control);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px var(--shade);
+  padding: 4px 0;
+}
+Frame.suggestion { background-color: transparent; padding: 4px 8px; }
+Frame.suggestion.hi { background-color: var(--track); }
+Frame.suggestion Label { background-color: transparent; font-size: 13px; }
+Label.kind { color: var(--muted); }
+Label.url { color: var(--muted); font-size: 12px; }
+
+/* ---- the palette of the customize mode ---- */
+
+Frame.palette {
+  background-color: var(--bg);
+  padding: 12px 16px;
+  border-width: 0 0 1px 0;
+  border-color: var(--rule);
+}
+Frame.palette-items { background-color: transparent; }
+Label.hint { background-color: transparent; color: var(--muted); font-size: 12px; }
+Label.palette-item {
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  font-size: 12px;
+}
+Label.palette-item:hover { border-color: var(--accent); }
+Label.ghost {
+  background-color: var(--control);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px var(--shade);
+  padding: 2px 8px;
+  font-size: 14px;
+}
+Frame.dropmark { background-color: var(--accent); }
+
+/* ---- the bookmarks bar ---- */
+
+Frame.bookmarks {
+  background-color: var(--surface);
+  padding: 3px 8px;
+  border-width: 0 0 1px 0;
+  border-color: var(--rule);
+}
+/* The bookmarks and the » button have one height, so the row has the
+   same room above and under each one. */
+Button.bookmark { font-size: 12px; padding: 0 8px; min-height: 22px; }
+Menubutton.more { padding: 0 4px; min-height: 22px; }
+
+/* ---- the page ---- */
+
+Text.page { background-color: var(--control); color: var(--fg); }

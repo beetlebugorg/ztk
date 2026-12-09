@@ -25,6 +25,7 @@ docs/design.md design/ "Design: Ember"
 docs/animation.md animation/ Animation
 docs/game-loop.md game-loop/ "Games: the loop and actions"
 docs/drag-and-drop.md drag-and-drop/ "Drag and drop"
+docs/example-browser.md example-browser/ "Example: a browser"
 docs/i18n.md i18n/ Translations
 SECURITY.md security/ "Security model"
 docs/wasm-apps.md wasm-apps/ "Rust, Go, C, or JavaScript"
