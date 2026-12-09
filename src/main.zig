@@ -73,7 +73,7 @@ const usage =
     \\  --dark                   the dark color scheme
     \\  --theme NAME             the look: ember (the default), modern, classic, or another name of ztk::style themes
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
-    \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey and webview of ztk
+    \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey, webview, and chromium of ztk
     \\  --root DIR               the folder of the file commands (default: the paths of the host)
 ++ "\n" ++ ztcl.limitflags.usage ++
     \\  --tcl 8.6|9.0|9.1        the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
@@ -663,6 +663,7 @@ fn mainHost(init: std.process.Init) !void {
     var grant_given = false;
     var hotkeys = false;
     var webview = false;
+    var chromium = false;
     var direct_on = false;
     var splash_art: ztk.splash.Art = .lamplighter;
     var direct_opts: ztk.direct.Options = .{};
@@ -848,7 +849,7 @@ fn mainHost(init: std.process.Init) !void {
             if (a[2] == 'r') {
                 root_dir = args[i];
             } else {
-                // `hotkey` and `webview` are grants of ztk. The other names are capabilities of ztcl.
+                // `hotkey`, `webview`, and `chromium` are grants of ztk. The other names are capabilities of ztcl.
                 var names = std.mem.tokenizeScalar(u8, args[i], ',');
                 while (names.next()) |n| {
                     if (std.mem.eql(u8, n, "hotkey")) {
@@ -857,6 +858,12 @@ fn mainHost(init: std.process.Init) !void {
                     }
                     if (std.mem.eql(u8, n, "webview")) {
                         webview = true;
+                        continue;
+                    }
+                    // The Chromium engine of ztk::webview (ztk#1871).
+                    if (std.mem.eql(u8, n, "chromium")) {
+                        webview = true;
+                        chromium = true;
                         continue;
                     }
                     allow_bits |= ztcl.interp.Capability.parse(n) orelse fail(err, "ztk: unknown capability in \"{s}\"\n", .{args[i]});
@@ -1305,7 +1312,7 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     if (theme) |name| {
         var tbuf: [32]u8 = undefined;

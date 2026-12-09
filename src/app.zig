@@ -78,6 +78,7 @@ pub const Options = struct {
     /// True: `ztk::webview` can show the web view of the system. The ztk
     /// program sets it with `--allow webview`.
     webview: bool = false,
+    chromium: bool = false,
     /// What the command `exit` calls. Null: the command gives an error.
     on_exit: ?*const fn (code: u8) noreturn = null,
 };
@@ -190,6 +191,10 @@ pub const App = struct {
     on_exit: ?*const fn (code: u8) noreturn = null,
     hotkeys_allowed: bool = false,
     webview_allowed: bool = false,
+    /// The grant of the embedder for the Chromium engine of `ztk::webview`
+    /// (`ztk --allow chromium`, ztk#1871): a downloaded native engine has
+    /// the full power of the app, as `exec` has.
+    chromium_allowed: bool = false,
     /// Set by `post` from any thread: `pass` then calls `inbox_drain`.
     inbox_pending: std.atomic.Value(bool) = .init(false),
     /// The hook that takes the work that other threads posted, such as
@@ -431,7 +436,7 @@ pub const App = struct {
         errdefer gpa.free(an);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
         app.env.dark = opts.dark;
         app.env.coarse = opts.platform.touch;
         // With no --dark, the scheme follows the system when the backend gives it.
