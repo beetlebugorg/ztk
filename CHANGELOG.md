@@ -69,8 +69,6 @@ An SDK of libztk and `ztk sdk` in each release for C, Zig, Go, and Rust, `ztk::w
 
 ## v1.0.0-beta.15 (2026-12-08)
 
-## v1.0.0-beta.15 (2026-12-08)
-
 Themes to pick from (Pixel, Mono, Phosphor, Blueprint), the microphone on each platform, a cleaner native API in C, Zig, Go, and Rust, and the pictures of the site made by each build.
 
 - The wheel ztk-tkinter: `pip install` makes the stock `_tkinter` of a Python use libztk, with no change to the Python install. A finder of the `.pth` of the wheel reads the Tcl level of the stock module and loads our Tcl and Tk libraries of that level first: with `ctypes.CDLL` and `RTLD_GLOBAL` on Linux, and `ctypes.WinDLL` on Windows. `tools/libztk/wheel.tcl` builds the wheel, and `tests/ztk-tkinter.sh` tests it in a venv. On Windows the `_tkinter` of python.org 3.13 and 3.14 runs on libztk (#886, #890).
