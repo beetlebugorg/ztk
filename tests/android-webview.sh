@@ -26,19 +26,26 @@ adb uninstall $pkg > /dev/null 2>&1 || true
 adb install $out/webview.apk > /dev/null
 adb logcat -c
 adb shell am start -W -n $pkg/android.app.NativeActivity > /dev/null
-log() { adb logcat -d -s ztk:* | tr -d '\r' | sed -n 's/^[^:]*: //p'; }
-n=0
-until log | grep -q "^webview contract:"; do
-    n=$((n + 1))
-    if [ "$n" -gt 120 ]; then
-        echo "android-webview.sh: no line of counts; the log:" >&2
-        log | tail -30 >&2
-        adb uninstall $pkg > /dev/null 2>&1 || true
-        exit 1
-    fi
-    sleep 1
-done
+# API 35 prints threadtime by default: brief gives `I/ztk ( PID): TEXT`.
+log() { adb logcat -d -v brief -s ztk:* | tr -d '\r' | sed -n 's/^[^:]*: //p'; }
+# wait_line LINE: waits up to 120 s for a line of the app that starts with LINE.
+wait_line() {
+    n=0
+    until log | grep -q "^$1"; do
+        n=$((n + 1))
+        if [ "$n" -gt 120 ]; then
+            echo "android-webview.sh: no line \"$1\"; the log:" >&2
+            log | tail -30 >&2
+            adb uninstall $pkg > /dev/null 2>&1 || true
+            exit 1
+        fi
+        sleep 1
+    done
+}
+# The app shows the page for 3 s after its checks, before it ends.
+wait_line "webview shown"
 adb exec-out screencap -p > $out/webview.png
+wait_line "webview contract:"
 log | grep -E '^(ok|FAIL|skip|engine:)' || true
 counts=$(log | grep "^webview contract:" | tail -1)
 echo "$counts"
