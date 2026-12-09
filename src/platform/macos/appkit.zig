@@ -58,6 +58,7 @@ const nsmenu = @import("nsmenu.zig");
 const macdock = @import("macdock.zig");
 const access = @import("access.zig");
 const mactray = @import("mactray.zig");
+const machotkey = @import("machotkey.zig");
 const macdialog = @import("macdialog.zig");
 const macdrag = @import("macdrag.zig");
 const macshare = @import("macshare.zig");
@@ -205,6 +206,8 @@ pub const AppKit = struct {
     dock_menu: plat.MenuId = 0,
     /// The status items of the menu bar.
     trays: *mactray.Trays = undefined,
+    /// The global shortcuts of `ztk::hotkey` (`machotkey.zig`).
+    hotkeys: machotkey.Hotkeys = undefined,
 
     pub fn init(gpa: std.mem.Allocator) !*AppKit {
         // AppKit makes windows only on the main thread.
@@ -246,6 +249,7 @@ pub const AppKit = struct {
         a.menus.show(0);
         errdefer a.menus.deinit();
         a.trays = try mactray.Trays.init(gpa, .{ .ctx = a, .action = trayAction });
+        a.hotkeys = machotkey.Hotkeys.init(gpa, .{ .ctx = a, .pressed = hotkeyPressed });
         return a;
     }
 
@@ -265,6 +269,7 @@ pub const AppKit = struct {
         }
         a.wins.deinit(a.gpa);
         a.trays.deinit();
+        a.hotkeys.deinit();
         a.dock.deinit();
         if (a.app_delegate) |d| {
             objc.send(a.app, "setDelegate:", .{@as(?Id, null)});
@@ -330,6 +335,8 @@ pub const AppKit = struct {
         .macLookUp = vLookUp,
         .setMaterials = vSetMaterials,
         .trayCreate = vTrayCreate,
+        .hotkeyAdd = vHotkeyAdd,
+        .hotkeyRemove = vHotkeyRemove,
         .traySet = vTraySet,
         .setIcon = vSetIcon,
         .trayDrop = vTrayDrop,
@@ -373,6 +380,19 @@ pub const AppKit = struct {
 
     fn vTrayDrop(ptr: *anyopaque, id: plat.TrayId) void {
         self(ptr).trays.drop(id);
+    }
+
+    fn vHotkeyAdd(ptr: *anyopaque, win: *Window, m: event.Mods, sym: u32) plat.HotkeyId {
+        return self(ptr).hotkeys.add(winOf(win), m, sym);
+    }
+
+    fn vHotkeyRemove(ptr: *anyopaque, id: plat.HotkeyId) void {
+        self(ptr).hotkeys.remove(id);
+    }
+
+    fn hotkeyPressed(ctx: *anyopaque, owner: *anyopaque, id: plat.HotkeyId) void {
+        const w: *Win = @ptrCast(@alignCast(owner));
+        self(ctx).push(.{ .hotkey = .{ .window = &w.window, .id = id } });
     }
 
     fn trayAction(ctx: *anyopaque, owner: *anyopaque, id: plat.TrayId, action: event.TrayAction) void {
@@ -887,6 +907,7 @@ pub const AppKit = struct {
         const a = self(ptr);
         const w = winOf(win);
         access.forget(w.view);
+        a.hotkeys.removeOwner(w);
         const pool = objc.Pool.push();
         defer pool.pop();
         // No event of the window stays in the queue.

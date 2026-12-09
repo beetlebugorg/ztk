@@ -354,6 +354,7 @@ test {
         _ = touch;
         _ = keymap;
         _ = @import("platform/macos/mackeys.zig");
+        _ = @import("platform/macos/machotkey.zig");
         _ = @import("platform/macos/macime.zig");
         _ = bundle;
         _ = elfload;
