@@ -122,6 +122,7 @@ fn install(comptime p: packages.Info, io: Io, a: std.mem.Allocator, env: *const 
         try err.print("ztk get: {s} {s}: {s}\n", .{ p.name, v, R.describe(x) });
         return 1;
     };
+    packages.setExecutables(io, a, std.fs.path.dirname(dest).?) catch {};
     try out.print("{s} {s}: installed {s}\n", .{ p.name, v, std.fs.path.dirname(dest).? });
     try out.flush();
     return 0;

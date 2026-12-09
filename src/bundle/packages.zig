@@ -131,3 +131,40 @@ test "packages: a spec with and without a version" {
     try std.testing.expect(find("chromium") != null);
     try std.testing.expect(find("nope") == null);
 }
+
+/// Makes the programs that `package.json` of the folder `dir` names
+/// executable: a zip keeps no mode of a file. A name that leaves the
+/// folder does not count. Windows has no mode bits.
+pub fn setExecutables(io: Io, a: std.mem.Allocator, dir: []const u8) !void {
+    if (builtin.os.tag == .windows) return;
+    const text = try Io.Dir.cwd().readFileAlloc(io, try std.fs.path.join(a, &.{ dir, marker }), a, .limited(1 << 20));
+    const names = try executablesOf(a, text);
+    for (names) |n| {
+        const p = try std.fs.path.join(a, &.{ dir, n });
+        Io.Dir.cwd().setFilePermissions(io, p, .fromMode(0o755), .{}) catch {};
+    }
+}
+
+/// The names of `executables` of the text of `package.json`, with each
+/// name that leaves the folder taken out.
+fn executablesOf(a: std.mem.Allocator, text: []const u8) ![]const []const u8 {
+    const J = struct { executables: []const []const u8 = &.{} };
+    const j = std.json.parseFromSliceLeaky(J, a, text, .{ .ignore_unknown_fields = true }) catch return &.{};
+    var out: std.ArrayList([]const u8) = .empty;
+    for (j.executables) |n| {
+        if (n.len == 0 or n[0] == '/' or n[0] == '\\' or std.mem.indexOf(u8, n, "..") != null or std.mem.indexOfScalar(u8, n, ':') != null) continue;
+        try out.append(a, n);
+    }
+    return out.items;
+}
+
+test "packages: the programs of package.json stay in the folder" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const names = try executablesOf(arena.allocator(),
+        \\{"name":"chromium","executables":["chrome-sandbox","Helpers/a b","../x","/etc/passwd","C:x",""]}
+    );
+    try std.testing.expectEqual(@as(usize, 2), names.len);
+    try std.testing.expectEqualStrings("Helpers/a b", names[1]);
+    try std.testing.expectEqual(@as(usize, 0), (try executablesOf(arena.allocator(), "not json")).len);
+}
