@@ -17,7 +17,7 @@ $screen add picker ?OPTION VALUE ...?
 | `-selected` | integer | 0 | The index of the selected item, from 0. A choice of the user changes it; `cget` reads it from the view. |
 | `-command` | script | empty | Runs with the object appended after a choice of the user. |
 | `-enabled` | boolean | 1 | 0 dims the control, and a tap does nothing. |
-| `invoke INDEX` | method | | Selects the item `INDEX` and runs `-command`, as a choice of the user does (for tests). |
+| `invoke INDEX` | method | | Selects the item `INDEX` and runs `-command`, as a choice of the user does (for tests). `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 

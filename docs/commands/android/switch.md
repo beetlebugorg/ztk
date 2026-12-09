@@ -16,7 +16,7 @@ $stack add switch ?OPTION VALUE ...?
 | `-on` | boolean | 0 | The state. `cget -on` gives the state after the taps of the user. A change with `configure` runs no `-command`. |
 | `-enabled` | boolean | 1 | 0 dims the switch, and it ignores taps. |
 | `-command` | script | empty | Runs after the user changes the state, with the switch appended. |
-| `invoke` | method | | Changes the state and runs `-command`, as a tap does. |
+| `invoke` | method | | Changes the state and runs `-command`, as a tap does. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-hidden` | boolean | 0 | 1 hides the view, and its column or row closes the gap. |
 | `-accessibilityLabel` | text | empty | The name that TalkBack reads: the content description of the view. |
 | `-accessibilityHint` | text | empty | Android has no hint for a view: the option keeps its value and has no effect. |

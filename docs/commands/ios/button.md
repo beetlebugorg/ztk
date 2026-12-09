@@ -17,7 +17,7 @@ $screen add button ?OPTION VALUE ...?
 | `-style` | `filled`, `tinted`, `gray`, `plain`, `bordered` | `filled` | The look of the button. |
 | `-enabled` | boolean | 1 | 0 dims the button, and it ignores taps. |
 | `-command` | script | empty | Runs at the global level at a tap, with the button appended. |
-| `invoke` | method | | Runs the action, as a tap does. |
+| `invoke` | method | | Runs the action, as a tap does. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 

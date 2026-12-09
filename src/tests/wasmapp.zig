@@ -151,8 +151,8 @@ test "wasm app: the native module drives the fake views of iOS" {
     log.clearRetainingCapacity();
     _ = try h.eval("[ztk::wasm::view water] invoke; update; [ztk::wasm::view save] invoke; update");
     try t.expectEqualStrings(
-        \\send 5
-        \\send 6
+        \\send 5 quiet
+        \\send 6 quiet
         \\get 5 on
         \\new alert alert Saved Water each day.
         \\button 7 OK default

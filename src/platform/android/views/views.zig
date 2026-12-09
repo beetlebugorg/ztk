@@ -180,6 +180,17 @@ pub const Asker = struct {
 };
 
 /// The receiver of the events of the views.
+/// True during a `send` of `invoke`: the listener runs, and its event does
+/// not go to the core, because `invoke` runs the command itself.
+var quiet_send: bool = false;
+
+/// Gives an event of a view to the core, apart from the action or the
+/// change of a `send` of `invoke`.
+fn emit(v: anytype, handle: u32, kind: event.NativeEvent) void {
+    if (quiet_send and kind != .closed) return;
+    v.sink.f(v.sink.ctx, handle, kind);
+}
+
 pub const Sink = struct {
     f: *const fn (ctx: *anyopaque, handle: u32, kind: event.NativeEvent) void,
     ctx: *anyopaque,
@@ -343,9 +354,14 @@ pub const Views = struct {
             v.pop(j, e);
             return true;
         }
+        // send HANDLE ?quiet?: with quiet, no event goes to the core (`quiet_send`),
+        // because `invoke` runs the command itself. performClick runs the
+        // listener on this thread, inside the send.
         if (eql(op, "send")) {
-            if (args.len != 2) return error.Usage;
+            if (args.len != 2 and !(args.len == 3 and eql(args[2], "quiet"))) return error.Usage;
             if (!e.kind.isControl()) return fail(gpa, out, "\"{s}\" is not a control", .{handle});
+            quiet_send = args.len == 3;
+            defer quiet_send = false;
             switch (e.kind) {
                 // performClick runs the listener, as a tap does.
                 .button, .@"switch" => _ = j.boolean(e.obj, "performClick", "()Z", &.{}),
@@ -356,9 +372,9 @@ pub const Views = struct {
                     defer j.drop(b);
                     if (b != null) {
                         _ = j.boolean(b, "performClick", "()Z", &.{});
-                    } else v.sink.f(v.sink.ctx, @intCast(index(handle).? + 1), .action);
+                    } else emit(v, @intCast(index(handle).? + 1), .action);
                 },
-                else => v.sink.f(v.sink.ctx, @intCast(index(handle).? + 1), .action),
+                else => emit(v, @intCast(index(handle).? + 1), .action),
             }
             return true;
         }
@@ -1203,7 +1219,7 @@ pub const Views = struct {
         if (nav.screens.items.len <= 1) return;
         const gone = nav.screens.pop().?;
         v.showTop(j, nav);
-        v.sink.f(v.sink.ctx, gone, .closed);
+        emit(v, gone, .closed);
     }
 
     /// Back of the root: a navigation stack pops while it can, and a tab
@@ -1491,7 +1507,7 @@ pub const Views = struct {
         }
         e.date = @divFloor(j.long(cal, "getTimeInMillis", "()J", &.{}), 1000);
         if (e.date_style == 0 or e.date_style == 3) v.dateText(j, e);
-        v.sink.f(v.sink.ctx, handle, .action);
+        emit(v, handle, .action);
     }
 
     // ---- The tab screen ----
@@ -2322,11 +2338,11 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
         const i = j.int(e.obj, "indexOfChild", "(Landroid/view/View;)I", &.{.{ .l = obj }});
         if (i < 0) return false;
         choice.selectSegment(v, j, e.obj, i);
-        v.sink.f(v.sink.ctx, handle, .action);
+        emit(v, handle, .action);
         return false;
     }
     if (e.kind == .picker) {
-        if (w == .item_selected and choice.pickerSelected(&e.selected, n)) v.sink.f(v.sink.ctx, handle, .action);
+        if (w == .item_selected and choice.pickerSelected(&e.selected, n)) emit(v, handle, .action);
         return false;
     }
     // A date picker: a tap on its button opens the pickers, and a change
@@ -2366,7 +2382,7 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
         const i = j.int(e.toolbar, "indexOfChild", "(Landroid/view/View;)I", &.{.{ .l = obj }});
         if (i < 0) return false;
         v.showTab(j, e, @intCast(i));
-        v.sink.f(v.sink.ctx, handle, .changed);
+        emit(v, handle, .changed);
         return false;
     }
     // The arrow of the toolbar of a navigation stack.
@@ -2379,7 +2395,7 @@ fn handleFire(j: J, id: i64, what: i32, obj: Obj, n: i64) bool {
         .text_after => .changed,
         else => null,
     };
-    if (kind) |k| v.sink.f(v.sink.ctx, handle, k);
+    if (kind) |k| emit(v, handle, k);
     // The default of the view goes on: the done key closes the keyboard.
     return false;
 }

@@ -112,9 +112,12 @@ oo::class create ztk::ios::Object {
         }
         return ""
     }
-    # Sends the action of a control, as a tap does (for tests).
+    # Sends the action of a control, as a tap does, and runs -command at
+    # once, as the invoke of a Tk button does: a test needs no update. The
+    # view changes as for a tap (a switch turns), and sends no event.
     method invoke {} {
-        ztk::ios::_view send $H
+        ztk::ios::_view send $H quiet
+        my _event action
         return
     }
     # The methods with a leading underscore are for the other classes of

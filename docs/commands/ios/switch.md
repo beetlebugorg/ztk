@@ -16,7 +16,7 @@ $stack add switch ?OPTION VALUE ...?
 | `-on` | boolean | 0 | The state. `cget -on` gives the state after the taps of the user. |
 | `-enabled` | boolean | 1 | 0 dims the switch, and it ignores taps. |
 | `-command` | script | empty | Runs at the global level after the user changes the state, with the switch appended. |
-| `invoke` | method | | Changes the state and runs `-command`, as a tap does. |
+| `invoke` | method | | Changes the state and runs `-command`, as a tap does. `-command` runs before `invoke` returns, as with the `invoke` of a Tk button, and its error comes out of `invoke`. |
 | `-hidden`, `-accessibilityLabel`, `-accessibilityHint` | option | | As for each view ([`ztk::ios`](README.md)). |
 | `configure`, `cget`, `destroy` | method | | As for each object ([`ztk::ios`](README.md)). |
 

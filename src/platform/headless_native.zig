@@ -177,12 +177,15 @@ pub const Fake = struct {
             try out.appendSlice(gpa, prop(v, args[2]) orelse "");
             return true;
         }
-        if (eql(u8, op, "send")) {
+        // send HANDLE ?quiet?: the action of the control, as a tap; with
+        // quiet the state changes and no event comes, because `invoke` runs
+        // the command itself.
+        if (eql(u8, op, "send") and (args.len == 2 or (args.len == 3 and eql(u8, args[2], "quiet")))) {
             if (eql(u8, v.kind, "switch")) {
                 const on = prop(v, "on") orelse "0";
                 try f.setProp(v, "on", if (eql(u8, on, "1")) "0" else "1");
             }
-            try f.pushEvent(h, .action);
+            if (args.len == 2) try f.pushEvent(h, .action);
             return true;
         }
         if (eql(u8, op, "push") and args.len == 3) {
