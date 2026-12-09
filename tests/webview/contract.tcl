@@ -116,7 +116,15 @@ after 500 {set ::slept 1}
 vwait ::slept
 update
 set img [image create photo -data [ztk::snapshot .w]]
-check "the page draws" {$::img get 160 120} {204 0 0}
+# iOS composites the page in Display P3, and a color can come back one
+# step off; each channel may be off by 2.
+proc near {got want} {
+    foreach g $got w $want {
+        if {abs($g - $w) > 2} {return $got}
+    }
+    return $want
+}
+check "the page draws" {near [$::img get 160 120] {204 0 0}} {204 0 0}
 
 destroy .w
 puts "webview contract: $pass pass, $fail fail"

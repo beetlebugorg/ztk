@@ -47,6 +47,16 @@ check "keys type" {.w eval f.value} {hiX }
 ztk::inject . wheel $x [expr {$y + 100}] -120
 sleep 500
 check "the wheel scrolls" {expr {[.w eval window.scrollY] > 0}} 1
+# On iOS a drag of the page pans it, as a finger does (src/webview/input.js).
+if {[.w eval {/iPhone|iPad/.test(navigator.userAgent)}]} {
+    .w eval {window.scrollTo(0, 0)}
+    ztk::inject . press 1 $x [expr {$y + 150}]
+    ztk::inject . motion $x [expr {$y + 100}]
+    ztk::inject . motion $x [expr {$y + 50}]
+    ztk::inject . release 1 $x [expr {$y + 50}]
+    sleep 300
+    check "a drag pans the page" {list [.w eval {Math.round(window.scrollY)}] [.w eval {downs.length}]} {100 2}
+}
 focus .e
 ztk::inject .e text y
 sleep 200

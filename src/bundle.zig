@@ -186,11 +186,37 @@ pub const Options = struct {
     microphone: bool = false,
 };
 
+/// The words of `--allow`: the capabilities of ztcl, and the grants
+/// `webview` and `hotkey` of ztk, as for `ztk --allow`.
+pub const Grants = struct {
+    caps: u32 = 0,
+    webview: bool = false,
+    hotkey: bool = false,
+};
+
+/// Reads a list of `--allow`, with commas. Null with an unknown name.
+pub fn parseGrants(text: []const u8) ?Grants {
+    var g: Grants = .{};
+    var names = std.mem.tokenizeScalar(u8, text, ',');
+    while (names.next()) |n| {
+        if (std.mem.eql(u8, n, "webview")) {
+            g.webview = true;
+        } else if (std.mem.eql(u8, n, "hotkey")) {
+            g.hotkey = true;
+        } else {
+            g.caps |= Capability.parse(n) orelse return null;
+        }
+    }
+    return g;
+}
+
 /// The start of a program in a bundle: the main script and the root.
 pub const Start = struct {
     main: []const u8,
     root: []const u8,
     allow: u32,
+    webview: bool,
+    hotkey: bool,
     tcl: TclVersion,
     limits: []const u8,
 };
@@ -211,6 +237,8 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .main = std.fs.path.join(arena, &.{ root, conf.main }) catch return null,
         .root = root,
         .allow = conf.allow,
+        .webview = conf.webview,
+        .hotkey = conf.hotkey,
         .tcl = conf.tcl,
         .limits = conf.limits,
     };
@@ -259,6 +287,9 @@ fn writeWithLibc(arena: std.mem.Allocator, path: []const u8, bytes: []const u8) 
 pub const Conf = struct {
     main: []const u8,
     allow: u32,
+    /// The grants of ztk in `allow=`.
+    webview: bool = false,
+    hotkey: bool = false,
     tcl: TclVersion = TclVersion.host_default,
     /// The limit flags of threads and their values, as for `ztk`
     /// (`ztcl.limitflags.parseText`).
@@ -273,7 +304,7 @@ pub const Conf = struct {
 /// flag, or with a main path that leaves the folder.
 pub fn parseConf(text: []const u8) ?Conf {
     var main: ?[]const u8 = null;
-    var allow: u32 = 0;
+    var allow: Grants = .{};
     var tcl: TclVersion = TclVersion.host_default;
     var limits: []const u8 = "";
     var background_audio = false;
@@ -283,7 +314,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         const key = line[0..eq];
         const value = line[eq + 1 ..];
         if (std.mem.eql(u8, key, "main")) main = value;
-        if (std.mem.eql(u8, key, "allow") and value.len > 0) allow = Capability.parse(value) orelse return null;
+        if (std.mem.eql(u8, key, "allow") and value.len > 0) allow = parseGrants(value) orelse return null;
         if (std.mem.eql(u8, key, "tcl")) tcl = TclVersion.parse(value) orelse return null;
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "limits")) {
@@ -294,7 +325,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow, .tcl = tcl, .limits = limits, .background_audio = background_audio };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio };
 }
 
 /// A relative path with no `..` part.
@@ -941,7 +972,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     // Name.app for macOS and iOS, name.apk for Android, and the program
     // file for the other targets.
     const out_path = output orelse try defaultOut(a, name, target) orelse return usageError(err, "ztk bundle: needs -o Name.app, or --name, or a ztcl.project with a name\n", .{});
-    if (Capability.parse(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
+    if (parseGrants(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
     if (std.mem.endsWith(u8, out_path, ".apk")) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no Android target yet\n", .{});
         return androidApp(io, a, env, err, .{
@@ -1584,7 +1615,7 @@ fn androidPermissions(a: std.mem.Allocator, caps: u32, out: *std.ArrayList([]con
 /// True when the capabilities of `allow` have `mic`, so the app needs the
 /// permission of the microphone.
 fn wantsMic(allow: []const u8) bool {
-    const caps = Capability.parse(allow) orelse return false;
+    const caps = (parseGrants(allow) orelse return false).caps;
     return caps & @backingInt(Capability.mic) != 0;
 }
 
@@ -1643,7 +1674,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
 
     // The permissions of the capabilities.
     var permissions: std.ArrayList([]const u8) = .empty;
-    try androidPermissions(a, Capability.parse(o.allow).?, &permissions);
+    try androidPermissions(a, parseGrants(o.allow).?.caps, &permissions);
 
     // The Java classes of the listeners of the native views (`dexztk.zig`).
     const dex_bytes = @import("bundle/dexztk.zig").bytes(a) catch return error.OutOfMemory;
@@ -1764,6 +1795,9 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expect(parseConf("main=../x.tcl\n") == null);
     try t.expect(parseConf("main=/etc/x.tcl\n") == null);
     try t.expect(parseConf("main=a.tcl\nallow=root\n") == null);
+    const g = parseConf("main=a.tcl\nallow=file,webview,hotkey\n").?;
+    try t.expect(g.webview and g.hotkey);
+    try t.expectEqual(Capability.parse("file").?, g.allow);
     try t.expectEqual(@as(u32, 0), parseConf("main=a.tcl\r\n").?.allow);
     // The Tcl release: 9.1 by default, or the one of a tcl= line.
     try t.expectEqual(TclVersion.v9_1, parseConf("main=a.tcl\n").?.tcl);
