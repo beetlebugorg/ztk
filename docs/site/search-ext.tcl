@@ -92,17 +92,6 @@ proc ztk::search::slug {page} {
     lindex [split [string trim $page /] /] end
 }
 
-# panel.tcl of Flight Manual up to flight-manual#188 reads
-# $fm::find::pages and $fm::find::entries in the namespace fm::panel. In
-# Tcl 9, which ztcl follows, a relative name is looked up only in the
-# current namespace (TIP 278), so the pane of a command stopped after
-# its usage line (ztk#1869). A link from fm::panel::fm::find to fm::find
-# gives both the same value until the docs workflow uses a release of
-# Flight Manual with the fix.
-namespace eval ::fm::panel::fm::find {
-    namespace upvar ::fm::find pages pages entries entries
-}
-
 # The pane of a command or a subcommand, in EL. On the search page,
 # panel.tcl puts "Run it here" above the pane; the drop-down of the
 # header gets it here, at the same place. An error of the pane goes into

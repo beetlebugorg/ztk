@@ -116,7 +116,7 @@ jobs:
           key: fm-cache-${{ github.sha }}
           restore-keys: fm-cache-
       - name: Build the site with Flight Manual
-        uses: beetlebugorg/flight-manual@v1.0.0-alpha.6
+        uses: beetlebugorg/flight-manual@v1.0.0-alpha.7
         with:
           site: docs/site/fm
           out: site
