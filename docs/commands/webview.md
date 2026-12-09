@@ -46,7 +46,7 @@ PATHNAME configure ?OPTION VALUE ...?
 | `back`, `forward`, `reload`, `stop` | subcommand | | Moves in the history, loads the page again, or stops the load. |
 | `url` | subcommand | | Gives the URL of the page. |
 | `title` | subcommand | | Gives the title of the page. |
-| `engine` | subcommand | | Gives the name and the version of the web view, such as `webkitgtk 2.54.1` or `wkwebview 22625.1.29.11.27`, or `none` for the placeholder. |
+| `engine` | subcommand | | Gives the name and the version of the web view, such as `webkitgtk 2.54.1`, `wkwebview 22625.1.29.11.27`, or `webview2 158.0.4370.61`, or `none` for the placeholder. |
 | `-command CMD` | option of `eval` and `call` | | Runs with the value appended when the script ends. |
 | `-errorcommand CMD` | option of `eval` and `call` | | Runs with the message of the JavaScript error appended. With no `-errorcommand`, the error goes to `bgerror`. |
 | `-timeout MS` | option of `eval` and `call` | 10000 | The longest wait of a call with no `-command`. |
@@ -100,6 +100,7 @@ The widget puts the object `ztk` in each page before the scripts of the page run
 |---|---|---|
 | `ztk::webview: the web view needs a grant of the embedder (ztk --allow webview)` | `ZTK WEBVIEW GRANT` | The embedder did not turn on the web view. |
 | `ztk::webview: no web view on this system (install webkit2gtk)` | `ZTK WEBVIEW UNAVAILABLE` | Linux with no WebKitGTK 4.1 or 4.0. Each platform has its own text. |
+| `ztk::webview: no web view on this system (install the WebView2 Runtime)` | `ZTK WEBVIEW UNAVAILABLE` | Windows with no WebView2 Runtime. |
 | the message of the JavaScript error | `ZTK WEBVIEW JS` | `eval` or `call` with no `-command`, and the script threw an error. |
 | `ztk::webview: no answer from the page in MS ms` | `ZTK WEBVIEW TIMEOUT` | `eval` or `call` with no `-command` waited longer than `-timeout`. |
 | `ztk::webview: the placeholder runs no JavaScript` | `ZTK WEBVIEW NOENGINE` | `eval` or `call` in the placeholder of the headless backend. |
@@ -114,7 +115,7 @@ The widget puts the object `ztk` in each page before the scripts of the page run
 | Linux | WebKitGTK 4.1 or 4.0, opened at run time | Yes, in the build of glibc. The page draws into the widget, so clips, scrolls, and stacking follow ztk. The static build of musl gives `ZTK WEBVIEW UNAVAILABLE`. |
 | macOS | WKWebView, loaded at run time | Yes. The page draws into the widget, as on Linux, at the scale of the display. The inspector of `-devtools` is the Web Inspector of Safari (Develop menu), on macOS 13.3 and later. |
 | iOS | WKWebView | Planned. |
-| Windows | WebView2 (Edge), opened at run time | Planned. |
+| Windows | WebView2 (Edge), opened at run time | Yes, on Windows 10 1903 and later with the WebView2 Runtime. The page draws into the widget, as on Linux. |
 | Android | `android.webkit.WebView` | Planned. |
 | Web | an `<iframe>` over the canvas | Yes, with the grant `allow: ["webview"]` of `mount` in `web/ztk.js`. A page of `-html` is a sandboxed `srcdoc` with an opaque origin, and the bridge, `eval`, `call`, and `emit` work in it. A page of `-url` gets no bridge script, so `eval` and `call` wait until their time ends. The iframe is above the canvas, so it is cut to the part that the parents of the widget show, and it hides when the widget is not viewable. `-navigate` sees no request, `-devtools` has no effect (the inspector of the browser shows the iframe), `title` and `<<WebviewTitle>>` of a page of `-url` do not come, and a web view in a toplevel other than `.` draws under that toplevel. `engine` gives `iframe`. |
 | Headless | a placeholder box with the URL | `load`, `html`, `url`, `bind`, and `on` work. `eval` and `call` give `ZTK WEBVIEW NOENGINE`. |
