@@ -1,0 +1,1 @@
+- **macOS:** A new window opens at the center of the screen at its full size. Before, the first layout made the window grow from its first center to the right. After the user moves or resizes the window, it stays where the user put it.

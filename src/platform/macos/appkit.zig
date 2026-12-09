@@ -93,6 +93,11 @@ const event_application_defined: usize = 15;
 /// The state of one window. `window` is the ztk window that the core sees,
 /// and its `impl` points back here.
 pub const Win = struct {
+    /// macOS has no place of its own for a new window, so the backend
+    /// centers it. Until the user moves or resizes the window, a size
+    /// request of the app centers it again, so the window does not grow
+    /// to the right of the center when its first layout changes its size.
+    auto_center: bool = true,
     owner: *AppKit,
     window: Window,
     ns_window: Id,
@@ -969,6 +974,7 @@ pub const AppKit = struct {
         const w = winOf(win);
         // The window delegate answers with windowDidResize: and a resize event.
         objc.send(w.ns_window, "setContentSize:", .{NSSize{ .w = @floatFromInt(size.w), .h = @floatFromInt(size.h) }});
+        if (w.auto_center) objc.send(w.ns_window, "center", .{});
     }
 
     /// AppKit gives the frame of a window from the bottom left of the main
@@ -1820,6 +1826,8 @@ pub const AppKit = struct {
         const b = objc.ClassBuilder.begin("NSObject", "ZtkWindowDelegate").?;
         b.method("windowShouldClose:", @ptrCast(&onShouldClose), "c@:@");
         b.method("windowDidResize:", @ptrCast(&onResize), "v@:@");
+        b.method("windowWillMove:", @ptrCast(&onUserPlace), "v@:@");
+        b.method("windowWillStartLiveResize:", @ptrCast(&onUserPlace), "v@:@");
         b.method("windowDidBecomeKey:", @ptrCast(&onBecomeKey), "v@:@");
         b.method("windowDidResignKey:", @ptrCast(&onResignKey), "v@:@");
         b.method("windowDidChangeBackingProperties:", @ptrCast(&onBacking), "v@:@");
@@ -1891,6 +1899,13 @@ pub const AppKit = struct {
         // The core decides: WM_DELETE_WINDOW, or destroyWindow.
         if (dataOf(delegate)) |w| w.owner.push(.{ .close = .{ .window = &w.window } });
         return false;
+    }
+
+    /// The user drags or resizes the window: from now on the window stays
+    /// where the user puts it.
+    fn onUserPlace(delegate: Id, _: Sel, _: Id) callconv(.c) void {
+        const w = dataOf(delegate) orelse return;
+        w.auto_center = false;
     }
 
     fn onResize(delegate: Id, _: Sel, _: Id) callconv(.c) void {
