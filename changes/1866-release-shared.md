@@ -1,0 +1,1 @@
+- **The runtimes and the SDKs of ztk download with the code of ztcl** (#1866): `ztk runtime`, `ztk sdk`, `ztk bundle`, and the runtimes of `--ios` and `--android` use the generic `Release` of ztcl (src/cli/release.zig), which `ztcl runtime` and `ztcl sdk` use too. The commands and the messages do not change. ztk pins ztcl at e63dfbd6.
