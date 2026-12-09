@@ -268,16 +268,17 @@ proc z::pages {list} {
         if {[regexp {^(toys/[a-z]+/)[a-z-]+/$} [dict get $p page] -> game]} { dict set p within $game }
         set p
     }]
-    # A page for each release of CHANGELOG.md (changelog/VERSION/), after
-    # the page of the changelog. They show in the menu only on the pages
-    # of the changelog.
+    # A page for each release of CHANGELOG.md (changelog/VERSION/), and
+    # the list of all the releases (changelog/all/), after the page of the
+    # changelog. They are not in the menu: a project with hundreds of
+    # releases keeps one entry, Changelog.
     set at [lsearch -exact [lmap p $out { dict get $p src }] CHANGELOG.md]
     if {$at >= 0} {
         set cl [lindex $out $at]
-        set add {}
+        set add [list [dict create src CHANGELOG.md page changelog/all/ group [dict get $cl group] label "All releases" menu 0]]
         foreach v [releases [fm::read CHANGELOG.md]] {
             lappend add [dict create src CHANGELOG.md page changelog/[lindex $v 0]/ group [dict get $cl group] \
-                label [lindex $v 0] within changelog/]
+                label [lindex $v 0] menu 0]
         }
         set out [linsert $out [expr {$at + 1}] {*}$add]
     }
@@ -946,19 +947,35 @@ proc z::releases {text} {
 proc z::changelogPage {p text} {
     set rels [releases $text]
     set root [root $p]
-    set links {}
     set here [expr {$p eq "changelog/" ? "" : [string trimright [string range $p 10 end] /]}]
-    set cur [expr {$here eq "" ? " aria-current=\"page\"" : ""}]
-    lappend links "<a href=\"${root}changelog/\"$cur>Latest</a>"
-    foreach r $rels {
-        set v [lindex $r 0]
-        set cur [expr {$v eq $here ? " aria-current=\"page\"" : ""}]
-        lappend links "<a href=\"${root}changelog/$v/\"$cur>[esc [regsub {^v1\.0\.0-} $v {}]]</a>"
-    }
+    # The tabs: Latest, the 5 newest releases, the release of the page
+    # when it is older, and All releases.
+    set shown [lrange [lmap r $rels { lindex $r 0 }] 0 4]
+    if {$here ni [list "" all] && $here ni $shown} { lappend shown $here }
+    set tab {{href label on} {
+        upvar root root
+        return "<a href=\"$root$href\"[expr {$on ? " aria-current=\"page\"" : ""}]>[z::esc $label]</a>"
+    }}
+    set links [list [apply $tab changelog/ Latest [expr {$here eq ""}]]]
+    foreach v $shown { lappend links [apply $tab changelog/$v/ [regsub {^v1\.0\.0-} $v {}] [expr {$v eq $here}]] }
+    lappend links [apply $tab changelog/all/ "All releases" [expr {$here eq "all"}]]
     set nav "<nav class=\"cl-releases\" aria-label=\"Releases\">[join $links {}]</nav>"
     if {$here eq ""} {
         set end [expr {[llength $rels] > 1 ? [lindex $rels 1 2] - 1 : [string length $text] - 1}]
         return [list "# Changelog\n\nFMZCLNAV\n\n[string trim [string range $text [string first "## Unreleased" $text] $end]]\n" $nav]
+    }
+    if {$here eq "all"} {
+        # Each release with its date and the first line of its summary.
+        set rows ""
+        foreach r $rels {
+            lassign $r v d s e
+            set body [string trim [string range $text [string first \n $text $s] $e]]
+            set first [lindex [split $body \n] 0]
+            set sum [expr {[string match {-*} $first] || $first eq "" ? "" : $first}]
+            if {[string length $sum] > 160} { set sum "[string range $sum 0 [string wordstart $sum 156]-1]…" }
+            append rows "<li><a href=\"${root}changelog/$v/\">[esc $v]</a>[expr {$d ne "" ? " <span class=\"cl-date\">[esc $d]</span>" : ""}][expr {$sum ne "" ? "<p>[esc $sum]</p>" : ""}]</li>"
+        }
+        return [list "# All releases\n\nFMZCLNAV\n" "$nav<ul class=\"cl-all\">$rows</ul>"]
     }
     foreach r $rels {
         lassign $r v d s e

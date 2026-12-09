@@ -1,0 +1,1 @@
+- **The changelog of the site scales to many releases**: the tabs show the 5 newest releases and the release of the page, the page `changelog/all/` lists each release with its date and its summary, and the menu keeps one entry, Changelog.
