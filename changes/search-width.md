@@ -1,0 +1,1 @@
+- **The search field of the top bar is 300 to 440 px wide**, in one row with the brand and the buttons from 721 px: wider than before ztk#1881 and not stretched across the bar.
