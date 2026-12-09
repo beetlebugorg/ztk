@@ -261,7 +261,7 @@ fn run(s: *Android) !void {
     // `tk appdata`: the root folder, a writable copy of the files of the
     // APK, as the file commands name it.
     s.app_data = if (in_root) "/" else root;
-    const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = s.platform(), .dark = s.dark, .style_root = root, .io = io, .on_exit = onExit, .render_mode = .inline_draw, .animations = true, .hotkeys = conf.hotkey, .webview = conf.webview });
     defer app.deinit();
     try it.setVar("argv", .{ .str = "" });
     try it.setVar("argc", .{ .int = 0 });
