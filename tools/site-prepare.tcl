@@ -300,9 +300,21 @@ set samples [lmap d [lsort [glob -nocomplain -types d -directory [file join $out
 set fh [open [file join $out ztk-search.tcl] w]
 fconfigure $fh -encoding utf-8
 puts $fh "namespace eval ztk::search { variable widgets {$widgets}; variable samples {$samples} }"
+# The slug and the make of each picture WIDGET/default, from
+# tools/ref-looks.tcl, and docs/site/ref-widget.tcl, which makes them:
+# with them the panel draws the widgets live in ztk.wasm.
+set make {}
+set df [file join $out defaults.txt]
+if {[file isfile $df]} {
+    foreach line [split [readFile $df] \n] {
+        if {[string trim $line] ne ""} { lappend make {*}$line }
+    }
+}
+puts $fh [list namespace eval ztk::search [list variable make $make]]
+puts -nonewline $fh [readFile docs/site/ref-widget.tcl]
 puts -nonewline $fh [readFile docs/site/search-ext.tcl]
 close $fh
-puts "site-prepare: ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples"
+puts "site-prepare: ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples, [expr {[llength $make] / 2}] live"
 
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {

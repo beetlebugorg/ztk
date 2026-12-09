@@ -96,12 +96,15 @@ proc ztk::search::preview {el r query} {
     variable widgets
     variable samples
     set slug [slug [dict get $r page]]
-    # The part of the page shows the sheet of the widget: one sample, its
-    # states, and its colors. Then the pane needs no picture of its own.
-    if {[fm::panel::partPreview $el $r]} { return }
+    # The live window of the widget comes first: the reader can use it.
     set ls [liveSlug $r]
     if {$ls ne "" && [liveLook $el $r $ls]} {
-        # The live window of the widget.
+        # The usage line and the first example follow, with "Run it here".
+    } elseif {[fm::panel::partPreview $el $r]} {
+        # The part of the page shows the sheet of the widget: one sample,
+        # its states, and its colors. Then the pane needs no picture of
+        # its own.
+        return
     } elseif {$slug in $samples} {
         sample $el $r $slug $query
     } elseif {$slug in $widgets} {

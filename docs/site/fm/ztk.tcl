@@ -2376,16 +2376,52 @@ proc z::plain {html} {
 proc z::search {index} {
     variable options
     set more {}
+    set entries {}
     foreach e [dict get $index entries] {
         set p [dict get $e page]
+        # The examples of the page of a command, for "Run it here" of the
+        # panel of the search page.
+        if {[dict get $e kind] in {command subcommand} && [dict get $e anchor] eq "" && [dict get $e data] eq ""} {
+            dict set e data [examples $p]
+        }
+        lappend entries $e
         if {[dict get $e kind] ni {command subcommand} || ![dict exists $options $p]} { continue }
         foreach {id word lead} [dict get $options $p] {
             lappend more [dict create kind option page $p anchor $id title "[dict get $e title] $word" line $lead data ""]
         }
         dict unset options $p
     }
-    dict lappend index entries {*}$more
+    dict set index entries [concat $entries $more]
     return $index
+}
+
+# The examples of the page P of the reference (reference/SLUG/), from the
+# `example` lines of the command of docs/reference/SLUG.tcl, not of its
+# options: each the code, " => ", and the result, with "\n---\n" between
+# them, as the panel reads them (fm::panel::runBox).
+proc z::examples {p} {
+    if {![regexp {^reference/([^/]+)/$} $p -> slug]} { return "" }
+    if {[catch {fm::read docs/reference/$slug.tcl} text]} { return "" }
+    set out {}
+    set cmd ""
+    foreach line [split $text \n] {
+        if {$cmd eq ""} {
+            if {![string match "    example *" $line]} { continue }
+            set cmd [string range $line 4 end]
+        } else {
+            append cmd \n $line
+        }
+        if {![info complete $cmd]} { continue }
+        if {[catch {lrange $cmd 0 2} words] || [llength $words] < 2} {
+            set cmd ""
+            continue
+        }
+        lassign $words - code want
+        set code [string trim [join [lmap l [split $code \n] { regsub {^        } $l "" }] \n]]
+        lappend out [expr {[llength $words] > 2 ? "$code => $want" : $code}]
+        set cmd ""
+    }
+    join $out "\n---\n"
 }
 
 proc pages {list} { z::pages $list }
