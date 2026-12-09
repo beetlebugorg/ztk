@@ -1,0 +1,1 @@
+- **A deleted widget command destroys the widget** (ztk#1851): as in Tk, `rename .b {}` and a `proc .b` destroy the widget `.b` and its children. An `entry` shows the value of its `-textvariable` after a write trace changes it, so a trace that sets the variable sets the text of the entry too.
