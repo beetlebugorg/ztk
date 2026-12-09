@@ -65,6 +65,8 @@ grep -q "Package ztk was not found" build.log || { cat build.log; fail "go build
 echo "ok: go build with no SDK names the package ztk"
 go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk install -version "$version" || fail "ztk-sdk install"
 sdk=$(go run github.com/beetlebugorg/ztk/bindings/go/cmd/ztk-sdk path -version "$version") || fail "ztk-sdk path"
+# Git Bash: the Windows path of the SDK in the form of the shell.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) sdk=$(cygpath -u "$sdk") ;; esac
 case "$sdk" in "$dir"/*) ;; *) fail "the SDK is outside the temporary folder: $sdk" ;; esac
 [ -f "$sdk/ztk.pc" ] || fail "no ztk.pc in $sdk"
 echo "ok: ztk-sdk install $version"
