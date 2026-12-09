@@ -1,6 +1,4 @@
-# The result of each test of Tk 8.6.16 on ztk: file, kind, name,
-# detail. Made by `tools/tksuite.tcl -p` in the same run as
-# docs/dev/tksuite-files.tsv. TESTS is the copy of the tests folder, and WORK the folder of the run.
+file	kind	name	detail
 bell.test	pass	bell-1.1	
 bell.test	pass	bell-1.2	
 bell.test	fail	bell-1.3	code 0/1:  | want: bad window path name "gorp"

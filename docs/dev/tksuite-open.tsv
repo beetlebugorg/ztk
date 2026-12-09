@@ -1,6 +1,4 @@
-# The bucket of each test of Tk 8.6.16 that does not pass on ztk:
-# file, kind, name, count, bucket, reason. Made by
-# `tclsh tools/tksuite-bucket.tcl -o` from docs/dev/tksuite-tests.tsv.
+file	kind	name	count	bucket	reason
 bell.test	fail	bell-1.3	1	message	wish gives an error and ztk does not
 bell.test	fail	bell-1.4	1	message	wish gives an error and ztk does not
 bell.test	fail	bell-1.7	1	message	the error message differs from wish

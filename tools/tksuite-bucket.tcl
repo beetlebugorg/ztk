@@ -26,7 +26,12 @@
 # It prints the count of each bucket, then the count of the open tests of
 # each area of tools/tksuite-areas.tsv, most first, as `area<TAB>NAME
 # <TAB>count`. With -o it writes one line for each test that does not
-# pass: file, kind, name, count, bucket, reason.
+# pass: file, kind, name, count, bucket, reason. The first line of the
+# file is the names of the columns, and the file has no comment lines, so
+# GitHub shows it as a table. docs/dev/tksuite-open.tsv is the output of
+# `tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv` for
+# docs/dev/tksuite-tests.tsv. A tests.tsv can start with the line of the
+# names of its columns, as `tools/tksuite.tcl -p` writes it.
 
 set ROOT [file dirname [file dirname [file normalize [info script]]]]
 set BUCKETS {bug feature message platform internals fonts tcl}
@@ -35,13 +40,20 @@ set BUCKETS {bug feature message platform internals fonts tcl}
 proc rows {path} {
     set ch [open $path r]
     fconfigure $ch -encoding utf-8
+    set data [read $ch]
+    close $ch
+    return [parseRows $data]
+}
+
+# The rows of the text of a TSV file, with no comment line and no line of
+# the names of the columns (a first field `file`).
+proc parseRows {data} {
     set out {}
-    foreach line [split [read $ch] \n] {
-        if {$line ne "" && ![string match #* $line]} {
+    foreach line [split $data \n] {
+        if {$line ne "" && ![string match #* $line] && ![string match "file\t*" $line]} {
             lappend out [split $line \t]
         }
     }
-    close $ch
     return $out
 }
 
@@ -168,6 +180,7 @@ proc selfTest {} {
         lappend res [regexp -- $LOG_LINE $l]
     }
     check $res {1 1 1 0}
+    check [parseRows "file\tkind\tname\tdetail\n# x\na.test\tpass\ta-0\t\n\n"] [list [list a.test pass a-0 {}]]
     puts "ok: tksuite-bucket self test"
 }
 
@@ -232,10 +245,8 @@ foreach a [lsort -integer -decreasing -index 1 [lsort -index 0 $areas]] {
 }
 if {$outPath ne ""} {
     set ch [open $outPath w]
-    fconfigure $ch -encoding utf-8
-    puts $ch "# The bucket of each test of Tk 8.6.16 that does not pass on ztk:"
-    puts $ch "# file, kind, name, count, bucket, reason. Made by"
-    puts $ch "# `tclsh tools/tksuite-bucket.tcl -o` from docs/dev/tksuite-tests.tsv."
+    fconfigure $ch -encoding utf-8 -translation lf
+    puts $ch [join {file kind name count bucket reason} \t]
     foreach r $out {puts $ch [join $r \t]}
     close $ch
 }
