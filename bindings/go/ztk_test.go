@@ -333,6 +333,39 @@ func TestScrollbarView(t *testing.T) {
 	}
 }
 
+// TestCheckbuttonTristate checks the three values of a checkbutton.
+func TestCheckbuttonTristate(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	all, _ := u.Checkbutton(u.Root(), CheckbuttonOptions{Text: Ptr("All folders"), Tristatevalue: Ptr("some")})
+	name, _ := u.Eval(all.Path, "cget", "-variable")
+	for _, c := range []struct {
+		set CheckbuttonTristate
+		v   string
+	}{{CheckbuttonTristateMixed, "some"}, {CheckbuttonTristateOn, "1"}, {CheckbuttonTristateOff, "0"}} {
+		if err := all.SetValue(c.set); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := all.GetValue(); err != nil || got != c.set {
+			t.Fatalf("value %v %v, want %v", got, err, c.set)
+		}
+		if v, _ := u.Eval("set", name); v != c.v {
+			t.Fatalf("variable %q, want %q", v, c.v)
+		}
+	}
+	if err := all.SetValue(CheckbuttonTristate(7)); err == nil {
+		t.Fatal("value 7: no error")
+	}
+	tc, _ := u.TtkCheckbutton(u.Root(), TtkCheckbuttonOptions{})
+	tc.SetValue(TtkCheckbuttonTristateMixed)
+	if v, _ := u.Eval(tc.Path, "instate", "alternate"); v != "1" {
+		t.Fatalf("ttk alternate %q", v)
+	}
+}
+
 // TestGeometry checks pack, grid, and place through the C ABI.
 func TestGeometry(t *testing.T) {
 	u, err := New(Options{Headless: true})

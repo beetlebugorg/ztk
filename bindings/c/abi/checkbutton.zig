@@ -16,6 +16,22 @@ const tag = root.tag;
 const varWord = root.varWord;
 const parseInt = root.parseInt;
 
+const checkbutton_native = ztk.api.Checkbutton.Native;
+
+export fn ztk_checkbutton_get_value(ui: *Ui, checkbutton: u64, out: *c_int) c_int {
+    const a0 = ui.widget(checkbutton) catch |e| return ui.fail(e);
+    const r = checkbutton_native.value(a0) catch |e| return ui.fail(e);
+    out.* = @backingInt(r);
+    return 0;
+}
+
+export fn ztk_checkbutton_set_value(ui: *Ui, checkbutton: u64, value: c_int) c_int {
+    const a0 = ui.widget(checkbutton) catch |e| return ui.fail(e);
+    const a1 = toEnum(checkbutton_native.Tristate, value) catch |e| return ui.fail(e);
+    checkbutton_native.setValue(a0, a1) catch |e| return ui.fail(e);
+    return 0;
+}
+
 const checkbutton_api = ztk.api.Checkbutton.Options;
 
 pub const ztk_checkbutton_options = extern struct {

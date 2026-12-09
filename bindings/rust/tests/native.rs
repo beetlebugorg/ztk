@@ -117,6 +117,23 @@ fn scrollbar_view() {
 }
 
 #[test]
+fn checkbutton_tristate() {
+    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let all = ztk
+        .checkbutton(&ztk.root(), CheckbuttonOptions { text: Some("All folders".into()), tristatevalue: Some("some".into()), ..Default::default() })
+        .unwrap();
+    let name = ztk.eval(&[&all.w.path, "cget", "-variable"]).unwrap();
+    for (set, v) in [(CheckbuttonTristate::Mixed, "some"), (CheckbuttonTristate::On, "1"), (CheckbuttonTristate::Off, "0")] {
+        all.set_value(set).unwrap();
+        assert_eq!(all.get_value().unwrap(), set);
+        assert_eq!(ztk.eval(&["set", &name]).unwrap(), v);
+    }
+    let tc = ztk.ttk_checkbutton(&ztk.root(), TtkCheckbuttonOptions::default()).unwrap();
+    tc.set_value(TtkCheckbuttonTristate::Mixed).unwrap();
+    assert_eq!(ztk.eval(&[&tc.w.path, "instate", "alternate"]).unwrap(), "1");
+}
+
+#[test]
 fn geometry() {
     let ztk = Ztk::new(Options { headless: true }).unwrap();
     let f = ztk.frame(&ztk.root(), FrameOptions::default()).unwrap();

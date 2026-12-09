@@ -141,6 +141,63 @@ fn ext(w: *const Widget) *Ext {
     return @ptrCast(@alignCast(label.dataOf(w).ext.?));
 }
 
+// ---- The native calls of a checkbutton (src/api/widgets/checks.zig) ----
+
+/// The value of a checkbutton: on, off, or mixed. Mixed is the
+/// `alternate` state: the variable of a checkbutton holds `-tristatevalue`,
+/// and a ttk::checkbutton has the state `alternate`, as `$w state
+/// alternate` gives it in Tk.
+pub const Tristate = enum { off, on, mixed };
+
+/// The errors of the native calls of a checkbutton.
+pub const Error = error{
+    /// The widget is not a checkbutton or a ttk::checkbutton.
+    BadArgument,
+    /// A trace of the variable failed.
+    Refused,
+    OutOfMemory,
+};
+
+fn checkOf(w: *Widget) Error!void {
+    if (!std.mem.endsWith(u8, w.class.command, "checkbutton")) return error.BadArgument;
+}
+
+/// The value that the checkbutton shows.
+pub fn value(w: *Widget) Error!Tristate {
+    try checkOf(w);
+    return if (w.state.selected) .on else if (w.state.alternate) .mixed else .off;
+}
+
+/// Sets the value: the variable gets `-onvalue` or `-offvalue`, or for
+/// mixed `-tristatevalue`. A ttk::checkbutton has no `-tristatevalue`:
+/// mixed gives it the state `alternate` and keeps its variable, and on or
+/// off takes the state away. The traces of the variable run; the
+/// `-command` does not.
+pub fn setValue(w: *Widget, v: Tristate) Error!void {
+    try checkOf(w);
+    const it = w.app.it;
+    const name = try it.alloc().dupe(u8, ext(w).var_name);
+    const ttk = w.class.ttk;
+    if (name.len > 0 and !(ttk and v == .mixed)) {
+        const text = switch (v) {
+            .on => optText(w, "-onvalue"),
+            .off => optText(w, "-offvalue"),
+            .mixed => optText(w, "-tristatevalue"),
+        };
+        varlink.write(w, name, try it.alloc().dupe(u8, text)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+        if (!w.alive()) return;
+        sync(w);
+    }
+    // A ttk::checkbutton, or a checkbutton with no variable: the states.
+    const sel = v == .on;
+    const tri = v == .mixed;
+    if (w.state.selected != sel or w.state.alternate != tri) {
+        w.state.selected = sel;
+        w.state.alternate = tri;
+        w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+    }
+}
+
 fn isRadio(w: *const Widget) bool {
     return std.mem.endsWith(u8, w.class.command, "radiobutton");
 }

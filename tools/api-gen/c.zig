@@ -327,6 +327,7 @@ fn nativeProto(w: *Writer, comptime k: type, comptime c: anytype, comptime name:
         switch (comptime argOf(P.?)) {
             .widget => try w.print(", ztk_widget {s}", .{n}),
             .size => try w.print(", size_t {s}", .{n}),
+            .enumeration => try w.print(", int {s}", .{n}),
             .options => {
                 try w.print(", const ztk_{s}_", .{kn});
                 try snake(w, comptime shortName(P.?));
@@ -534,6 +535,7 @@ fn nativeGlue(w: *Writer, comptime k: type) !void {
             switch (comptime argOf(Pt.?)) {
                 .widget => try w.print(", {s}: u64", .{n}),
                 .size => try w.print(", {s}: usize", .{n}),
+                .enumeration => try w.print(", {s}: c_int", .{n}),
                 .options => {
                     try w.print(", {s}: *const ztk_{s}_", .{ n, kn });
                     try snake(w, comptime shortName(Pt.?));
@@ -553,6 +555,7 @@ fn nativeGlue(w: *Writer, comptime k: type) !void {
             switch (comptime argOf(Pt.?)) {
                 .widget => try w.print("    const a{d} = ui.widget({s}) catch |e| return ui.fail(e);\n", .{ i, n }),
                 .size => try w.print("    const a{d} = {s};\n", .{ i, n }),
+                .enumeration => try w.print("    const a{d} = toEnum({s}_native.{s}, {s}) catch |e| return ui.fail(e);\n", .{ i, kn, comptime shortName(Pt.?), n }),
                 .options => {
                     try w.print("    const a{d} = {s}_", .{ i, kn });
                     try snake(w, comptime shortName(Pt.?));

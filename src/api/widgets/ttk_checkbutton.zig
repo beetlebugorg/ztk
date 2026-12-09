@@ -4,7 +4,39 @@
 
 const t = @import("../types.zig");
 const spec = @import("../spec.zig");
+const Widget = @import("../Widget.zig");
+const Base = @import("../Handle.zig").Base;
+const checks = @import("checks.zig");
 
-pub const TtkCheckbutton = @import("../Handle.zig").Handle("ttk::checkbutton", spec.Options("ttk::checkbutton", struct {
-    a11y: t.A11y = .{},
-}));
+pub const TtkCheckbutton = struct {
+    widget: Widget,
+
+    pub const Options = spec.Options("ttk::checkbutton", struct {
+        a11y: t.A11y = .{},
+    });
+
+    const B = Base(@This(), "ttk::checkbutton", Options);
+    pub const class = B.class;
+    pub const Field = B.Field;
+    pub const Value = B.Value;
+    pub const create = B.create;
+    pub const set = B.set;
+    pub const get = B.get;
+    pub const pack = B.pack;
+    pub const grid = B.grid;
+    pub const accessible = B.accessible;
+    pub const exists = B.exists;
+    pub const destroy = B.destroy;
+
+    /// The native calls, for the C ABI (tools/api-gen/). A ttk
+    /// checkbutton shows mixed with the state `alternate`.
+    pub const Native = checks.native;
+    const C = checks.Calls(@This());
+    pub const native_src = C.native_src;
+    pub const c_calls = C.c_calls;
+    pub const Error = checks.Error;
+    /// On, off, or mixed.
+    pub const Tristate = checks.native.Tristate;
+    pub const value = C.value;
+    pub const setValue = C.setValue;
+};

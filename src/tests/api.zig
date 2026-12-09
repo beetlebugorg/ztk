@@ -1303,3 +1303,37 @@ test "api: the command of a scrollbar gives moveto and scroll, and the view call
     try c.canvasXviewMoveto(0.25);
     try t.expectEqualStrings("0.25 0.35", try c.canvasXview());
 }
+
+test "api: a checkbutton has three values: on, off, and mixed" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const all = try api.Checkbutton.create(&ui, ui.root(), .{ .text = "All folders", .tristatevalue = "some" });
+    try t.expectEqual(api.Checkbutton.Tristate.off, try all.value());
+    try all.setValue(.mixed);
+    try t.expectEqual(api.Checkbutton.Tristate.mixed, try all.value());
+    // The variable holds the tristate value, as a script sees it.
+    var buf: [128]u8 = undefined;
+    const vname = try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} cget -variable", .{all.widget.path})));
+    const varname = try t.allocator.dupe(u8, vname);
+    defer t.allocator.free(varname);
+    try t.expectEqualStrings("some", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "set {s}", .{varname}))));
+    try all.setValue(.on);
+    try t.expectEqual(api.Checkbutton.Tristate.on, try all.value());
+    try t.expectEqualStrings("1", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "set {s}", .{varname}))));
+    // A script that sets the tristate value gives mixed too.
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "set {s} some", .{varname}));
+    try t.expectEqual(api.Checkbutton.Tristate.mixed, try all.value());
+    try all.setValue(.off);
+    try t.expectEqual(api.Checkbutton.Tristate.off, try all.value());
+    // A ttk::checkbutton shows mixed with the state alternate.
+    const tc = try api.TtkCheckbutton.create(&ui, ui.root(), .{ .text = "x" });
+    try tc.setValue(.mixed);
+    try t.expectEqual(api.TtkCheckbutton.Tristate.mixed, try tc.value());
+    try t.expectEqualStrings("alternate", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} state", .{tc.widget.path}))));
+    try tc.setValue(.on);
+    try t.expectEqual(api.TtkCheckbutton.Tristate.on, try tc.value());
+    try t.expectEqualStrings("selected", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} state", .{tc.widget.path}))));
+    try all.destroy();
+    try t.expectError(error.Destroyed, all.value());
+}

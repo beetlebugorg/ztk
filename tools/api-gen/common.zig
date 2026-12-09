@@ -136,7 +136,7 @@ pub const abi_codes = @import("ztk").abi.codes;
 /// The precompiled paths of the C ABI (src/abi_fast.zig).
 pub const abi_fast = @import("ztk").abi.fast;
 
-pub const Arg = enum { widget, size, options };
+pub const Arg = enum { widget, size, enumeration, options };
 pub const Ret = enum { none, widget, size, string, enumeration };
 pub const OptField = enum { string, enumeration, int, skip };
 
@@ -148,6 +148,7 @@ pub fn argOf(comptime T: type) Arg {
     if (isWidget(T)) return .widget;
     if (T == usize) return .size;
     if (@typeInfo(T) == .@"struct") return .options;
+    if (@typeInfo(T) == .@"enum") return .enumeration;
     @compileError("api-gen: no C type for the argument " ++ @typeName(T));
 }
 
@@ -238,6 +239,7 @@ pub fn cTypes(comptime k: type) struct { opts: []const type, enums: []const type
     inline for (k.c_calls) |c| {
         const f = @field(k.Native, c[0]);
         inline for (comptime Params(f)) |P| {
+            if (argOf(P.?) == .enumeration and std.mem.indexOfScalar(type, es, P.?) == null) es = es ++ .{P.?};
             if (argOf(P.?) == .options and std.mem.indexOfScalar(type, opts, P.?) == null) {
                 opts = opts ++ .{P.?};
                 inline for (@typeInfo(P.?).@"struct".field_names) |n| {
