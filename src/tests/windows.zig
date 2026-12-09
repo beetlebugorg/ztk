@@ -178,6 +178,65 @@ test "windows: a window of Direct3D 12 shows its swapchain through DirectComposi
     try t.expect(b.gpu_frames.load(.monotonic) >= 1);
 }
 
+// A drag of the edge of a window: between `WM_ENTERSIZEMOVE` and
+// `WM_EXITSIZEMOVE` the loop of ztk does not run, so each `WM_SIZE`
+// lays out and draws the window at once. The frame at the new size has
+// shown when `SendMessageW` returns, and the swapchain has its size. The
+// sizes of the drag queue no resize event. Outside the drag a `WM_SIZE`
+// only queues the resize event.
+test "windows: a drag of the edge draws each new size before WM_SIZE returns" {
+    if (!enabled()) return;
+    const b = be.Win32.init(t.allocator, .{ .visible = false, .renderer = .d3d12 }) catch |e| {
+        tst.note("SKIP: no Win32 backend with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = App.init(t.allocator, &it, .{ .platform = b.platform(), .io = t.io, .render_mode = .threaded, .animations = false }) catch |e| {
+        tst.note("SKIP: no window with Direct3D 12 ({s})", .{@errorName(e)});
+        return;
+    };
+    defer app.deinit();
+    _ = try it.eval("wm geometry . 200x100; label .l -text Edge; pack .l -fill both -expand 1; update");
+    app.render.flush();
+    const w = app.window.?;
+    const hwnd = b.hwndOf(w).?;
+    const sizes = [_][2]u32{ .{ 260, 140 }, .{ 330, 170 }, .{ 240, 120 } };
+
+    // Outside a drag: the resize waits for the loop of ztk.
+    const before = b.gpu_frames.load(.monotonic);
+    const lp0 = @as(u32, @intFromFloat(@round(300 * w.scale))) | (@as(u32, @intFromFloat(@round(150 * w.scale))) << 16);
+    _ = w32.SendMessageW(hwnd, w32.WM_SIZE, 0, @intCast(lp0));
+    app.render.flush();
+    try t.expectEqual(before, b.gpu_frames.load(.monotonic));
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    try pollAll(b, &events);
+    try t.expect(has(events.items, .resize) != null);
+
+    _ = w32.SendMessageW(hwnd, w32.WM_ENTERSIZEMOVE, 0, 0);
+    for (sizes) |sz| {
+        const pw: u32 = @intFromFloat(@round(@as(f32, @floatFromInt(sz[0])) * w.scale));
+        const ph: u32 = @intFromFloat(@round(@as(f32, @floatFromInt(sz[1])) * w.scale));
+        const n = b.gpu_frames.load(.monotonic);
+        _ = w32.SendMessageW(hwnd, w32.WM_SIZE, 0, @intCast((ph << 16) | pw));
+        // No flush here: the frame showed before the message returned.
+        try t.expect(b.gpu_frames.load(.monotonic) > n);
+        const f = app.render.lastFrame();
+        try t.expectEqual(pw, f.scene.width);
+        try t.expectEqual(ph, f.scene.height);
+        // The layout ran at the new size too.
+        try t.expectEqual(@as(i64, sz[0]), @as(i64, try it.int(try it.eval("winfo width .l"))));
+    }
+    _ = w32.SendMessageW(hwnd, w32.WM_EXITSIZEMOVE, 0, 0);
+    try t.expectEqual(@as(u32, 0), app.render.errors.load(.monotonic));
+    // The hook handled each size of the drag: no old size waits in the queue.
+    try pollAll(b, &events);
+    try t.expect(has(events.items, .resize) == null);
+}
+
 fn openHidden(out: *std.ArrayListUnmanaged(Event)) !struct { b: *be.Win32, w: *@import("../platform/platform.zig").Window, hwnd: w32.HWND } {
     const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
     errdefer b.deinit();

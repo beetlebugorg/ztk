@@ -146,6 +146,12 @@ const WinRec = struct {
     thumbs: wintaskbar.Thumbs = .{},
     /// The zoomed state that `wm` asked for, for a window that is hidden.
     zoom_wanted: bool = false,
+    /// True between `WM_ENTERSIZEMOVE` and `WM_EXITSIZEMOVE`: the modal
+    /// loop of a drag of the edge or the title bar runs.
+    sizing: bool = false,
+    /// True while the live resize of the core draws the window, so a
+    /// `WM_SIZE` that its script makes draws no frame of its own.
+    live_drawing: bool = false,
     iconic_wanted: bool = false,
     /// The style and the rect before a full screen of `wm attributes`.
     fullscreen: ?winstate.Saved = null,
@@ -173,6 +179,9 @@ pub const Win32 = struct {
     /// The function of the core that lists the accessible nodes of a
     /// window, for UI Automation.
     access: ?plat.AccessTree = null,
+    /// The function of the core that lays out and draws a window at once
+    /// (`setLiveResize`), for each size of a drag of its edge.
+    live_resize: ?plat.LiveResize = null,
     windows: std.ArrayListUnmanaged(*WinRec) = .empty,
     timer: w32.HANDLE,
     timer_armed: bool = false,
@@ -320,6 +329,7 @@ pub const Win32 = struct {
         .setIconic = vSetIconic,
         .windowIconic = vWindowIconic,
         .setAccessTree = vSetAccessTree,
+        .setLiveResize = vSetLiveResize,
         .accessFocus = vAccessFocus,
         .reducedMotion = vReducedMotion,
         .winBackdrop = vWinBackdrop,
@@ -931,6 +941,10 @@ pub const Win32 = struct {
         self(ptr).access = hook;
     }
 
+    fn vSetLiveResize(ptr: *anyopaque, hook: plat.LiveResize) void {
+        self(ptr).live_resize = hook;
+    }
+
     fn vAccessFocus(ptr: *anyopaque, w: *Window, id: u64) void {
         const b = self(ptr);
         const tree = b.access orelse return;
@@ -1526,8 +1540,32 @@ pub const Win32 = struct {
                 };
                 if (size.w != w.size.w or size.h != w.size.h) {
                     w.size = size;
+                    // During a drag of the edge the modal loop of the
+                    // system runs, and the loop of ztk waits until the
+                    // mouse goes up. The hook of the core handles the
+                    // resize and draws the window here, at the new size,
+                    // and the frame shows before this message returns:
+                    // the draw resizes the swapchain in the same frame
+                    // (`drawFrame`), so no frame shows stretched or at
+                    // the old size. It queues no event, or after the drag
+                    // the loop of ztk handles the old sizes of the drag
+                    // and draws a frame at one of them.
+                    if (rec.sizing and !rec.live_drawing) if (b.live_resize) |hook| {
+                        rec.live_drawing = true;
+                        defer rec.live_drawing = false;
+                        hook.call(hook.ctx, w, size);
+                        return 0;
+                    };
                     b.push(.{ .resize = .{ .window = w, .size = size } });
                 }
+                return 0;
+            },
+            w32.WM_ENTERSIZEMOVE => {
+                rec.sizing = true;
+                return 0;
+            },
+            w32.WM_EXITSIZEMOVE => {
+                rec.sizing = false;
                 return 0;
             },
             w32.WM_DPICHANGED => {
