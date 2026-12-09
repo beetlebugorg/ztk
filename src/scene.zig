@@ -1548,6 +1548,11 @@ pub const Frame = struct {
     /// system time when the UI thread handed it over.
     time_us: i64 = 0,
     wall_us: i64 = 0,
+    /// The size of the window in logical pixels that the frame was drawn
+    /// for, or 0 by 0 when the frame does not say. A backend commits the
+    /// window geometry of this size with the frame.
+    logical_w: i32 = 0,
+    logical_h: i32 = 0,
     /// The system time when the first input event that this frame shows
     /// came to the app, or 0 when no input event came since the last
     /// frame. The render thread gives the time from it to the end of the

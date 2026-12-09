@@ -1687,6 +1687,8 @@ pub const App = struct {
         const fr = rend.back();
         if (app.platform.touch) app.barsFollow(top, win, wms);
         fr.time_us = now;
+        fr.logical_w = top.geom.w;
+        fr.logical_h = top.geom.h;
         app.anim_frame = fr;
         defer app.anim_frame = null;
         // A glyph page that starts again in the frame moves the glyphs

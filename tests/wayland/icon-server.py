@@ -24,6 +24,13 @@ cancels it. Then the seat loses the touch
 screen. The JSON is then an object with the key "touch": the count of
 each request of the client on its wl_touch ("get" and "release").
 
+With RESIZE set to sizes such as "400x300,420x310", the server acts as
+a compositor during a drag of the window edge: after each commit of the
+toplevel that has a buffer, it sends the next size in a configure with the state resizing,
+and it answers each frame callback. For each configure the JSON then has
+the key "resize": the size of the configure, and for the first commit
+after its ack, the window geometry and the size of the buffer.
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -48,6 +55,7 @@ DMABUF_NODE = os.environ.get("DMABUF_NODE")
 if DMABUF_NODE:
     GLOBALS.append(("zwp_linux_dmabuf_v1", 4))
 TOUCH = os.environ.get("TOUCH") == "1"
+RESIZE = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("RESIZE", "").split(",") if s]
 if TOUCH:
     GLOBALS.append(("wl_seat", 5))
 XBGR8888 = 0x34324258
@@ -72,6 +80,15 @@ class Server:
         self.params = {}
         self.seat = None
         self.touch = {"get": 0, "release": 0}
+        # RESIZE: the configures sent, the serial of the last ack, the
+        # window geometry, and the buffer attached to the toplevel.
+        self.resize = []
+        self.acked = None
+        self.geometry = None
+        self.attached = None
+        self.next_size = 0
+        self.callbacks = []
+        self.shown = None
 
     def send(self, obj, op, payload=b"", fd=None):
         msg = struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
@@ -114,6 +131,35 @@ class Server:
         self.send(t, 4)
         self.send(self.seat, 0, struct.pack("<I", 0))
 
+    def resized(self):
+        """Records a commit after the ack of a resize, answers the frame callbacks, and sends the next size."""
+        # The buffer of the commit before is free again.
+        if self.shown is not None and self.shown != self.attached:
+            self.send(self.shown, 0)
+        self.shown = self.attached
+        last = self.resize[-1] if self.resize else None
+        if last is not None and "geometry" not in last and self.acked == last["serial"]:
+            buf = self.buffers.get(self.attached)
+            last["geometry"] = self.geometry
+            last["buffer"] = [buf[2], buf[3]] if buf else None
+        for cb in self.callbacks:
+            self.send(cb, 0, struct.pack("<I", 0))
+            self.send(1, 1, struct.pack("<I", cb))
+        self.callbacks = []
+        if last is not None and "geometry" not in last:
+            return
+        # The drag starts after the first frame of the window.
+        if self.attached is None or self.next_size >= len(RESIZE):
+            return
+        w, h = RESIZE[self.next_size]
+        self.next_size += 1
+        self.serial += 1
+        top, xdg = self.xdg_surface_of[self.toplevel_surface]
+        # The states: 3 is resizing, 4 is activated.
+        self.send(top, 0, struct.pack("<iiI", w, h, 8) + struct.pack("<II", 3, 4))
+        self.send(xdg, 0, struct.pack("<I", self.serial))
+        self.resize.append({"serial": self.serial, "size": [w, h]})
+
     @staticmethod
     def string(s):
         b = s.encode() + b"\0"
@@ -141,6 +187,8 @@ class Server:
 
     def request(self, obj, op, body):
         iface = self.objects.get(obj, "")
+        if os.environ.get("SRV_DEBUG"):
+            print("REQ", obj, iface, op, file=sys.stderr)
         u = lambda i: struct.unpack_from("<I", body, 4 * i)[0]
         i32 = lambda i: struct.unpack_from("<i", body, 4 * i)[0]
         if iface == "wl_display" and op == 0:
@@ -181,12 +229,22 @@ class Server:
             self.objects[u(0)] = "wl_surface"
         elif iface == "wl_surface" and op == 3:
             self.objects[u(0)] = "wl_callback"
+            if obj == self.toplevel_surface:
+                self.callbacks.append(u(0))
+        elif iface == "wl_surface" and op == 1 and obj == self.toplevel_surface:
+            self.attached = u(0)
+        elif iface == "xdg_surface" and op == 3:
+            self.geometry = [i32(2), i32(3)]
+        elif iface == "xdg_surface" and op == 4:
+            self.acked = u(0)
         elif iface == "wl_surface" and op == 6:
             if obj == self.toplevel_surface and not self.configured:
                 self.configured = True
                 top, xdg = self.xdg_surface_of[obj]
                 self.send(top, 0, struct.pack("<iiI", 0, 0, 0))
                 self.send(xdg, 0, struct.pack("<I", self.serial))
+            elif obj == self.toplevel_surface and RESIZE:
+                self.resized()
         elif iface == "xdg_wm_base" and op == 2:
             self.objects[u(0)] = "xdg_surface"
             self.xdg_surface_of[u(0)] = u(1)
@@ -242,7 +300,9 @@ def main():
     except (ConnectionResetError, BrokenPipeError):
         pass
     with open(out, "w") as f:
-        if TOUCH:
+        if RESIZE:
+            json.dump({"resize": s.resize}, f)
+        elif TOUCH:
             json.dump({"touch": s.touch}, f)
         else:
             json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs} if DMABUF_NODE else s.set_icons, f)
