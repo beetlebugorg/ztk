@@ -450,6 +450,11 @@ pub const View = struct {
     fh: u32 = 0,
     frame_new: bool = false,
     frame_sent: bool = false,
+    /// The union of the dirty rects of CEF since the last `takeFrame`
+    /// (x0, y0, x1, y1; empty when x1 is 0), and the part that the last
+    /// `takeFrame` copied (x, y, w, h), or null for all of the frame.
+    dirty: [4]u32 = .{ 0, 0, 0, 0 },
+    taken: ?[4]u32 = null,
     /// The mouse buttons that are down, as flags of CEF.
     buttons: u32 = 0,
     /// The page without the popup (the list of a `<select>`), in
@@ -916,7 +921,7 @@ fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.c
     return 1;
 }
 
-fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, _: usize, _: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
+fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, rect_count: usize, rects: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
     if (w <= 0 or h <= 0) return;
     const v = viewOf("render", p);
     const fw: u32 = @intCast(w);
@@ -929,12 +934,52 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
         if (!keep(&v.popup, src[0..n])) return;
         v.pw = fw;
         v.ph = fh;
+        markPopup(v);
     } else if (kind == c.PET_VIEW) {
-        if (!keep(&v.page, src[0..n])) return;
-        v.fw = fw;
-        v.fh = fh;
+        if (v.page.len != n or v.fw != fw or rect_count == 0 or rects == null) {
+            if (!keep(&v.page, src[0..n])) return;
+            v.fw = fw;
+            v.fh = fh;
+            mark(v, .{ 0, 0, fw, fh });
+        } else {
+            // Only the dirty rects of CEF: the rest of the page is as before.
+            for (rects[0..rect_count]) |r| {
+                const x0: u32 = @intCast(std.math.clamp(r.x, 0, w));
+                const y0: u32 = @intCast(std.math.clamp(r.y, 0, h));
+                const x1: u32 = @intCast(std.math.clamp(r.x +| r.width, 0, w));
+                const y1: u32 = @intCast(std.math.clamp(r.y +| r.height, 0, h));
+                if (x1 <= x0 or y1 <= y0) continue;
+                var y = y0;
+                while (y < y1) : (y += 1) {
+                    const at = (@as(usize, y) * fw + x0) * 4;
+                    const len = @as(usize, x1 - x0) * 4;
+                    @memcpy(v.page[at..][0..len], src[at..][0..len]);
+                }
+                mark(v, .{ x0, y0, x1, y1 });
+            }
+        }
     } else return;
     compose(v);
+}
+
+/// Adds the part R (x0, y0, x1, y1) of the frame to the part that the
+/// next `compose` makes again and the next `takeFrame` gives.
+fn mark(v: *View, r: [4]u32) void {
+    const d = v.dirty;
+    v.dirty = if (d[2] == 0) r else .{ @min(d[0], r[0]), @min(d[1], r[1]), @max(d[2], r[2]), @max(d[3], r[3]) };
+}
+
+/// Marks the place of the popup in the frame, in device pixels: its new
+/// pixels, or the page under it after a move or a close.
+fn markPopup(v: *View) void {
+    if (v.pw == 0 or v.ph == 0 or v.fw == 0 or v.fh == 0) return;
+    const x0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.x)) * v.zoom));
+    const y0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.y)) * v.zoom));
+    const lx: u32 = @intCast(std.math.clamp(x0, 0, v.fw));
+    const ly: u32 = @intCast(std.math.clamp(y0, 0, v.fh));
+    const hx: u32 = @intCast(std.math.clamp(x0 + v.pw, 0, v.fw));
+    const hy: u32 = @intCast(std.math.clamp(y0 + v.ph, 0, v.fh));
+    if (hx > lx and hy > ly) mark(v, .{ lx, ly, hx, hy });
 }
 
 /// Copies a buffer of CEF into `dst`, with a new size when it changed.
@@ -950,8 +995,8 @@ fn keep(dst: *[]u8, src: []const u8) bool {
     return true;
 }
 
-/// Makes the frame: the page, and the popup over it when one is open.
-/// With the lock of the view held.
+/// Makes the dirty part of the frame again: the page, and the popup over
+/// it when one is open. With the lock of the view held.
 fn compose(v: *View) void {
     const n = v.page.len;
     if (n == 0) return;
@@ -961,22 +1006,30 @@ fn compose(v: *View) void {
             v.frame = &.{};
             return;
         };
+        v.dirty = .{ 0, 0, v.fw, v.fh };
     }
-    toRgba(v.frame, v.page);
+    const d = v.dirty;
+    if (d[2] <= d[0] or d[3] <= d[1]) return;
+    var y = d[1];
+    while (y < d[3]) : (y += 1) {
+        const at = (@as(usize, y) * v.fw + d[0]) * 4;
+        const len = @as(usize, d[2] - d[0]) * 4;
+        toRgba(v.frame[at..][0..len], v.page[at..][0..len]);
+    }
     if (v.popup_on and v.popup.len == @as(usize, v.pw) * v.ph * 4) {
         // The rectangle of the popup is in logical pixels; its buffer
-        // is in device pixels.
+        // is in device pixels. Only its rows and columns in the dirty part.
         const x0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.x)) * v.zoom));
         const y0: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(v.popup_rect.y)) * v.zoom));
         var row: u32 = 0;
         while (row < v.ph) : (row += 1) {
-            const y = y0 + row;
-            if (y < 0 or y >= v.fh) continue;
-            const x_lo = @max(x0, 0);
-            const x_hi = @min(x0 + v.pw, @as(i64, v.fw));
+            const py = y0 + row;
+            if (py < d[1] or py >= d[3]) continue;
+            const x_lo = @max(x0, @as(i64, d[0]));
+            const x_hi = @min(x0 + v.pw, @as(i64, d[2]));
             if (x_hi <= x_lo) continue;
             const s0: usize = (@as(usize, row) * v.pw + @as(usize, @intCast(x_lo - x0))) * 4;
-            const d0: usize = (@as(usize, @intCast(y)) * v.fw + @as(usize, @intCast(x_lo))) * 4;
+            const d0: usize = (@as(usize, @intCast(py)) * v.fw + @as(usize, @intCast(x_lo))) * 4;
             const len: usize = @intCast((x_hi - x_lo) * 4);
             toRgba(v.frame[d0 .. d0 + len], v.popup[s0 .. s0 + len]);
         }
@@ -992,6 +1045,9 @@ fn onPopupShow(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, show: c_in
     const v = viewOf("render", p);
     v.lock();
     defer v.mutex.unlock();
+    // The place of the popup: its pixels at the next paint, or the page
+    // under it now that it closes.
+    markPopup(v);
     v.popup_on = show != 0;
     if (!v.popup_on) compose(v);
 }
@@ -1000,7 +1056,9 @@ fn onPopupSize(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, r: [*c]con
     const v = viewOf("render", p);
     v.lock();
     defer v.mutex.unlock();
+    markPopup(v);
     v.popup_rect = r.*;
+    markPopup(v);
 }
 
 /// The pointer shape of the page, as a CSS name for the widget.
@@ -1169,16 +1227,36 @@ pub fn focus(v: *View, on: bool) void {
 }
 
 /// Copies the last frame into `out` when it is new. Gives the size, or
-/// null when no new frame exists.
+/// null when no new frame exists. When `out` has the size of the frame,
+/// only the dirty part changes, and `lastDirty` gives it.
 pub fn takeFrame(v: *View, out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator) ?[2]u32 {
     v.lock();
     defer v.mutex.unlock();
     v.frame_sent = false;
     if (!v.frame_new) return null;
     v.frame_new = false;
-    out.resize(alloc, v.frame.len) catch return null;
-    @memcpy(out.items, v.frame);
+    const d = v.dirty;
+    v.dirty = .{ 0, 0, 0, 0 };
+    if (out.items.len == v.frame.len and d[2] > 0) {
+        const len = @as(usize, d[2] - d[0]) * 4;
+        var y = d[1];
+        while (y < d[3]) : (y += 1) {
+            const at = (@as(usize, y) * v.fw + d[0]) * 4;
+            @memcpy(out.items[at..][0..len], v.frame[at..][0..len]);
+        }
+        v.taken = .{ d[0], d[1], d[2] - d[0], d[3] - d[1] };
+    } else {
+        out.resize(alloc, v.frame.len) catch return null;
+        @memcpy(out.items, v.frame);
+        v.taken = null;
+    }
     return .{ v.fw, v.fh };
+}
+
+/// The part (x, y, w, h) of the frame that the last `takeFrame` changed,
+/// or null for all of it.
+pub fn lastDirty(v: *View) ?[4]u32 {
+    return v.taken;
 }
 
 test "cef: premultiplied BGRA to straight RGBA" {
