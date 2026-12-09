@@ -68,7 +68,12 @@ check "a turn of the Switch" "fire id 43 what 3 obj yes n 1"
 check "a click on a row" "fire id 45 what 11 obj yes n 1"
 check "the SurfaceView gives its surface" "surface filled"
 # The pixel in the middle of the SurfaceView has the color of dexprobe.c.
-set -- $(center 'class="android.view.SurfaceView"')
+# Android 15 gives the SurfaceView the class android.view.View in the
+# dump of uiautomator.
+at=$(center 'class="android.view.SurfaceView"')
+[ -n "$at" ] || at=$(center 'class="android.view.View"')
+# shellcheck disable=SC2086
+set -- $at
 "$adb" exec-out screencap > "$work/screen.raw"
 w=$(od -An -tu4 -N4 "$work/screen.raw" | tr -d ' ')
 px=$(od -An -tx1 -j$((16 + ($2 * w + $1) * 4)) -N3 "$work/screen.raw" | tr -d ' ')
