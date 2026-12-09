@@ -5095,7 +5095,7 @@ panedwindow.test	pass	panedwindow-4.2
 panedwindow.test	pass	panedwindow-4.3	
 panedwindow.test	pass	panedwindow-4.4	
 panedwindow.test	pass	panedwindow-4.5	
-panedwindow.test	fail	panedwindow-4.6	code 0/0,2: 6 1 | want: 44 20
+panedwindow.test	pass	panedwindow-4.6	
 panedwindow.test	pass	panedwindow-5.1	
 panedwindow.test	pass	panedwindow-5.2	
 panedwindow.test	pass	panedwindow-6.1	
@@ -5120,8 +5120,8 @@ panedwindow.test	pass	panedwindow-8.2
 panedwindow.test	pass	panedwindow-8.3	
 panedwindow.test	pass	panedwindow-8.4	
 panedwindow.test	pass	panedwindow-8.5	
-panedwindow.test	fail	panedwindow-9.1	code 0/0,2: 20 0 | want: 30 0
-panedwindow.test	fail	panedwindow-9.2	code 0/0,2: 0 20 | want: 0 30
+panedwindow.test	pass	panedwindow-9.1	
+panedwindow.test	pass	panedwindow-9.2	
 panedwindow.test	pass	panedwindow-9.3	
 panedwindow.test	pass	panedwindow-10.1	
 panedwindow.test	pass	panedwindow-10.2	
@@ -5132,21 +5132,21 @@ panedwindow.test	pass	panedwindow-10.6
 panedwindow.test	pass	panedwindow-10.7	
 panedwindow.test	pass	panedwindow-10.8	
 panedwindow.test	pass	panedwindow-10.9	
-panedwindow.test	fail	panedwindow-11.1	code 0/0,2: 20 | want: 30
+panedwindow.test	pass	panedwindow-11.1	
 panedwindow.test	pass	panedwindow-11.2	
-panedwindow.test	fail	panedwindow-11.3	code 0/0,2: 24 | want: 44
-panedwindow.test	fail	panedwindow-11.4	code 0/0,2: 10 | want: 20
+panedwindow.test	pass	panedwindow-11.3	
+panedwindow.test	pass	panedwindow-11.4	
 panedwindow.test	pass	panedwindow-11.5	
-panedwindow.test	fail	panedwindow-11.6	code 0/0,2: 6 14 | want: 24 24
+panedwindow.test	pass	panedwindow-11.6	
 panedwindow.test	pass	panedwindow-11.7	
 panedwindow.test	pass	panedwindow-11.8	
 panedwindow.test	pass	panedwindow-11.9	
-panedwindow.test	fail	panedwindow-11.10	code 0/0,2: {20 0} {20 0} | want: {20 0} {40 0}
-panedwindow.test	fail	panedwindow-11.11	code 0/0,2: {40 0} {44 0} | want: {60 0} {64 0}
+panedwindow.test	pass	panedwindow-11.10	
+panedwindow.test	pass	panedwindow-11.11	
 panedwindow.test	pass	panedwindow-11.12	
 panedwindow.test	pass	panedwindow-11.13	
 panedwindow.test	pass	panedwindow-11.14	
-panedwindow.test	fail	panedwindow-11.15	code 0/0,2: 11 100 | want: 68 100
+panedwindow.test	pass	panedwindow-11.15	
 panedwindow.test	pass	panedwindow-12.1	
 panedwindow.test	pass	panedwindow-12.2	
 panedwindow.test	pass	panedwindow-12.3	
@@ -5195,17 +5195,17 @@ panedwindow.test	pass	panedwindow-15.14
 panedwindow.test	pass	panedwindow-15.15	
 panedwindow.test	pass	panedwindow-15.16	
 panedwindow.test	fail	panedwindow-16.1	code 0/0,2: 20 20 | want: 20 40
-panedwindow.test	fail	panedwindow-17.1	code 0/0,2: 4 22 {20 0} | want: 42 42 {30 0}
-panedwindow.test	fail	panedwindow-17.2	code 0/0,2: 20 0 | want: 40 0
+panedwindow.test	pass	panedwindow-17.1	
+panedwindow.test	pass	panedwindow-17.2	
 panedwindow.test	pass	panedwindow-17.3	
 panedwindow.test	pass	panedwindow-17.4	
-panedwindow.test	fail	panedwindow-17.5	code 0/0,2: 20 0 | want: 30 0
-panedwindow.test	fail	panedwindow-17.6	code 0/0,2: 30 0 | want: 40 0
-panedwindow.test	fail	panedwindow-17.7	code 0/0,2: 42 0 | want: 62 0
-panedwindow.test	fail	panedwindow-17.8	code 0/0,2: 42 0 | want: 52 0
-panedwindow.test	fail	panedwindow-17.9	code 0/0,2: 40 0 | want: 50 0
-panedwindow.test	fail	panedwindow-17.10	code 0/0,2: {40 0} {42 0} | want: {50 0} {52 0}
-panedwindow.test	fail	panedwindow-17.11	code 0/0,2: 4 22 {10 0} | want: 42 42 {10 0}
+panedwindow.test	pass	panedwindow-17.5	
+panedwindow.test	pass	panedwindow-17.6	
+panedwindow.test	pass	panedwindow-17.7	
+panedwindow.test	pass	panedwindow-17.8	
+panedwindow.test	pass	panedwindow-17.9	
+panedwindow.test	pass	panedwindow-17.10	
+panedwindow.test	pass	panedwindow-17.11	
 panedwindow.test	pass	panedwindow-17.12	
 panedwindow.test	pass	panedwindow-17.13	
 panedwindow.test	pass	panedwindow-17.14	
@@ -5213,17 +5213,17 @@ panedwindow.test	pass	panedwindow-17.15
 panedwindow.test	pass	panedwindow-17.16	
 panedwindow.test	pass	panedwindow-17.17	
 panedwindow.test	pass	panedwindow-17.18	
-panedwindow.test	fail	panedwindow-18.1	code 0/0,2: 4 22 {0 20} | want: 42 42 {0 30}
-panedwindow.test	fail	panedwindow-18.2	code 0/0,2: 0 20 | want: 0 40
+panedwindow.test	pass	panedwindow-18.1	
+panedwindow.test	pass	panedwindow-18.2	
 panedwindow.test	pass	panedwindow-18.3	
 panedwindow.test	pass	panedwindow-18.4	
-panedwindow.test	fail	panedwindow-18.5	code 0/0,2: 0 20 | want: 0 30
-panedwindow.test	fail	panedwindow-18.6	code 0/0,2: 0 30 | want: 0 40
-panedwindow.test	fail	panedwindow-18.7	code 0/0,2: 0 42 | want: 0 62
-panedwindow.test	fail	panedwindow-18.8	code 0/0,2: 0 42 | want: 0 52
-panedwindow.test	fail	panedwindow-18.9	code 0/0,2: 0 40 | want: 0 50
-panedwindow.test	fail	panedwindow-18.10	code 0/0,2: {0 40} {0 42} | want: {0 50} {0 52}
-panedwindow.test	fail	panedwindow-18.11	code 0/0,2: 4 22 {0 10} | want: 42 42 {0 10}
+panedwindow.test	pass	panedwindow-18.5	
+panedwindow.test	pass	panedwindow-18.6	
+panedwindow.test	pass	panedwindow-18.7	
+panedwindow.test	pass	panedwindow-18.8	
+panedwindow.test	pass	panedwindow-18.9	
+panedwindow.test	pass	panedwindow-18.10	
+panedwindow.test	pass	panedwindow-18.11	
 panedwindow.test	pass	panedwindow-18.12	
 panedwindow.test	pass	panedwindow-18.13	
 panedwindow.test	pass	panedwindow-18.14	
@@ -5231,142 +5231,142 @@ panedwindow.test	pass	panedwindow-18.15
 panedwindow.test	pass	panedwindow-18.16	
 panedwindow.test	pass	panedwindow-18.17	
 panedwindow.test	pass	panedwindow-18.18	
-panedwindow.test	fail	panedwindow-19.1	code 0/0,2: {3 1} {3 1} | want: {60 20} {60 40}
-panedwindow.test	fail	panedwindow-19.2	code 0/0,2: {3 1} {3 40} | want: {60 20} {60 40}
-panedwindow.test	fail	panedwindow-19.3	code 0/0,2: {3 41} {3 80} | want: {60 60} {60 80}
-panedwindow.test	fail	panedwindow-19.4	code 0/0,2: {1 3} {1 3} | want: {20 60} {40 60}
-panedwindow.test	fail	panedwindow-19.5	code 0/0,2: {1 3} {40 3} | want: {20 60} {40 60}
-panedwindow.test	fail	panedwindow-19.6	code 0/0,2: {41 3} {80 3} | want: {60 60} {80 60}
+panedwindow.test	pass	panedwindow-19.1	
+panedwindow.test	pass	panedwindow-19.2	
+panedwindow.test	pass	panedwindow-19.3	
+panedwindow.test	pass	panedwindow-19.4	
+panedwindow.test	pass	panedwindow-19.5	
+panedwindow.test	pass	panedwindow-19.6	
 panedwindow.test	pass	panedwindow-19.7	
 panedwindow.test	pass	panedwindow-19.8	
 panedwindow.test	pass	panedwindow-19.9	
 panedwindow.test	pass	panedwindow-19.10	
-panedwindow.test	fail	panedwindow-19.11	code 0/0,2: 1 1 | want: 20 20
-panedwindow.test	fail	panedwindow-19.12	code 0/0,2: 1 3 | want: 20 60
+panedwindow.test	pass	panedwindow-19.11	
+panedwindow.test	pass	panedwindow-19.12	
 panedwindow.test	pass	panedwindow-19.13	
 panedwindow.test	pass	panedwindow-19.14	
 panedwindow.test	pass	panedwindow-19.15	
 panedwindow.test	pass	panedwindow-19.16	
 panedwindow.test	pass	panedwindow-19.17	
 panedwindow.test	pass	panedwindow-19.18	
-panedwindow.test	fail	panedwindow-19.19	code 0/0,2: 1 3 | want: 20 22
-panedwindow.test	fail	panedwindow-19.20	code 0/0,2: 1 15 | want: 20 72
+panedwindow.test	pass	panedwindow-19.19	
+panedwindow.test	pass	panedwindow-19.20	
 panedwindow.test	pass	panedwindow-19.21	
 panedwindow.test	pass	panedwindow-19.22	
 panedwindow.test	pass	panedwindow-19.23	
 panedwindow.test	pass	panedwindow-19.24	
 panedwindow.test	pass	panedwindow-19.25	
 panedwindow.test	pass	panedwindow-19.26	
-panedwindow.test	fail	panedwindow-19.27	code 0/0,2: 1 1 | want: 20 20
-panedwindow.test	fail	panedwindow-19.28	code 0/0,2: 1 9 | want: 20 66
+panedwindow.test	pass	panedwindow-19.27	
+panedwindow.test	pass	panedwindow-19.28	
 panedwindow.test	pass	panedwindow-19.29	
 panedwindow.test	pass	panedwindow-19.30	
 panedwindow.test	pass	panedwindow-19.31	
 panedwindow.test	pass	panedwindow-19.32	
 panedwindow.test	pass	panedwindow-19.33	
 panedwindow.test	pass	panedwindow-19.34	
-panedwindow.test	fail	panedwindow-19.35	code 0/0,2: 1 3 | want: 20 22
-panedwindow.test	fail	panedwindow-19.36	code 0/0,2: 1 15 | want: 20 72
+panedwindow.test	pass	panedwindow-19.35	
+panedwindow.test	pass	panedwindow-19.36	
 panedwindow.test	pass	panedwindow-19.37	
 panedwindow.test	pass	panedwindow-19.38	
 panedwindow.test	pass	panedwindow-19.39	
 panedwindow.test	pass	panedwindow-19.40	
 panedwindow.test	pass	panedwindow-19.41	
 panedwindow.test	pass	panedwindow-19.42	
-panedwindow.test	fail	panedwindow-19.43	code 0/0,2: 1 1 | want: 20 20
-panedwindow.test	fail	panedwindow-19.44	code 0/0,2: 1 23 | want: 20 80
+panedwindow.test	pass	panedwindow-19.43	
+panedwindow.test	pass	panedwindow-19.44	
 panedwindow.test	pass	panedwindow-19.45	
 panedwindow.test	pass	panedwindow-19.46	
 panedwindow.test	pass	panedwindow-19.47	
 panedwindow.test	pass	panedwindow-19.48	
 panedwindow.test	pass	panedwindow-19.49	
 panedwindow.test	pass	panedwindow-19.50	
-panedwindow.test	fail	panedwindow-19.51	code 0/0,2: 1 3 | want: 20 22
-panedwindow.test	fail	panedwindow-19.52	code 0/0,2: 1 35 | want: 20 92
+panedwindow.test	pass	panedwindow-19.51	
+panedwindow.test	pass	panedwindow-19.52	
 panedwindow.test	pass	panedwindow-19.53	
 panedwindow.test	pass	panedwindow-19.54	
 panedwindow.test	pass	panedwindow-19.55	
 panedwindow.test	pass	panedwindow-19.56	
 panedwindow.test	pass	panedwindow-19.57	
 panedwindow.test	pass	panedwindow-19.58	
-panedwindow.test	fail	panedwindow-19.59	code 0/0,2: 1 1 | want: 20 20
-panedwindow.test	fail	panedwindow-19.60	code 0/0,2: 1 29 | want: 20 86
+panedwindow.test	pass	panedwindow-19.59	
+panedwindow.test	pass	panedwindow-19.60	
 panedwindow.test	pass	panedwindow-19.61	
 panedwindow.test	pass	panedwindow-19.62	
 panedwindow.test	pass	panedwindow-19.63	
 panedwindow.test	pass	panedwindow-19.64	
 panedwindow.test	pass	panedwindow-19.65	
 panedwindow.test	pass	panedwindow-19.66	
-panedwindow.test	fail	panedwindow-19.67	code 0/0,2: 1 3 | want: 20 22
-panedwindow.test	fail	panedwindow-19.68	code 0/0,2: 1 35 | want: 20 92
+panedwindow.test	pass	panedwindow-19.67	
+panedwindow.test	pass	panedwindow-19.68	
 panedwindow.test	pass	panedwindow-19.69	
 panedwindow.test	pass	panedwindow-19.70	
 panedwindow.test	pass	panedwindow-19.71	
 panedwindow.test	pass	panedwindow-19.72	
 panedwindow.test	pass	panedwindow-19.73	
 panedwindow.test	pass	panedwindow-19.74	
-panedwindow.test	fail	panedwindow-19.75	code 0/0,2: 5 5 | want: 24 24
-panedwindow.test	fail	panedwindow-19.76	code 0/0,2: 5 7 | want: 24 64
+panedwindow.test	pass	panedwindow-19.75	
+panedwindow.test	pass	panedwindow-19.76	
 panedwindow.test	pass	panedwindow-19.77	
 panedwindow.test	pass	panedwindow-19.78	
 panedwindow.test	pass	panedwindow-19.79	
 panedwindow.test	pass	panedwindow-19.80	
 panedwindow.test	pass	panedwindow-19.81	
 panedwindow.test	pass	panedwindow-19.82	
-panedwindow.test	fail	panedwindow-19.83	code 0/0,2: 5 7 | want: 24 26
-panedwindow.test	fail	panedwindow-19.84	code 0/0,2: 5 19 | want: 24 76
+panedwindow.test	pass	panedwindow-19.83	
+panedwindow.test	pass	panedwindow-19.84	
 panedwindow.test	pass	panedwindow-19.85	
 panedwindow.test	pass	panedwindow-19.86	
 panedwindow.test	pass	panedwindow-19.87	
 panedwindow.test	pass	panedwindow-19.88	
 panedwindow.test	pass	panedwindow-19.89	
 panedwindow.test	pass	panedwindow-19.90	
-panedwindow.test	fail	panedwindow-19.91	code 0/0,2: 5 5 | want: 24 24
-panedwindow.test	fail	panedwindow-19.92	code 0/0,2: 5 13 | want: 24 70
+panedwindow.test	pass	panedwindow-19.91	
+panedwindow.test	pass	panedwindow-19.92	
 panedwindow.test	pass	panedwindow-19.93	
 panedwindow.test	pass	panedwindow-19.94	
 panedwindow.test	pass	panedwindow-19.95	
 panedwindow.test	pass	panedwindow-19.96	
 panedwindow.test	pass	panedwindow-19.97	
 panedwindow.test	pass	panedwindow-19.98	
-panedwindow.test	fail	panedwindow-19.99	code 0/0,2: 5 7 | want: 24 26
-panedwindow.test	fail	panedwindow-19.100	code 0/0,2: 5 19 | want: 24 76
+panedwindow.test	pass	panedwindow-19.99	
+panedwindow.test	pass	panedwindow-19.100	
 panedwindow.test	pass	panedwindow-19.101	
 panedwindow.test	pass	panedwindow-19.102	
 panedwindow.test	pass	panedwindow-19.103	
 panedwindow.test	pass	panedwindow-19.104	
 panedwindow.test	pass	panedwindow-19.105	
 panedwindow.test	pass	panedwindow-19.106	
-panedwindow.test	fail	panedwindow-19.107	code 0/0,2: 5 5 | want: 24 24
-panedwindow.test	fail	panedwindow-19.108	code 0/0,2: 5 27 | want: 24 84
+panedwindow.test	pass	panedwindow-19.107	
+panedwindow.test	pass	panedwindow-19.108	
 panedwindow.test	pass	panedwindow-19.109	
 panedwindow.test	pass	panedwindow-19.110	
 panedwindow.test	pass	panedwindow-19.111	
 panedwindow.test	pass	panedwindow-19.112	
 panedwindow.test	pass	panedwindow-19.113	
 panedwindow.test	pass	panedwindow-19.114	
-panedwindow.test	fail	panedwindow-19.115	code 0/0,2: 5 7 | want: 24 26
-panedwindow.test	fail	panedwindow-19.116	code 0/0,2: 5 39 | want: 24 96
+panedwindow.test	pass	panedwindow-19.115	
+panedwindow.test	pass	panedwindow-19.116	
 panedwindow.test	pass	panedwindow-19.117	
 panedwindow.test	pass	panedwindow-19.118	
 panedwindow.test	pass	panedwindow-19.119	
 panedwindow.test	pass	panedwindow-19.120	
 panedwindow.test	pass	panedwindow-19.121	
 panedwindow.test	pass	panedwindow-19.122	
-panedwindow.test	fail	panedwindow-19.123	code 0/0,2: 5 5 | want: 24 24
-panedwindow.test	fail	panedwindow-19.124	code 0/0,2: 5 33 | want: 24 90
+panedwindow.test	pass	panedwindow-19.123	
+panedwindow.test	pass	panedwindow-19.124	
 panedwindow.test	pass	panedwindow-19.125	
 panedwindow.test	pass	panedwindow-19.126	
 panedwindow.test	pass	panedwindow-19.127	
 panedwindow.test	pass	panedwindow-19.128	
 panedwindow.test	pass	panedwindow-19.129	
 panedwindow.test	pass	panedwindow-19.130	
-panedwindow.test	fail	panedwindow-19.131	code 0/0,2: 5 7 | want: 24 26
-panedwindow.test	fail	panedwindow-19.132	code 0/0,2: 5 39 | want: 24 96
+panedwindow.test	pass	panedwindow-19.131	
+panedwindow.test	pass	panedwindow-19.132	
 panedwindow.test	pass	panedwindow-19.133	
 panedwindow.test	pass	panedwindow-19.134	
 panedwindow.test	pass	panedwindow-20.1	
-panedwindow.test	fail	panedwindow-20.2	code 0/0,2: 1 | want: 20
+panedwindow.test	pass	panedwindow-20.2	
 panedwindow.test	pass	panedwindow-21.1	
 panedwindow.test	pass	panedwindow-21.2	
 panedwindow.test	pass	panedwindow-21.3	
@@ -5379,11 +5379,11 @@ panedwindow.test	pass	panedwindow-21.9
 panedwindow.test	pass	panedwindow-21.10	
 panedwindow.test	pass	panedwindow-21.11	
 panedwindow.test	pass	panedwindow-21.12	
-panedwindow.test	fail	panedwindow-21.13	code 0/0,2: 200 1 200 1 | want: 200 1 200 50
-panedwindow.test	fail	panedwindow-21.14	code 0/0,2: 1 200 1 200 | want: 1 200 50 200
-panedwindow.test	fail	panedwindow-21.15	code 0/0,2: 50 100 1 1 161 50 100 1 139 300 | want: 50 150 1 1 211 50 150 1 89 300
-panedwindow.test	fail	panedwindow-22.1	code 0/0,2: 1 1 | want: 40 80
-panedwindow.test	fail	panedwindow-22.2	code 0/0,2: 0 | want: 10
+panedwindow.test	pass	panedwindow-21.13	
+panedwindow.test	pass	panedwindow-21.14	
+panedwindow.test	pass	panedwindow-21.15	
+panedwindow.test	pass	panedwindow-22.1	
+panedwindow.test	pass	panedwindow-22.2	
 panedwindow.test	pass	panedwindow-23.1	
 panedwindow.test	pass	panedwindow-23.2	
 panedwindow.test	pass	panedwindow-23.3	

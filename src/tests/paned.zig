@@ -71,6 +71,18 @@ test "paned: the options and the messages of panedwindow" {
     try t.expectEqualStrings("0 {bad window path name \".x\"}", try h.eval("list [catch {.p forget .x} m] $m"));
 }
 
+test "paned: an unmapped panedwindow asks for its panes and moves its sashes" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "panedwindow .p -showhandle false -borderwidth 0 -sashpad 0 -sashwidth 0; foreach w {.f1 .f2 .f3} {.p add [frame $w -width 20 -height 20]}; list [winfo reqwidth .p] [winfo reqheight .p]", "60 20" },
+        .{ ".f3 configure -height 40; list [winfo reqwidth .p] [winfo reqheight .p]", "60 40" },
+        .{ "destroy .p .f1 .f2 .f3; panedwindow .p -borderwidth 0 -sashpad 0 -sashwidth 4 -showhandle false; .p add [frame .f -width 20 -height 20] [frame .c -width 40 -height 20]; .p sash coord 0", "20 0" },
+        .{ ".p sash mark 0 10 10; .p sash dragto 0 20 10; .p sash coord 0", "30 0" },
+    });
+}
+
 test "paned: the sashes, the handles, the order, and the moves of panedwindow" {
     var h: Harness = undefined;
     try h.init();
