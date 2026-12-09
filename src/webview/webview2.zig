@@ -1307,6 +1307,7 @@ fn focusEvent(v: *View, on: bool) void {
 }
 
 test "webview2: the virtual key of a keysym" {
+    if (comptime !supported) return error.SkipZigTest;
     try std.testing.expectEqual(virtualKey(0xff0d), .{ 0x0D, false });
     try std.testing.expectEqual(virtualKey(0xff51), .{ 0x25, false });
     try std.testing.expectEqual(virtualKey('a'), .{ 'A', false });
