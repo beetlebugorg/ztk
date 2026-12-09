@@ -115,7 +115,7 @@ fn load() ?*const Api {
     const m = GetProcAddress(lib, 135) orelse return null;
     const a = GetProcAddress(lib, 133) orelse return null;
     const f = GetProcAddress(lib, 136) orelse return null;
-    api = .{ .set_mode = @ptrCast(m), .allow_window = @ptrCast(a), .flush = @ptrCast(f) };
+    api = .{ .set_mode = @ptrCast(@alignCast(m)), .allow_window = @ptrCast(@alignCast(a)), .flush = @ptrCast(@alignCast(f)) };
     api_state = .ready;
     return &api;
 }

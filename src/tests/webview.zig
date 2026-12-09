@@ -1,6 +1,6 @@
 //! Tests of `ztk::webview` on the headless backend: the grant, the
 //! placeholder, the commands of `bind` and `on`, and the errors that need
-//! no engine. tests/webview.sh runs the contract with WebKitGTK.
+//! no engine. tests/webview.sh runs the contract with WebKitGTK or WebView2.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -40,5 +40,34 @@ test "webview: the placeholder of the headless backend" {
     try t.expectEqualStrings("", try h.eval(".w bind add"));
     try t.expectEqualStrings("ztk::webview: bad JSON text \"{x}\" (ZTK WEBVIEW JSON)", try h.eval("catch {.w emit -json e {{x}} } m o; string cat $m { (} [dict get $o -errorcode] {)}"));
     try t.expectStringStartsWith(try h.evalError(".w nope"), "bad option \"nope\": must be");
+    _ = try h.eval("destroy .w");
+}
+
+extern "kernel32" fn SetEnvironmentVariableA(name: [*:0]const u8, value: ?[*:0]const u8) callconv(.winapi) i32;
+
+fn noRuntime(_: *[1024]u16) ?[*:0]const u16 {
+    return null;
+}
+
+test "webview: with no WebView2 Runtime the create is an error, and the placeholder still works" {
+    const webview2 = @import("../webview/webview2.zig");
+    if (comptime !webview2.supported) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.webview_allowed = true;
+    webview2.reset();
+    defer webview2.reset();
+    webview2.find = noRuntime;
+    // ZTK_WEBVIEW_ENGINE=1 opens the engine on the headless backend.
+    _ = SetEnvironmentVariableA("ZTK_WEBVIEW_ENGINE", "1");
+    try t.expectEqualStrings("ztk::webview: no web view on this system (install the WebView2 Runtime)", try h.evalError("ztk::webview .w"));
+    try t.expectEqualStrings("ZTK WEBVIEW UNAVAILABLE", try h.eval("set errorCode"));
+    try t.expectEqualStrings("0", try h.eval("winfo exists .w"));
+    // With no engine asked for, the widget is the placeholder.
+    _ = SetEnvironmentVariableA("ZTK_WEBVIEW_ENGINE", null);
+    _ = try h.eval("ztk::webview .w -url https://example.org/; pack .w; update");
+    try t.expectEqualStrings("none https://example.org/", try h.eval("list [.w engine] [.w url]"));
+    try t.expectEqualStrings("ZTK WEBVIEW NOENGINE", try h.eval("catch {.w eval 1} m o; dict get $o -errorcode"));
     _ = try h.eval("destroy .w");
 }
