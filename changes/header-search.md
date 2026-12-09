@@ -1,0 +1,1 @@
+- **A wider search field in the top bar** (#1874): from 1024 px the brand, the search field, and the buttons are in one row, and the field is 360 to 640 px wide; from 721 to 1023 px the field has a row of its own at the full width. `tests/site-header.mjs` checks the bar in Chromium and Firefox before each deploy.
