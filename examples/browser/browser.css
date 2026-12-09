@@ -12,7 +12,9 @@
 /* ---- the flat buttons ----
    The buttons of the chrome (the toolbar, the tabs, the bookmarks) have
    no border, shadow, or ring of Ember in any state: a hover gives them a
-   fill, and a press a darker one. The class of each part sets its size. */
+   fill, and a press a darker one: the press shade of Ember, a tint in
+   both schemes, not --line, which is near black in the light scheme.
+   The class of each part sets its size. */
 
 Button.flat, Menubutton.flat {
   background-color: transparent;
@@ -23,7 +25,7 @@ Button.flat, Menubutton.flat {
   border-radius: var(--radius);
 }
 Button.flat:hover, Menubutton.flat:hover { background-color: var(--track); border-color: transparent; }
-Button.flat:active, Menubutton.flat:active { background-color: var(--line); border-color: transparent; box-shadow: none; }
+Button.flat:active, Menubutton.flat:active { background-color: var(--shade-press); border-color: transparent; box-shadow: none; }
 Button.flat:focus { outline-width: 0; }
 Button.flat:disabled { background-color: transparent; border-color: transparent; color: var(--off-fg); }
 
