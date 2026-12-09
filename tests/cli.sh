@@ -13,7 +13,9 @@ fail=0
 check() {
     if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FAIL: $1 (got '$2', want '$3')"; fail=1; fi
 }
-check "version" "$($cap "$ztk" --version)" "ztk 0.0.0"
+# The first word after ztk is the version of build.zig.zon.
+want_version="$(sed -n 's/^ *\.version = "\(.*\)",$/\1/p' "$root/build.zig.zon")"
+check "version" "$($cap "$ztk" --version | cut -d' ' -f1-2)" "ztk $want_version"
 $cap "$ztk" --headless --exit-after-frames 1 --screenshot "$work/smoke.png" "$root/tests/scripts/smoke.tcl" >/dev/null 2>&1
 check "screenshot equals the golden file" "$(cmp "$work/smoke.png" "$root/tests/golden/smoke.png" && echo same)" "same"
 printf 'label .l -text hi; pack .l; update; exit 0\n' >"$work/exit.tcl"
@@ -33,8 +35,8 @@ printf 'entry .e; pack .e; focus .e\n' >"$work/focus.tcl"
 out="$($cap timeout 20 "$ztk" --headless "$work/focus.tcl" 2>&1)"; code=$?
 check "a focused entry ends the headless run: status" "$code" "0"
 check "a focused entry ends the headless run: frames" "$out" "frames: 2"
-out="$(env -u WAYLAND_DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
-check "no display" "$out" "ztk: no Wayland display. Use --headless, or run in a Wayland session."
+out="$(env -u WAYLAND_DISPLAY -u DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
+check "no display" "$out" "ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session."
 out="$($cap "$ztk" --headless nosuch.tcl 2>&1)"; code=$?
 check "missing file status" "$code" "1"
 case "$out" in *nosuch.tcl*) echo "ok: the message names the file" ;; *) echo "FAIL: the message does not name the file: $out"; fail=1 ;; esac
@@ -68,7 +70,7 @@ check "an indeterminate progressbar ends at --exit-after-frames (#142)" "$?" "0"
 printf 'puts stderr E\nputs O\n' >"$work/stderr.tcl"
 check "puts stdout goes to stdout (#750)" "$($cap "$ztk" --headless "$work/stderr.tcl" 2>/dev/null)" "O"
 case "$($cap "$ztk" --headless "$work/stderr.tcl" 2>&1 >/dev/null)" in E*) echo "ok: puts stderr goes to stderr (#750)" ;; *) echo "FAIL: puts stderr is not on stderr"; fail=1 ;; esac
-printf 'set ts {}\nfor {set i 0} {$i < 10} {incr i} {lappend ts [thread::create]}\nputs [llength $ts]\nputs [catch {thread::create} m]\nputs $m\n' >"$work/threads.tcl"
+printf 'set ts {}\nfor {set i 0} {$i < 10} {incr i} {lappend ts [thread::create]}\nputs [llength $ts]\nputs [catch {thread::create} m]\nputs $m\nexit\n' >"$work/threads.tcl"
 check "--threads 10: ten threads start, the 11th names the flag (#791)" "$($cap "$ztk" --headless --allow thread --threads 10 "$work/threads.tcl" 2>&1)" "$(printf '10\n1\ntoo many threads at the level interp: the limit is 10 (flag --threads)')"
 check "--threads with no number (#791)" "$($cap "$ztk" --headless --threads x "$work/threads.tcl" 2>&1)" 'ztk: --threads needs a number: "x"'
 printf 'puts "[tk touchscreen] [winfo screenwidth .]x[winfo screenheight .]"\nupdate\nputs [winfo width .]x[winfo height .]\n' >"$work/phone.tcl"
