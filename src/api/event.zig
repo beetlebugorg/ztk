@@ -4,6 +4,7 @@
 //!
 //! - `Press`: no words.
 //! - `Scroll`: two fractions, first and last.
+//! - `View`: `moveto F`, or `scroll N units` or `scroll N pages`.
 //! - `Data`: the last word (the status, the bytes, or the new menu).
 //! - `Action`: as `Data`, from the field `%a` (the action of a tray icon).
 //! - `Validate`: the script ends with the fields `%d %i %P %s %S %V`, so
@@ -50,6 +51,23 @@ pub fn parse(comptime E: type, words: []const []const u8) ?E {
             if (words.len < 2) return null;
             e.first = std.fmt.parseFloat(f64, words[0]) catch return null;
             e.last = std.fmt.parseFloat(f64, words[1]) catch return null;
+        },
+        t.View => {
+            if (words.len < 2) return null;
+            e.action = std.meta.stringToEnum(t.ViewAction, words[0]) orelse return null;
+            e.fraction = 0;
+            e.number = 0;
+            e.what = .units;
+            switch (e.action) {
+                .moveto => e.fraction = std.fmt.parseFloat(f64, words[1]) catch return null,
+                .scroll => {
+                    if (words.len < 3) return null;
+                    const n = std.fmt.parseFloat(f64, words[1]) catch return null;
+                    if (!std.math.isFinite(n) or @abs(n) > 1e9) return null;
+                    e.number = @intFromFloat(@round(n));
+                    e.what = std.meta.stringToEnum(t.ScrollUnit, words[2]) orelse return null;
+                },
+            }
         },
         t.Data, t.Action => e.data = if (words.len > 0) words[words.len - 1] else "",
         t.Validate => {

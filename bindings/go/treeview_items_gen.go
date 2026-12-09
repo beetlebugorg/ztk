@@ -460,3 +460,67 @@ func (w Widget) TreeviewYview() (string, error) {
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
+
+// TreeviewXviewMoveto scrolls the tree so that fraction of its width is at the left of the view (xview moveto).
+func (w Widget) TreeviewXviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_treeview_xview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_treeview_xview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// TreeviewXviewScroll scrolls the tree by number units or pages, left when negative (xview scroll).
+func (w Widget) TreeviewXviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_treeview_xview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_treeview_xview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}
+
+// TreeviewYviewMoveto scrolls the tree so that fraction of its height is at the top of the view (yview moveto).
+func (w Widget) TreeviewYviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_treeview_yview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_treeview_yview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// TreeviewYviewScroll scrolls the tree by number units or pages, up when negative (yview scroll).
+func (w Widget) TreeviewYviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_treeview_yview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_treeview_yview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}

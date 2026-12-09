@@ -546,3 +546,67 @@ func (w Widget) TextYview() (string, error) {
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
+
+// TextXviewMoveto scrolls the widget so that fraction of its width is at the left of the view (xview moveto).
+func (w Widget) TextXviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_text_xview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_text_xview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// TextXviewScroll scrolls the widget by number units or pages, left when negative (xview scroll).
+func (w Widget) TextXviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_text_xview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_text_xview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}
+
+// TextYviewMoveto scrolls the widget so that fraction of its height is at the top of the view (yview moveto).
+func (w Widget) TextYviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_text_yview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_text_yview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// TextYviewScroll scrolls the widget by number units or pages, up when negative (yview scroll).
+func (w Widget) TextYviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_text_yview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_text_yview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}

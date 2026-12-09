@@ -101,7 +101,7 @@ fn enumsFile(w: *Writer) !void {
             try camel(w, f);
             try w.print(" => \"{s}\",\n", .{f});
         }
-        if (comptime !common.kindsUse(E) and !common.callsUse(E)) {
+        if (comptime !common.kindsUse(E) and !common.callsUse(E) and !common.eventsUse(E)) {
             try w.writeAll("        }\n    }\n}\n");
             continue;
         }
@@ -112,7 +112,7 @@ fn enumsFile(w: *Writer) !void {
             try camel(w, f);
             try w.print(" => {d},\n", .{v});
         }
-        if (comptime !common.kindsUse(E)) {
+        if (comptime !common.kindsUse(E) and !common.eventsUse(E)) {
             try w.writeAll("        }\n    }\n}\n");
             continue;
         }
@@ -284,7 +284,7 @@ fn abiShared(w: *Writer) !void {
         \\//! (bindings/c/ztk.h): no Tcl text. An error of a call is
         \\//! `Error::Native` with its `Code`, or `Error::Destroyed`.
         \\
-        \\use crate::{Command, DataCommand, Error, Event, EventCommand, Result, ScrollCommand, TclInterp, Validate, ValidateCommand, Widget};
+        \\use crate::{Command, DataCommand, Error, Event, EventCommand, Result, ScrollCommand, ScrollUnit, TclInterp, Validate, ValidateCommand, View, ViewAction, ViewCommand, Widget};
         \\use std::ffi::{c_char, c_int, c_void, CStr, CString};
         \\
         \\#[repr(C)]
@@ -494,6 +494,7 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\pub(crate) type CScrollCallback = Option<extern "C" fn(*mut c_void, u64, f64, f64)>;
+        \\pub(crate) type CViewCallback = Option<extern "C" fn(*mut c_void, u64, *const CView)>;
         \\pub(crate) type CDataCallback = Option<extern "C" fn(*mut c_void, u64, *const c_char, usize)>;
         \\pub(crate) type CValidateCallback = Option<extern "C" fn(*mut c_void, u64, *const CValidate) -> bool>;
         \\
@@ -506,6 +507,15 @@ fn abiShared(w: *Writer) !void {
         \\    old_text: *const c_char,
         \\    change: *const c_char,
         \\    reason: *const c_char,
+        \\}
+        \\
+        \\/// The words of the command of a scrollbar in the C ABI (`ztk_view`).
+        \\#[repr(C)]
+        \\pub(crate) struct CView {
+        \\    action: c_int,
+        \\    fraction: f64,
+        \\    number: c_int,
+        \\    what: c_int,
         \\}
         \\
         \\/// A closure of a callback option with words, and its interp.
@@ -535,6 +545,18 @@ fn abiShared(w: *Writer) !void {
         \\extern "C" fn ztk_rust_scroll(data: *mut c_void, h: u64, first: f64, last: f64) {
         \\    let k = unsafe { &mut *(data as *mut Hook<ScrollCommand>) };
         \\    run(k.interp, h, |w| (k.f)(w, first, last));
+        \\}
+        \\
+        \\extern "C" fn ztk_rust_view(data: *mut c_void, h: u64, ev: *const CView) {
+        \\    let k = unsafe { &mut *(data as *mut Hook<ViewCommand>) };
+        \\    let e = unsafe { &*ev };
+        \\    let v = View {
+        \\        action: ViewAction::from_c(e.action).unwrap_or(ViewAction::Moveto),
+        \\        fraction: e.fraction,
+        \\        number: e.number,
+        \\        what: ScrollUnit::from_c(e.what).unwrap_or(ScrollUnit::Units),
+        \\    };
+        \\    run(k.interp, h, |w| (k.f)(w, &v));
         \\}
         \\
         \\extern "C" fn ztk_rust_data(data: *mut c_void, h: u64, text: *const c_char, n: usize) {
@@ -604,6 +626,10 @@ fn abiShared(w: *Writer) !void {
         \\
         \\pub(crate) fn scroll_callback(interp: *mut TclInterp, f: ScrollCommand) -> (CScrollCallback, *mut c_void) {
         \\    (Some(ztk_rust_scroll), leak(Hook::<ScrollCommand> { interp, f }))
+        \\}
+        \\
+        \\pub(crate) fn view_callback(interp: *mut TclInterp, f: ViewCommand) -> (CViewCallback, *mut c_void) {
+        \\    (Some(ztk_rust_view), leak(Hook::<ViewCommand> { interp, f }))
         \\}
         \\
         \\pub(crate) fn data_callback(interp: *mut TclInterp, f: DataCommand) -> (CDataCallback, *mut c_void) {

@@ -90,6 +90,22 @@ int ztk_treeview_xview(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_l
 /* The first and the last fraction of the height that the tree shows (yview). */
 int ztk_treeview_yview(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
+/* Scrolls the tree so that fraction of its width is at the left of the view
+ * (xview moveto). */
+int ztk_treeview_xview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
+
+/* Scrolls the tree by number units or pages, left when negative (xview
+ * scroll). */
+int ztk_treeview_xview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
+
+/* Scrolls the tree so that fraction of its height is at the top of the view
+ * (yview moveto). */
+int ztk_treeview_yview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
+
+/* Scrolls the tree by number units or pages, up when negative (yview
+ * scroll). */
+int ztk_treeview_yview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
+
 #ifdef __cplusplus
 }
 #endif

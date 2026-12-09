@@ -570,3 +570,67 @@ func wrapOf(i int) Wrap {
 	}
 	return ""
 }
+
+// ViewAction is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type ViewAction string
+
+// The values of ViewAction.
+const (
+	ViewActionMoveto ViewAction = "moveto"
+	ViewActionScroll ViewAction = "scroll"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v ViewAction) index() (int, bool) {
+	switch v {
+	case ViewActionMoveto:
+		return 0, true
+	case ViewActionScroll:
+		return 1, true
+	}
+	return 0, false
+}
+
+func viewActionOf(i int) ViewAction {
+	switch i {
+	case 0:
+		return ViewActionMoveto
+	case 1:
+		return ViewActionScroll
+	}
+	return ""
+}
+
+// ScrollUnit is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type ScrollUnit string
+
+// The values of ScrollUnit.
+const (
+	ScrollUnitUnits ScrollUnit = "units"
+	ScrollUnitPages ScrollUnit = "pages"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v ScrollUnit) index() (int, bool) {
+	switch v {
+	case ScrollUnitUnits:
+		return 0, true
+	case ScrollUnitPages:
+		return 1, true
+	}
+	return 0, false
+}
+
+func scrollUnitOf(i int) ScrollUnit {
+	switch i {
+	case 0:
+		return ScrollUnitUnits
+	case 1:
+		return ScrollUnitPages
+	}
+	return ""
+}

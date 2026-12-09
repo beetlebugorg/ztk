@@ -73,6 +73,38 @@ func (w Widget) EntryXview() (string, error) {
 	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
+// EntryXviewMoveto scrolls the text of the field so that fraction of its width is at the left of the view (xview moveto).
+func (w Widget) EntryXviewMoveto(fraction float64) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_entry_xview_moveto, uint64(h), floatWord(fraction))
+	}
+	err = u.check(C.ztk_entry_xview_moveto(u.abi(), h, C.double(fraction)))
+	return err
+}
+
+// EntryXviewScroll scrolls the text of the field by number units or pages, left when negative (xview scroll).
+func (w Widget) EntryXviewScroll(number int, what ScrollUnit) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	whatI := -1
+	if i, ok := what.index(); ok {
+		whatI = i
+	}
+	if u.bat != nil {
+		return u.queue(op_entry_xview_scroll, uint64(h), uint64(int64(number)), uint64(int64(whatI)))
+	}
+	err = u.check(C.ztk_entry_xview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
+	return err
+}
+
 // EntryValidate runs the validation command of the field, and gives its result (validate).
 func (w Widget) EntryValidate() (bool, error) {
 	u := w.ui

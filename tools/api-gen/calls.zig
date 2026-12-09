@@ -227,8 +227,8 @@ fn cProto(w: *Writer, comptime c: type, comptime name: []const u8) !void {
             .float => try w.print(", double {s}", .{n}),
             .boolean => try w.print(", bool {s}", .{n}),
             .widget => try w.print(", ztk_widget {s}", .{n}),
+            .enumeration => try w.print(", int {s}", .{n}),
             .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
-            else => @compileError("api-gen: no positional " ++ n),
         }
     }
     if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});
@@ -402,8 +402,8 @@ fn glue(w: *Writer, comptime G: type) !void {
                 .float => try pw.print(", {s}: f64", .{n}),
                 .boolean => try pw.print(", {s}: bool", .{n}),
                 .widget => try pw.print(", {s}: u64", .{n}),
+                .enumeration => try pw.print(", {s}: c_int", .{n}),
                 .callback => try pw.print(", {s}: Ui.{s}Callback, {s}_data: ?*anyopaque", .{ n, comptime common.evPrefix(FT), n }),
-                else => unreachable,
             }
             try aw.print(", {s}", .{n});
             if (comptime kindOf(FT) == .callback) try aw.print(", {s}_data", .{n});
@@ -449,11 +449,11 @@ fn glue(w: *Writer, comptime G: type) !void {
                 .float => try w.print("    try out.add(.{{ .double = {s} }});\n", .{n}),
                 .boolean => try w.print("    try out.add(.{{ .int = @intFromBool({s}) }});\n", .{n}),
                 .widget => try w.print("    try out.add(try path(ui, {s}));\n", .{n}),
+                .enumeration => try w.print("    try out.add(.{{ .str = @tagName(std.enums.fromInt(ztk.{s}, {s}) orelse return error.BadArgument) }});\n", .{ comptime shortName(Child(FT)), n }),
                 .callback => if (c.once)
                     try w.print("    try out.add(try ui.callbackOnce({s}, {s}_data, {s}));\n", .{ n, n, if (comptime onWidget(c)) "w" else "0" })
                 else
                     try w.print("    try out.add(try ui.callbackOf(ztk.{s}, {s}, {s}_data, {s}));\n", .{ comptime common.evType(FT), n, n, if (comptime onWidget(c)) "w" else "0" }),
-                else => unreachable,
             }
         }
         if (comptime hasOpts(c)) try w.print("    try {s}Pairs(ui, o, &out);\n", .{comptime cTypeName(c.Options)});
@@ -571,9 +571,9 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
             switch (comptime kindOf(FT)) {
                 .string => try w.print("    {s}C := u.sc.str({s})\n", .{ n, n }),
                 .int, .float, .boolean => {},
+                .enumeration => try w.print("    {s}I := -1\n    if i, ok := {s}.index(); ok {{\n        {s}I = i\n    }}\n", .{ n, n, n }),
                 .widget => try w.print("    {s}H, err := u.handle({s})\n    if err != nil {{\n        {s}\n    }}\n", .{ n, n, ret }),
                 .callback => try w.print("    {s}C, {s}Data := u.{s}({s})\n", .{ n, n, comptime goCallback(FT), n }),
-                else => unreachable,
             }
         }
         if (comptime hasOpts(c)) try w.print("    c, err := o.c(u)\n    if err != nil {{\n        {s}\n    }}\n", .{ret});
@@ -589,6 +589,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                     .float => try w.print(", floatWord({s})", .{n}),
                     .boolean => try w.print(", boolWord({s})", .{n}),
                     .widget => try w.print(", uint64({s}H)", .{n}),
+                    .enumeration => try w.print(", uint64(int64({s}I))", .{n}),
                     else => unreachable,
                 }
             }
@@ -613,6 +614,7 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                     .float => try w.print(", floatWord({s})", .{n}),
                     .boolean => try w.print(", boolWord({s})", .{n}),
                     .widget => try w.print(", uint64({s}H)", .{n}),
+                    .enumeration => try w.print(", uint64(int64({s}I))", .{n}),
                     else => unreachable,
                 }
             }
@@ -633,8 +635,8 @@ fn goFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .float => try w.print(", C.double({s})", .{n}),
                 .boolean => try w.print(", C.bool({s})", .{n}),
                 .widget => try w.print(", {s}H", .{n}),
+                .enumeration => try w.print(", C.int({s}I)", .{n}),
                 .callback => try w.print(", {s}C, {s}Data", .{ n, n }),
-                else => unreachable,
             }
         }
         if (comptime hasOpts(c)) try w.writeAll(", c");
@@ -674,13 +676,13 @@ fn goSig(w: *Writer, comptime c: type, comptime M: []const u8) !void {
             .float => try w.writeAll("float64"),
             .boolean => try w.writeAll("bool"),
             .widget => try w.writeAll("Widget"),
+            .enumeration => try w.writeAll(comptime shortName(Child(FT))),
             .callback => try w.writeAll(switch (comptime common.evOf(FT)) {
                 .event => "func(w Widget, e Event)",
                 .press => "func(w Widget)",
                 .data => "func(w Widget, text string)",
                 else => @compileError("api-gen: no Go positional callback"),
             }),
-            else => unreachable,
         }
         sep = ", ";
     }
@@ -714,6 +716,7 @@ fn goCallback(comptime FT: type) []const u8 {
     return switch (common.evOf(FT)) {
         .press => "callback",
         .scroll => "scrollCallback",
+        .view => "viewCallback",
         .data => "dataCallback",
         .validate => "validateCallback",
         .event => "eventCallback",
@@ -812,8 +815,8 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
                 .float => try w.print(", {s}: f64", .{n}),
                 .boolean => try w.print(", {s}: bool", .{n}),
                 .widget => try w.print(", {s}: u64", .{n}),
+                .enumeration => try w.print(", {s}: c_int", .{n}),
                 .callback => try w.print(", {s}: C{s}Callback, {s}_data: *mut c_void", .{ n, comptime common.evPrefix(FT), n }),
-                else => unreachable,
             }
         }
         if (comptime hasOpts(c)) try w.print(", o: *const C{s}", .{comptime shortName(c.Options)});
@@ -842,8 +845,8 @@ fn rustSig(w: *Writer, comptime c: type, comptime name: []const u8) !void {
             .float => try w.print(", {s}: f64", .{n}),
             .boolean => try w.print(", {s}: bool", .{n}),
             .widget => try w.print(", {s}: &Widget", .{n}),
+            .enumeration => try w.print(", {s}: {s}", .{ n, comptime shortName(Child(FT)) }),
             .callback => try w.print(", {s}: {s}Command", .{ n, comptime common.evPrefix(FT) }),
-            else => unreachable,
         }
     }
     if (comptime hasOpts(c)) try w.print(", o: {s}", .{comptime shortName(c.Options)});
@@ -870,10 +873,9 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
         const FT = @FieldType(c.Options, n);
         switch (comptime kindOf(FT)) {
             .string => try w.print("        let {s} = keep.arg({s});\n", .{ n, n }),
-            .int, .float, .boolean => {},
+            .int, .float, .boolean, .enumeration => {},
             .widget => try w.print("        let {s} = handle(u, {s})?;\n", .{ n, n }),
             .callback => try w.print("        let ({s}, {s}_data) = {s}callback(self.interp, {s});\n", .{ n, n, comptime common.evSnake(FT), n }),
-            else => unreachable,
         }
     }
     if (comptime hasOpts(c)) try w.writeAll("        let c = o.c(u, &mut keep)?;\n");
@@ -893,8 +895,8 @@ fn rustMethod(w: *Writer, comptime c: type) !void {
             .string => try w.print(", {s}", .{n}),
             .int => try w.print(", i64::from({s})", .{n}),
             .float, .boolean, .widget => try w.print(", {s}", .{n}),
+            .enumeration => try w.print(", {s}.c()", .{n}),
             .callback => try w.print(", {s}, {s}_data", .{ n, n }),
-            else => unreachable,
         }
     }
     if (comptime hasOpts(c)) try w.writeAll(", &c");
@@ -928,8 +930,8 @@ fn cWrap(w: *Writer, comptime c: type) !void {
             .float => try w.print(", double {s}", .{n}),
             .boolean => try w.print(", bool {s}", .{n}),
             .widget => try w.print(", ztk_widget {s}", .{n}),
+            .enumeration => try w.print(", int {s}", .{n}),
             .callback => try w.print(", {s} {s}, void *{s}_data", .{ comptime evC(FT), n, n }),
-            else => unreachable,
         }
     }
     if (comptime hasOpts(c)) try w.print(", const ztk_{s}_options *opts", .{comptime cTypeName(c.Options)});

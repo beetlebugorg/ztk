@@ -435,7 +435,7 @@
        ["-activerelief", "activerelief", "Activerelief", "?Relief", "int, set_activerelief", "Relief", "Option<Relief>"],
        ["-background", "background", "Background", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-borderwidth", "borderwidth", "Borderwidth", "?i32", "int64_t, set_borderwidth", "*int", "Option<i32>"],
-       ["-command", "command", "Command", "?Callback(Press)", "ztk_callback, command_data", "func(Widget)", "Option<Command>"],
+       ["-command", "command", "Command", "?Callback(View)", "ztk_view_callback, command_data", "func(w Widget, v View)", "Option<ViewCommand>"],
        ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-elementborderwidth", "elementborderwidth", "Elementborderwidth", "?i32", "int64_t, set_elementborderwidth", "*int", "Option<i32>"],
        ["-highlightbackground", "highlightbackground", "Highlightbackground", "?[]const u8", "const char *", "*string", "Option<String>"],
@@ -834,7 +834,7 @@
      "go": "ztk.NewTtkScrollbar", "go_options": "ztk.TtkScrollbarOptions", "rust": "ztk.ttk_scrollbar", "rust_options": "TtkScrollbarOptions",
      "options": [
        ["ztk::accessible", "a11y", "A11y", "A11y", "a11y_name, a11y_description", "A11y", "A11y"],
-       ["-command", "command", "Command", "?Callback(Press)", "ztk_callback, command_data", "func(Widget)", "Option<Command>"],
+       ["-command", "command", "Command", "?Callback(View)", "ztk_view_callback, command_data", "func(w Widget, v View)", "Option<ViewCommand>"],
        ["-orient", "orient", "Orient", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],

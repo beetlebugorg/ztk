@@ -27,7 +27,7 @@ pub const ztk_scrollbar_options = extern struct {
     background: ?[*:0]const u8 = null,
     set_borderwidth: bool = false,
     borderwidth: i64 = 0,
-    command: Ui.Callback = null,
+    command: Ui.ViewCallback = null,
     command_data: ?*anyopaque = null,
     cursor: ?[*:0]const u8 = null,
     set_elementborderwidth: bool = false,
@@ -81,7 +81,7 @@ fn scrollbar_pairs(ui: *Ui, o: *const ztk_scrollbar_options, h: u64, buf: []Valu
     if (o.command != null) {
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-command" };
-        buf[n + 1] = try ui.callbackOf(ztk.Press, o.command, o.command_data, h);
+        buf[n + 1] = try ui.callbackOf(ztk.View, o.command, o.command_data, h);
         n += 2;
     }
     if (o.cursor != null) {

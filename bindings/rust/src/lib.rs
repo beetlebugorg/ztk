@@ -231,6 +231,10 @@ pub type Command = Box<dyn FnMut(&Widget)>;
 /// part of its content that it shows, as fractions from 0 to 1.
 pub type ScrollCommand = Box<dyn FnMut(&Widget, f64, f64)>;
 
+/// A function of the `command` of a scrollbar: the scrollbar and what it
+/// asks of the widget that it scrolls.
+pub type ViewCommand = Box<dyn FnMut(&Widget, &View)>;
+
 /// A function of an option with text, such as `exitcommand`.
 pub type DataCommand = Box<dyn FnMut(&Widget, &str)>;
 
@@ -266,6 +270,19 @@ pub struct Event {
     pub state: i32,
     /// The data of a virtual event (%d).
     pub data: String,
+}
+
+/// The event of the `command` of a scrollbar. `Moveto` puts `fraction`
+/// of the content at the top or the left of the view; `Scroll` moves the
+/// view by `number` steps of `what`, back when negative. The
+/// `xview_moveto` and `xview_scroll` calls (or `yview`) of the scrolled
+/// widget take them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View {
+    pub action: ViewAction,
+    pub fraction: f64,
+    pub number: i32,
+    pub what: ScrollUnit,
 }
 
 /// The event of a validation (the `%` fields of Tk).

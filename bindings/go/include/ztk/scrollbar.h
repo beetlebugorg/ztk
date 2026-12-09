@@ -22,7 +22,7 @@ typedef struct {
     const char *background;
     bool set_borderwidth;
     int64_t borderwidth;
-    ztk_callback command;
+    ztk_view_callback command;
     void *command_data;
     const char *cursor;
     bool set_elementborderwidth;

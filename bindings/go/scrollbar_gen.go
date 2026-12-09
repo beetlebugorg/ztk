@@ -36,7 +36,7 @@ type ScrollbarOptions struct {
 	Activerelief        Relief
 	Background          *string
 	Borderwidth         *int
-	Command             func(Widget)
+	Command             func(w Widget, v View)
 	Cursor              *string
 	Elementborderwidth  *int
 	Highlightbackground *string
@@ -78,7 +78,7 @@ func (o ScrollbarOptions) c(u *App) *C.ztk_scrollbar_options {
 		c.borderwidth = C.int64_t(*o.Borderwidth)
 	}
 	if o.Command != nil {
-		c.command, c.command_data = u.callback(o.Command)
+		c.command, c.command_data = u.viewCallback(o.Command)
 	}
 	if o.Cursor != nil {
 		c.cursor = ps.str(*o.Cursor)

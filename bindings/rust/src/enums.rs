@@ -517,3 +517,69 @@ impl Wrap {
         }
     }
 }
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewAction {
+    Moveto,
+    Scroll,
+}
+
+impl ViewAction {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            ViewAction::Moveto => "moveto",
+            ViewAction::Scroll => "scroll",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            ViewAction::Moveto => 0,
+            ViewAction::Scroll => 1,
+        }
+    }
+
+    pub(crate) fn from_c(v: c_int) -> Result<Self> {
+        match v {
+            0 => Ok(ViewAction::Moveto),
+            1 => Ok(ViewAction::Scroll),
+            _ => Err(Error::Native(Code::BadArgument)),
+        }
+    }
+}
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollUnit {
+    Units,
+    Pages,
+}
+
+impl ScrollUnit {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            ScrollUnit::Units => "units",
+            ScrollUnit::Pages => "pages",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            ScrollUnit::Units => 0,
+            ScrollUnit::Pages => 1,
+        }
+    }
+
+    pub(crate) fn from_c(v: c_int) -> Result<Self> {
+        match v {
+            0 => Ok(ScrollUnit::Units),
+            1 => Ok(ScrollUnit::Pages),
+            _ => Err(Error::Native(Code::BadArgument)),
+        }
+    }
+}

@@ -35,6 +35,8 @@ type (
 	DrawJoin              = ztk.DrawJoin
 	SelectMode            = ztk.SelectMode
 	Wrap                  = ztk.Wrap
+	ViewAction            = ztk.ViewAction
+	ScrollUnit            = ztk.ScrollUnit
 	Frame                 = ztk.Frame
 	FrameOptions          = ztk.FrameOptions
 	Label                 = ztk.Label
@@ -174,4 +176,8 @@ const (
 	WrapNone           = ztk.WrapNone
 	WrapChar           = ztk.WrapChar
 	WrapWord           = ztk.WrapWord
+	ViewActionMoveto   = ztk.ViewActionMoveto
+	ViewActionScroll   = ztk.ViewActionScroll
+	ScrollUnitUnits    = ztk.ScrollUnitUnits
+	ScrollUnitPages    = ztk.ScrollUnitPages
 )

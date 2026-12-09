@@ -285,6 +285,54 @@ func TestWordCallbacks(t *testing.T) {
 	}
 }
 
+// TestScrollbarView checks the event of the command of a scrollbar and
+// the view calls that take it.
+func TestScrollbarView(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	lb, _ := u.Listbox(u.Root(), ListboxOptions{Height: Ptr(2)})
+	lb.Pack(Pack{})
+	u.Eval(lb.Path, "insert", "end", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+	u.Update()
+	var seen View
+	sb, err := u.Scrollbar(u.Root(), ScrollbarOptions{Command: func(_ Widget, v View) {
+		seen = v
+		switch v.Action {
+		case ViewActionMoveto:
+			lb.TextYviewMoveto(v.Fraction)
+		case ViewActionScroll:
+			lb.TextYviewScroll(v.Number, v.What)
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		words, view string
+		ev          View
+	}{
+		{"moveto 0.5", "0.5 0.7", View{ViewActionMoveto, 0.5, 0, ScrollUnitUnits}},
+		{"scroll 1 units", "0.6 0.8", View{ViewActionScroll, 0, 1, ScrollUnitUnits}},
+		{"scroll -1 pages", "0.5 0.7", View{ViewActionScroll, 0, -1, ScrollUnitPages}},
+	} {
+		if _, err := u.Eval("eval", "{*}["+sb.Path+" cget -command] "+c.words); err != nil {
+			t.Fatal(err)
+		}
+		if seen != c.ev {
+			t.Fatalf("%s: event %+v", c.words, seen)
+		}
+		if v, _ := lb.TextYview(); v != c.view {
+			t.Fatalf("%s: view %q", c.words, v)
+		}
+	}
+	if err := lb.TextYviewScroll(1, ""); err == nil {
+		t.Fatal("scroll with no unit: no error")
+	}
+}
+
 // TestGeometry checks pack, grid, and place through the C ABI.
 func TestGeometry(t *testing.T) {
 	u, err := New(Options{Headless: true})

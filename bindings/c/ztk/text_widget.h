@@ -107,6 +107,22 @@ int ztk_text_xview(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
  * (yview). */
 int ztk_text_yview(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
+/* Scrolls the widget so that fraction of its width is at the left of the
+ * view (xview moveto). */
+int ztk_text_xview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
+
+/* Scrolls the widget by number units or pages, left when negative (xview
+ * scroll). */
+int ztk_text_xview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
+
+/* Scrolls the widget so that fraction of its height is at the top of the
+ * view (yview moveto). */
+int ztk_text_yview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
+
+/* Scrolls the widget by number units or pages, up when negative (yview
+ * scroll). */
+int ztk_text_yview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
+
 #ifdef __cplusplus
 }
 #endif

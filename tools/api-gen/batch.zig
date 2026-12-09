@@ -34,7 +34,7 @@ const Writer = common.Writer;
 const kindName = common.kindName;
 
 /// The type of an argument of an op.
-const Arg = enum { handle, ptr, int, float, boolean };
+const Arg = enum { handle, ptr, int, float, boolean, enumeration };
 
 /// The type of the result of an op: none, or the type of its slot.
 pub const Res = enum { none, int, float, boolean, text };
@@ -106,6 +106,7 @@ fn argsOf(comptime c: type) []const Arg {
             .float => .float,
             .boolean => .boolean,
             .widget => .handle,
+            .enumeration => .enumeration,
             else => unreachable,
         }};
     }
@@ -127,6 +128,7 @@ fn zigType(a: Arg) []const u8 {
         .int => "i64",
         .float => "f64",
         .boolean => "bool",
+        .enumeration => "c_int",
     };
 }
 
@@ -195,6 +197,7 @@ fn zigFile(w: *Writer) !void {
             .ptr => std.fmt.comptimePrint("@ptrFromInt(a[{d}])", .{j}),
             .int, .float => std.fmt.comptimePrint("@bitCast(a[{d}])", .{j}),
             .boolean => std.fmt.comptimePrint("a[{d}] != 0", .{j}),
+            .enumeration => std.fmt.comptimePrint("@truncate(@as(i64, @bitCast(a[{d}])))", .{j}),
         }});
         try w.writeAll(switch (op.res) {
             .none => ");\n",
