@@ -1,0 +1,1 @@
+- **cget gives the value of Tk** (ztk#1851): a classic widget gives a boolean option as 0 or 1, a word, an anchor, a relief, or a justification as the full word, and a negative `-highlightthickness` as 0, as Tk does. `.e configure -state n` then `.e cget -state` gives `normal`.
