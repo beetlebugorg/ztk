@@ -355,6 +355,7 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
         // A variable trace of an earlier option can delete the widget.
         if (w.life == .dead) return;
         const name = w.class.specs[i].name;
+        if (std.mem.eql(u8, name, "-xscrollcommand")) rescroll(d);
         if (std.mem.eql(u8, name, "-state")) {
             if (w.class.ttk) {
                 w.state.disabled = std.mem.eql(u8, w.opts[i].text, "disabled");
@@ -505,6 +506,12 @@ fn shownByte(w: *const Widget, shown: []const u8, index: usize) usize {
     const show = slot(w, "-show").?;
     const n = std.unicode.utf8ByteSequenceLength(show.text[0]) catch 1;
     return @min(index * @min(n, show.text.len), shown.len);
+}
+
+/// As in Tk, the scroll command runs after each change of the text and
+/// of the command itself, also when the fractions stay the same.
+fn rescroll(d: *Data) void {
+    d.view.reported = .{ -1, -1 };
 }
 
 pub fn changed(w: *Widget) void {
@@ -1048,6 +1055,7 @@ fn setText(w: *Widget, value: []const u8) void {
     if (had and f < e.len()) e.select(f, @min(l, e.len()));
     syncPlaceholder(w);
     d.see = true;
+    rescroll(d);
     changed(w);
 }
 
@@ -1080,6 +1088,7 @@ pub fn insertChars(w: *Widget, index: usize, text: []const u8) void {
         if (w.life == .dead) return;
     }
     e.insert(at, text) catch return;
+    rescroll(d);
     syncPlaceholder(w);
     writeVar(w);
     if (w.life == .dead) return;
@@ -1103,6 +1112,7 @@ pub fn deleteChars(w: *Widget, first: usize, last: usize) void {
         if (w.life == .dead) return;
     }
     e.delete(a0, b0);
+    rescroll(d);
     syncPlaceholder(w);
     writeVar(w);
     if (w.life == .dead) return;

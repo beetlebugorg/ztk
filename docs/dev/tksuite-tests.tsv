@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x361800
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x711800
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,7 +167,7 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x361800
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x711800
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x31e800" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x6ce800" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x361800
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x711800
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x361800
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x711800
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -937,9 +937,9 @@ button.test	pass	button-3.21
 button.test	pass	button-3.22	
 button.test	pass	button-3.23	
 button.test	fail	button-3.24	code 1/1: can't set "::checkvar": trace aborted | want: can*t set "checkvar": trace aborted
-button.test	fail	button-3.25	code 0/0,2: {can't set "::checkvar": trace aborted     while executing ".c deselect"} 0 | want: {*trace aborted     while executing * ".c deselect"} 0
+button.test	pass	button-3.25	
 button.test	fail	button-3.26	code 1/1: can't set "::radiovar": trace aborted | want: can*t set "radiovar": trace aborted
-button.test	fail	button-3.27	code 0/0,2: {can't set "::radiovar": trace aborted     while executing ".r deselect"} {} | want: {*trace aborted     while executing * ".r deselect"} {}
+button.test	pass	button-3.27	
 button.test	pass	button-3.28	
 button.test	pass	button-3.29	
 button.test	pass	button-3.30	
@@ -957,16 +957,16 @@ button.test	pass	button-3.41
 button.test	pass	button-3.42	
 button.test	pass	button-3.43	
 button.test	fail	button-3.44	code 1/1: can't set "::radiovar": trace aborted | want: can*t set "radiovar": trace aborted
-button.test	fail	button-3.45	code 0/0,2: {can't set "::radiovar": trace aborted     while executing ".r select"} red | want: {*trace aborted     while executing * ".r select"} red
+button.test	pass	button-3.45	
 button.test	pass	button-3.46	
 button.test	pass	button-3.47	
 button.test	pass	button-3.48	
 button.test	pass	button-3.49	
 button.test	pass	button-3.50	
 button.test	fail	button-3.51	code 1/1: can't set "::checkvar": trace aborted | want: can*t set "checkvar": trace aborted
-button.test	fail	button-3.52	code 0/0,2: {can't set "::checkvar": trace aborted     while executing ".c toggle"} abc | want: {*trace aborted     while executing * ".c toggle"} abc
+button.test	pass	button-3.52	
 button.test	fail	button-3.53	code 1/1: can't set "::checkvar": trace aborted | want: can*t set "checkvar": trace aborted
-button.test	fail	button-3.54	code 0/0,2: {can't set "::checkvar": trace aborted     while executing ".c toggle"} xyz | want: {*trace aborted     while executing * ".c toggle"} xyz
+button.test	pass	button-3.54	
 button.test	fail	button-3.55	code 1/1: can't set "::checkvar": variable is array | want: can*t set "checkvar": variable is *array
 button.test	fail	button-3.56	code 2/0,2: can't set "::checkvar": variable is array     while executing ".c toggle" | want: can*t set "checkvar": variable is *array     while executing ".c toggle"
 button.test	skip	button-4.1	testImageType
@@ -981,10 +981,10 @@ button.test	pass	button-5.8
 button.test	pass	button-5.9	
 button.test	fail	button-5.10	code 1/1: can't set "::x": trace aborted | want: can*t set "x": trace aborted
 button.test	pass	button-5.11	
-button.test	fail	button-5.12	code 2/0,2: UUUUUUUU | want: Button 1
+button.test	pass	button-5.12	
 button.test	pass	button-5.13	
 button.test	fail	button-5.14	code 1/1: can't set "::x": trace aborted | want: can*t set "x": trace aborted
-button.test	fail	button-5.15	code 2/0,2: UUU | want: foo
+button.test	pass	button-5.15	
 button.test	pass	button-5.16	
 button.test	fail	button-5.17	code 2/0,2: expected integer but got "1i"     while executing ".b configure -width 1i" | want: expected integer but got "1i"     (processing -width option)     invoked from within ".b configure -width 1i"
 button.test	pass	button-5.18	
@@ -1005,7 +1005,7 @@ button.test	fail	button-8.4	code 1/1: can't set "::x": trace aborted | want: can
 button.test	pass	button-8.5	
 button.test	pass	button-8.6	
 button.test	fail	button-8.7	code 1/1: can't set "::x": trace aborted | want: can*t set "x": trace aborted
-button.test	fail	button-8.8	code 0/0,2: {can't set "::x": trace aborted     while executing ".r invoke"} red | want: {*trace aborted     while executing * ".r invoke"} red
+button.test	pass	button-8.8	
 button.test	pass	button-8.9	
 button.test	pass	button-8.10	
 button.test	pass	button-8.11	
@@ -1754,20 +1754,20 @@ config.test	pass	config-13.10
 config.test	pass	config-13.11	
 config.test	pass	config-13.12	
 config.test	pass	config-13.13	
-config.test	fail	config-14.1	code 1/0,2: import pattern "::button" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.2	code 1/0,2: import pattern "::canvas" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.3	code 1/0,2: import pattern "::entry" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.4	code 1/0,2: import pattern "::frame" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.5	code 1/0,2: import pattern "::listbox" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.6	code 1/0,2: import pattern "::menu" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.7	code 1/0,2: import pattern "::menubutton" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.8	code 1/0,2: import pattern "::message" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.9	code 1/0,2: import pattern "::scale" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.10	code 1/0,2: import pattern "::scrollbar" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.11	code 1/0,2: import pattern "::spinbox" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.12	code 1/0,2: import pattern "::text" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.13	code 1/0,2: import pattern "::radiobutton" tries to import from namespace "foo" into itself | want: 
-config.test	fail	config-14.14	code 1/0,2: import pattern "::checkbutton" tries to import from namespace "foo" into itself | want: 
+config.test	pass	config-14.1	
+config.test	pass	config-14.2	
+config.test	pass	config-14.3	
+config.test	pass	config-14.4	
+config.test	pass	config-14.5	
+config.test	pass	config-14.6	
+config.test	pass	config-14.7	
+config.test	pass	config-14.8	
+config.test	pass	config-14.9	
+config.test	pass	config-14.10	
+config.test	pass	config-14.11	
+config.test	pass	config-14.12	
+config.test	pass	config-14.13	
+config.test	pass	config-14.14	
 cursor.test	skip	cursor-1.1	testcursor
 cursor.test	skip	cursor-1.2	testcursor
 cursor.test	skip	cursor-1.3	testcursor
@@ -1876,11 +1876,11 @@ dialog.test	fail	dialog-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::
 dialog.test	fail	dialog-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: -1
 embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
-embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0xf86a48" | want: windows cannot have both the -use and the -container option set
+embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0x2c5000" | want: windows cannot have both the -use and the -container option set
 embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
-embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0xf704e0" | want: window ".container" doesn't have -container option set
-embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0xf6e210" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0x2c4800" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0x2c4800" | want: window ".container" doesn't have -container option set
 entry.test	pass	entry-1.1	
 entry.test	pass	entry-1.2	
 entry.test	pass	entry-1.3	
@@ -1941,7 +1941,7 @@ entry.test	pass	entry-1.57
 entry.test	pass	entry-1.58	
 entry.test	pass	entry-2.1	
 entry.test	pass	entry-2.2	
-entry.test	fail	entry-2.3	code 0/0,2: 1 Entry UU | want: 1 Entry .e
+entry.test	fail	entry-2.3	code 0/0,2: 1 Entry   | want: 1 Entry .e
 entry.test	pass	entry-2.4	
 entry.test	pass	entry-2.4.1	
 entry.test	pass	entry-2.5	
@@ -1959,7 +1959,7 @@ entry.test	pass	entry-3.11
 entry.test	pass	entry-3.12	
 entry.test	pass	entry-3.13	
 entry.test	pass	entry-3.14	
-entry.test	fail	entry-3.15	code 0/0,2: 38 | want: 36
+entry.test	fail	entry-3.15	code 0/0,2: 40 | want: 36
 entry.test	pass	entry-3.16	
 entry.test	pass	entry-3.17	
 entry.test	pass	entry-3.18	
@@ -2057,8 +2057,8 @@ entry.test	skip	entry-6.9	fonts
 entry.test	skip	entry-6.10	fonts
 entry.test	skip	entry-6.11	win
 entry.test	skip	entry-6.12	fonts
-entry.test	fail	entry-7.1	code 1/0,2: expected floating-point number but got "wrong" | want: abXXXcde abXXXcde {0.000000 1.000000}
-entry.test	fail	entry-7.2	code 1/0,2: expected floating-point number but got "wrong" | want: abcdeXXX abcdeXXX {0.000000 1.000000}
+entry.test	pass	entry-7.1	
+entry.test	pass	entry-7.2	
 entry.test	pass	entry-7.3	
 entry.test	pass	entry-7.4	
 entry.test	pass	entry-7.5	
@@ -2068,9 +2068,9 @@ entry.test	pass	entry-7.8
 entry.test	fail	entry-7.9	code 0/0,2: 3 | want: 7
 entry.test	fail	entry-7.10	code 0/0,2: 3 | want: 4
 entry.test	skip	entry-7.11	fonts
-entry.test	fail	entry-8.1	code 1/0,2: expected floating-point number but got "wrong" | want: abe abe {0.000000 1.000000}
-entry.test	fail	entry-8.2	code 1/0,2: expected floating-point number but got "wrong" | want: cde cde {0.000000 1.000000}
-entry.test	fail	entry-8.3	code 1/0,2: expected floating-point number but got "wrong" | want: abc abc {0.000000 1.000000}
+entry.test	pass	entry-8.1	
+entry.test	pass	entry-8.2	
+entry.test	pass	entry-8.3	
 entry.test	pass	entry-8.4	
 entry.test	pass	entry-8.5	
 entry.test	pass	entry-8.6	
@@ -2134,10 +2134,10 @@ entry.test	skip	entry-16.1	fonts
 entry.test	skip	entry-16.2	fonts
 entry.test	skip	entry-16.3	win
 entry.test	pass	entry-16.4	
-entry.test	fail	entry-17.1	code 1/0,2: expected floating-point number but got "wrong" | want: 0.000000 1.000000
+entry.test	pass	entry-17.1	
 entry.test	fail	entry-17.2	code 0/0,2: 0.186441 0.864407 | want: 0.187500 0.812500
 entry.test	fail	entry-17.3	code 0/0,2: 0.309353 0.884892 | want: 0.315789 0.842105
-entry.test	fail	entry-17.4	code 0/0,2: {This is line 1, out of 500 This is line 2, out of 500 This is line 3, out of 500 This is line 4, out of 500 This is line 5, out of 500 This | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (h
+entry.test	fail	entry-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
 entry.test	fail	entry-18.1	code 0/0,2: 0 | want: 1
 entry.test	pass	entry-19.1	
 entry.test	pass	entry-19.2	
@@ -2165,11 +2165,11 @@ entry.test	pass	entry-20.2
 entry.test	fail	entry-20.3	code 0/0,2: 1 | want: 0
 entry.test	fail	entry-20.4	code 0/0,2: 1 | want: 0
 entry.test	pass	entry-20.5	
-entry.test	fail	entry-20.6	code 0/0,2: 1 | want: 0
+entry.test	pass	entry-20.6	
 entry.test	pass	entry-20.7	
 entry.test	fail	entry-21.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 1 1 345
 entry.test	pass	entry-22.1	
-entry.test	fail	entry-22.2	code 0/0,2: {a bmo} ::test::foo {} {} {a bmo} | want: {a bmo} ::test::foo {can*t set "::test::foo": parent namespace does*t exist} {can*t set "::test::foo": parent namespace does*t exist} {can*t
+entry.test	fail	entry-22.2	code 0/0,2: {a bmo} ::test::foo {} {} {can't read "::test::foo": no such variable} | want: {a bmo} ::test::foo {can*t set "::test::foo": parent namespace does*t exist} {can*t set "::test::foo": parent namespace does*t exist} {can*t
 entry.test	fail	entry-23.1	code 0/0,2: {} {} | want: {ca*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!}
 entry.test	fail	entry-24.1	code 0/0,2: .e | want: can*t trace "thisnsdoesntexist::myvar": parent namespace does*t exist
 entry.test	pass	entry-25.1	
@@ -2183,14 +2183,14 @@ event.test	pass	event-2.3(keypress)
 event.test	pass	event-2.4(keypress)	
 event.test	pass	event-2.5(keypress)	
 event.test	pass	event-2.6(keypress)	
-event.test	fail	event-3.1(click-drag)	code 0/0,2: {A Tcl/Tk selection test!} 1.5 1.17 {} 1.1 {} | want: {A Tcl/Tk selection test!} 1.6 1.18 {Tk selection} 1.2 {Tcl/Tk selection}
+event.test	fail	event-3.1(click-drag)	code 0/0,2: {A Tcl/Tk selection test!} 1.5 1.18 {} 1.1 {} | want: {A Tcl/Tk selection test!} 1.6 1.18 {Tk selection} 1.2 {Tcl/Tk selection}
 event.test	fail	event-3.2(click-drag)	code 0/0,2: {A Tcl/Tk selection!} 6 18 {} 2 {} | want: {A Tcl/Tk selection!} 6 18 {Tk selection} 2 {Tcl/Tk selection}
 event.test	fail	event-4.1(double-click-drag)	code 2/0,2: {} 1.11 1.6 {} 1.4 {} {} 1.1 | want: select 1.5 1.7 select 1.4 { select} {Word select} 1.2
 event.test	fail	event-4.2(double-click-drag)	code 2/0,2: {} 11 7 {} 4 {} {} 2 | want: select 11 7 select 4 { select} {Word select} 2
 event.test	fail	event-5.1(triple-click-drag)	code 2/0,2: {} {} {} | want: {LINE THREE } {LINE TWO LINE THREE } {LINE ONE LINE TWO LINE THREE }
 event.test	pass	event-6.1(button-state)	
 event.test	fail	event-7.1(double-click)	code 2/0,2: 1.4 {} 1.4 {} | want: 1.3 A 1.3 A
-event.test	fail	event-7.2(double-click)	code 2/0,2: 11 {} 5 {} | want: 4 A 4 A
+event.test	fail	event-7.2(double-click)	code 2/0,2: 4 {} 5 {} | want: 4 A 4 A
 event.test	skip	event-8	nonPortable
 event.test	fail	event-9.1	code 0/0,2:  | want: .
 event.test	fail	event-9.2	code 0/0,2:  | want: .top1
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp WORK/run/filebo
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1382784
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/run/filebox.t
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1382784100
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp WORK/run/filebo
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1382784
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,7 +2298,7 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/run/filebox.t
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1382784100
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
@@ -2712,7 +2712,7 @@ frame.test	pass	frame-2.14
 frame.test	skip	frame-2.15	haveDISPLAY
 frame.test	skip	frame-2.16	haveDISPLAY
 frame.test	fail	frame-2.17	code 0/1: .t | want: couldn't connect to display "bogus"
-frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0xa4d0d0" | want: windows cannot have both the -use and the -container option set
+frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0x224800" | want: windows cannot have both the -use and the -container option set
 frame.test	pass	frame-2.19	
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
@@ -2745,7 +2745,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x7cf8c0" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x224800" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -2779,7 +2779,7 @@ frame.test	pass	frame-5.13
 frame.test	pass	frame-6.1	
 frame.test	pass	frame-6.2	
 frame.test	fail	frame-6.3	code 0/0,2: 1 1 100 180 1 1 | want: 1 1 100 180 100 180
-frame.test	fail	frame-7.1	code 0/0,2: UUUUUUU {} | want: .frame2 {}
+frame.test	fail	frame-7.1	code 0/0,2: {`$ÓÄ } {} | want: .frame2 {}
 frame.test	pass	frame-7.2	
 frame.test	fail	frame-8.1	code 0/0,2: {} .f1 | want: {} {}
 frame.test	fail	frame-8.2	code 0/0,2: {} .f1 | want: {} {}
@@ -2992,7 +2992,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2:     | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: ? | want: foo
 grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -3127,7 +3127,7 @@ image.test	skip	image-5.5	testImageType
 image.test	skip	image-5.6	testOldImageType
 image.test	skip	image-5.7	testOldImageType
 image.test	pass	image-6.1	
-image.test	fail	image-6.2	code 0/0,2: bitmap photo | want: bitmap*photo test
+image.test	fail	image-6.2	code 0/0,2: bitmap icon photo | want: bitmap*photo test
 image.test	pass	image-7.1	
 image.test	pass	image-7.2	
 image.test	pass	image-7.3	
@@ -3173,7 +3173,7 @@ imgBmap.test	pass	imageBmap-3.5
 imgBmap.test	pass	imageBmap-3.6	
 imgBmap.test	pass	imageBmap-3.7	
 imgBmap.test	fail	imageBmap-4.1	code 1/0,2: unknown color name "bogus" | want: 
-imgBmap.test	fail	imageBmap-5.1	code 0/0,2: 1 {couldn't open "~bad_user/a/b": no such file or directory} | want: 1 {couldn't read bitmap file "~bad_user/a/b": no such file or directory}
+imgBmap.test	fail	imageBmap-5.1	code 0/0,2: 1 {user "bad_user" doesn't exist} | want: 1 {couldn't read bitmap file "~bad_user/a/b": no such file or directory}
 imgBmap.test	fail	imageBmap-5.2	code 0/0,2: 1 {couldn't open "bad_name": no such file or directory} | want: 1 {couldn't read bitmap file "bad_name": no such file or directory}
 imgBmap.test	pass	imageBmap-5.3	
 imgBmap.test	pass	imageBmap-5.4	
@@ -3264,7 +3264,7 @@ imgPhoto.test	pass	imgPhoto-1.9
 imgPhoto.test	pass	imgPhoto-1.10	
 imgPhoto.test	pass	imgPhoto-1.11	
 imgPhoto.test	pass	imgPhoto-2.1	
-imgPhoto.test	fail	imgPhoto-2.2	code 0/0,2: UUUUUU image1 0 0 | want: image1 image1 0 0
+imgPhoto.test	fail	imgPhoto-2.2	code 0/0,2: ñô image1 0 0 | want: image1 image1 0 0
 imgPhoto.test	pass	imgPhoto-3.1	
 imgPhoto.test	pass	imgPhoto-3.2	
 imgPhoto.test	pass	imgPhoto-3.3	
@@ -3636,7 +3636,7 @@ listbox.test	fail	listbox-6.11	code 0/0,2: {y 0.25 0.416667} | want: {y 0 0.1666
 listbox.test	skip	listbox-6.12	fonts
 listbox.test	pass	listbox-6.13	
 listbox.test	pass	listbox-6.14	
-listbox.test	fail	listbox-6.15	code 0/0,2: {a b c e f} ::test::foo {a b c e f} | want: {a b c e f} ::test::foo {can't read "::test::foo": no such variable}
+listbox.test	fail	listbox-6.15	code 1/0,2: can't set "::test::foo": parent namespace doesn't exist | want: {a b c e f} ::test::foo {can't read "::test::foo": no such variable}
 listbox.test	fail	listbox-7.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 10 {b c d e f g}
 listbox.test	pass	listbox-7.2	
 listbox.test	pass	listbox-7.3	
@@ -3728,8 +3728,8 @@ listbox.test	pass	listbox-21.5
 listbox.test	pass	listbox-21.6	
 listbox.test	pass	listbox-21.7	
 listbox.test	pass	listbox-21.8	
-listbox.test	fail	listbox-21.9	code 0/0,2: {x 0 1} | want: {x 0 1} {x 0 0.5}
-listbox.test	fail	listbox-21.10	code 0/0,2: {x 0 1} {x 0 0.567568} | want: {x 0 1} {x 0 0.5} {x 0 1}
+listbox.test	fail	listbox-21.9	code 0/0,2: {x 0 0.567568} | want: {x 0 1} {x 0 0.5}
+listbox.test	fail	listbox-21.10	code 0/0,2: {x 0 0.567568} {x 0 1} | want: {x 0 1} {x 0 0.5} {x 0 1}
 listbox.test	fail	listbox-21.11	code 0/0,2: can't set "x": unmatched open quote in list | want: can't set "x": invalid listvar value
 listbox.test	pass	listbox-21.12	
 listbox.test	pass	listbox-21.12a	
@@ -3737,7 +3737,7 @@ listbox.test	pass	listbox-21.13
 listbox.test	pass	listbox-21.14	
 listbox.test	pass	listbox-21.15	
 listbox.test	pass	listbox-21.16	
-listbox.test	fail	listbox-22.1	code 0/0,2: {x 0 1} {x 0 0.567568} | want: {x 0 1} {x 0 0.5}
+listbox.test	fail	listbox-22.1	code 0/0,2: timeout4 {x 0 0.567568} | want: {x 0 1} {x 0 0.5}
 listbox.test	pass	listbox-23.1	
 listbox.test	pass	listbox-23.2	
 listbox.test	pass	listbox-23.3	
@@ -3774,7 +3774,7 @@ listbox.test	fail	listbox-28.4	code 0/0,2: und | want: underline
 listbox.test	pass	listbox-29.1	
 listbox.test	pass	listbox-30.1	
 listbox.test	pass	listbox-31.1	
-listbox.test	fail	listbox-31.2	code 1/0,2: can't read "res": no such variable | want: {.l 0} {{} {}}
+listbox.test	fail	listbox-31.2	code 0/0,2: {{} 0} | want: {.l 0} {{} {}}
 listbox.test	pass	listbox-32.1	
 listbox.test	pass	listbox-32.2	
 main.test	skip	main-1.1	stdio
@@ -4315,7 +4315,7 @@ menu.test	fail	menu-33.1	code 0/0,2: 0 | want: 1
 menu.test	skip	menu-34.1	altDisplay
 menu.test	fail	menu-35.1	code 1/0,2: invalid command name "tk::TraverseToMenu" | want: 
 menu.test	fail	menu-37.1	code 0/0,2: 0 {} | want: 1 {a menubar menu cannot be posted}
-menu.test	pass	menu-38.1	
+menu.test	fail	menu-38.1	code 0/0,2: 1 | want: 0
 menu.test	pass	menu-39.1	
 menu.test	pass	menu-39.2	
 menu.test	skip	menu-40.1	pressbutton
@@ -5873,7 +5873,7 @@ scrollbar.test	pass	scrollbar-1.40
 scrollbar.test	pass	scrollbar-1.41	
 scrollbar.test	pass	scrollbar-2.1	
 scrollbar.test	pass	scrollbar-2.2	
-scrollbar.test	fail	scrollbar-2.3	code 0/0,2: Scrollbar UU | want: Scrollbar .s
+scrollbar.test	fail	scrollbar-2.3	code 0/0,2: Scrollbar    | want: Scrollbar .s
 scrollbar.test	pass	scrollbar-2.4	
 scrollbar.test	pass	scrollbar-2.5	
 scrollbar.test	pass	scrollbar-3.1	
@@ -6280,7 +6280,7 @@ spinbox.test	pass	spinbox-1.84
 spinbox.test	pass	spinbox-1.85	
 spinbox.test	pass	spinbox-2.1	
 spinbox.test	pass	spinbox-2.2	
-spinbox.test	fail	spinbox-2.3	code 0/0,2: 1 Spinbox UU | want: 1 Spinbox .e
+spinbox.test	fail	spinbox-2.3	code 0/0,2: 1 Spinbox ˜ | want: 1 Spinbox .e
 spinbox.test	pass	spinbox-2.4	
 spinbox.test	pass	spinbox-2.4.1	
 spinbox.test	pass	spinbox-2.5	
@@ -6392,8 +6392,8 @@ spinbox.test	skip	spinbox-6.6	fonts
 spinbox.test	skip	spinbox-6.7	fonts
 spinbox.test	skip	spinbox-6.8	fonts
 spinbox.test	skip	spinbox-6.9	fonts
-spinbox.test	fail	spinbox-7.1	code 1/0,2: expected floating-point number but got "wrong" | want: abXXXcde abXXXcde {0.000000 1.000000}
-spinbox.test	fail	spinbox-7.2	code 1/0,2: expected floating-point number but got "wrong" | want: abcdeXXX abcdeXXX {0.000000 1.000000}
+spinbox.test	pass	spinbox-7.1	
+spinbox.test	pass	spinbox-7.2	
 spinbox.test	pass	spinbox-7.3	
 spinbox.test	pass	spinbox-7.4	
 spinbox.test	pass	spinbox-7.5	
@@ -6403,9 +6403,9 @@ spinbox.test	pass	spinbox-7.8
 spinbox.test	fail	spinbox-7.9	code 0/0,2: 3 | want: 7
 spinbox.test	fail	spinbox-7.10	code 0/0,2: 3 | want: 4
 spinbox.test	skip	spinbox-7.11	fonts
-spinbox.test	fail	spinbox-8.1	code 1/0,2: expected floating-point number but got "wrong" | want: abe abe {0.000000 1.000000}
-spinbox.test	fail	spinbox-8.2	code 1/0,2: expected floating-point number but got "wrong" | want: cde cde {0.000000 1.000000}
-spinbox.test	fail	spinbox-8.3	code 1/0,2: expected floating-point number but got "wrong" | want: abc abc {0.000000 1.000000}
+spinbox.test	pass	spinbox-8.1	
+spinbox.test	pass	spinbox-8.2	
+spinbox.test	pass	spinbox-8.3	
 spinbox.test	pass	spinbox-8.4	
 spinbox.test	pass	spinbox-8.5	
 spinbox.test	pass	spinbox-8.6	
@@ -6465,10 +6465,10 @@ spinbox.test	fail	spinbox-14.3	code 1/0,2: PRIMARY selection doesn't exist or fo
 spinbox.test	fail	spinbox-15.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: Text Text
 spinbox.test	skip	spinbox-16.1	fonts
 spinbox.test	pass	spinbox-16.2	
-spinbox.test	fail	spinbox-17.1	code 1/0,2: expected floating-point number but got "wrong" | want: 0.000000 1.000000
+spinbox.test	pass	spinbox-17.1	
 spinbox.test	fail	spinbox-17.2	code 0/0,2: 0.186441 0.881356 | want: 0.187500 0.812500
 spinbox.test	fail	spinbox-17.3	code 0/0,2: 0.000000 0.589928 | want: 0.000000 0.526316
-spinbox.test	fail	spinbox-17.4	code 0/0,2: {This is line 1, out of 500 This is line 2, out of 500 This is line 3, out of 500 This is line 4, out of 500 This is line 5, out of 500 This | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (h
+spinbox.test	fail	spinbox-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
 spinbox.test	fail	spinbox-18.1	code 0/0,2: 0 | want: 1
 spinbox.test	pass	spinbox-19.1	
 spinbox.test	pass	spinbox-19.2	
@@ -7364,7 +7364,7 @@ textDisp.test	fail	textDisp-2.13	code 0/0,2: {} {157 21 7 17} {142 55 7 17} {156
 textDisp.test	fail	textDisp-2.14	code 0/0,2: {80 21 7 17} {150 38 7 17} {} {4 55 7 17} | want: {80 22 8 17} {147 39 8 17} {163 39 0 17} {5 56 8 17}
 textDisp.test	fail	textDisp-2.15	code 0/0,2: {80 21 7 17} {77 38 7 17} {91 38 73 17} {4 55 7 17} | want: {80 22 8 17} {76 39 8 17} {92 39 71 17} {5 56 8 17}
 textDisp.test	fail	textDisp-2.16	code 0/0,2: {4 4 7 17} {4 21 7 17} {4 38 7 17} {4 55 7 17} | want: {5 5 8 17} {5 22 8 17} {68 39 8 17} {5 56 8 17}
-textDisp.test	fail	textDisp-2.17	code 0/0,2: {4 4 7 17} {4 21 7 17} {126 21 7 17} {4 55 7 17} | want: {5 5 8 17} {16 22 8 17} {5 39 8 17} {5 56 8 17}
+textDisp.test	fail	textDisp-2.17	code 0/0,2: {4 4 7 17} {4 21 7 17} {126 21 8 17} {4 55 7 17} | want: {5 5 8 17} {16 22 8 17} {5 39 8 17} {5 56 8 17}
 textDisp.test	fail	textDisp-2.18	code 0/0,2: {63 21 7 17} {86 38 7 17} | want: {28 22 8 17} {43 39 8 17}
 textDisp.test	fail	textDisp-2.19	code 0/0,2: result: {{28 4 7 17} {114 4 8 17} {52 21 7 17} {28 72 7 17}} - expected: {{29 5 8 17} {125 5 38 17} {53 22 8 17} {29 90 8 17}} | want: 1
 textDisp.test	fail	textDisp-2.20	code 0/0,2: {24 4 7 17} {118 4 7 17} {86 21 7 17} {24 55 7 17} | want: {25 5 8 17} {10 22 8 17} {15 39 8 17} {25 56 8 17}
@@ -7472,11 +7472,11 @@ textDisp.test	fail	textDisp-11.18	code 0/0,2: 8.60 | want: 4.0
 textDisp.test	fail	textDisp-11.19	code 0/0,2: 0 0 | want: 1 1
 textDisp.test	pass	textDisp-11.20	
 textDisp.test	pass	textDisp-11.21	
-textDisp.test	fail	textDisp-11.22	code 1/0,2: the text subcommand "peer create" is not in ztk | want: Line 5
+textDisp.test	pass	textDisp-11.22	
 textDisp.test	pass	textDisp-12.1	
 textDisp.test	pass	textDisp-12.2	
 textDisp.test	pass	textDisp-12.3	
-textDisp.test	fail	textDisp-12.4	code 0/0,2: 50.0 | want: 48.0
+textDisp.test	pass	textDisp-12.4	
 textDisp.test	pass	textDisp-12.5	
 textDisp.test	pass	textDisp-13.1	
 textDisp.test	pass	textDisp-13.2	
@@ -7484,7 +7484,7 @@ textDisp.test	pass	textDisp-13.3
 textDisp.test	pass	textDisp-13.4	
 textDisp.test	pass	textDisp-13.5	
 textDisp.test	pass	textDisp-13.6	
-textDisp.test	fail	textDisp-13.7	code 0/0,2: {160 87 7 17} {81 87 7 17} {73 87 8 17} {2 87 7 17} | want: {83 88 8 17} {3 88 8 17} {3 88 8 17} {83 88 8 17}
+textDisp.test	fail	textDisp-13.7	code 0/0,2: {160 87 7 17} {81 87 7 17} {74 87 7 17} {2 87 7 17} | want: {83 88 8 17} {3 88 8 17} {3 88 8 17} {83 88 8 17}
 textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{160 78 7 17} {160 78 7 17} {160 78 7 17} {160 78 7 17}} - expected: {{83 78 8 17} {155 78 8 17} {155 78 8 17} {83 78 8 17}} | want: 1
 textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{162 80 7 17} {162 80 7 17} {162 80 7 17} {162 80 7 17}} - expected: {{83 80 8 17} {155 80 8 17} {155 80 8 17} {83 80 8 17}} | want: 1
 textDisp.test	pass	textDisp-13.10	
@@ -7636,10 +7636,10 @@ textDisp.test	fail	textDisp-22.2	code 0/0,2: {38 36 7 17} {} {2 155 7 17} | want
 textDisp.test	fail	textDisp-22.3	code 0/0,2: result: {{9 155 7 17} {9 172 7 17}} - expected: {{11 156 8 17} {11 173 8 3}} | want: 1
 textDisp.test	fail	textDisp-22.4	code 0/0,2: result: {{9 155 7 17} {9 172 7 17}} - expected: {{11 156 8 17} {11 173 8 5}} | want: 1
 textDisp.test	fail	textDisp-22.5	code 0/0,2: 45 87 7 17 | want: 51 88 8 17
-textDisp.test	fail	textDisp-22.6	code 0/0,2: result: {{9 155 7 17} {9 172 7 30} {16 172 14 30}} - expected: {{11 156 8 17} {} {19 173 15 7}} | want: 1
-textDisp.test	fail	textDisp-22.7	code 0/0,2: {9 36 7 30} {16 36 14 30} | want: {11 48 8 17} {19 37 15 30}
+textDisp.test	fail	textDisp-22.6	code 0/0,2: result: {{9 155 7 17} {9 172 7 30} {16 172 15 30}} - expected: {{11 156 8 17} {} {19 173 15 7}} | want: 1
+textDisp.test	fail	textDisp-22.7	code 0/0,2: {9 36 7 30} {16 36 15 30} | want: {11 48 8 17} {19 37 15 30}
 textDisp.test	fail	textDisp-22.8	code 0/0,2: {24 2 7 17} {31 2 7 17} {24 19 7 17} {31 19 7 17} {} {} | want: {} {3 3 8 17} {} {3 20 8 17} {155 20 8 17} {}
-textDisp.test	fail	textDisp-22.9	code 0/0,2: {24 10 10 4} {55 16 10 4} {9 50 10 4} {77 46 10 4} {9 10 7 17} {69 37 8 17} | want: {27 11 10 4} {61 17 10 4} {11 51 10 4} {85 47 10 4} {11 11 8 17} {77 38 8 17}
+textDisp.test	fail	textDisp-22.9	code 0/0,2: {24 10 10 4} {55 16 10 4} {9 50 10 4} {77 46 10 4} {9 10 7 17} {70 37 7 17} | want: {27 11 10 4} {61 17 10 4} {11 51 10 4} {85 47 10 4} {11 11 8 17} {77 38 8 17}
 textDisp.test	fail	textDisp-22.10	code 1/0,2: can't use empty string as operand of "-" | want: 0 0 0 0 0 0 0 0 0 0 0
 textDisp.test	fail	textDisp-22.11	code 1/0,2: can't use empty string as operand of "-" | want: 0 0
 textDisp.test	fail	textDisp-23.1	code 0/0,2: {} {2 2 50 17 13} {2 70 94 17 13} {} | want: {} {3 3 56 17 13} {3 71 104 17 13} {}
@@ -7670,7 +7670,7 @@ textDisp.test	fail	textDisp-24.18	code 0/0,2: {110 2 7 17} {117 2 7 17} {124 2 8
 textDisp.test	fail	textDisp-24.19	code 0/0,2: {103 2 7 17} {110 2 7 17} {117 2 7 17} | want: {115 3 8 17} {123 3 8 17} {131 3 30 17}
 textDisp.test	fail	textDisp-24.20	code 0/0,2: {9 19 7 17} {2 19 43 17 13} {9 19 7 23} {2 19 43 23 13} {9 19 7 19} {2 19 43 19 15} | want: {11 20 8 17} {3 20 48 17 13} {11 20 8 17} {3 20 48 23 19} {11 22 8 17} {3 20 48 19 13}
 textDisp.test	fail	textDisp-24.21	code 0/0,2: 189 2 7 17 | want: 3 21 8 17
-textDisp.test	fail	textDisp-24.22	code 0/0,2: 53 19 7 17 | want: 33 21 8 17
+textDisp.test	fail	textDisp-24.22	code 0/0,2: 53 19 8 17 | want: 33 21 8 17
 textDisp.test	fail	textDisp-24.23	code 0/0,2: 189 27 1 1 | want: 3 37 50 20
 textDisp.test	fail	textDisp-24.24	code 0/0,2: {11 2 7 17} {89 19 7 17} | want: {50 3 8 17} {106 3 8 17}
 textDisp.test	fail	textDisp-24.25	code 0/0,2: result: {{44 4 7 17} {51 21 7 17} {58 38 8 17}} - expected: {{37 5 8 17} {37 22 8 17} {37 39 8 17}} | want: 1
@@ -7763,7 +7763,7 @@ textImage.test	pass	textImage-3.2
 textImage.test	pass	textImage-4.1	
 textImage.test	pass	textImage-4.2	
 textImage.test	skip	textImage-4.3	fonts
-textImage.test	fail	textImage-5.1	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 
+textImage.test	pass	textImage-5.1	
 textIndex.test	skip	textIndex-1.1	testtext
 textIndex.test	skip	textIndex-1.2	testtext
 textIndex.test	skip	textIndex-1.3	testtext
@@ -7949,12 +7949,57 @@ textIndex.test	pass	textIndex-22.13
 textIndex.test	pass	textIndex-22.14	
 textIndex.test	pass	textIndex-22.15	
 textIndex.test	pass	textIndex-22.16	
-textIndex.test	fail	textIndex-23.1	code 1/0,2: invalid command name "::tk::TextPrevPara" | want: 2.0 1.1 1.1
-textIndex.test	fail	textIndex-24.1	code 1/0,2: window name "t2" already exists in parent | want: 1.0
-textIndex.test	fail	textIndex-25.1	code 1/0,2: window name "t2" already exists in parent | want: 
-textIndex.test	fail	textIndex-26.1	code 1/0,2: window name "t2" already exists in parent | want: 2.0 2.0 2.0
-textIndex.test	fail	textIndex-26.2	code 1/0,2: window name "t2" already exists in parent | want: 1.0 {bad text index "mymark"} 1.0 {bad text index "redsquare"} 1.2 {bad text index ".f"} 1.3 {text doesn't contain any characters tagged wit
-textMark.test	blocked	*	46: the text subcommand "peer create" is not in ztk
+textIndex.test	pass	textIndex-23.1	
+textIndex.test	pass	textIndex-24.1	
+textIndex.test	pass	textIndex-25.1	
+textIndex.test	pass	textIndex-26.1	
+textIndex.test	pass	textIndex-26.2	
+textMark.test	pass	textMark-1.1	
+textMark.test	pass	textMark-1.2	
+textMark.test	pass	textMark-1.3	
+textMark.test	pass	textMark-1.4	
+textMark.test	pass	textMark-1.5	
+textMark.test	pass	textMark-1.6	
+textMark.test	pass	textMark-1.7	
+textMark.test	pass	textMark-1.8	
+textMark.test	pass	textMark-2.1	
+textMark.test	pass	textMark-2.2	
+textMark.test	pass	textMark-2.3	
+textMark.test	pass	textMark-3.1	
+textMark.test	pass	textMark-3.2	
+textMark.test	pass	textMark-3.3	
+textMark.test	pass	textMark-3.4	
+textMark.test	pass	textMark-3.5	
+textMark.test	pass	textMark-4.1	
+textMark.test	pass	textMark-4.2	
+textMark.test	pass	textMark-4.2.1	
+textMark.test	pass	textMark-4.3	
+textMark.test	pass	textMark-5.1	
+textMark.test	pass	textMark-5.2	
+textMark.test	pass	textMark-6.1	
+textMark.test	pass	textMark-6.2	
+textMark.test	pass	textMark-6.3	
+textMark.test	pass	textMark-6.4	
+textMark.test	pass	textMark-6.5	
+textMark.test	fail	textMark-6.6	code 0/0,2: 1.2 | want: 1.9
+textMark.test	pass	textMark-7.1	
+textMark.test	fail	textMark-7.2	code 0/0,2:  | want: insert
+textMark.test	fail	textMark-7.3	code 0/0,2: current | want: insert
+textMark.test	pass	textMark-7.4	
+textMark.test	pass	textMark-7.5	
+textMark.test	pass	textMark-7.6	
+textMark.test	pass	textMark-7.7	
+textMark.test	pass	textMark-7.8	
+textMark.test	pass	textMark-7.9	
+textMark.test	pass	textMark-8.1	
+textMark.test	fail	textMark-8.2	code 0/0,2: mymark | want: current
+textMark.test	fail	textMark-8.3	code 0/0,2: insert | want: current
+textMark.test	pass	textMark-8.4	
+textMark.test	pass	textMark-8.5	
+textMark.test	pass	textMark-8.6	
+textMark.test	pass	textMark-8.7	
+textMark.test	pass	textMark-8.8	
+textMark.test	pass	textMark-8.9	
 textTag.test	pass	textTag-1.1	
 textTag.test	pass	textTag-1.2	
 textTag.test	pass	textTag-1.3	
@@ -8014,7 +8059,7 @@ textTag.test	fail	textTag-2.9	code 1/0,2: PRIMARY selection doesn't exist or for
 textTag.test	fail	textTag-2.10	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: Text
 textTag.test	pass	textTag-2.11	
 textTag.test	pass	textTag-2.12	
-textTag.test	fail	textTag-2.14	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 1
+textTag.test	pass	textTag-2.14	
 textTag.test	pass	textTag-3.1	
 textTag.test	pass	textTag-3.2	
 textTag.test	pass	textTag-3.3	
@@ -8179,11 +8224,11 @@ textWind.test	pass	textWind-4.4
 textWind.test	pass	textWind-4.5	
 textWind.test	pass	textWind-4.6	
 textWind.test	pass	textWind-5.1	
-textWind.test	fail	textWind-5.2	code 0/0,2: {17 11 0 0} {17 3 7 17} | want: {21 13 0 0} {21 5 8 17}
+textWind.test	fail	textWind-5.2	code 0/0,2: {17 11 0 0} {17 3 8 17} | want: {21 13 0 0} {21 5 8 17}
 textWind.test	pass	textWind-5.3	
-textWind.test	fail	textWind-5.4	code 0/0,2: {17 20 0 0} {17 3 7 17} | want: {21 22 0 0} {21 5 8 17}
-textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {17 11 0 0} {17 3 7 17} | want: 0 1.2 {21 8 20 10} {41 5 8 17}
-textWind.test	fail	textWind-6.1	code 0/0,2: {17 11 1 1} {18 3 7 17} {17 11 1 1} {18 3 7 17} | want: {21 5 10 20} {31 6 8 17} {21 5 25 30} {46 11 8 17}
+textWind.test	fail	textWind-5.4	code 0/0,2: {17 20 0 0} {17 3 8 17} | want: {21 22 0 0} {21 5 8 17}
+textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {17 11 0 0} {17 3 8 17} | want: 0 1.2 {21 8 20 10} {41 5 8 17}
+textWind.test	fail	textWind-6.1	code 0/0,2: {17 11 1 1} {18 3 8 17} {17 11 1 1} {18 3 8 17} | want: {21 5 10 20} {31 6 8 17} {21 5 25 30} {46 11 8 17}
 textWind.test	fail	textWind-7.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+105+55 {21 13 0 0}
 textWind.test	fail	textWind-7.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+105+55 {21 13 0 0}
 textWind.test	fail	textWind-8.1	code 0/0,2: destroyed {17 3 8 17} {25 3 7 17} 0 | want: destroyed {21 5 8 17} {29 5 8 17} 0
@@ -8198,11 +8243,11 @@ textWind.test	fail	textWind-10.6	code 0/0,2: {39 11 0 0} | want: {{can't embed .
 textWind.test	fail	textWind-10.7	code 0/0,2: {39 11 0 0} | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}} {45 13 0 0}
 textWind.test	fail	textWind-10.8	code 2/0,2:  | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}}
 textWind.test	pass	textWind-10.9	
-textWind.test	fail	textWind-10.10	code 0/0,2: {89 11 1 1} {90 3 7 17} | want: {101 5 144 20} {5 25 8 17}
+textWind.test	fail	textWind-10.10	code 0/0,2: {89 11 1 1} {90 3 8 17} | want: {101 5 144 20} {5 25 8 17}
 textWind.test	fail	textWind-10.11	code 0/0,2: {89 3 144 20} {233 3 8 20} | want: {101 5 144 20} {5 25 8 17}
 textWind.test	fail	textWind-10.12	code 0/0,2: {89 3 145 20} {234 3 8 20} | want: {5 22 145 20} {150 23 8 17}
-textWind.test	fail	textWind-10.13	code 0/0,2: {89 3 149 20} {238 3 7 20} | want: {101 5 144 20} {}
-textWind.test	fail	textWind-10.14	code 0/0,2: {89 3 149 220} {238 3 7 220} | want: {101 5 144 102} {}
+textWind.test	fail	textWind-10.13	code 0/0,2: {89 3 149 20} {238 3 8 20} | want: {101 5 144 20} {}
+textWind.test	fail	textWind-10.14	code 0/0,2: {89 3 149 220} {238 3 8 220} | want: {101 5 144 102} {}
 textWind.test	fail	textWind-10.15	code 0/0,2: {3 20 250 220} {} | want: {5 22 240 85} {}
 textWind.test	fail	textWind-11.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+131+55
 textWind.test	fail	textWind-11.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+101+5
@@ -8229,21 +8274,21 @@ textWind.test	fail	textWind-16.1	code 0/0,2: 1 | want: 0
 textWind.test	fail	textWind-16.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+53+5 {53 5 30 20} 30x20+53+35 {53 5 30 20}
 textWind.test	pass	textWind-16.3	
 textWind.test	fail	textWind-16.4	code 0/0,2: 1 {46 3 30 20} | want: 1 {53 5 30 20}
-textWind.test	fail	textWind-17.1	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 0
-textWind.test	fail	textWind-17.2	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 
-textWind.test	fail	textWind-17.3	code 1/0,2: the text subcommand "peer create" is not in ztk | want: 
-textWind.test	fail	textWind-17.4	code 1/0,2: the text subcommand "peer create" is not in ztk | want: {} {}
-textWind.test	fail	textWind-17.5	code 1/0,2: the text subcommand "peer create" is not in ztk | want: .t.f .tt.t.f
-textWind.test	fail	textWind-17.6	code 1/0,2: the text subcommand "peer create" is not in ztk | want: {-window {} {} {} .t.f} {-window {} {} {} .tt.t.f}
-textWind.test	fail	textWind-17.7	code 1/0,2: the text subcommand "peer create" is not in ztk | want: .t.f {}
-textWind.test	fail	textWind-17.8	code 1/0,2: the text subcommand "peer create" is not in ztk | want: {-window {} {} {} .t.f} {-window {} {} {} {}}
-textWind.test	fail	textWind-17.9	code 1/0,2: the text subcommand "peer create" is not in ztk | want: {-window {} {} {} .t.f} {-window {} {} {} .tt.t.f}
-textWind.test	fail	textWind-17.10	code 1/0,2: the text subcommand "peer create" is not in ztk | want: .t.f {} {} .t.f .tt.t.f {} .t.f .tt.t.f .t.f .tt.t.f
+textWind.test	pass	textWind-17.1	
+textWind.test	pass	textWind-17.2	
+textWind.test	pass	textWind-17.3	
+textWind.test	pass	textWind-17.4	
+textWind.test	pass	textWind-17.5	
+textWind.test	pass	textWind-17.6	
+textWind.test	pass	textWind-17.7	
+textWind.test	pass	textWind-17.8	
+textWind.test	pass	textWind-17.9	
+textWind.test	pass	textWind-17.10	
 textWind.test	fail	textWind-18.1	code 1/0,2: can't wait for visibility ".f2": would wait forever | want: 
 textWind.test	pass	textWind-18.2	
 textWind.test	pass	textWind-18.3	
 tk.test	pass	tk-1.1	
-tk.test	fail	tk-1.2	code 1/1: unknown or ambiguous subcommand "xyz": must be appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputm | want: unknown or ambiguous subcommand "xyz": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
+tk.test	fail	tk-1.2	code 1/1: unknown or ambiguous subcommand "xyz": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscree | want: unknown or ambiguous subcommand "xyz": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
 tk.test	pass	tk-2.1	
 tk.test	pass	tk-2.2	
 tk.test	fail	tk-2.3	code 0/0,2: 0 | want: 1
@@ -8575,7 +8620,7 @@ unixWm.test	pass	unixWm-16.3
 unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
 unixWm.test	pass	unixWm-17.2	
 unixWm.test	pass	unixWm-17.3	
-unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0x2f92f0 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0x3db800 | want: 1 {wrong # args: should be "wm frame window"}
 unixWm.test	skip	unixWm-18.2	nonPortable
 unixWm.test	skip	unixWm-18.3	nonPortable
 unixWm.test	pass	unixWm-19.1	
@@ -8673,7 +8718,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x203400" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0xd0800" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8704,14 +8749,14 @@ unixWm.test	pass	unixWm-48.10
 unixWm.test	pass	unixWm-48.11	
 unixWm.test	pass	unixWm-48.12	
 unixWm.test	fail	unixWm-48.13	code 0/0,2: 0 0 150 300 | want: 50 -100 150 300
-unixWm.test	fail	unixWm-49.1	code 0/0,2: 162 142 | want: 202 192
+unixWm.test	pass	unixWm-49.1	
 unixWm.test	skip	unixWm-49.2	testmenubar
-unixWm.test	fail	unixWm-50.1	code 0/0,2: {} {} . . . . . . . | want: {} {} .t {} .t2 {} .t2 {} .t
-unixWm.test	fail	unixWm-50.2	code 0/0,2: {} {} . {} . . . {} | want: {} {} .t .t .t2 .t2 .t {}
+unixWm.test	fail	unixWm-50.1	code 0/0,2: . . . . . . . . . | want: {} {} .t {} .t2 {} .t2 {} .t
+unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . . . . {} | want: {} {} .t .t .t2 .t2 .t {}
 unixWm.test	fail	unixWm-50.3	code 1/0,2: invalid command name "load" | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: invalid command name "load" | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xdd21c0" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xd8800" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: . . . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: . . . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: . . | want: .t2 .t
@@ -9262,10 +9307,10 @@ winfo.test	fail	winfo-11.5	code 1/0,2: bad option "visualsa": must be cells, chi
 winfo.test	fail	winfo-11.6	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x4bca10" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x4baa08" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x4b8750" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x4b6520" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x4c5800" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xfe9800" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xfe9800" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xfea800" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9333,7 +9378,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x5cce78" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x86a800" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9343,7 +9388,7 @@ wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or pas
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0xe40bb8 | want: wrong # args: should be "wm frame window"
+wm.test	fail	wm-frame-1.2	code 0/1: 0x954000 | want: wrong # args: should be "wm frame window"
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
@@ -9377,7 +9422,7 @@ wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-red
 wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xe0a810" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x86b000" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
@@ -9484,7 +9529,7 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x9e29f8" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x4d1800" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
@@ -9613,7 +9658,7 @@ ttk/entry.test	fail	entry-4.4	code 0/1: 0 | want: selection isn't in widget .e
 ttk/entry.test	pass	entry-4.5	
 ttk/entry.test	pass	entry-4.6	
 ttk/entry.test	pass	entry-4.7	
-ttk/entry.test	fail	entry-5.1	code 0/0,2: 1 | want: 0
+ttk/entry.test	pass	entry-5.1	
 ttk/entry.test	fail	entry-6.1	code 0/0,2: Overridden! {Some text} | want: Overridden! Overridden!
 ttk/entry.test	fail	entry-6.2	code 0/0,2: text text textnewtext textnewtext | want: text {} newtext newtext
 ttk/entry.test	pass	entry-7.1	

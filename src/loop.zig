@@ -390,8 +390,16 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (argv.len == 2) {
         const sub = try it.str(argv[1]);
         if (!startsWith("idletasks", sub)) return it.fail("bad option \"{s}\": must be idletasks", .{sub});
-        while (try app.loop.runIdle()) {}
-        if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+        // Tk calls a scroll command from the redisplay, itself an idle
+        // task: so the scripts that a frame queues run in this update too.
+        // Four rounds stop a script that changes the view each time.
+        var round: u8 = 0;
+        while (round < 4) : (round += 1) {
+            var ran = false;
+            while (try app.loop.runIdle()) ran = true;
+            if (round > 0 and !ran) break;
+            if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+        }
         app.flushRender();
         return Value.empty;
     }
