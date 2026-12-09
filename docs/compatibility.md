@@ -1,16 +1,16 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-05, at commit `ea23def`. 1,420 of the tests do not apply to ztk. Of the 8,802 tests that apply, 6,326 pass (71.9 %) and 2,476 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-09, at commit `4d2c04fd`. 1,420 of the tests do not apply to ztk. Of the 8,806 tests that apply, 6,330 pass (71.9 %) and 2,476 are open.
 
-A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language.
+A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
 ## Totals
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
-| All tests | 10,221 | 100 % |
-| Tests that apply | 8,802 | 86.1 % |
-| Pass | 6,326 | 61.9 % |
+| All tests | 10,226 | 100.0 % |
+| Tests that apply | 8,806 | 86.1 % |
+| Pass | 6,330 | 61.9 % |
 | Open | 2,476 | 24.2 % |
 | Do not apply | 1,420 | 13.9 % |
 
@@ -18,18 +18,18 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 6,326 |
+| Pass | Yes | The test passes. | 6,330 |
 | Bug | Yes | A bug in ztk. | 1,548 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 520 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 408 |
-| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 548 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 614 |
+| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 548 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
 | Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 132 |
 
 ## Open tests by area
 
-The table has the areas with the most open tests first.
+Each test file has one area in `tools/tksuite-areas.tsv`. The table has the areas with the most open tests first.
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
@@ -42,7 +42,7 @@ The table has the areas with the most open tests first.
 | ttk widgets | 17 | 488 | 353 | 99 | 2 | 34 | 72.3 % |
 | Images | 6 | 269 | 138 | 32 | 27 | 72 | 51.3 % |
 | Menus | 5 | 790 | 665 | 40 | 80 | 5 | 84.2 % |
-| Dialogs | 8 | 199 | 83 | 98 | 8 | 10 | 41.7 % |
+| Dialogs | 8 | 203 | 87 | 98 | 8 | 10 | 42.9 % |
 | Fonts | 4 | 323 | 216 | 79 | 11 | 17 | 66.9 % |
 | Entry and spinbox | 2 | 552 | 448 | 100 | 0 | 4 | 81.2 % |
 | Geometry managers | 6 | 572 | 487 | 70 | 1 | 14 | 85.1 % |
@@ -72,7 +72,7 @@ The table has the files with the most open tests first. A file with no test that
 | `unixMenu.test` | Menus | 117 | 66 | 1 | 50 | 0 | 56.4 % |
 | `listbox.test` | Listbox | 340 | 293 | 45 | 0 | 2 | 86.2 % |
 | `button.test` | Buttons, scales, and other classic widgets | 388 | 343 | 32 | 0 | 13 | 88.4 % |
-| `filebox.test` | Dialogs | 95 | 50 | 37 | 0 | 8 | 52.6 % |
+| `filebox.test` | Dialogs | 99 | 54 | 37 | 0 | 8 | 54.5 % |
 | `msgbox.test` | Dialogs | 61 | 16 | 45 | 0 | 0 | 26.2 % |
 | `menu.test` | Menus | 525 | 485 | 27 | 9 | 4 | 92.4 % |
 | `grid.test` | Geometry managers | 193 | 157 | 28 | 0 | 8 | 81.3 % |
@@ -167,12 +167,12 @@ The table has the files with the most open tests first. A file with no test that
 
 ## Run the suite again
 
-The repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tag `core-8-6-16`. Then:
+The repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tag `core-8-6-16`. Then run the commands below. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv`, and this page reads them there.
 
 ```sh
 tclsh tools/tksuite.tcl -j 8 -o docs/dev/tksuite-files.tsv -p docs/dev/tksuite-tests.tsv
 tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv
-tclsh tools/tksuite-pages.tcl
+tclsh tools/tksuite-bucket.tcl --pages
 ```
 
 `docs/dev/tksuite-tests.tsv` has each test with its result, and `docs/dev/tksuite-open.tsv` gives each open test its bucket and a reason.
