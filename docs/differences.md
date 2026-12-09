@@ -100,6 +100,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `grid` differs by one pixel from `wish` in a few layouts with overlapping spans.
 - A `panedwindow` that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end. Over a sash, the pointer shape changes with no change of `-cursor`.
 - The row of tabs of a `ttk::notebook` has the height of the theme, so the place of a page differs from `wish`. `-image` and `-compound` of a tab are stored with no effect.
+- A window run of `ztk` asks the user at the first use of a command of a capability that is off, such as `socket` or `exec`, and the command runs when the user allows it ([Security](../SECURITY.md#asking-at-the-first-use)). An `unknown` of the script does not get those names. A bundled app, `--headless`, and a child interpreter get the error `invalid command name`.
 
 ## Absent by design
 

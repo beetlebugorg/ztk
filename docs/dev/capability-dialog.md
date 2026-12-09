@@ -4,7 +4,8 @@ A ztk app with a window that uses a capability it does not have shows an
 error now. With this design, ztk asks the user in a dialog at the first
 use, as a browser does for a permission, and the command runs again.
 This page is the plan. It names the parts of ztk and the one hook that
-ztcl must add.
+ztcl must add. Kind 1 is in `src/capask.zig`; kind 2 waits for the
+hook of ztcl.
 
 ## The two kinds of use
 
@@ -34,9 +35,9 @@ is now, with the hint of `--allow` (`errreport`).
 
 ## Kind 1: a command of an absent capability (ztk alone)
 
-ztk registers a native command `::unknown` in the main interpreter of a
-run with a window, before the script runs. It gets the words of the
-command.
+ztk puts a native command in `Interp.missing`, the command of ztcl for a
+name with no command, in the main interpreter of a run with a window,
+before the script runs. It gets the words of the command.
 
 1. `errreport.missing` gives the capability of the first word. A name
    with no capability, or a case of the list above, goes to the
@@ -51,8 +52,9 @@ command.
 4. "Don't allow": ztk notes the capability for the run and returns the
    error of now: `invalid command name "socket"`, with the hint.
 
-A script that defines its own `proc unknown` replaces the command of
-ztk, and gets no dialog. That is the rule of Tcl for `unknown`.
+A `proc unknown` of the script gets each other name, but not a name of
+a capability: ztk asks first. A script cannot hide the question in its
+`unknown`.
 
 ## Kind 2: a refused connection (needs a hook in ztcl)
 

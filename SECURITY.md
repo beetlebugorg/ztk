@@ -40,6 +40,14 @@ The `ztk` program turns on three capabilities of ztcl with no flag. `src/main.zi
 - `package require` of the modules built into ztcl.
 - `clipboard` and `selection`.
 
+### Asking at the first use
+
+In a window run of `ztk script.tcl` or `ztk run`, the first use of a command of a capability that is off opens a dialog of ztk: "Allow once", "Always allow", and "Don't allow". Allow turns on the capability for the run and runs the command, so the script gets no error. "Always allow" also writes a line to `~/.ztcl_allow`, the store of `ztcl run`: for the real path and the text of the script, or for the folder and the code of the project. The next run of the same script starts with the capability. "Don't allow", Escape, Return on "Don't allow", and the close button give the error `invalid command name`, and the dialog does not come again for that capability in the run.
+
+The dialog asks only for a command of the table of `errreport.ofCommand` (`src/errreport.zig`). It does not come with `--headless`, in a bundled app, for a child interpreter, or while another of its dialogs is open. A refused network address still gives its error: the dialog for an address waits for a hook of ztcl (`docs/dev/capability-dialog.md`).
+
+A script cannot answer the dialog. Its widgets are sealed (`src/capask.zig`): their paths are not commands, `winfo children`, `focus`, `destroy`, `bind`, and `event generate` do not reach them, and they run no binding of the script. A click or a key of `ztk::inject` or `event generate` that the grab sends to the dialog is dropped. Only the input of the window system answers it.
+
 ### Files and `--root`
 
 With no `--root`, the file commands use the real paths of the host, with symlinks followed. A script reads and writes each file that the user can read and write.
@@ -126,6 +134,9 @@ These tests prove the rules of this page. `zig build test` runs the unit tests, 
 |---|---|
 | A grant of ztk is off until `--allow` turns it on, and the error names the grant | `webview: no grant is an error with a code` (`src/tests/webview.zig`); `missing names the capability of a command and of HOME` (`src/errreport.zig`) |
 | The Chromium engine needs its own grant | `webview: -engine chromium needs its own grant, and a bad engine is an error (ztk#1871)` (`src/tests/webview.zig`) |
+| The dialog of the first use runs the command after Allow, gives the error after "Don't allow" and does not ask again, and asks no question for a child interpreter | `capask: Allow once runs the command, and a second use asks no more`, `capask: Don't allow gives the error, and the dialog does not come again`, and `capask: a child interpreter gets the error and no dialog` (`src/tests/capask.zig`) |
+| A script reaches no widget of the dialog, and its clicks and keys do not answer it | `capask: a script reaches no widget of the dialog and its events are dropped` (`src/tests/capask.zig`) |
+| "Always allow" writes one line for the script, and no other script reads it | `capask: Always allow writes one line, and the next run reads it` (`src/tests/capask.zig`) |
 | A file dialog needs `file` | `filedialog: the errors of the options and of the capability` (`src/tests/filedialog.zig`) |
 | A file that the system opens in the app, out of the root folder, is copied into the root | `inject: a file out of the root folder is copied to /ztk-opened (#904)` (`src/tests/inject.zig`) |
 | A network policy other than `loopback` needs the consent of the user | `runproject: the network policy needs consent unless it is loopback` (`src/runproject.zig`) |

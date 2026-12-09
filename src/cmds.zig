@@ -358,9 +358,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             return .{ .int = @intFromFloat(@round(px / app.scaling / 72.0 * 25.4)) };
         },
         .children => {
-            const items = try a.alloc(Value, w.children.items.len);
-            for (w.children.items, items) |c, *slot| slot.* = .{ .str = try a.dupe(u8, c.path) };
-            return ztcl.value.wrapList(a, items);
+            var items: std.ArrayList(Value) = .empty;
+            for (w.children.items) |c| if (!c.sealed) try items.append(a, .{ .str = try a.dupe(u8, c.path) });
+            return ztcl.value.wrapList(a, items.items);
         },
         .parent => return if (w.parent) |p| .{ .str = try a.dupe(u8, p.path) } else Value.empty,
         .class => return .{ .str = try a.dupe(u8, w.tk_class) },

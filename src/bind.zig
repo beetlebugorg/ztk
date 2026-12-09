@@ -887,6 +887,12 @@ pub fn deliver(app: *App, ev: *const WidgetEvent) void {
         const seq = debug.event(app, ev);
         if (seq != 0) app.dbg.trace.cause = seq;
     }
+    // A widget of a dialog of ztk runs no binding of a script, and takes
+    // only the input of the backend (capask.zig).
+    if (w.sealed) {
+        if (app.synthetic == 0) @import("capask.zig").deliver(app, ev);
+        return;
+    }
     if (w.class.event) |f| if (w.alive()) {
         f(w, ev);
         if (!w.alive() and ev.type != .destroy) return;

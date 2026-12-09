@@ -29,7 +29,12 @@ pub fn missing(msg: []const u8) ?Missing {
         return .{ .cap = "env", .what = "HOME" };
     const lead = "invalid command name \"";
     if (!std.mem.startsWith(u8, msg, lead) or !std.mem.endsWith(u8, msg, "\"")) return null;
-    const name = msg[lead.len .. msg.len - 1];
+    return ofCommand(msg[lead.len .. msg.len - 1]);
+}
+
+/// The capability of the command `name`, or null for a name of no
+/// capability.
+pub fn ofCommand(name: []const u8) ?Missing {
     // A command of a capability, by its name or by its namespace: the
     // namespace `ztcl::audio` has `ztcl::audio` and `ztcl::audio::sound`.
     const table = [_]struct { []const u8, []const u8 }{

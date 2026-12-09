@@ -690,6 +690,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         ev.count = if (ev.type == .button_press) clickCount(app, ev.widget, ev.button, ev.x, ev.y, ev.time_ms) else app.dispatch.click.count;
         if (ev.count == 0) ev.count = 1;
     }
+    app.synthetic += 1;
+    defer app.synthetic -= 1;
     bind.deliver(app, &ev);
     // -warp moves the pointer of ztk to the event, in the coordinates of
     // the screen, as `winfo pointerxy` gives them. The pointer of the
