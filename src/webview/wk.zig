@@ -605,7 +605,7 @@ pub fn scroll(v: *View, x: f32, y: f32, dx: f32, dy: f32, mods: Mods) void {
     // to the web view itself.
     const p = inWindow(v, x, y);
     const screen = objc.call(fn (Class, Sel) callconv(.c) ?Id, cls("NSScreen"), "mainScreen", .{});
-    const top: f64 = if (screen) |sc| objc.call(fn (Id, Sel) callconv(.c) Rect, sc, "frame", .{}).size.h else 0;
+    const top: f64 = if (screen) |sc| objc.callStruct(Rect, sc, "frame").size.h else 0;
     mf.CGEventSetLocation(cg, .{ .x = p.x, .y = top - p.y });
     mf.CGEventSetFlags(cg, flags(mods));
     const ev = objc.call(fn (Class, Sel, *anyopaque) callconv(.c) ?Id, cls("NSEvent"), "eventWithCGEvent:", .{cg}) orelse return;
