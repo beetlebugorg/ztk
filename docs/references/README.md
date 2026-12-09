@@ -18,6 +18,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [ELF loader](elf-loader.md) | The specifications that the loader of shared libraries follows |
 | [Printdeck](printdeck.md) | What ztk learned from the UI framework of Printdeck |
 | [Dark menus of Windows](windows-dark-menus.md) | The calls and the messages of the dark menu bar and menus of Windows |
+| [WebView2](webview2.md) | The interfaces of WebView2, Windows.UI.Composition, and Windows.Graphics.Capture that the web view of Windows calls |
 | [Apps of the app tests](apps.md) | The apps that `tests/apps` runs, from #1103 on, and their licenses |
 | [GIF](gif.md) | The specification that the GIF decoder and encoder follow |
 | [Photo operations](photo-operations.md) | The specifications of the EXIF orientation and the methods of `ztk::photo` |

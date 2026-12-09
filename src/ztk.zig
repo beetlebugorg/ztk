@@ -482,7 +482,9 @@ test {
         _ = @import("term/boxdraw.zig");
         _ = @import("tests/terminal.zig");
         _ = @import("webview/hub.zig");
+        _ = @import("webview/frame.zig");
         if (@import("webview/gtk.zig").supported) _ = @import("webview/gtk.zig");
+        if (@import("webview/webview2.zig").supported) _ = @import("webview/webview2.zig");
         _ = @import("webview/widget.zig");
         _ = @import("tests/webview.zig");
         _ = @import("tests/snapshot.zig");

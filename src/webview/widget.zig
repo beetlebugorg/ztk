@@ -49,7 +49,16 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 /// The engine of this build. Each engine has the functions of `gtk.zig`.
-const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
+const engine = if (@import("gtk.zig").supported)
+    @import("gtk.zig")
+else if (@import("wk.zig").supported)
+    @import("wk.zig")
+else if (@import("webview2.zig").supported)
+    @import("webview2.zig")
+else if (@import("web.zig").supported)
+    @import("web.zig")
+else
+    @import("none.zig");
 
 const bridge_js: [:0]const u8 = @embedFile("bridge.js");
 
@@ -177,8 +186,14 @@ fn init(w: *Widget) anyerror!void {
     app.inbox_drain = drain;
 }
 
+extern "kernel32" fn GetEnvironmentVariableA(name: [*:0]const u8, buf: [*]u8, size: u32) callconv(.winapi) u32;
+
 fn envOn(comptime name: [:0]const u8) bool {
-    if (comptime builtin.os.tag == .windows or builtin.cpu.arch.isWasm()) return false;
+    if (comptime builtin.cpu.arch.isWasm()) return false;
+    if (comptime builtin.os.tag == .windows) {
+        var buf: [2]u8 = undefined;
+        return GetEnvironmentVariableA(name, &buf, buf.len) == 1 and buf[0] == '1';
+    }
     const v = std.c.getenv(name) orelse return false;
     return std.mem.eql(u8, std.mem.span(v), "1");
 }

@@ -1,0 +1,1 @@
+- **`ztk::webview` works on Windows** (ztk#1809): the engine is the WebView2 Runtime of the system, found at run time with no WebView2Loader.dll. The page draws offscreen into the widget at the scale of ztk, the bridge, the signals, `-navigate`, and the input of the pointer, the wheel, and the keys work, and a system with no runtime gives `ZTK WEBVIEW UNAVAILABLE` at the create.

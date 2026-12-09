@@ -108,6 +108,7 @@ package require ztcl::json
 | Platform | Web view | How the page shows |
 |---|---|---|
 | Linux | WebKitGTK 4.1 or 4.0 | WebKit draws the page offscreen on a thread of its own, and the widget draws its pixels. A clip, a scroll, and the stacking of the widgets apply to the page as to other widgets. |
+| Windows | WebView2 | The page draws into a visual of Windows.UI.Composition that no window shows, and Windows.Graphics.Capture gives its frames to the widget when the page changes. A clip, a scroll, and the stacking apply as on Linux. |
 | Headless | none | A box with the URL. The calls of the page do not run. |
 
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
@@ -126,4 +127,6 @@ The view is made at the first paint of the widget, so a web view that never show
 | The create to the first frame | 420 ms to 730 ms |
 | The create to `<<WebviewLoaded>>` | 1000 ms |
 
-Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl`.
+On Windows, with WebView2 158.0.4370.61 and the Windows backend, on an Intel Core i7-1165G7 (2026-12-09): a round trip of `ztk.call` is 0.30 ms with 10 bytes and 55 ms with 1 MB, `.w eval` and `.w call` are 0.31 ms, `.w call` with 1 MB in and out is 73 ms, the first frame comes 230 ms after the create, and `<<WebviewLoaded>>` 360 ms after it. A page that changes at each frame of animation gives the widget 35 to 50 frames a second at 1020 by 765 pixels.
+
+Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl` (on Windows, in Git Bash, with `zig-out/bin/ztk.exe`).
