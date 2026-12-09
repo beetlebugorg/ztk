@@ -17,6 +17,7 @@ package ztk
 #cgo !tcl9 LDFLAGS: -ltcl8.6 -ltk8.6
 #cgo tcl9 LDFLAGS: -ltcl9.0 -ltcl9tk9.0
 #cgo tcl9 CFLAGS: -DZTK_TCL9
+#cgo CFLAGS: -DZTK_NO_DEPRECATED
 #include <stdlib.h>
 #include <stddef.h>
 #ifdef ZTK_TCL9
