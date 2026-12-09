@@ -1,0 +1,1 @@
+- **ztk::webview:** During a resize, such as a drag of the window edge, the web view shows its last frame at its own size until the engine draws the new size. The rest takes the color of the page. Before, the frame stretched and then snapped at each step, which flickered.
