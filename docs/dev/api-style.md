@@ -115,13 +115,12 @@ These calls have new names. Each old name stays for one release in `.old` of the
 
 The setters of the window manager, of the geometry managers, and of `tk caret` came after 1.0.0-beta.14 with no `set_`, such as `wm_minsize` and `grid_propagate`. They have the names of rule 3 now, such as `wm_set_minsize`, `wm_set_protocol`, `grid_set_propagate`, and `tk_set_caret`, with no old names: no release had them.
 
-The native calls of the notebook have the `get_` names too: `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state` (`GetSelected` in Go, `get_selected` in Rust). An entry of `c_calls` of a kind can give a C name after its Zig function and the old C name, and api-gen writes the old name as it does for `.old`. The Zig functions of `Notebook` keep their names.
+`text_mark_gravity`, also after 1.0.0-beta.14, is `text_get_mark_gravity`, beside a new `text_set_mark_gravity`. The native calls of the notebook have the `get_` names too: `notebook_selected`, `notebook_tab_text`, and `notebook_tab_state` are `notebook_get_selected`, `notebook_get_tab_text`, and `notebook_get_tab_state` (`GetSelected` in Go, `get_selected` in Rust). An entry of `c_calls` of a kind can give a C name after its Zig function and the old C name, and api-gen writes the old name as it does for `.old`. The Zig functions of `Notebook` keep their names.
 
 The Zig methods of `Ui` and `Widget` take the new names in camel case (`wmSetTitle`), and each old method stays as a `pub const` of the new one for one release. The ops of `ztk_batch` take the new names too (`ZTK_OP_ENTRY_SET_CURSOR`), with the old ones as deprecated aliases in C and Rust.
 
 Left for later PRs, because each needs more than a new name:
 
-- **`text_mark_gravity`.** `text_get_mark_gravity`, with a new `text_set_mark_gravity`.
 - **The `text_*` calls on a listbox or a menu, and `listbox_activate` on a menu.** `widget_*`: a method of kinds of no one family.
 
 Not names, for later PRs:

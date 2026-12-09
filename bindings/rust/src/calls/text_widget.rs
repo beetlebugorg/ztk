@@ -167,15 +167,25 @@ impl Widget {
     }
 
     /// The side of a mark: left or right (mark gravity).
-    pub fn text_mark_gravity(&self, mark: &str) -> Result<String> {
+    pub fn text_get_mark_gravity(&self, mark: &str) -> Result<String> {
         let u = ui(self);
         let h = handle(u, self)?;
         let mut keep = Keep::new();
         let mark = keep.arg(mark);
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_text_mark_gravity(u, h, mark, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_text_get_mark_gravity(u, h, mark, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Sets the side of a mark, left or right: the side of the text that the mark keeps when text goes in at it (mark gravity).
+    pub fn text_set_mark_gravity(&self, mark: &str, gravity: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let mark = keep.arg(mark);
+        let gravity = keep.arg(gravity);
+        check(u, unsafe { ztk_text_set_mark_gravity(u, h, mark, gravity) })
     }
 
     /// Puts a mark at the index (mark set).
@@ -319,7 +329,8 @@ extern "C" {
     fn ztk_text_get_image(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_index(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_insert(ui: *mut ZtkUi, w: u64, index: *const c_char, text: *const c_char) -> c_int;
-    fn ztk_text_mark_gravity(ui: *mut ZtkUi, w: u64, mark: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_text_get_mark_gravity(ui: *mut ZtkUi, w: u64, mark: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_text_set_mark_gravity(ui: *mut ZtkUi, w: u64, mark: *const c_char, gravity: *const c_char) -> c_int;
     fn ztk_text_mark_set(ui: *mut ZtkUi, w: u64, mark: *const c_char, index: *const c_char) -> c_int;
     fn ztk_text_peer_create(ui: *mut ZtkUi, w: u64, newpath: *const c_char) -> c_int;
     fn ztk_text_pendingsync(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;

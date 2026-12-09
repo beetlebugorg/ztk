@@ -1189,6 +1189,14 @@ test "api: the canvas, text, listbox, and menu calls of calls.zig" {
     const tx = (try api.Text.create(&ui, ui.root(), .{})).widget;
     try tx.textInsert("end", "hello");
     try eq("hello", try tx.textGet("1.0", "1.end"));
+    // A mark of left gravity stays before the text that goes in at it.
+    try tx.textMarkSet("m", "1.2");
+    try eq("right", try tx.textGetMarkGravity("m"));
+    try tx.textSetMarkGravity("m", "left");
+    try eq("left", try tx.textGetMarkGravity("m"));
+    try tx.textInsert("m", "X");
+    try eq("1.2", try tx.textIndex("m"));
+    try tx.textDelete("1.2", "1.3");
     try t.expect(try tx.textCompare("1.0", "<", "1.end"));
     try eq("1.2", try tx.textSearch("l", "1.0"));
 

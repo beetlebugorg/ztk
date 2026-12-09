@@ -19,7 +19,7 @@ static ztk_go_bool ztk_go_text_edit_canredo(ztk_ui *ui, ztk_widget w) { ztk_go_b
 static ztk_go_str ztk_go_text_get(ztk_ui *ui, ztk_widget w, const char *first, const char *last) { ztk_go_str r; r.rc = ztk_text_get(ui, w, first, last, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_get_image(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_get_image(ui, w, index, option, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_index(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_text_index(ui, w, index, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_text_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark) { ztk_go_str r; r.rc = ztk_text_mark_gravity(ui, w, mark, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_text_get_mark_gravity(ztk_ui *ui, ztk_widget w, const char *mark) { ztk_go_str r; r.rc = ztk_text_get_mark_gravity(ui, w, mark, &r.p, &r.n); return r; }
 static ztk_go_bool ztk_go_text_pendingsync(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_text_pendingsync(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_text_search(ztk_ui *ui, ztk_widget w, const char *pattern, const char *index) { ztk_go_str r; r.rc = ztk_text_search(ui, w, pattern, index, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_text_get_window(ztk_ui *ui, ztk_widget w, const char *index, const char *option) { ztk_go_str r; r.rc = ztk_text_get_window(ui, w, index, option, &r.p, &r.n); return r; }
@@ -293,8 +293,8 @@ func (w Widget) TextInsert(index string, text string) error {
 	return err
 }
 
-// TextMarkGravity the side of a mark: left or right (mark gravity).
-func (w Widget) TextMarkGravity(mark string) (string, error) {
+// TextGetMarkGravity the side of a mark: left or right (mark gravity).
+func (w Widget) TextGetMarkGravity(mark string) (string, error) {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
@@ -304,13 +304,31 @@ func (w Widget) TextMarkGravity(mark string) (string, error) {
 	defer u.sc.pop(m)
 	markC := u.sc.str(mark)
 	if u.prep != nil {
-		return "", u.queueResult(op_text_mark_gravity_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(markC))))
+		return "", u.queueResult(op_text_get_mark_gravity_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(markC))))
 	}
-	r := C.ztk_go_text_mark_gravity(u.abi(), h, markC)
+	r := C.ztk_go_text_get_mark_gravity(u.abi(), h, markC)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TextSetMarkGravity sets the side of a mark, left or right: the side of the text that the mark keeps when text goes in at it (mark gravity).
+func (w Widget) TextSetMarkGravity(mark string, gravity string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	markC := u.sc.str(mark)
+	gravityC := u.sc.str(gravity)
+	if u.bat != nil {
+		return u.queue(op_text_set_mark_gravity, uint64(h), uint64(uintptr(unsafe.Pointer(markC))), uint64(uintptr(unsafe.Pointer(gravityC))))
+	}
+	err = u.check(C.ztk_text_set_mark_gravity(u.abi(), h, markC, gravityC))
+	return err
 }
 
 // TextMarkSet puts a mark at the index (mark set).

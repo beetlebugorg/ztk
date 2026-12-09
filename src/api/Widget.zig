@@ -1367,8 +1367,14 @@ pub fn textInsert(w: Widget, index: []const u8, text: []const u8) Error!void {
 }
 
 /// The side of a mark: left or right (mark gravity).
-pub fn textMarkGravity(w: Widget, mark: []const u8) Error![]const u8 {
-    return w.run(calls.text_mark_gravity, types.Mark{ .mark = mark });
+pub fn textGetMarkGravity(w: Widget, mark: []const u8) Error![]const u8 {
+    return w.run(calls.text_get_mark_gravity, types.Mark{ .mark = mark });
+}
+
+/// Sets the side of a mark, left or right: the side of the text that the
+/// mark keeps when text goes in at it (mark gravity).
+pub fn textSetMarkGravity(w: Widget, mark: []const u8, gravity: []const u8) Error!void {
+    return w.run(calls.text_set_mark_gravity, types.MarkGravity{ .mark = mark, .gravity = gravity });
 }
 
 /// Puts a mark at the index (mark set).

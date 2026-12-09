@@ -219,20 +219,35 @@ fn text_insertRun(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8) zt
     try ui.runWidget(w, out.items());
 }
 
-export fn ztk_text_mark_gravity(ui: *Ui, w: u64, mark: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = text_mark_gravityRun(ui, w, mark) catch |e| return ui.fail(e);
+export fn ztk_text_get_mark_gravity(ui: *Ui, w: u64, mark: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = text_get_mark_gravityRun(ui, w, mark) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn text_mark_gravityRun(ui: *Ui, w: u64, mark: [*:0]const u8) ztk.abi.Error![]const u8 {
+fn text_get_mark_gravityRun(ui: *Ui, w: u64, mark: [*:0]const u8) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "mark" });
     try out.add(.{ .str = "gravity" });
     try out.add(try words.own(ui, mark));
     return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_text_set_mark_gravity(ui: *Ui, w: u64, mark: [*:0]const u8, gravity: [*:0]const u8) c_int {
+    text_set_mark_gravityRun(ui, w, mark, gravity) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn text_set_mark_gravityRun(ui: *Ui, w: u64, mark: [*:0]const u8, gravity: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "mark" });
+    try out.add(.{ .str = "gravity" });
+    try out.add(try words.own(ui, mark));
+    try out.add(try words.own(ui, gravity));
+    try ui.runWidget(w, out.items());
 }
 
 export fn ztk_text_mark_set(ui: *Ui, w: u64, mark: [*:0]const u8, index: [*:0]const u8) c_int {
