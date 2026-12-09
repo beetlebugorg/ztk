@@ -53,7 +53,7 @@ pub fn reason(k: Kind) []const u8 {
 pub fn name(k: Kind) []const u8 {
     return switch (k) {
         .system => system.name(),
-        .chromium => "chromium",
+        .chromium => if (comptime builtin.cpu.arch.isWasm()) "chromium" else cef.name(),
     };
 }
 

@@ -609,6 +609,9 @@ fn mainHost(init: std.process.Init) !void {
     else
         init.gpa;
     const args = try init.minimal.args.toSlice(arena);
+    // A subprocess of the Chromium engine of ztk::webview (ztk#1871): the
+    // renderer and the services of Chromium are this program.
+    if (ztk.webview_cef.subprocessMain(args)) |code| std.process.exit(code);
     // The child process of an isolated thread (`thread::create -isolation
     // process`): `--iso-fd N`, or `--iso-handle 0x...` on Windows, as for
     // the ztcl runner. ztk is the runner of its isolated threads, and the

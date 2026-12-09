@@ -61,6 +61,7 @@ pub const bundle = @import("bundle.zig");
 /// `ztk runtime`: the runtimes of `ztk bundle` in the cache of the user.
 pub const runtimecmd = @import("bundle/runtimecmd.zig");
 pub const getcmd = @import("bundle/getcmd.zig");
+pub const webview_cef = @import("webview/cef.zig");
 pub const packages = @import("bundle/packages.zig");
 pub const sdkcmd = @import("bundle/sdkcmd.zig");
 pub const android_run = @import("bundle/android_run.zig");

@@ -110,6 +110,7 @@ package require ztcl::json
 | Linux | WebKitGTK 4.1 or 4.0 | WebKit draws the page offscreen on a thread of its own, and the widget draws its pixels. A clip, a scroll, and the stacking of the widgets apply to the page as to other widgets. |
 | Windows | WebView2 | The page draws into a visual of Windows.UI.Composition that no window shows, and Windows.Graphics.Capture gives its frames to the widget when the page changes. A clip, a scroll, and the stacking apply as on Linux. |
 | Headless | none | A box with the URL. The calls of the page do not run. |
+| Linux, with `-engine chromium` | Chromium 156 (CEF), the package of `ztk get chromium` | Chromium draws the page offscreen, with no display and no GPU, and the widget draws its pixels, as for WebKitGTK. The app needs the grant `chromium` (`ztk --allow chromium`). |
 
 The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
 
@@ -128,5 +129,19 @@ The view is made at the first paint of the widget, so a web view that never show
 | The create to `<<WebviewLoaded>>` | 1000 ms |
 
 On Windows, with WebView2 158.0.4370.61 and the Windows backend, on an Intel Core i7-1165G7 (2026-12-09): a round trip of `ztk.call` is 0.30 ms with 10 bytes and 55 ms with 1 MB, `.w eval` and `.w call` are 0.31 ms, `.w call` with 1 MB in and out is 73 ms, the first frame comes 230 ms after the create, and `<<WebviewLoaded>>` 360 ms after it. A page that changes at each frame of animation gives the widget 35 to 50 frames a second at 1020 by 765 pixels.
+
+The same measure with `-engine chromium` (Chromium 156, CEF 156.0.34, on the headless backend of ztk with no display, on the Intel Core i7-6700K of the Linux measure, 2026-12-09):
+
+| Measure | Time |
+|---|---|
+| `ztk.call` of the page, a round trip of 10 bytes | 0.26 ms |
+| `ztk.call` of the page, a round trip of 1 MB | 50 ms |
+| `.w eval` of a small script, with its value | 0.24 ms |
+| `.w call` of a small function, with its value | 0.34 ms |
+| `.w call` with 1 MB in and out | 54 ms |
+| The create to the first frame | 53 ms |
+| The create to `<<WebviewLoaded>>` | 158 ms |
+
+The first Chromium view of a program also starts Chromium itself. `tests/webview-chromium.sh` runs the contract and the input tests with Chromium.
 
 Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl`. The times of Windows come from the Windows backend: `zig-out/bin/ztk.exe --clock real --allow webview tests/webview/bench.tcl`. The headless backend of Windows waits for a tick of the timer (15.6 ms) at each round trip.
