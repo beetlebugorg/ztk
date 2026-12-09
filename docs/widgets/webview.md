@@ -129,4 +129,4 @@ The view is made at the first paint of the widget, so a web view that never show
 
 On Windows, with WebView2 158.0.4370.61 and the Windows backend, on an Intel Core i7-1165G7 (2026-12-09): a round trip of `ztk.call` is 0.30 ms with 10 bytes and 55 ms with 1 MB, `.w eval` and `.w call` are 0.31 ms, `.w call` with 1 MB in and out is 73 ms, the first frame comes 230 ms after the create, and `<<WebviewLoaded>>` 360 ms after it. A page that changes at each frame of animation gives the widget 35 to 50 frames a second at 1020 by 765 pixels.
 
-Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl` (on Windows, in Git Bash, with `zig-out/bin/ztk.exe`).
+Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl`. The times of Windows come from the Windows backend: `zig-out/bin/ztk.exe --clock real --allow webview tests/webview/bench.tcl`. The headless backend of Windows waits for a tick of the timer (15.6 ms) at each round trip.

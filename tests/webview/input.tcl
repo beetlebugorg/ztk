@@ -1,8 +1,9 @@
 # The input contract of ztk::webview: a click focuses a field of the
 # page, keys type into it, the wheel scrolls the page, and the focus of
 # another widget takes the focus from the page. tests/webview.sh runs it
-# with the engine of macOS. It prints one line for each check and a last
-# line with the counts, and exits with 1 when a check fails.
+# with the engine of macOS and of Windows. It prints one line for each
+# check and a last line with the counts, and exits with 1 when a check
+# fails.
 set pass 0
 set fail 0
 proc check {name script want} {

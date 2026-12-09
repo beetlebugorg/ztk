@@ -14,6 +14,8 @@
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="${1:-$root/zig-out/bin/ztk}"
+# Windows: the program is ztk.exe.
+[ -x "$ztk" ] || [ ! -x "$ztk.exe" ] || ztk="$ztk.exe"
 script="${2:-$root/tests/webview/contract.tcl}"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
 fail=0
