@@ -1,5 +1,7 @@
 # Install
 
+[Programs, kits, and runtimes](kits.md) tells which form of ztk you need: the program, a runtime, the kit for Go, Rust, or C, or the web build.
+
 ## With Homebrew
 
 ```sh

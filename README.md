@@ -73,7 +73,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 | iOS and Android | `ztk bundle` writes the app from your script: [Touch and the screen](https://beetlebug.org/ztk/platforms/phones/) |
 | Web | `npm install @beetlebug/ztk` |
 
-[Install](https://beetlebug.org/ztk/install/) has the build from source.
+[Install](https://beetlebug.org/ztk/install/) has the build from source. [Programs, kits, and runtimes](https://beetlebug.org/ztk/kits/) tells which form of ztk you need, also the kit for an app in Go, Rust, or C.
 
 ## Example
 
