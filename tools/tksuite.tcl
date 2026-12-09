@@ -12,7 +12,12 @@
 #       The kind is pass, fail, or skip. The detail is the constraint of
 #       a skip, or the codes and the start of the results of a failure.
 #       A file that stopped early gets one more line with the kind
-#       blocked, the name *, and `count: reason`.
+#       blocked, the name *, and `count: reason`. The first line is the
+#       names of the columns, and the file has no comment lines, so
+#       GitHub shows it as a table. In the detail, TESTS is the copy of
+#       the tests folder and WORK the folder of the run, so two runs give
+#       the same lines. docs/dev/tksuite-tests.tsv comes from the same
+#       run as docs/dev/tksuite-files.tsv (-o).
 #
 # With no file, it runs the 109 files of tools/tksuite-wish.tsv, a path
 # relative to the tests folder, such as ttk/entry.test.
@@ -136,7 +141,11 @@ startNext
 if {!$finished} {vwait finished}
 
 if {$log ne ""} {set lg [open $log w]}
-if {$plog ne ""} {set pg [open $plog w]}
+if {$plog ne ""} {
+    set pg [open $plog w]
+    fconfigure $pg -translation lf
+    puts $pg [join {file kind name detail} \t]
+}
 set tt 0; set tp 0; set tf 0; set ts 0; set tb 0
 foreach f $argv {
     set n [string map {/ _} $f]
