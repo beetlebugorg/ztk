@@ -465,7 +465,7 @@ pub const App = struct {
         app.followMotion();
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
-        app.platform.setLiveResize(.{ .ctx = app, .call = liveResize });
+        app.platform.setLiveResize(.{ .ctx = app, .call = liveResize, .tick = liveTick });
         app.platform.setAccessTree(.{ .ctx = app, .call = accessTree, .act = accessAct, .value = accessValue, .set_value = accessSetValue });
         return app;
     }
@@ -478,6 +478,22 @@ pub const App = struct {
         const top = app.topOfWindow(w) orelse return;
         // The frame draws on this thread and shows before the system shows
         // the new size (`RenderThread.submitHere`).
+        app.live_resizing = true;
+        defer app.live_resizing = false;
+        _ = app.frame(top) catch |e| app.frameError(e);
+    }
+
+    /// The function `tick` of `setLiveResize`: during the live resize, the
+    /// work that other threads posted (`inbox_drain`), such as a new frame
+    /// of a web view at the new size, then a frame of the window when it
+    /// changed. The loop of ztk does not run during the modal loop of the
+    /// system, so this is the only way such work runs during a drag.
+    fn liveTick(ctx: *anyopaque, w: *platform_mod.Window) void {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        if (app.inbox_pending.swap(false, .acquire)) {
+            if (app.inbox_drain) |f| _ = f(app);
+        }
+        const top = app.topOfWindow(w) orelse return;
         app.live_resizing = true;
         defer app.live_resizing = false;
         _ = app.frame(top) catch |e| app.frameError(e);
