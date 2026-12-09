@@ -379,6 +379,58 @@ test "shape: caret positions" {
     try t.expectEqual(text.len, run.indexAt(text, end));
 }
 
+test "shape: Hebrew in a line goes from right to left, with its caret at the right edge" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .size = 13 }, 1);
+    // "ab אבג": the Hebrew shows as "גבא" after "ab ".
+    const text = "ab \u{5D0}\u{5D1}\u{5D2}";
+    var run = try shape_mod.shape(t.allocator, font, text);
+    defer run.deinit(t.allocator);
+    var clusters: [6]u32 = undefined;
+    try t.expectEqual(@as(usize, 6), run.glyphs.len);
+    for (run.glyphs, 0..) |g, k| clusters[k] = g.cluster;
+    try t.expectEqualSlices(u32, &.{ 0, 1, 2, 7, 5, 3 }, &clusters);
+    for (run.glyphs, 0..) |g, k| {
+        try t.expectEqual(k >= 3, g.rtl);
+        if (k > 0) try t.expect(g.x > run.glyphs[k - 1].x);
+    }
+    // The caret before א is at the right end, the caret before ג at the
+    // right edge of ג (where ב starts), and the end of the text at the
+    // left edge of ג.
+    const px = struct {
+        fn of(r: *const shape_mod.Run, dev: f32) i32 {
+            return @import("../base/num.zig").pxRound(dev / r.font.scale);
+        }
+    }.of;
+    try t.expectEqual(px(&run, run.end_x), run.caretX(text, 3));
+    try t.expectEqual(px(&run, run.glyphs[4].x), run.caretX(text, 7));
+    try t.expectEqual(px(&run, run.glyphs[3].x), run.caretX(text, text.len));
+    for ([_]usize{ 0, 1, 2, 3, 5, 7, text.len }) |i| try t.expectEqual(i, run.indexAt(text, run.caretX(text, i)));
+}
+
+test "shape: a line that starts with Hebrew runs from right to left, with its brackets mirrored" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .size = 13 }, 1);
+    // "א (ב)": the visual order is ")ב( א", and each bracket shows its
+    // mirror, so the line reads "(ב) א" from the right.
+    const text = "\u{5D0} (\u{5D1})";
+    var run = try shape_mod.shape(t.allocator, font, text);
+    defer run.deinit(t.allocator);
+    try t.expectEqual(@as(usize, 5), run.glyphs.len);
+    try t.expectEqual(@as(u32, 6), run.glyphs[0].cluster);
+    try t.expectEqual(font.glyph('('), run.glyphs[0].id);
+    try t.expectEqual(@as(u32, 3), run.glyphs[2].cluster);
+    try t.expectEqual(font.glyph(')'), run.glyphs[2].id);
+    try t.expectEqual(@as(u32, 0), run.glyphs[4].cluster);
+    // A line of Latin keeps its glyphs from left to right.
+    var latin = try shape_mod.shape(t.allocator, font, "a (b)");
+    defer latin.deinit(t.allocator);
+    for (latin.glyphs) |g| try t.expect(!g.rtl);
+    try t.expectEqual(font.glyph('('), latin.glyphs[2].id);
+}
+
 test "shape: a two byte character is one glyph with cluster 0" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();
