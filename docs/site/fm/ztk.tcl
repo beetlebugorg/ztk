@@ -801,6 +801,12 @@ proc z::differs {boxes slug} {
 # the box of the widgets in the picture (x0 y0 x1 y1 in its pixels, from
 # zig-out/fm/boxes.txt of tools/samples.tcl): the small picture shows
 # only the box, at the size that fills the thumbnail.
+# The size of one logical pixel in CSS pixels, from K: 1 when K is 0.8 or
+# more, else 1/2 when K is 0.4 or more, else K.
+proc z::snap {k} {
+    expr {$k >= 0.8 ? 1.0 : ($k >= 0.4 ? 0.5 : $k)}
+}
+
 proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {mh 56}} {
     variable sizes
     lassign [dict get $sizes zig-out/fm/$file] w h
@@ -809,10 +815,17 @@ proc z::sheetCell {top file dark alt caption scale {box {}} {live {}} {mw 112} {
     # The factor from pixels of the picture to CSS pixels: the box fills
     # 112 by 56, and a pixel of the picture is one CSS pixel at most.
     set g [expr {min(1.0, double($mw) / ($x1 - $x0), double($mh) / ($y1 - $y0))}]
+    # One logical pixel of the window is 1 or 1/2 CSS pixel, never a
+    # fraction such as 0.97: a picture of scale 2 drawn at such a size
+    # loses a line of 2 pixels, such as the right border of a button (the
+    # owner, 2026-12-09). A box a little too large for the cell keeps the
+    # factor 1 and makes the cell larger.
+    set g [expr {[snap [expr {$g * $scale}]] / double($scale)}]
     set cw [expr {max(1, round(($x1 - $x0) * $g))}]
     set ch [expr {max(1, round(($y1 - $y0) * $g))}]
     if {$box eq [list 0 0 $w $h]} {
         set g [expr {min(1.0, double($mw) / ($w / double($scale)), double($mh) / ($h / double($scale)))}]
+        set g [snap $g]
         set cw [expr {max(1, round($w / double($scale) * $g))}]
         set ch [expr {max(1, round($h / double($scale) * $g))}]
         set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"

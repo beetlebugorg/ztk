@@ -1,0 +1,1 @@
+- **Samples**: a label of a sample has a gap before its entry, and a sample is drawn at 1 or 1/2 CSS pixel for each logical pixel, so no border line is lost. A check of tools/samples.tcl fails on a label that touches the widget after it.

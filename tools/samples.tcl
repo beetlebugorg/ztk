@@ -29,7 +29,9 @@
 #
 # - each widget of the reference (the folders of `tools/refdoc.tcl
 #   looks`) has a sample script, so each widget page gets a sample;
-# - each sample has its picture in each look and each scheme.
+# - each sample has its picture in each look and each scheme;
+# - in each row of a grid of a sample, a label is at least 4 logical
+#   pixels from the widget after it.
 #
 # With -repeat, it draws each picture again in a temporary folder and
 # checks that the bytes are the same. It prints the counts and the
@@ -102,6 +104,31 @@ after 500 {
 }]
     }
     append s $body "\n"
+    # The gap check (the owner, 2026-12-09: a label touched its entry): in
+    # each row of a grid, a label and the widget after it have at least 4
+    # logical pixels between them. A message on stderr fails the sample.
+    append s {
+update
+proc ::sampleGaps {w} {
+    foreach c [winfo children $w] { sampleGaps $c }
+    set rows {}
+    foreach k [grid slaves $w] {
+        set i [grid info $k]
+        dict lappend rows [dict get $i -row] [list [dict get $i -column] $k]
+    }
+    dict for {r l} $rows {
+        set l [lsort -integer -index 0 $l]
+        foreach a [lrange $l 0 end-1] b [lrange $l 1 end] {
+            set ka [lindex $a 1]
+            set kb [lindex $b 1]
+            if {[winfo class $ka] ni {Label TLabel}} continue
+            set gap [expr {[winfo x $kb] - [winfo x $ka] - [winfo width $ka]}]
+            if {$gap < 4} { puts stderr "the label $ka is $gap px from $kb: give it -padx {0 8}" }
+        }
+    }
+}
+sampleGaps .
+}
     return $s
 }
 
