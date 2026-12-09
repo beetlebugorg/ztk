@@ -568,6 +568,29 @@ export fn ztk_text(ptr: [*]const u8, len: usize) void {
     head.typeText(app.window.?, ptr[0..len]) catch {};
 }
 
+/// The composition text of an input method of the browser
+/// (`compositionupdate`), with the caret at byte `caret`: the text widget
+/// with the focus shows it at the insert cursor. Empty text ends it.
+export fn ztk_preedit(ptr: [*]const u8, len: usize, caret: u32) void {
+    head.imePreedit(app.window.?, ptr[0..len], caret) catch {};
+}
+
+/// The text that an input method commits (`compositionend`).
+export fn ztk_commit(ptr: [*]const u8, len: usize) void {
+    head.imeCommit(app.window.?, ptr[0..len]) catch {};
+}
+
+/// The box of the insert cursor of the text widget with the focus in the
+/// window of the page, in logical pixels: x, y, and height in `out`.
+/// False when no text widget of that window has the focus or the cursor
+/// is out of view.
+export fn ztk_caret(out: *[3]f32) bool {
+    if (!head.ime_on or head.caret.h <= 0) return false;
+    if (app.text_input.caret_win != @as(*const anyopaque, app.window.?)) return false;
+    out.* = .{ @floatFromInt(head.caret.x), @floatFromInt(head.caret.y), @floatFromInt(head.caret.h) };
+    return true;
+}
+
 export fn ztk_mods(shift: bool, ctrl: bool, alt: bool) void {
     head.setMods(.{ .shift = shift, .control = ctrl, .mod1 = alt });
 }

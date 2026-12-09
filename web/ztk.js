@@ -1422,11 +1422,41 @@ export async function start(firstCanvas, options = {}) {
   };
   signal.addEventListener("abort", () => sizeWatch?.disconnect());
   bindCanvas();
+  // An input method: the text area holds the composition, which the
+  // text widget with the focus shows at its insert cursor (a preedit),
+  // and the text area sits at that cursor, so the browser opens the
+  // window of the candidates there.
   let composing = false;
-  on(input, "compositionstart", () => { composing = true; });
-  on(input, "compositionend", (e) => { composing = false; withBytes(e.data || "", (p, n) => ex.ztk_text(p, n)); input.value = ""; });
+  const preedit = (text, caret) => withBytes(text, (p, n) => ex.ztk_preedit(p, n, enc.encode(text.slice(0, caret)).length));
+  const caretBox = new Float32Array(3);
+  const placeInput = () => {
+    if (!ex.ztk_caret) return;
+    const p = ex.ztk_alloc(12);
+    const on = ex.ztk_caret(p);
+    if (on) caretBox.set(new Float32Array(ex.memory.buffer, p, 3));
+    ex.ztk_free(p, 12);
+    if (!on) return;
+    const r = canvas.getBoundingClientRect();
+    const [fx, fy] = perCss(r);
+    const pr = canvas.parentElement.getBoundingClientRect();
+    input.style.left = `${r.left - pr.left + caretBox[0] / fx}px`;
+    input.style.top = `${r.top - pr.top + caretBox[1] / fy}px`;
+    input.style.height = `${Math.max(1, caretBox[2] / fy)}px`;
+  };
+  on(input, "compositionstart", () => { composing = true; placeInput(); });
+  on(input, "compositionupdate", (e) => { const t = e.data || ""; preedit(t, t.length); });
+  on(input, "compositionend", (e) => {
+    composing = false;
+    if (e.data) withBytes(e.data, (p, n) => ex.ztk_commit(p, n));
+    else preedit("", 0);
+    input.value = "";
+  });
   on(input, "input", (e) => {
-    if (composing || e.isComposing) return;
+    // The caret of a composition, once the text area has its text.
+    if (composing || e.isComposing) {
+      if (input.value) preedit(input.value, input.selectionEnd ?? input.value.length);
+      return;
+    }
     if (input.value) withBytes(input.value, (p, n) => ex.ztk_text(p, n));
     input.value = "";
   });
@@ -1672,6 +1702,7 @@ export async function start(firstCanvas, options = {}) {
     limits();
     const n = ex.ztk_frame(t);
     if (n >= 0) draw(n);
+    if (document.activeElement === input) placeInput();
     drawPops();
     saveFiles();
     return n;

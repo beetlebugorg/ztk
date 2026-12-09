@@ -378,6 +378,9 @@ pub const Headless = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        // A page moves its hidden text area to the caret, so the window of
+        // an input method of the browser opens there (`ztk_caret`).
+        .textCaret = if (web) vTextCaret else null,
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
         .decorations = vDecorations,
