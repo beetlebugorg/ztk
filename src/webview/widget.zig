@@ -93,7 +93,15 @@ pub const class: widget.Class = .{
     .subcommand = subcommand,
     .extra_subcommands = &subcommands,
     .event = onEvent,
+    .cursor = pageCursor,
 };
+
+/// The pointer shape that the page asks for: a hand over a link, a
+/// caret over text. A `-cursor` of the widget comes first.
+fn pageCursor(w: *const Widget) ?@import("../platform/platform.zig").Cursor {
+    if (options.maybe(w, "-cursor")) |slot| if (slot.text.len > 0) return null;
+    return data(w).cursor;
+}
 
 /// A request of `eval` or `call` that waits for its answer.
 const Request = struct {
@@ -113,6 +121,8 @@ const Request = struct {
 
 const Data = struct {
     id: u32 = 0,
+    /// The pointer shape that the page asks for.
+    cursor: ?@import("../platform/platform.zig").Cursor = null,
     view: ?engine.View = null,
     /// The engine of the view: `-engine` at the create, or the system
     /// when Chromium does not open.
@@ -548,6 +558,10 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         },
         .crashed => {},
         .editing => d.editing = std.mem.eql(u8, m.text, "1"),
+        .cursor => {
+            d.cursor = @import("../platform/platform.zig").Cursor.fromCss(m.text);
+            if (envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: cursor {s}\n", .{m.text});
+        },
         .message => try message(w, m.text),
     }
 }

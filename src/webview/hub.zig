@@ -41,6 +41,9 @@ pub const Kind = enum(u8) {
     /// A field of the page took the focus (`text` "1") or lost it ("0"),
     /// for an engine whose page gets its keys from a script (iOS).
     editing,
+    /// The page asks for a pointer shape: the shape in `text`, a CSS
+    /// name such as `pointer` or `text`.
+    cursor,
 };
 
 pub const Msg = struct {
