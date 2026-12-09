@@ -18,7 +18,8 @@ area widgets base core text style scene iface
 area ttk base core text style scene widgets iface
 area canvas base core text style scene widgets iface
 area terminal base core text style scene widgets iface
-area cmds base core text style scene widgets ttk canvas terminal debug iface
+area webview base core text style scene widgets iface
+area cmds base core text style scene widgets ttk canvas terminal webview debug iface
 area debug base core text style scene widgets cmds render iface
 area bundle base sys
 area api *
@@ -39,6 +40,7 @@ src/text_widget/ widgets
 src/ttk/ ttk
 src/canvas/ canvas
 src/term/ terminal
+src/webview/ webview
 src/tests/ tests
 src/game/ cmds
 src/platform/platform.zig iface

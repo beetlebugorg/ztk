@@ -986,6 +986,23 @@
        ["-text", "text", "Text", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-textvariable", "textvariable", "Textvariable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
        ["-tone", "tone", "Tone", "?[]const u8", "const char *", "*string", "Option<String>"]
+     ]},
+    {"command": "ztk::webview", "kind": "webview", "type": "Webview",
+     "zig": "ztk.Webview.create", "c": "ztk_webview_create", "c_options": "ztk_webview_options",
+     "go": "ztk.NewWebview", "go_options": "ztk.WebviewOptions", "rust": "ztk.webview", "rust_options": "WebviewOptions",
+     "options": [
+       ["ztk::accessible", "a11y", "A11y", "A11y", "a11y_name, a11y_description", "A11y", "A11y"],
+       ["-background", "background", "Background", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-borderwidth", "borderwidth", "Borderwidth", "?i32", "int64_t, set_borderwidth", "*int", "Option<i32>"],
+       ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-devtools", "devtools", "Devtools", "?bool", "bool, set_devtools", "*bool", "Option<bool>"],
+       ["-height", "height", "Height", "?i32", "int64_t, set_height", "*int", "Option<i32>"],
+       ["-html", "html", "Html", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-navigate", "navigate", "Navigate", "?Callback(Data)", "ztk_data_callback, navigate_data", "func(w Widget, text string)", "Option<DataCommand>"],
+       ["-relief", "relief", "Relief", "?Relief", "int, set_relief", "Relief", "Option<Relief>"],
+       ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-url", "url", "Url", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-width", "width", "Width", "?i32", "int64_t, set_width", "*int", "Option<i32>"]
      ]}
   ]
 }

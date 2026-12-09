@@ -52,6 +52,7 @@ docs/widgets/panes.md widgets/panes/ "Panes and tabs"
 docs/widgets/dialogs.md widgets/dialogs/ Dialogs
 docs/widgets/menus.md widgets/menus/ Menus
 docs/widgets/terminal.md widgets/terminal/ Terminal
+docs/widgets/webview.md widgets/webview/ "Web view"
 docs/widgets/ttk.md widgets/ttk/ "Themed widgets (ttk)"
 group Platforms
 docs/platforms/phones.md platforms/phones/ "Touch and the screen"
@@ -130,6 +131,7 @@ docs/commands/accessible.md commands/accessible/ ztk::accessible
 docs/commands/draw.md commands/draw/ ztk::draw
 docs/commands/scene.md commands/scene/ ztk::scene
 docs/commands/terminal.md commands/terminal/ ztk::terminal
+docs/commands/webview.md commands/webview/ ztk::webview
 docs/commands/dnd.md commands/dnd/ ztk::dnd
 docs/commands/tkdnd/drop_target.md commands/tkdnd/drop_target/ tkdnd::drop_target
 docs/commands/debug.md commands/debug/ ztk::debug

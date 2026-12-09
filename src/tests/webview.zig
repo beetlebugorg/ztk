@@ -1,0 +1,44 @@
+//! Tests of `ztk::webview` on the headless backend: the grant, the
+//! placeholder, the commands of `bind` and `on`, and the errors that need
+//! no engine. tests/webview.sh runs the contract with WebKitGTK.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+test "webview: no grant is an error with a code" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("ztk::webview: the web view needs a grant of the embedder (ztk --allow webview)", try h.evalError("ztk::webview .w"));
+    try t.expectEqualStrings("ZTK WEBVIEW GRANT", try h.eval("set errorCode"));
+    try t.expectEqualStrings("", try h.eval("winfo exists .w; info commands .w"));
+}
+
+test "webview: the placeholder of the headless backend" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.webview_allowed = true;
+    _ = try h.eval("ztk::webview .w -url https://example.org/ -width 200 -height 120; pack .w; update");
+    try t.expectEqualStrings("none", try h.eval(".w engine"));
+    try t.expectEqualStrings("https://example.org/", try h.eval(".w url"));
+    try t.expectEqualStrings("Webview 200 120", try h.eval("list [winfo class .w] [winfo width .w] [winfo height .w]"));
+    _ = try h.eval(".w load https://example.com/a");
+    try t.expectEqualStrings("https://example.com/a", try h.eval(".w url"));
+    _ = try h.eval(".w html {<p>x</p>} https://example.com/base/");
+    try t.expectEqualStrings("https://example.com/base/", try h.eval(".w url"));
+    try t.expectEqualStrings("ztk::webview: the placeholder runs no JavaScript", try h.evalError(".w eval 1"));
+    try t.expectEqualStrings("ZTK WEBVIEW NOENGINE", try h.eval("set errorCode"));
+    try t.expectEqualStrings("ZTK WEBVIEW NOENGINE", try h.eval("catch {.w call app.f 1} m o; dict get $o -errorcode"));
+    // The commands of the page stay with the widget.
+    _ = try h.eval(".w bind add {expr}; .w on tick {puts}");
+    try t.expectEqualStrings("expr", try h.eval(".w bind add"));
+    try t.expectEqualStrings("puts", try h.eval(".w on tick"));
+    _ = try h.eval(".w bind add {}");
+    try t.expectEqualStrings("", try h.eval(".w bind add"));
+    try t.expectEqualStrings("ztk::webview: bad JSON text \"{x}\" (ZTK WEBVIEW JSON)", try h.eval("catch {.w emit -json e {{x}} } m o; string cat $m { (} [dict get $o -errorcode] {)}"));
+    try t.expectStringStartsWith(try h.evalError(".w nope"), "bad option \"nope\": must be");
+    _ = try h.eval("destroy .w");
+}

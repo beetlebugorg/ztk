@@ -113,6 +113,8 @@ type (
 	TerminalOptions       = ztk.TerminalOptions
 	Badge                 = ztk.Badge
 	BadgeOptions          = ztk.BadgeOptions
+	Webview               = ztk.Webview
+	WebviewOptions        = ztk.WebviewOptions
 )
 
 // The functions and the errors.

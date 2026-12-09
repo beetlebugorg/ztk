@@ -75,6 +75,9 @@ pub const Options = struct {
     /// True: `ztk::hotkey` can register global shortcuts. The ztk program
     /// sets it with `--allow hotkey`.
     hotkeys: bool = false,
+    /// True: `ztk::webview` can show the web view of the system. The ztk
+    /// program sets it with `--allow webview`.
+    webview: bool = false,
     /// What the command `exit` calls. Null: the command gives an error.
     on_exit: ?*const fn (code: u8) noreturn = null,
 };
@@ -186,6 +189,21 @@ pub const App = struct {
     io: ?std.Io = null,
     on_exit: ?*const fn (code: u8) noreturn = null,
     hotkeys_allowed: bool = false,
+    webview_allowed: bool = false,
+    /// Set by `post` from any thread: `pass` then calls `inbox_drain`.
+    inbox_pending: std.atomic.Value(bool) = .init(false),
+    /// The hook that takes the work that other threads posted, such as
+    /// the messages of `ztk::webview` (`webview/hub.zig`). True when it
+    /// ran a script.
+    inbox_drain: ?*const fn (app: *App) bool = null,
+    /// The count of answers that other threads still owe the app, such
+    /// as a pending `eval` of a web view. A run with no live backend
+    /// waits while it is above 0.
+    inbox_owed: u32 = 0,
+    /// The count of objects of other threads that can post at any time,
+    /// such as a web view with a page. `vwait` waits while it is above 0,
+    /// and a run with no live backend still ends with no other work.
+    inbox_sources: u32 = 0,
     /// The generation of the style set at the last restyle.
     style_gen: u32 = 0,
     /// The queue of backend events, in order. The events before
@@ -413,7 +431,7 @@ pub const App = struct {
         errdefer gpa.free(an);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
         app.env.dark = opts.dark;
         app.env.coarse = opts.platform.touch;
         // With no --dark, the scheme follows the system when the backend gives it.
@@ -1802,13 +1820,13 @@ pub const App = struct {
 
     /// True when a wait can end: a timer, an idle entry, or a live backend exists.
     pub fn canWait(app: *App) bool {
-        return app.platform.live or app.loop.nextTimeoutUs() != null or ztclSource(app.it);
+        return app.platform.live or app.loop.nextTimeoutUs() != null or app.inbox_owed > 0 or app.inbox_sources > 0 or ztclSource(app.it);
     }
 
     /// True when a run with no live backend has work other than a weak
     /// caret timer.
     fn canWaitStrong(app: *App) bool {
-        return app.platform.live or app.loop.hasStrongWork() or ztclSource(app.it);
+        return app.platform.live or app.loop.hasStrongWork() or app.inbox_owed > 0 or ztclSource(app.it);
     }
 
     /// True when the loop of ztcl has work that can come at any time:
@@ -2031,6 +2049,11 @@ pub const App = struct {
         app.stats.end(.events, app.wall());
         const timers = try app.loop.runTimers();
         var ran = had_events or timers;
+        if (app.inbox_pending.swap(false, .acquire)) {
+            if (app.inbox_drain) |f| if (f(app)) {
+                ran = true;
+            };
+        }
         // The handlers of `fileevent` are in the loop of ztcl: one pass of
         // it with no wait runs the handlers of the channels that are ready.
         if (ztcl.event.hasWatches(app.it)) {
@@ -2069,13 +2092,15 @@ pub const App = struct {
         if (ztcl.device.active(app.it)) timeout = @min(timeout orelse ztcl.device.poll_us, ztcl.device.poll_us);
         // Another thread can send to this one at any time. With a wake of
         // the backend, each new message ends the wait (#827); with none,
-        // the wait ends after 5 ms to look at the queue again.
+        // the wait ends after 5 ms to look at the queue again. The inbox
+        // of `post` follows the same rule.
+        if (app.inbox_drain != null and !app.platform.canWake()) timeout = @min(timeout orelse 5000, 5000);
         if (comptime ztcl.thread.supported) {
             if (ztcl.thread.canWake(app.it)) {
                 if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
             } else app.unhookThreads();
         }
-        if (timeout == null and !app.platform.live) return false;
+        if (timeout == null and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
         app.platform.wait(timeout);
         return app.pass();
     }
@@ -2099,6 +2124,13 @@ pub const App = struct {
         if (app.hook_worker == null) return;
         _ = ztcl.thread.setMessageHook(app.it, null, null);
         app.hook_worker = null;
+    }
+
+    /// Marks the inbox and ends the wait of the main thread. Safe from
+    /// any thread.
+    pub fn post(app: *App) void {
+        app.inbox_pending.store(true, .release);
+        app.platform.wake();
     }
 
     /// The message hook: it runs on the thread that sends, with the lock

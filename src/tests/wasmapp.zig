@@ -52,7 +52,7 @@ test "wasm app: a module of a URL runs with no capability and without the host c
         \\set left {}
         \\foreach c {send interp package zipfs source open file exec socket glob cd pwd encoding clock
         \\    tk_getOpenFile tk_getSaveFile tk_chooseDirectory
-        \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast ztk::terminal
+        \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast ztk::terminal ztk::webview
         \\    ztk::inject ztk::snapshot ztk::debug} {
         \\    if {[llength [info commands $c]]} { lappend left $c }
         \\}

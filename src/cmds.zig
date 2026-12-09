@@ -107,6 +107,7 @@ pub fn register(app: *App) !void {
     if (comptime features.on("text")) try @import("widgets/text.zig").register(app);
     try @import("widgets/paned.zig").register(app);
     if (comptime features.on("terminal")) try @import("term/widget.zig").register(app);
+    if (comptime features.on("webview")) try @import("webview/widget.zig").register(app);
     try @import("widgets/menu.zig").register(app);
     try @import("widgets/menubutton.zig").register(app);
     try entry.register(app);

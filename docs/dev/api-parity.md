@@ -1,9 +1,9 @@
 # The coverage of ztk in each language
 
-The Zig API (`src/api/`) has a form for each widget and command below that has "yes". The Go and Rust bindings are generated from it (`zig build bindings`), so they cover the same. The goal is all of ztk in each language (ztk#1547). `tools/api-parity.tcl report` (with `--allow file,channels,exec`) writes this table again:
+The Zig API (`src/api/`) has a form for each widget and command below that has "yes". The Go and Rust bindings are generated from it (`zig build bindings`), so they cover the same. The goal is all of ztk in each language (ztk#1547). `tools/api-parity.tcl report` (with `--allow file,channels,exec,webview`) writes this table again:
 
 ```sh
-zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl report
+zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec,webview tools/api-parity.tcl report
 ```
 
 CI runs `tools/api-parity.tcl check`. It fails when the count of missing widgets, options, or commands, or of tab groups of the docs with no example in a language, grows past `tools/api-parity.txt`.

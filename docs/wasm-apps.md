@@ -207,7 +207,7 @@ ztk https://github.com/beetlebugorg/ztk-wasm-demos/blob/main/dist/rust-vector.wa
 | Only `https` | An `http` URL is an error. The address of a file page of GitHub (`.../blob/...`) becomes the address of the file itself. |
 | Only a module | The file has at most 64 MB and starts with the magic number of WebAssembly. A script in Tcl from a URL does not run. |
 | No capability | The app has no file, no channel, no socket, no process, no clock, and no environment. `--allow` and `--root` with a URL are an error. |
-| No host command | The commands that reach outside the window are gone before the module starts: `send`, `interp`, `package`, the file dialogs, `ztk::hotkey`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::dnd`, `ztk::toast`, `ztk::terminal`, and the commands of `ztk::mac` and `ztk::win`. |
+| No host command | The commands that reach outside the window are gone before the module starts: `send`, `interp`, `package`, the file dialogs, `ztk::hotkey`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::dnd`, `ztk::toast`, `ztk::terminal`, `ztk::webview`, and the commands of `ztk::mac` and `ztk::win`. |
 | Its own clipboard | Copy and paste work inside the app. The app does not read and does not write the clipboard of the system. |
 | A memory limit | 1 GB for the interpreter and the module. |
 

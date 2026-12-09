@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: BSD-2-Clause
+// The object ztk of a page of ztk::webview (src/webview/widget.zig). The
+// engine adds this script before the scripts of each page. Each message
+// to Tcl is one JSON text on the message channel of the engine:
+//   {"t":"c","i":ID,"n":NAME,"a":[ARGS]}   ztk.call
+//   {"t":"e","n":EVENT,"d":DATA}           ztk.emit
+//   {"t":"r","i":ID,"ok":BOOL,"v":VALUE}   the answer of eval and call
+// Tcl runs ztk._r (an answer of a call), ztk._e (an event), ztk._x (an
+// eval), and ztk._f (a call of a function) with the run of the engine.
+(() => {
+  if (window.ztk && window.ztk._x) return;
+  const w = window;
+  const send = (m) => {
+    const s = JSON.stringify(m);
+    if (w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.ztk) w.webkit.messageHandlers.ztk.postMessage(s);
+    else if (w.chrome && w.chrome.webview) w.chrome.webview.postMessage(s);
+    else if (w.ztkAndroid) w.ztkAndroid.post(s);
+    else if (w.parent !== w) w.parent.postMessage({ ztk: s }, '*');
+  };
+  let seq = 0;
+  const waits = new Map();
+  const listeners = new Map();
+  const answer = (id, ok, v) => {
+    try { send({ t: 'r', i: id, ok, v: v === undefined ? null : v }); }
+    catch (e) { send({ t: 'r', i: id, ok, v: String(v) }); }
+  };
+  const fail = (id, e) => answer(id, false, e && e.message !== undefined ? String(e.message) : String(e));
+  const run = (id, fn) => {
+    let v;
+    try { v = fn(); } catch (e) { fail(id, e); return; }
+    if (v && typeof v.then === 'function') v.then((x) => answer(id, true, x), (e) => fail(id, e));
+    else answer(id, true, v);
+  };
+  w.ztk = {
+    call(name, ...args) {
+      return new Promise((resolve, reject) => {
+        const id = ++seq;
+        waits.set(id, [resolve, reject]);
+        send({ t: 'c', i: id, n: String(name), a: args });
+      });
+    },
+    emit(event, data) { send({ t: 'e', n: String(event), d: data === undefined ? null : data }); },
+    on(event, fn) {
+      const list = listeners.get(event) || [];
+      list.push(fn);
+      listeners.set(event, list);
+    },
+    off(event, fn) {
+      const list = listeners.get(event) || [];
+      const i = list.indexOf(fn);
+      if (i >= 0) list.splice(i, 1);
+    },
+    _r(id, ok, v, code) {
+      const p = waits.get(id);
+      if (!p) return;
+      waits.delete(id);
+      if (ok) p[0](v);
+      else { const e = new Error(v); e.code = code; p[1](e); }
+    },
+    _e(event, data) {
+      for (const fn of (listeners.get(event) || []).slice()) {
+        try { fn(data); } catch (e) { console.error(e); }
+      }
+    },
+    _x(id, src) { run(id, () => (0, eval)(src)); },
+    _f(id, path, args) {
+      run(id, () => {
+        let self = w, f = w;
+        for (const part of path.split('.')) { self = f; f = f == null ? undefined : f[part]; }
+        if (typeof f !== 'function') throw new TypeError(path + ' is not a function');
+        return f.apply(self, args);
+      });
+    },
+  };
+})();

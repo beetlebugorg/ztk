@@ -32,7 +32,7 @@ PATHNAME configure ?OPTION VALUE ...?
 | `-html` | string | empty | The text of a page to show in place of `-url`. Its base URL is `about:blank`. |
 | `-width` | screen distance | 400 | The requested width. |
 | `-height` | screen distance | 300 | The requested height. |
-| `-navigate` | command prefix | empty | Runs before each navigation of the main frame, with the URL appended. A false result blocks the navigation. An error blocks it and goes to `bgerror`. Empty allows each navigation. |
+| `-navigate` | command prefix | empty | Runs before each navigation of the main frame, with the URL appended. A false result blocks the navigation. An error blocks it and goes to `bgerror`. Empty allows each navigation. In Zig, Go, and Rust the callback gets the URL and cannot block it. |
 | `-devtools` | boolean | 0 | 1 turns on the inspector of the engine, where the engine has one. |
 | `-background` | color | from the theme | The color of the box before the first frame of the page, and of the placeholder. |
 | `-borderwidth`, `-relief`, `-cursor`, `-takefocus` | | `0`, `flat`, empty, `1` | As for other widgets. |

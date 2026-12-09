@@ -109,6 +109,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 
 - `ztk::badge`, a short label in a pill with a tone ([`ztk::badge`](commands/badge.md)).
 - `ztk::terminal`, a terminal widget on libghostty-vt, with `-shell` for the shell of ztcl ([Terminal](widgets/terminal.md)).
+- `ztk::webview`, the web view of the system in a widget, with calls and events between Tcl and the page ([Web view](widgets/webview.md)).
 - `ztk code claude`, a window that runs Claude Code in the harness of ztcl and shows its tool calls, tasks, and tokens ([Claude Code in a window](code-claude.md)).
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
 - `flex` (also `ztk::flex`), a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).

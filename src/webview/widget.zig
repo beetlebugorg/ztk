@@ -1,0 +1,973 @@
+//! The class `ztk::webview`: the web view of the system in a widget,
+//! with a bridge of calls and events between Tcl and the JavaScript of
+//! the page (ztk#1809, docs/commands/webview.md).
+//!
+//! The engine of the platform (`engine` below) makes the view at the
+//! first paint of the widget, so a widget that never shows starts no
+//! web process. An engine that draws offscreen (WebKitGTK) sends frames;
+//! the widget keeps the last frame in its own RGBA buffer and draws it
+//! as an image of the image page. The frame has the size of the content
+//! box in device pixels, up to the size that the image page holds in one
+//! piece (`max_side`); a larger widget gets a frame at a smaller scale.
+//! On the headless backend, and with no engine in the build, the widget
+//! is a placeholder: a box with the URL.
+//!
+//! The bridge script (`bridge.js`) puts the object `ztk` in each page.
+//! Each message of the page is one JSON text that `hub.zig` gives to the
+//! drain hook of the app, on the main thread:
+//!
+//!   - `ztk.call(NAME, ...)` runs the command of `bind NAME` with the
+//!     arguments as Tcl values (`ztcl.json.build.parse` with null as the
+//!     empty string) and answers with `ztk._r(ID, OK, VALUE, CODE)`.
+//!   - `ztk.emit(EVENT, DATA)` runs the command of `on EVENT`.
+//!   - The answer of `eval` and `call` (`ztk._x`, `ztk._f`) ends the wait
+//!     of its request: the request keeps the string of the value.
+//!
+//! A request with no `-command` runs the events of the app until its
+//! answer comes, its time ends, or the widget is destroyed. The app owes
+//! an answer while a request waits (`App.inbox_owed`), so a headless run
+//! does not end before it.
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const builtin = @import("builtin");
+const ztcl = @import("ztcl");
+const num = @import("../base/num.zig");
+const geom = @import("../base/geom.zig");
+const event = @import("../base/event.zig");
+const widget = @import("../widget.zig");
+const options = @import("../options.zig");
+const paint = @import("../paint.zig");
+const scene = @import("../scene.zig");
+const anim = @import("../anim.zig");
+const bind = @import("../bind.zig");
+const focus_mod = @import("../focus.zig");
+const App = @import("../app.zig").App;
+const hub = @import("hub.zig");
+const Spec = options.Spec;
+const Widget = widget.Widget;
+const Value = ztcl.Value;
+
+/// The engine of this build. Each engine has the functions of `gtk.zig`.
+const engine = if (@import("gtk.zig").supported) @import("gtk.zig") else @import("none.zig");
+
+const bridge_js: [:0]const u8 = @embedFile("bridge.js");
+
+/// The largest side of a frame in device pixels: the image page holds
+/// a frame of this size in one piece.
+const max_side: f32 = 1020;
+
+pub const specs = [_]Spec{
+    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#ffffff", .from_style = true, .style_prop = .background },
+    .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
+    .{ .name = "-bg", .type = .synonym, .target = "-background" },
+    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
+    .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
+    .{ .name = "-devtools", .db_name = "devtools", .db_class = "Devtools", .type = .boolean, .default = "0" },
+    .{ .name = "-height", .db_name = "height", .db_class = "Height", .type = .pixels, .default = "300" },
+    .{ .name = "-html", .db_name = "html", .db_class = "Html", .type = .string, .allow_empty = true },
+    .{ .name = "-navigate", .db_name = "navigate", .db_class = "Command", .type = .script, .allow_empty = true },
+    .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
+    .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "1", .allow_empty = true },
+    .{ .name = "-url", .db_name = "url", .db_class = "Url", .type = .string, .allow_empty = true },
+    .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "400" },
+};
+
+const subcommands = [_][]const u8{ "back", "bind", "call", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "url" };
+
+pub const class: widget.Class = .{
+    .command = "ztk::webview",
+    .tk_class = "Webview",
+    .role = "document",
+    .focusable = true,
+    .specs = &specs,
+    .init = init,
+    .deinit = deinit,
+    .teardown = teardown,
+    .created = created,
+    .configured = configured,
+    .measure = measure,
+    .paint = paintView,
+    .subcommand = subcommand,
+    .extra_subcommands = &subcommands,
+    .event = onEvent,
+};
+
+/// A request of `eval` or `call` that waits for its answer.
+const Request = struct {
+    id: u32,
+    /// The command prefixes of `-command` and `-errorcommand`, or empty.
+    command: []u8 = &.{},
+    errcommand: []u8 = &.{},
+    /// True while a call with no `-command` waits in `wait`.
+    sync: bool = false,
+    /// True while the app owes the answer (`App.inbox_owed`).
+    owed: bool = true,
+    done: bool = false,
+    ok: bool = false,
+    /// The string of the value, or the message of the error.
+    value: []u8 = &.{},
+};
+
+const Data = struct {
+    id: u32 = 0,
+    view: ?*engine.View = null,
+    /// True when the widget shows the placeholder: no engine runs.
+    placeholder: bool = false,
+    /// The URL and the title that the engine gave last.
+    url: std.ArrayListUnmanaged(u8) = .empty,
+    title: std.ArrayListUnmanaged(u8) = .empty,
+    /// The last frame in straight RGBA.
+    pixels: std.ArrayListUnmanaged(u8) = .empty,
+    pw: u32 = 0,
+    ph: u32 = 0,
+    version: u32 = 0,
+    /// The size and the zoom that the engine has.
+    sent: [3]f32 = .{ 0, 0, 0 },
+    /// The commands of `bind`: the first byte is `j` for `-json` and `s`
+    /// for strings, then the command. One map type for `binds` and `ons`
+    /// keeps the code of the widget small.
+    binds: std.StringArrayHashMapUnmanaged([]u8) = .empty,
+    ons: std.StringArrayHashMapUnmanaged([]u8) = .empty,
+    requests: std.ArrayListUnmanaged(*Request) = .empty,
+    next_request: u32 = 1,
+    /// The time of `created`, for ZTK_WEBVIEW_STATS.
+    created_us: i64 = 0,
+    /// Set by `teardown`: a wait ends with `ZTK WEBVIEW DESTROYED`.
+    gone: bool = false,
+};
+
+
+fn data(w: *const Widget) *Data {
+    return @ptrCast(@alignCast(w.data.?));
+}
+
+fn text(w: *const Widget, comptime name: []const u8) []const u8 {
+    return options.get(w, name).text;
+}
+
+fn optBool(w: *const Widget, comptime name: []const u8) bool {
+    return switch (options.get(w, name).value) {
+        .boolean => |b| b,
+        .int => |n| n != 0,
+        else => false,
+    };
+}
+
+fn optPixels(w: *const Widget, comptime name: []const u8, default: i32) i32 {
+    return switch (options.get(w, name).value) {
+        .pixels => |p| p,
+        .int => |n| @intCast(std.math.clamp(n, 0, 1 << 20)),
+        else => default,
+    };
+}
+
+/// The widgets of the views, by the id of the hub. Only the main thread
+/// reads it.
+var live: std.ArrayListUnmanaged(*Widget) = .empty;
+
+fn init(w: *Widget) anyerror!void {
+    const app = w.app;
+    const d = try app.gpa.create(Data);
+    errdefer app.gpa.destroy(d);
+    // No engine until `created` checks the grant.
+    d.* = .{ .placeholder = true, .gone = true };
+    d.id = try hub.register(app);
+    w.data = d;
+    try live.append(app.gpa, w);
+    app.inbox_drain = drain;
+}
+
+fn envOn(comptime name: [:0]const u8) bool {
+    if (comptime builtin.os.tag == .windows or builtin.cpu.arch.isWasm()) return false;
+    const v = std.c.getenv(name) orelse return false;
+    return std.mem.eql(u8, std.mem.span(v), "1");
+}
+
+fn deinit(w: *Widget) void {
+    const d = data(w);
+    const gpa = w.app.gpa;
+    d.url.deinit(gpa);
+    d.title.deinit(gpa);
+    d.pixels.deinit(gpa);
+    freeMap(gpa, &d.binds);
+    freeMap(gpa, &d.ons);
+    for (d.requests.items) |r| freeRequest(w.app, r);
+    d.requests.deinit(gpa);
+    gpa.destroy(d);
+    w.data = null;
+}
+
+fn freeMap(gpa: std.mem.Allocator, map: *std.StringArrayHashMapUnmanaged([]u8)) void {
+    var i = map.iterator();
+    while (i.next()) |e| {
+        gpa.free(e.key_ptr.*);
+        gpa.free(e.value_ptr.*);
+    }
+    map.deinit(gpa);
+}
+
+fn freeRequest(app: *App, r: *Request) void {
+    app.gpa.free(r.command);
+    app.gpa.free(r.errcommand);
+    app.gpa.free(r.value);
+    app.gpa.destroy(r);
+}
+
+fn teardown(w: *Widget) void {
+    const d = data(w);
+    d.gone = true;
+    if (d.view) |v| {
+        engine.destroy(v);
+        w.app.inbox_sources -|= 1;
+    }
+    d.view = null;
+    hub.unregister(d.id);
+    for (live.items, 0..) |x, i| if (x == w) {
+        _ = live.swapRemove(i);
+        break;
+    };
+    // The list is on the allocator of the app: an app that ends keeps no block of it.
+    if (live.items.len == 0) {
+        live.deinit(w.app.gpa);
+        live = .empty;
+    }
+    // The requests that wait in `wait` end there; the others owe nothing now.
+    var i: usize = 0;
+    while (i < d.requests.items.len) {
+        const r = d.requests.items[i];
+        if (r.owed) w.app.inbox_owed -|= 1;
+        r.owed = false;
+        if (r.sync) {
+            r.done = true;
+            i += 1;
+        } else {
+            freeRequest(w.app, r);
+            _ = d.requests.orderedRemove(i);
+        }
+    }
+}
+
+fn created(w: *Widget) ztcl.Error!void {
+    const d = data(w);
+    const app = w.app;
+    if (!app.webview_allowed) return app.it.failCode("ZTK WEBVIEW GRANT", "ztk::webview: the web view needs a grant of the embedder (ztk --allow webview)", .{});
+    // The headless backend shows the placeholder, unless a test asks for
+    // the engine (tests/webview.sh).
+    const headless = std.mem.eql(u8, app.platform.vtable.name, "headless");
+    if (!headless or envOn("ZTK_WEBVIEW_ENGINE")) {
+        engine.open() catch return app.it.failCode("ZTK WEBVIEW UNAVAILABLE", "ztk::webview: {s}", .{engine.reason()});
+        d.placeholder = false;
+    }
+    d.gone = false;
+    d.created_us = app.platform.nowUs();
+    if (d.placeholder) {
+        const u = if (text(w, "-url").len > 0) text(w, "-url") else if (text(w, "-html").len > 0) "about:blank" else "";
+        try setText(w.app, &d.url, u);
+    }
+}
+
+fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
+    const d = data(w);
+    for (changed) |i| {
+        const n = w.class.specs[i].name;
+        if (std.mem.eql(u8, n, "-width") or std.mem.eql(u8, n, "-height")) w.invalidate(.{ .measure = true, .layout = true });
+        if (d.view) |v| {
+            if (std.mem.eql(u8, n, "-url") and text(w, "-url").len > 0) engine.load(v, text(w, "-url"));
+            if (std.mem.eql(u8, n, "-html") and text(w, "-html").len > 0) engine.html(v, text(w, "-html"), "");
+            if (std.mem.eql(u8, n, "-navigate")) engine.setIntercept(v, text(w, "-navigate").len > 0);
+            if (std.mem.eql(u8, n, "-devtools")) engine.setDevtools(v, optBool(w, "-devtools"));
+        } else if (d.placeholder and (std.mem.eql(u8, n, "-url") or std.mem.eql(u8, n, "-html"))) {
+            try setText(w.app, &d.url, if (std.mem.eql(u8, n, "-url")) text(w, "-url") else "about:blank");
+            w.invalidate(.{});
+        }
+    }
+}
+
+fn setText(app: *App, list: *std.ArrayListUnmanaged(u8), s: []const u8) ztcl.Error!void {
+    list.clearRetainingCapacity();
+    list.appendSlice(app.gpa, s) catch return error.OutOfMemory;
+}
+
+/// Makes the view of the engine, at the first paint or at the first
+/// call that needs it. Gives null for the placeholder.
+fn ensureView(w: *Widget) ?*engine.View {
+    const d = data(w);
+    if (d.view) |v| return v;
+    if (d.placeholder or d.gone) return null;
+    const st = &w.style;
+    const bg = st.background;
+    const v = engine.create(d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = .{ bg.r, bg.g, bg.b, 255 } }) catch return null;
+    d.view = v;
+    w.app.inbox_sources += 1;
+    if (text(w, "-url").len > 0) {
+        engine.load(v, text(w, "-url"));
+    } else if (text(w, "-html").len > 0) {
+        engine.html(v, text(w, "-html"), "");
+    }
+    return v;
+}
+
+fn measure(w: *Widget) geom.Size {
+    w.app.ensureStyle(w);
+    const ins = paint.insets(&w.style);
+    return .{ .w = num.add(optPixels(w, "-width", 400), ins.horizontal()), .h = num.add(optPixels(w, "-height", 300), ins.vertical()) };
+}
+
+fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
+    const d = data(w);
+    const st = anim.shown(w.app, w);
+    try paint.box(w, b, st);
+    const r = paint.contentRect(w, st);
+    if (r.w <= 0 or r.h <= 0) return;
+    if (d.placeholder) {
+        const label = if (d.url.items.len > 0) d.url.items else "web view";
+        return paint.label(w, b, r, label, st, .center, .center);
+    }
+    if (ensureView(w)) |v| {
+        const lw: f32 = @floatFromInt(r.w);
+        const lh: f32 = @floatFromInt(r.h);
+        const zoom = @min(b.scale, @min(max_side / lw, max_side / lh));
+        const size = [3]f32{ @round(lw * zoom), @round(lh * zoom), zoom };
+        if (!std.mem.eql(f32, &size, &d.sent)) {
+            d.sent = size;
+            engine.resize(v, @intFromFloat(size[0]), @intFromFloat(size[1]), zoom);
+        }
+    }
+    if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
+    const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
+    _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(r), st.opacity, false);
+}
+
+// ---- Input ----
+
+fn engineMods(m: event.Mods) engine.Mods {
+    return .{ .shift = m.shift, .lock = m.lock, .control = m.control, .alt = m.mod1, .super = m.mod4 };
+}
+
+fn onEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
+    if (!w.alive()) return;
+    const d = data(w);
+    const v = d.view orelse return;
+    const r = paint.contentRect(w, &w.style);
+    const x: f32 = @floatFromInt(ev.x - r.x);
+    const y: f32 = @floatFromInt(ev.y - r.y);
+    const m = engineMods(ev.mods);
+    switch (ev.type) {
+        .motion => engine.pointer(v, .motion, x, y, 0, 0, m),
+        .enter => engine.pointer(v, .enter, x, y, 0, 0, m),
+        .leave => engine.pointer(v, .leave, x, y, 0, 0, m),
+        .button_press => {
+            if (ev.button == 4 or ev.button == 5) return engine.scroll(v, x, y, 0, if (ev.button == 4) -1 else 1, m);
+            if (focus_mod.accepts(w)) focus_mod.set(w.app, w);
+            engine.pointer(v, .press, x, y, ev.button, ev.count, m);
+        },
+        .button_release => if (ev.button < 4) engine.pointer(v, .release, x, y, ev.button, 1, m),
+        .mouse_wheel => engine.scroll(v, x, y, 0, -ev.delta / 120, m),
+        .touchpad_scroll => {
+            const dx: f32 = @floatFromInt(@as(i16, @truncate(ev.touch >> 16)));
+            const dy: f32 = @floatFromInt(@as(i16, @truncate(ev.touch)));
+            engine.scroll(v, x, y, -dx / 40, -dy / 40, m);
+        },
+        .key_press, .key_release => engine.key(v, ev.type == .key_press, ev.keysym, ev.text, m),
+        .focus_in => engine.focus(v, true),
+        .focus_out => engine.focus(v, false),
+        else => {},
+    }
+}
+
+// ---- Messages of the engine ----
+
+/// The drain hook of the app: the messages of the views of this app.
+fn drain(app: *App) bool {
+    var msgs: std.ArrayListUnmanaged(hub.Msg) = .empty;
+    defer hub.freeList(&msgs);
+    hub.take(app, &msgs);
+    var ran = false;
+    for (msgs.items) |m| {
+        const w = for (live.items) |x| {
+            if (x.app == app and x.alive() and data(x).id == m.view) break x;
+        } else continue;
+        app.enter();
+        defer app.leave();
+        handle(w, m) catch {};
+        ran = true;
+    }
+    return ran;
+}
+
+fn handle(w: *Widget, m: hub.Msg) !void {
+    const d = data(w);
+    const app = w.app;
+    switch (m.kind) {
+        .frame => {
+            const v = d.view orelse return;
+            if (engine.takeFrame(v, &d.pixels, app.gpa)) |size| {
+                if (d.version == 0 and envOn("ZTK_WEBVIEW_STATS")) std.debug.print("ztk::webview: first frame {d}x{d} at {d} ms\n", .{ size[0], size[1], @divTrunc(app.platform.nowUs() - d.created_us, 1000) });
+                d.pw = size[0];
+                d.ph = size[1];
+                d.version +%= 1;
+                w.invalidate(.{});
+            }
+        },
+        .title => {
+            try setText(app, &d.title, m.text);
+            app.virtualEventData(w, "WebviewTitle", m.text);
+        },
+        .url => {
+            try setText(app, &d.url, m.text);
+            app.virtualEventData(w, "WebviewNavigate", m.text);
+        },
+        .loaded => app.virtualEventData(w, "WebviewLoaded", m.text),
+        .navigate => {
+            const allow = navigate(w, m.text);
+            if (d.view) |v| engine.decide(v, m.token, allow);
+        },
+        .crashed => {},
+        .message => try message(w, m.text),
+    }
+}
+
+/// Runs `-navigate` with the URL. False blocks the navigation.
+fn navigate(w: *Widget, target: []const u8) bool {
+    const app = w.app;
+    const it = app.it;
+    const cmd = text(w, "-navigate");
+    if (cmd.len == 0) return true;
+    const a = it.alloc();
+    const words = commandWords(it, cmd, &.{.{ .str = a.dupe(u8, target) catch return false }}) catch return false;
+    const res = callGlobal(app, words) catch |e| {
+        app.backgroundError(e);
+        return false;
+    };
+    const s = it.str(res) catch return false;
+    return options.parseBool(s) orelse true;
+}
+
+/// The words of a command prefix with `extra` appended.
+fn commandWords(it: *ztcl.Interp, prefix: []const u8, extra: []const Value) ztcl.Error![]const Value {
+    const a = it.alloc();
+    const head = try it.list(.{ .str = prefix });
+    const out = try a.alloc(Value, head.len + extra.len);
+    @memcpy(out[0..head.len], head);
+    @memcpy(out[head.len..], extra);
+    return out;
+}
+
+/// Calls the words at the global level, as a callback of the event loop.
+fn callGlobal(app: *App, words: []const Value) ztcl.Error!Value {
+    const it = app.it;
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+    }
+    return it.callWords(words);
+}
+
+/// The value of the key `k` of a dict, or null.
+fn dictGet(it: *ztcl.Interp, dict: []const Value, k: []const u8) ?Value {
+    var i: usize = 0;
+    while (i + 1 < dict.len) : (i += 2) {
+        const key = it.str(dict[i]) catch return null;
+        if (std.mem.eql(u8, key, k)) return dict[i + 1];
+    }
+    return null;
+}
+
+fn message(w: *Widget, json: []const u8) !void {
+    const app = w.app;
+    const it = app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    // The strings of the parsed values point into the text, and a script
+    // can keep them in a variable, so the text goes into the arena of
+    // the interpreter first.
+    const owned = it.alloc().dupe(u8, json) catch return error.OutOfMemory;
+    const parsed = ztcl.json.build.parse(it, owned, .{ .null_value = Value.empty }) catch return;
+    const dict = it.list(parsed) catch return;
+    const t = it.str(dictGet(it, dict, "t") orelse return) catch return;
+    if (std.mem.eql(u8, t, "c")) return pageCall(w, dict);
+    if (std.mem.eql(u8, t, "e")) {
+        const name = it.str(dictGet(it, dict, "n") orelse return) catch return;
+        const cmd = data(w).ons.get(name) orelse return;
+        const words = try commandWords(it, cmd, &.{dictGet(it, dict, "d") orelse Value.empty});
+        _ = callGlobal(app, words) catch |e| app.backgroundError(e);
+        return;
+    }
+    if (std.mem.eql(u8, t, "r")) return answer(w, dict);
+}
+
+/// `ztk.call(NAME, ...)` of the page.
+fn pageCall(w: *Widget, dict: []const Value) !void {
+    const app = w.app;
+    const it = app.it;
+    const d = data(w);
+    const id = it.int(dictGet(it, dict, "i") orelse return) catch return;
+    const name = it.str(dictGet(it, dict, "n") orelse return) catch return;
+    const args = it.list(dictGet(it, dict, "a") orelse Value.empty) catch return;
+    var js: std.ArrayList(u8) = .empty;
+    const a = it.alloc();
+    const b = d.binds.get(name) orelse {
+        try js.print(a, "ztk._r({d},false,", .{id});
+        try jsonString(a, &js, "ztk.call: no command for the name \"");
+        js.items.len -= 1;
+        try jsonEscape(a, &js, name);
+        try js.appendSlice(a, "\\\"\",\"ZTK WEBVIEW NONAME\")");
+        return run(w, js.items);
+    };
+    const words = try commandWords(it, b[1..], args);
+    if (callGlobal(app, words)) |res| {
+        const s = try it.str(res);
+        try js.print(a, "ztk._r({d},true,", .{id});
+        if (b[0] == 'j') {
+            if (!validJson(it, s)) {
+                js.clearRetainingCapacity();
+                try js.print(a, "ztk._r({d},false,", .{id});
+                try jsonString(a, &js, "ztk::webview: the result of the command is not JSON text");
+                try js.appendSlice(a, ",\"ZTK WEBVIEW JSON\")");
+                return run(w, js.items);
+            }
+            try js.appendSlice(a, s);
+        } else try jsonString(a, &js, s);
+        try js.appendSlice(a, ")");
+    } else |e| {
+        if (e != error.TclError) return e;
+        it.finishError() catch {};
+        const msg = it.str(it.result) catch "";
+        const code = it.str(it.error_code) catch "";
+        try js.print(a, "ztk._r({d},false,", .{id});
+        try jsonString(a, &js, msg);
+        try js.append(a, ',');
+        try jsonString(a, &js, code);
+        try js.append(a, ')');
+    }
+    return run(w, js.items);
+}
+
+fn run(w: *Widget, js: []const u8) void {
+    if (data(w).view) |v| engine.run(v, js);
+}
+
+fn validJson(it: *ztcl.Interp, s: []const u8) bool {
+    const saved = it.result;
+    defer it.result = saved;
+    ztcl.json.build.validate(it, s, .{}) catch return false;
+    return true;
+}
+
+/// The answer of `eval` or `call`.
+fn answer(w: *Widget, dict: []const Value) !void {
+    const app = w.app;
+    const it = app.it;
+    const d = data(w);
+    const id = it.int(dictGet(it, dict, "i") orelse return) catch return;
+    const ok_word = it.str(dictGet(it, dict, "ok") orelse return) catch return;
+    const ok = std.mem.eql(u8, ok_word, "true");
+    const value = try it.str(dictGet(it, dict, "v") orelse Value.empty);
+    const idx = for (d.requests.items, 0..) |r, i| {
+        if (r.id == id) break i;
+    } else return;
+    const r = d.requests.items[idx];
+    if (r.owed) app.inbox_owed -|= 1;
+    r.owed = false;
+    if (r.sync) {
+        r.done = true;
+        r.ok = ok;
+        r.value = app.gpa.dupe(u8, value) catch return error.OutOfMemory;
+        return;
+    }
+    _ = d.requests.orderedRemove(idx);
+    defer freeRequest(app, r);
+    const cmd = if (ok) r.command else r.errcommand;
+    if (cmd.len == 0) {
+        if (ok) return;
+        app.backgroundError(it.failCode("ZTK WEBVIEW JS", "{s}", .{value}));
+        return;
+    }
+    const a = it.alloc();
+    const words = try commandWords(it, cmd, &.{.{ .str = try a.dupe(u8, value) }});
+    _ = callGlobal(app, words) catch |e| app.backgroundError(e);
+}
+
+// ---- JSON text ----
+
+fn jsonEscape(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !void {
+    for (s) |c| switch (c) {
+        '"' => try out.appendSlice(a, "\\\""),
+        '\\' => try out.appendSlice(a, "\\\\"),
+        '\n' => try out.appendSlice(a, "\\n"),
+        '\r' => try out.appendSlice(a, "\\r"),
+        '\t' => try out.appendSlice(a, "\\t"),
+        0...8, 11, 12, 14...0x1f, 0x7f => try out.print(a, "\\u{x:0>4}", .{c}),
+        else => try out.append(a, c),
+    };
+}
+
+/// Appends `s` as a JSON string. U+2028 and U+2029 are escaped too, so
+/// the text is also a JavaScript string in each engine.
+fn jsonString(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !void {
+    try out.append(a, '"');
+    var i: usize = 0;
+    while (i < s.len) {
+        if (i + 2 < s.len and s[i] == 0xe2 and s[i + 1] == 0x80 and (s[i + 2] == 0xa8 or s[i + 2] == 0xa9)) {
+            try out.appendSlice(a, if (s[i + 2] == 0xa8) "\\u2028" else "\\u2029");
+            i += 3;
+            continue;
+        }
+        try jsonEscape(a, out, s[i .. i + 1]);
+        i += 1;
+    }
+    try out.append(a, '"');
+}
+
+// ---- Subcommands ----
+
+fn wrong(it: *ztcl.Interp, w: *Widget, comptime usage: []const u8) ztcl.Error {
+    return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{w.path});
+}
+
+fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+    const d = data(w);
+    const app = w.app;
+    const sub = try it.str(argv[1]);
+    const a = it.alloc();
+    const eq = std.mem.eql;
+    if (eq(u8, sub, "load")) {
+        if (argv.len != 3) return wrong(it, w, "load url");
+        load(w, .{ .url = try it.str(argv[2]) }) catch return error.OutOfMemory;
+        return Value.empty;
+    }
+    if (eq(u8, sub, "html")) {
+        if (argv.len != 3 and argv.len != 4) return wrong(it, w, "html text ?baseurl?");
+        loadHtml(w, .{ .html = try it.str(argv[2]), .base = if (argv.len == 4) try it.str(argv[3]) else "" }) catch return error.OutOfMemory;
+        return Value.empty;
+    }
+    if (eq(u8, sub, "url")) {
+        if (argv.len != 2) return wrong(it, w, "url");
+        return .{ .str = try a.dupe(u8, d.url.items) };
+    }
+    if (eq(u8, sub, "title")) {
+        if (argv.len != 2) return wrong(it, w, "title");
+        return .{ .str = try a.dupe(u8, d.title.items) };
+    }
+    if (eq(u8, sub, "engine")) {
+        if (argv.len != 2) return wrong(it, w, "engine");
+        return .{ .str = if (d.placeholder) "none" else engine.name() };
+    }
+    if (eq(u8, sub, "back") or eq(u8, sub, "forward") or eq(u8, sub, "reload") or eq(u8, sub, "stop")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, sub });
+        if (ensureView(w)) |v| {
+            if (eq(u8, sub, "back")) engine.back(v) else if (eq(u8, sub, "forward")) engine.forward(v) else if (eq(u8, sub, "reload")) engine.reload(v) else engine.stop(v);
+        }
+        return Value.empty;
+    }
+    if (eq(u8, sub, "bind")) return bindSub(w, it, argv);
+    if (eq(u8, sub, "on")) {
+        if (argv.len != 3 and argv.len != 4) return wrong(it, w, "on event ?cmd?");
+        const name = try it.str(argv[2]);
+        if (argv.len == 3) return .{ .str = if (d.ons.get(name)) |c| try a.dupe(u8, c) else "" };
+        const cmd = try it.str(argv[3]);
+        try putOwned(app, &d.ons, name, cmd);
+        return Value.empty;
+    }
+    if (eq(u8, sub, "emit")) {
+        var i: usize = 2;
+        var json = false;
+        if (i < argv.len and eq(u8, try it.str(argv[i]), "-json")) {
+            json = true;
+            i += 1;
+        }
+        if (argv.len - i != 1 and argv.len - i != 2) return wrong(it, w, "emit ?-json? event ?data?");
+        var js: std.ArrayList(u8) = .empty;
+        try js.appendSlice(a, "ztk._e(");
+        try jsonString(a, &js, try it.str(argv[i]));
+        try js.append(a, ',');
+        const dv = if (argv.len - i == 2) try it.str(argv[i + 1]) else "";
+        if (json) {
+            if (!validJson(it, dv)) return badJson(it, dv);
+            try js.appendSlice(a, dv);
+        } else try jsonString(a, &js, dv);
+        try js.append(a, ')');
+        if (ensureView(w)) |v| engine.run(v, js.items);
+        return Value.empty;
+    }
+    if (eq(u8, sub, "eval") or eq(u8, sub, "call")) return request(w, it, argv, eq(u8, sub, "call"));
+    return null;
+}
+
+fn badJson(it: *ztcl.Interp, s: []const u8) ztcl.Error {
+    return it.failCode("ZTK WEBVIEW JSON", "ztk::webview: bad JSON text \"{s}\"", .{s[0..@min(s.len, 60)]});
+}
+
+fn putOwned(app: *App, map: *std.StringArrayHashMapUnmanaged([]u8), name: []const u8, cmd: []const u8) ztcl.Error!void {
+    const gpa = app.gpa;
+    if (map.fetchSwapRemove(name)) |old| {
+        gpa.free(old.key);
+        gpa.free(old.value);
+    }
+    if (cmd.len == 0) return;
+    const k = gpa.dupe(u8, name) catch return error.OutOfMemory;
+    errdefer gpa.free(k);
+    const c = gpa.dupe(u8, cmd) catch return error.OutOfMemory;
+    map.put(gpa, k, c) catch {
+        gpa.free(c);
+        return error.OutOfMemory;
+    };
+}
+
+fn bindSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+    const d = data(w);
+    var i: usize = 2;
+    var json = false;
+    if (i < argv.len and std.mem.eql(u8, try it.str(argv[i]), "-json")) {
+        json = true;
+        i += 1;
+    }
+    if (argv.len - i != 1 and argv.len - i != 2) return wrong(it, w, "bind ?-json? name ?cmd?");
+    const name = try it.str(argv[i]);
+    if (argv.len - i == 1) return .{ .str = if (d.binds.get(name)) |b| try it.alloc().dupe(u8, b[1..]) else "" };
+    const cmd = try it.str(argv[i + 1]);
+    const tagged = if (cmd.len == 0) "" else try std.mem.concat(it.alloc(), u8, &.{ if (json) "j" else "s", cmd });
+    try putOwned(w.app, &d.binds, name, tagged);
+    return Value.empty;
+}
+
+/// `eval` and `call`.
+fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztcl.Error!?Value {
+    const d = data(w);
+    const app = w.app;
+    const a = it.alloc();
+    const usage = if (is_call) "call ?-json? ?-command cmd? ?-errorcommand cmd? ?-timeout ms? function ?arg ...?" else "eval ?-command cmd? ?-errorcommand cmd? ?-timeout ms? script";
+    var command: []const u8 = "";
+    var errcommand: []const u8 = "";
+    var timeout_ms: i64 = 10_000;
+    var json = false;
+    var i: usize = 2;
+    while (i < argv.len) {
+        const o = try it.str(argv[i]);
+        if (o.len == 0 or o[0] != '-') break;
+        if (std.mem.eql(u8, o, "--")) {
+            i += 1;
+            break;
+        }
+        if (is_call and std.mem.eql(u8, o, "-json")) {
+            json = true;
+            i += 1;
+            continue;
+        }
+        // A script of `eval` can start with "-": a word that is no option
+        // is the script.
+        const known = std.mem.eql(u8, o, "-command") or std.mem.eql(u8, o, "-errorcommand") or std.mem.eql(u8, o, "-timeout");
+        if (!known) {
+            if (!is_call and i + 1 == argv.len) break;
+            return it.fail("bad option \"{s}\": must be {s}-command, -errorcommand, or -timeout", .{ o, if (is_call) "-json, " else "" });
+        }
+        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{o});
+        if (std.mem.eql(u8, o, "-command")) command = try it.str(argv[i + 1]);
+        if (std.mem.eql(u8, o, "-errorcommand")) errcommand = try it.str(argv[i + 1]);
+        if (std.mem.eql(u8, o, "-timeout")) timeout_ms = try it.int(argv[i + 1]);
+        i += 2;
+    }
+    if (is_call and i >= argv.len) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
+    if (!is_call and i + 1 != argv.len) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
+    const v = ensureView(w) orelse return it.failCode("ZTK WEBVIEW NOENGINE", "ztk::webview: the placeholder runs no JavaScript", .{});
+    const r = app.gpa.create(Request) catch return error.OutOfMemory;
+    r.* = .{ .id = d.next_request, .sync = command.len == 0 and errcommand.len == 0 };
+    d.next_request +%= 1;
+    r.command = app.gpa.dupe(u8, command) catch {
+        app.gpa.destroy(r);
+        return error.OutOfMemory;
+    };
+    r.errcommand = app.gpa.dupe(u8, errcommand) catch {
+        freeRequest(app, r);
+        return error.OutOfMemory;
+    };
+    d.requests.append(app.gpa, r) catch {
+        freeRequest(app, r);
+        return error.OutOfMemory;
+    };
+    var js: std.ArrayList(u8) = .empty;
+    if (is_call) {
+        try js.print(a, "ztk._f({d},", .{r.id});
+        try jsonString(a, &js, try it.str(argv[i]));
+        try js.appendSlice(a, ",[");
+        for (argv[i + 1 ..], 0..) |arg, k| {
+            if (k > 0) try js.append(a, ',');
+            const s = try it.str(arg);
+            if (json) {
+                if (!validJson(it, s)) {
+                    dropRequest(w, r);
+                    return badJson(it, s);
+                }
+                try js.appendSlice(a, s);
+            } else try jsonString(a, &js, s);
+        }
+        try js.appendSlice(a, "])");
+    } else {
+        try js.print(a, "ztk._x({d},", .{r.id});
+        try jsonString(a, &js, try it.str(argv[i]));
+        try js.append(a, ')');
+    }
+    app.inbox_owed += 1;
+    engine.run(v, js.items);
+    if (!r.sync) return Value.empty;
+    return try wait(w, r, timeout_ms);
+}
+
+fn dropRequest(w: *Widget, r: *Request) void {
+    const d = data(w);
+    for (d.requests.items, 0..) |x, k| if (x == r) {
+        _ = d.requests.orderedRemove(k);
+        break;
+    };
+    freeRequest(w.app, r);
+}
+
+fn wakeUp(_: ?*anyopaque) void {}
+
+/// Runs the events of the app until the answer of `r` comes.
+fn wait(w: *Widget, r: *Request, timeout_ms: i64) ztcl.Error!Value {
+    const app = w.app;
+    const it = app.it;
+    const d = data(w);
+    const deadline = app.loop.clock.now(app.loop.clock.ctx) +| @max(timeout_ms, 0) *| 1000;
+    const timer = app.loop.addNative(@max(timeout_ms, 0) *| 1000, wakeUp, null) catch null;
+    defer if (timer) |t| {
+        _ = app.loop.cancel(t);
+    };
+    app.enter();
+    defer app.leave();
+    while (!r.done) {
+        if (app.loop.clock.now(app.loop.clock.ctx) >= deadline) {
+            // A late answer of the page has no command and goes nowhere.
+            r.sync = false;
+            r.owed = false;
+            app.inbox_owed -|= 1;
+            return it.failCode("ZTK WEBVIEW TIMEOUT", "ztk::webview: no answer from the page in {d} ms", .{timeout_ms});
+        }
+        _ = try app.doOneEvent(true);
+    }
+    defer dropRequest(w, r);
+    if (d.gone) return it.failCode("ZTK WEBVIEW DESTROYED", "ztk::webview: the widget was destroyed", .{});
+    if (!r.ok) return it.failCode("ZTK WEBVIEW JS", "{s}", .{r.value});
+    return .{ .str = try it.alloc().dupe(u8, r.value) };
+}
+
+pub fn register(app: *App) !void {
+    try app.it.register("ztk::webview", widget.classCommand(&class));
+    try app.classes.put(app.gpa, "ztk::webview", &class);
+}
+
+test "webview: JSON strings escape quotes, controls, and U+2028" {
+    const a = std.testing.allocator;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(a);
+    try jsonString(a, &out, "a\"b\\c\n\x01\u{2028}é");
+    try std.testing.expectEqualStrings("\"a\\\"b\\\\c\\n\\u0001\\u2028é\"", out.items);
+}
+
+// ---- Native calls (src/api/widgets/webview.zig) ----
+
+pub const Error = error{
+    /// The widget is not a web view.
+    NotAWebview,
+};
+
+/// A page: a URL for `load`, or the text of a page and its base URL for
+/// `loadHtml`.
+pub const Page = struct {
+    url: []const u8 = "",
+    html: []const u8 = "",
+    /// The URL that relative links of `html` resolve against. Empty is `about:blank`.
+    base: []const u8 = "",
+};
+
+/// An event for the listeners of `ztk.on(name, fn)` of the page.
+pub const Event = struct {
+    name: []const u8 = "",
+    /// The data, a string in the page.
+    value: []const u8 = "",
+};
+
+/// A script of the page.
+pub const Script = struct {
+    text: []const u8 = "",
+};
+
+fn check(w: *Widget) Error!*Data {
+    if (w.class != &class or w.data == null) return error.NotAWebview;
+    return data(w);
+}
+
+/// Loads the page of `page.url`, as `load URL`.
+pub fn load(w: *Widget, page: Page) (Error || error{OutOfMemory})!void {
+    const d = try check(w);
+    if (ensureView(w)) |v| engine.load(v, page.url) else setText(w.app, &d.url, page.url) catch return error.OutOfMemory;
+    w.invalidate(.{});
+}
+
+/// Shows `page.html` as a page with the base URL `page.base`, as `html TEXT ?BASEURL?`.
+pub fn loadHtml(w: *Widget, page: Page) (Error || error{OutOfMemory})!void {
+    const d = try check(w);
+    if (ensureView(w)) |v| engine.html(v, page.html, page.base) else setText(w.app, &d.url, if (page.base.len > 0) page.base else "about:blank") catch return error.OutOfMemory;
+    w.invalidate(.{});
+}
+
+/// Moves back in the history.
+pub fn back(w: *Widget) Error!void {
+    _ = try check(w);
+    if (ensureView(w)) |v| engine.back(v);
+}
+
+/// Moves forward in the history.
+pub fn forward(w: *Widget) Error!void {
+    _ = try check(w);
+    if (ensureView(w)) |v| engine.forward(v);
+}
+
+/// Loads the page again.
+pub fn reload(w: *Widget) Error!void {
+    _ = try check(w);
+    if (ensureView(w)) |v| engine.reload(v);
+}
+
+/// Stops the load of the page.
+pub fn stop(w: *Widget) Error!void {
+    _ = try check(w);
+    if (ensureView(w)) |v| engine.stop(v);
+}
+
+/// The URL of the page. Valid until the next event of the app.
+pub fn url(w: *Widget) Error![]const u8 {
+    return (try check(w)).url.items;
+}
+
+/// The title of the page. Valid until the next event of the app.
+pub fn title(w: *Widget) Error![]const u8 {
+    return (try check(w)).title.items;
+}
+
+/// Calls each listener of `ztk.on(ev.name, fn)` of the page with the string `ev.value`.
+pub fn emit(w: *Widget, ev: Event) (Error || error{OutOfMemory})!void {
+    _ = try check(w);
+    const v = ensureView(w) orelse return;
+    const gpa = w.app.gpa;
+    var js: std.ArrayList(u8) = .empty;
+    defer js.deinit(gpa);
+    try js.appendSlice(gpa, "ztk._e(");
+    try jsonString(gpa, &js, ev.name);
+    try js.append(gpa, ',');
+    try jsonString(gpa, &js, ev.value);
+    try js.append(gpa, ')');
+    engine.run(v, js.items);
+}
+
+/// Runs a script in the page and drops its value: `eval` with no answer.
+pub fn eval(w: *Widget, script: Script) Error!void {
+    _ = try check(w);
+    if (ensureView(w)) |v| engine.run(v, script.text);
+}
