@@ -23,8 +23,10 @@
 # result of each test in wish: file, kind, name, and the constraint of a
 # skip.
 #
-# It prints the count of each bucket, and with -o writes one line for each
-# test that does not pass: file, kind, name, count, bucket, reason.
+# It prints the count of each bucket, then the count of the open tests of
+# each area of tools/tksuite-areas.tsv, most first, as `area<TAB>NAME
+# <TAB>count`. With -o it writes one line for each test that does not
+# pass: file, kind, name, count, bucket, reason.
 
 set ROOT [file dirname [file dirname [file normalize [info script]]]]
 set BUCKETS {bug feature message platform internals fonts tcl}
@@ -213,6 +215,21 @@ foreach r $out {
 }
 foreach b $BUCKETS {puts "$b\t$totals($b)"}
 puts "total\t$all"
+# The open tests of each area.
+foreach r [rows [file join $ROOT tools/tksuite-areas.tsv]] {
+    set areaOf([lindex $r 0]) [lindex $r 1]
+    set byArea([lindex $r 1]) 0
+}
+foreach r $out {
+    set f [lindex $r 0]
+    if {![info exists areaOf($f)]} {error "tools/tksuite-areas.tsv has no area for $f"}
+    incr byArea($areaOf($f)) [lindex $r 3]
+}
+set areas {}
+foreach a [array names byArea] {lappend areas [list $a $byArea($a)]}
+foreach a [lsort -integer -decreasing -index 1 [lsort -index 0 $areas]] {
+    puts "area\t[lindex $a 0]\t[lindex $a 1]"
+}
 if {$outPath ne ""} {
     set ch [open $outPath w]
     fconfigure $ch -encoding utf-8
