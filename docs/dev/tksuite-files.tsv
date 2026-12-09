@@ -3,7 +3,7 @@
 # 2026-12-05 at commit ea23def, on Linux x86_64 (a cloud container).
 bell.test	8	5	3	0	0	ok
 bgerror.test	3	0	3	0	0	ok
-bind.test	544	295	242	7	0	ok
+bind.test	544	296	241	7	0	ok
 bitmap.test	7	1	1	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	56	22	29	5	0	ok
@@ -63,7 +63,7 @@ scrollbar.test	178	118	27	33	0	ok
 select.test	111	34	61	16	0	ok
 send.test	74	7	7	60	0	ok
 spinbox.test	318	233	58	27	0	ok
-text.test	692	513	172	7	0	ok
+text.test	692	548	137	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	112	282	3	0	ok
 textImage.test	26	23	2	1	0	ok
