@@ -178,6 +178,7 @@ A package is a large part of ztk that the `ztk` program does not hold, such as t
 | Package | Repository | What it is |
 |---|---|---|
 | `chromium` | `beetlebugorg/ztk-chromium` | The Chromium engine of `ztk::webview` (CEF), for Linux, macOS, and Windows |
+| `chromium-codecs` | `beetlebugorg/ztk-chromium-codecs` | The same engine with the codecs H.264 and AAC, for the video of MP4 files. These codecs are under patent licenses, so this package is a separate download. When it is installed, `-engine chromium` uses it in place of `chromium`. |
 
 The folder of a version is `packages/NAME/VERSION/TARGET/` in the cache of ztk: `~/.cache/ztk/` on Linux, `~/Library/Caches/ztk/` on macOS, and `%LOCALAPPDATA%\ztk\` on Windows. Each folder has the file `package.json`. A phone has no packages, because an app store does not allow a download of code.
 

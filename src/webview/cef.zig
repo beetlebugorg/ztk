@@ -72,7 +72,9 @@ fn setReason(comptime fmt: []const u8, args: anytype) void {
 }
 
 /// The folder of the newest version of the package in the cache, or
-/// null. The cache comes from HOME, XDG_CACHE_HOME, and LOCALAPPDATA.
+/// null. The package `chromium-codecs` (H.264 and AAC, ztk#1900) comes
+/// first when it is installed, then `chromium`. The cache comes from
+/// HOME, XDG_CACHE_HOME, and LOCALAPPDATA.
 pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
     if (comptime !builtin.link_libc) return null;
     const target = packages.hostTarget() orelse return null;
@@ -80,10 +82,12 @@ pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
     inline for (.{ "HOME", "XDG_CACHE_HOME", "LOCALAPPDATA" }) |k| {
         if (std.c.getenv(k)) |v| env.put(k, std.mem.span(v)) catch return null;
     }
-    const chromium = comptime packages.find("chromium").?;
-    const vs = packages.installed(chromium, io, a, &env, target) catch return null;
-    if (vs.len == 0) return null;
-    return packages.folder(chromium, a, &env, vs[0], target) catch null;
+    inline for (.{ "chromium-codecs", "chromium" }) |n| {
+        const p = comptime packages.find(n).?;
+        const vs = packages.installed(p, io, a, &env, target) catch &[_][]const u8{};
+        if (vs.len > 0) return packages.folder(p, a, &env, vs[0], target) catch null;
+    }
+    return null;
 }
 
 // ---- The library ----
@@ -340,8 +344,11 @@ fn start(io: std.Io, a: std.mem.Allocator, dir: []const u8) bool {
         setReason("the Chromium engine of {s} did not start (see {s}/cef.log)", .{ dir, profile });
         return false;
     }
-    const v = std.mem.trimStart(u8, std.fs.path.basename(std.fs.path.dirname(dir) orelse dir), "v");
-    version_text = std.fmt.bufPrint(&version_buf, "chromium {s}", .{v}) catch "chromium";
+    // The folder is packages/NAME/VERSION/TARGET.
+    const vdir = std.fs.path.dirname(dir) orelse dir;
+    const v = std.mem.trimStart(u8, std.fs.path.basename(vdir), "v");
+    const codecs = std.mem.eql(u8, std.fs.path.basename(std.fs.path.dirname(vdir) orelse vdir), "chromium-codecs");
+    version_text = std.fmt.bufPrint(&version_buf, "chromium {s}{s}", .{ v, if (codecs) " codecs" else "" }) catch "chromium";
     return true;
 }
 

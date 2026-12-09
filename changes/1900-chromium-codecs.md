@@ -1,0 +1,1 @@
+- **Web view:** The package `chromium-codecs` of `ztk get` is the Chromium engine with H.264 and AAC. When it is installed, `-engine chromium` uses it in place of `chromium`, and `.w engine` gives `chromium VERSION codecs`. `tests/webview-chromium.sh` with `ZTK_CEF_TEST_CODECS=1` checks that both codecs play.

@@ -142,6 +142,6 @@ The same measure with `-engine chromium` (Chromium 156, CEF 156.0.34, on the hea
 | The create to the first frame | 53 ms |
 | The create to `<<WebviewLoaded>>` | 158 ms |
 
-The first Chromium view of a program also starts Chromium itself. `tests/webview-chromium.sh` runs the contract and the input tests with Chromium.
+The package `chromium` plays VP8, VP9, AV1, Opus, Vorbis, FLAC, and MP3. For H.264 and AAC, the video of many MP4 files, install `chromium-codecs` (`ztk get chromium-codecs`): `-engine chromium` then uses it, and `.w engine` ends with `codecs`. H.265 plays only with a decoder of the hardware of the system. The first Chromium view of a program also starts Chromium itself. `tests/webview-chromium.sh` runs the contract and the input tests with Chromium.
 
 Run the measure again with `sh tests/webview.sh zig-out/bin/ztk tests/webview/bench.tcl`. The times of Windows come from the Windows backend: `zig-out/bin/ztk.exe --clock real --allow webview tests/webview/bench.tcl`. The headless backend of Windows waits for a tick of the timer (15.6 ms) at each round trip.
