@@ -829,7 +829,7 @@ jobs:
         run: zig build libztk
       - name: Test the Go binding
         working-directory: bindings/go
-        run: CGO_LDFLAGS="-L$GITHUB_WORKSPACE/zig-out/lib -Wl,-rpath,$GITHUB_WORKSPACE/zig-out/lib" go test ./...
+        run: PKG_CONFIG_PATH="$GITHUB_WORKSPACE/zig-out/lib/pkgconfig" go test ./...
       - name: Test the Rust binding
         working-directory: bindings/rust
         run: ZTK_LIB_DIR="$GITHUB_WORKSPACE/zig-out/lib" cargo test
