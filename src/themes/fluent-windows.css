@@ -243,6 +243,7 @@ Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
 
 Entry::placeholder, Spinbox::placeholder {
   color: var(--muted);
+  font-style: italic;
 }
 
 /* CheckBox and RadioButton: a box of 20 px with the corner of

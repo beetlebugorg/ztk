@@ -267,6 +267,7 @@ Entry:disabled, Spinbox:disabled {
 
 Entry::placeholder, Spinbox::placeholder {
   color: var(--placeholder);
+  font-style: italic;
 }
 
 /* The check box and the radio button (NSButton switch and radio,

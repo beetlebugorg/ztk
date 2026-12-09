@@ -42,6 +42,9 @@ pub const FontDesc = struct {
 
 pub const Numeric = enum { auto, tabular, proportional };
 
+/// The shear of a slanted font: tan 12°, the angle of most italics.
+pub const slant_shear: f32 = 0.2126;
+
 /// Logical pixels, rounded up.
 fn roundI16(v: f32) i16 {
     return @intFromFloat(std.math.clamp(@round(v), std.math.minInt(i16), std.math.maxInt(i16)));
@@ -85,6 +88,9 @@ pub const Font = struct {
     kern_cache: [256]KernEntry = @splat(.{}),
     /// Each ASCII digit has the width of the widest digit (`shape.tabulate`).
     tabular: bool = false,
+    /// An italic of a face with no italic: the atlas slants each glyph by
+    /// `slant_shear` (`atlas.glyphBitmap`).
+    slant: bool = false,
     /// For a font with tabular digits, the font with the same glyphs, and
     /// for that font, its twin with tabular digits (`Fonts.tabularOf`).
     base: ?*Font = null,
@@ -151,7 +157,7 @@ pub const Font = struct {
     }
 };
 
-const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0) };
+const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0), slant: bool = false };
 
 /// A line that `shape.cached` shaped, for the cache of `Fonts`.
 pub const ShapedRun = struct {
@@ -497,11 +503,13 @@ pub const Fonts = struct {
     fn link(f: *Fonts, font: *Font) !void {
         var prev = font;
         for (f.fallbacks.items, 0..) |face, k| {
-            const key: FontKey = .{ .face = @intCast(fallback_base + k), .size = @bitCast(font.size), .scale = @bitCast(font.scale) };
+            // A slanted font has slanted fallbacks, so a CJK hint of an
+            // italic part also slants.
+            const key: FontKey = .{ .face = @intCast(fallback_base + k), .size = @bitCast(font.size), .scale = @bitCast(font.scale), .slant = font.slant and !face.italic };
             const fb = f.cache.get(key) orelse blk: {
                 const x = try f.gpa.create(Font);
                 errdefer f.gpa.destroy(x);
-                x.* = .{ .face = face, .size = font.size, .scale = font.scale };
+                x.* = .{ .face = face, .size = font.size, .scale = font.scale, .slant = key.slant };
                 try f.cache.put(f.gpa, key, x);
                 break :blk x;
             };
@@ -560,11 +568,14 @@ pub const Fonts = struct {
         const face = f.faces.items[idx];
         var coords: [ttf.vary.max_axes]i16 = @splat(0);
         if (sys_face == null) weightCoords(face, desc.weight, &coords);
-        const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale), .coords = coords };
+        // An italic with no italic face gets a slant of the upright face,
+        // as a browser does. A face of the system slants its own glyphs.
+        const slant = desc.italic and sys_face == null and !face.italic;
+        const key: FontKey = if (sys_face) |id| .{ .face = 255, .size = @bitCast(size), .scale = @bitCast(safe_scale), .sys = id } else .{ .face = @intCast(idx), .size = @bitCast(size), .scale = @bitCast(safe_scale), .coords = coords, .slant = slant };
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
-        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = if (sys_face != null) f else null };
+        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = if (sys_face != null) f else null, .slant = slant };
         if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
             const adv = try f.gpa.alloc(i32, face.glyph_count);
             for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));

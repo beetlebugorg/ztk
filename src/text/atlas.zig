@@ -131,7 +131,9 @@ pub const Atlas = struct {
         if (font.system) |s| return s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x);
         const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
         defer o.deinit(gpa);
-        const bm = try raster.rasterize(gpa, o, font.unitScale(), sub_x);
+        const us = font.unitScale();
+        const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
+        const bm = try raster.rasterizeXf(gpa, o, .{ .a = us, .c = us * shear, .d = -us, .e = sub_x });
         // A pixel font has no anti-aliasing: a pixel is full when the
         // outline covers half of it or more.
         if (font.face.pixel) for (bm.pixels) |*p| {
@@ -168,13 +170,15 @@ pub const Atlas = struct {
         const s = font.unitScale();
         const dx = @cos(r);
         const dy = -@sin(r);
+        // A slanted font shears the glyph before the turn.
+        const k: f32 = if (font.slant) font_mod.slant_shear else 0;
         // The base line along (dx, dy), and the y of the font (up) along
         // (dy, -dx), the base line turned a quarter counterclockwise.
         const bm = try raster.rasterizeXf(a.gpa, o, .{
             .a = s * dx,
             .b = s * dy,
-            .c = s * dy,
-            .d = -s * dx,
+            .c = s * (dx * k + dy),
+            .d = s * (dy * k - dx),
             .e = @as(f32, @floatFromInt(sub_x)) * 0.25,
             .f = @as(f32, @floatFromInt(sub_y)) * 0.25,
         });

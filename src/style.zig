@@ -861,7 +861,7 @@ pub const StyleSet = struct {
         // Pass 1: the font. Pass 2: the other properties.
         for ([2]u8{ 0, 1 }) |pass| {
             for (matches_items) |m| for (m.decls) |d| {
-                const is_font = d.prop == .font_family or d.prop == .font_size or d.prop == .font_weight or d.prop == .font_variant_numeric;
+                const is_font = d.prop == .font_family or d.prop == .font_size or d.prop == .font_weight or d.prop == .font_style or d.prop == .font_variant_numeric;
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
@@ -1264,6 +1264,7 @@ const Ctx = struct {
                 .font_family => st.font.family = src.font.family,
                 .font_size => st.font.size = if (c.parent != null and isKeyword(v, "inherit")) c.parent_font_size else c.env.root_font_size,
                 .font_weight => st.font.weight = src.font.weight,
+                .font_style => st.font.italic = src.font.italic,
                 .font_variant_numeric => st.font.numeric = src.font.numeric,
                 .width_hold => st.width_hold = src.width_hold,
                 .layout_animation => st.layout_animation = src.layout_animation,
@@ -1386,6 +1387,15 @@ const Ctx = struct {
                         if (std.ascii.eqlIgnoreCase(n, "normal")) st.font.weight = 400 else if (std.ascii.eqlIgnoreCase(n, "bold")) st.font.weight = 700;
                     },
                     .number => |n| st.font.weight = @intFromFloat(num.clampF(n, 100, 900)),
+                    else => {},
+                };
+            },
+            .font_style => {
+                const t = trim(v);
+                if (t.len == 1) switch (t[0]) {
+                    .ident => |n| {
+                        if (std.ascii.eqlIgnoreCase(n, "italic") or std.ascii.eqlIgnoreCase(n, "oblique")) st.font.italic = true else if (std.ascii.eqlIgnoreCase(n, "normal")) st.font.italic = false;
+                    },
                     else => {},
                 };
             },

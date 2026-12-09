@@ -250,3 +250,36 @@ test "entry: the variable and the validation, as in wish" {
         };
     }
 }
+
+fn hintShot(h: *Harness, dark: bool) !void {
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = dark;
+    try h.initWith(null);
+    _ = try h.eval("wm geometry . 300x60; entry .e -show \u{2022} -placeholder Password; pack .e -padx 12 -pady 14 -fill x; focus .e");
+    try h.update();
+}
+
+test "entry2: a placeholder is italic and muted, after the caret, in light and dark (ztk#1965)" {
+    inline for (.{ false, true }) |dark| {
+        var h: Harness = undefined;
+        try hintShot(&h, dark);
+        defer h.deinit();
+        try @import("../testing.zig").expectGolden(if (dark) "entry-placeholder-dark" else "entry-placeholder-light", h.head.image(h.win).?, .{});
+    }
+}
+
+test "entry2: font-style of ::placeholder sets the slant of the hint" {
+    var h: Harness = undefined;
+    try hintShot(&h, false);
+    defer h.deinit();
+    const img = h.head.image(h.win).?;
+    const italic = try t.allocator.dupe(u8, img.pixels);
+    defer t.allocator.free(italic);
+    _ = try h.eval("ztk::style add {Entry::placeholder { font-style: normal }}");
+    try h.update();
+    try t.expect(!std.mem.eql(u8, italic, h.head.image(h.win).?.pixels));
+    _ = try h.eval("ztk::style add {Entry::placeholder { font-style: italic }}");
+    try h.update();
+    try t.expectEqualSlices(u8, italic, h.head.image(h.win).?.pixels);
+}
