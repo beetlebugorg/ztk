@@ -30,7 +30,10 @@ ttk::checkbutton .f.lf.wifi -text "Wi-Fi only" -style Switch.TCheckbutton -varia
 ttk::radiobutton .f.lf.s -text "Hourly" -variable every -value hour
 ttk::radiobutton .f.lf.m -text "Daily" -variable every -value day
 ttk::separator .f.lf.sep -orient horizontal
-ttk::button .f.lf.ok -text "Apply" -style Accent.TButton -command {.f.status configure -text "Saved for [.f.lf.name get]"}
+ttk::button .f.lf.ok -text "Apply" -style Accent.TButton -command {
+    set who [.f.lf.name get]
+    .f.status configure -text "Saved for $who"
+}
 ttk::label .f.status -text "Ready"
 ttk::sizegrip .f.grip
 .f.lf.name insert 0 "ada@example.com"

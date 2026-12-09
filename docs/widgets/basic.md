@@ -105,7 +105,7 @@ b.w.pack(Pack::default())?;
 ```tcl
 wm title . "Printer tips"
 labelframe .tip -text "Before you print" -padx 12 -pady 8
-message .tip.m -width 280 -text "Clean the bed with alcohol, and check that the filament turns freely on its spool. A first layer that sticks well saves the whole print."
+message .tip.m -width 280 -text "Clean the bed, and check that the filament turns freely."
 button .ok -text "Got it" -command {.tip configure -text "Tip read"}
 pack .tip.m -anchor w
 pack .tip -fill x -padx 16 -pady {16 8}
@@ -147,7 +147,7 @@ foreach {name text tip done} {
     ztk::tooltip .tools.$name $tip
     pack .tools.$name -side left -padx 4
 }
-set status "Rest the pointer on a button to see its tip."
+set status "Point at a button to see its tip."
 label .status -textvariable status
 ztk::class .status add muted
 pack .tools -anchor w -padx 12 -pady 12

@@ -118,9 +118,11 @@ ztk::style add {Label.muted { color: var(--muted); }}
 label .lc -text Copies
 spinbox .copies -from 1 -to 99 -width 6
 label .ls -text Paper
-spinbox .paper -values {A4 A5 Letter Legal} -state readonly -width 8
+spinbox .paper -values {A3 A4 A5 B5} -state readonly -width 8
 button .go -text Print -command {
-    .status configure -text "[.copies get] × [.paper get] sent to the printer"
+    set n [.copies get]
+    set paper [.paper get]
+    .status configure -text "$n × $paper sent to the printer"
 }
 ztk::class .go add primary
 label .status

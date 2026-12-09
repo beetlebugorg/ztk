@@ -18,7 +18,7 @@ ttk::panedwindow .p.right -orient vertical
 listbox .p.right.list -height 3
 .p.right.list insert end "Lunch on Friday?" "Your invoice for November" "Build 412 passed"
 .p.right.list selection set 0
-message .p.right.body -width 220 -text "Hi! Are you free for lunch on Friday at noon? The new place on Main Street has a terrace. Drag a sash to resize the panes."
+message .p.right.body -width 220 -text "Lunch on Friday at noon? Drag a sash to resize the panes."
 .p.right add .p.right.list -weight 1
 .p.right add .p.right.body -weight 2
 .p add .p.folders -stretch never

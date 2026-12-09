@@ -84,22 +84,22 @@ println!("{}", sound.get()?);
 
 ## radiobutton
 
-![A segmented control of PNG, JPEG, and WebP with PNG selected, the radio buttons Draft, Normal, and Best with Best selected, and the line PNG, best quality](../site/shots/widget-radiobutton-light.png)
+![A segmented control of PNG, JPEG, and WebP with PNG selected, the radio buttons Draft, Normal, and Best with Best selected, and the line PNG · Best](../site/shots/widget-radiobutton-light.png)
 
 <!-- widget: radiobutton; shot: update -->
 ```tcl
 wm title . "Export image"
 ztk::style add {Label.muted { color: var(--muted); }}
-proc show {} { .sum configure -text "$::format, [string tolower $::quality] quality" }
+proc show {} { .sum configure -text "$::format · $::quality" }
 frame .fmt
 foreach {w f} {png PNG jpeg JPEG webp WebP} {
     radiobutton .fmt.$w -text $f -variable format -value $f -indicatoron 0 -command show
     pack .fmt.$w -side left
 }
 pack .fmt -anchor w -padx 16 -pady {16 8}
-foreach q {Draft Normal Best} {
-    radiobutton .[string tolower $q] -text $q -variable quality -value $q -command show
-    pack .[string tolower $q] -anchor w -padx 16
+foreach {w q} {draft Draft normal Normal best Best} {
+    radiobutton .$w -text $q -variable quality -value $q -command show
+    pack .$w -anchor w -padx 16
 }
 label .sum
 ztk::class .sum add muted
