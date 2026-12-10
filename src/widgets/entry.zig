@@ -244,6 +244,7 @@ pub fn deinit(w: *Widget) void {
 /// Removes the timers and the trace when the widget is deleted. A new
 /// widget with the same path adds a trace with the same text.
 pub fn teardown(w: *Widget) void {
+    if (drag.widget == w) drag = .{};
     const d = dataOf(w);
     cancelTimer(w, d);
     spell_mod.set(w, &d.spell, false);
@@ -881,6 +882,29 @@ fn indexAtX(w: *Widget, x: i32) usize {
     }
     return chars;
 }
+
+/// The character that covers the point x, where `indexAtX` gives the
+/// nearest gap: a double click selects the word of that character, as
+/// the `@x` of Tk_ExposeIndex and EntryMouseSelect in Tk.
+fn charAtX(w: *Widget, x: i32) usize {
+    const idx = indexAtX(w, x);
+    if (idx == 0) return 0;
+    const d = dataOf(w);
+    const a = w.app.gpa;
+    const shown = shownText(w, a) catch return idx;
+    defer if (shown.ptr != d.edit.text().ptr) a.free(shown);
+    const mfont = scaleOne(w) orelse return idx;
+    var run = shape.shape(a, mfont, shown) catch return idx;
+    defer run.deinit(a);
+    const content = areas(w, &w.style).content;
+    const shift = justifyShift(w, run.width, content.w, insertWidth(w));
+    const gx = content.x + run.caretX(shown, shownByte(w, shown, idx)) - num.pxRound(d.view.pos) + shift;
+    return if (x < gx) idx - 1 else idx;
+}
+
+/// The mode of a drag after a press: a double click selects by words
+/// from the first word, as EntryMouseSelect of Tk.
+var drag: struct { widget: ?*Widget = null, word: bool = false, first: usize = 0, last: usize = 0 } = .{};
 
 /// Fails with the code `TK ENTRY WHAT` or `TK SPINBOX WHAT` of wish. A
 /// ttk widget gives `TTK ENTRY INDEX` for a bad index, and `NONE` for
@@ -1560,16 +1584,30 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         switch (act) {
             .click => {
                 if (w.state.disabled) return Value.empty;
+                drag = .{};
                 e.moveTo(idx, false);
                 if (focus.accepts(w)) focus.set(app, w);
             },
-            .drag => if (!w.state.disabled) e.moveTo(idx, true),
+            .drag => if (!w.state.disabled) {
+                if (drag.widget == w and drag.word) {
+                    // By words from the first word; the insert cursor
+                    // follows the pointer.
+                    var first = drag.first;
+                    var last = drag.last;
+                    if (idx < first) first = e.wordAt(idx)[0] else if (idx > last) last = e.wordAt(idx - 1)[1];
+                    e.select(first, last);
+                    e.caret = idx;
+                } else e.moveTo(idx, true);
+            },
             .extend => if (!w.state.disabled) e.moveTo(idx, true),
             .word => {
-                const r = e.wordAt(idx);
+                const r = e.wordAt(charAtX(w, x));
                 e.select(r[0], r[1]);
+                // The insert cursor goes to the end of the word, as the
+                // <Double-1> of Entry in Tk (sel.last; a text uses sel.first).
                 e.caret = r[1];
                 e.anchor = r[0];
+                drag = .{ .widget = w, .word = true, .first = r[0], .last = r[1] };
             },
             else => unreachable,
         }
