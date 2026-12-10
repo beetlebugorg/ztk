@@ -1,0 +1,1 @@
+- **place -in:** a widget placed in a descendant of its parent follows the widgets between the two: it moves when one of them moves, and it is unmapped while one of them is unmapped. `place forget` drops the options of the widget, so a later `place` starts from the defaults, as in Tk (geometry.test 14 of 14).
