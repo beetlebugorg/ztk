@@ -1,0 +1,1 @@
+- **Tk error texts of grab, grid, and scale:** the messages of `grab`, of `grid content`, `slaves`, `rowconfigure`, and `columnconfigure`, and of a scale variable with no number are now the same as in Tk.
