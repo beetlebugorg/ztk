@@ -8823,7 +8823,7 @@ unixWm.test	skip	unixWm-57.1	testmenubar
 unixWm.test	skip	unixWm-57.2	testmenubar
 unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
-unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
+unixWm.test	pass	unixWm-59.2	
 unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
 unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
