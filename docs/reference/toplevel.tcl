@@ -15,7 +15,7 @@ command toplevel {
         `-class`, `-colormap`, `-container`, `-screen`, `-use`, and `-visual` take a value only at the creation of the toplevel. `configure` of one of them gives an error. On the web, a second toplevel has no canvas of its own.
     }
     returns {PATHNAME.}
-    difference {ztk embeds no window of another program: each `-use` other than an empty string gives the error `couldn't create child of window`, which Tk 8.6.16 gives for an ID that is not a window.}
+    difference {ztk embeds no window: a `-use` with the ID of a ztk window that is not a container gives the error of Tk, and each other `-use` other than an empty string gives `couldn't create child of window`, which Tk 8.6.16 gives for an ID that is not a window.}
     difference {`-screen`, `-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     difference {The menu bar that ztk renders on Linux and the web is part of the toplevel, so `winfo height` of the toplevel includes the bar.}
     see {frame {toplevel configure}}
@@ -135,6 +135,7 @@ command toplevel {
         } {}
         error {toplevel .use2; .use2 configure -use 0x10} {can't modify -use option after widget is created} {TK FRAME CREATE_ONLY}
         error {toplevel .use3 -use 0x10} {couldn't create child of window "0x10"} {TK EMBED NO_TARGET}
+        error {frame .plain; toplevel .use4 -use [winfo id .plain]} {window ".plain" doesn't have -container option set} {TK EMBED CONTAINER}
         error {toplevel .use4 -use abc} {expected integer but got "abc"} {TCL VALUE NUMBER}
     }
     option -background {

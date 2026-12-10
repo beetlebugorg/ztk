@@ -87,10 +87,31 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
         } else if (std.mem.eql(u8, name, "-visual")) {
             try checkVisual(w, v);
         } else if (std.mem.eql(u8, name, "-use")) {
-            _ = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{v});
+            const id = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{v});
+            // A window of ztk with that id must be a container
+            // (TkpUseWindow of unix/tkUnixEmbed.c), and a container cannot
+            // go in another (CreateFrame of generic/tkFrame.c).
+            if (windowOfId(w, id)) |target| {
+                if (!isContainer(target)) return it.failCode("TK EMBED CONTAINER", "window \"{s}\" doesn't have -container option set", .{target.path});
+                if (isContainer(w)) return it.failCode("TK FRAME CONTAINMENT", "windows cannot have both the -use and the -container option set", .{});
+            }
             return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
         }
     }
+}
+
+/// The window whose `winfo id` is `id`, or null.
+fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
+    var vi = w.app.widgets.valueIterator();
+    while (vi.next()) |p| {
+        if (@as(i64, @intCast(@intFromPtr(p.*) & 0xffffff)) == id) return p.*;
+    }
+    return null;
+}
+
+fn isContainer(w: *const widget.Widget) bool {
+    const s = options.maybe(w, "-container") orelse return false;
+    return options.parseBool(s.text) orelse false;
 }
 
 fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
