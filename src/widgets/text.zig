@@ -1144,7 +1144,6 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "sync")) return Value.empty;
     if (eq(u8, sub, "edit")) return try cmdEdit(w, it, argv);
     if (eq(u8, sub, "search")) {
-        if (argv.len < 4) return it.fail("wrong # args: should be \"{s} search ?switches? pattern index ?stopIndex?\"", .{w.path});
         return try textsearch.cmdSearch(w, it, argv);
     }
     if (eq(u8, sub, "dump")) return try textsearch.cmdDump(w, it, argv);

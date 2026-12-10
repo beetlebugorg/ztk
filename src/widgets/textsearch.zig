@@ -1,12 +1,23 @@
 //! The subcommands `search` and `dump` of the `text` widget.
 //!
-//! `search` copies the text from 1.0 to `end` into one string and a table
-//! of the byte offset of each line, so a pattern with a newline matches
-//! over the end of a line. An exact pattern is a substring search, with
+//! `search` copies the searchable characters from 1.0 to `end` into one
+//! string, with the index of each byte, so a pattern with a newline
+//! matches over the end of a line. An embed is not searchable, and an
+//! elided character is not searchable unless `-elide` is given, so a
+//! match can hold them, and its count counts them. An exact pattern is a substring search, with
 //! ASCII case folding for `-nocase`. A regular expression goes through
 //! the regex engine of ztcl with `^` and `$` at each line, and with `.`
 //! stopped at a newline unless `-nolinestop` is given. A search with no
 //! stop index wraps around the end (or the start, for `-backwards`).
+//!
+//! A forward search looks for the next match from the end of the last
+//! one, and an empty match at that end does not count. A backward search
+//! finds the match at each start in its range, drops each match that
+//! another one encloses, and gives the last start; with `-all`, it then
+//! gives each earlier match that ends at or before the start of the one
+//! after it. With `-overlap`, the search finds the
+//! match at each start and drops a match that an earlier match on the
+//! same line encloses.
 //!
 //! `dump` walks the lines of the range. At each position it gives the
 //! tags that end there, the tags that start there, and the marks there,
@@ -21,77 +32,181 @@ const buffer = @import("../text_widget/buffer.zig");
 const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textembed = @import("textembed.zig");
+const tags_mod = @import("../text_widget/tags.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
 
 const switch_names = [_][]const u8{ "--", "-all", "-backwards", "-count", "-elide", "-exact", "-forwards", "-nocase", "-nolinestop", "-overlap", "-regexp", "-strictlimits" };
 
-/// The text of the buffer as one string, with the byte offset of each line.
+/// The searchable text: the characters from the first line of the view
+/// to `end`, with no embed and, unless `-elide` is given, no elided
+/// character. `pos[b]` is the index of the character at byte `b`, and
+/// `pos[s.len]` is `end`.
 const Flat = struct {
     s: []const u8,
-    starts: []usize,
+    pos: []Pos,
 
-    fn make(w: *Widget, a: std.mem.Allocator) !Flat {
+    fn make(w: *Widget, a: std.mem.Allocator, with_elided: bool) !Flat {
         const d = text.data(w);
-        var out: std.ArrayList(u8) = .empty;
-        try d.buf.get(d.buf.start(), d.buf.end(), &out, a);
+        const order = d.buf.tags.order.items;
+        var any_elide = false;
+        if (!with_elided) for (order) |t| {
+            if (t.get(tags_mod.Opt.elide) == .boolean) any_elide = true;
+        };
+        var s: std.ArrayList(u8) = .empty;
+        var pos: std.ArrayList(Pos) = .empty;
         const n = d.buf.lineCount();
-        const starts = try a.alloc(usize, n + 1);
-        var off: usize = 0;
-        // The lines before the view of the peer start at 0, as its first.
-        for (0..n) |l| {
-            starts[l] = off;
-            if (l >= d.buf.first) off += d.buf.lineText(@intCast(l)).len + 1;
+        var l: u32 = d.buf.first;
+        while (l < n) : (l += 1) {
+            const line = d.buf.lineText(l);
+            var b: usize = 0;
+            var ch: u32 = 0;
+            while (b <= line.len) : (ch += 1) {
+                const p: Pos = .{ .line = l, .ch = ch };
+                const len: usize = if (b == line.len) 1 else std.unicode.utf8ByteSequenceLength(line[b]) catch 1;
+                const bytes = if (b == line.len) "\n" else line[b..@min(b + len, line.len)];
+                b += len;
+                if (bytes.len == 3 and buffer.decodeAt(bytes, 0) == textembed.codepoint) continue;
+                if (any_elide and elided(order, p)) continue;
+                try s.appendSlice(a, bytes);
+                for (bytes) |_| try pos.append(a, p);
+            }
         }
-        starts[n] = off;
-        return .{ .s = out.items, .starts = starts };
+        try pos.append(a, .{ .line = n, .ch = 0 });
+        return .{ .s = s.items, .pos = pos.items };
     }
 
-    fn byteOf(f: Flat, w: *Widget, p: Pos) usize {
-        const d = text.data(w);
-        if (p.line >= d.buf.lineCount()) return f.s.len;
-        return f.starts[p.line] + d.buf.byteAt(p);
-    }
-
-    fn posOf(f: Flat, b: usize) Pos {
+    /// The first byte at or after the index `p`.
+    fn byteOf(f: Flat, p: Pos) usize {
         var lo: usize = 0;
-        var hi: usize = f.starts.len - 1;
-        if (b >= f.s.len) return .{ .line = @intCast(hi), .ch = 0 };
-        while (hi - lo > 1) {
+        var hi: usize = f.s.len;
+        while (lo < hi) {
             const mid = (lo + hi) / 2;
-            if (f.starts[mid] <= b) lo = mid else hi = mid;
+            if (f.pos[mid].lt(p)) lo = mid + 1 else hi = mid;
         }
-        return .{ .line = @intCast(lo), .ch = buffer.countChars(f.s[f.starts[lo]..b]) };
+        return lo;
+    }
+
+    /// The index after the last character before byte `b`.
+    fn endOf(f: Flat, w: *Widget, lo: usize, b: usize) Pos {
+        if (b <= lo) return f.pos[lo];
+        var k = b - 1;
+        while (k > lo and f.s[k] & 0xC0 == 0x80) k -= 1;
+        return text.data(w).buf.forward(f.pos[k], 1);
+    }
+
+    fn charLen(f: Flat, b: usize) usize {
+        if (b >= f.s.len) return 1;
+        return std.unicode.utf8ByteSequenceLength(f.s[b]) catch 1;
     }
 };
 
+/// True when the tag of the highest priority with an `-elide` at `p`
+/// elides it.
+fn elided(order: []const *tags_mod.Tag, p: Pos) bool {
+    var e = false;
+    for (order) |t| {
+        const v = t.get(tags_mod.Opt.elide);
+        if (v == .boolean and t.has(p)) e = v.boolean;
+    }
+    return e;
+}
+
 const Match = struct { lo: usize, hi: usize };
 
-/// Each match that starts in `[from, to)`, in the order of the text.
-fn allMatches(it: *ztcl.Interp, hay: []const u8, pat: []const u8, re: ?*ztcl.regex.Regex, from: usize, to: usize, overlap: bool, out: *std.ArrayList(Match)) ztcl.Error!void {
-    const a = it.alloc();
-    if (re) |r| {
-        var m = try ztcl.regex.Matcher.init(it, r, hay);
-        var at = from;
-        while (at <= hay.len and at < to) {
-            if (!try m.search(at)) break;
-            const lo = m.caps[0].?;
-            const hi = m.caps[1].?;
-            if (lo >= to) break;
-            try out.append(a, .{ .lo = lo, .hi = hi });
-            const step = if (overlap or hi == lo) lo + (std.unicode.utf8ByteSequenceLength(hay[@min(lo, hay.len - 1)]) catch 1) else hi;
-            at = @max(step, lo + 1);
+const Finder = struct {
+    it: *ztcl.Interp,
+    f: Flat,
+    hay: []const u8,
+    pat: []const u8,
+    re: ?*ztcl.regex.Regex,
+
+    /// The first match that starts in `[at, to)`.
+    fn next(x: *const Finder, m: *?ztcl.regex.Matcher, at: usize, to: usize) ztcl.Error!?Match {
+        if (at >= to) return null;
+        if (x.re) |r| {
+            if (m.* == null) m.* = try ztcl.regex.Matcher.init(x.it, r, x.hay);
+            if (!try m.*.?.search(at)) return null;
+            const lo = m.*.?.caps[0].?;
+            if (lo >= to) return null;
+            return .{ .lo = lo, .hi = m.*.?.caps[1].? };
         }
-        return;
+        const k = std.mem.indexOfPos(u8, x.hay, at, x.pat) orelse return null;
+        if (k >= to) return null;
+        return .{ .lo = k, .hi = k + x.pat.len };
     }
-    var at = from;
-    while (at < to or (pat.len == 0 and at == to and at == from)) {
-        const k = std.mem.indexOfPos(u8, hay, at, pat) orelse break;
-        if (k >= to and !(pat.len == 0 and k == from)) break;
-        try out.append(a, .{ .lo = k, .hi = k + pat.len });
-        if (pat.len == 0) break;
-        at = if (overlap) k + 1 else k + pat.len;
+
+    /// The matches that start in `[from, to)`. With `each`, the match at
+    /// each start, so matches overlap. Without it, the next search starts
+    /// at the end of a match, and an empty match at the end of the last
+    /// match does not count.
+    fn scan(x: *const Finder, from: usize, to: usize, each: bool, out: *std.ArrayList(Match)) ztcl.Error!void {
+        const a = x.it.alloc();
+        var m: ?ztcl.regex.Matcher = null;
+        var at = from;
+        var prev_hi: ?usize = null;
+        while (try x.next(&m, at, to)) |r| {
+            if (!each and r.hi == r.lo and prev_hi != null and prev_hi.? == r.lo) {
+                at = r.lo + x.f.charLen(r.lo);
+                continue;
+            }
+            try out.append(a, r);
+            at = if (each or r.hi == r.lo) r.lo + x.f.charLen(r.lo) else r.hi;
+            prev_hi = if (r.hi > r.lo) r.hi else null;
+        }
+    }
+};
+
+/// Keeps the matches, in the order of the text, that no earlier match
+/// encloses: with `same_line`, only an earlier match on the same line of
+/// the text.
+fn dropEnclosed(f: Flat, ms: *std.ArrayList(Match), same_line: bool) void {
+    var k: usize = 0;
+    for (ms.items) |m| {
+        if (k > 0) {
+            const p = ms.items[k - 1];
+            if ((!same_line or f.pos[p.lo].line == f.pos[m.lo].line) and p.lo <= m.lo and m.hi <= p.hi) continue;
+        }
+        ms.items[k] = m;
+        k += 1;
+    }
+    ms.shrinkRetainingCapacity(k);
+}
+
+fn keepEndingBy(ms: *std.ArrayList(Match), limit: usize) void {
+    var k: usize = 0;
+    for (ms.items) |m| if (m.hi <= limit) {
+        ms.items[k] = m;
+        k += 1;
+    };
+    ms.shrinkRetainingCapacity(k);
+}
+
+/// The matches of a backward search in `[lo, hi)`, the last first. Of the
+/// matches at each start, it keeps those that no other match encloses:
+/// with `overlap`, all of them, and without it, each one that ends at or
+/// before the start of the one after it.
+fn backward(x: *const Finder, lo: usize, hi: usize, all: bool, overlap: bool, strict_end: ?usize, out: *std.ArrayList(Match)) ztcl.Error!void {
+    const a = x.it.alloc();
+    var c: std.ArrayList(Match) = .empty;
+    try x.scan(lo, hi, true, &c);
+    if (strict_end) |z| keepEndingBy(&c, z);
+    dropEnclosed(x.f, &c, false);
+    if (c.items.len == 0) return;
+    if (!all) return out.append(a, c.items[c.items.len - 1]);
+    if (overlap) {
+        std.mem.reverse(Match, c.items);
+        return out.appendSlice(a, c.items);
+    }
+    var limit: usize = std.math.maxInt(usize);
+    var i = c.items.len;
+    while (i > 0) {
+        i -= 1;
+        const m = c.items[i];
+        if (m.hi > limit) continue;
+        try out.append(a, m);
+        limit = m.lo;
     }
 }
 
@@ -105,11 +220,18 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     var nolinestop = false;
     var overlap = false;
     var strict = false;
+    var with_elided = false;
     var count_var: ?[]const u8 = null;
     while (i < argv.len) {
         const s = try it.str(argv[i]);
         if (s.len == 0 or s[0] != '-') break;
-        const k = text.unique(&switch_names, s) orelse return it.fail("bad switch \"{s}\": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits", .{s});
+        const k = text.unique(&switch_names, s) orelse {
+            var n: usize = 0;
+            for (switch_names) |name| {
+                if (std.mem.startsWith(u8, name, s)) n += 1;
+            }
+            return it.fail("{s} switch \"{s}\": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits", .{ if (n > 1) "ambiguous" else "bad", s });
+        };
         i += 1;
         switch (k) {
             0 => break,
@@ -120,6 +242,7 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
                 count_var = try it.str(argv[i]);
                 i += 1;
             },
+            4 => with_elided = true,
             5 => regexp = false,
             6 => back = false,
             7 => nocase = true,
@@ -130,68 +253,48 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
             else => {},
         }
     }
+    if (nolinestop and !regexp) return it.fail("the \"-nolinestop\" option requires the \"-regexp\" option to be present", .{});
     const rest = argv[i..];
     if (rest.len != 2 and rest.len != 3) return it.fail("wrong # args: should be \"{s} search ?switches? pattern index ?stopIndex?\"", .{w.path});
     const pat0 = try it.str(rest[0]);
     const start = try text.getIndex(w, it, rest[1]);
     const stop: ?Pos = if (rest.len == 3) try text.getIndex(w, it, rest[2]) else null;
-    const flat = try Flat.make(w, a);
-    var hay = flat.s;
-    var pat = pat0;
-    var re: ?*ztcl.regex.Regex = null;
+    const flat = try Flat.make(w, a, with_elided);
+    var x: Finder = .{ .it = it, .f = flat, .hay = flat.s, .pat = pat0, .re = null };
     if (regexp) {
-        re = try ztcl.regex.compile(it, pat0, .{ .nocase = nocase, .linestop = !nolinestop, .lineanchor = true });
+        x.re = try ztcl.regex.compile(it, pat0, .{ .nocase = nocase, .linestop = !nolinestop, .lineanchor = true });
     } else if (nocase) {
-        hay = try std.ascii.allocLowerString(a, flat.s);
-        pat = try std.ascii.allocLowerString(a, pat0);
+        x.hay = try std.ascii.allocLowerString(a, flat.s);
+        x.pat = try std.ascii.allocLowerString(a, pat0);
     }
-    const sb = flat.byteOf(w, start);
+    const len = flat.s.len;
+    const sb = flat.byteOf(start);
     var found: std.ArrayList(Match) = .empty;
     if (!back) {
-        if (stop) |z| {
-            const zb = flat.byteOf(w, z);
-            if (sb < zb) try allMatches(it, hay, pat, re, sb, zb, overlap, &found);
-            if (strict) {
-                var k: usize = 0;
-                for (found.items) |m| if (m.hi <= zb) {
-                    found.items[k] = m;
-                    k += 1;
-                };
-                found.shrinkRetainingCapacity(k);
-            }
-        } else {
-            try allMatches(it, hay, pat, re, sb, hay.len, overlap, &found);
-            if (all or found.items.len == 0) try allMatches(it, hay, pat, re, 0, sb, overlap, &found);
-        }
-    } else {
-        // Backwards: the matches that start before the start index, the
-        // last one first.
-        const lo_b: usize = if (stop) |z| flat.byteOf(w, z) else 0;
-        var before: std.ArrayList(Match) = .empty;
-        if (lo_b < sb) try allMatches(it, hay, pat, re, lo_b, sb, overlap, &before);
-        std.mem.reverse(Match, before.items);
-        try found.appendSlice(a, before.items);
+        const zb = if (stop) |z| flat.byteOf(z) else len;
+        try x.scan(sb, zb, overlap, &found);
+        if (strict) keepEndingBy(&found, zb);
         if (stop == null and (all or found.items.len == 0)) {
-            var after: std.ArrayList(Match) = .empty;
-            try allMatches(it, hay, pat, re, sb, hay.len, overlap, &after);
-            std.mem.reverse(Match, after.items);
-            try found.appendSlice(a, after.items);
+            var wrap: std.ArrayList(Match) = .empty;
+            try x.scan(0, sb, overlap, &wrap);
+            if (strict) keepEndingBy(&wrap, sb);
+            try found.appendSlice(a, wrap.items);
         }
+        if (overlap) dropEnclosed(flat, &found, true);
+    } else {
+        const lo_b: usize = if (stop) |z| flat.byteOf(z) else 0;
+        try backward(&x, lo_b, sb, all, overlap, if (strict) sb else null, &found);
+        if (stop == null and (all or found.items.len == 0)) try backward(&x, sb, len, all, overlap, null, &found);
     }
-    // Text after the last newline is not text of the widget.
-    var k: usize = 0;
-    for (found.items) |m| if (m.lo < flat.s.len) {
-        found.items[k] = m;
-        k += 1;
-    };
-    found.shrinkRetainingCapacity(k);
     if (!all and found.items.len > 1) found.shrinkRetainingCapacity(1);
     var idx: std.ArrayList(Value) = .empty;
     var counts: std.ArrayList(Value) = .empty;
+    const buf = text.data(w).buf;
     for (found.items) |m| {
         var b: [32]u8 = undefined;
-        try idx.append(a, .{ .str = try a.dupe(u8, index.format(&b, text.data(w).buf, flat.posOf(m.lo))) });
-        try counts.append(a, .{ .int = buffer.countChars(flat.s[m.lo..@min(m.hi, flat.s.len)]) });
+        const p = flat.pos[m.lo];
+        try idx.append(a, .{ .str = try a.dupe(u8, index.format(&b, buf, p)) });
+        try counts.append(a, .{ .int = @intCast(buf.charsBetween(p, flat.endOf(w, m.lo, m.hi))) });
     }
     if (count_var) |v| {
         if (found.items.len > 0) try it.setVar(v, if (all) try ztcl.value.newList(a, counts.items) else counts.items[0]);

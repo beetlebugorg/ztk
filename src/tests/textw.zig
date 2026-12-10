@@ -465,6 +465,43 @@ test "textw: search and dump" {
     });
 }
 
+test "textw: search of elided text, embeds, overlaps, and a backward search" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t
+        \\.t insert end "foobar\nfoobar\nfoar"
+        \\.t tag configure e -elide 1
+        \\.t tag add e 1.2 1.4
+        \\text .u
+        \\.u insert end "foo\u30c9"
+        \\frame .u.f
+        \\.u window create end -window .u.f
+        \\.u insert end "\u30cabar"
+        \\text .v
+        \\.v insert end "foobarfoobaaaaaaaaaaarfoo abcde abcde"
+    );
+    // The expected texts are from the tests of Tk 8.6.16 (text-22).
+    try expectEvals(&h, &.{
+        .{ "list [.t search -all -count c foar 1.3] $c", "{3.0 1.0} {4 6}" },
+        .{ "list [.t search -strict -all -count c foar 1.3] $c", "3.0 4" },
+        .{ ".t search -elide foar 1.0", "3.0" },
+        .{ "list [.u search -count n \\u30c9\\u30ca 1.0] $n", "1.3 3" },
+        .{ ".v search -backwards -regexp {fooba+rfoo} end", "1.6" },
+        .{ ".v search -backwards -all -regexp {fooba+rfoo} end", "1.6" },
+        .{ "list [.v search -regexp -all -overlap -count c {\\w+} 1.26] $c", "{1.26 1.32 1.0} {5 5 25}" },
+        .{ ".v search -backwards -all {abcde} end 1.20", "1.32 1.26" },
+        .{ "list [.v search -all -count c {} 1.2 1.5] $c", "{1.2 1.3 1.4} {0 0 0}" },
+        .{ "list [.v search -regexp -all -count c {.*} 1.0] $c", "1.0 37" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".t search -", "ambiguous switch \"-\": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits" },
+        .{ ".t search -count", "no value given for \"-count\" option" },
+        .{ ".t search -nolinestop x 1.0", "the \"-nolinestop\" option requires the \"-regexp\" option to be present" },
+    });
+}
+
 test "textw: debug and scan" {
     var h: Harness = undefined;
     try h.init();
