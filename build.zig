@@ -451,9 +451,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     // The pixel font of the theme Pixel (src/themes/themes.zig).
     ztk.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
     // The faces of Courier, Helvetica, and Times in the Tk themes
-    // (src/text/font.zig): Liberation, from the package of build.zig.zon.
-    const liberation = b.dependency("liberation_fonts", .{});
-    for (tk_font_files) |tf| ztk.addAnonymousImport(tf[0], .{ .root_source_file = liberation.path(tf[1]) });
+    // (src/text/font.zig): Liberation, in assets/fonts as Inter is.
+    for (tk_font_files) |tf| ztk.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
     const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();
