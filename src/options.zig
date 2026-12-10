@@ -172,6 +172,12 @@ pub fn checkLabelWidget(w: *const Widget, it: *ztcl.Interp, text: []const u8) zt
 /// (millimeter), p (point). `scaling` is logical pixels for each point.
 /// The result is rounded, and limited to +-2^24.
 pub fn parsePixels(text: []const u8, scaling: f64) ?i32 {
+    const v = parseFPixels(text, scaling) orelse return null;
+    return num.px(@intFromFloat(@round(v)));
+}
+
+/// The same distance as `parsePixels`, with its fraction.
+pub fn parseFPixels(text: []const u8, scaling: f64) ?f64 {
     if (text.len == 0) return null;
     var digits = text;
     var factor: f64 = 1;
@@ -190,8 +196,7 @@ pub fn parsePixels(text: []const u8, scaling: f64) ?i32 {
     };
     const v = std.fmt.parseFloat(f64, digits) catch return null;
     if (std.math.isNan(v)) return null;
-    const px = std.math.clamp(@round(v * factor), -max_pixels, max_pixels);
-    return num.px(@intFromFloat(px));
+    return std.math.clamp(v * factor, -max_pixels, max_pixels);
 }
 
 fn matchWord(text: []const u8, words: []const []const u8) ?usize {

@@ -223,7 +223,7 @@ fn startAttrs(w: *Widget, line: u32) Attrs {
 }
 
 const Align = enum { left, right, center, numeric };
-const Stop = struct { x: f32, al: Align };
+const Stop = struct { x: f32, exact: f64, al: Align };
 
 /// The stops of `-tabs`: each position, with the alignment that follows
 /// it or left.
@@ -233,9 +233,9 @@ fn parseStops(w: *Widget, tabs: []const u8, out: []Stop) usize {
     while (it.next()) |word| {
         if (std.meta.stringToEnum(Align, word)) |al| {
             if (n > 0) out[n - 1].al = al;
-        } else if (options.parsePixels(word, w.app.scaling)) |px| {
+        } else if (options.parseFPixels(word, w.app.scaling)) |px| {
             if (n < out.len) {
-                out[n] = .{ .x = @floatFromInt(px), .al = .left };
+                out[n] = .{ .x = @floatCast(@round(px)), .exact = px, .al = .left };
                 n += 1;
             }
         }
@@ -244,19 +244,25 @@ fn parseStops(w: *Widget, tabs: []const u8, out: []Stop) usize {
 }
 
 /// The stop of the tab number `k` (from 0) of a display line, at `x`.
-/// Past the stops of `-tabs`, the stops go on at the last interval with
-/// the last alignment, or each 8 widths of "0" with no `-tabs`.
+/// Each stop of `-tabs` is a whole pixel. Past them, the stops go on at
+/// the last interval with the last alignment, from the exact distances
+/// and rounded, as in Tk, or each 8 widths of "0" with no `-tabs`.
 fn tabStop(w: *Widget, o: ParaOpts, k: usize, x: f32) Stop {
     var stops: [32]Stop = undefined;
     const n = parseStops(w, o.tabs, &stops);
     if (!o.wordprocessor and k < n) return stops[k];
     if (o.wordprocessor) for (stops[0..n]) |st| if (st.x > x + 0.5) return st;
-    const zero: f32 = @floatFromInt(@max(paint.zeroWidth(w.app, w.style.font), 1));
-    const step: f32 = if (n >= 2) @max(stops[n - 1].x - stops[n - 2].x, 1) else if (n == 1) @max(stops[0].x, 1) else 8 * zero;
-    const base: f32 = if (n > 0) stops[n - 1].x else 0;
+    const zero: f64 = @floatFromInt(@max(paint.zeroWidth(w.app, w.style.font), 1));
+    const step: f64 = if (n >= 2) @max(stops[n - 1].exact - stops[n - 2].exact, 1) else if (n == 1) @max(stops[0].exact, 1) else 8 * zero;
+    const base: f64 = if (n > 0) stops[n - 1].exact else 0;
     const al: Align = if (n > 0) stops[n - 1].al else .left;
-    const m: f32 = if (o.wordprocessor) @floor((x - base) / step) + 1 else @floatFromInt(k + 1 - n);
-    return .{ .x = base + m * step, .al = al };
+    var m: f64 = if (o.wordprocessor) @max(@floor((x - base) / step), 0) + 1 else @floatFromInt(k + 1 - n);
+    var at = @floor(base + m * step + 0.5);
+    while (o.wordprocessor and at <= x + 0.5) {
+        m += 1;
+        at = @floor(base + m * step + 0.5);
+    }
+    return .{ .x = @floatCast(at), .exact = at, .al = al };
 }
 
 /// The advance of the tab `i`, the tab number `k` of its display line, at
@@ -311,12 +317,12 @@ fn tabAdvance(w: *Widget, o: ParaOpts, s: []const u8, runs: []const Run, chars: 
         .numeric => st.x - (point orelse seg),
     };
     // A tab that reaches the end of a wrapped line ends it there.
-    if (wrap and x + tentative >= limit and x < limit) return .{ .adv = limit - x, .fit = null };
+    if (wrap and x + tentative >= limit and x < limit) return .{ .adv = limit - x, .fit = i + 1 };
     return .{ .adv = @max(space, start - x), .fit = fit };
 }
 
 /// The advance of a tab, and the first character after it that does not
-/// fit on its display line.
+/// fit on its display line, or the character after a tab that ends it.
 const Tab = struct { adv: f32, fit: ?u32 };
 
 /// `inside` is true for a character after the first one of its grapheme
@@ -396,6 +402,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         var tab_k: usize = 0;
         var tab_fit: ?u32 = null;
         while (i < n) : (i += 1) {
+            const forced = tab_fit == i;
             if (chars[i].tab) {
                 const t = tabAdvance(w, o, s, runs, chars, byte_of, i, tab_k, x, limit);
                 chars[i].adv = t.adv;
@@ -404,9 +411,9 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
             }
             const c = chars[i];
             const adv = c.adv;
-            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or tab_fit == i) and (!c.space or o.wrap == .char)) {
+            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or forced) and (!c.space or o.wrap == .char or forced)) {
                 brk = i;
-                if (o.wrap == .word) {
+                if (o.wrap == .word and !forced) {
                     var k = i;
                     while (k > d0 and !chars[k - 1].space) k -= 1;
                     if (k > d0) brk = k;

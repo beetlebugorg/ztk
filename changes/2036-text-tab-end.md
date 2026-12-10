@@ -1,0 +1,3 @@
+- A tab of a text with `-wrap word` that reaches the end of the line ends the line, as in Tk.
+- The tab stops past the last stop of `-tabs` come from the exact distances, so `-tabs {1c 2c}` gives the same stops as `-tabs {1c 2c 3c ...}`, as in Tk.
+- `winfo fpixels` gives the exact distance, as in Tk: `winfo fpixels . 1c` no longer rounds to whole pixels.
