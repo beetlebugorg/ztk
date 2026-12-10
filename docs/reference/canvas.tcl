@@ -1047,6 +1047,34 @@ command canvas {
         error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, redo, steps, or undo} {NONE}
     }
 
+
+    subcommand changes {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME changes ?on|off|get?}
+        summary {Records the changes of the items, and sends `<<CanvasChanged>>`.}
+        description {
+            With `changes on`, each subcommand that changes items records `{ID KIND}` for each item that it changes. The canvas then sends the virtual event `<<CanvasChanged>>` one time, when the event loop is idle after one or more changes. `changes get` gives the list of records and empties it. `changes off` stops the records and empties the list. With no other word, `changes` gives 1 when it is on, else 0. It is off by default.
+
+            The kinds:
+
+            - `create` and `delete`.
+            - `coords`: the points or the transform changed, by `coords`, `move`, `moveto`, `scale`, `rotate`, `transform`, or `path reverse`.
+            - `config`: `itemconfigure` with a value, `addtag`, `dtag`, or a change of the text of a text item.
+            - `order`: `raise` or `lower`.
+
+            The handles and the selection of `ztk::canvas` are not recorded.
+        }
+        returns {1 or 0, the list of records, or an empty string.}
+        example {
+            canvas .ch
+            .ch changes on
+            .ch create oval 0 0 10 10
+            .ch move 1 5 5
+            .ch changes get
+        } {{1 create} {1 coords}}
+        error {canvas .ch2; .ch2 changes now} {bad option "now": must be get, off, or on} NONE
+        error {canvas .ch3; .ch3 changes on off} {wrong # args: should be ".ch3 changes ?on|off|get?"} NONE
+    }
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
         summary {Moves one point of a line or a polygon.}
