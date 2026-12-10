@@ -222,6 +222,10 @@ pub const Headless = struct {
     /// True: the platform of the backend has popup surfaces. The web build
     /// clears it before `platform`, because its page draws one canvas.
     popups: bool = true,
+    /// The fake file dialog of the platform (`dialog_answer`). Without
+    /// it the file dialogs are those that ztk draws, as Tk has them on
+    /// X11, so a script or a test can press their buttons.
+    file_dialogs: bool = true,
     /// The screen of the popups in the coordinates of the window of ".".
     /// Null: that window. The web build sets the viewport of the page.
     screen: ?geom.Rect = null,
@@ -254,7 +258,7 @@ pub const Headless = struct {
             h.native = f;
         };
         const vt = if (h.fake_native != null) &vtable_native else if (h.soft_keyboard) &vtable_soft else if (h.services) &vtable_services else if (web and h.share_host != null) &vtable_web_share else &vtable;
-        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .popovers = h.popovers, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "" };
+        return .{ .ptr = h, .vtable = vt, .thread_safe_draw = true, .native_menus = h.native_menus, .popups = h.popups, .popovers = h.popovers, .touch = h.touch_screen, .finger_events = h.finger_events, .fake_native = h.fake_native orelse "", .file_dialogs = if (h.file_dialogs) .{} else .{ .open = false, .save = false, .folder = false } };
     }
 
     /// The table of a page with a share sheet (`navigator.share`).

@@ -1334,6 +1334,12 @@ fn mainHost(init: std.process.Init) !void {
         if (init.environ_map.get("ZTK_POPUPS")) |v| {
             if (std.mem.eql(u8, v, "0")) head.?.popups = false;
         }
+        // ZTK_FILE_DIALOGS=0 drops the fake file dialog of the platform, so
+        // the file dialogs are those that ztk draws, as Tk has them on X11.
+        // tools/tksuite.tcl sets it for the tests of the file dialogs of Tk.
+        if (init.environ_map.get("ZTK_FILE_DIALOGS")) |v| {
+            if (std.mem.eql(u8, v, "0")) head.?.file_dialogs = false;
+        }
         // ZTK_FRAME=1 has the core draw the frame of each window, title
         // bar and buttons, as on Wayland with no frame of the system, so a
         // picture of the docs shows the window in its frame of the theme.

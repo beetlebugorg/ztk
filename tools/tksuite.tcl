@@ -112,7 +112,7 @@ proc runFile {f} {
     file attributes $bg -permissions 0755
     set old [pwd]
     cd $dir
-    set ch [open |[list env HOME=$dir ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
+    set ch [open |[list env HOME=$dir ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
         [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0

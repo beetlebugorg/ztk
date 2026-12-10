@@ -78,12 +78,18 @@ check "save: the default extension" [run {
     .__tk_filedialog.bot.ok invoke
 } [list ::ztk::dialog::FileDialog save -initialdir $dir -defaultextension .txt]] $dir/draft.txt
 
+# A folder dialog is .__tk_choosedir, as in Tk.
+set t .__tk_choosedir.main.list.t
+check "folder: the open folder" [run {
+    .__tk_choosedir.bot.ok invoke
+} [list ::ztk::dialog::FileDialog dir -initialdir $dir]] $dir
 check "folder: the selected folder" [run {
     check "a folder dialog lists folders" [names] {Archive src}
     $::t selection set [lindex [$::t children {}] 1]
     update
-    .__tk_filedialog.bot.ok invoke
+    .__tk_choosedir.bot.ok invoke
 } [list ::ztk::dialog::FileDialog dir -initialdir $dir]] $dir/src
+set t .__tk_filedialog.main.list.t
 
 check "multiple: the selected files" [run {
     $::t selection set [lrange [$::t children {}] 2 3]

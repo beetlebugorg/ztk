@@ -15,9 +15,9 @@ canvRect.test	52	51	0	1	0	ok
 canvText.test	98	88	1	9	0	ok
 canvWind.test	5	5	0	0	0	ok
 canvas.test	137	135	0	2	0	ok
-choosedir.test	14	7	6	1	0	ok
+choosedir.test	14	13	0	1	0	ok
 clipboard.test	41	30	11	0	0	ok
-clrpick.test	16	8	8	0	0	ok
+clrpick.test	16	16	0	0	0	ok
 cmds.test	6	6	0	0	0	ok
 color.test	21	4	0	17	0	ok
 config.test	242	27	0	215	0	ok
@@ -26,7 +26,7 @@ dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
 entry.test	294	244	17	33	0	ok
 event.test	19	18	0	1	0	ok
-filebox.test	108	54	46	8	0	ok
+filebox.test	104	95	1	8	0	ok
 focus.test	58	0	0	0	58	error
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	187	72	33	0	ok

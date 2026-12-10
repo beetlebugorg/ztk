@@ -18,8 +18,10 @@ command tk_getSaveFile {
 
         - On Windows and macOS, and on Linux with Wayland, the dialog is the file dialog of the platform. On Wayland it comes from the file chooser portal of the desktop.
         - The other backends, also iOS, show a dialog that ztk draws with its widgets: a list of the folder, a field for the name, and a combobox of the file types.
-        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel.
+        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel. With `ZTK_FILE_DIALOGS=0` in the environment, it shows the dialog that ztk draws, as the test suite of Tk needs.
         - In the web build, an app that runs from a URL has no file dialogs: the command does not exist.
+
+        The dialog that ztk draws has the names of Tk: it is `__tk_filedialog` under the parent, and the array `::tk::dialog::file::__tk_filedialog` has its buttons `okBtn` and `cancelBtn` and its entry `ent`.
 
         `-message` exists only with a dialog of the platform, and the dialogs of Windows show no message. The message of a bad option lists the options of the dialog of the backend.
     }

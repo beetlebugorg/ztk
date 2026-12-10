@@ -389,10 +389,14 @@ proc ::ztk::dialog::DialogReturn {w default} {
 proc tk_chooseColor {args} {
     set opts [::ztk::dialog::Options [list -initialcolor "" -parent . -title [::ztk::dialog::Mc "Choose a color"]] $args]
     dict with opts {}
+    # With no -initialcolor, the dialog starts with the last color that
+    # it gave, as in Tk.
     set rgb {128 128 128}
+    if {[info exists ::ztk::dialog::lastcolor]} { set rgb $::ztk::dialog::lastcolor }
     if {${-initialcolor} ne ""} {
-        if {[catch {winfo rgb . ${-initialcolor}} c]} {
-            return -code error "unknown color name \"${-initialcolor}\""
+        if {[catch {winfo rgb . ${-initialcolor}} c eo]} {
+            # The message and the code of winfo rgb, as in Tk.
+            return -code error -errorcode [dict get $eo -errorcode] $c
         }
         set rgb {}
         foreach v $c { lappend rgb [expr {$v / 257}] }
@@ -401,7 +405,34 @@ proc tk_chooseColor {args} {
         return [::ztk::priv::nativecolor ${-title} {*}$rgb ${-parent}]
     }
     set w [::ztk::dialog::ColorBox ${-parent} ${-title} $rgb]
-    return [::ztk::dialog::Wait $w $w.bot.ok]
+    set r [::ztk::dialog::Wait $w $w.bot.ok]
+    if {$r ne ""} {
+        set ::ztk::dialog::lastcolor [lmap v [winfo rgb . $r] { expr {$v / 257} }]
+    }
+    return $r
+}
+
+# Where the backend has no color dialog, the dialog that ztk draws is
+# tk::dialog::color::, as on X11 in Tk, and the scripts and the tests of
+# Tk find it there.
+namespace eval ::tk::dialog::color {}
+if {[info commands ::ztk::priv::nativecolor] eq ""} {
+    proc ::tk::dialog::color:: {args} {
+        return [tk_chooseColor {*}$args]
+    }
+}
+
+# Sets the color from the fields of red, green, and blue: a number from 0
+# to 255 in each. A field with other text keeps its color.
+proc ::tk::dialog::color::HandleRGBEntry {w} {
+    upvar #0 ::tk::dialog::color::[winfo name $w] data
+    foreach n {r g b} name {red green blue} {
+        set v [string trim [$data($name,entry) get]]
+        if {[string is integer -strict $v]} {
+            set ::ztk::dialog::color($n) [expr {max(0, min(255, $v))}]
+        }
+    }
+    ::ztk::dialog::ColorScale $w
 }
 
 namespace eval ::ztk::dialog {
@@ -415,11 +446,16 @@ namespace eval ::ztk::dialog {
 
 proc ::ztk::dialog::ColorBox {parent title rgb} {
     variable swatches
-    set w [::ztk::dialog::Toplevel .__tk__color $parent $title]
+    # The names of Tk: the dialog is __tk__color under its parent, and the
+    # array ::tk::dialog::color::__tk__color has its buttons and fields.
+    set w [::ztk::dialog::Toplevel [expr {$parent eq "." ? ".__tk__color" : "$parent.__tk__color"}] $parent $title]
+    upvar #0 ::tk::dialog::color::__tk__color data
     bind $w <Key-Escape> [list $w.__cancel invoke]
     ::ztk::dialog::Buttons $w {cancel Cancel ok OK} ok
     $w.bot.ok configure -command [list ::ztk::dialog::ColorDone $w]
     $w.bot.cancel configure -command [list set ::ztk::dialog::answer ""]
+    set data(okBtn) $w.bot.ok
+    set data(cancelBtn) $w.bot.cancel
     frame $w.top
     frame $w.top.sw
     set i 0
@@ -433,12 +469,17 @@ proc ::ztk::dialog::ColorBox {parent title rgb} {
     frame $w.top.pv -width 64 -height 64
     ::ztk::class $w.top.pv add dialog-swatch
     frame $w.top.rgb
-    foreach n {r g b} label {Red Green Blue} v $rgb {
+    foreach n {r g b} label {Red Green Blue} name {red green blue} v $rgb {
         set ::ztk::dialog::color($n) $v
         label $w.top.rgb.l$n -text $label
         ttk::scale $w.top.rgb.s$n -from 0 -to 255 -length 160 -variable ::ztk::dialog::color($n) \
             -command [list ::ztk::dialog::ColorScale $w]
-        grid $w.top.rgb.l$n $w.top.rgb.s$n -sticky w -padx 2 -pady 2
+        # The number of the channel, from 0 to 255; Return sets it.
+        entry $w.top.rgb.e$n -width 4 -justify right
+        bind $w.top.rgb.e$n <Key-Return> [list ::tk::dialog::color::HandleRGBEntry $w]
+        bind $w.top.rgb.e$n <FocusOut> [list ::tk::dialog::color::HandleRGBEntry $w]
+        set data($name,entry) $w.top.rgb.e$n
+        grid $w.top.rgb.l$n $w.top.rgb.s$n $w.top.rgb.e$n -sticky w -padx 2 -pady 2
     }
     label $w.top.rgb.lhex -text Hex
     entry $w.top.rgb.hex -width 9 -textvariable ::ztk::dialog::color(hex)
@@ -469,6 +510,13 @@ proc ::ztk::dialog::ColorScale {w args} {
     foreach n {r g b} { set color($n) [expr {int(round($color($n)))}] }
     set color(hex) [format #%02x%02x%02x $color(r) $color(g) $color(b)]
     if {[winfo exists $w.top.pv]} { $w.top.pv configure -background $color(hex) }
+    foreach n {r g b} {
+        set e $w.top.rgb.e$n
+        if {[winfo exists $e] && [$e get] ne $color($n)} {
+            $e delete 0 end
+            $e insert 0 $color($n)
+        }
+    }
 }
 
 proc ::ztk::dialog::ColorDone {w} {
@@ -486,6 +534,12 @@ proc ::ztk::dialog::Filters {types} {
     foreach t $types {
         if {[llength $t] < 2 || [llength $t] > 3} {
             return -code error "bad file type \"$t\", should be \"typeName {extension ?extensions ...?} ?{macType ?macTypes ...?}?\""
+        }
+        # A type of the Mac is four characters, as Tk checks on each platform.
+        foreach m [lindex $t 2] {
+            if {[string length $m] != 4} {
+                return -code error "bad Macintosh file type \"$m\""
+            }
         }
         set pats {}
         foreach p [lindex $t 1] {
@@ -527,6 +581,9 @@ proc ::ztk::dialog::FileDialog {kind args} {
     if {$dir eq "" || ![file isdirectory $dir]} { set dir [pwd] }
     set fd(dir) [file normalize $dir]
     set fd(name) [expr {[dict exists $opts -initialfile] ? [dict get $opts -initialfile] : ""}]
+    # The name of a folder dialog is the folder that OK gives: at first
+    # the open folder, as in Tk.
+    if {$kind eq "dir"} { set fd(name) $fd(dir) }
     set fd(filter) 0
     if {[dict exists $opts -typevariable] && [dict get $opts -typevariable] ne ""} {
         upvar #0 [dict get $opts -typevariable] tv
@@ -548,6 +605,16 @@ proc tk_getOpenFile {args} { return [::ztk::dialog::FileDialog open {*}$args] }
 proc tk_getSaveFile {args} { return [::ztk::dialog::FileDialog save {*}$args] }
 proc tk_chooseDirectory {args} { return [::ztk::dialog::FileDialog dir {*}$args] }
 
+# Where the backend has no file dialog, the dialog that ztk draws is
+# ::tk::dialog::file::, as on X11 in Tk, and the scripts and the tests of
+# Tk find it there.
+if {[info commands ::ztk::priv::native_tk_getOpenFile] eq ""} {
+    namespace eval ::tk::dialog::file {}
+    proc ::tk::dialog::file:: {type args} {
+        return [::ztk::dialog::FileDialog $type {*}$args]
+    }
+}
+
 # The file box: a bar with the button of the parent folder and a button
 # for each folder of the path, the places at the left, and the list of
 # the folder, with an icon, the size, and the time of the last change of
@@ -562,7 +629,11 @@ proc ::ztk::dialog::FileBox {parent title} {
     variable fd
     FileIcons
     foreach {k v} {hidden 0 sort name rev 0} { if {![info exists fd($k)]} { set fd($k) $v } }
-    set w [Toplevel .__tk_filedialog $parent $title]
+    # The names of Tk: the dialog is __tk_filedialog, or __tk_choosedir for
+    # a folder, under its parent, and the array ::tk::dialog::file::NAME
+    # has the buttons and the entry.
+    set name [expr {$fd(kind) eq "dir" ? "__tk_choosedir" : "__tk_filedialog"}]
+    set w [Toplevel [expr {$parent eq "." ? ".$name" : "$parent.$name"}] $parent $title]
     bind $w <Key-Escape> [list $w.__cancel invoke]
     set ok [expr {$fd(kind) eq "save" ? "Save" : ($fd(kind) eq "dir" ? "Choose" : "Open")}]
 
@@ -630,6 +701,10 @@ proc ::ztk::dialog::FileBox {parent title} {
     Buttons $w [list cancel Cancel ok $ok] ok
     $w.bot.ok configure -command [list ::ztk::dialog::FileOk $w]
     $w.bot.cancel configure -command [list set ::ztk::dialog::answer ""]
+    upvar #0 ::tk::dialog::file::$name data
+    set data(okBtn) $w.bot.ok
+    set data(cancelBtn) $w.bot.cancel
+    set data(ent) $w.name.e
     pack $w.path -side top -fill x -padx 16 -pady {14 8}
     pack $w.name -side bottom -fill x -padx 16 -pady 6
     pack $w.main -side top -fill both -expand 1 -padx 16
@@ -844,8 +919,14 @@ proc ::ztk::dialog::FileCrumbs {w} {
 proc ::ztk::dialog::FileGo {w dir} {
     variable fd
     if {![file isdirectory $dir]} { bell; return }
+    # A folder that cannot be read stays closed, with a message, as in Tk.
+    if {![file readable $dir]} {
+        tk_messageBox -parent $w -icon warning -type ok \
+            -message [format [Mc "Cannot read the folder \"%s\"."] $dir]
+        return
+    }
     set fd(dir) [file normalize $dir]
-    set fd(name) ""
+    set fd(name) [expr {$fd(kind) eq "dir" ? $fd(dir) : ""}]
     $w.main.list.t focus {}
     FileList $w
 }
@@ -942,8 +1023,9 @@ proc ::ztk::dialog::FileOk {w} {
     variable fd
     set opts $fd(opts)
     if {$fd(kind) eq "dir"} {
-        set path $fd(dir)
-        if {$fd(name) ne ""} { set path [file join $fd(dir) $fd(name)] }
+        # An empty name gives no folder, as in Tk.
+        if {$fd(name) eq ""} { return }
+        set path [file join $fd(dir) $fd(name)]
         if {[dict get $opts -mustexist] && ![file isdirectory $path]} { return }
         set ::ztk::dialog::answer [file normalize $path]
         return
@@ -957,14 +1039,25 @@ proc ::ztk::dialog::FileOk {w} {
     }
     set path [file join $fd(dir) $fd(name)]
     if {[file isdirectory $path]} {
-        set fd(dir) [file normalize $path]
-        set fd(name) ""
-        FileList $w
+        FileGo $w $path
         return
     }
-    if {$fd(kind) eq "open" && ![file exists $path]} { return }
+    if {$fd(kind) eq "open" && ![file exists $path]} {
+        tk_messageBox -parent $w -icon warning -type ok \
+            -message [format [Mc "The file \"%s\" does not exist."] $path]
+        return
+    }
     if {$fd(kind) eq "save"} {
         set ext [dict get $opts -defaultextension]
+        # With no -defaultextension, the extension is the first one of the
+        # filter, as Tk guesses it on Unix.
+        if {$ext eq "" && [llength $fd(filters)]} {
+            # By place in the list: two filters can have one name.
+            set p [lindex $fd(filters) [expr {2 * $fd(filter) + 1}] 0]
+            if {[string match {\*.*} $p] && ![string match {*[*?[]*} [string range $p 2 end]]} {
+                set ext [string range $p 1 end]
+            }
+        }
         if {$ext ne "" && [file extension $path] eq ""} {
             if {[string index $ext 0] ne "."} { set ext .$ext }
             append path $ext

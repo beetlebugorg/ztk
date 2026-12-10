@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,420 of the tests do not apply to ztk. Of the 8,806 tests that apply, 7,739 pass (87.9 %) and 1,067 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,280 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,420 of the tests do not apply to ztk. Of the 8,860 tests that apply, 7,794 pass (88.0 %) and 1,066 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -8,20 +8,20 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
-| All tests | 10,226 | 100.0 % |
-| Tests that apply | 8,806 | 86.1 % |
-| Pass | 7,739 | 75.7 % |
-| Open | 1,067 | 10.4 % |
-| Do not apply | 1,420 | 13.9 % |
+| All tests | 10,280 | 100.0 % |
+| Tests that apply | 8,860 | 86.2 % |
+| Pass | 7,794 | 75.8 % |
+| Open | 1,066 | 10.4 % |
+| Do not apply | 1,420 | 13.8 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 7,739 |
-| Bug | Yes | A bug in ztk. | 795 |
+| Pass | Yes | The test passes. | 7,794 |
+| Bug | Yes | A bug in ztk. | 803 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 89 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 183 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 174 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 550 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
@@ -34,20 +34,20 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Images | 6 | 270 | 139 | 34 | 25 | 72 | 51.5 % |
-| Dialogs | 8 | 203 | 144 | 50 | 0 | 9 | 70.9 % |
 | Fonts | 4 | 324 | 233 | 69 | 11 | 11 | 71.9 % |
 | Clipboard and selection | 5 | 215 | 157 | 26 | 26 | 6 | 73.0 % |
 | ttk widgets | 17 | 488 | 405 | 57 | 2 | 24 | 83.0 % |
+| Events and bindings | 6 | 711 | 593 | 104 | 0 | 14 | 83.4 % |
 | Window manager | 6 | 504 | 427 | 75 | 0 | 2 | 84.7 % |
 | Core, options, and send | 20 | 484 | 414 | 39 | 20 | 11 | 85.5 % |
 | Listbox | 1 | 340 | 303 | 35 | 0 | 2 | 89.1 % |
 | Geometry managers | 6 | 572 | 516 | 45 | 0 | 11 | 90.2 % |
-| Events and bindings | 6 | 653 | 593 | 46 | 0 | 14 | 90.8 % |
 | Text | 8 | 1,723 | 1,573 | 150 | 0 | 0 | 91.3 % |
 | Buttons, scales, and other classic widgets | 8 | 1,377 | 1,269 | 92 | 0 | 16 | 92.2 % |
 | Entry and spinbox | 2 | 552 | 513 | 39 | 0 | 0 | 92.9 % |
 | Menus | 5 | 792 | 745 | 37 | 5 | 5 | 94.1 % |
 | Canvas | 7 | 309 | 308 | 1 | 0 | 0 | 99.7 % |
+| Dialogs | 8 | 199 | 199 | 0 | 0 | 0 | 100.0 % |
 
 ## Open tests by file
 
@@ -58,14 +58,12 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `safe.test` | Core, options, and send | 16 | 0 | 1 | 14 | 1 | 0.0 % |
 | `imgPPM.test` | Images | 34 | 6 | 3 | 0 | 25 | 17.6 % |
 | `safePrimarySelection.test` | Clipboard and selection | 60 | 14 | 22 | 24 | 0 | 23.3 % |
+| `focus.test` | Events and bindings | 83 | 25 | 58 | 0 | 0 | 30.1 % |
 | `unixEmbed.test` | Window manager | 21 | 7 | 14 | 0 | 0 | 33.3 % |
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
 | `imgPhoto.test` | Images | 144 | 71 | 9 | 23 | 41 | 49.3 % |
-| `clrpick.test` | Dialogs | 16 | 8 | 7 | 0 | 1 | 50.0 % |
 | `bitmap.test` | Images | 2 | 1 | 0 | 0 | 1 | 50.0 % |
-| `choosedir.test` | Dialogs | 13 | 7 | 6 | 0 | 0 | 53.8 % |
-| `filebox.test` | Dialogs | 99 | 54 | 37 | 0 | 8 | 54.5 % |
 | `imgBmap.test` | Images | 60 | 37 | 18 | 2 | 3 | 61.7 % |
 | `textDisp.test` | Text | 394 | 280 | 114 | 0 | 0 | 71.1 % |
 | `option.test` | Core, options, and send | 104 | 75 | 28 | 0 | 1 | 72.1 % |
@@ -128,13 +126,15 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `canvRect.test` | Canvas | 51 | 51 | 0 | 0 | 0 | 100.0 % |
 | `canvWind.test` | Canvas | 5 | 5 | 0 | 0 | 0 | 100.0 % |
 | `canvas.test` | Canvas | 135 | 135 | 0 | 0 | 0 | 100.0 % |
+| `choosedir.test` | Dialogs | 13 | 13 | 0 | 0 | 0 | 100.0 % |
+| `clrpick.test` | Dialogs | 16 | 16 | 0 | 0 | 0 | 100.0 % |
 | `cmds.test` | Core, options, and send | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `color.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
 | `config.test` | Core, options, and send | 27 | 27 | 0 | 0 | 0 | 100.0 % |
 | `dialog.test` | Dialogs | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `embed.test` | Window manager | 5 | 5 | 0 | 0 | 0 | 100.0 % |
 | `event.test` | Events and bindings | 18 | 18 | 0 | 0 | 0 | 100.0 % |
-| `focus.test` | Events and bindings | 25 | 25 | 0 | 0 | 0 | 100.0 % |
+| `filebox.test` | Dialogs | 95 | 95 | 0 | 0 | 0 | 100.0 % |
 | `geometry.test` | Geometry managers | 14 | 14 | 0 | 0 | 0 | 100.0 % |
 | `get.test` | Core, options, and send | 15 | 15 | 0 | 0 | 0 | 100.0 % |
 | `msgbox.test` | Dialogs | 61 | 61 | 0 | 0 | 0 | 100.0 % |

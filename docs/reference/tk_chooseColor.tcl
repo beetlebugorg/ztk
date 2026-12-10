@@ -16,7 +16,7 @@ command tk_chooseColor {
     }
     returns {The color as `#rrggbb`, or an empty string after a cancel.}
     difference {On Linux and the other backends with no color dialog of the platform, ztk draws the dialog with its own widgets and theme. Tk 8.6.16 on X11 draws a dialog of its own.}
-    difference {The errors have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK LOOKUP COLOR`.}
+    difference {The errors of the options have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION`. A bad color has the code of Tk.}
     see {tk_messageBox}
     example {
         after 10 {event generate [focus] <Key-Return>}
@@ -34,7 +34,7 @@ command tk_chooseColor {
         default {}
         summary {The color that the dialog shows at the start.}
         description {
-            Any color of Tk, such as `red` or `#1e90ff`. With no initial color, the dialog starts with the gray `#808080`.
+            Any color of Tk, such as `red` or `#1e90ff`. With no initial color, the dialog starts with the last color that it gave, as in Tk, or the gray `#808080` at first.
         }
         example {
             after 10 {event generate [focus] <Key-Return>}
@@ -43,8 +43,9 @@ command tk_chooseColor {
         example {
             after 10 {event generate [focus] <Key-Return>}
             tk_chooseColor
-        } {#808080}
-        error {tk_chooseColor -initialcolor nocolor} {unknown color name "nocolor"} NONE
+        } {#1e90ff} -note {The last color that the dialog gave, from the example before.}
+        error {tk_chooseColor -initialcolor nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+        error {tk_chooseColor -initialcolor #12345z} {invalid color name "#12345z"} {TK VALUE COLOR}
     }
     option -parent {
         value WINDOW
