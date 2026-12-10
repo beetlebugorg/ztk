@@ -1,0 +1,1 @@
+- **Canvas `find overlapping` and `find enclosed`:** a rectangle or an oval meets an area as in Tk: its outline adds half its width, and the hole of an item with no fill does not count. The corners of the area can come in either order, as in Tk.
