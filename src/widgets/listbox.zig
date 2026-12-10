@@ -774,6 +774,12 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
     const r = try scroll.command(w, it, argv, v, st, true);
     if (r == null) {
         // `yview index` puts the row at the top, and `xview index` puts the character at the left.
+        // `xview` takes a plain integer, not a listbox index.
+        if (!y) {
+            const t = try it.str(argv[2]);
+            _ = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
+                return it.fail("expected integer but got \"{s}\"", .{t});
+        }
         const i = try getIndex(w, it, argv[2], false);
         v.moveTo(w, @as(f64, @floatFromInt(@max(i, 0))) * st.unit, scroll.step_us);
     } else if (argv.len > 2 and y) {
