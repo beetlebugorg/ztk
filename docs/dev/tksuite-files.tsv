@@ -34,7 +34,7 @@ fontchooser.test	19	9	0	10	0	ok
 frame.test	186	163	10	13	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
-grab.test	29	26	2	1	0	ok
+grab.test	29	28	0	1	0	ok
 grid.test	195	186	7	2	0	ok
 image.test	56	20	4	32	0	ok
 imgBmap.test	60	59	1	0	0	ok
@@ -46,7 +46,7 @@ main.test	7	3	0	4	0	ok
 menu.test	536	515	12	9	0	ok
 menuDraw.test	65	55	2	8	0	ok
 menubut.test	106	90	0	16	0	ok
-message.test	52	50	2	0	0	ok
+message.test	52	52	0	0	0	ok
 msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
@@ -67,7 +67,7 @@ text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	322	72	3	0	ok
 textImage.test	26	25	0	1	0	ok
-textIndex.test	190	146	2	42	0	ok
+textIndex.test	190	147	1	42	0	ok
 textMark.test	46	45	1	0	0	ok
 textTag.test	175	174	1	0	0	ok
 textWind.test	112	107	5	0	0	ok

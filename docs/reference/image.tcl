@@ -48,7 +48,7 @@ command image {
         synopsis {image create icon ?NAME? ?-option VALUE ...?}
         summary {Makes a photo, a bitmap, or an icon image and its command.}
         description {
-            Makes an image of the type with the options, and a command with the name NAME. With no NAME, the name is `image1`, `image2`, and so on. An image with the name of an image that exists replaces it.
+            Makes an image of the type with the options, and a command with the name NAME. With no NAME, the name is `image1`, `image2`, and so on. An image with the name of an image that exists replaces it. The name of the command of the main window is an error, as in Tk, also after a `rename` of `.`.
 
             A photo with no `-data`, `-file`, `-width`, or `-height` is empty, 0 by 0 pixels, until `put` or `read` fills it. A photo has the options `-data`, `-file`, `-format`, `-width`, `-height`, `-density`, `-gamma`, and `-palette`. A bitmap has `-data`, `-file`, `-foreground`, `-background`, `-maskdata`, and `-maskfile`.
 

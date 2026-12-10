@@ -160,6 +160,10 @@ pub fn parse(c: Ctx, s: []const u8) Error!Pos {
     } else {
         var e: usize = 0;
         while (e < s.len and !isBreak(s[e])) e += 1;
+        // A tag name with spaces, `+`, or `-` in it: `tag.first` or
+        // `tag.last` ends at a `.first` or `.last` before the end or a
+        // modifier (textIndex-4.3).
+        if (try tagRange(c, s, e)) |r| return modifiers(c, r.p, r.rest);
         const base = s[0..e];
         if (prefixOf(base, "end", 1)) {
             p = buf.end();
@@ -170,6 +174,20 @@ pub fn parse(c: Ctx, s: []const u8) Error!Pos {
     }
     if (rest.len > 0 and !isBreak(rest[0])) return error.BadIndex;
     return modifiers(c, p, rest);
+}
+
+fn tagRange(c: Ctx, s: []const u8, e: usize) Error!?struct { p: Pos, rest: []const u8 } {
+    var k: usize = e;
+    while (k < s.len) : (k += 1) {
+        if (s[k] != '.') continue;
+        for ([_][]const u8{ ".first", ".last" }) |suffix| {
+            if (!std.mem.startsWith(u8, s[k..], suffix)) continue;
+            const end = k + suffix.len;
+            if (end < s.len and !isBreak(s[end])) continue;
+            if (try c.named(c.ptr, s[0..end])) |p| return .{ .p = p, .rest = s[end..] };
+        }
+    }
+    return null;
 }
 
 /// The next word of `s` from `i`, after spaces: the bytes up to a space,

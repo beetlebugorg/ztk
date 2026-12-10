@@ -74,11 +74,11 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     switch (which) {
         0 => {
             if (argv.len > 3) return it.wrongArgs("grab current ?window?");
+            // A window that does not exist is an error, with a grab or
+            // without one (grab-1.9).
+            const win: ?*Widget = if (argv.len == 3) try findWidget(it, app, try it.str(argv[2])) else null;
             const g = app.grab.widget orelse return Value.empty;
-            if (argv.len == 3) {
-                const w = try findWidget(it, app, try it.str(argv[2]));
-                if (w.toplevel() != g.toplevel()) return Value.empty;
-            }
+            if (win) |w| if (w.toplevel() != g.toplevel()) return Value.empty;
             return .{ .str = try it.alloc().dupe(u8, g.path) };
         },
         1 => {
@@ -91,7 +91,11 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return Value.empty;
         },
         2 => {
-            if (argv.len == 4 and std.mem.eql(u8, try it.str(argv[2]), "-global")) return set(app, try findWidget(it, app, try it.str(argv[3])), true);
+            if (argv.len == 4) {
+                const opt = try it.str(argv[2]);
+                if (!std.mem.eql(u8, opt, "-global")) return it.fail("bad option \"{s}\": must be -global", .{opt});
+                return set(app, try findWidget(it, app, try it.str(argv[3])), true);
+            }
             if (argv.len != 3) return it.wrongArgs("grab set ?-global? window");
             return set(app, try findWidget(it, app, try it.str(argv[2])), false);
         },
