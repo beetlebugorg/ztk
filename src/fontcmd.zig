@@ -97,50 +97,118 @@ pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
         if (n.attrs.size != null) d.size = @floatCast(d.size * app.font_scale);
         return d;
     }
-    if (isXlfd(t)) return apply(app, parseXlfd(app, t), false, base);
-    if (t.len > 0 and t[0] == '-') {
+    // A failed name of X can be a list of options with a family that has a dash.
+    if (isXlfd(t)) {
+        if (parseXlfd(app, t)) |a| return apply(app, a, false, base);
+        if (parseOptions(app, t)) |a| return apply(app, a, false, base);
+    } else if (t.len > 0 and t[0] == '-') {
         const a = parseOptions(app, t) orelse return null;
         return apply(app, a, false, base);
     }
     return font_mod.Fonts.parseTk(t, base, app.scaling);
 }
 
-/// True for a name of X: it starts with `*`, or with a dash and three
-/// dashes or more in the first word.
+/// True for a name of X, by the rules of ParseFontNameObj (tkFont.c): it
+/// starts with `*` or `-*`, or its first dash after the first character
+/// has no space before it (`-foundry-family`).
 fn isXlfd(t: []const u8) bool {
     if (t.len == 0) return false;
     if (t[0] == '*') return true;
     if (t[0] != '-') return false;
-    const end = std.mem.indexOfAny(u8, t, " \t\n") orelse t.len;
-    return std.mem.count(u8, t[0..end], "-") >= 3;
+    if (t.len > 1 and t[1] == '*') return true;
+    const dash = std.mem.indexOfScalarPos(u8, t, 1, '-') orelse return false;
+    return !std.ascii.isWhitespace(t[dash - 1]);
+}
+
+/// The leading number of a text, or 0: the rule of `atoi`.
+fn atoi(f: []const u8) i64 {
+    var n: usize = 0;
+    if (n < f.len and (f[n] == '-' or f[n] == '+')) n += 1;
+    while (n < f.len and std.ascii.isDigit(f[n])) n += 1;
+    return std.fmt.parseInt(i64, f[0..n], 10) catch 0;
+}
+
+/// True for a field of a name of X that has a value: not empty, not `*`.
+fn specified(f: ?[]const u8) bool {
+    const t = f orelse return false;
+    return t.len > 0 and !eq(t, "*");
 }
 
 /// Reads the fields of a name of X: the family, the weight, the slant, and
-/// the size (in pixels, or in tenths of a point). A field that is empty,
-/// `*`, or not valid stays unset.
-fn parseXlfd(app: *App, t: []const u8) Attrs {
+/// the size. It follows TkFontParseXLFD (tkFont.c): the fields are in
+/// lower case; a number in the add-style field shifts the later fields
+/// right by one, as in `-adobe-times-medium-r-*-12-*-*`; a size in
+/// tenths of a point counts as tenths of a pixel; a pixel size wins. A
+/// field with no value stays unset. Gives null when Tk gives an error: fewer
+/// than 2 fields, or a size that is no number.
+fn parseXlfd(app: *App, t: []const u8) ?Attrs {
+    var field: [16]?[]const u8 = @splat(null);
+    var buf: [256]u8 = undefined;
+    const body = if (t[0] == '-') t[1..] else t;
+    const low = if (body.len <= buf.len) std.ascii.lowerString(&buf, body) else body;
+    var fields = std.mem.splitScalar(u8, low, '-');
+    var i: usize = 0;
+    while (fields.next()) |f| : (i += 1) {
+        if (i >= 14) break;
+        field[i] = f;
+    }
+    // The last index in use, as `i` of Tk.
+    var last: usize = i -| 1;
+    if (last > 5 and specified(field[5]) and atoi(field[5].?) != 0) {
+        var j: usize = 13;
+        while (j >= 5) : (j -= 1) field[j + 1] = field[j];
+        field[5] = null;
+        last += 1;
+    }
+    if (last < 1) return null;
     var a: Attrs = .{};
-    var fields = std.mem.splitScalar(u8, if (t[0] == '-') t[1..] else t, '-');
-    var k: usize = 0;
-    var pixels: ?f64 = null;
-    var points: ?f64 = null;
-    while (fields.next()) |f| : (k += 1) {
-        if (f.len == 0 or eq(f, "*")) continue;
-        switch (k) {
-            1 => a.family = app.named_fonts.keep(app.gpa, f) catch null,
-            2 => a.bold = std.ascii.eqlIgnoreCase(f, "bold") or std.ascii.eqlIgnoreCase(f, "demibold"),
-            3 => a.italic = f[0] == 'i' or f[0] == 'I' or f[0] == 'o' or f[0] == 'O',
-            6 => pixels = if (std.fmt.parseInt(i32, f, 10)) |n| @floatFromInt(n) else |_| null,
-            7 => points = if (std.fmt.parseInt(i32, f, 10)) |n| @as(f64, @floatFromInt(n)) / 10 else |_| null,
-            else => {},
-        }
+    if (specified(field[1])) a.family = app.named_fonts.keep(app.gpa, field[1].?) catch null;
+    if (specified(field[2])) a.bold = eq(field[2].?, "bold") or eq(field[2].?, "demi") or eq(field[2].?, "demibold");
+    if (specified(field[3])) a.italic = eq(field[3].?, "i") or eq(field[3].?, "o");
+    var size: f64 = 12;
+    if (specified(field[7])) {
+        const f = field[7].?;
+        if (f[0] == '[') {
+            size = bracketSize(f[1..]);
+        } else if (intSize(f)) |n| {
+            size = n / 10;
+        } else return null;
     }
-    if (pixels) |px| {
-        if (px > 0) a.size = -px;
-    } else if (points) |pt| {
-        if (pt > 0) a.size = pt;
+    if (specified(field[6])) {
+        const f = field[6].?;
+        if (f[0] == '[') {
+            size = bracketSize(f[1..]);
+        } else if (intSize(f)) |n| {
+            size = n;
+        } else return null;
     }
+    if (!std.math.isFinite(size) or @abs(size) > 10000) return null;
+    // Tk makes the size negative: a size in pixels.
+    if (size != 0) a.size = -size;
     return a;
+}
+
+/// The first number of the text after `[`, as atof reads it. Gives 0 when
+/// there is no number.
+fn bracketSize(s: []const u8) f64 {
+    const t = std.mem.trimStart(u8, s, " \t");
+    var end: usize = 0;
+    var best: f64 = 0;
+    while (end < @min(t.len, 64)) {
+        end += 1;
+        if (std.fmt.parseFloat(f64, t[0..end])) |v| {
+            best = v;
+        } else |_| {}
+    }
+    return best;
+}
+
+/// An integer XLFD size: white space and 0x numbers are allowed. Gives null
+/// when the text is no integer, or when the size is above the limit.
+fn intSize(s: []const u8) ?f64 {
+    const n = std.fmt.parseInt(i64, std.mem.trim(u8, s, " \t\n"), 0) catch return null;
+    if (n > 10000 or n < -10000) return null;
+    return @floatFromInt(n);
 }
 
 /// Parses `-family f -size n -weight w -slant s -underline b -overstrike b`
@@ -243,10 +311,11 @@ pub fn check(app: *App, text: []const u8) ztcl.Error!void {
         return failFont(it, text);
     };
     if (words.len == 0) return failFont(it, text);
-    if (text[0] == '-') {
-        // A name of X has three dashes or more in its first word.
-        const first = it.str(words[0]) catch "";
-        if (std.mem.count(u8, first, "-") >= 3) return;
+    // A name of X that fails both parses is the family of a description
+    // (ParseFontNameObj, tkFont.c), so it falls to the check of the list.
+    if (isXlfd(text)) {
+        if (parseXlfd(app, text) != null or parseOptions(app, text) != null) return;
+    } else if (text[0] == '-') {
         var i: usize = 0;
         while (i < words.len) : (i += 2) {
             const name = try it.str(words[i]);
@@ -322,13 +391,23 @@ fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[
     return ztcl.value.wrapList(a, out);
 }
 
+/// Gives the count of words (0 or 2) of `-displayof window` at the start of
+/// `words`, as TkGetDisplayOf does (tkCmds.c): the option can be cut to 2
+/// characters or more (`-d`), and the window must exist.
+fn displayofSkip(app: *App, words: []const Value) ztcl.Error!usize {
+    const it = app.it;
+    if (words.len < 1) return 0;
+    const w = try it.str(words[0]);
+    if (w.len < 2 or !std.mem.startsWith(u8, "-displayof", w)) return 0;
+    if (words.len < 2) return options.failCode(it, "TK NO_VALUE DISPLAYOF", null, "value for \"-displayof\" missing", .{});
+    const path = try it.str(words[1]);
+    if (app.lookup(path) == null) return options.failCode(it, "TK LOOKUP WINDOW", path, "bad window path name \"{s}\"", .{path});
+    return 2;
+}
+
 /// Removes `-displayof window` from the words after the subcommand.
-fn dropDisplayof(it: *ztcl.Interp, words: []const Value) ztcl.Error![]const Value {
-    if (words.len >= 1 and eq(try it.str(words[0]), "-displayof")) {
-        if (words.len < 2) return it.fail("value for \"-displayof\" missing", .{});
-        return words[2..];
-    }
-    return words;
+fn dropDisplayof(app: *App, words: []const Value) ztcl.Error![]const Value {
+    return words[try displayofSkip(app, words)..];
 }
 
 pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -349,43 +428,33 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (eq(c, "actual")) {
         if (argv.len < 3) return it.wrongArgs("font actual font ?-displayof window? ?option? ?--? ?char?");
         const usage = "font actual font ?-displayof window? ?option? ?--? ?char?";
-        const rest = try dropDisplayof(it, argv[3..]);
-        // The words after the font: ?option? ?--? ?char?.
+        const rest = try dropDisplayof(app, argv[3..]);
+        // The words after the font: ?option? ?--? ?char?, in the order of
+        // FONT_ACTUAL in tkFont.c. An option starts with one dash.
         var only: ?[]const u8 = null;
         var char: ?[]const u8 = null;
-        switch (rest.len) {
-            0 => {},
-            1 => {
-                const w = try it.str(rest[0]);
-                if (w.len > 1 and w[0] == '-') only = w else char = w;
-            },
-            2 => {
-                const w = try it.str(rest[0]);
-                if (!eq(w, "--")) {
-                    if (w.len == 0 or w[0] != '-') return it.wrongArgs(usage);
-                    only = w;
-                }
-                char = try it.str(rest[1]);
-            },
-            3 => {
-                if (!eq(try it.str(rest[1]), "--")) return it.wrongArgs(usage);
-                only = try it.str(rest[0]);
-                char = try it.str(rest[2]);
-            },
-            else => return it.wrongArgs(usage),
+        var n: usize = 0;
+        if (n < rest.len) {
+            const w = try it.str(rest[n]);
+            if (w.len > 0 and w[0] == '-' and !(w.len > 1 and w[1] == '-')) {
+                only = w;
+                n += 1;
+            }
         }
+        if (n < rest.len and eq(try it.str(rest[n]), "--")) n += 1;
+        if (n < rest.len) {
+            char = try it.str(rest[n]);
+            n += 1;
+        }
+        if (n < rest.len) return it.wrongArgs(usage);
         if (char) |ch| {
-            var n: usize = 0;
-            for (ch) |b| n += @intFromBool(b & 0xC0 != 0x80);
-            if (n != 1) {
-                // The message shows at most 40 characters.
-                if (n <= 40) return it.fail("expected a single character but got \"{s}\"", .{ch});
-                var cut: usize = 0;
-                var seen: usize = 0;
-                while (cut < ch.len) : (cut += 1) {
-                    if (ch[cut] & 0xC0 != 0x80) seen += 1;
-                    if (seen > 37) break;
-                }
+            var count: usize = 0;
+            for (ch) |b| count += @intFromBool(b & 0xC0 != 0x80);
+            if (count != 1) {
+                // Tcl_AppendLimitedToObj: at most 40 bytes, or 37 and "...".
+                if (ch.len <= 40) return it.fail("expected a single character but got \"{s}\"", .{ch});
+                var cut: usize = 37;
+                while (cut > 0 and ch[cut] & 0xC0 == 0x80) cut -= 1;
                 return it.fail("expected a single character but got \"{s}...\"", .{ch[0..cut]});
             }
         }
@@ -444,7 +513,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return Value.empty;
     }
     if (eq(c, "families")) {
-        const rest = try dropDisplayof(it, argv[2..]);
+        const rest = try dropDisplayof(app, argv[2..]);
         if (rest.len != 0) return it.wrongArgs("font families ?-displayof window?");
         // The built-in names and the installed families, sorted, each once.
         const fams = [_][]const u8{ "Courier", "Helvetica", "Inter", "JetBrains Mono", "Times" };
@@ -481,15 +550,18 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     if (eq(c, "load")) return load(app, argv[2..]);
     if (eq(c, "measure")) {
-        if (argv.len < 4) return it.wrongArgs("font measure font ?-displayof window? text");
-        // Only a full `-displayof window` pair counts: `-displayof` alone is the text.
-        const text_at: usize = if (argv.len == 4) 3 else if (argv.len == 6 and eq(try it.str(argv[3]), "-displayof")) 5 else return it.wrongArgs("font measure font ?-displayof window? text");
+        const usage = "font measure font ?-displayof window? text";
+        if (argv.len < 3) return it.wrongArgs(usage);
+        // As FONT_MEASURE in tkFont.c: `-displayof` counts only with 5 words or more.
+        const skip: usize = if (argv.len > 4) try displayofSkip(app, argv[3..]) else 0;
+        if (argv.len != 4 + skip) return it.wrongArgs(usage);
+        const text_at: usize = 3 + skip;
         const d = try resolve(app, argv[2]);
         return .{ .int = paint.textSize(app, try it.str(argv[text_at]), d).w };
     }
     if (eq(c, "metrics")) {
         if (argv.len < 3) return it.wrongArgs("font metrics font ?-displayof window? ?option?");
-        const rest = try dropDisplayof(it, argv[3..]);
+        const rest = try dropDisplayof(app, argv[3..]);
         const d = try resolve(app, argv[2]);
         const m = paint.fontMetrics(app, d);
         const fixed: i64 = @intFromBool(font_mod.Fonts.isMono(d.family));

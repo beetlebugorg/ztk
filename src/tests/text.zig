@@ -1810,3 +1810,22 @@ test "text: the family Mono of fontconfig is the monospace face, as Tk on X11 gi
     // The width of a text in the face is the same for each name.
     try t.expectEqualStrings("1", try h.eval("expr {[font measure {{JetBrains Mono} 13} iiii] == [font measure {Mono 13} iiii]}"));
 }
+
+test "font: an XLFD size that is no finite number, or is too large, does not crash" {
+    const Harness = @import("../testing.zig").Harness;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const bad = [_][]const u8{
+        "font actual {-*-times-medium-r-*-*-[1e39-*-*-*-*-*-*-*}",
+        "font actual {-*-times-medium-r-*-*-[inf-*-*-*-*-*-*-*}",
+        "font actual {-*-times-medium-r-*-*-2000000000-*-*-*-*-*-*-*}",
+        "font actual {-*-times-medium-r-*-*-*-2000000000-*-*-*-*-*-*}",
+        "label .l -font {-*-times-medium-r-*-*-[1e39-*-*-*-*-*-*-*}",
+    };
+    for (bad) |s| _ = h.eval(s) catch |e| {
+        std.debug.print("script: {s}\n", .{s});
+        return e;
+    };
+    _ = try h.eval("font actual {-*-times-medium-r-*-*-[12 0 0 12]-*-*-*-*-*-*-*} -size");
+}
