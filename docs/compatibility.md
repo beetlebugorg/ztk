@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,782 pass (97.8 %) and 193 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,816 pass (98.2 %) and 159 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,975 | 87.8 % |
-| Pass | 8,782 | 85.9 % |
-| Open | 193 | 1.9 % |
+| Pass | 8,816 | 86.2 % |
+| Open | 159 | 1.6 % |
 | Do not apply | 1,247 | 12.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,782 |
-| Bug | Yes | A bug in ztk. | 175 |
+| Pass | Yes | The test passes. | 8,816 |
+| Bug | Yes | A bug in ztk. | 141 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 17 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 1 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 452 |
@@ -35,15 +35,15 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 326 | 302 | 14 | 10 | 0 | 92.6 % |
-| Text | 8 | 1,723 | 1,670 | 53 | 0 | 0 | 96.9 % |
 | Menus | 5 | 816 | 804 | 11 | 1 | 0 | 98.5 % |
+| Text | 8 | 1,723 | 1,698 | 25 | 0 | 0 | 98.5 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
-| ttk widgets | 17 | 488 | 483 | 3 | 2 | 0 | 99.0 % |
-| Clipboard and selection | 5 | 215 | 213 | 2 | 0 | 0 | 99.1 % |
-| Geometry managers | 6 | 576 | 571 | 5 | 0 | 0 | 99.1 % |
+| Geometry managers | 6 | 576 | 572 | 4 | 0 | 0 | 99.3 % |
 | Canvas | 7 | 382 | 380 | 2 | 0 | 0 | 99.5 % |
-| Window manager | 6 | 523 | 521 | 2 | 0 | 0 | 99.6 % |
+| Clipboard and selection | 5 | 215 | 214 | 1 | 0 | 0 | 99.5 % |
+| ttk widgets | 17 | 488 | 486 | 0 | 2 | 0 | 99.6 % |
 | Buttons, scales, and other classic widgets | 8 | 1,393 | 1,390 | 3 | 0 | 0 | 99.8 % |
+| Window manager | 6 | 523 | 522 | 1 | 0 | 0 | 99.8 % |
 | Entry and spinbox | 2 | 552 | 552 | 0 | 0 | 0 | 100.0 % |
 | Events and bindings | 6 | 653 | 653 | 0 | 0 | 0 | 100.0 % |
 | Images | 6 | 298 | 298 | 0 | 0 | 0 | 100.0 % |
@@ -59,24 +59,18 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
-| `ttk/progressbar.test` | ttk widgets | 14 | 12 | 2 | 0 | 0 | 85.7 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 13 | 0 | 2 | 0 | 86.7 % |
-| `textDisp.test` | Text | 394 | 348 | 46 | 0 | 0 | 88.3 % |
-| `unixSelect.test` | Clipboard and selection | 19 | 18 | 1 | 0 | 0 | 94.7 % |
-| `textWind.test` | Text | 112 | 107 | 5 | 0 | 0 | 95.5 % |
+| `textDisp.test` | Text | 394 | 371 | 23 | 0 | 0 | 94.2 % |
 | `tk.test` | Core, options, and send | 36 | 35 | 0 | 0 | 1 | 97.2 % |
 | `clipboard.test` | Clipboard and selection | 41 | 40 | 1 | 0 | 0 | 97.6 % |
 | `menu.test` | Menus | 532 | 520 | 11 | 1 | 0 | 97.7 % |
 | `canvText.test` | Canvas | 89 | 87 | 2 | 0 | 0 | 97.8 % |
 | `grid.test` | Geometry managers | 193 | 189 | 4 | 0 | 0 | 97.9 % |
-| `ttk/notebook.test` | ttk widgets | 58 | 57 | 1 | 0 | 0 | 98.3 % |
 | `font.test` | Fonts | 258 | 256 | 2 | 0 | 0 | 99.2 % |
 | `frame.test` | Buttons, scales, and other classic widgets | 173 | 172 | 1 | 0 | 0 | 99.4 % |
 | `textTag.test` | Text | 175 | 174 | 1 | 0 | 0 | 99.4 % |
-| `pack.test` | Geometry managers | 192 | 191 | 1 | 0 | 0 | 99.5 % |
 | `unixWm.test` | Window manager | 210 | 209 | 1 | 0 | 0 | 99.5 % |
 | `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 423 | 2 | 0 | 0 | 99.5 % |
-| `wm.test` | Window manager | 252 | 251 | 1 | 0 | 0 | 99.6 % |
 | `text.test` | Text | 685 | 684 | 1 | 0 | 0 | 99.9 % |
 | `bell.test` | Core, options, and send | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `bgerror.test` | Events and bindings | 3 | 3 | 0 | 0 | 0 | 100.0 % |
@@ -119,6 +113,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `obj.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
 | `oldpack.test` | Geometry managers | 105 | 105 | 0 | 0 | 0 | 100.0 % |
 | `option.test` | Core, options, and send | 104 | 104 | 0 | 0 | 0 | 100.0 % |
+| `pack.test` | Geometry managers | 192 | 192 | 0 | 0 | 0 | 100.0 % |
 | `packgrid.test` | Geometry managers | 18 | 18 | 0 | 0 | 0 | 100.0 % |
 | `place.test` | Geometry managers | 54 | 54 | 0 | 0 | 0 | 100.0 % |
 | `raise.test` | Window manager | 21 | 21 | 0 | 0 | 0 | 100.0 % |
@@ -133,12 +128,15 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `textImage.test` | Text | 25 | 25 | 0 | 0 | 0 | 100.0 % |
 | `textIndex.test` | Text | 148 | 148 | 0 | 0 | 0 | 100.0 % |
 | `textMark.test` | Text | 46 | 46 | 0 | 0 | 0 | 100.0 % |
+| `textWind.test` | Text | 112 | 112 | 0 | 0 | 0 | 100.0 % |
 | `ttk/checkbutton.test` | ttk widgets | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `ttk/entry.test` | ttk widgets | 37 | 37 | 0 | 0 | 0 | 100.0 % |
 | `ttk/image.test` | ttk widgets | 5 | 5 | 0 | 0 | 0 | 100.0 % |
 | `ttk/labelframe.test` | ttk widgets | 19 | 19 | 0 | 0 | 0 | 100.0 % |
 | `ttk/layout.test` | ttk widgets | 2 | 2 | 0 | 0 | 0 | 100.0 % |
+| `ttk/notebook.test` | ttk widgets | 58 | 58 | 0 | 0 | 0 | 100.0 % |
 | `ttk/panedwindow.test` | ttk widgets | 38 | 38 | 0 | 0 | 0 | 100.0 % |
+| `ttk/progressbar.test` | ttk widgets | 14 | 14 | 0 | 0 | 0 | 100.0 % |
 | `ttk/radiobutton.test` | ttk widgets | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `ttk/scrollbar.test` | ttk widgets | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `ttk/spinbox.test` | ttk widgets | 26 | 26 | 0 | 0 | 0 | 100.0 % |
@@ -149,11 +147,13 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `unixButton.test` | Buttons, scales, and other classic widgets | 7 | 7 | 0 | 0 | 0 | 100.0 % |
 | `unixEmbed.test` | Window manager | 35 | 35 | 0 | 0 | 0 | 100.0 % |
 | `unixMenu.test` | Menus | 122 | 122 | 0 | 0 | 0 | 100.0 % |
+| `unixSelect.test` | Clipboard and selection | 19 | 19 | 0 | 0 | 0 | 100.0 % |
 | `util.test` | Core, options, and send | 12 | 12 | 0 | 0 | 0 | 100.0 % |
 | `visual.test` | Core, options, and send | 11 | 11 | 0 | 0 | 0 | 100.0 % |
 | `winMenu.test` | Menus | 2 | 2 | 0 | 0 | 0 | 100.0 % |
 | `window.test` | Core, options, and send | 13 | 13 | 0 | 0 | 0 | 100.0 % |
 | `winfo.test` | Core, options, and send | 65 | 65 | 0 | 0 | 0 | 100.0 % |
+| `wm.test` | Window manager | 252 | 252 | 0 | 0 | 0 | 100.0 % |
 | `xmfbox.test` | Dialogs | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `ttk/vsapi.test` | ttk widgets | 0 | 0 | 0 | 0 | 0 | - |
 | `visual_bb.test` | Core, options, and send | 0 | 0 | 0 | 0 | 0 | - |

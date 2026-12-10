@@ -33,6 +33,7 @@ const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const layout = @import("../layout.zig");
+const bind = @import("../bind.zig");
 const buffer = @import("../text_widget/buffer.zig");
 const text = @import("text.zig");
 const textview = @import("textview.zig");
@@ -458,7 +459,10 @@ fn create(w: *Widget, it: *ztcl.Interp, iv: Value, pairs: []const Value, kind: K
     const d = text.data(w);
     const gpa = w.app.gpa;
     var p = try text.getIndex(w, it, iv);
-    const pend = try parse(w, it, kind, pairs);
+    const pend = parse(w, it, kind, pairs) catch |err| {
+        if (err == error.TclError and kind == .window) dropHalfMade(w, it, pairs);
+        return err;
+    };
     if (kind == .image and pend.image == null and pend.name == null) return it.fail("Either a \"-name\" or a \"-image\" argument must be provided to the \"image create\" subcommand", .{});
     if (p.line >= d.buf.lineCount()) p = d.buf.last();
     const e = gpa.create(Embed) catch return error.OutOfMemory;
@@ -482,6 +486,27 @@ fn create(w: *Widget, it: *ztcl.Interp, iv: Value, pairs: []const Value, kind: K
     try store(w, e, pend);
     text.repaintView(w);
     return if (kind == .image) .{ .str = try it.alloc().dupe(u8, e.id) } else Value.empty;
+}
+
+/// A `window create` that fails on an option after a good `-window`
+/// destroys that window, as Tk makes the embed, sets its options in
+/// order, and deletes it with its window on the error (textWind-2.19).
+fn dropHalfMade(w: *Widget, it: *ztcl.Interp, pairs: []const Value) void {
+    const msg = it.result;
+    const code = it.error_code;
+    defer {
+        it.result = msg;
+        it.error_code = code;
+    }
+    var win: ?[]const u8 = null;
+    var n: usize = 2;
+    while (n <= pairs.len) : (n += 2) {
+        const pend = parse(w, it, .window, pairs[0..n]) catch break;
+        win = pend.window;
+    }
+    const name = win orelse return;
+    if (name.len == 0) return;
+    if (w.app.find(name)) |c| widget.destroy(c);
 }
 
 /// The name of an image embed: `base`, or `base#n` with the first n that is free.
@@ -610,7 +635,20 @@ fn hasContent(c: *const Widget) bool {
 /// window, and `-create` then runs again in the peer.
 fn setWindow(w: *Widget, e: *Embed, name: []const u8) ztcl.Error!void {
     const cl = clientFor(e, w) catch return error.OutOfMemory;
-    if (cl.win) |old| unmanage(old);
+    // Tk unmaps the old window at once, and its Unmap binding runs before
+    // the command returns (textWind-14.1). It runs last here, as the
+    // script can change the text.
+    var gone: ?*Widget = null;
+    const app = w.app;
+    defer if (gone) |old| if (old.alive() and old.cfg_mapped) {
+        old.cfg_mapped = false;
+        var ev: bind.WidgetEvent = .{ .type = .unmap, .widget = old };
+        bind.deliver(app, &ev);
+    };
+    if (cl.win) |old| {
+        unmanage(old);
+        gone = old;
+    }
     cl.win = null;
     cl.created = false;
     if (name.len == 0) return;
@@ -671,7 +709,9 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
             (tx + r.w > c.x and ty + r.h > c.y and tx < c.x + c.w and ty < c.y + c.h);
         // A window of another parent gets its place in that parent, and
         // shows while each widget between the text and the parent shows.
-        var shows = visible and container.mapped;
+        // A window inside the text keeps its map state when the text
+        // goes away, as in Tk, where no redisplay runs then (textWind-16.4).
+        var shows = visible and (container.mapped or child.parent == container);
         if (child.parent) |parent| {
             var p = container.parent;
             while (p) |q| : (p = q.parent) {

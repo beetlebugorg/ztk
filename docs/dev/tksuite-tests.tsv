@@ -4973,7 +4973,7 @@ pack.test	pass	pack-12.45
 pack.test	pass	pack-12.46	
 pack.test	pass	pack-13.1	
 pack.test	pass	pack-14.1	
-pack.test	fail	pack-15.1	code 0/0,2: 50x30+75+40 50x30+75+40 | want: 50x30+0+40 50x30+0+0
+pack.test	pass	pack-15.1	
 pack.test	pass	pack-15.2	
 pack.test	pass	pack-15.3	
 pack.test	pass	pack-15.4	
@@ -7372,8 +7372,8 @@ textDisp.test	pass	textDisp-4.16
 textDisp.test	pass	textDisp-4.17	
 textDisp.test	pass	textDisp-4.18	
 textDisp.test	pass	textDisp-4.19	
-textDisp.test	fail	textDisp-4.20	code 0/0,2: 2.0 2.0 {108 20 7 17} | want: 2.0 {1.0 2.0 3.0 4.0} {108 20 7 17}
-textDisp.test	fail	textDisp-4.21	code 0/0,2: {} {1.0 2.0 3.0 4.0} | want: {} {}
+textDisp.test	pass	textDisp-4.20	
+textDisp.test	pass	textDisp-4.21	
 textDisp.test	pass	textDisp-4.22	
 textDisp.test	pass	textDisp-4.23	
 textDisp.test	pass	textDisp-5.1	
@@ -7388,14 +7388,14 @@ textDisp.test	pass	textDisp-6.7
 textDisp.test	pass	textDisp-6.8	
 textDisp.test	pass	textDisp-6.9	
 textDisp.test	skip	textDisp-6.10	aqua
-textDisp.test	fail	textDisp-7.1	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {1.40 2.0 3.0 4.0 5.0 6.0}
-textDisp.test	fail	textDisp-7.2	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {1.0 1.20 1.40 2.0 3.0}
-textDisp.test	fail	textDisp-7.3	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {4.0 5.0 6.0 7.0 8.0}
-textDisp.test	fail	textDisp-7.4	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 1.0 1.20}
-textDisp.test	fail	textDisp-7.5	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 7.0 8.0}
-textDisp.test	fail	textDisp-7.6	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 3.0 4.0 5.0}
-textDisp.test	fail	textDisp-7.7	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 3.0 4.0 5.0}
-textDisp.test	fail	textDisp-7.8	code 0/0,2: {1.0 2.0 3.0 4.0 5.0 6.0 7.0} {1.0 2.0 3.0 4.0 5.0 6.0 7.0 eof} | want: {} {borders 4.0 5.0 6.0 7.0 eof}
+textDisp.test	pass	textDisp-7.1	
+textDisp.test	pass	textDisp-7.2	
+textDisp.test	pass	textDisp-7.3	
+textDisp.test	pass	textDisp-7.4	
+textDisp.test	pass	textDisp-7.5	
+textDisp.test	pass	textDisp-7.6	
+textDisp.test	pass	textDisp-7.7	
+textDisp.test	pass	textDisp-7.8	
 textDisp.test	pass	textDisp-8.1	
 textDisp.test	pass	textDisp-8.2	
 textDisp.test	pass	textDisp-8.3	
@@ -7420,7 +7420,7 @@ textDisp.test	pass	textDisp-9.8
 textDisp.test	pass	textDisp-9.9	
 textDisp.test	pass	textDisp-9.10	
 textDisp.test	fail	textDisp-9.11	code 0/0,2: borders 1.0 2.0 2.20 3.0 3.20 4.0 eof | want: 
-textDisp.test	fail	textDisp-9.12	code 0/0,2: {} eof | want: 2.0 {2.0 eof}
+textDisp.test	pass	textDisp-9.12	
 textDisp.test	pass	textDisp-9.13	
 textDisp.test	pass	textDisp-9.14	
 textDisp.test	pass	textDisp-10.1	
@@ -7428,7 +7428,7 @@ textDisp.test	pass	textDisp-10.2
 textDisp.test	pass	textDisp-11.1	
 textDisp.test	pass	textDisp-11.2	
 textDisp.test	pass	textDisp-11.3	
-textDisp.test	fail	textDisp-11.4	code 0/0,2: 31.0 {31.0 40.0} | want: 31.0 40.0
+textDisp.test	pass	textDisp-11.4	
 textDisp.test	pass	textDisp-11.5	
 textDisp.test	pass	textDisp-11.6	
 textDisp.test	pass	textDisp-11.7	
@@ -7575,15 +7575,15 @@ textDisp.test	pass	textDisp-19.11.9
 textDisp.test	pass	textDisp-19.11.10	
 textDisp.test	pass	textDisp-19.11.11	
 textDisp.test	pass	textDisp-19.11.12	
-textDisp.test	fail	textDisp-19.11.13	code 0/0,2: 3 | want: 4
-textDisp.test	fail	textDisp-19.11.14	code 0/0,2: 3 | want: 4
+textDisp.test	pass	textDisp-19.11.13	
+textDisp.test	pass	textDisp-19.11.14	
 textDisp.test	pass	textDisp-19.11.15	
-textDisp.test	fail	textDisp-19.11.15a	code 0/0,2: 3 | want: 4
+textDisp.test	pass	textDisp-19.11.15a	
 textDisp.test	pass	textDisp-19.11.16	
 textDisp.test	pass	textDisp-19.11.17	
 textDisp.test	pass	textDisp-19.11.18	
 textDisp.test	pass	textDisp-19.11.19	
-textDisp.test	fail	textDisp-19.11.20	code 0/0,2: 16.44 16.57 16.39 16.57 16.74 16.79 | want: 16.44 16.57 16.39 16.57 16.74 17.0
+textDisp.test	pass	textDisp-19.11.20	
 textDisp.test	pass	textDisp-19.11.21	
 textDisp.test	fail	textDisp-19.11.22	code 0/0,2: 17.0 16.39 1.0 5.0 16.79 1.0 | want: 17.0 16.39 1.0 5.0 17.0 1.0
 textDisp.test	pass	textDisp-19.11.23	
@@ -7649,7 +7649,7 @@ textDisp.test	pass	textDisp-24.23
 textDisp.test	pass	textDisp-24.24	
 textDisp.test	pass	textDisp-24.25	
 textDisp.test	pass	textDisp-25.1	
-textDisp.test	fail	textDisp-26.1	code 0/0,2: 56 119 168 | want: 56 126 168
+textDisp.test	pass	textDisp-26.1	
 textDisp.test	pass	textDisp-26.1.2	
 textDisp.test	pass	textDisp-26.2	
 textDisp.test	pass	textDisp-26.3	
@@ -7662,21 +7662,21 @@ textDisp.test	pass	textDisp-26.9
 textDisp.test	pass	textDisp-26.10	
 textDisp.test	pass	textDisp-26.11	
 textDisp.test	pass	textDisp-26.12	
-textDisp.test	fail	textDisp-26.13	code 0/0,2: result: {21 42 63 120} - expected: {28 56 84 120} | want: 1
-textDisp.test	fail	textDisp-26.13.2	code 0/0,2: result: {21 42 120 190} - expected: {28 56 120 190} | want: 1
-textDisp.test	fail	textDisp-26.14	code 0/0,2: 70 224 70 224 | want: 77 224 77 224
+textDisp.test	pass	textDisp-26.13	
+textDisp.test	pass	textDisp-26.13.2	
+textDisp.test	pass	textDisp-26.14	
 textDisp.test	pass	textDisp-26.14.2	
-textDisp.test	fail	textDisp-27.1	code 0/0,2: {60 4 7 17} {116 4 7 17} {123 4 7 17} | want: {60 4 7 17} {116 4 7 17} {130 4 7 17}
+textDisp.test	pass	textDisp-27.1	
 textDisp.test	pass	textDisp-27.1.1	
 textDisp.test	pass	textDisp-27.2	
 textDisp.test	pass	textDisp-27.3	
 textDisp.test	pass	textDisp-27.4	
 textDisp.test	pass	textDisp-27.5	
 textDisp.test	pass	textDisp-27.6	
-textDisp.test	fail	textDisp-27.7	code 0/0,2: result: {-42 21 7 17} - expected: {-28 21 7 17} | want: 1
+textDisp.test	pass	textDisp-27.7	
 textDisp.test	pass	textDisp-27.7.1	
 textDisp.test	pass	textDisp-27.7.2	
-textDisp.test	fail	textDisp-27.8	code 0/0,2: {130 4 7 17} {137 4 7 17} | want: {137 4 7 17} {4 21 7 17}
+textDisp.test	pass	textDisp-27.8	
 textDisp.test	pass	textDisp-27.9	
 textDisp.test	pass	textDisp-27.10	
 textDisp.test	pass	textDisp-27.11	
@@ -8173,7 +8173,7 @@ textWind.test	pass	textWind-2.15
 textWind.test	pass	textWind-2.16	
 textWind.test	pass	textWind-2.17	
 textWind.test	pass	textWind-2.18	
-textWind.test	fail	textWind-2.19	code 0/0,2: 1 1.0 1 | want: 0 1.0 1
+textWind.test	pass	textWind-2.19	
 textWind.test	pass	textWind-2.20	
 textWind.test	pass	textWind-2.21	
 textWind.test	pass	textWind-2.22	
@@ -8203,8 +8203,8 @@ textWind.test	pass	textWind-5.3
 textWind.test	pass	textWind-5.4	
 textWind.test	pass	textWind-5.5	
 textWind.test	pass	textWind-6.1	
-textWind.test	fail	textWind-7.1	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
-textWind.test	fail	textWind-7.2	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
+textWind.test	pass	textWind-7.1	
+textWind.test	pass	textWind-7.2	
 textWind.test	pass	textWind-8.1	
 textWind.test	pass	textWind-8.2	
 textWind.test	pass	textWind-9.1	
@@ -8238,7 +8238,7 @@ textWind.test	pass	textWind-13.6
 textWind.test	pass	textWind-13.7	
 textWind.test	pass	textWind-13.8	
 textWind.test	pass	textWind-13.9	
-textWind.test	fail	textWind-14.1	code 2/0,2: modified removed updated unmapped | want: modified removed unmapped updated
+textWind.test	pass	textWind-14.1	
 textWind.test	pass	textWind-14.2	
 textWind.test	pass	textWind-14.3	
 textWind.test	pass	textWind-14.4	
@@ -8247,7 +8247,7 @@ textWind.test	pass	textWind-15.2
 textWind.test	pass	textWind-16.1	
 textWind.test	pass	textWind-16.2	
 textWind.test	pass	textWind-16.3	
-textWind.test	fail	textWind-16.4	code 0/0,2: 0 {47 5 30 20} | want: 1 {47 5 30 20}
+textWind.test	pass	textWind-16.4	
 textWind.test	pass	textWind-17.1	
 textWind.test	pass	textWind-17.2	
 textWind.test	pass	textWind-17.3	
@@ -8540,7 +8540,7 @@ unixMenu.test	pass	unixMenu-26.1
 unixSelect.test	pass	unixSelect-1.1	
 unixSelect.test	pass	unixSelect-1.2	
 unixSelect.test	pass	unixSelect-1.3	
-unixSelect.test	fail	unixSelect-1.4	code 0/0,2: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 | want: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3999 COMPOUND_TEXT 7998 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3998 COMPOUND_TEXT 799
+unixSelect.test	pass	unixSelect-1.4	
 unixSelect.test	pass	unixSelect-1.5	
 unixSelect.test	pass	unixSelect-1.6	
 unixSelect.test	pass	unixSelect-1.7	
@@ -9465,7 +9465,7 @@ wm.test	pass	wm-iconphoto-1.2
 wm.test	pass	wm-iconphoto-1.3	
 wm.test	pass	wm-iconphoto-1.4	
 wm.test	skip	wm-iconphoto-1.5.1	aquaOrWin32
-wm.test	fail	wm-iconphoto-1.5.2	code 1/0,2: couldn't open "": no such file or directory | want: 
+wm.test	pass	wm-iconphoto-1.5.2	
 wm.test	pass	wm-iconposition-1.1	
 wm.test	pass	wm-iconposition-1.2	
 wm.test	pass	wm-iconposition-1.3	
@@ -9778,7 +9778,7 @@ ttk/notebook.test	pass	notebook-readd-2
 ttk/notebook.test	pass	notebook-readd-3	
 ttk/notebook.test	pass	notebook-1343984-1	
 ttk/notebook.test	pass	notebook-1343984-2	
-ttk/notebook.test	fail	notebook-198376af5a	code 0/0,2: 0 | want: 1
+ttk/notebook.test	pass	notebook-198376af5a	
 ttk/notebook.test	pass	notebook-9.1	
 ttk/notebook.test	pass	notebook-9.2	
 ttk/panedwindow.test	pass	panedwindow-1.0	
@@ -9825,11 +9825,11 @@ ttk/progressbar.test	pass	progressbar-1.3
 ttk/progressbar.test	pass	progressbar-1.4	
 ttk/progressbar.test	pass	progressbar-1.4.1	
 ttk/progressbar.test	pass	progressbar-1.5	
-ttk/progressbar.test	fail	progressbar-1.6	code 0/0,2: 0 | want: 1
+ttk/progressbar.test	pass	progressbar-1.6	
 ttk/progressbar.test	pass	progressbar-2.0	
 ttk/progressbar.test	pass	progressbar-2.1	
 ttk/progressbar.test	pass	progressbar-2.2	
-ttk/progressbar.test	fail	progressbar-2.3	code 0/0,2: 1.0 | want: 11.0
+ttk/progressbar.test	pass	progressbar-2.3	
 ttk/progressbar.test	pass	progressbar-2.4	
 ttk/progressbar.test	pass	progressbar-2.5	
 ttk/progressbar.test	pass	progressbar-end	

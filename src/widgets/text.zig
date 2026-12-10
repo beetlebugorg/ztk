@@ -111,6 +111,7 @@ pub const class: widget.Class = .{
     .command = "text",
     .tk_class = "Text",
     .clips_children = true,
+    .extra_insets = padInsets,
     .role = "text area",
     .focusable = true,
     .specs = &specs,
@@ -581,6 +582,17 @@ pub fn content(w: *Widget) geom.Rect {
     const px = if (options.get(w, "-padx").set) 0 else int(w, "-padx");
     const py = if (options.get(w, "-pady").set) 0 else int(w, "-pady");
     return .{ .x = ins.left + px, .y = ins.top + py, .w = @max(w.geom.w - ins.horizontal() - 2 * px, 1), .h = @max(w.geom.h - ins.vertical() - 2 * py, 1) };
+}
+
+/// The -padx and -pady that are not in the padding of the style: Tk
+/// counts them in the internal border of a text, so a window that
+/// `place -in` puts in it starts inside them (textWind-7.1).
+fn padInsets(w: *Widget) geom.Insets {
+    const c = content(w);
+    const ins = paint.insets(&w.style);
+    const px = c.x - ins.left;
+    const py = c.y - ins.top;
+    return .{ .top = py, .right = px, .bottom = py, .left = px };
 }
 
 pub fn lineH(w: *Widget) i32 {
