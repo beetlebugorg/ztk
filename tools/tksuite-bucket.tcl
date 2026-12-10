@@ -288,10 +288,19 @@ proc pages {tests out} {
     dict for {a fs} $areaFiles {
         lappend areas [list $a [llength $fs] {*}[stats $fs]]
     }
-    # The most open tests first, then by name.
+    # The lowest pass rate first, so the worst file is at the top; then
+    # the most open tests, then the name. A row with no test that applies
+    # goes last.
     proc byOpen {a b} {
-        set oa [expr {[lindex $a 2] - [lindex $a 3]}]
-        set ob [expr {[lindex $b 2] - [lindex $b 3]}]
+        lassign [lrange $a 2 3] apa psa
+        lassign [lrange $b 2 3] apb psb
+        if {($apa == 0) != ($apb == 0)} {return [expr {$apa == 0 ? 1 : -1}]}
+        if {$apa > 0} {
+            set d [expr {double($psa) / $apa - double($psb) / $apb}]
+            if {$d != 0} {return [expr {$d < 0 ? -1 : 1}]}
+        }
+        set oa [expr {$apa - $psa}]
+        set ob [expr {$apb - $psb}]
         if {$oa != $ob} {return [expr {$ob - $oa}]}
         return [string compare [lindex $a 0] [lindex $b 0]]
     }
@@ -355,13 +364,13 @@ proc pages {tests out} {
         append m "| $name | [expr {$group eq "na" ? "No" : "Yes"}] | $meaning | [num $total($key)] |\n"
     }
     set cols "| Apply | Pass | Bug | Missing feature | Message differs | Pass % |"
-    append m "\n## Open tests by area\n\nEach test file has one area in `tools/tksuite-areas.tsv`. The table has the areas with the most open tests first.\n\n"
+    append m "\n## Open tests by area\n\nEach test file has one area in `tools/tksuite-areas.tsv`. The table has the areas with the lowest pass rate first.\n\n"
     append m "| Area | Files $cols\n|---|--:|--:|--:|--:|--:|--:|--:|\n"
     foreach a $areas {
         lassign $a name nf ap ps bg ft ms
         append m "| $name | $nf | [num $ap] | [num $ps] | [num $bg] | [num $ft] | [num $ms] | [pct $ps $ap] |\n"
     }
-    append m "\n## Open tests by file\n\nThe table has the files with the most open tests first. A file with no test that applies has a dash in the column Pass %.\n\n"
+    append m "\n## Open tests by file\n\nThe table has the files with the lowest pass rate first, so the worst file is at the top. A file with no test that applies has a dash in the column Pass % and comes last.\n\n"
     append m "| File | Area $cols\n|---|---|--:|--:|--:|--:|--:|--:|\n"
     set areaOf {}
     dict for {a fs} $areaFiles {foreach f $fs {dict set areaOf $f $a}}
