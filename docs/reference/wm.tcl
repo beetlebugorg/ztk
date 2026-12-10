@@ -17,16 +17,13 @@ command wm {
     see {{wm title} {wm geometry} {wm protocol} {wm state} winfo destroy}
     difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
     difference {An ambiguous short form of a subcommand gives the error `bad option`. Tk 8.6.16 gives `ambiguous option`.}
-    difference {`wm protocol` keeps only `WM_DELETE_WINDOW`. A script for another protocol, such as `WM_TAKE_FOCUS`, is dropped with no error. Tk 8.6.16 keeps each protocol.}
     difference {`wm stackorder WINDOW` gives each toplevel of the application, also the toplevels that are withdrawn or outside WINDOW. Tk 8.6.16 gives only the mapped toplevels of WINDOW and of its descendants.}
     difference {`wm stackorder` with `isabove` or `isbelow` gives an error. Tk 8.6.16 compares the two windows.}
     difference {`wm geometry WINDOW {}` keeps the last size of the window. In Tk 8.6.16 the window goes back to its requested size. Also, the requested size of an empty toplevel is 1x1 in ztk, and 200x200 in Tk 8.6.16.}
     difference {A position from the right or the bottom, such as `-0-0`, is given back as `+0+0`. Tk 8.6.16 keeps `-0-0`.}
-    difference {ztk does not check the values of `wm aspect`, `wm grid`, `wm iconposition`, `wm iconbitmap`, `wm positionfrom`, `wm sizefrom`, `wm colormapwindows`, `wm group`, `wm iconwindow`, and of the attributes `-alpha` and `-zoomed`. Tk 8.6.16 gives an error for a bad value, such as a value of `wm positionfrom` that is not `program` or `user`.}
-    difference {`wm transient WINDOW WINDOW` is accepted. Tk 8.6.16 gives the error `setting "WINDOW" as master creates a transient/master cycle`. `wm transient`, `wm focusmodel`, and `wm overrideredirect` with too many arguments give no error of the count of arguments.}
+    difference {ztk does not check the values of the attributes `-alpha` and `-zoomed`. Tk 8.6.16 gives an error for a bad value.}
     difference {`wm attributes` has the attributes of X11 on each platform, and `-orientation` and `-zoom` of ztk. Tk 8.6.16 has other attributes on Windows and macOS, such as `-transparentcolor` and `-modified`.}
-    difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`. `wm iconify` of a window with `wm overrideredirect 1` gives no error.}
-    difference {`wm iconphoto WINDOW` with no image gives the images of the last call. Tk 8.6.16 gives an error of the count of arguments.}
+    difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`.}
     difference {In Tk 8.6.16 on X11, `-zoom` is a short form of `-zoomed`. In ztk it is its own attribute.}
     difference {`wm maxsize` has the default 10000 10000. Tk 8.6.16 gives the size of the screen.}
     example {
@@ -47,14 +44,15 @@ command wm {
     subcommand aspect {
         synopsis {wm aspect WINDOW ?MINNUMER MINDENOM MAXNUMER MAXDENOM?}
         summary {Gives or sets the limits of the ratio of width to height of a toplevel.}
-        description {In Tk, the window manager keeps the ratio of the width to the height between MINNUMER/MINDENOM and MAXNUMER/MAXDENOM. ztk stores the four values with no check and with no effect on the window.}
+        description {In Tk, the window manager keeps the ratio of the width to the height between MINNUMER/MINDENOM and MAXNUMER/MAXDENOM. ztk stores the four values with no effect on the window.}
         returns {A list of four values, or an empty string.}
         example {
             toplevel .t
             wm aspect .t 1 2 3 4
             wm aspect .t
         } {1 2 3 4}
-        noerrors {ztk stores each value with no check.}
+        error {wm aspect .t 1 2 3} {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"} NONE
+        error {wm aspect .t 1 0 3 4} {aspect number can't be <= 0} NONE
     }
 
     subcommand attributes {
@@ -174,33 +172,33 @@ command wm {
     subcommand client {
         synopsis {wm client WINDOW ?NAME?}
         summary {Gives or sets the name of the host of the application, for the window manager.}
-        description {A property of X11 for session managers. With NAME, sets the value. With no NAME, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A property of X11 for session managers. With NAME, sets the value. With no NAME, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm client .t host1
             wm client .t
         } {host1}
-        error {wm client .t a b} {wrong # args: should be "wm client window ?value?"} NONE
+        error {wm client .t a b} {wrong # args: should be "wm client window ?name?"} NONE
     }
 
     subcommand colormapwindows {
         synopsis {wm colormapwindows WINDOW ?WINDOWLIST?}
         summary {Gives or sets the widgets with their own colormap, for the window manager.}
-        description {A property of X11. ztk has no colormap, and stores the list with no check.}
+        description {A property of X11. ztk has no colormap, and stores the list.}
         returns {A list of widget names, or an empty string.}
         example {
             toplevel .t
             wm colormapwindows .t .t
             wm colormapwindows .t
         } {.t}
-        error {wm colormapwindows .t a b} {wrong # args: should be "wm colormapwindows window ?value?"} NONE
+        error {wm colormapwindows .t a b} {wrong # args: should be "wm colormapwindows window ?windowList?"} NONE
     }
 
     subcommand command {
         synopsis {wm command WINDOW ?COMMAND?}
         summary {Gives or sets the command that starts the application, for a session manager.}
-        description {A property of X11 for session managers. With COMMAND, sets the value. With no COMMAND, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A property of X11 for session managers. With COMMAND, sets the value. With no COMMAND, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
@@ -309,33 +307,34 @@ command wm {
             wm grid .t {} {} {} {}
             wm grid .t
         } {}
-        noerrors {ztk stores each value with no check.}
+        error {wm grid .t 1 2 0 4} {widthInc can't be <= 0} NONE
+        error {wm grid .t -1 2 3 4} {baseWidth can't be < 0} NONE
     }
 
     subcommand group {
         synopsis {wm group WINDOW ?LEADER?}
         summary {Gives or sets the leader of the group of a toplevel.}
-        description {A property of X11: the window manager can iconify the windows of a group together. ztk stores the name with no check.}
+        description {A property of X11: the window manager can iconify the windows of a group together. ztk stores the name.}
         returns {A widget name, or an empty string.}
         example {
             toplevel .t
             wm group .t .
             wm group .t
         } {.}
-        error {wm group .t a b} {wrong # args: should be "wm group window ?value?"} NONE
+        error {wm group .t a b} {wrong # args: should be "wm group window ?pathName?"} NONE
     }
 
     subcommand iconbitmap {
         synopsis {wm iconbitmap WINDOW ?BITMAP?}
         summary {Gives or sets a bitmap for the icon of a toplevel.}
-        description {A bitmap name of Tk, such as `info`, or `@FILE`. With BITMAP, sets the value. With no BITMAP, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A bitmap name of Tk, such as `info`, or `@FILE`. With BITMAP, sets the value. With no BITMAP, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm iconbitmap .t info
             wm iconbitmap .t
         } {info}
-        noerrors {ztk stores each value with no check.}
+        error {wm iconbitmap .t bogus} {bitmap "bogus" not defined} NONE
     }
 
     subcommand iconify {
@@ -354,67 +353,68 @@ command wm {
     subcommand iconmask {
         synopsis {wm iconmask WINDOW ?BITMAP?}
         summary {Gives or sets a bitmap for the shape of the icon of a toplevel.}
-        description {A bitmap name of Tk, such as `info`. With BITMAP, sets the value. With no BITMAP, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A bitmap name of Tk, such as `info`. With BITMAP, sets the value. With no BITMAP, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm iconmask .t info
             wm iconmask .t
         } {info}
-        error {wm iconmask .t a b} {wrong # args: should be "wm iconmask window ?value?"} NONE
+        error {wm iconmask .t a b} {wrong # args: should be "wm iconmask window ?bitmap?"} NONE
     }
 
     subcommand iconname {
         synopsis {wm iconname WINDOW ?NAME?}
         summary {Gives or sets the name under the icon of a toplevel.}
-        description {The text that the platform shows with the icon of the window. With NAME, sets the value. With no NAME, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {The text that the platform shows with the icon of the window. With NAME, sets the value. With no NAME, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm iconname .t Notes
             wm iconname .t
         } {Notes}
-        error {wm iconname .t a b} {wrong # args: should be "wm iconname window ?value?"} NONE
+        error {wm iconname .t a b} {wrong # args: should be "wm iconname window ?newName?"} NONE
     }
 
     subcommand iconphoto {
         synopsis {wm iconphoto WINDOW ?-default? IMAGE ?IMAGE ...?}
         summary {Sets the icon of a toplevel from photo images.}
-        description {Each IMAGE is a photo of `image create photo`, such as the icon at several sizes. The pixels go to the backend at the call, so a later change of a photo does not change the icon. `-default` also gives the photos to the backend as the default icon of the application. With no IMAGE, ztk gives the images of the last call.}
-        returns {An empty string, or a list of images.}
+        description {Each IMAGE is a photo of `image create photo`, such as the icon at several sizes. The pixels go to the backend at the call, so a later change of a photo does not change the icon. `-default` also gives the photos to the backend as the default icon of the application.}
+        returns {An empty string.}
         example {
             toplevel .t
             image create photo ic -width 16 -height 16
             wm iconphoto .t ic
-            wm iconphoto .t
-        } {ic}
+        } {}
+        error {wm iconphoto .t} {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"} NONE
         error {wm iconphoto .t noimage} {can't use "noimage" as iconphoto: not a photo image} NONE
     }
 
     subcommand iconposition {
         synopsis {wm iconposition WINDOW ?X Y?}
         summary {Gives or sets the place of the icon of a toplevel on the screen.}
-        description {A hint for the window manager. ztk stores the values with no check and with no effect.}
+        description {A hint for the window manager. ztk stores the values with no effect.}
         returns {A list of two values, or an empty string.}
         example {
             toplevel .t
             wm iconposition .t 5 6
             wm iconposition .t
         } {5 6}
-        noerrors {ztk stores each value with no check.}
+        error {wm iconposition .t 1} {wrong # args: should be "wm iconposition window ?x y?"} NONE
+        error {wm iconposition .t x 1} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
 
     subcommand iconwindow {
         synopsis {wm iconwindow WINDOW ?WINDOW2?}
         summary {Gives or sets a widget to show as the icon of a toplevel.}
-        description {In Tk, the window manager shows WINDOW2 in place of the icon. With WINDOW2, sets the value. With no WINDOW2, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {In Tk, the window manager shows WINDOW2 in place of the icon. With WINDOW2, sets the value. With no WINDOW2, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm iconwindow .t .
             wm iconwindow .t
         } {.}
-        error {wm iconwindow .t a b} {wrong # args: should be "wm iconwindow window ?value?"} NONE
+        error {wm iconwindow .t a b} {wrong # args: should be "wm iconwindow window ?pathName?"} NONE
     }
 
     subcommand manage {
@@ -503,20 +503,20 @@ command wm {
     subcommand positionfrom {
         synopsis {wm positionfrom WINDOW ?WHO?}
         summary {Gives or sets who asked for the position of a toplevel: program or user.}
-        description {A hint for the window manager. With WHO, sets the value. With no WHO, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A hint for the window manager. With WHO, sets the value. With no WHO, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm positionfrom .t user
             wm positionfrom .t
         } {user}
-        noerrors {ztk stores each value with no check.}
+        error {wm positionfrom .t bogus} {bad argument "bogus": must be program or user} NONE
     }
 
     subcommand protocol {
         synopsis {wm protocol WINDOW ?NAME? ?SCRIPT?}
         summary {Gives or sets the script for a request of the window manager, such as a click on the close button.}
-        description {ztk has one protocol, `WM_DELETE_WINDOW`: the request to close the window. With a script for it, a close request runs the script. With no script, a close request destroys the window. With NAME and SCRIPT, sets the script, and an empty SCRIPT removes it. With NAME, gives its script. With no NAME, gives the names of the protocols that have a script.}
+        description {ztk keeps the script of each protocol and runs the one of `WM_DELETE_WINDOW`, the request to close the window. With a script for it, a close request runs the script. With no script, a close request destroys the window. With NAME and SCRIPT, sets the script, and an empty SCRIPT removes it. With NAME, gives its script. With no NAME, gives the names of the protocols that have a script, the newest first.}
         returns {A script, a list of names, or an empty string.}
         example {
             toplevel .t
@@ -548,14 +548,14 @@ command wm {
     subcommand sizefrom {
         synopsis {wm sizefrom WINDOW ?WHO?}
         summary {Gives or sets who asked for the size of a toplevel: program or user.}
-        description {A hint for the window manager. With WHO, sets the value. With no WHO, gives it. ztk stores the value with no check and with no effect on the window.}
+        description {A hint for the window manager. With WHO, sets the value. With no WHO, gives it. ztk stores the value with no effect on the window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
             wm sizefrom .t program
             wm sizefrom .t
         } {program}
-        noerrors {ztk stores each value with no check.}
+        error {wm sizefrom .t bogus} {bad argument "bogus": must be program or user} NONE
     }
 
     subcommand stackorder {
@@ -618,6 +618,7 @@ command wm {
             wm transient .t
         } {}
         error {wm transient .t .nope} {bad window path name ".nope"} NONE
+        error {wm transient .t .t} {setting ".t" as master creates a transient/master cycle} NONE
     }
 
     subcommand withdraw {

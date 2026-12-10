@@ -407,6 +407,11 @@ pub fn failCode(it: *ztcl.Interp, code: []const u8, word: ?[]const u8, comptime 
 }
 
 /// The built-in bitmaps of Tk.
+/// True when TEXT names a bitmap of Tk: a built-in name or `@FILE`.
+pub fn isBitmap(text: []const u8) bool {
+    return matchExact(text, &bitmap_names) != null or std.mem.startsWith(u8, text, "@");
+}
+
 const bitmap_names = [_][]const u8{ "error", "gray75", "gray50", "gray25", "gray12", "hourglass", "info", "questhead", "question", "warning" };
 
 /// The cursors of Tk: the cursor font of X, then the names of Windows.
