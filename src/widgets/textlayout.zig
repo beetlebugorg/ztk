@@ -14,10 +14,19 @@
 //! character for `-wrap char`, and after the last space of the display
 //! line for `-wrap word` (at the character when the display line has no
 //! space). With `-wrap word`, the spaces after the last word stay on its
-//! display line, past the margin. A display line has at least one character. A tab advances to
-//! the next tab stop: the stops of `-tabs` (of the widget or of the tag
-//! at the start of the line), then stops at the last interval, or a stop
-//! for each 8 widths of the character "0" with no `-tabs`.
+//! display line, past the margin. A display line has at least one character.
+//!
+//! A tab goes to a tab stop: the stops of `-tabs` (of the widget or of the
+//! tag at the start of the line), then stops at the last interval, or a
+//! stop for each 8 widths of the character "0" with no `-tabs`. With
+//! `-tabstyle tabular`, the nth tab of a display line goes to the nth
+//! stop, and with `wordprocessor` to the next stop after the text. The
+//! text after the tab, up to the next tab, starts at a left stop, ends at
+//! a right stop, has its middle at a center stop, or has its decimal
+//! point at a numeric stop. A tab narrower than a space is as wide as a
+//! space. On a wrapped line the text after a tab fits in the room left
+//! after a tentative tab width, as in Tk, and a tab that reaches the end
+//! of the line ends it.
 //!
 //! The paragraph options (the margins, the spacing, `-justify`, `-wrap`,
 //! and `-tabs`) come from the tags of the first character of the line,
@@ -81,6 +90,10 @@ const ParaOpts = struct {
     justify: u8 = 0,
     wrap: Wrap = .char,
     tabs: []const u8 = "",
+    /// `-tabstyle wordprocessor`: a tab goes to the next stop after the
+    /// text. With `tabular`, the nth tab of a display line goes to the
+    /// nth stop.
+    wordprocessor: bool = false,
 };
 
 fn pixelsOf(v: tags_mod.Value) ?i32 {
@@ -98,6 +111,8 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
     if (wv == .word) o.wrap = @fromBackingInt(@intCast(wv.word));
     const tabs = options.get(w, "-tabs");
     if (tabs.set) o.tabs = tabs.text;
+    const ts = options.get(w, "-tabstyle").value;
+    o.wordprocessor = ts == .word and ts.word == 1;
     const start: Pos = .{ .line = line, .ch = 0 };
     for (d.buf.tags.order.items) |tag| {
         if (!tag.has(start)) continue;
@@ -111,6 +126,9 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
         // The words of the tag option `-wrap` are char, none, word, and "".
         if (tag.get(T.wrap) == .word and tag.get(T.wrap).word < 3) o.wrap = @fromBackingInt(@intCast(tag.get(T.wrap).word));
         if (tag.isSet(T.tabs)) o.tabs = tag.text[@backingInt(T.tabs)];
+        // The words of the tag option `-tabstyle` are tabular,
+        // wordprocessor, and "".
+        if (tag.get(T.tabstyle) == .word and tag.get(T.tabstyle).word < 2) o.wordprocessor = tag.get(T.tabstyle).word == 1;
     }
     return o;
 }
@@ -204,26 +222,102 @@ fn startAttrs(w: *Widget, line: u32) Attrs {
     return at;
 }
 
-/// The next tab stop after `x`, from the left of the content.
-fn nextTab(w: *Widget, tabs: []const u8, x: f32) f32 {
-    const zero: f32 = @floatFromInt(@max(paint.zeroWidth(w.app, w.style.font), 1));
-    var stops: [32]f32 = undefined;
+const Align = enum { left, right, center, numeric };
+const Stop = struct { x: f32, al: Align };
+
+/// The stops of `-tabs`: each position, with the alignment that follows
+/// it or left.
+fn parseStops(w: *Widget, tabs: []const u8, out: []Stop) usize {
     var n: usize = 0;
     var it = std.mem.tokenizeAny(u8, tabs, " \t\n");
     while (it.next()) |word| {
-        if (options.parsePixels(word, w.app.scaling)) |px| {
-            if (n < stops.len) {
-                stops[n] = @floatFromInt(px);
+        if (std.meta.stringToEnum(Align, word)) |al| {
+            if (n > 0) out[n - 1].al = al;
+        } else if (options.parsePixels(word, w.app.scaling)) |px| {
+            if (n < out.len) {
+                out[n] = .{ .x = @floatFromInt(px), .al = .left };
                 n += 1;
             }
         }
     }
-    for (stops[0..n]) |s| if (s > x + 0.5) return s;
-    const step: f32 = if (n >= 2) @max(stops[n - 1] - stops[n - 2], 1) else if (n == 1) @max(stops[0], 1) else 8 * zero;
-    const base: f32 = if (n > 0) stops[n - 1] else 0;
-    const k = @floor((x - base) / step) + 1;
-    return base + k * step;
+    return n;
 }
+
+/// The stop of the tab number `k` (from 0) of a display line, at `x`.
+/// Past the stops of `-tabs`, the stops go on at the last interval with
+/// the last alignment, or each 8 widths of "0" with no `-tabs`.
+fn tabStop(w: *Widget, o: ParaOpts, k: usize, x: f32) Stop {
+    var stops: [32]Stop = undefined;
+    const n = parseStops(w, o.tabs, &stops);
+    if (!o.wordprocessor and k < n) return stops[k];
+    if (o.wordprocessor) for (stops[0..n]) |st| if (st.x > x + 0.5) return st;
+    const zero: f32 = @floatFromInt(@max(paint.zeroWidth(w.app, w.style.font), 1));
+    const step: f32 = if (n >= 2) @max(stops[n - 1].x - stops[n - 2].x, 1) else if (n == 1) @max(stops[0].x, 1) else 8 * zero;
+    const base: f32 = if (n > 0) stops[n - 1].x else 0;
+    const al: Align = if (n > 0) stops[n - 1].al else .left;
+    const m: f32 = if (o.wordprocessor) @floor((x - base) / step) + 1 else @floatFromInt(k + 1 - n);
+    return .{ .x = base + m * step, .al = al };
+}
+
+/// The advance of the tab `i`, the tab number `k` of its display line, at
+/// `x`: the text after it, up to the next tab, starts at a left stop,
+/// ends at a right stop, has its middle at a center stop, or has its
+/// decimal point at a numeric stop. A tab narrower than a space is as wide
+/// as a space, as in Tk.
+fn tabAdvance(w: *Widget, o: ParaOpts, s: []const u8, runs: []const Run, chars: []const Char, byte_of: []const usize, i: u32, k: usize, x: f32, limit: f32) Tab {
+    const st = tabStop(w, o, k, x);
+    // The segment is the text up to the next tab, as far as it fits on
+    // the display line after a tentative tab width: the width to a left
+    // or numeric stop, a space before a right stop, and for a center stop
+    // twice the room past the stop when that is less than the room
+    // before it. The decimal point of a numeric stop is the last `.` or
+    // `,`, or else the first other character after a digit.
+    const wrap = o.wrap != .none;
+    const space: f32 = @floatFromInt(paint.textSize(w.app, " ", runs[chars[i].run].attrs.font).w);
+    const tentative = @max(space, switch (st.al) {
+        .left, .numeric => st.x - x,
+        .right => 0,
+        .center => if (limit - st.x < st.x - x) (limit - x) - 2 * (limit - st.x) else 0,
+    });
+    var seg: f32 = 0;
+    var point: ?f32 = null;
+    var digit = false;
+    var other = false;
+    var fit: ?u32 = null;
+    var j = i + 1;
+    while (j < chars.len and !chars[j].tab) : (j += 1) {
+        const a = chars[j].adv;
+        if (wrap and x + tentative + seg + a > limit + 0.01) {
+            fit = j;
+            break;
+        }
+        if (st.al == .numeric and !other) {
+            const ch = s[byte_of[j]];
+            if (ch >= '0' and ch <= '9') {
+                digit = true;
+            } else if (ch == '.' or ch == ',') {
+                point = seg;
+            } else if (digit) {
+                other = true;
+                if (point == null) point = seg;
+            }
+        }
+        seg += a;
+    }
+    const start = switch (st.al) {
+        .left => st.x,
+        .right => st.x - seg,
+        .center => st.x - seg / 2,
+        .numeric => st.x - (point orelse seg),
+    };
+    // A tab that reaches the end of a wrapped line ends it there.
+    if (wrap and x + tentative >= limit and x < limit) return .{ .adv = limit - x, .fit = null };
+    return .{ .adv = @max(space, start - x), .fit = fit };
+}
+
+/// The advance of a tab, and the first character after it that does not
+/// fit on its display line.
+const Tab = struct { adv: f32, fit: ?u32 };
 
 /// `inside` is true for a character after the first one of its grapheme
 /// cluster: a wrap never goes before it.
@@ -299,10 +393,18 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         var x = margin;
         var i = d0;
         var brk: ?u32 = null;
+        var tab_k: usize = 0;
+        var tab_fit: ?u32 = null;
         while (i < n) : (i += 1) {
+            if (chars[i].tab) {
+                const t = tabAdvance(w, o, s, runs, chars, byte_of, i, tab_k, x, limit);
+                chars[i].adv = t.adv;
+                tab_fit = t.fit;
+                tab_k += 1;
+            }
             const c = chars[i];
-            const adv = if (c.tab) nextTab(w, o.tabs, x) - x else c.adv;
-            if (o.wrap != .none and i > d0 and x + adv > limit + 0.01 and (!c.space or o.wrap == .char)) {
+            const adv = c.adv;
+            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or tab_fit == i) and (!c.space or o.wrap == .char)) {
                 brk = i;
                 if (o.wrap == .word) {
                     var k = i;
@@ -354,6 +456,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
 
 fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, byte_of: []const usize, o: ParaOpts, d0: u32, d1: u32, margin: f32, line: u32, a: std.mem.Allocator) !DLine {
     _ = s;
+    _ = o;
     const app = w.app;
     var pieces: std.ArrayList(Piece) = .empty;
     const base = paint.fontMetrics(app, if (d0 == d1) startAttrs(w, line).font else w.style.font);
@@ -372,11 +475,7 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
             while (j < d1 and chars[j].run == c.run and !chars[j].tab and chars[j].emb == null) j += 1;
         }
         var wsum: f32 = 0;
-        if (c.tab) {
-            wsum = nextTab(w, o.tabs, x) - x;
-        } else {
-            for (chars[i..j]) |cc| wsum += cc.adv;
-        }
+        for (chars[i..j]) |cc| wsum += cc.adv;
         const m = paint.fontMetrics(app, r.attrs.font);
         if (c.emb) |e| {
             if (!r.attrs.elide) {

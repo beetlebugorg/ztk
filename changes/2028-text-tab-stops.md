@@ -1,0 +1,3 @@
+- The tab stops of a text follow Tk: `right`, `center`, and `numeric` stops align the text up to the next tab, and `-tabstyle wordprocessor` uses the next stop after the tab.
+- The decimal point of a `numeric` stop is the last `.` or `,` of the number, or else the first other character after a digit, as in Tk.
+- On a wrapped line, the text after a tab fits in the room that is left after the tab, as in Tk, and a tab past the end of the line ends that line.
