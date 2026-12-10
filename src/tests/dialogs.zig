@@ -231,3 +231,21 @@ test "dialogs: a toast slides in and goes away, and the banner style" {
         .{ "after 300 {set d3 1}; vwait d3; winfo exists $w", "0" },
     });
 }
+
+test "dialogs: tk fontchooser configure checks its options as Tk does" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk's fontchooser.test, series 1.
+    try expectErrors(&h, &.{
+        .{ "tk fontchooser configure -z", "bad option \"-z\": must be -parent, -title, -font, -command, or -visible" },
+        .{ "tk fontchooser configure -parent . -font", "value for \"-font\" missing" },
+        .{ "tk fontchooser configure -title . -parent", "value for \"-parent\" missing" },
+        .{ "tk fontchooser configure -parent abc", "bad window path name \"abc\"" },
+        .{ "tk fontchooser configure -visible 1", "cannot change read-only option \"-visible\": use the show or hide command" },
+    });
+    try expectEvals(&h, &.{
+        .{ "tk fontchooser configure -tit Pick; tk fontchooser configure -t", "Pick" },
+        .{ "dict keys [tk fontchooser configure]", "-parent -title -font -command -visible" },
+    });
+}
