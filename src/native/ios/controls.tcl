@@ -65,6 +65,53 @@ oo::class create ztk::ios::Segmented {
         next
     }
 }
+# A slider (ztk#1911): -value from -from to -to. -command runs with the
+# value on each change of a drag, and once more at its end. The range
+# goes first, and -value is clamped to it, as UISlider does, so the fake
+# views of a test give the same value.
+# The class is on iOS only: the loader renames ztk::ios for Android, and
+# Android has no slider view yet.
+if {[namespace tail [namespace qualifiers [info commands ztk::ios::Object]]] eq "ios"} {
+oo::class create ztk::ios::Slider {
+    superclass ztk::ios::Object
+    constructor {args} {
+        next slider [dict merge $::ztk::ios::viewOptions {-from 0 -to 1 -value 0 -enabled 1 -command {}}] {-value} {*}$args
+    }
+    method configure {args} {
+        if {[llength $args] < 2 || [llength $args] % 2} { return [next {*}$args] }
+        set range {}
+        set rest {}
+        foreach {opt value} $args {
+            if {$opt in {-from -to -value} && ![string is double -strict $value]} {
+                return -code error -errorcode [list TCL VALUE NUMBER] "expected floating-point number but got \"$value\""
+            }
+            if {$opt in {-from -to}} { lappend range $opt $value } else { lappend rest $opt $value }
+        }
+        if {[llength $range]} { next {*}$range }
+        set i [lsearch -exact $rest -value]
+        if {$i >= 0 && $i % 2 == 0} {
+            set from [my cget -from]
+            set to [my cget -to]
+            set v [lindex $rest $i+1]
+            lset rest $i+1 [expr {$v < min($from, $to) ? min($from, $to) : $v > max($from, $to) ? max($from, $to) : $v}]
+        }
+        if {[llength $rest]} { next {*}$rest }
+        return
+    }
+    # Runs -command with the value: "action" on each change, "changed" at
+    # the end of a drag.
+    method _event {kind} {
+        set cmd [my cget -command]
+        if {$cmd ne ""} { uplevel #0 [list {*}$cmd [my cget -value]] }
+    }
+    # invoke VALUE: sets the value and runs -command, as a drag does.
+    method invoke {value} {
+        my configure -value $value
+        next
+    }
+    export _event
+}
+}
 oo::class create ztk::ios::Picker {
     superclass ztk::ios::Object
     constructor {args} {

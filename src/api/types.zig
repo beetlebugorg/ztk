@@ -1024,6 +1024,8 @@ pub const NativeScreen = struct { title: ?[]const u8 = null, style: ?[]const u8 
 pub const NativePhotos = struct { limit: ?i32 = null, filter: ?[]const u8 = null, format: ?[]const u8 = null };
 /// The options of a native picker or a segmented control: the items as a list and the selected index.
 pub const NativeChoice = struct { items: ?[]const u8 = null, selected: ?i32 = null, enabled: ?bool = null, hidden: ?bool = null };
+/// The options of a native slider.
+pub const NativeSlider = struct { from: ?f64 = null, to: ?f64 = null, value: ?f64 = null, enabled: ?bool = null, hidden: ?bool = null };
 /// The options of a native stack.
 pub const NativeStack = struct { axis: ?[]const u8 = null, alignment: ?[]const u8 = null, spacing: ?i32 = null, hidden: ?bool = null };
 /// The options of a native switch.

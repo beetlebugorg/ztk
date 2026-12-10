@@ -176,6 +176,7 @@ docs/commands/ios/listscreen.md commands/ios/listscreen/ ztk::ios::ListScreen
 docs/commands/ios/label.md commands/ios/label/ ztk::ios::Label
 docs/commands/ios/image.md commands/ios/image/ ztk::ios::Image
 docs/commands/ios/button.md commands/ios/button/ ztk::ios::Button
+docs/commands/ios/slider.md commands/ios/slider/ ztk::ios::Slider
 docs/commands/ios/switch.md commands/ios/switch/ ztk::ios::Switch
 docs/commands/ios/segmented.md commands/ios/segmented/ ztk::ios::Segmented
 docs/commands/ios/picker.md commands/ios/picker/ ztk::ios::Picker

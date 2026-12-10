@@ -46,6 +46,9 @@ test "native views: an image view gets the pixels of a photo, its fit, and its h
         try t.expectEqualStrings("1 {image \"nosuch\" doesn't exist}", try h.eval("list [catch {$i configure -image nosuch} e] $e"));
         const bad = try std.fmt.allocPrint(t.allocator, "catch {{$s add photo}} e; set e", .{});
         defer t.allocator.free(bad);
-        try t.expectEqualStrings("bad kind \"photo\": must be button, datepicker, image, label, picker, segmented, stack, switch, textfield, or textview", try h.eval(bad));
+        const kinds = if (std.mem.eql(u8, ns, "ios")) "segmented, slider, stack" else "segmented, stack";
+        const want_bad = try std.fmt.allocPrint(t.allocator, "bad kind \"photo\": must be button, datepicker, image, label, picker, {s}, switch, textfield, or textview", .{kinds});
+        defer t.allocator.free(want_bad);
+        try t.expectEqualStrings(want_bad, try h.eval(bad));
     }
 }

@@ -135,6 +135,28 @@ pub fn native_choicePairs(ui: *Ui, o: *const ztk_native_choice_options, ws: *Wor
     if (o.set_hidden) try ws.pair("-hidden", .{ .int = @intFromBool(o.hidden) });
 }
 
+pub const ztk_native_slider_options = extern struct {
+    set_from: bool = false,
+    from: f64 = 0,
+    set_to: bool = false,
+    to: f64 = 0,
+    set_value: bool = false,
+    value: f64 = 0,
+    set_enabled: bool = false,
+    enabled: bool = false,
+    set_hidden: bool = false,
+    hidden: bool = false,
+};
+
+pub fn native_sliderPairs(ui: *Ui, o: *const ztk_native_slider_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_from) try ws.pair("-from", .{ .double = o.from });
+    if (o.set_to) try ws.pair("-to", .{ .double = o.to });
+    if (o.set_value) try ws.pair("-value", .{ .double = o.value });
+    if (o.set_enabled) try ws.pair("-enabled", .{ .int = @intFromBool(o.enabled) });
+    if (o.set_hidden) try ws.pair("-hidden", .{ .int = @intFromBool(o.hidden) });
+}
+
 pub const ztk_native_stack_options = extern struct {
     axis: ?[*:0]const u8 = null,
     alignment: ?[*:0]const u8 = null,
@@ -385,6 +407,21 @@ fn ios_segmented_newRun(ui: *Ui, o: *const ztk_native_choice_options) ztk.abi.Er
     try out.add(.{ .str = "ztk::ios::Segmented" });
     try out.add(.{ .str = "new" });
     try native_choicePairs(ui, o, &out);
+    return ui.runText(out.items());
+}
+
+export fn ztk_ios_slider_new(ui: *Ui, o: *const ztk_native_slider_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ios_slider_newRun(ui, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn ios_slider_newRun(ui: *Ui, o: *const ztk_native_slider_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::ios::Slider" });
+    try out.add(.{ .str = "new" });
+    try native_sliderPairs(ui, o, &out);
     return ui.runText(out.items());
 }
 

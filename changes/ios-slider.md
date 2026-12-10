@@ -1,0 +1,1 @@
+- **`ztk::ios::Slider`:** a slider of UIKit (`UISlider`) with `-from`, `-to`, `-value`, `-enabled`, and `-command`, which runs with the value on each change of a drag and at its end. `invoke VALUE` runs it in a test. `--fake-native ios` has the fake view, and the Zig, C, Go, and Rust APIs have `ios_slider_new` (#1911).

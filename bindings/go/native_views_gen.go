@@ -19,6 +19,7 @@ static ztk_go_str ztk_go_ios_navigationstack_new(ztk_ui *ui, const char *object)
 static ztk_go_str ztk_go_ios_picker_new(ztk_ui *ui, const ztk_native_choice_options *opts) { ztk_go_str r; r.rc = ztk_ios_picker_new(ui, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ios_screen_new(ztk_ui *ui, const ztk_native_screen_options *opts) { ztk_go_str r; r.rc = ztk_ios_screen_new(ui, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ios_segmented_new(ztk_ui *ui, const ztk_native_choice_options *opts) { ztk_go_str r; r.rc = ztk_ios_segmented_new(ui, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ios_slider_new(ztk_ui *ui, const ztk_native_slider_options *opts) { ztk_go_str r; r.rc = ztk_ios_slider_new(ui, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ios_stack_new(ztk_ui *ui, const ztk_native_stack_options *opts) { ztk_go_str r; r.rc = ztk_ios_stack_new(ui, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ios_switch_new(ztk_ui *ui, const ztk_native_switch_options *opts) { ztk_go_str r; r.rc = ztk_ios_switch_new(ui, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ios_tabscreen_new(ztk_ui *ui, const ztk_native_tabs_options *opts) { ztk_go_str r; r.rc = ztk_ios_tabscreen_new(ui, opts, &r.p, &r.n); return r; }
@@ -257,6 +258,41 @@ func (o NativeChoice) c(u *App) (*C.ztk_native_choice_options, error) {
 	if o.Selected != nil {
 		c.set_selected = true
 		c.selected = C.int64_t(*o.Selected)
+	}
+	if o.Enabled != nil {
+		c.set_enabled = true
+		c.enabled = C.bool(*o.Enabled)
+	}
+	if o.Hidden != nil {
+		c.set_hidden = true
+		c.hidden = C.bool(*o.Hidden)
+	}
+	return c, nil
+}
+
+// The options of a native slider.
+// A nil field keeps its value.
+type NativeSlider struct {
+	From    *float64
+	To      *float64
+	Value   *float64
+	Enabled *bool
+	Hidden  *bool
+}
+
+func (o NativeSlider) c(u *App) (*C.ztk_native_slider_options, error) {
+	c := (*C.ztk_native_slider_options)(u.sc.alloc(C.sizeof_ztk_native_slider_options))
+	if o.From != nil {
+		c.set_from = true
+		c.from = C.double(*o.From)
+	}
+	if o.To != nil {
+		c.set_to = true
+		c.to = C.double(*o.To)
+	}
+	if o.Value != nil {
+		c.set_value = true
+		c.value = C.double(*o.Value)
 	}
 	if o.Enabled != nil {
 		c.set_enabled = true
@@ -615,6 +651,25 @@ func (u *App) IosSegmentedNew(o NativeChoice) (string, error) {
 		return "", u.queueResult(op_ios_segmented_new_result, 2, uint64(uintptr(unsafe.Pointer(c))))
 	}
 	r := C.ztk_go_ios_segmented_new(u.abi(), c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// IosSliderNew makes a native slider of iOS, and gives its object (ztk::ios::Slider new).
+func (u *App) IosSliderNew(o NativeSlider) (string, error) {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_ios_slider_new_result, 2, uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_ios_slider_new(u.abi(), c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}

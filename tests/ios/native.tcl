@@ -144,6 +144,15 @@ checkError picker-bad {$grade configure -selected -1} {bad selected "-1": must b
 checkError picker-empty {[ztk::ios::Picker new] configure -selected 3} {bad selected "3": the list of items is empty}
 $seg destroy
 $grade destroy
+# A slider (ztk#1911): the range goes first, the value is clamped, and
+# invoke runs -command with the value.
+set swing [$s add slider -value 0.6 -from 0.5 -to 0.75 -command {apply {{v} {set ::swing $v}}}]
+check slider-value {format %.2f [$swing cget -value]} 0.60
+$swing invoke 2
+update
+check slider-clamp {format %.2f $::swing} 0.75
+checkError slider-bad {$swing configure -to loud} {expected floating-point number but got "loud"}
+$swing destroy
 # Rows in and out of a list with the animation of the system (ztk#915).
 # The list is on the screen, so the rows animate; `_view get H rows`
 # gives the count of each section that the view shows.

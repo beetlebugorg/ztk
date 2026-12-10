@@ -89,6 +89,7 @@ These classes make the native views of UIKit. The namespace exists only in an ap
 - [`ztk::ios::Label`](ios/label.md): makes a text (`UILabel`) that wraps at the width of its column.
 - [`ztk::ios::Image`](ios/image.md): makes an image view (`UIImageView`) that shows a Tk photo at the width of its column.
 - [`ztk::ios::Button`](ios/button.md): makes a button (`UIButton` with a configuration of iOS 15) that runs a script at a tap.
+- [`ztk::ios::Slider`](ios/slider.md): makes a slider of a value in a range (`UISlider`).
 - [`ztk::ios::Switch`](ios/switch.md): makes an on and off switch (`UISwitch`).
 - [`ztk::ios::Segmented`](ios/segmented.md): makes a segmented control (`UISegmentedControl`).
 - [`ztk::ios::Picker`](ios/picker.md): makes a picker of one item from a list (a pop-up button (`UIButton` with a `UIMenu`)).

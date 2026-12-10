@@ -1156,6 +1156,11 @@ func IosSegmentedNew(o NativeChoice) (string, error) {
 	return Default().IosSegmentedNew(o)
 }
 
+// IosSliderNew makes a native slider of iOS, and gives its object (ztk::ios::Slider new).
+func IosSliderNew(o NativeSlider) (string, error) {
+	return Default().IosSliderNew(o)
+}
+
 // IosStackNew makes a native stack of iOS, and gives its object (ztk::ios::Stack new).
 func IosStackNew(o NativeStack) (string, error) {
 	return Default().IosStackNew(o)

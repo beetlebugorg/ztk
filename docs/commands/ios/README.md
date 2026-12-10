@@ -27,6 +27,7 @@ $OBJECT METHOD ?ARG ...?
 | [`ztk::ios::Label`](label.md) | class | | A text (`UILabel`). |
 | [`ztk::ios::Image`](image.md) | class | | A Tk photo in an image view (`UIImageView`). |
 | [`ztk::ios::Button`](button.md) | class | | A button (`UIButton`). |
+| [`ztk::ios::Slider`](slider.md) | class | | A value in a range, which the user drags (`UISlider`). |
 | [`ztk::ios::Switch`](switch.md) | class | | An on and off switch (`UISwitch`). |
 | [`ztk::ios::Segmented`](segmented.md) | class | | A segmented control: one item of a few. |
 | [`ztk::ios::Picker`](picker.md) | class | | A picker of one item from a list. |

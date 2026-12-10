@@ -573,6 +573,7 @@ extern fn ztk_ios_navigationstack_new(ui: *Ui, *const anyopaque, out: *[*]const 
 extern fn ztk_ios_picker_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ios_screen_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ios_segmented_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_ios_slider_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ios_stack_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ios_switch_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_ios_tabscreen_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
@@ -6148,7 +6149,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_stack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_slider_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6164,7 +6165,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_switch_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_stack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6180,7 +6181,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_tabscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_switch_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6196,7 +6197,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_textfield_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_tabscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6212,7 +6213,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_textview_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_textfield_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6228,7 +6229,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_alert(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_ios_textview_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6244,7 +6245,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_button_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_alert(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6260,7 +6261,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_datepicker_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_button_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6276,7 +6277,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_image_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_datepicker_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6292,7 +6293,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_label_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_image_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6308,7 +6309,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_listscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_label_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6324,7 +6325,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_navigationstack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_listscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6340,7 +6341,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_picker_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_navigationstack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6356,7 +6357,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_screen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_picker_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6372,7 +6373,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_segmented_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_screen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6388,7 +6389,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_stack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_segmented_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6404,7 +6405,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_switch_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_stack_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6420,7 +6421,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_tabscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_switch_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6436,7 +6437,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_textfield_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_tabscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6452,7 +6453,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_android_textview_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_textfield_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6468,7 +6469,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_ios_tkscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_android_textview_new(ui, @ptrFromInt(a[0]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);
@@ -6477,6 +6478,22 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 break :r rc;
             },
             587 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                const slot = a[1];
+                const res = results orelse return ui.fail(error.BadArgument);
+                if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
+                var out: [*]const u8 = undefined;
+                var out_len: usize = 0;
+                const rc = ztk_ios_tkscreen_new(ui, @ptrFromInt(a[0]), &out, &out_len);
+                if (rc == 0) {
+                    const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
+                    res[slot] = @intFromPtr(copy.ptr);
+                    res[slot + 1] = copy.len;
+                }
+                break :r rc;
+            },
+            588 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -6492,7 +6509,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            588 => r: {
+            589 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6508,7 +6525,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            589 => r: {
+            590 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
