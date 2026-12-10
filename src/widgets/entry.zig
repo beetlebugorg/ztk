@@ -133,7 +133,7 @@ pub const Data = struct {
     /// The scroll offset of the text in logical pixels (`xview`).
     view: scroll.View = .{},
     /// The next paint scrolls the view so that the caret shows.
-    see: bool = true,
+    see: bool = false,
     caret_on: bool = true,
     timer: ?loop_mod.TimerId = null,
     /// The time of the next blink, in microseconds on the clock of the loop.
@@ -220,7 +220,7 @@ pub fn init(w: *Widget) anyerror!void {
 fn traceWords(w: *const Widget, d: *const Data, verb: []const u8) [6]Value {
     const a = w.app.it.alloc();
     const script = widget.traceScript(a, trace_command, w.path);
-    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = d.var_name }, .{ .str = "write" }, .{ .str = script } };
+    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = d.var_name }, .{ .str = "write unset" }, .{ .str = script } };
 }
 
 fn freeSnaps(gpa: std.mem.Allocator, list: *std.ArrayListUnmanaged(Snap)) void {
@@ -377,7 +377,22 @@ pub fn cmdVar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     if (argv.len < 2) return Value.empty;
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     if (!isEntry(w)) return Value.empty;
-    if (dataOf(w).writing) return Value.empty;
+    const d = dataOf(w);
+    if (d.writing) return Value.empty;
+    // An unset of the variable, as `wish` 8.6.16 runs show: a `ttk`
+    // entry shows an empty text, and a classic entry sets the variable
+    // again to its text. Tcl drops the trace with the variable, so the
+    // entry adds it again (it fails when the namespace is gone).
+    if (argv.len >= 5 and std.mem.eql(u8, try it.str(argv[4]), "unset")) {
+        if (w.class.ttk) {
+            forgetHistory(w);
+            setValue(w, "");
+        } else writeVar(w);
+        if (w.life == .dead or d.var_name.len == 0) return Value.empty;
+        const add = traceWords(w, d, "add");
+        _ = app.callTrace(&add) catch {};
+        return Value.empty;
+    }
     readVar(w);
     return Value.empty;
 }
@@ -1279,8 +1294,19 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
         d.var_failed = false;
-        insertChars(w, index, try a.dupe(u8, try it.str(argv[3])));
-        if (w.life != .dead and d.var_failed and !w.class.ttk) return error.TclError;
+        // The command keeps the view, as in `wish`: only an edit of the
+        // user brings the cursor into view.
+        const see = d.see;
+        const left = leftIndex(w);
+        const text = try a.dupe(u8, try it.str(argv[3]));
+        insertChars(w, index, text);
+        if (w.life != .dead) {
+            d.see = see;
+            // The first character in view stays in view: an insert before
+            // it moves it right, as in `wish` (entry-7.9 of Tk).
+            if (left > index) keepLeft(w, left + (std.unicode.utf8CountCodepoints(text) catch 0));
+        }
+        if (w.life != .dead and d.var_failed) return error.TclError;
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "delete")) {
@@ -1290,8 +1316,17 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
         d.var_failed = false;
+        const see = d.see;
+        const left = leftIndex(w);
         deleteChars(w, first, last);
-        if (w.life != .dead and d.var_failed and !w.class.ttk) return error.TclError;
+        if (w.life != .dead) {
+            d.see = see;
+            // A delete before the first character in view moves it left,
+            // and a delete that covers it makes the first deleted place
+            // the first in view, as in `wish` (entry-8.15 to 8.17 of Tk).
+            if (last > first and left > first) keepLeft(w, if (left >= last) left - (last - first) else first);
+        }
+        if (w.life != .dead and d.var_failed) return error.TclError;
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "icursor")) {
@@ -1455,6 +1490,21 @@ fn xview(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     return Value.empty;
 }
 
+/// The index of the first character in view; 0 when the view is at
+/// the start.
+fn leftIndex(w: *Widget) usize {
+    if (dataOf(w).view.pos <= 0) return 0;
+    return indexAtX(w, areas(w, &w.style).content.x);
+}
+
+/// Scrolls the view so that the character `index` is at the left edge.
+fn keepLeft(w: *Widget, index: usize) void {
+    const d = dataOf(w);
+    syncView(w);
+    d.view.jump(@floatFromInt(indexX(w, index)));
+    changed(w);
+}
+
 /// The x of the character `index` in the text, from its start.
 fn indexX(w: *Widget, index: usize) i32 {
     const d = dataOf(w);
@@ -1532,7 +1582,12 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const a = it.alloc();
     switch (act) {
         .focusin, .focusout => {
-            if (act == .focusin) restartCaret(w) else {
+            // The focus shows the caret and keeps the view, as in `wish`.
+            if (act == .focusin) {
+                const see = d.see;
+                restartCaret(w);
+                d.see = see;
+            } else {
                 cancelTimer(w, d);
                 changed(w);
             }

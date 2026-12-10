@@ -356,7 +356,8 @@ pub fn fractionsValue(a: std.mem.Allocator, f: [2]f64) !Value {
 /// view when they changed, as an idle callback, as Tk does.
 pub fn report(w: *Widget, v: *View, comptime opt: []const u8) void {
     const f = v.fractions();
-    if (f[0] == v.reported[0] and f[1] == v.reported[1]) return;
+    if (!w.scroll_retry and f[0] == v.reported[0] and f[1] == v.reported[1]) return;
+    w.scroll_retry = false;
     v.reported = f;
     const slot = options.get(w, opt);
     if (!slot.set or slot.text.len == 0) return;
@@ -364,7 +365,11 @@ pub fn report(w: *Widget, v: *View, comptime opt: []const u8) void {
     const a = w.app.it.alloc();
     const first = options.formatDouble(a, f[0]) catch return;
     const last = options.formatDouble(a, f[1]) catch return;
-    const script = std.fmt.allocPrint(w.app.gpa, "{s} {s} {s}", .{ cmd, first, last }) catch return;
+    // A command that fails marks the widget for a new try; the error
+    // still goes to bgerror.
+    var path: std.ArrayList(u8) = .empty;
+    ztcl.value.appendElement(a, &path, w.path, false) catch return;
+    const script = std.fmt.allocPrint(w.app.gpa, "if {{[catch {{{s} {s} {s}}} ztk_m ztk_o]}} {{::ztk::priv::scroll_retry {s}; return -options $ztk_o $ztk_m}}", .{ cmd, first, last, path.items }) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.loop.addIdle(script) catch {};
 }
@@ -384,4 +389,14 @@ pub fn forget(w: *const Widget) void {
     if (w.app.scroll_link) |l| if (l.target == w) {
         w.app.scroll_link = null;
     };
+}
+
+/// `ztk::priv::scroll_retry PATH`: the scroll command of PATH failed, so
+/// its next report runs it again.
+pub fn cmdRetry(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return ztcl.Value.empty;
+    const app = @import("app.zig").App.of(it);
+    const w = app.find(try it.str(argv[1])) orelse return ztcl.Value.empty;
+    w.scroll_retry = true;
+    return ztcl.Value.empty;
 }

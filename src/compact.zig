@@ -27,8 +27,9 @@ const ztcl = @import("ztcl");
 const widget = @import("widget.zig");
 const App = @import("app.zig").App;
 
-/// The operation bit of a write trace in ztcl.
+/// The operation bits of a write trace and of an unset trace in ztcl.
 const op_write: u8 = 2;
+const op_unset: u8 = 4;
 
 fn trimColons(name: []const u8) []const u8 {
     return std.mem.trimStart(u8, name, ":");
@@ -51,7 +52,8 @@ fn sameVariable(full: []const u8, table_name: []const u8, elem: ?[]const u8) boo
 
 /// True when the trace is the one trace that ztk added on this variable.
 fn ownTrace(app: *App, table_name: []const u8, ops: u8, old: ?[]const u8, elem: ?[]const u8, cmd: ztcl.Value) bool {
-    if (ops != op_write or old != null) return false;
+    // The trace of an entry is on write and unset; the others on write.
+    if ((ops != op_write and ops != op_write | op_unset) or old != null) return false;
     const it = app.it;
     const text = it.str(cmd) catch return false;
     if (app.loop.parked) |p| if (p == .variable) {
