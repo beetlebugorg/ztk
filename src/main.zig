@@ -495,7 +495,39 @@ test "main: parseSize" {
     try std.testing.expect(parseSize("20000x10") == null);
 }
 
-const DataEnv = struct { home: ?[]const u8 = null, xdg_data_home: ?[]const u8 = null, appdata: ?[]const u8 = null, saved_games: ?[]const u8 = null };
+const DataEnv = struct { home: ?[]const u8 = null, xdg_data_home: ?[]const u8 = null, appdata: ?[]const u8 = null, saved_games: ?[]const u8 = null, xdg_documents_dir: ?[]const u8 = null, documents: ?[]const u8 = null };
+
+/// The documents folder of the user on a desktop (`tk documents`,
+/// ztk#2149): the known folder Documents on Windows, `~/Documents` on
+/// macOS, and `$XDG_DOCUMENTS_DIR` or `~/Documents` on Linux and the BSDs.
+/// A relative XDG_DOCUMENTS_DIR is ignored. Null when the system gives no
+/// folder. The folder is not made here.
+fn documentsDir(a: std.mem.Allocator, os: std.Target.Os.Tag, env: DataEnv) !?[]const u8 {
+    switch (os) {
+        .windows => return env.documents,
+        .ios, .freestanding, .wasi => return null,
+        else => {
+            if (os != .macos) if (env.xdg_documents_dir) |x| if (x.len > 0 and x[0] == '/') return x;
+            const home = env.home orelse return null;
+            if (home.len == 0) return null;
+            return try std.fmt.allocPrint(a, "{s}/Documents", .{home});
+        },
+    }
+}
+
+test "main: documentsDir gives the documents folder of each system" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const eq = std.testing.expectEqualStrings;
+    try eq("/h/u/Documents", (try documentsDir(a, .linux, .{ .home = "/h/u" })).?);
+    try eq("/x/docs", (try documentsDir(a, .linux, .{ .home = "/h/u", .xdg_documents_dir = "/x/docs" })).?);
+    try eq("/h/u/Documents", (try documentsDir(a, .linux, .{ .home = "/h/u", .xdg_documents_dir = "rel" })).?);
+    try eq("/u/me/Documents", (try documentsDir(a, .macos, .{ .home = "/u/me", .xdg_documents_dir = "/x" })).?);
+    try eq("C:\\Users\\u\\Documents", (try documentsDir(a, .windows, .{ .documents = "C:\\Users\\u\\Documents" })).?);
+    try std.testing.expect((try documentsDir(a, .windows, .{ .home = "/h/u" })) == null);
+    try std.testing.expect((try documentsDir(a, .linux, .{})) == null);
+}
 
 /// The folder of the saves of a game on a desktop (`game save`, ztk#946):
 /// the folder of `tk appdata` on Linux, the BSDs, and macOS, and the known
@@ -1297,6 +1329,11 @@ fn mainHost(init: std.process.Init) !void {
     if (allow_bits & fs_bits != 0) {
         if (root_dir) |dir| {
             ztcl.fsroot.setRoot(&it, dir) catch fail(err, "ztk: cannot open the root folder \"{s}\"\n", .{dir});
+            // An iOS app with --documents: the root is the container, and
+            // the current folder is the folder of the app (ztk#2149).
+            if (in_bundle) |b| if (b.cwd.len > 0) {
+                it.fs.cwd = try it.alloc().dupe(u8, b.cwd);
+            };
         } else ztcl.fsroot.setHost(&it) catch fail(err, "ztk: this system has no host mode for the file commands\n", .{});
     }
 
@@ -1484,8 +1521,10 @@ fn mainHost(init: std.process.Init) !void {
         const env = init.environ_map;
         const os = @import("builtin").os.tag;
         const saved_games: ?[]const u8 = if (comptime ztk.windows_enabled) ztk.windows.savedGamesDir(arena) else null;
-        const denv: DataEnv = .{ .home = env.get("HOME"), .xdg_data_home = env.get("XDG_DATA_HOME"), .appdata = env.get("APPDATA"), .saved_games = saved_games };
+        const documents: ?[]const u8 = if (comptime ztk.windows_enabled) ztk.windows.documentsDir(arena) else null;
+        const denv: DataEnv = .{ .home = env.get("HOME"), .xdg_data_home = env.get("XDG_DATA_HOME"), .appdata = env.get("APPDATA"), .saved_games = saved_games, .xdg_documents_dir = env.get("XDG_DOCUMENTS_DIR"), .documents = documents };
         app.desktop_data = try appDataDir(arena, os, denv, ztk.app.nameOf(path)) orelse "";
+        if (platform.documents.len == 0) app.desktop_documents = try documentsDir(arena, os, denv) orelse "";
         switch (try gameDataDir(arena, os, denv, ztk.app.nameOf(path))) {
             .dir => |d| app.game_data = d,
             .missing => |m| app.game_data_missing = m,

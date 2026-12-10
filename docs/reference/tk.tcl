@@ -10,7 +10,7 @@ command tk {
     description {
         The subcommands of `tk` work on the app as a whole. Some give facts of the platform, such as `tk windowingsystem` and `tk touchscreen`. Others keep a state for the scripts of Tk, such as `tk busy` and `tk caret`, with less effect in ztk than in Tk. The page of each subcommand says what has an effect.
 
-        `tk appdata`, `tk insets`, and `tk touchscreen` are subcommands of ztk for apps on phones and other platforms. Tk 8.6.16 does not have them.
+        `tk appdata`, `tk documents`, `tk insets`, and `tk touchscreen` are subcommands of ztk for apps on phones and other platforms. Tk 8.6.16 does not have them.
 
         A short form of a subcommand works when it matches one subcommand only, such as `tk appn` for `tk appname`. `tk app` is an error, because it matches `appdata` and `appname`.
     }
@@ -20,7 +20,7 @@ command tk {
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
+    error {tk print .} {unknown or ambiguous subcommand "print": must be accessible, appdata, appname, busy, caret, documents, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
 
     subcommand accessible {
         synopsis {tk accessible SUBCOMMAND PATHNAME ?VALUE?}
@@ -91,6 +91,18 @@ command tk {
         since 1.0.0-beta.4
         example {file tail [tk appdata]} examples -note {The examples of this page run as the script `examples.tcl`.}
         error {tk appdata x} {wrong # args: should be "tk appdata"} {TCL WRONGARGS}
+    }
+
+    subcommand documents {
+        synopsis {tk documents}
+        summary {Gives the documents folder of the user.}
+        description {
+            Gives the folder for the documents that the user sees and keeps: on iOS the folder `Documents` of the app, which the Files app shows when the app has `ztk bundle --documents`; on a desktop the known folder Documents on Windows, `~/Documents` on macOS, and `$XDG_DOCUMENTS_DIR` or `~/Documents` on Linux and the BSDs. The command makes no folder. In the jail of a root folder, the path is from the root, and a folder out of the root gives an empty string, because the file commands cannot reach it. An iOS app with no `--documents`, an Android app, and the web build give an empty string.
+        }
+        returns {A path, or an empty string.}
+        since 1.0.0-beta.17
+        example {string is list [tk documents]} 1
+        error {tk documents x} {wrong # args: should be "tk documents"} {TCL WRONGARGS}
     }
 
     subcommand insets {

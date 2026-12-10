@@ -158,5 +158,5 @@ test "tk is a namespace ensemble: a script adds a subcommand to its map (#1066)"
     defer h.deinit();
     try t.expectEqualStrings("1", try h.eval("namespace ensemble exists ::tk"));
     try t.expectEqualStrings("on", try h.eval("proc noop args {return on}; namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] [dict create systray ::noop sysnotify ::noop]]; tk systray create"));
-    try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, sysnotify, systray, touchscreen, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
+    try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be accessible, appdata, appname, busy, caret, documents, fontchooser, inactive, insets, scaling, sysnotify, systray, touchscreen, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
 }

@@ -203,6 +203,30 @@ The app folder of iOS is read-only. At each start, the app copies the scripts an
 
 The file commands reach no folder out of it. Save data in a file with a name of its own, because the next start copies the files of the app again.
 
+The Files app does not show that folder. For files that the user sees, such as a library to back up or a pack of samples to copy in, bundle the app with `--documents`:
+
+```sh
+ztk bundle -o Pocket.ipa --target aarch64-ios --documents main.tcl
+```
+
+With `--documents`:
+
+- The Info.plist has `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`, so the Files app shows the folder `Documents` of the app (On My iPhone, then the name of the app).
+- The root folder of the file commands is the container of the app. The current folder at the start is the folder of the app, so a relative path and `tk appdata` work as before. `tk appdata` gives `/Library/Application Support/app`.
+- `tk documents` gives `/Documents`, the folder that the Files app shows.
+- A file of a type of `--file-type` opens in place: the app gets the path of the file in its folder, not a copy in `Documents/Inbox`.
+
+With no `--documents`, `tk documents` gives an empty string, because the file commands cannot reach the folder.
+
+```tcl
+set dir [tk documents]
+if {$dir ne ""} {
+    set f [open [file join $dir presets.json] w]
+    puts $f {{"tempo": 120}}
+    close $f
+}
+```
+
 ## Info.plist and permissions
 
 `ztk bundle` writes an `Info.plist` with:

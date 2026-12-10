@@ -137,6 +137,8 @@ pub const usage =
     \\                    --ios-identity and --ios-profile
     \\  --ios-plist FILE   keys to add to the Info.plist of an iOS app, such as the
     \\                    usage text of a permission (a plist in XML)
+    \\  --documents       the Files app shows the folder Documents of an iOS app
+    \\                    (tk documents), and the file commands reach it
     \\  --ios-privacy FILE the privacy manifest of an iOS app (default: one that
     \\                    declares the file timestamps of the app container)
     \\  --ios-identity ID  the code signing identity of an iOS app for a device, as
@@ -180,7 +182,8 @@ pub const Options = struct {
     /// The privacy manifest of `--ios-privacy`, or null for the default
     /// of `bundle/iosplist.zig`.
     ios_privacy: ?[]const u8 = null,
-    /// The URL schemes and file types of `--url-scheme` and `--file-type`.
+    /// The URL schemes and file types of `--url-scheme` and `--file-type`,
+    /// and `--documents` of an iOS app.
     opens: opentypes.Opens = .{},
     /// The capability `mic` (`ztcl::audio listen`): the Info.plist of a
     /// macOS or iOS app has `NSMicrophoneUsageDescription`, which the
@@ -216,6 +219,9 @@ pub fn parseGrants(text: []const u8) ?Grants {
 pub const Start = struct {
     main: []const u8,
     root: []const u8,
+    /// The current folder of the file commands at the start, from the
+    /// root, or "" for the root itself.
+    cwd: []const u8 = "",
     allow: u32,
     webview: bool,
     hotkey: bool,
@@ -235,9 +241,15 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
     const text = Io.Dir.cwd().readFileAlloc(io, conf_path, arena, .limited(1 << 16)) catch return null;
     const conf = parseConf(text) orelse return null;
     const root = if (ios) iosCopy(io, arena, res) orelse return null else std.fs.path.join(arena, &.{ res, "app" }) catch return null;
+    // With `--documents` the root of the file commands is the container
+    // of the iOS app, so the folder `Documents` is in it; the current
+    // folder stays the folder of the app (ztk#2149).
+    const home: []const u8 = if (ios and conf.documents) if (std.c.getenv("HOME")) |h| std.mem.span(h) else "" else "";
+    const in_home = home.len > 0 and std.mem.startsWith(u8, root, home) and root.len > home.len and root[home.len] == '/';
     return .{
         .main = std.fs.path.join(arena, &.{ root, conf.main }) catch return null,
-        .root = root,
+        .root = if (in_home) home else root,
+        .cwd = if (in_home) root[home.len + 1 ..] else "",
         .allow = conf.allow,
         .webview = conf.webview,
         .hotkey = conf.hotkey,
@@ -299,6 +311,10 @@ pub const Conf = struct {
     /// `background=audio`: the app starts the service `org.ztk.Playback`
     /// while the audio engine plays (Android, ztcl#1141).
     background_audio: bool = false,
+    /// `documents=1`: the Files app shows the folder `Documents` of an iOS
+    /// app, and the root folder of the file commands is the container of
+    /// the app (ztk#2149).
+    documents: bool = false,
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -310,6 +326,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var tcl: TclVersion = TclVersion.host_default;
     var limits: []const u8 = "";
     var background_audio = false;
+    var documents = false;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -319,6 +336,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "allow") and value.len > 0) allow = parseGrants(value) orelse return null;
         if (std.mem.eql(u8, key, "tcl")) tcl = TclVersion.parse(value) orelse return null;
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
+        if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
             ztcl.limitflags.parseText(&check, value) catch return null;
@@ -327,7 +345,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents };
 }
 
 /// A relative path with no `..` part.
@@ -409,7 +427,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const names = try layout(io, a, files);
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ names[0], allow, tcl.version(), limits });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "" });
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf });
     // The list of the files of app/, which the program copies to its data
     // folder at the start (`iosCopy`).
@@ -837,6 +855,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var limits: []const u8 = "";
     var menu_bar_only = false;
     var background_audio = false;
+    var documents = false;
     var runner: ?[]const u8 = null;
     var sign_cert: ?[]const u8 = null;
     var sign_key: ?[]const u8 = null;
@@ -881,6 +900,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             if (!std.mem.eql(u8, v, "audio")) return usageError(err, "ztk bundle: bad background \"{s}\": must be audio\n", .{v});
             background_audio = true;
             i += 1;
+        } else if (std.mem.eql(u8, arg, "--documents")) {
+            documents = true;
         } else if (std.mem.eql(u8, arg, "--menu-bar-only")) {
             menu_bar_only = true;
         } else if (std.mem.eql(u8, arg, "--yes")) {
@@ -958,6 +979,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         };
     }
     const allow = allow_flag orelse "file,channels,clock";
+    if (documents and !((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))
+        return usageError(err, "ztk bundle: --documents is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if (background_audio) {
         const ios = (if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa");
         const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
@@ -1018,7 +1041,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents } };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
@@ -1064,7 +1087,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items } };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents } };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;

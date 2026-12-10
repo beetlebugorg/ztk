@@ -677,6 +677,11 @@ pub const Platform = struct {
     /// The folder for the data of the app (`tk appdata`): a writable folder
     /// that the file commands reach. Empty: the current folder.
     app_data: []const u8 = "",
+    /// The documents folder of the user on a phone (`tk documents`): on
+    /// iOS the folder `Documents` of the container, which the Files app
+    /// shows when the bundle has `--documents`. Empty: the folder of the
+    /// desktop, or none.
+    documents: []const u8 = "",
     /// True when the target can draw on a thread other than the UI thread.
     thread_safe_draw: bool = false,
     /// True when the backend shows native menus: the menu functions of

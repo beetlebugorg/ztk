@@ -17,6 +17,11 @@
 //! - `LSSupportsOpeningDocumentsInPlace` false, so iOS gives the app a
 //!   copy of a file in `Documents/Inbox`.
 //!
+//! With `documents` (`--documents` of an iOS app, ztk#2149) the keys are
+//! `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` true:
+//! the Files app shows the folder `Documents` of the app, and iOS opens a
+//! file in place, with security-scoped access (`uikit.zig`).
+//!
 //! The manifest of Android is in `apk.zig`.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -28,6 +33,8 @@ const plist = @import("plist.zig");
 pub const Opens = struct {
     schemes: []const []const u8 = &.{},
     file_types: []const []const u8 = &.{},
+    /// The Files app shows the folder `Documents` of an iOS app.
+    documents: bool = false,
 
     pub fn any(o: Opens) bool {
         return o.schemes.len > 0 or o.file_types.len > 0;
@@ -73,8 +80,10 @@ pub fn appleKeys(gpa: std.mem.Allocator, id: []const u8, o: Opens) ![]u8 {
             try plist.xmlText(w, id);
             try w.print(".{s}</string></array></dict>", .{ext});
         }
-        try w.writeAll("</array>\n\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<false/>\n");
+        try w.writeAll("</array>\n");
+        if (!o.documents) try w.writeAll("\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<false/>\n");
     }
+    if (o.documents) try w.writeAll("\t<key>UIFileSharingEnabled</key>\n\t<true/>\n\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<true/>\n");
     return out.toOwnedSlice();
 }
 
@@ -105,4 +114,17 @@ test "opentypes: the keys of the Info.plist" {
     // Each key is a key of the Info.plist: none of them is in the list of
     // the keys that `ztk bundle` writes itself.
     try t.expectEqual(@as(?[]const u8, null), @import("iosplist.zig").checkExtra(keys));
+    try t.expect(std.mem.indexOf(u8, keys, "<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<false/>") != null);
+}
+
+test "opentypes: documents shows the folder in the Files app (ztk#2149)" {
+    const t = std.testing;
+    const keys = try appleKeys(t.allocator, "org.ztk.cards", .{ .file_types = &.{"cards"}, .documents = true });
+    defer t.allocator.free(keys);
+    try t.expect(std.mem.indexOf(u8, keys, "<key>UIFileSharingEnabled</key>\n\t<true/>") != null);
+    try t.expect(std.mem.indexOf(u8, keys, "<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<true/>") != null);
+    try t.expect(std.mem.indexOf(u8, keys, "<false/>") == null);
+    const only = try appleKeys(t.allocator, "org.ztk.cards", .{ .documents = true });
+    defer t.allocator.free(only);
+    try t.expect(std.mem.indexOf(u8, only, "UIFileSharingEnabled") != null);
 }

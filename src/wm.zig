@@ -1091,7 +1091,7 @@ fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
-const tk_names = "accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
+const tk_names = "accessible, appdata, appname, busy, caret, documents, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem";
 
 /// The value of Tk for `tk windowingsystem` on the target of the build:
 /// win32 on Windows, aqua on macOS, and x11 elsewhere. Tk has no value for
@@ -1197,6 +1197,17 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const dir = if (app.platform.app_data.len > 0) app.platform.app_data else app.desktop_data;
         if (dir.len == 0) return Value.empty;
         return .{ .str = try @import("scriptpaths.zig").toScript(it, dir) };
+    }
+    if (eq(sub, "documents")) {
+        // `tk documents`: the documents folder of the user, as the file
+        // commands name it. In the jail of a root folder, a folder out of
+        // the root gives an empty string: the file commands cannot reach it.
+        if (argv.len != 2) return it.wrongArgs("tk documents");
+        const dir = if (app.platform.documents.len > 0) app.platform.documents else app.desktop_documents;
+        if (dir.len == 0) return Value.empty;
+        const sp = @import("scriptpaths.zig");
+        if (!sp.reaches(it, dir)) return Value.empty;
+        return .{ .str = try sp.toScript(it, dir) };
     }
     if (eq(sub, "touchscreen")) {
         // `tk touchscreen`: 1 when the backend has a touch screen.

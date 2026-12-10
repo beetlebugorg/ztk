@@ -4,7 +4,9 @@
 # Bundles a project for iOS and reads the Info.plist that ztk bundle
 # writes (ztcl#1141): with `allow {audio}` and `targets {ios {background
 # audio}}` it has UIBackgroundModes with audio, and with no background
-# it has no UIBackgroundModes. The runtime is a stub: the header of a
+# it has no UIBackgroundModes. With --documents (ztk#2149) it has
+# UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace, and ztk.conf
+# has documents=1; for a desktop target --documents is an error. The runtime is a stub: the header of a
 # 64-bit Mach-O with no load command, as only the plist is checked. On a
 # computer that is not a Mac the app is not signed; on a Mac, --no-sign.
 # Use: tests/bundle-ios-plist.sh [ztk]
@@ -50,4 +52,36 @@ for target in aarch64-ios aarch64-ios-simulator; do
     check "$target" "background audio" yes
     check "$target" "" no
 done
+docs() {
+    # docs TARGET: --documents puts the keys of the Files app in the plist.
+    rm -rf "$dir/proj/out.app"
+    (cd "$dir/proj" && "$ztk" bundle --no-sign --documents --target "$1" --runner "$dir/runtime" -o out.app) 2>"$dir/err" || {
+        echo "bundle-ios-plist: $1 --documents: ztk bundle failed:" >&2
+        cat "$dir/err" >&2
+        exit 1
+    }
+    flat="$(tr -d '\t\n' < "$dir/proj/out.app/Info.plist")"
+    for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+        echo "$flat" | grep -q "<key>$key</key><true/>" || {
+            echo "bundle-ios-plist: $1 --documents: no $key true" >&2
+            exit 1
+        }
+    done
+    grep -qx 'documents=1' "$dir/proj/out.app/ztk.conf" || {
+        echo "bundle-ios-plist: $1 --documents: no documents=1 in ztk.conf" >&2
+        exit 1
+    }
+}
+for target in aarch64-ios aarch64-ios-simulator; do
+    docs "$target"
+done
+if (cd "$dir/proj" && "$ztk" bundle --no-sign --documents --target x86_64-linux -o out-linux) 2>"$dir/err"; then
+    echo "bundle-ios-plist: --documents for x86_64-linux: no error" >&2
+    exit 1
+fi
+grep -q -- '--documents is for an iOS app' "$dir/err" || {
+    echo "bundle-ios-plist: --documents for x86_64-linux: wrong error:" >&2
+    cat "$dir/err" >&2
+    exit 1
+}
 echo "bundle-ios-plist: ok"

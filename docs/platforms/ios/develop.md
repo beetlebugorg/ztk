@@ -77,6 +77,7 @@ zig-out/bin/ztk bundle -o Hello.app --target aarch64-ios \
 | `--name NAME` | The name under the icon. |
 | `--version V` | The version. The default is 1.0. |
 | `--icon FILE` | The icon of the home screen, a square PNG or an SVG, drawn at 1024 pixels. iOS needs 1024 pixels with no transparency, so `ztk bundle` scales a smaller icon up and puts the icon on white. iOS rounds the corners, so the icon fills the whole square, with no margin. `actool` of Xcode compiles it into `Assets.car`. |
+| `--documents` | The Files app shows the folder `Documents` of the app (`UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`), and the file commands reach it at `tk documents` ([Files](features.md#files)). |
 | `--ios-plist FILE` | Keys to add to `Info.plist`, from a plist in XML ([Info.plist and permissions](features.md#infoplist-and-permissions)). |
 | `--ios-privacy FILE` | The privacy manifest of the app ([The privacy manifest](features.md#the-privacy-manifest)). |
 | `--ios-identity ID` | The signing identity. The default is `ZTK_IOS_SIGN_IDENTITY`. |
