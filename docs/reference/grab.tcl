@@ -91,7 +91,7 @@ command grab {
         synopsis {grab current ?WINDOW?}
         summary {Gives the widget with the grab.}
         description {
-            Gives the grab widget as a list of one name, or an empty list when no widget has the grab. ztk has one display, so a WINDOW gives the same result.
+            Gives the grab widget as a list of one name, or an empty list when no widget has the grab. ztk has one display, so a WINDOW gives the same result. A WINDOW that does not exist is an error.
         }
         returns {A list of zero or one widget name.}
         see {{grab status}}

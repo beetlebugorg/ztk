@@ -2932,14 +2932,14 @@ grab.test	pass	grab-1.5
 grab.test	pass	grab-1.6	
 grab.test	pass	grab-1.7	
 grab.test	pass	grab-1.8	
-grab.test	fail	grab-1.9	code 0/1:  | want: bad window path name ".foo"
+grab.test	pass	grab-1.9	
 grab.test	pass	grab-1.10	
 grab.test	pass	grab-1.11	
 grab.test	pass	grab-1.12	
 grab.test	pass	grab-1.13	
 grab.test	pass	grab-1.14	
 grab.test	pass	grab-1.15	
-grab.test	fail	grab-1.16	code 1/1: wrong # args: should be "grab set ?-global? window" | want: bad option "-foo": must be -global
+grab.test	pass	grab-1.16	
 grab.test	pass	grab-1.17	
 grab.test	pass	grab-1.18	
 grab.test	pass	grab-1.19	
@@ -4572,9 +4572,9 @@ message.test	pass	message-1.25
 message.test	pass	message-1.26	
 message.test	pass	message-1.27	
 message.test	pass	message-1.28	
-message.test	fail	message-1.29	code 0/0,2: 45 | want: 12m
+message.test	pass	message-1.29	
 message.test	pass	message-1.30	
-message.test	fail	message-1.31	code 0/0,2: 45 | want: 12m
+message.test	pass	message-1.31	
 message.test	pass	message-1.32	
 message.test	pass	message-1.33	
 message.test	pass	message-1.34	
@@ -7857,7 +7857,7 @@ textIndex.test	pass	textIndex-3.5
 textIndex.test	skip	textIndex-3.6	knownBug
 textIndex.test	pass	textIndex-4.1	
 textIndex.test	pass	textIndex-4.2	
-textIndex.test	fail	textIndex-4.3	code 1/0,2: bad text index "funny . +- 22.1  {.first+1c" | want: 2.2 2.8
+textIndex.test	pass	textIndex-4.3	
 textIndex.test	pass	textIndex-4.4	
 textIndex.test	pass	textIndex-4.5	
 textIndex.test	pass	textIndex-4.6	

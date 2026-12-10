@@ -584,8 +584,6 @@ frame.test	fail	frame-14.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.2	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.3	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.5	1	bug	a difference from wish with no rule
-grab.test	fail	grab-1.9	1	message	wish gives an error and ztk does not
-grab.test	fail	grab-1.16	1	message	the error message differs from wish
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
 grid.test	fail	grid-16.13	1	bug	a difference from wish with no rule
@@ -726,8 +724,6 @@ menubut.test	skip	menubutton-7.12	1	fonts	the metrics of the fonts of an X serve
 menubut.test	skip	menubutton-7.13	1	tcl	tcltest skips it in wish too
 menubut.test	skip	menubutton-7.14	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-7.15	1	internals	a C test command of the Tk test binary
-message.test	fail	message-1.29	1	bug	a difference from wish with no rule
-message.test	fail	message-1.31	1	bug	a difference from wish with no rule
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
 pack.test	fail	pack-15.1	1	bug	a difference from wish with no rule
@@ -1025,7 +1021,6 @@ textIndex.test	skip	textIndex-1.18	1	internals	a C test command of the Tk test b
 textIndex.test	skip	textIndex-3.2	1	tcl	tcltest skips it in wish too
 textIndex.test	skip	textIndex-3.4	1	tcl	tcltest skips it in wish too
 textIndex.test	skip	textIndex-3.6	1	tcl	tcltest skips it in wish too
-textIndex.test	fail	textIndex-4.3	1	bug	a difference from wish with no rule
 textIndex.test	skip	textIndex-5.1	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.2	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.3	1	fonts	the metrics of the fonts of an X server

@@ -1,0 +1,4 @@
+- **`grab` checks its arguments as Tk does**: `grab current` of a window that does not exist is an error, and `grab set` with an option other than `-global` gives Tk's error.
+- **An image cannot have the name of the main window**: `image create photo .`, and the new name of `.` after a `rename`, give Tk's error.
+- **The `-padx` and `-pady` of a message keep their text**: `cget` gives `12m` as the script set it.
+- **A text index can name a tag with spaces**: `tag.first` and `tag.last` work for a tag name with spaces, `+`, or `-` in it.

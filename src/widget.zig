@@ -571,6 +571,16 @@ pub fn commandWrapped(w: *const Widget) bool {
     return !isWidgetCommand(c);
 }
 
+/// True when the command `name` is the command of the main window `.`,
+/// also after a `rename`.
+pub fn isMainWindowCommand(it: *ztcl.Interp, name: []const u8) bool {
+    const c = it.findCommand(name) orelse return false;
+    if (!isWidgetCommand(c)) return false;
+    const h: *Handle = @ptrCast(@alignCast(c.ctx orelse return false));
+    const w = h.widget orelse return false;
+    return std.mem.eql(u8, w.path, ".");
+}
+
 /// True for a command that runs `widgetCommand`, also under an execution trace.
 fn isWidgetCommand(c: *const ztcl.interp.Command) bool {
     if (c.impl == .native and c.impl.native == widgetCommand) return true;

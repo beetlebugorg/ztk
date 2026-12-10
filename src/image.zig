@@ -586,7 +586,6 @@ pub fn changed(app: *App, p: *Photo) void {
     app.requestFrame();
 }
 
-
 /// The options of `-format {svg -scale S ...}`, as Tk 9 has them. Another
 /// format name gives the default options: the decoder finds the format
 /// from the data.
@@ -1445,6 +1444,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 if (reg.find(name) == null and it.findCommand(name) == null) break;
             }
         }
+        // The command of the main window keeps its name (image-1.11, 1.12).
+        if (@import("widget.zig").isMainWindowCommand(it, name)) return it.fail("images may not be named the same as the main window", .{});
         const gpa = app.gpa;
         if (reg.find(name)) |old| {
             // A new image with the name of an old one replaces it.
