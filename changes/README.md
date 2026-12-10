@@ -16,3 +16,10 @@ file, so their entries never conflict.
 tag, such as `changes/1.0.0-beta.13/`. The commit of the version has this
 move, so the entries of each release stay together. The page Changelog
 of the website shows them under "Unreleased" before that.
+
+The page Changelog groups the entries of "Unreleased" by area. A line
+`<!-- area: NAME -->` in the file sets the area, such as `Docs`. With no
+such line, the site takes the first widget or command in the bold start
+(`ztk::NAME`, `ttk::NAME`, or a Tk widget name). Then it tries the keywords
+of its table in `docs/site/fm/ztk.tcl`: Docs, Compatibility, Themes, Web,
+and Platforms. The area Core is the last choice.

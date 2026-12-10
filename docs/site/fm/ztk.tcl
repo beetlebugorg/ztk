@@ -927,35 +927,157 @@ proc z::hole {p html} {
 }
 
 # The entries of changes/ that no release has moved yet, at the end of
-# the section "## Unreleased" of CHANGELOG.md (tools/changelog.tcl): each
-# file in the order of the number at the start of its name, then of its
-# name. The files of a release folder, such as changes/1.0.0-beta.14/,
-# are in CHANGELOG.md already.
+# the section "## Unreleased" of CHANGELOG.md (tools/changelog.tcl). They
+# go in groups by area (z::area), one <details> for each area, sorted by
+# name. The entries of a group are newest first, by the time of the file
+# in zig-out/fm/changes.tsv (tools/site-prepare.tcl). The HTML of the
+# groups goes in holes: z::clHoles has it, and the text has the markers
+# FMZCLH0, FMZCLH1, and so on. The files of a release folder, such as
+# changes/1.0.0-beta.14/, are in CHANGELOG.md already.
 proc z::changelog {text} {
-    set files {}
+    variable clHoles
+    set clHoles {}
+    set times {}
+    variable shows
+    set shows {}
+    if {[fm::kind zig-out/fm/changes.tsv] eq "file"} {
+        foreach line [split [fm::read zig-out/fm/changes.tsv] \n] {
+            lassign [split $line \t] n t show
+            if {$n ne "" && $t ne ""} { dict set times $n $t; dict set shows $t $show }
+        }
+    }
+    set entries {}
     foreach f [fm::files changes] {
         set parts [split $f /]
         if {[llength $parts] != 2} { continue }
         set name [lindex $parts end]
         if {$name eq "README.md" || ![string match *.md $name]} { continue }
+        set t [string trim [fm::read $f]]
+        if {$t eq ""} { continue }
         set n [expr {[regexp {^(\d+)} $name -> d] ? [scan $d %d] : 1 << 30}]
-        lappend files [list $n $name $f]
+        set time [expr {[dict exists $times $name] ? [dict get $times $name] : ""}]
+        lappend entries [list $time $n $name [string trim [regsub -all -line {^<!--[ ]*area:[^>]*-->\n?} $t {}]] [area $t]]
     }
-    set texts {}
-    foreach e [lsort -integer -index 0 [lsort -index 1 $files]] {
-        set t [string trim [fm::read [lindex $e 2]]]
-        if {$t ne ""} { lappend texts $t }
+    if {![llength $entries]} { return $text }
+    # Newest first: by time, then by number, then by name.
+    set entries [lsort -decreasing -command z::newer $entries]
+    set groups {}
+    foreach e $entries { dict lappend groups [lindex $e 4] $e }
+    set add ""
+    set first 1
+    foreach area [lsort -dictionary [dict keys $groups]] {
+        set es [dict get $groups $area]
+        set newest [lindex $es 0 0]
+        # The group with the newest entry is open.
+        set open [expr {$area eq [lindex $entries 0 4] ? " open" : ""}]
+        set titles {}
+        foreach e [lrange $es 0 2] { lappend titles [title [lindex $e 3]] }
+        set sum [oneLine [join $titles "; "] 140]
+        set h "<details class=\"cl-group\"$open><summary><span class=\"cl-area\">[esc $area]</span> <span class=\"cl-count\">[llength $es]</span>"
+        if {$newest ne ""} { append h " [timeTag $newest]" }
+        append h " <span class=\"cl-sum\">[esc $sum]</span></summary>"
+        append add \n [clHole $h] \n
+        foreach e $es {
+            # The time goes inside the list item, as a marker that the hook
+            # html replaces in the text of the first line.
+            set t [lindex $e 3]
+            if {[lindex $e 0] ne ""} {
+                set m [clHole "<time class=\"cl-entry-time\" datetime=\"[esc [lindex $e 0]]\">[esc [dict get $shows [lindex $e 0]]]</time>"]
+                set m [string trim $m]
+                set t [expr {[string match "- *" $t] ? "- $m [string range $t 2 end]" : "$m $t"}]
+            }
+            append add \n $t \n
+        }
+        append add \n [clHole "</details>"] \n
     }
-    if {![llength $texts]} { return $text }
     set head "## Unreleased\n"
     set i [string first $head $text]
     if {$i < 0} { error "CHANGELOG.md has no section \"## Unreleased\"" }
     set j [string first "\n## " $text [expr {$i + [string length $head]}]]
     set end [expr {$j < 0 ? [string length $text] : $j + 1}]
     set body [string trimright [string range $text [expr {$i + [string length $head]}] [expr {$end - 1}]] \n]
-    set add [join $texts \n]
-    set body [expr {[string trim $body] ne "" ? "$body\n$add" : "\n$add"}]\n\n
+    set body "$body\n$add\n\n"
     return [string range $text 0 [expr {$i - 1}]]$head$body[string range $text $end end]
+}
+
+# Order of two entries by time, then number, then name.
+proc z::newer {a b} {
+    foreach i {0 1 2} {
+        set x [lindex $a $i]
+        set y [lindex $b $i]
+        if {$x < $y} { return -1 }
+        if {$x > $y} { return 1 }
+    }
+    return 0
+}
+
+# A hole for the groups of the unreleased entries: the marker paragraph.
+proc z::clHole {html} {
+    variable clHoles
+    set n [llength $clHoles]
+    lappend clHoles $html
+    return "\nFMZCLH$n\n"
+}
+
+# The time ISO of a change as a time tag. The text comes from the third
+# column of changes.tsv.
+proc z::timeTag {iso} {
+    variable shows
+    return "<time datetime=\"[esc $iso]\">[esc [dict get $shows $iso]]</time>"
+}
+
+# The bold start of an entry, with no Markdown marks.
+proc z::title {entry} {
+    if {![regexp {\*\*(.+?)\*\*} $entry -> b]} { set b [lindex [split $entry \n] 0] }
+    string trim [string map {` {}} $b] " .:-"
+}
+
+# TEXT cut near N characters at a space, with an ellipsis.
+proc z::oneLine {text n} {
+    if {[string length $text] <= $n} { return $text }
+    set cut [string last " " $text [expr {$n - 2}]]
+    if {$cut < $n / 2} { set cut [expr {$n - 2}] }
+    return "[string trimright [string range $text 0 [expr {$cut - 1}]] " ;,.:"]\u2026"
+}
+
+# The area of an entry: a line with the comment area: NAME wins. Else the
+# first widget or command in its bold start gives its area by the table
+# below, then the keywords of the second table, then Core.
+proc z::area {entry} {
+    if {[regexp -line {^<!--[ ]*area:[ ]*(.+?)[ ]*-->$} $entry -> a]} { return $a }
+    set b [title $entry]
+    set map {
+        Canvas {canvas draw photo image bitmap}
+        Text {text}
+        Themes {theme style}
+        Web {webview wasm}
+        Platforms {ios android mac win wayland x11}
+        Widgets {entry listbox button label frame scale scrollbar spinbox menu menubutton
+            checkbutton radiobutton toplevel panedwindow labelframe message badge toast
+            notebook combobox treeview progressbar separator sizegrip}
+    }
+    set re {(?:ztk|ttk)::[A-Za-z_]+|\m[A-Za-z_]+\M}
+    foreach w [regexp -all -inline $re $b] {
+        regexp {::([A-Za-z_]+)} $w -> w
+        foreach {area names} $map {
+            if {[lsearch -exact $names [string tolower $w]] >= 0} {
+                return [expr {$area eq "Canvas" ? "Canvas and drawing" : $area}]
+            }
+        }
+        # A word of plain text is no name, only a ztk:: or ttk:: command or
+        # a widget of the table: the loop goes on to the next word.
+    }
+    foreach {name pattern} {
+        Docs {site|docs?|page|pages|reference}
+        Compatibility {Tk suite|wish|compatib\w*}
+        Themes {themes?|Ember|looks?}
+        Web {wasm|web|browser}
+        Platforms {Windows|macOS|Wayland|X11|Android|iOS}
+        Bindings {Zig|Go|Rust|C API|bindings?|native API}
+    } {
+        if {[regexp -nocase "\\m(?:$pattern)\\M" $b]} { return $name }
+    }
+    return Core
 }
 
 # The releases of the changelog TEXT, newest first: a list of {VERSION
@@ -1030,8 +1152,11 @@ proc z::source {page text} {
     if {$src eq "CHANGELOG.md"} {
         # The links to the releases go in a hole: the Markdown escapes HTML.
         lassign [changelogPage $p [changelog $text]] text nav
-        dict set pg $p holes [list $nav]
-        set text [string map [list FMZCLNAV FMZHOLE0] $text]
+        variable clHoles
+        dict set pg $p holes [list $nav {*}$clHoles]
+        set map [list FMZCLNAV FMZHOLE0]
+        for {set i [expr {[llength $clHoles] - 1}]} {$i >= 0} {incr i -1} { lappend map FMZCLH$i FMZHOLE[expr {$i + 1}] }
+        set text [string map $map $text]
     }
     set blocks [blocks $text]
     set edits {}
@@ -2064,6 +2189,14 @@ proc z::html {page body} {
     set out ""
     set at 0
     foreach {m n} [regexp -all -inline -indices {<p>FMZHOLE(\d+)</p>\n?} $body] {
+        append out [string range $body $at [expr {[lindex $m 0] - 1}]] [lindex $holes [string range $body {*}$n]]
+        set at [expr {[lindex $m 1] + 1}]
+    }
+    set body $out[string range $body $at end]
+    # The holes inside a line, such as the time of an unreleased entry.
+    set out ""
+    set at 0
+    foreach {m n} [regexp -all -inline -indices {FMZHOLE(\d+) ?} $body] {
         append out [string range $body $at [expr {[lindex $m 0] - 1}]] [lindex $holes [string range $body {*}$n]]
         set at [expr {[lindex $m 1] + 1}]
     }

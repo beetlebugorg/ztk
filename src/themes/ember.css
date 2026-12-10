@@ -129,10 +129,6 @@ TCombobox::sheet { border-radius: 3px 3px 0 0; }
 TCombobox::popdown { border: 1px solid var(--line); border-radius: 3px; padding: 4px; box-shadow: 0 0 0 4px var(--ring); }
 Canvas { border-color: var(--line); border-radius: 3px; }
 Panedwindow::sash-active, TPanedwindow::sash-active { border-radius: 2px; }
-/* The sash of a ttk::panedwindow: a gap of 5 px on each side of the line,
-   and a grip in the middle, so the sash is easy to see and to take. */
-TPanedwindow::sash { min-width: 11px; }
-TPanedwindow::grip { min-width: 5px; min-height: 28px; border-radius: 3px; }
 TNotebook { background-color: transparent; }
 TNotebook TFrame { background-color: var(--surface); }
 TNotebook::tabs { padding: 0 24px; }
@@ -237,7 +233,6 @@ Menu::separator { background-color: var(--rule); }
 Menu::accelerator { color: var(--muted); }
 Message { color: var(--fg); }
 Panedwindow::sash, TPanedwindow::sash { background-color: var(--line); }
-TPanedwindow::grip { background-color: var(--muted); }
 Panedwindow::sash-active, TPanedwindow::sash-active { background-color: var(--accent); }
 TSeparator { background-color: var(--rule); }
 TSizegrip { color: var(--muted); }

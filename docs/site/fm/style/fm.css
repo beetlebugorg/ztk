@@ -65,6 +65,18 @@ body .live-demo .ld-bar .ld-icon { padding: 0; }
 .cl-releases a:hover { border-color: var(--accent); color: var(--accent); }
 .cl-releases a[aria-current] { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
 .cl-releases a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The unreleased entries by area (z::changelog): one <details> for each
+   area, with its count, its newest time, and a line of its titles. */
+.cl-group { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 3px; }
+.cl-group > summary { padding: 8px 12px; cursor: pointer; font-family: var(--sans); font-size: 15px; }
+.cl-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-group[open] > summary { border-bottom: 1px solid var(--line); }
+.cl-group > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.cl-area { font-weight: 600; }
+.cl-count { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; text-align: center; font-size: .85em; color: var(--text-3); }
+.cl-group time { font-size: .85em; color: var(--text-3); white-space: nowrap; }
+.cl-sum { display: block; margin-top: 2px; font-size: .9em; color: var(--text-3); }
+.cl-group .cl-entry-time { float: right; margin: 3px 0 0 12px; }
 /* The list of all the releases (changelog/all/). */
 .cl-all { list-style: none; margin: 0; padding: 0; }
 .cl-all li { padding: 10px 0; border-bottom: 1px solid var(--line); }

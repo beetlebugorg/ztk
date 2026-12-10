@@ -39,7 +39,7 @@ proc entries {root} {
     }
     set out {}
     foreach r [lsort -integer -index 0 [lsort -index 1 $rows]] {
-        set text [string trim [readfile [lindex $r 2]]]
+        set text [string trim [regsub -all -line {^<!--[ ]*area:[^>]*-->\n?} [readfile [lindex $r 2]] {}]]
         if {$text ne ""} {lappend out [list [lindex $r 2] $text]}
     }
     return $out
