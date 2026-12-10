@@ -1,0 +1,1 @@
+- **Fixed:** a delete of an import key of an image, such as `rename ::ns::i1 {}` after `namespace import ::i1`, left the command of the image with freed memory. Now it removes only that key, and the image stays, as in Tk.

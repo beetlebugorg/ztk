@@ -457,3 +457,17 @@ test "photo: the tRNS key of a gray or an RGB PNG makes its pixels clear" {
         };
     }
 }
+
+test "image: a delete of an import key leaves the image" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "bitmap", "photo" }) |kind| {
+        const script = try std.fmt.allocPrint(t.allocator, "image create {s} i1; namespace export i1; namespace eval ns {{namespace import ::i1}}; rename ::ns::i1 {{}}; list [expr {{\"i1\" in [image names]}}] [image type i1] [i1 cget -file]", .{kind});
+        defer t.allocator.free(script);
+        const want = try std.fmt.allocPrint(t.allocator, "1 {s} {{}}", .{kind});
+        defer t.allocator.free(want);
+        try t.expectEqualStrings(want, try h.eval(script));
+        _ = try h.eval("image delete i1; namespace delete ns");
+    }
+}
