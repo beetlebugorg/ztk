@@ -150,3 +150,12 @@ test "send: a script runs in the application of the caller, with the results of 
     }
     try t.expectEqualStrings("5 7 2", try h.eval("list $x $y $z"));
 }
+
+test "tk is a namespace ensemble: a script adds a subcommand to its map (#1066)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("1", try h.eval("namespace ensemble exists ::tk"));
+    try t.expectEqualStrings("on", try h.eval("proc noop args {return on}; namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] [dict create systray ::noop sysnotify ::noop]]; tk systray create"));
+    try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, sysnotify, systray, touchscreen, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
+}

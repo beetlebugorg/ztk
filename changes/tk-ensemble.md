@@ -1,0 +1,1 @@
+- **`tk` is a namespace ensemble:** `namespace ensemble exists ::tk` is 1, and a script can add a subcommand to the map of `tk`, as tkchat does with `systray` and `sysnotify` (#1066).

@@ -545,19 +545,30 @@ namespace eval ::ztk::priv {
 }
 rename ::tk ::ztk::priv::tk_core
 
-proc ::tk {args} {
-    set names {appdata appname busy caret fontchooser inactive insets scaling touchscreen useinputmethods windowingsystem}
-    set sub [lindex $args 0]
-    set full [lsearch -inline -all -glob $names $sub*]
-    if {$sub in $names} {set full [list $sub]}
-    if {$full eq "windowingsystem" && [llength $args] == 1 && [info exists ::ztk::priv::windowingsystem]} {
+# `tk` is a namespace ensemble, as in Tk 8.6 and 9, so a script can add
+# a subcommand to its map (ztk#1066). The subcommands of Zig go to the
+# core command with their name; the others are procs of this file.
+proc ::ztk::priv::tk_windowingsystem {args} {
+    if {[llength $args] == 0 && [info exists ::ztk::priv::windowingsystem]} {
         return $::ztk::priv::windowingsystem
     }
-    if {[llength $full] != 1 || [lindex $full 0] in {appdata insets scaling touchscreen windowingsystem}} {
-        return [uplevel 1 [list ::ztk::priv::tk_core {*}$args]]
+    return [uplevel 1 [list ::ztk::priv::tk_core windowingsystem {*}$args]]
+}
+namespace eval ::tk {
+    namespace ensemble create -command ::tk -map {
+        accessible {::ztk::priv::tk_core accessible}
+        appdata {::ztk::priv::tk_core appdata}
+        appname ::ztk::priv::tk_appname
+        busy ::ztk::priv::tk_busy
+        caret ::ztk::priv::tk_caret
+        fontchooser ::ztk::priv::tk_fontchooser
+        inactive ::ztk::priv::tk_inactive
+        insets {::ztk::priv::tk_core insets}
+        scaling {::ztk::priv::tk_core scaling}
+        touchscreen {::ztk::priv::tk_core touchscreen}
+        useinputmethods ::ztk::priv::tk_useinputmethods
+        windowingsystem ::ztk::priv::tk_windowingsystem
     }
-    set rest [lrange $args 1 end]
-    return [uplevel 1 [list ::ztk::priv::tk_[lindex $full 0] {*}$rest]]
 }
 
 proc ::ztk::priv::tk_appname {args} {
