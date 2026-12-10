@@ -1910,8 +1910,6 @@ unixWm.test	skip	unixWm-31.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-32.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-34.2	1	internals	a C test command of the Tk test binary
 unixWm.test	fail	unixWm-35.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-35.3	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-35.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-36.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.4	1	internals	a C test command of the Tk test binary
@@ -1973,7 +1971,6 @@ unixWm.test	skip	unixWm-57.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-58.1	1	internals	a C test command of the Tk test binary
 unixWm.test	fail	unixWm-59.2	1	internals	`load` of the Tk library into a child interpreter
 unixWm.test	fail	unixWm-59.3	1	internals	`load` of the Tk library into a child interpreter
-unixWm.test	fail	unixWm-60.1	1	bug	a difference from wish with no rule
 visual.test	skip	visual-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -2399,7 +2396,6 @@ winfo.test	fail	winfo-14.3	1	bug	a difference from wish with no rule
 wm.test	skip	wm-attributes-1.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.3	1	platform	a constraint of Windows or Aqua
-wm.test	fail	wm-attributes-1.2.4	1	message	the error message differs from wish
 wm.test	skip	wm-attributes-1.2.5	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.3.0	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.3.1	1	platform	a constraint of Windows or Aqua

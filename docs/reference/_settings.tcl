@@ -14,9 +14,10 @@ setting index_label {Command reference}
 # The areas of the index and of the rail, in order (refAreas of
 # docs/site/fm/ztk.tcl has the title of each).
 setting areas {windows widgets ttk geometry canvas text images events styles dialogs system ztk}
-# The checks run each example with `ztk --headless`, and `exit` ends the
-# event loop after the examples.
-setting flags --headless
+# The checks run each example with `ztk --headless`, as on X11, so the
+# examples give the results of CI also on Windows and macOS, and `exit`
+# ends the event loop after the examples.
+setting flags {--headless --windowingsystem x11}
 setting epilog exit
 
 # The examples run once for each release of Tcl and Tk, with these flags

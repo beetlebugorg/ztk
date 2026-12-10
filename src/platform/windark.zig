@@ -156,6 +156,15 @@ pub fn handle(hwnd: w32.HWND, dark: bool, msg: u32, wp: w32.WPARAM, lp: w32.LPAR
     }
 }
 
+/// The height of the menu bar of a window in device pixels, with each of
+/// its rows: a bar wraps to more rows when its window is narrow. Null
+/// with no bar.
+pub fn barHeight(hwnd: w32.HWND) ?c_int {
+    var mbi: MENUBARINFO = .{};
+    if (GetMenuBarInfo(hwnd, OBJID_MENU, 0, &mbi) == 0) return null;
+    return mbi.bar.bottom - mbi.bar.top;
+}
+
 /// The rect of the menu bar in the coordinates of the window.
 fn barRect(hwnd: w32.HWND) ?w32.RECT {
     var mbi: MENUBARINFO = .{};

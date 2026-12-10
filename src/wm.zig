@@ -63,6 +63,18 @@ pub const State = struct {
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
+    /// The coordinates of `pos` that count from the right or the bottom
+    /// edge of the screen: a minus in `wm geometry`, as `-0-0`.
+    corner: [2]bool = .{ false, false },
+    /// The `-menu` of the toplevel changed: the next frame gives the
+    /// backend its bar.
+    bar_pending: bool = false,
+    /// The last resize came from the menu bar of the system, which wrapped
+    /// (`event.resize.by_bar`).
+    bar_resized: bool = false,
+    /// A `wm geometry` ran since the last frame: a resize of the menu bar
+    /// that comes in that time refits the window too (`refitAfterBar`).
+    geom_asked: bool = false,
     /// The last widget with the focus in this toplevel, while the keyboard
     /// is in the window of another toplevel (focus.zig).
     focus_last: ?*@import("widget.zig").Widget = null,
@@ -289,12 +301,15 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             const p = parsePosition(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
             if (st.embed != null) return Value.empty;
             st.pos = p;
-            if (fromTopLeft(t)) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
+            st.corner = cornerOf(t);
+            refitAfterBar(w, st);
+            placeWindow(app, w);
             return Value.empty;
         }
         if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null) {
             st.pos = p;
-            if (fromTopLeft(t[k..])) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
+            st.corner = cornerOf(t[k..]);
+            placeWindow(app, w);
         };
         var size = parseGeometry(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t});
         if (grid) |g| size = .{
@@ -379,6 +394,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (!st.withdrawn and hidden) restackTop(app, w, true);
         showWindow(app, w, !st.withdrawn);
         followMaster(app, w, st.withdrawn);
+        // On Windows, Tk raises a window that it deiconifies and gives it
+        // the focus.
+        if (!st.withdrawn and eq(windowingOf(app), "win32")) {
+            restackTop(app, w, true);
+            @import("focus.zig").set(app, st.focus_last orelse w);
+        }
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
@@ -409,6 +430,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             followMaster(app, w, true);
         } else if (eq(t, "iconic") or eq(t, "icon")) {
             try checkIconify(app, it, w, st);
+            st.withdrawn = false;
             setIconic(app, w, st, true);
             followMaster(app, w, true);
         } else return it.fail("bad argument \"{s}\": must be normal, iconic, withdrawn, or zoomed", .{t});
@@ -418,6 +440,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
         try checkIconify(app, it, w, st);
+        // A withdrawn window becomes iconic, as in Tk.
+        st.withdrawn = false;
         setIconic(app, w, st, true);
         followMaster(app, w, true);
         return Value.empty;
@@ -432,7 +456,9 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const t = try it.str(args[0]);
         const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
         try st.setProp(app.gpa, "overrideredirect", if (b) "1" else "0");
-        // A window with override-redirect has no drawn title bar.
+        // A window with override-redirect has no title bar: no drawn one,
+        // and no frame of the system.
+        applyState(app, w, st);
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         return Value.empty;
     }
@@ -685,7 +711,6 @@ pub fn iconicNow(app: *App, w: *Widget) bool {
     return st.iconic;
 }
 
-/// `wm attributes window ?option? ?value option value ...?`: -alpha,
 /// True when the backend has the zoomed state and the window is
 /// maximized now.
 fn isZoomed(app: *App, w: *Widget) bool {
@@ -701,69 +726,111 @@ fn applyState(app: *App, w: *Widget, st: *State) void {
         .fullscreen = options.parseBool(st.prop("-fullscreen")) orelse false,
         .topmost = options.parseBool(st.prop("-topmost")) orelse false,
         .zoomed = options.parseBool(st.prop("-zoomed")) orelse false,
+        .override = options.parseBool(st.prop("overrideredirect")) orelse false,
     });
 }
 
-/// -topmost, -zoomed, -fullscreen, and -type, stored for the window, in
-/// the order of `wish` 8.6 on X11.
+/// The attributes of `wm attributes` that Tk 8.6 has for a windowing
+/// system, in the order of wish, with their defaults. The listing and
+/// the error of an unknown name give these.
+const Attr = struct { name: []const u8, default: []const u8 };
+const x11_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-zoomed", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-type", .default = "" } };
+const win32_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-transparentcolor", .default = "" }, .{ .name = "-disabled", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-toolwindow", .default = "0" }, .{ .name = "-topmost", .default = "0" } };
+/// The attributes of ztk on each system: a script names them, and the
+/// listing leaves them out. `-zoomed` is the state of a backend with a
+/// maximized window, also where Tk has no such attribute.
+const ztk_attrs = [_]Attr{ .{ .name = "-orientation", .default = "any" }, .{ .name = "-zoom", .default = "1.0" }, .{ .name = "-zoomed", .default = "0" } };
+
+fn tkAttrs(app: *App) []const Attr {
+    return if (eq(windowingOf(app), "win32")) &win32_attrs else &x11_attrs;
+}
+
+/// The attribute of a name or of a unique prefix of one, as Tk takes it.
+fn findAttr(app: *App, text: []const u8) ?Attr {
+    var found: ?Attr = null;
+    for ([_][]const Attr{ tkAttrs(app), &ztk_attrs }) |set| for (set) |at| {
+        if (eq(at.name, text)) return at;
+        if (text.len > 1 and std.mem.startsWith(u8, at.name, text)) {
+            if (found) |f| if (!eq(f.name, at.name)) return null;
+            found = at;
+        }
+    };
+    return found;
+}
+
+fn badAttr(app: *App, name: []const u8) ztcl.Error {
+    const it = app.it;
+    var buf: std.ArrayListUnmanaged(u8) = .empty;
+    const a = it.alloc();
+    const set = tkAttrs(app);
+    for (set, 0..) |at, i| {
+        if (i > 0) try buf.appendSlice(a, if (i == set.len - 1) ", or " else ", ");
+        try buf.appendSlice(a, at.name);
+    }
+    return it.fail("bad attribute \"{s}\": must be {s}", .{ name, buf.items });
+}
+
+fn attrValue(st: *const State, at: Attr) []const u8 {
+    const v = st.prop(at.name);
+    return if (v.len > 0) v else at.default;
+}
+
+/// `wm attributes window ?option? ?value option value ...?`: the
+/// attributes of Tk for the windowing system (`tkAttrs`) and of ztk,
+/// stored for the window. -alpha is from 0 to 1, and -transparentcolor
+/// a color or empty.
 fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
-    const keys = [_][]const u8{ "-alpha", "-topmost", "-zoomed", "-fullscreen", "-type", "-orientation", "-zoom" };
-    const defaults = [_][]const u8{ "1.0", "0", "0", "0", "", "any", "1.0" };
-    const index = struct {
-        fn of(k: []const u8) ?usize {
-            for (keys, 0..) |n, i| if (eq(n, k)) return i;
-            return null;
-        }
-    };
     // The user can maximize a window with its title bar, so a backend
     // with the zoomed state gives the value of the window now.
     if (app.winOf(w)) |win| if (app.platform.windowZoomed(win)) |z| {
         st.setProp(app.gpa, "-zoomed", if (z) "1" else "0") catch return it.memError();
     };
     if (args.len == 0) {
-        var out = try a.alloc(Value, keys.len * 2);
-        for (keys, defaults, 0..) |k, d, i| {
-            const v = st.prop(k);
-            out[2 * i] = .{ .str = k };
-            out[2 * i + 1] = .{ .str = try a.dupe(u8, if (v.len > 0 or eq(k, "-type")) v else d) };
+        const set = tkAttrs(app);
+        var out = try a.alloc(Value, set.len * 2);
+        for (set, 0..) |at, i| {
+            out[2 * i] = .{ .str = at.name };
+            out[2 * i + 1] = .{ .str = try a.dupe(u8, attrValue(st, at)) };
         }
         return ztcl.value.wrapList(a, out);
     }
     if (args.len == 1) {
         const k = try it.str(args[0]);
-        const i = index.of(k) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom", .{k});
-        const v = st.prop(keys[i]);
-        return .{ .str = try a.dupe(u8, if (v.len > 0 or i == 4) v else defaults[i]) };
+        const at = findAttr(app, k) orelse return badAttr(app, k);
+        return .{ .str = try a.dupe(u8, attrValue(st, at)) };
     }
     if (args.len % 2 != 0) return it.fail("wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
     var k: usize = 0;
     var state_changed = false;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
-        const i = index.of(name) orelse return it.fail("bad attribute \"{s}\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom", .{name});
-        // -topmost, -zoomed, and -fullscreen are booleans of Tcl.
-        if (i == 1 or i == 3 or (i == 2 and app.platform.vtable.windowZoomed != null)) {
-            _ = options.parseBool(try it.str(args[k + 1])) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(args[k + 1])});
-            state_changed = true;
-        }
-        // -orientation (a ztk addition): the orientation of the screen
-        // that a phone keeps for the window.
-        if (i == 5) {
-            const v = try it.str(args[k + 1]);
+        const at = findAttr(app, name) orelse return badAttr(app, name);
+        var v = try it.str(args[k + 1]);
+        if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or (eq(at.name, "-zoomed") and app.platform.vtable.windowZoomed != null)) {
+            _ = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            if (!eq(at.name, "-disabled") and !eq(at.name, "-toolwindow")) state_changed = true;
+        } else if (eq(at.name, "-alpha")) {
+            // Tk keeps the value in the range of 0 to 1.
+            const f = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
+            if (std.math.isNan(f)) return it.fail("expected floating-point number but got \"{s}\"", .{v});
+            v = try it.str(.{ .double = std.math.clamp(f, 0, 1) });
+        } else if (eq(at.name, "-transparentcolor")) {
+            if (v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
+        } else if (eq(at.name, "-orientation")) {
+            // -orientation (a ztk addition): the orientation of the screen
+            // that a phone keeps for the window.
             const o = std.meta.stringToEnum(plat.Orientation, v) orelse return it.fail("bad orientation \"{s}\": must be any, landscape, or portrait", .{v});
             if (app.winOf(w)) |win| app.platform.setOrientation(win, o);
-        }
-        // -zoom (a ztk addition): a factor of the density of the window,
-        // from 0.25 to 8, that makes the content of the window larger.
-        if (i == 6) {
-            const v = try it.str(args[k + 1]);
+        } else if (eq(at.name, "-zoom")) {
+            // -zoom (a ztk addition): a factor of the density of the window,
+            // from 0.25 to 8, that makes the content of the window larger.
             const f = std.fmt.parseFloat(f32, v) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
             if (!(f >= 0.25 and f <= 8)) return it.fail("bad zoom \"{s}\": must be from 0.25 to 8", .{v});
             if (app.winOf(w)) |win| app.platform.setZoom(win, f);
         }
-        st.setProp(app.gpa, keys[i], try it.str(args[k + 1])) catch return it.memError();
+        st.setProp(app.gpa, at.name, v) catch return it.memError();
     }
     if (state_changed) applyState(app, w, st);
     return Value.empty;
@@ -787,25 +854,66 @@ pub fn rootOffset(app: *App, w: *Widget) geom.Point {
     return screenOrigin(app, w.toplevel(), true);
 }
 
-/// Parses the position of a geometry: +x+y, -x-y, or a mix. A minus
-/// counts from the right or the bottom; ztk keeps the number as given.
-/// True when both coordinates of a position count from the top left of
-/// the screen (`+X+Y`, also `+-X`). A `-X` counts from the right edge in
-/// Tk, which the backend does not place yet.
-fn fromTopLeft(text: []const u8) bool {
-    var signs: u32 = 0;
+/// Which coordinates of a position count from the right or the bottom:
+/// those with a minus as their first sign (`-0`, also `-+5`).
+fn cornerOf(text: []const u8) [2]bool {
+    var out: [2]bool = .{ false, false };
+    var n: usize = 0;
     var prev_sign = false;
     for (text) |ch| {
         const sign = ch == '+' or ch == '-';
         if (sign and !prev_sign) {
-            if (ch == '-') return false;
-            signs += 1;
+            if (n == 2) break;
+            out[n] = ch == '-';
+            n += 1;
         }
         prev_sign = sign;
     }
-    return signs == 2;
+    return out;
 }
 
+/// Moves the window of a toplevel to the position of `wm geometry`. A
+/// coordinate with a minus puts the right or the bottom edge of the frame
+/// that far from the same edge of the screen, as in Tk. The frame grows
+/// with the content and the menu bar, so `App.frame` places such a window
+/// again after each layout. A backend that does not know the place of a
+/// window (Wayland) gets only a position from the top left.
+/// `wm geometry` gives a window whose menu bar wrapped its requested
+/// size again in the next layout, as the geometry update of Tk does, also
+/// for a wrap whose resize comes before that layout. A size that the user
+/// gave stays.
+pub fn refitAfterBar(w: *Widget, st: *State) void {
+    st.geom_asked = true;
+    if (!st.bar_resized) return;
+    st.bar_resized = false;
+    st.last_req = .{ .w = 0, .h = 0 };
+    w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+pub fn placeWindow(app: *App, w: *Widget) void {
+    const st = app.wmOf(w);
+    const win = app.winOf(w) orelse return;
+    if (!st.corner[0] and !st.corner[1]) {
+        app.platform.moveWindow(win, st.pos);
+        return;
+    }
+    if (app.platform.vtable.placeCorner) |f| return f(app.platform.ptr, win, st.pos, st.corner);
+    const o = app.platform.windowOrigin(win) orelse return;
+    // The frame around the client area: the side border, the caption and
+    // the menu bar above, and a bottom border as wide as the side one.
+    const side = o.client.x -| o.frame.x;
+    const fw = w.geom.w +| 2 *| side;
+    const fh = w.geom.h +| (o.client.y -| o.frame.y) +| side;
+    const scr = @import("cmds.zig").screenSize(app);
+    var p = st.pos;
+    if (st.corner[0]) p.x = scr.w -| fw -| st.pos.x;
+    if (st.corner[1]) p.y = scr.h -| fh -| st.pos.y;
+    if (p.x == o.frame.x and p.y == o.frame.y) return;
+    app.platform.moveWindow(win, p);
+}
+
+/// Parses the position of a geometry: +x+y, -x-y, or a mix. A minus
+/// counts from the right or the bottom (`cornerOf`).
 fn parsePosition(text: []const u8) ?geom.Point {
     var vals: [2]i32 = .{ 0, 0 };
     var i: usize = 0;
@@ -845,6 +953,13 @@ pub fn windowingSystem() []const u8 {
         .macos => "aqua",
         else => "x11",
     };
+}
+
+/// The windowing system of the app for `tk windowingsystem`: the one of
+/// `--windowingsystem`, else the one of the target (`windowingSystem`).
+pub fn windowingOf(app: *App) []const u8 {
+    const v = (app.it.getVarQuiet("::ztk::priv::windowingsystem") catch null) orelse return windowingSystem();
+    return app.it.str(v) catch windowingSystem();
 }
 
 /// The operating system of the build for `ztk::platform os`: linux,

@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,420 of the tests do not apply to ztk. Of the 8,806 tests that apply, 7,686 pass (87.3 %) and 1,120 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,420 of the tests do not apply to ztk. Of the 8,806 tests that apply, 7,690 pass (87.3 %) and 1,116 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,18 +10,18 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,226 | 100.0 % |
 | Tests that apply | 8,806 | 86.1 % |
-| Pass | 7,686 | 75.2 % |
-| Open | 1,120 | 11.0 % |
+| Pass | 7,690 | 75.2 % |
+| Open | 1,116 | 10.9 % |
 | Do not apply | 1,420 | 13.9 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 7,686 |
-| Bug | Yes | A bug in ztk. | 846 |
+| Pass | Yes | The test passes. | 7,690 |
+| Bug | Yes | A bug in ztk. | 843 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 89 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 185 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 184 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 550 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
@@ -38,7 +38,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Fonts | 4 | 324 | 233 | 69 | 11 | 11 | 71.9 % |
 | Clipboard and selection | 5 | 215 | 157 | 26 | 26 | 6 | 73.0 % |
 | ttk widgets | 17 | 488 | 405 | 57 | 2 | 24 | 83.0 % |
-| Window manager | 6 | 504 | 423 | 78 | 0 | 3 | 83.9 % |
+| Window manager | 6 | 504 | 427 | 75 | 0 | 2 | 84.7 % |
 | Core, options, and send | 20 | 484 | 414 | 39 | 20 | 11 | 85.5 % |
 | Listbox | 1 | 340 | 303 | 35 | 0 | 2 | 89.1 % |
 | Geometry managers | 6 | 572 | 516 | 45 | 0 | 11 | 90.2 % |
@@ -71,11 +71,11 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `imgBmap.test` | Images | 60 | 37 | 18 | 2 | 3 | 61.7 % |
 | `textDisp.test` | Text | 394 | 280 | 114 | 0 | 0 | 71.1 % |
 | `option.test` | Core, options, and send | 104 | 75 | 28 | 0 | 1 | 72.1 % |
-| `unixWm.test` | Window manager | 205 | 148 | 57 | 0 | 0 | 72.2 % |
 | `ttk/entry.test` | ttk widgets | 37 | 27 | 9 | 0 | 1 | 73.0 % |
 | `font.test` | Fonts | 256 | 187 | 57 | 1 | 11 | 73.0 % |
 | `clipboard.test` | Clipboard and selection | 41 | 30 | 3 | 2 | 6 | 73.2 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 11 | 0 | 2 | 2 | 73.3 % |
+| `unixWm.test` | Window manager | 205 | 151 | 54 | 0 | 0 | 73.7 % |
 | `winfo.test` | Core, options, and send | 65 | 48 | 10 | 0 | 7 | 73.8 % |
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
 | `ttk/ttk.test` | ttk widgets | 97 | 74 | 12 | 0 | 11 | 76.3 % |
@@ -110,8 +110,8 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `menuDraw.test` | Menus | 57 | 54 | 3 | 0 | 0 | 94.7 % |
 | `unixSelect.test` | Clipboard and selection | 19 | 18 | 1 | 0 | 0 | 94.7 % |
 | `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 403 | 20 | 0 | 2 | 94.8 % |
-| `wm.test` | Window manager | 252 | 242 | 7 | 0 | 3 | 96.0 % |
 | `message.test` | Buttons, scales, and other classic widgets | 52 | 50 | 2 | 0 | 0 | 96.2 % |
+| `wm.test` | Window manager | 252 | 243 | 7 | 0 | 2 | 96.4 % |
 | `textMark.test` | Text | 46 | 45 | 1 | 0 | 0 | 97.8 % |
 | `ttk/notebook.test` | ttk widgets | 58 | 57 | 1 | 0 | 0 | 98.3 % |
 | `unixMenu.test` | Menus | 117 | 115 | 0 | 2 | 0 | 98.3 % |

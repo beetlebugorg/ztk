@@ -96,11 +96,20 @@ test "wm: title, geometry, protocol, and state" {
     try t.expectEqualStrings("wrong # args: should be \"wm option window ?arg ...?\"", try h.evalError("wm title"));
     try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("wm title .zz"));
     try t.expectEqualStrings("bad option \"foo\": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw", try h.evalError("wm foo ."));
-    try t.expectEqualStrings("-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {} -orientation any -zoom 1.0", try h.eval("wm attributes ."));
+    // The attributes of Tk for the windowing system of the build.
+    const attrs = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32"))
+        "-alpha 1.0 -transparentcolor {} -disabled 0 -fullscreen 0 -toolwindow 0 -topmost 0"
+    else
+        "-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}";
+    try t.expectEqualStrings(attrs, try h.eval("wm attributes ."));
     // A backend with no zoomed state keeps the value, and the state stays normal.
     try t.expectEqualStrings("1 normal", try h.eval("wm attributes . -zoomed 1; wm state . zoomed; list [wm attributes . -zoomed] [wm state .]"));
     try t.expectEqualStrings("0", try h.eval("wm attributes . -zoomed 0; wm attributes . -zoomed"));
-    try t.expectEqualStrings("bad attribute \"-bogus\": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom", try h.evalError("wm attributes . -bogus"));
+    const bad = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32"))
+        "bad attribute \"-bogus\": must be -alpha, -transparentcolor, -disabled, -fullscreen, -toolwindow, or -topmost"
+    else
+        "bad attribute \"-bogus\": must be -alpha, -topmost, -zoomed, -fullscreen, or -type";
+    try t.expectEqualStrings(bad, try h.evalError("wm attributes . -bogus"));
     try t.expectEqualStrings("normal", try h.eval("wm state ."));
     try t.expectEqualStrings("withdrawn", try h.eval("wm withdraw .; wm state ."));
     try t.expectEqualStrings("normal", try h.eval("wm deiconify .; wm state ."));

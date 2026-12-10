@@ -45,8 +45,10 @@
 # docs/dev/tksuite-files.tsv, which `tools/tksuite.tcl -o` writes. The chart
 # has the markup and the classes of the chart of the ztcl site
 # (docs/dev/compat-chart.md of ztcl). --check writes no file, prints each
-# file that differs from what --pages writes, and exits with 1 if one
-# does.
+# file that differs from what --pages writes, and each row of
+# docs/dev/tksuite-files.tsv whose counts differ from those of its tests in
+# docs/dev/tksuite-tests.tsv, and exits with 1 if one does. A blocked file
+# has one row for its tests, so its counts are not checked.
 #
 # --compare reads two outputs of `tools/tksuite.tcl -p`, NEW and OLD
 # (docs/dev/tksuite-tests.tsv by default), prints each test that passes
@@ -167,6 +169,30 @@ proc wishTests {logs} {
     return $out
 }
 
+# A line for each file of FILES (rows of tksuite-files.tsv: file, total,
+# pass, fail, skip, blocked, status) whose counts differ from those of its
+# rows in TESTS (rows of tksuite-tests.tsv). A file with blocked tests is
+# left out: its one row stands for each of its tests.
+proc countDrift {files tests} {
+    foreach r $tests {
+        lassign $r f kind
+        if {![info exists n($f)]} {set n($f) {total 0 pass 0 fail 0 skip 0}}
+        dict incr n($f) total
+        if {$kind in {pass fail skip}} {dict incr n($f) $kind}
+    }
+    set out {}
+    foreach r $files {
+        lassign $r f total pass fail skip blocked
+        if {$blocked > 0} continue
+        set got [expr {[info exists n($f)] ? $n($f) : {total 0 pass 0 fail 0 skip 0}}]
+        set want [list total $total pass $pass fail $fail skip $skip]
+        if {$got ne $want} {
+            lappend out "$f: tksuite-files.tsv has $total $pass $fail $skip, its tests give [join [dict values $got]]"
+        }
+    }
+    return $out
+}
+
 proc check {got want} {
     if {[llength $got] != [llength $want]} {error "self-test: got <$got>, want <$want>"}
     foreach g $got w $want {if {$g ne $w} {error "self-test: got <$g>, want <$w>"}}
@@ -204,6 +230,14 @@ proc selfTest {} {
     }
     check $res {1 1 1 0}
     check [parseRows "file\tkind\tname\tdetail\n# x\na.test\tpass\ta-0\t\n\n"] [list [list a.test pass a-0 {}]]
+    set files {
+        {a.test 2 1 1 0 0 ok} {b.test 3 0 0 0 3 error} {c.test 1 1 0 0 0 ok}
+    }
+    set tests {
+        {a.test pass a-0 {}} {a.test fail a-1 x} {b.test blocked * y}
+        {c.test fail c-0 x}
+    }
+    check [countDrift $files $tests] [list "c.test: tksuite-files.tsv has 1 1 0 0, its tests give 1 0 1 0"]
     puts "ok: tksuite-bucket self test"
 }
 
@@ -470,6 +504,12 @@ if {$args in {--pages --check}} {
             puts -nonewline $ch $text
             close $ch
             puts "wrote $p"
+        }
+    }
+    if {$args eq "--check"} {
+        foreach line [countDrift [rows [file join $ROOT docs/dev/tksuite-files.tsv]] $tests] {
+            puts $line
+            set bad 1
         }
     }
     exit $bad

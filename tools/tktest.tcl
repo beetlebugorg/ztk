@@ -48,6 +48,17 @@ namespace eval tcltest {
         unixCrash 0 winCrash 1 pcCrash 1 macCrash 1
         nonBlockFiles 1 asyncPipeClose 1 stdio 0 unixExecs 0
     }
+    # On Windows (`--windowingsystem win32`, the default there), the
+    # constraints of tcltest 2.5 on Windows: winWm.test and the other
+    # tests of the platform run.
+    if {[tk windowingsystem] eq "win32"} {
+        array set testConstraints {
+            unix 0 unixOnly 0 win 1 winOnly 1 pc 1 nt 1
+            unixOrPc 1 macOrPc 1 macOrUnix 0 unixOrWin 1 macOrWin 1
+            tempNotPc 0 tempNotWin 0 tempNotMac 1 tempNotUnix 1
+            unixCrash 1 winCrash 0 pcCrash 0 macCrash 1
+        }
+    }
     variable match
     array set match {exact {string equal} glob {string match} regexp {regexp --}}
 }
