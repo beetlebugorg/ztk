@@ -87,9 +87,9 @@ test "titlebar content: errors" {
     try h.init();
     defer h.deinit();
     _ = try h.eval("frame .f");
-    try t.expectError(error.TclError, h.eval("ztk::titlebar .f"));
-    try t.expectError(error.TclError, h.eval("ztk::titlebar .nope"));
-    try t.expectError(error.TclError, h.eval("ztk::titlebar"));
+    try t.expectEqualStrings("\".f\" is not a toplevel", try h.evalError("ztk::titlebar .f"));
+    try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::titlebar .nope"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::titlebar window\"", try h.evalError("ztk::titlebar"));
     // A widget of the script named titlebar stays.
     _ = try h.eval("frame .titlebar");
     try t.expectEqualStrings(".titlebar2", try h.eval("ztk::titlebar ."));
