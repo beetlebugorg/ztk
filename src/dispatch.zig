@@ -186,20 +186,31 @@ fn pointerEvent(app: *App, t: bind.EventType, w: *Widget, x: f32, y: f32, mods: 
 /// A widget and a place in the coordinates of its toplevel.
 pub const Hit = struct { widget: *Widget, x: i32, y: i32 };
 
-/// The widget at a point of the screen: the toplevels from the top of the
-/// stack (`wm stackorder` gives the main window, then app.tops from the
-/// bottom), then the main window, as Tk_CoordsToWindow of tkWindow.c.
+/// The widget at a point of the screen: the toplevel on the screen that
+/// is highest in the stacking order of `wm stackorder` and has the point,
+/// as Tk_CoordsToWindow of tkWindow.c.
 pub fn widgetAtRoot(app: *App, rx: i64, ry: i64) ?Hit {
-    var i = app.tops.items.len;
-    while (i > 0) {
-        i -= 1;
-        const t = app.tops.items[i];
-        if (!t.alive() or app.wmOf(t).withdrawn or !t.mapped) continue;
-        if (hitIn(app, t, rx, ry)) |h| return h;
-    }
-    const root = app.root orelse return null;
-    if (!root.alive()) return null;
-    return hitIn(app, root, rx, ry);
+    const wm = @import("wm.zig");
+    var best: ?Hit = null;
+    var best_top: ?*Widget = null;
+    const root: [1]*Widget = if (app.root) |r| .{r} else undefined;
+    const lists = [_][]const *Widget{ if (app.root != null) &root else &.{}, app.tops.items };
+    for (lists) |list| for (list) |t| {
+        if (!shown(app, t)) continue;
+        if (best_top) |b| if (wm.stackLess(app, t, b)) continue;
+        if (hitIn(app, t, rx, ry)) |h| {
+            best = h;
+            best_top = t;
+        }
+    };
+    return best;
+}
+
+/// True when a toplevel is on the screen: alive, mapped, and neither
+/// withdrawn nor iconic.
+fn shown(app: *App, t: *Widget) bool {
+    const wm = @import("wm.zig");
+    return t.alive() and t.mapped and t.cfg_mapped and !app.wmOf(t).withdrawn and !wm.iconicNow(app, t);
 }
 
 fn hitIn(app: *App, top: *Widget, rx: i64, ry: i64) ?Hit {

@@ -63,6 +63,12 @@ pub const State = struct {
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
+    /// The toplevel got its first Map event.
+    mapped_once: bool = false,
+    /// The place on the screen of the last Configure event.
+    cfg_pos: ?geom.Point = null,
+    /// A script set `wm colormapwindows`: the list stays as it is.
+    colormaps_set: bool = false,
     /// The coordinates of `pos` that count from the right or the bottom
     /// edge of the screen: a minus in `wm geometry`, as `-0-0`.
     corner: [2]bool = .{ false, false },
@@ -179,7 +185,7 @@ fn parseGeometry(text: []const u8) ?geom.Size {
 /// configure of the holder gives back a grid that `wm grid` hid.
 pub fn gridConfigured(w: *Widget) void {
     const app = w.app;
-    const st = app.wmOf(w);
+    const st = app.wmOf(w.toplevel());
     const v = options.get(w, "-setgrid").value;
     const on = v == .boolean and v.boolean;
     if (st.grid_holder) |h| {
@@ -191,6 +197,13 @@ pub fn gridConfigured(w: *Widget) void {
     st.grid_hidden = false;
     if (on and st.grid_holder == null) {
         st.grid_holder = app.gpa.dupe(u8, w.path) catch return;
+        // A new grid drops the size of `wm geometry`: the window gets the
+        // size that its content requests, as in Tk.
+        if (st.geometry != null) {
+            st.geometry = null;
+            st.last_req = .{ .w = 0, .h = 0 };
+            w.toplevel().invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+        }
     } else if (!on) if (st.grid_holder) |h| {
         app.gpa.free(h);
         st.grid_holder = null;
@@ -241,12 +254,20 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("wm option window ?arg ...?");
     const sub = try it.str(argv[1]);
-    const which = findName(sub) orelse return it.fail("bad option \"{s}\": must be " ++ option_list, .{sub});
+    const which = findName(sub) orelse {
+        // A prefix of more than one subcommand is ambiguous, as in Tk.
+        const ambiguous = sub.len > 0 and for (names) |n| {
+            if (std.mem.startsWith(u8, n, sub)) break true;
+        } else false;
+        return it.fail("{s} option \"{s}\": must be " ++ option_list, .{ if (ambiguous) "ambiguous" else "bad", sub });
+    };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (eq(names[which], "manage")) return manage(app, it, w);
     if (eq(names[which], "forget")) return forget(app, w);
+    // A menu of Tk on X11 is a toplevel with override-redirect.
+    if (w.class == &@import("widgets/menu.zig").class and eq(names[which], "overrideredirect") and argv.len == 3) return .{ .int = 1 };
     if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
     const name = names[which];
     const args = argv[3..];
@@ -281,8 +302,9 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
             // An embedded toplevel is at the corner of its container.
-            const pos: geom.Point = if (st.embed != null) .{} else screenOrigin(app, w, false);
-            return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ size.w, size.h, pos.x, pos.y }) };
+            if (st.embed != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
+            const pos = geometryPlace(app, w);
+            return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}{s}{d}{s}{d}", .{ size.w, size.h, if (st.corner[0]) "-" else "+", pos.x, if (st.corner[1]) "-" else "+", pos.y }) };
         }
         const t0 = try it.str(args[0]);
         // X11 geometry strings can start with "=".
@@ -300,18 +322,20 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (t[0] == '+' or t[0] == '-') {
             const p = parsePosition(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
             if (st.embed != null) return Value.empty;
-            st.pos = p;
             st.corner = cornerOf(t);
+            st.pos = distance(p, st.corner);
             refitAfterBar(w, st);
             placeWindow(app, w);
+            // The next frame reports the move with Configure.
+            w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = false });
             return Value.empty;
         }
         if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null) {
-            st.pos = p;
             st.corner = cornerOf(t[k..]);
+            st.pos = distance(p, st.corner);
             placeWindow(app, w);
         };
-        var size = parseGeometry(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t});
+        var size = parseGeometry(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
         if (grid) |g| size = .{
             .w = w.req.w +| (std.math.clamp(size.w, 0, app_mod.max_window) - g[0]) *| g[2],
             .h = w.req.h +| (std.math.clamp(size.h, 0, app_mod.max_window) - g[1]) *| g[3],
@@ -405,7 +429,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     }
     if (eq(name, "state")) {
         if (args.len > 1) return it.fail("wrong # args: should be \"wm state window ?state?\"", .{});
-        if (args.len == 0) return .{ .str = if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
+        if (args.len == 0) return .{ .str = if (iconOwner(app, w) != null) "icon" else if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
         const t = try it.str(args[0]);
         // The headless and direct backends have no icons: an iconic or
         // zoomed window stays on the screen, and `wm state` gives the state.
@@ -433,7 +457,11 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             st.withdrawn = false;
             setIconic(app, w, st, true);
             followMaster(app, w, true);
-        } else return it.fail("bad argument \"{s}\": must be normal, iconic, withdrawn, or zoomed", .{t});
+        } else {
+            // Tk on X11 lists no zoomed state, as Tk on Windows and macOS do.
+            const z = if (eq(windowingSystem(), "x11")) "iconic, or withdrawn" else "iconic, withdrawn, or zoomed";
+            return it.fail("bad argument \"{s}\": must be normal, {s}", .{ t, z });
+        }
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
@@ -444,6 +472,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         st.withdrawn = false;
         setIconic(app, w, st, true);
         followMaster(app, w, true);
+        // The next frame reports the Unmap.
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "stackorder")) return stackorder(app, it, w, args);
@@ -511,6 +541,14 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return it.fail("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
     try checkValue(app, it, w, name, args);
     if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
+    if (args.len == 0 and eq(name, "colormapwindows")) {
+        if (!st.colormaps_set) return colormapWindows(app, w);
+        // A window that is gone leaves the list, as in Tk.
+        var keep: std.ArrayListUnmanaged(Value) = .empty;
+        for (try it.list(.{ .str = st.prop(key) })) |item| if (app.find(try it.str(item)) != null) try keep.append(a, item);
+        return ztcl.value.newList(a, keep.items);
+    }
+    if (eq(name, "colormapwindows")) st.colormaps_set = true;
     if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop(key)) };
     // Empty values take the value away, as in Tk.
     if (eq(name, "aspect") or eq(name, "iconposition")) {
@@ -561,13 +599,56 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     // positionfrom and sizefrom take a short form of user or program.
     if ((eq(name, "positionfrom") or eq(name, "sizefrom")) and value.len > 0)
         value = if (std.mem.startsWith(u8, "user", value)) "user" else "program";
+    // The old icon window of Tk on X11 becomes withdrawn, and the new
+    // one leaves the screen until the window manager shows it as the icon.
+    const old_icon = if (eq(name, "iconwindow")) iconOf(app, st) else null;
     try st.setProp(app.gpa, key, value);
     if (eq(name, "iconwindow")) {
         var buf: [24]u8 = undefined;
-        const ser = if (app.find(value)) |icon| std.fmt.bufPrint(&buf, "{d}", .{icon.serial}) catch unreachable else "";
+        const icon = app.find(value);
+        const ser = if (icon) |i| std.fmt.bufPrint(&buf, "{d}", .{i.serial}) catch unreachable else "";
         try st.setProp(app.gpa, "iconserial", ser);
+        if (old_icon) |o| if (o != icon) hideIcon(app, o);
+        if (icon) |i| if (old_icon != icon) hideIcon(app, i);
     }
     return Value.empty;
+}
+
+/// The windows of a toplevel with a colormap of their own (`-colormap`),
+/// in the order of their creation, then the toplevel, as Tk gives them
+/// until a script sets the list.
+fn colormapWindows(app: *App, top: *Widget) ztcl.Error!Value {
+    var list: std.ArrayListUnmanaged(Value) = .empty;
+    const a = app.it.alloc();
+    try addColormaps(app, top, top, &list);
+    if (list.items.len > 0) try list.append(a, .{ .str = try a.dupe(u8, top.path) });
+    return ztcl.value.newList(a, list.items);
+}
+
+fn addColormaps(app: *App, top: *Widget, w: *Widget, list: *std.ArrayListUnmanaged(Value)) ztcl.Error!void {
+    for (w.children.items) |c| {
+        if (c.isToplevel()) continue;
+        for (c.class.specs, 0..) |spec, i| if (eq(spec.name, "-colormap")) {
+            const v = c.opts[i].text;
+            if (v.len > 0 and !eq(v, top.path)) try list.append(app.it.alloc(), .{ .str = try app.it.alloc().dupe(u8, c.path) });
+        };
+        try addColormaps(app, top, c, list);
+    }
+}
+
+/// The icon window of a state, or null.
+fn iconOf(app: *App, st: *const State) ?*Widget {
+    const icon = app.find(st.prop("iconwindow")) orelse return null;
+    return if (icon.isToplevel() and isIconOf(st, icon)) icon else null;
+}
+
+/// Takes an icon window, or an old one, off the screen.
+fn hideIcon(app: *App, icon: *Widget) void {
+    const st = app.wmOf(icon);
+    st.withdrawn = true;
+    st.follows = false;
+    st.iconic = false;
+    showWindow(app, icon, false);
 }
 
 /// The toplevel whose icon window is W, or null.
@@ -839,11 +920,20 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
 /// The place of a toplevel on the screen: the place that the backend
 /// gives, as after a move or a tile by the user, or the place of
 /// `wm geometry +x+y` on a backend that does not know it. `client` is
-/// the place of the client area, and else the place of the frame.
+/// the place of the client area, and else the place of the frame. A
+/// position from the right or the bottom counts from that edge of the
+/// screen.
 pub fn screenOrigin(app: *App, top: *Widget, client: bool) geom.Point {
     std.debug.assert(top.isToplevel());
     if (app.winOf(top)) |win| if (app.platform.windowOrigin(win)) |p| return if (client) p.client else p.frame;
-    return app.wmOf(top).pos;
+    const st = app.wmOf(top);
+    var p = st.pos;
+    if (st.corner[0] or st.corner[1]) {
+        const scr = @import("cmds.zig").screenSize(app);
+        if (st.corner[0]) p.x = scr.w -| top.geom.w -| p.x;
+        if (st.corner[1]) p.y = scr.h -| top.geom.h -| p.y;
+    }
+    return p;
 }
 
 /// The core keeps each place in the coordinates of the window of a
@@ -888,6 +978,31 @@ pub fn refitAfterBar(w: *Widget, st: *State) void {
     st.bar_resized = false;
     st.last_req = .{ .w = 0, .h = 0 };
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// A coordinate that counts from the right or the bottom keeps the
+/// distance of the edge of the frame from the same edge of the screen:
+/// 10 for `-10`, and -5 for `--5`.
+fn distance(p: geom.Point, corner: [2]bool) geom.Point {
+    return .{ .x = if (corner[0]) -p.x else p.x, .y = if (corner[1]) -p.y else p.y };
+}
+
+/// The two numbers of the position that `wm geometry` gives. A coordinate
+/// that counts from the right or the bottom gives the distance of the
+/// frame from that edge of the screen, as in Tk. A backend that does not
+/// know the place of a window gives the numbers of the last `wm geometry`.
+fn geometryPlace(app: *App, w: *Widget) geom.Point {
+    const st = app.wmOf(w);
+    const win = app.winOf(w) orelse return st.pos;
+    const o = app.platform.windowOrigin(win) orelse return st.pos;
+    var p = o.frame;
+    if (st.corner[0] or st.corner[1]) {
+        const side = o.client.x -| o.frame.x;
+        const scr = @import("cmds.zig").screenSize(app);
+        if (st.corner[0]) p.x = scr.w -| (w.geom.w +| 2 *| side) -| o.frame.x;
+        if (st.corner[1]) p.y = scr.h -| (w.geom.h +| (o.client.y -| o.frame.y) +| side) -| o.frame.y;
+    }
+    return p;
 }
 
 pub fn placeWindow(app: *App, w: *Widget) void {
@@ -1163,6 +1278,29 @@ pub fn restackTop(app: *App, w: *Widget, up: bool) void {
     raiseTree(app, w, up, 0);
 }
 
+/// Puts a toplevel just above or just below another one in the stacking
+/// order (`raise W OTHER`, `lower W OTHER`): the toplevels get new places
+/// in their order now, with W next to OTHER.
+pub fn restackNextTo(app: *App, w: *Widget, other: *Widget, up: bool) !void {
+    if (w == other) return;
+    var list: std.ArrayListUnmanaged(*Widget) = .empty;
+    defer list.deinit(app.gpa);
+    if (app.root) |r| if (r.alive() and r != w) try list.append(app.gpa, r);
+    for (app.tops.items) |t| if (t.alive() and t != w) try list.append(app.gpa, t);
+    std.mem.sort(*Widget, list.items, app, stackLess);
+    const k = std.mem.indexOfScalar(*Widget, list.items, other) orelse return restackTop(app, w, up);
+    try list.insert(app.gpa, if (up) k + 1 else k, w);
+    const over = stackKey(app, other)[0] == 1;
+    for (list.items) |t| {
+        app.stack_count += 1;
+        const st = app.wmOf(t);
+        st.stack = app.stack_count;
+        // W goes into the band of OTHER: above the windows with
+        // override-redirect or among them.
+        if (t == w) st.lowered = !over;
+    }
+}
+
 fn raiseTree(app: *App, w: *Widget, up: bool, depth: u32) void {
     app.restack(w, up);
     if (!up or depth > 32) return;
@@ -1185,7 +1323,7 @@ fn stackKey(app: *App, w: *Widget) struct { i64, i64 } {
     return .{ @intFromBool(over), st.stack };
 }
 
-fn stackLess(app: *App, x: *Widget, y: *Widget) bool {
+pub fn stackLess(app: *App, x: *Widget, y: *Widget) bool {
     const kx = stackKey(app, x);
     const ky = stackKey(app, y);
     return if (kx[0] != ky[0]) kx[0] < ky[0] else kx[1] < ky[1];
