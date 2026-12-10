@@ -385,7 +385,12 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
         .parent => return if (w.parent) |p| .{ .str = try a.dupe(u8, p.path) } else Value.empty,
         .class => return .{ .str = try a.dupe(u8, w.tk_class) },
-        .name => return .{ .str = try a.dupe(u8, if (w.parent == null) app.app_name else w.name()) },
+        // The main window has the name of `tk appname`, which a script
+        // can change.
+        .name => {
+            if (w.parent == null) return it.eval("set ::ztk::priv::tkstate(appname)") catch .{ .str = try a.dupe(u8, app.app_name) };
+            return .{ .str = try a.dupe(u8, w.name()) };
+        },
         // A child whose parent was deleted first has no toplevel, as in `wish`.
         .toplevel => return if (w.parent == null and !w.isToplevel()) Value.empty else .{ .str = try a.dupe(u8, w.toplevel().path) },
         .x => return .{ .int = w.geom.x },

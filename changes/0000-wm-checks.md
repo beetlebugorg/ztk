@@ -1,3 +1,0 @@
-- `wm` checks the words of aspect, grid, iconposition, client, colormapwindows, command, group, iconbitmap, iconmask, iconname, iconwindow, positionfrom, and sizefrom as Tk does, with the messages of Tk, and empty values take a value away.
-- `wm iconify`, `wm withdraw`, `wm deiconify`, and `wm transient` refuse an icon window, a transient, and a window with override-redirect, as in Tk. The master of `wm transient` is the toplevel of the window, a cycle of masters is an error, and a transient follows the withdraw, the iconify, and the deiconify of its master.
-- `wm protocol` keeps each protocol, and with no name gives the names, the newest first. `wm title` with an empty title gives the empty title.

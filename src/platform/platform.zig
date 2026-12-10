@@ -1400,6 +1400,8 @@ pub const Shared = struct {
         serve: *const fn (ctx: *anyopaque) void,
         /// Gives the app the name, or the name with ` #2`, ` #3`, and so on.
         register: *const fn (ctx: *anyopaque, want: []const u8) anyerror![]const u8,
+        /// Removes the name of the app from the display.
+        unregister: *const fn (ctx: *anyopaque) anyerror!void,
         names: *const fn (ctx: *anyopaque, a: std.mem.Allocator) anyerror![]const []const u8,
         /// Makes the app the owner of the selection.
         own: *const fn (ctx: *anyopaque, sel: []const u8) anyerror!void,

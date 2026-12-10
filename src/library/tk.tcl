@@ -596,6 +596,8 @@ proc ::ztk::priv::tk_appname {args} {
         # app has it, as in Tk.
         if {[::ztk::priv::display on]} {set name [::ztk::priv::display register $name]}
         set tkstate(appname) $name
+        if {[info commands ::send] eq ""} {::ztk::priv::sendDefine}
+        ::ztk::priv::sendTrace
     }
     return $tkstate(appname)
 }
@@ -943,7 +945,7 @@ proc ::ztk::priv::writebinary {path data} {
 # the global level of this interpreter, and each other name gives the
 # message of wish for an application that is not on the display. An
 # option can have a short form of two or more characters, as in wish.
-proc ::send {args} {
+proc ::ztk::priv::sendImpl {args} {
     set async 0
     set n [llength $args]
     set i 0
@@ -986,10 +988,39 @@ proc ::send {args} {
         return -code error -errorcode [list TK LOOKUP APPLICATION $name] \
             "no application named \"$name\""
     }
-    catch {uplevel #0 [concat {*}[lrange $args $i+1 end]]} result opts
+    set code [catch {uplevel #0 [concat {*}[lrange $args $i+1 end]]} result opts]
+    if {$code == 1} {
+        return -code error -errorinfo [::ztk::priv::sendInfo [dict get $opts -errorinfo]] \
+            -errorcode [dict get $opts -errorcode] $result
+    }
     dict incr opts -level
     return -options $opts $result
 }
+
+# The error info of a script that `send` runs, with no line of the
+# `uplevel` that runs it, as Tk gives it.
+proc ::ztk::priv::sendInfo {info} {
+    set i [string last "\n    (\"uplevel\" body line" $info]
+    if {$i < 0} {return $info}
+    return [string range $info 0 $i-1]
+}
+
+# The command `send`. On a shared display its delete removes the app from
+# the display, and `tk appname NAME` makes it again, as in Tk. An app with
+# no shared display puts no trace on it: a command trace stops the compact
+# of the arena.
+proc ::ztk::priv::sendDefine {} {
+    proc ::send {args} [info body ::ztk::priv::sendImpl]
+}
+proc ::ztk::priv::sendTrace {} {
+    if {![::ztk::priv::display on]} return
+    if {"::ztk::priv::sendGone" in [join [trace info command ::send]]} return
+    trace add command ::send delete ::ztk::priv::sendGone
+}
+proc ::ztk::priv::sendGone {args} {
+    if {[::ztk::priv::display on]} {::ztk::priv::display unregister}
+}
+::ztk::priv::sendDefine
 
 # tk_optionMenu pathName varName value ?value ...?: a menubutton that
 # shows the global variable, and a menu with a radio entry for each
@@ -1223,6 +1254,75 @@ proc ::ztk::priv::sel::Fetch {w s t} {
     return $out
 }
 
+# The value of the type T of the selection S from its owner W for
+# another app of a shared display, as the X11 Tk gives it. A value of
+# 4000 characters or more goes in parts: the handler runs once over the
+# whole value to measure it, and once more to send it. A handler that
+# goes away or that makes the send take more than the 5 seconds of the
+# requester gives "selection owner didn't respond". A handler with a
+# format other than a text gives a list of 32-bit numbers in hex.
+proc ::ztk::priv::sel::Remote {w s t} {
+    variable hformat
+    set fail "$s selection doesn't exist or form \"$t\" not defined"
+    set key [list $w $s $t]
+    if {[Handler $key] eq ""} {
+        switch -- $t {
+            TIMESTAMP {return [Hex 0]}
+            TARGETS - TK_APPLICATION - TK_WINDOW {return [Fetch $w $s $t]}
+            UTF8_STRING {set key [list $w $s STRING]}
+        }
+    }
+    set start [clock milliseconds]
+    set out [Part $key $w 0 $fail]
+    if {[string length $out] == 4000} {
+        set off 4000
+        while {[string length [Part $key $w $off $fail]] == 4000} {incr off 4000}
+        set out ""
+        set off 0
+        while 1 {
+            if {[catch {Part $key $w $off $fail} part] || [clock milliseconds] - $start > 5000} {
+                return -code error -errorcode {TK SELECTION TIMEOUT} "selection owner didn't respond"
+            }
+            append out $part
+            if {[string length $part] < 4000} break
+            incr off 4000
+        }
+    }
+    if {[info exists hformat($key)] && $hformat($key) ni {STRING UTF8_STRING TEXT COMPOUND_TEXT ATOM}} {
+        return [Hex {*}[regexp -all -inline {\S+} $out]]
+    }
+    # The type STRING is Latin-1: each other character is "?".
+    if {$t eq "STRING"} {regsub -all {[^\u0000-\u00ff]} $out ? out}
+    return $out
+}
+
+# The part at OFFSET of the handler KEY of the owner W, for Remote: an
+# error with the message FAIL when the handler fails, destroys W, or
+# removes itself.
+proc ::ztk::priv::sel::Part {key w offset fail} {
+    set cmd [Handler $key]
+    if {$cmd eq ""} {return -code error $fail}
+    # An error of the handler is a background error too, as in Tk.
+    if {[catch {uplevel #0 $cmd [list $offset 4000]} part]} {
+        after idle [list return -code error $part]
+        return -code error $fail
+    }
+    if {![winfo exists $w] || [Handler $key] eq ""} {return -code error $fail}
+    return [string range $part 0 3999]
+}
+
+# The words as the 32-bit numbers of the X11 Tk, each in hex and with a
+# space after it. A word that is not an integer is 0.
+proc ::ztk::priv::sel::Hex {args} {
+    if {[llength $args] == 0} {return " "}
+    set out ""
+    foreach x $args {
+        if {![string is entier -strict $x]} {set x 0}
+        append out [format "0x%x " [expr {$x & 0xffffffff}]]
+    }
+    return $out
+}
+
 # The PRIMARY selection of an entry, a spinbox, or a ttk::entry with
 # -exportselection (exportSel of src/widgets/entry.zig): the selected
 # text, with the show character for each character of a hidden text.
@@ -1275,7 +1375,7 @@ namespace eval ::ztk::priv::display {}
 proc ::ztk::priv::display::Get {s t} {
     set w [::ztk::priv::sel::Owner $s]
     if {$w eq ""} {return [list 1 "$s selection doesn't exist" {} {TK SELECTION NONE}]}
-    if {[catch {::ztk::priv::sel::Fetch $w $s $t} r o]} {
+    if {[catch {::ztk::priv::sel::Remote $w $s $t} r o]} {
         return [list 1 $r [dict get $o -errorinfo] [dict get $o -errorcode]]
     }
     return [list 0 $r]
@@ -1294,7 +1394,7 @@ proc ::ztk::priv::display::Lost {s} {
 }
 proc ::ztk::priv::display::Send {script} {
     if {[catch {uplevel #0 $script} r o]} {
-        return [list 1 $r [dict get $o -errorinfo] [dict get $o -errorcode]]
+        return [list 1 $r [::ztk::priv::sendInfo [dict get $o -errorinfo]] [dict get $o -errorcode]]
     }
     return [list 0 $r]
 }
@@ -1365,12 +1465,14 @@ proc ::selection {args} {
             ::ztk::priv::sel::Window $w
             if {$t eq ""} {set t [dict get $o -type]}
             if {$t eq ""} {set t STRING}
+            if {$f eq ""} {set f [dict get $o -format]}
             set key [list $w [dict get $o -selection] $t]
             if {$cmd eq ""} {
-                unset -nocomplain handler($key) ::ztk::priv::sel::hserial($key)
+                unset -nocomplain handler($key) ::ztk::priv::sel::hserial($key) ::ztk::priv::sel::hformat($key)
             } else {
                 set handler($key) $cmd
                 set ::ztk::priv::sel::hserial($key) [::ztk::priv::sel::serial $w]
+                set ::ztk::priv::sel::hformat($key) $f
             }
             return
         }
@@ -1389,6 +1491,9 @@ proc ::selection {args} {
             if {[::ztk::priv::display on]} {
                 set r [::ztk::priv::display get $s $t]
                 if {[llength $r] && [lindex $r 0] == 0} {return [lindex $r 1]}
+                if {[lindex $r 1] eq "selection owner didn't respond"} {
+                    return -code error -errorcode {TK SELECTION TIMEOUT} [lindex $r 1]
+                }
                 if {[llength $r]} {
                     return -code error -errorcode {TK SELECTION NONE} "$s selection doesn't exist or form \"$t\" not defined"
                 }
