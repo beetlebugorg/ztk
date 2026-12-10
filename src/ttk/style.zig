@@ -79,6 +79,9 @@ const Theme = struct {
 pub const Data = struct {
     themes: std.ArrayListUnmanaged(Theme) = .empty,
     current: usize = 0,
+    /// Counts each change of a setting or of the theme, so a widget can
+    /// cache a value that it read from the style.
+    gen: u32 = 0,
     /// The theme of `theme settings` while its script runs.
     target: ?usize = null,
     /// The id of the sheet of the settings, or 0.
@@ -275,6 +278,7 @@ pub fn setup(app: *App) !void {
 
 fn put(app: *App, list: *std.ArrayListUnmanaged(Setting), st: []const u8, opt: []const u8, value: []const u8, seed: bool) !void {
     const gpa = app.gpa;
+    data(app).gen +%= 1;
     for (list.items) |*s| if (std.mem.eql(u8, s.style, st) and std.mem.eql(u8, s.option, opt)) {
         const v = try gpa.dupe(u8, value);
         gpa.free(s.value);
@@ -828,6 +832,7 @@ pub fn useTheme(app: *App, name: []const u8) !bool {
     const d = data(app);
     const i = d.find(name) orelse return false;
     d.current = i;
+    d.gen +%= 1;
     try rebuild(app);
     return true;
 }

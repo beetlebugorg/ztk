@@ -165,6 +165,7 @@ pub fn setReq(w: *Widget, size: geom.Size) void {
 /// flags the widget for layout, so its own content follows, and flags the
 /// paint of the toplevel.
 pub fn setGeom(w: *Widget, r: geom.Rect, mapped: bool) bool {
+    w.laid = true;
     const same = w.geom.x == r.x and w.geom.y == r.y and w.geom.w == r.w and w.geom.h == r.h and w.mapped == mapped;
     if (same) return false;
     if (mapped) startSlide(w, r);

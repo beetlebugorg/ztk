@@ -38,6 +38,7 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
+const ttk_style = @import("style.zig");
 const focus = @import("../focus.zig");
 const bind = @import("../bind.zig");
 const path = @import("../path.zig");
@@ -103,11 +104,15 @@ const base: widget.Class = .{
 const subs = [_][]const u8{ "bbox", "children", "cget", "column", "configure", "delete", "detach", "drag", "drop", "exists", "focus", "heading", "identify", "index", "instate", "insert", "item", "move", "next", "parent", "prev", "see", "selection", "set", "state", "tag", "xview", "yview" };
 pub const class = ttk_widgets.derive(base, "ttk::treeview", "Treeview", &specs, &subs, "*");
 
-/// The indent of a level of the tree, the size of the arrow, and the
-/// half width of the area of a heading border that starts a resize: 11
-/// pixels in all, so a drag on a trackpad finds it.
-const indent = 20;
+/// The indent of a level of the tree when the style has no `-indent`.
+const default_indent = 20;
+
+/// The largest `-rowheight` or `-indent` of a style, in pixels.
+const max_style_px = 1 << 14;
+/// The size of the arrow.
 const arrow_size = 9;
+/// The half width of the area of a heading border that starts a resize:
+/// 11 pixels in all, so a drag on a trackpad finds it.
 const halo = 5;
 const open_us: i64 = 200_000;
 
@@ -182,6 +187,14 @@ const Data = struct {
     pressed_heading: ?usize = null,
     sel_anim: paint.PartAnim = .{},
     select_pending: bool = false,
+    stretch_pending: bool = false,
+    /// The `-rowheight` and `-indent` of the style, read when the style
+    /// changes: `dim_gen` is the generation of the style data at the read.
+    /// Tk reads them in TreeviewGetLayout (ttkTreeview.c).
+    dim_ok: bool = false,
+    dim_gen: u32 = 0,
+    style_rowheight: ?i32 = null,
+    style_indent: ?i32 = null,
 };
 
 fn data(w: *const Widget) *Data {
@@ -330,6 +343,14 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             try setDisplay(w, it, optText(w, "-displaycolumns"), true);
         } else if (std.mem.eql(u8, name, "-padding")) {
             _ = try parsePadding(w, optText(w, "-padding"));
+        } else if (std.mem.eql(u8, name, "-style")) {
+            d.dim_ok = false;
+        } else if (std.mem.eql(u8, name, "-xscrollcommand") or std.mem.eql(u8, name, "-yscrollcommand")) {
+            // A new command gets the fractions at once.
+            d.vx.reported = .{ -1, -1 };
+            d.vy.reported = .{ -1, -1 };
+            sync(w);
+            report(w);
         }
     }
     rowsChanged(w);
@@ -348,7 +369,7 @@ fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8, strict: bool) ztcl
         const t = try it.str(v);
         const k = dataColumn(d, t) orelse {
             if (!strict) continue;
-            return it.fail("Invalid column index {s}", .{t});
+            return badColumn(it, t);
         };
         try list.append(gpa, k);
     }
@@ -362,6 +383,16 @@ fn dataColumn(d: *const Data, t: []const u8) ?usize {
     const n = std.fmt.parseInt(usize, t, 10) catch return null;
     if (n + 1 < d.cols.items.len) return n + 1;
     return null;
+}
+
+/// The error for a column name that no column has. A number gives the
+/// message of GetColumn in generic/ttk/ttkTreeview.c: the index is out of
+/// bounds. Any other word is an invalid column index.
+fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
+    if (std.fmt.parseInt(i64, t, 10)) |_| {
+        return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
+    } else |_| {}
+    return it.fail("Invalid column index {s}", .{t});
 }
 
 fn parsePadding(w: *Widget, text: []const u8) ztcl.Error!geom.Insets {
@@ -393,7 +424,42 @@ fn headingStyle(w: *Widget) style_mod.Style {
     return w.app.styles.compute(w, "heading", &w.style, w.app.env);
 }
 
+/// A distance that the style of the widget gives for an option such as
+/// `-rowheight`, or null.
+fn styleDistance(w: *Widget, opt: []const u8) ?i32 {
+    const given = optText(w, "-style");
+    const name = if (given.len > 0) given else "Treeview";
+    const v = (ttk_style.lookup(w.app, name, opt, 0) catch return null) orelse return null;
+    // A huge distance would overflow the row arithmetic.
+    const px = options.parsePixels(v, w.app.scaling) orelse return null;
+    return std.math.clamp(px, -max_style_px, max_style_px);
+}
+
+/// Reads `-rowheight` and `-indent` of the style again when a setting,
+/// the theme, or `-style` changed since the last read.
+fn dims(w: *Widget) *const Data {
+    const d = data(w);
+    if (d.dim_ok and d.dim_gen == w.app.ttk.gen) return d;
+    d.style_rowheight = styleDistance(w, "-rowheight");
+    d.style_indent = styleDistance(w, "-indent");
+    d.dim_gen = w.app.ttk.gen;
+    d.dim_ok = true;
+    return d;
+}
+
+/// The distance of `depth` levels of `indent`, clamped so that it cannot overflow.
+fn levelPx(depth_: anytype, indent: i32) i32 {
+    return @intCast(std.math.clamp(@as(i64, depth_) * indent, -@as(i64, num.max_px), @as(i64, num.max_px)));
+}
+
+fn indentOf(w: *Widget) i32 {
+    return dims(w).style_indent orelse default_indent;
+}
+
 fn rowH(w: *Widget) i32 {
+    // Tk clamps a `-rowheight` under 1 to 1 (TreeviewInitialize and
+    // TreeviewGetLayout of generic/ttk/ttkTreeview.c).
+    if (dims(w).style_rowheight) |h| return @max(h, 1);
     const st = itemStyle(w);
     // `min-height` of the part `item`: the rows of a touch screen.
     return @max(paint.lineHeight(w.app, w.style.font) + st.padding.top + st.padding.bottom, st.min_height, 1);
@@ -411,7 +477,9 @@ fn content(w: *Widget) geom.Rect {
     const pad = parsePadding(w, optText(w, "-padding")) catch geom.Insets{};
     const l = ins.left + pad.left;
     const t = ins.top + pad.top;
-    return .{ .x = l, .y = t, .w = @max(w.geom.w - l - ins.right - pad.right, 0), .h = @max(w.geom.h - t - ins.bottom - pad.bottom, 0) };
+    // Before the first layout the widget has the size that it asks for.
+    const sz: geom.Size = if (!w.laid) measure(w) else .{ .w = w.geom.w, .h = w.geom.h };
+    return .{ .x = l, .y = t, .w = @max(sz.w - l - ins.right - pad.right, 0), .h = @max(sz.h - t - ins.bottom - pad.bottom, 0) };
 }
 
 /// The rows: the content under the heading row.
@@ -490,7 +558,7 @@ fn measure(w: *Widget) geom.Size {
     const nrows: i32 = if (hv == .pixels) @max(hv.pixels, 0) else 10;
     return .{
         .w = @max(totalWidth(w, cols), 1) + ins.horizontal() + pad.horizontal(),
-        .h = nrows * rowH(w) + headH(w) + ins.vertical() + pad.vertical(),
+        .h = @intCast(@min(@as(i64, nrows) * rowH(w) + headH(w) + ins.vertical() + pad.vertical(), num.max_px)),
     };
 }
 
@@ -586,7 +654,7 @@ fn columnArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         if (n > d.display.items.len) return it.fail("Column {s} out of range", .{t});
         return d.display.items[n - 1];
     }
-    return dataColumn(d, t) orelse it.fail("Invalid column index {s}", .{t});
+    return dataColumn(d, t) orelse badColumn(it, t);
 }
 
 // ---- The item options ----
@@ -778,6 +846,24 @@ fn queueSelect(w: *Widget) void {
     };
 }
 
+/// A change of `-stretch` lays out the columns again at idle time.
+fn queueStretch(w: *Widget) void {
+    const d = data(w);
+    if (d.stretch_pending) return;
+    d.stretch_pending = true;
+    _ = w.app.loop.addNativeIdle(fireStretch, w) catch {
+        d.stretch_pending = false;
+    };
+}
+
+fn fireStretch(ctx: ?*anyopaque) void {
+    const w: *Widget = @ptrCast(@alignCast(ctx.?));
+    if (!w.alive() or w.data == null) return;
+    data(w).stretch_pending = false;
+    sync(w);
+    repaint(w);
+}
+
 fn fireSelect(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     if (!w.alive() or w.data == null) return;
@@ -869,7 +955,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             for (item.children.items, out) |c, *o| o.* = .{ .str = c.id };
             return try ztcl.value.newList(a, out);
         }
-        const list = try findList(w, it, argv[3]);
+        const full = try findList(w, it, argv[3]);
+        // An item that the list names twice stays at its first place.
+        var uniq: std.ArrayList(*Item) = .empty;
+        var seen = std.AutoHashMap(*Item, void).init(a);
+        for (full) |c| {
+            if ((try seen.getOrPut(c)).found_existing) continue;
+            try uniq.append(a, c);
+        }
+        const list = uniq.items;
         for (list) |c| if (isAncestor(c, item)) return it.fail("Cannot insert {s} as descendant of {s}", .{ c.id, item.id });
         for (item.children.items) |c| {
             c.parent = null;
@@ -901,6 +995,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "delete") or eq(u8, name, "detach")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
         const list = try findList(w, it, argv[2]);
+        const is_delete = eq(u8, name, "delete");
+        // TreeviewDeleteCommand and TreeviewDetachCommand of ttkTreeview.c
+        // refuse the root item.
+        for (list) |x| if (x == d.root) {
+            return options.failCode(it, "TTK TREE ROOT", null, "Cannot {s} root item", .{name});
+        };
         // The ids of the list, in memory of this command. A delete frees
         // its item and each item below it, and the list can name such an
         // item again: the same id twice, or an item under one that went
@@ -911,7 +1011,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         for (ids) |id| {
             const item = d.items.get(id) orelse continue;
             if (item == d.root) continue;
-            if (name[1] == 'e' and name[2] == 'l') {
+            if (is_delete) {
                 unlink(item);
                 removeItem(w, item);
             } else {
@@ -987,10 +1087,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const y = name[0] == 'y';
         const v = if (y) &d.vy else &d.vx;
         const st: scroll.Steps = if (y) .{ .unit = @floatFromInt(rowH(w)), .page = @max(v.visible - @as(f64, @floatFromInt(rowH(w))), 1) } else .{ .unit = 10, .page = @max(v.visible - 10, 10) };
+        const idx_unit: f64 = if (y) st.unit else 1;
         const r = try scroll.command(w, it, argv, v, st, true);
         if (r == null) {
             const n = it.int(argv[2]) catch return it.fail("expected integer but got \"{s}\"", .{try it.str(argv[2])});
-            v.moveTo(w, @as(f64, @floatFromInt(@max(n, 0))) * st.unit, scroll.step_us);
+            v.moveTo(w, @as(f64, @floatFromInt(@max(n, 0))) * idx_unit, scroll.step_us);
         }
         if (argv.len > 2) {
             report(w);
@@ -1072,7 +1173,10 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                 },
                 2 => {
                     const b = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
-                    if (apply) c.stretch = b;
+                    if (apply) {
+                        c.stretch = b;
+                        queueStretch(w);
+                    }
                 },
                 3 => {
                     const an = try parseAnchor(it, v);
@@ -1082,7 +1186,14 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
             }
         }
     }
-    rowsChanged(w);
+    // TreeviewColumnCommand of generic/ttk/ttkTreeview.c: a widget that
+    // is not mapped yet sets the requested size again. A mapped widget
+    // keeps its size: RecomputeSlack and ResizeColumns give the slack, or
+    // the lack, to the columns with `-stretch`.
+    if (!heading and w.laid) {
+        w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
+        queueStretch(w);
+    } else rowsChanged(w);
     return Value.empty;
 }
 
@@ -1104,12 +1215,17 @@ fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Va
     for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) {
         which = i;
     };
-    if (which == null or argv.len != 4) return it.fail("wrong # args: should be \"{s} selection ?add|remove|set|toggle items?\"", .{w.path});
+    // TreeviewSelectionCommand of ttkTreeview.c checks the count of words
+    // first, then the operation (Tcl_GetIndexFromObjStruct).
+    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection ?add|remove|set|toggle items?\"", .{w.path});
+    if (which == null) return options.failCode(it, "TCL LOOKUP INDEX {selection operation}", op, "bad selection operation \"{s}\": must be add, remove, set, or toggle", .{op});
     const list = try findList(w, it, argv[3]);
     switch (which.?) {
         0 => for (list) |x| setSel(w, x, true),
         1 => for (list) |x| setSel(w, x, false),
         2 => {
+            // A set with items sends the event, also when nothing changes.
+            if (list.len > 0) queueSelect(w);
             var iter = d.items.valueIterator();
             while (iter.next()) |v| {
                 const on = std.mem.indexOfScalar(*Item, list, v.*) != null;
@@ -1135,7 +1251,9 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     const k = rowIndex(w, item, a) orelse return null;
     const r = rowsRect(w);
     const rh = rowH(w);
-    const y = r.y + @as(i32, @intCast(k)) * rh - num.pxRound(d.vy.pos);
+    const y64 = @as(i64, r.y) + @as(i64, @intCast(k)) * rh - num.pxRound(d.vy.pos);
+    if (y64 > std.math.maxInt(i32) / 2) return null;
+    const y: i32 = @intCast(y64);
     if (y + rh <= r.y or y >= r.y + r.h) return null;
     const xoff = num.pxRound(d.vx.pos);
     const cols = shownCols(w, a) catch return null;
@@ -1223,11 +1341,19 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     return h;
 }
 
+/// A screen distance: a number with an optional unit c, i, m, or p.
+fn pixArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
+    const t = try it.str(v);
+    // TreeviewIdentifyCommand and TreeviewHorribleIdentify of
+    // ttkTreeview.c call Tk_GetPixelsFromObj.
+    return options.parsePixels(t, w.app.scaling) orelse options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{t});
+}
+
 fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const a = it.alloc();
     if (argv.len == 4) {
         // The form of Tk 8.5: `identify x y`.
-        const h = hitTest(w, try it.int(argv[2]), try it.int(argv[3]));
+        const h = hitTest(w, try pixArg(w, it, argv[2]), try pixArg(w, it, argv[3]));
         return switch (h.region) {
             .heading, .separator => .{ .str = try std.fmt.allocPrint(a, "heading #{d}", .{shownNumber(w, h)}) },
             .tree, .cell => .{ .str = try std.fmt.allocPrint(a, "item {s} column #{d}", .{ h.item.?.id, shownNumber(w, h) }) },
@@ -1242,7 +1368,7 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         which = i;
     };
     if (which == null) return it.fail("bad command \"{s}\": must be region, item, column, row, or element", .{t});
-    const h = hitTest(w, try it.int(argv[3]), try it.int(argv[4]));
+    const h = hitTest(w, try pixArg(w, it, argv[3]), try pixArg(w, it, argv[4]));
     switch (which.?) {
         0 => return .{ .str = @tagName(h.region) },
         1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
@@ -1250,7 +1376,8 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         else => {
             const item = h.item orelse return Value.empty;
             if (h.col.? != 0) return .{ .str = "text" };
-            const ind = h.depth * indent;
+            const indent = indentOf(w);
+            const ind = levelPx(h.depth, indent);
             _ = item;
             if (h.x_in >= ind and h.x_in < ind + indent) return .{ .str = "Treeitem.indicator" };
             if (h.x_in < ind) return .{ .str = "padding" };
@@ -1594,10 +1721,11 @@ const Painter = struct {
             var txt: []const u8 = "";
             if (k == 0) {
                 const lvl = depth(item);
-                const ax = x + lvl * indent;
+                const indent = indentOf(w);
+                const ax = x + levelPx(lvl, indent);
                 if (item.children.items.len > 0) try p.arrow(ax + @divTrunc(indent - arrow_size, 2) + 2, p.y + @divTrunc(p.rh - arrow_size, 2), openShown(w, item), fg);
                 cell.x = ax + indent;
-                cell.w = col.width - lvl * indent - indent - p.ist.padding.right;
+                cell.w = col.width - levelPx(lvl, indent) - indent - p.ist.padding.right;
                 if (item.image.len > 0) if (app.images.find(item.image)) |ph| {
                     const ih: i32 = @intCast(ph.logicalHeight());
                     try label.drawImage(p.b, &app.atlas, ph, cell.x, p.y + @divTrunc(p.rh - ih, 2), 1, fg);
@@ -1691,7 +1819,8 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 .heading => d.pressed_heading = h.col,
                 .tree, .cell => {
                     const item = h.item.?;
-                    const on_arrow = h.region == .tree and h.x_in >= h.depth * indent and h.x_in < (h.depth + 1) * indent and item.children.items.len > 0;
+                    const indent = indentOf(w);
+                    const on_arrow = h.region == .tree and h.x_in >= levelPx(h.depth, indent) and h.x_in < levelPx(h.depth + 1, indent) and item.children.items.len > 0;
                     if (act == .double) {
                         try toggle(w, item);
                         return Value.empty;
