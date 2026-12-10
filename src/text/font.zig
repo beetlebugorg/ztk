@@ -659,25 +659,32 @@ pub const Fonts = struct {
         return k;
     }
 
+    /// The sets of names that TkFontGetAliasList (tkFont.c) gives, with
+    /// the Unix name first. `font actual` gives that name for each name
+    /// of a set, so the names of one set give one family.
+    const alias_sets = [_][]const []const u8{
+        &.{ "Times", "Times New Roman", "New York" },
+        &.{ "Helvetica", "Arial", "Geneva" },
+        &.{ "Courier", "Courier New" },
+        &.{ "mincho", "\u{FF2D}\u{FF33} \u{660E}\u{671D}", "\u{672C}\u{660E}\u{671D}\u{2212}\u{FF2D}" },
+        &.{ "gothic", "\u{FF2D}\u{FF33} \u{30B4}\u{30B7}\u{30C3}\u{30AF}", "\u{4E38}\u{30B4}\u{30B7}\u{30C3}\u{30AF}\u{2212}\u{FF2D}" },
+        &.{ "dingbats", "zapfdingbats", "itc zapfdingbats", "zapf dingbats" },
+    };
+
     /// The family of the face that `get` uses for a description, for
     /// `font actual`: the name of an installed family as the font has
-    /// it, Inter or JetBrains Mono for the generic names, or else the
-    /// name of the description.
+    /// it; the Unix name of the alias set of the family (see
+    /// `alias_sets`); else JetBrains Mono for a monospace family, else
+    /// Inter.
     pub fn actualFamily(f: *Fonts, desc: FontDesc) []const u8 {
-        if (std.ascii.eqlIgnoreCase(desc.family, "monospace") or std.ascii.eqlIgnoreCase(desc.family, "mono")) return "JetBrains Mono";
-        if (std.mem.eql(u8, desc.family, "system-ui")) return "Inter";
+        if (std.ascii.eqlIgnoreCase(desc.family, "system-ui")) return "Inter";
         if (f.appFace(desc)) |af| return af.family;
-        if (f.system == null) {
-            if (f.installed(desc)) |hit| return hit.family;
-            // The aliases of Tk for the built-in serif face.
-            if (std.ascii.eqlIgnoreCase(desc.family, "times new roman")) return "times";
-            // A family that no source has gives the default family.
-            const known = [_][]const u8{ "times", "helvetica", "courier", "serif", "cursive", "fantasy" };
-            if (isBuiltin(desc.family) or isMono(desc.family)) return desc.family;
-            for (known) |n| if (std.ascii.eqlIgnoreCase(desc.family, n)) return desc.family;
-            return "Inter";
+        if (f.system != null) return desc.family;
+        if (f.installed(desc)) |hit| return hit.family;
+        for (alias_sets) |set| {
+            for (set) |n| if (std.ascii.eqlIgnoreCase(desc.family, n)) return set[0];
         }
-        return desc.family;
+        return if (isMono(desc.family)) "JetBrains Mono" else "Inter";
     }
 
     /// The family names of the installed fonts, sorted, or none.

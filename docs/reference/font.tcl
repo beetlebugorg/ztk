@@ -16,7 +16,7 @@ command font {
 
         ztk draws text with the faces in its package: Inter and JetBrains Mono, each with all its weights. A monospace family, such as `Courier`, gets JetBrains Mono, and each other family gets Inter. On Linux, the `ztk` program also finds the installed fonts, and a family of an installed font gets its nearest face. On Windows, DirectWrite draws the fonts of the system. The headless backend uses only the faces of the package. [`font load`](cmd:font load) adds the faces of a font file of the app, and their family comes before each other face of that name.
     }
-    difference {`font actual` gives the family of the description, such as `Helvetica`, and not the family of the face that draws the text. Tk 8.6.16 gives the family that it found on the system, such as `Nimbus Sans`.}
+    difference {`font actual` gives the family of the face that draws the text: `JetBrains Mono` for a monospace family, else `Inter`, or the family of an installed font or of a font file of the app. A name of a set of aliases of Tk gives the first name of its set (`Times`, `Helvetica`, `Courier`), so that `Times New Roman` and `times` give one family. Tk 8.6.16 gives the family that it found on the system, such as `Nimbus Sans`.}
     difference {A size in a description or in `-size` can have a fraction, such as `12.5`, and ztk drops the fraction. Tk 8.6.16 gives `expected integer but got "12.5"`.}
     difference {A size in pixels, such as `-size -20`, is kept as the size in points: `font configure F -size` gives 15. Tk 8.6.16 keeps -20.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments, the bad name of an option, and a bad value of an attribute. Tk 8.6.16 gives codes such as `TK LOOKUP FONT`.}
@@ -28,7 +28,7 @@ command font {
         font actual Title -weight
     } bold
     error {font} {wrong # args: should be "font option ?arg?"} {TCL WRONGARGS}
-    error {font size x} {bad option "size": must be actual, configure, create, delete, families, load, measure, metrics, or names} NONE
+    error {font size x} {bad option "size": must be actual, configure, create, delete, families, measure, metrics, or names} NONE
 
     subcommand create {
         synopsis {font create ?NAME? ?-option VALUE ...?}
@@ -46,7 +46,7 @@ command font {
             font create Dup
             font create Dup
         } {named font "Dup" already exists} NONE
-        error {font create f -family} {value for "-family" missing} NONE
+        error {font create f -family} {value for "-family" option missing} {TK FONT NO_ATTRIBUTE}
         option -family {
             value NAME
             type string
@@ -58,7 +58,7 @@ command font {
                 font create Fam -family Courier
                 font metrics Fam -fixed
             } 1
-            error {font create Fam2 -family} {value for "-family" missing} NONE
+            error {font create Fam2 -family} {value for "-family" option missing} {TK FONT NO_ATTRIBUTE}
         }
         option -size {
             value SIZE
@@ -161,7 +161,7 @@ command font {
         } 1
         error {font configure nofont} {named font "nofont" doesn't exist} NONE
         error {font create C1; font configure C1 -color red} {bad option "-color": must be -family, -size, -weight, -slant, -underline, or -overstrike} {TCL LOOKUP INDEX option -color}
-        error {font create C2; font configure C2 -size 10 -weight} {value for "-weight" missing} NONE
+        error {font create C2; font configure C2 -size 10 -weight} {value for "-weight" option missing} {TK FONT NO_ATTRIBUTE}
     }
 
     subcommand actual {
@@ -170,16 +170,18 @@ command font {
         description {
             Gives the six attributes of FONT, or the value of one OPTION. An attribute that the description does not give has its default, and a standard font gives the font of the theme. A size in pixels gives the size in points.
 
-            ztk accepts `-displayof WINDOW` and CHAR, and they have no effect on the result.
+            ztk checks `-displayof WINDOW` (it can be cut to `-d`) and CHAR, and they have no effect on the result. A name of X, such as `-adobe-times-medium-r-*-12-*`, gives its family, weight, slant, and size, as Tk does: a size in tenths of a point counts as a size in pixels.
         }
         returns {A list of options and values, or one value.}
         see {{font configure} {font metrics}}
         example {font actual {Courier 10 bold}} {-family Courier -size 10 -weight bold -slant roman -underline 0 -overstrike 0}
+        example {font actual {Helvetica 12} --} {-family Helvetica -size 12 -weight normal -slant roman -underline 0 -overstrike 0}
+        example {font actual {Helvetica 12} -size --} 12
         example {font actual {Helvetica 12} -size} 12
         example {font actual -adobe-times-medium-i-*-*-*-120-*} {-family times -size 12 -weight normal -slant italic -underline 0 -overstrike 0}
         example {font actual TkFixedFont -family} {JetBrains Mono}
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS}
-        error {font actual {Helvetica 12 bogus}} {font "Helvetica 12 bogus" doesn't exist} NONE
+        error {font actual {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}
         error {font actual {Helvetica 12} -foo} {bad option "-foo": must be -family, -size, -weight, -slant, -underline, or -overstrike} NONE
     }
 
