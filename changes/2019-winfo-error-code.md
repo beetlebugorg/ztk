@@ -1,0 +1,1 @@
+- A bad or ambiguous subcommand of `winfo` sets the error code `TCL LOOKUP INDEX option WORD`, as in Tk.
