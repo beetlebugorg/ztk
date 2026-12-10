@@ -21,7 +21,7 @@ command ztk::draw {
         ztk::draw delete tri
         set r
     } {2}
-    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|names|info ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|names|info ?arg ...?"} {TCL WRONGARGS}
     error {ztk::draw fill nope {M 0 0 L 1 0 L 0 1 Z}} {picture "nope" does not exist} NONE
     error {ztk::draw create e1; ztk::draw fill e1 {L 1 1}} {bad path data "L 1 1"} NONE
 
@@ -209,6 +209,25 @@ command ztk::draw {
             list [image width rrp] [rrp get 1 1]
         } {8 {255 0 0}}
         error {ztk::draw create rr2; ztk::draw render rr2 nophoto 8 8} {image "nophoto" doesn't exist} NONE
+    }
+
+    subcommand pdf {
+        since 1.0.0-beta.17
+        synopsis {ztk::draw pdf NAME WIDTH HEIGHT}
+        summary {Gives a picture as a PDF file of one page of vectors.}
+        description {
+            Gives the bytes of a PDF file with one page of WIDTH by HEIGHT units, with the point 0 0 of the picture at its top-left corner. A unit is 0.75 point, as in `canvas postscript`. A fill is a path with the even-odd rule, and a stroke keeps its width in pixels at each zoom. An arc becomes cubic curves. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. An image is the PNG of its photo. A push is a saved state with its transform and its clip, and its opacity multiplies the opacity of each command in it.
+
+            A text in a variable font, such as the built-in font, is left out (ztcl#2131). A text is opaque.
+        }
+        returns {The bytes of the PDF file.}
+        see {{ztk::draw svg} {canvas pdf}}
+        example {
+            ztk::draw create pf
+            ztk::draw fill pf {M0 0 L4 0 L4 4 Z} -color red
+            string range [ztk::draw pdf pf 10 10] 0 4
+        } {%PDF-}
+        error {ztk::draw create pf2; ztk::draw pdf pf2 0 10} {the size must be more than 0 and at most 200000} NONE
     }
 
     subcommand svg {

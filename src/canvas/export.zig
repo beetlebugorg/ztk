@@ -1,9 +1,10 @@
-//! The export of a canvas as vectors (ztk#1280): `CANVAS svg`.
+//! The export of a canvas as vectors: `CANVAS svg` (ztk#1280) and
+//! `CANVAS pdf` (ztk#1228).
 //!
 //! `picture` puts the items of the canvas into a picture of the drawing
 //! API (`draw.Picture`), from the bottom to the top. The writers of the
-//! draw API (`draw/svg.zig`) then write that picture, so the canvas holds
-//! no code of a file format.
+//! draw API (`draw/svg.zig`, `draw/pdf.zig`) then write that picture, so
+//! the canvas holds no code of a file format.
 //!
 //! - A shape (a line, a polygon, a rectangle, an oval, an arc, or a path)
 //!   is its path data (`pathitem.segsOf`): a fill with the fill color and
@@ -151,19 +152,27 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
     if (turned) try pic.pop(gpa);
 }
 
-/// `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?`: the SVG document of
-/// the items in the area, which is the scroll region by default, or the
-/// box of all items when the canvas has no scroll region.
-pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+/// The area and the file of `CANVAS svg` and `CANVAS pdf`.
+const Area = struct { x: f64, y: f64, w: f64, h: f64, file: ?Value = null };
+
+fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) ztcl.Error!Area {
     var area: [4]?f64 = .{ null, null, null, null };
+    var file: ?Value = null;
     const names = [_][]const u8{ "-x", "-y", "-width", "-height" };
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const opt = try it.str(args[k]);
+        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        if (with_file and std.mem.eql(u8, opt, "-file")) {
+            file = args[k + 1];
+            continue;
+        }
         const i = for (names, 0..) |n, i| {
             if (std.mem.eql(u8, n, opt)) break i;
-        } else return it.fail("bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        } else return if (with_file)
+            it.fail("bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
+        else
+            it.fail("bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
         area[i] = try it.real(args[k + 1]);
     }
     const d = dataOf(w);
@@ -178,19 +187,51 @@ pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
         };
         if (b) |x| base = .{ @floatFromInt(x[0]), @floatFromInt(x[1]), @floatFromInt(x[2] - x[0]), @floatFromInt(x[3] - x[1]) };
     }
-    const x = area[0] orelse base[0];
-    const y = area[1] orelse base[1];
-    const wd = area[2] orelse base[2];
-    const ht = area[3] orelse base[3];
-    if (!(wd > 0 and ht > 0)) return it.fail("the area is empty", .{});
+    const out: Area = .{ .x = area[0] orelse base[0], .y = area[1] orelse base[1], .w = area[2] orelse base[2], .h = area[3] orelse base[3], .file = file };
+    if (!(out.w > 0 and out.h > 0)) return it.fail("the area is empty", .{});
+    return out;
+}
+
+/// The items in a picture `outer` that draws them with the area at 0 0.
+/// `inner` holds the items; both belong to the caller.
+fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    picture(w, gpa, inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
+    try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, -a.y));
+}
+
+/// `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?`: the SVG document of
+/// the items in the area, which is the scroll region by default, or the
+/// box of all items when the canvas has no scroll region.
+pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    const a = try readArea(w, it, args, false);
     const gpa = w.app.gpa;
     var inner: draw.Picture = .{};
     defer inner.deinit(gpa);
-    picture(w, gpa, &inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
-    // The area starts at 0 0 of the document.
     var outer: draw.Picture = .{};
     defer outer.deinit(gpa);
-    try outer.picture(gpa, .{ .ptr = &inner }, draw.Mat.translate(-x, -y));
-    const out = try @import("../drawcmd.zig").svgText(w.app, it.alloc(), &outer, wd, ht);
+    try areaPicture(w, it, a, &inner, &outer);
+    const out = try @import("../drawcmd.zig").svgText(w.app, it.alloc(), &outer, a.w, a.h);
     return .{ .str = out };
+}
+
+/// `CANVAS pdf ?-file F? ?-x X? ?-y Y? ?-width W? ?-height H?`: a PDF file
+/// of one page with the items of the area as vectors, text as text with
+/// its embedded font. With `-file`, the file F gets it, through `open` of
+/// the interpreter, so the capabilities of files apply.
+pub fn pdfCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    const a = try readArea(w, it, args, true);
+    const gpa = w.app.gpa;
+    var inner: draw.Picture = .{};
+    defer inner.deinit(gpa);
+    var outer: draw.Picture = .{};
+    defer outer.deinit(gpa);
+    try areaPicture(w, it, a, &inner, &outer);
+    const bytes = try @import("../drawcmd.zig").pdfBytes(w.app, it, &outer, a.w, a.h);
+    const data = try ztcl.value.newBytes(it.alloc(), bytes);
+    if (a.file) |f| {
+        _ = try it.evalWords(&.{ .{ .str = "::ztk::priv::writebinary" }, f, data });
+        return Value.empty;
+    }
+    return data;
 }
