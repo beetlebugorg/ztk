@@ -45,6 +45,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::wasm::run", @import("wasmapp.zig").cmdRun);
     try it.register("ztk::wasm::utf8", @import("wasmapp.zig").cmdUtf8);
     try it.register("bgerror", App.cmdBgerror);
+    try it.register("ztk::priv::scroll_retry", @import("scroll.zig").cmdRetry);
     try it.register("ztk::tooltip", @import("grab.zig").cmdTooltip);
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
