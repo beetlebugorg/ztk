@@ -86,3 +86,6 @@ The command `current` of `ttk::combobox` follows `ComboboxCurrentCommand` in `ge
 ## panedwindow
 
 The pane order, the `-after` and `-before` options, the check of a duplicate window in `add`, the error code `TK PANEDWINDOW UNMANAGED`, and the hit test of `identify` follow the C code of Tk at `core-8-6-16`: `tkPanedWindow.c` (`ConfigurePanes`, `Unlink`, and `PanedWindowIdentifyCoords`). ztk writes the same rules in Zig; it does not copy the code.
+## ttk::scale set and configure when a trace destroys the widget
+
+The test `scale-1.0` of `ttk/scrollbar.test` shows that `ttk::scale set` fails when a trace on the variable destroys the widget. The order of the steps follows `generic/ttk/ttkScale.c` at `core-8-6-16`: `ScaleSetCommand` always writes the variable, also for an equal value, then checks `WidgetDestroyed` and returns TCL_ERROR with the result unchanged. `ScalePostConfigure` has the same check after a configure. ztk writes the same rules in Zig; it does not copy the code.
