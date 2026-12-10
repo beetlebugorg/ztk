@@ -2276,6 +2276,25 @@ test "canvas: svg import makes path items with the styles and the transforms" {
     try t.expectEqualStrings("bad option \"-at\": must be -tags", try h.evalError(".c svg import {<svg/>} -at 1"));
 }
 
+test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, and the fill rule" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c paint create sky -type linear -from {0 0} -to {1 0} -stops {0 red 1 blue}; .c paint create sun -type radial -stops {0 white 1 green}; .c create rectangle 10 10 50 30 -fills {{paint sky}} -outline {}; .c create oval 60 0 80 20 -fills {{paint sun opacity 0.5}} -outline {}; .c create path {M0 40 L9 40 L9 49 Z} -fill red -fillrule nonzero -outline {}; .c create line 0 60 50 60 -strokes {{paint #00aa00 width 6} {paint black width 2}}");
+    const svg = try h.eval(".c svg -x 0 -y 0 -width 100 -height 100");
+    // The box of the item maps the units of the paint.
+    try t.expect(std.mem.indexOf(u8, svg, "<linearGradient id=\"g0\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\" gradientTransform=\"matrix(40 0 0 20 10 10)\"><stop offset=\"0\" stop-color=\"#ff0000\"/><stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient>") != null);
+    try t.expect(std.mem.indexOf(u8, svg, "fill=\"url(#g0)\"") != null);
+    try t.expect(std.mem.indexOf(u8, svg, "<radialGradient id=\"g1\"") != null);
+    try t.expect(std.mem.indexOf(u8, svg, "fill=\"url(#g1)\" fill-opacity=\"0.5\"") != null);
+    // A nonzero path has no fill-rule attribute: nonzero is the default of SVG.
+    try t.expect(std.mem.indexOf(u8, svg, "<path d=\"M0 40 L9 40 L9 49 Z\" fill=\"#ff0000\"/>") != null);
+    try t.expect(std.mem.indexOf(u8, svg, "stroke=\"#00aa00\" stroke-width=\"6\"") != null);
+    try t.expect(std.mem.indexOf(u8, svg, "stroke=\"#000000\" stroke-width=\"2\"") != null);
+    const pdf = try h.eval(".c pdf -x 0 -y 0 -width 100 -height 100");
+    try t.expect(std.mem.startsWith(u8, pdf, "%PDF-"));
+}
+
 test "canvas: svg writes the items as vectors in the area" {
     var h: Harness = undefined;
     try h.init();

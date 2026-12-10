@@ -6,7 +6,10 @@
 //! The base matrix turns the y axis down, so each command keeps the
 //! coordinates of the picture.
 //!
-//! - A fill is a path with the even-odd rule. A stroke is a path with its
+//! - A fill is a path with its rule. A fill with a linear or a radial
+//!   gradient is a shading of type 2 or 3 under the path as a clip; a
+//!   conic gradient and a stroke with a gradient use the color of the
+//!   paint. A stroke is a path with its
 //!   width, caps, joins, miter limit, and dashes. The width of a stroke is
 //!   in pixels at each zoom, so the writer divides it by the scale of the
 //!   transforms of the pushes and the nested pictures. An arc becomes
@@ -83,7 +86,7 @@ const State = struct {
         var stack: std.ArrayListUnmanaged(Saved) = .empty;
         defer stack.deinit(s.gpa);
         for (pic.ops.items) |op| switch (op) {
-            .shape => |i| try s.shape(&pic.cmds.items[i]),
+            .shape => |i| try s.shape(pic, &pic.cmds.items[i]),
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
             .image => |im| try s.image(im.name, im.r, im.style),
@@ -133,13 +136,43 @@ const State = struct {
         s.scale *= m.unit();
     }
 
-    fn shape(s: *State, c: *const draw.Picture.Cmd) Error!void {
+    /// The shading of a linear or radial gradient, in the units of the
+    /// picture: the points of the gradient go through its matrix, and the
+    /// radius by the scale of the matrix. A spread other than pad pads,
+    /// and the alpha of the stops is not used.
+    fn shading(s: *State, g: draw.Gradient) Error!?u32 {
+        if (g.kind == .conic or g.stops.len == 0) return null;
+        var stops: [64]pw.Stop = undefined;
+        const n = @min(g.stops.len, stops.len);
+        for (g.stops[0..n], stops[0..n]) |a, *b| b.* = .{ .offset = @floatCast(std.math.clamp(a.offset, 0, 1)), .color = rgb(a.color) };
+        const f = struct {
+            fn p(m: draw.Mat, q: [2]f64) [2]f32 {
+                const r = m.apply(q[0], q[1]);
+                return .{ @floatCast(r[0]), @floatCast(r[1]) };
+            }
+        }.p;
+        if (g.kind == .linear) {
+            const a = f(g.m, g.from);
+            const b = f(g.m, g.to);
+            return try s.doc.addShading(false, .{ a[0], a[1], b[0], b[1], 0, 0 }, stops[0..n], .{ true, true });
+        }
+        const c = f(g.m, g.center);
+        const o = f(g.m, g.focus orelse g.center);
+        const r: f32 = @floatCast(g.radius * g.m.unit());
+        return try s.doc.addShading(true, .{ o[0], o[1], 0, c[0], c[1], r }, stops[0..n], .{ true, true });
+    }
+
+    fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         var ops: std.ArrayListUnmanaged(u8) = .empty;
         defer ops.deinit(s.gpa);
         try pathOps(s.gpa, &ops, c.path.segs.items);
         const a = c.paint.color[3] * c.paint.opacity * s.opacity;
+        const grad: ?u32 = if (c.op == .fill) if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.shading(pic.gradients.items[gi]) else null) else null else null;
         switch (c.op) {
-            .fill => try s.doc.path(s.pg, ops.items, .{ .fill = rgb(c.paint.color), .evenodd = true, .fill_opacity = if (a < 1) a else null }),
+            .fill => if (grad) |sh| {
+                const ga = c.paint.opacity * s.opacity;
+                try s.doc.path(s.pg, ops.items, .{ .paint = sh, .evenodd = c.rule == .evenodd, .fill_opacity = if (ga < 1) ga else null });
+            } else try s.doc.path(s.pg, ops.items, .{ .fill = rgb(c.paint.color), .evenodd = c.rule == .evenodd, .fill_opacity = if (a < 1) a else null }),
             .stroke => {
                 const st = c.stroke;
                 const unit: f32 = if (st.dash_width_px > 0) st.dash_width_px else st.width_px;
