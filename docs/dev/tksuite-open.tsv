@@ -702,8 +702,6 @@ menuDraw.test	skip	menuDraw-8.1	1	platform	a constraint of Windows or Aqua
 menuDraw.test	skip	menuDraw-11.1	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-11.2	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-11.3	1	internals	a C test command of the Tk test binary
-menuDraw.test	fail	menuDraw-12.7	1	bug	a difference from wish with no rule
-menuDraw.test	fail	menuDraw-13.2	1	bug	a difference from wish with no rule
 menuDraw.test	skip	menuDraw-14.1	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-14.2	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-16.6	1	platform	a constraint of Windows or Aqua
@@ -1089,9 +1087,7 @@ unixFont.test	fail	unixfont-9.1	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-9.2	1	bug	a difference from wish with no rule
 unixMenu.test	skip	unixMenu-8.3	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-8.6	1	internals	a C test command of the Tk test binary
-unixMenu.test	fail	unixMenu-18.1	1	feature	a procedure of the library of Tk that ztk does not have
 unixMenu.test	skip	unixMenu-24.1	1	internals	a C test command of the Tk test binary
-unixMenu.test	fail	unixMenu-25.5	1	feature	a procedure of the library of Tk that ztk does not have
 unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
 unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule

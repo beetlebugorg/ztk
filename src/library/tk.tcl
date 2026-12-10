@@ -1623,6 +1623,20 @@ proc ::tk_bisque {} {
         troughColor #cdb79e
 }
 
+# ::tk::MbPost posts the menu of a menubutton, as a press on it does,
+# and ::tk::MenuUnpost unposts a posted menu. Scripts and the tests of
+# Tk call them; each gives an empty result.
+proc ::tk::MbPost {w {x {}} {y {}}} {
+    ::ztk::priv::menubutton press $w
+    return
+}
+proc ::tk::MenuUnpost {menu} {
+    if {$menu ne "" && [winfo exists $menu]} {
+	$menu unpost
+    }
+    return
+}
+
 # The tearoff of a menu, as library/tearoff.tcl of Tk 8.6.16
 # (::tk::TearOffMenu and ::tk::MenuDup): a clone of the menu of the type
 # tearoff in a toplevel, with the title of the entry or the menubutton
