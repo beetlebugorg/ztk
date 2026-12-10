@@ -46,6 +46,10 @@ pub fn want(top: *Widget) geom.Size {
 
 fn measure(c: *Widget) void {
     const top = topIn(c) orelse return;
+    // The toplevel can be measured after its container in a frame: its
+    // size is made current first, or the container takes a stale size
+    // for one frame and the toplevel is mapped at that size.
+    layout.measureNow(top);
     layout.setReq(c, want(top));
 }
 
