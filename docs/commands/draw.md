@@ -18,6 +18,7 @@ ztk::draw pop NAME
 ztk::draw picture NAME OTHER ?-transform MATRIX?
 ztk::draw clear NAME
 ztk::draw delete NAME
+ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?
 ztk::draw names
 ztk::draw info NAME
 PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-state STATE?
@@ -55,6 +56,8 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `picture NAME OTHER` | subcommand | | Draws the picture OTHER, by its name at each frame, inside the picture. OTHER keeps its own triangles, so a symbol makes them once. A picture inside pictures stops at 8 levels. |
 | `clear NAME` | subcommand | | Removes each command of the picture. |
 | `delete NAME` | subcommand | | Removes the picture. An item that shows it draws nothing. |
+| `render NAME PHOTO WIDTH HEIGHT` | subcommand | | Draws the picture into the photo image PHOTO with the CPU renderer. The photo gets WIDTH by HEIGHT units (1 to 4096), with the point 0 0 of the picture at its top-left corner. A pixel where the picture draws nothing is clear. |
+| `-scale N` | 1, 2, or 3 | 1 | The pixels for each unit. The photo gets the density N, so a widget shows it at WIDTH by HEIGHT. |
 | `names` | subcommand | | The names of the pictures, in the order of their creation. |
 | `info NAME` | subcommand | | A dict: `commands`, the count of commands, and `bbox`, the box in the units of the picture: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip. |
 

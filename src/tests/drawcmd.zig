@@ -60,7 +60,7 @@ test "draw: the errors of ztk::draw" {
     try t.expectEqualStrings("bad path data \"L 1 1\"", try h.evalError("ztk::draw fill a {L 1 1}"));
     try t.expectEqualStrings("bad option \"-width\": must be -color or -opacity", try h.evalError("ztk::draw fill a {M 0 0 L 1 0 L 0 1 Z} -width 2"));
     try t.expectEqualStrings("bad join \"x\": must be miter, round, or bevel", try h.evalError("ztk::draw stroke a {M 0 0 L 1 1} -join x"));
-    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, names, or info", try h.evalError("ztk::draw bogus a"));
     try t.expectEqualStrings("bad radius \"1 2\": must be 1 or 4 numbers", try h.evalError("ztk::draw rect a 0 0 10 10 -radius {1 2}"));
     try t.expectEqualStrings("bad transform \"1 0 0\": must be a list of 6 numbers", try h.evalError("ztk::draw push a -transform {1 0 0}"));
     try t.expectEqualStrings("bad option \"-font\": must be -opacity or -nearest", try h.evalError("ztk::draw image a ph 0 0 4 4 -font x"));

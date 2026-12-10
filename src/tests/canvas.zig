@@ -343,7 +343,7 @@ test "canvas: each item type paints, in light and dark" {
             .{ "winfo ismapped .c.b", "1" },
             .{ "winfo manager .c.b", "canvas" },
             .{ "expr {abs([winfo x .c.b] + [winfo width .c.b]/2 - 250) <= 1}", "1" },
-            .{ "image names", "pic" },
+            .{ "image names", "pic ::tk::icons::error ::tk::icons::information ::tk::icons::question ::tk::icons::warning" },
             .{ "list [image width pic] [image height pic]", "4 2" },
             .{ "pic get 1 0", "0 128 0" },
             .{ ".c bbox 9", "20 150 24 152" },

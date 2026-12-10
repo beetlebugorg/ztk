@@ -357,6 +357,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .image => {
             const first = std.mem.trim(u8, text, " ");
             const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
+            @import("tkicons.zig").ensure(w.app, first[0..end]);
             if (w.app.images.find(first[0..end]) == null) return failCode(it, "TK LOOKUP IMAGE", first[0..end], "image \"{s}\" doesn't exist", .{first[0..end]});
             return .{ .text = text };
         },

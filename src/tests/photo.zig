@@ -88,7 +88,7 @@ test "photo: a new photo with the name of an old one replaces it" {
     try t.expectEqual(count, h.it.commands.map.count());
     try t.expectEqualStrings("5", try h.eval("image width shot"));
     try t.expectEqualStrings("4", try h.eval("shot cget -height"));
-    try t.expectEqualStrings("shot", try h.eval("image names"));
+    try t.expectEqualStrings("shot ::tk::icons::error ::tk::icons::information ::tk::icons::question ::tk::icons::warning", try h.eval("image names"));
 }
 
 test "photo: a rectangle far past the photo fills only the photo, in a short time" {
