@@ -13,7 +13,10 @@
 //! selection when the mark `insert` is in it.
 //!
 //! The selection is the tag `sel`. A change of it by the user sends
-//! `<<Selection>>`. With `-autoseparators`, a click and a move of the
+//! `<<Selection>>`. A `sel` with characters and `-exportselection` makes
+//! the text the owner of PRIMARY, as in Tk, with
+//! `::ztk::priv::sel::textFetch` as its handler and `textLost` (it removes
+//! `sel`) as the command of the loss. With `-autoseparators`, a click and a move of the
 //! caret by a key add a separator to the undo stack, so a run of typed
 //! text at one place is one compound action.
 //!
@@ -84,9 +87,26 @@ fn setSel(w: *Widget, a: Pos, z: Pos) void {
 
 /// Queues `<<Selection>>` for a change of the selection.
 pub fn selectionChanged(w: *Widget) void {
+    exportSel(w);
     const script = std.fmt.allocPrint(w.app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<Selection>>}}", .{ w.path, w.path }) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.loop.addIdle(script) catch {};
+}
+
+/// Makes the text the owner of PRIMARY when `sel` has characters and
+/// `-exportselection` is on.
+pub fn exportSel(w: *Widget) void {
+    if (selTag(w).ranges.items.len == 0) return;
+    const ex = options.get(w, "-exportselection").value;
+    if (!(ex == .boolean and ex.boolean)) return;
+    const it = w.app.it;
+    if (it.getVarOpt("::ztk::priv::sel::owner(PRIMARY)") catch null) |v| {
+        if (std.mem.eql(u8, it.str(v) catch "", w.path)) return;
+    }
+    const a = w.app.gpa;
+    const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::textLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::textFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
+    defer a.free(script);
+    _ = it.eval(script) catch {};
 }
 
 fn insideSel(w: *Widget, p: Pos) bool {

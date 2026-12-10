@@ -406,6 +406,11 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
         const v = options.get(w, "-undo").value;
         rawData(w).sh.undo_on = v == .boolean and v.boolean;
     }
+    // `-exportselection 1` with a selection makes the text the owner of
+    // PRIMARY (text.test 14.15).
+    if (std.mem.indexOfScalar(usize, changed_opts, options.index(w, "-exportselection")) != null) {
+        @import("textbind.zig").exportSel(w);
+    }
     for (changed_opts) |i| {
         const n = w.class.specs[i].name;
         if (std.mem.eql(u8, n, "-spellcheck") or std.mem.eql(u8, n, "-spelllanguage")) {
