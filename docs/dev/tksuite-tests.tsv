@@ -7909,7 +7909,7 @@ textIndex.test	pass	textIndex-21.9
 textIndex.test	pass	textIndex-21.10	
 textIndex.test	pass	textIndex-21.11	
 textIndex.test	pass	textIndex-21.12	
-textIndex.test	fail	textIndex-21.13	code 0/0,2: 6 | want: 3
+textIndex.test	pass	textIndex-21.13	
 textIndex.test	pass	textIndex-21.14	
 textIndex.test	pass	textIndex-22.5	
 textIndex.test	pass	textIndex-22.6	

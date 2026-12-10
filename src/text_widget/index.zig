@@ -80,8 +80,10 @@ fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
 
 pub const Display = enum { lines, linestart, lineend };
 
+/// A letter, a digit, or a connector punctuation such as `_`, by the
+/// Unicode data of ztcl, as `string is wordchar` (textIndex-21.13).
 fn isWordChar(c: u21) bool {
-    return c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0;
+    return @import("ztcl").ucd.isWordChar(c);
 }
 
 fn isBreak(c: u8) bool {

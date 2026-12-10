@@ -362,8 +362,6 @@ focus.test	skip	focus-4.4	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-5.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.2	1	internals	a C test command of the Tk test binary
-font.test	fail	font-1.1	1	internals	`load` of the Tk library into a child interpreter
-font.test	fail	font-2.1	1	internals	`load` of the Tk library into a child interpreter
 font.test	skip	font-4.10	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-4.14	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-4.16	1	platform	a constraint of Windows or Aqua
@@ -437,7 +435,6 @@ image.test	skip	image-12.3	1	internals	a C test command of the Tk test binary
 image.test	skip	image-12.4	1	internals	a C test command of the Tk test binary
 image.test	skip	image-12.5	1	internals	a C test command of the Tk test binary
 image.test	skip	image-12.6	1	internals	a C test command of the Tk test binary
-imgPhoto.test	fail	imgPhoto-13.1	1	internals	`load` of the Tk library into a child interpreter
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.7	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.8	1	tcl	tcltest skips it in wish too
@@ -512,20 +509,11 @@ menubut.test	skip	menubutton-7.15	1	internals	a C test command of the Tk test bi
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
 pack.test	fail	pack-15.1	1	bug	a difference from wish with no rule
-pack.test	fail	pack-18.1.1	1	tcl	real wish fails it too
 pack.test	skip	pack-18.1.2	1	platform	a constraint of Windows or Aqua
-pack.test	fail	pack-18.2	1	tcl	real wish fails it too
 panedwindow.test	fail	panedwindow-23.30	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-23.30a	1	bug	a difference from wish with no rule
 panedwindow.test	skip	panedwindow-29.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 panedwindow.test	skip	panedwindow-29.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-place.test	fail	place-4.6	1	message	wish gives an error and ztk does not
-place.test	fail	place-4.7	1	message	wish gives an error and ztk does not
-place.test	fail	place-8.1	1	tcl	real wish fails it too
-place.test	fail	place-8.2	1	tcl	real wish fails it too
-place.test	fail	place-9.4	1	message	the error message differs from wish
-place.test	fail	place-9.8	1	bug	a difference from wish with no rule
-place.test	fail	place-9.12	1	message	the error message differs from wish
 place.test	skip	place-14.1	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-1.2	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-1.3	1	internals	a C test command of the Tk test binary
@@ -794,7 +782,6 @@ textIndex.test	skip	textIndex-13.3	1	internals	a C test command of the Tk test b
 textIndex.test	skip	textIndex-13.4	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.5	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.6	1	internals	a C test command of the Tk test binary
-textIndex.test	fail	textIndex-21.13	1	bug	a difference from wish with no rule
 textMark.test	fail	textMark-6.6	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-16.2	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-2.19	1	bug	a difference from wish with no rule
@@ -915,7 +902,6 @@ unixWm.test	skip	unixWm-56.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-57.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-57.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-58.1	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-59.3	1	internals	`load` of the Tk library into a child interpreter
 visual.test	skip	visual-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager

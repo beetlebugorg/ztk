@@ -1,0 +1,1 @@
+- **The words of a text follow Unicode**: `wordstart` and `wordend` of a text index, and a double click, take letters, digits, and connector punctuation such as `_` by the Unicode data, as `string is wordchar` does. A mark of punctuation such as `⁅` ends a word.
