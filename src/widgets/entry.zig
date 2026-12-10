@@ -410,6 +410,11 @@ pub fn retrace(w: *Widget) void {
 pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
     const app = w.app;
     const d = dataOf(w);
+    // A classic entry reads its variable again at each configure, as in
+    // Tk: a write that the entry ignored, such as one from its
+    // -validatecommand, shows then.
+    var linked = false;
+    defer if (!linked and !w.class.ttk and d.var_name.len > 0 and w.life != .dead) readVar(w);
     for (changed_list) |i| {
         // A variable trace of an earlier option can delete the widget.
         if (w.life == .dead) return;
@@ -434,6 +439,7 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
         } else if (std.mem.eql(u8, name, "-spellcheck") or std.mem.eql(u8, name, "-spelllanguage")) {
             syncSpell(w);
         } else if (std.mem.eql(u8, name, "-textvariable")) {
+            linked = true;
             // Tk reads the variable in the global namespace, whatever the caller is.
             const new_name: []u8 = if (w.opts[i].text.len > 0) try widget.globalVar(app.gpa, w.opts[i].text) else &.{};
             defer if (new_name.len > 0) app.gpa.free(new_name);
@@ -534,6 +540,12 @@ pub fn measure(w: *Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     var chars: i32 = 20;
     if (wd == .int and wd.int > 0) chars = @intCast(@min(wd.int, 10000));
+    // A -width of 0 or less fits the text that the entry shows, as in Tk.
+    const fit = wd == .int and wd.int <= 0;
+    const text_w: i32 = if (fit) blk: {
+        const t = shownText(w, app.it.alloc()) catch break :blk 0;
+        break :blk paint.textSize(app, t, st.font).w;
+    } else num.px(@as(i64, chars) * paint.zeroWidth(app, st.font));
     const ins = paint.insets(st);
     var extra: i32 = 0;
     if (dataOf(w).spin or dataOf(w).combo) extra += spinbox.buttonWidth(app, st);
@@ -542,7 +554,7 @@ pub fn measure(w: *Widget) geom.Size {
     if (dataOf(w).combo) m = @import("../ttk/widgets.zig").marginOf(w);
     if (hasClass(w, "search")) extra += 2 * (paint.lineHeight(app, st.font) + icon_gap);
     return .{
-        .w = num.add(@max(num.add(num.add(num.px(@as(i64, chars) * paint.zeroWidth(app, st.font)), ins.horizontal()), extra), st.min_width), m.horizontal()),
+        .w = num.add(@max(num.add(num.add(text_w, ins.horizontal()), extra), st.min_width), m.horizontal()),
         .h = num.add(@max(num.add(paint.lineHeight(app, st.font), ins.vertical()), st.min_height), m.vertical()),
     };
 }
@@ -580,7 +592,11 @@ fn rescroll(d: *Data) void {
 }
 
 pub fn changed(w: *Widget) void {
-    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    // An entry of a -width of 0 or less fits its text: a new text is a
+    // new size.
+    const wd = options.get(w, "-width").value;
+    const fit = wd == .int and wd.int <= 0;
+    w.invalidate(.{ .style = false, .measure = fit, .layout = false, .paint = true });
 }
 
 /// Turns the spell check on or off from `-spellcheck`. A change of the
