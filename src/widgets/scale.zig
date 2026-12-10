@@ -6,7 +6,8 @@
 //! set the value at the pointer or at an end. The arrow keys move by one
 //! step, Control with an arrow by `-bigincrement`, and Home and End go to
 //! the ends. `-variable` links the value to a global variable, and
-//! `-command` runs with the new value after a change by the user. The
+//! `-command` runs with the new value after a change by the user, and at
+//! idle after `set`, as in Tk. The
 //! modern theme draws a thin track (part `::trough`), the filled part
 //! (`::fill`), a round slider (`::slider`), the value (`::value`), and
 //! the ticks. A move of the slider by a press or a key eases from the
@@ -110,6 +111,8 @@ const Data = struct {
     anim_from: f64 = 0,
     anim_start: i64 = 0,
     moving: bool = false,
+    /// A `set` of a classic scale ran with a `-command`: it runs at idle.
+    cmd_pending: bool = false,
     trough: paint.PartAnim = .{},
     slider: paint.PartAnim = .{},
 };
@@ -207,7 +210,9 @@ pub fn round(w: *const Widget, v: f64) f64 {
 /// The count of digits after the point.
 fn decimals(w: *const Widget) usize {
     const digits = int(w, "-digits");
-    if (digits > 0) {
+    // More than 17 digits, the precision of a double, counts as no
+    // -digits, as in Tk.
+    if (digits > 0 and digits <= 17) {
         // The significant digits of the larger end.
         const m = @max(@abs(dbl(w, "-from")), @abs(dbl(w, "-to")));
         const lead: i64 = if (m > 0) @as(i64, @intFromFloat(@floor(std.math.log10(m)))) + 1 else 1;
@@ -224,6 +229,41 @@ fn decimals(w: *const Widget) usize {
     return @max(firstDigit(step), firstDigit(@max(@abs(from), @abs(to))));
 }
 
+/// With a -digits of 1 to 17 and ends under 1, the digits after the
+/// point of the exponent form when it is shorter than the fixed form, as
+/// Tk shows a value such as 6e-05; else null. Large ends keep the fixed
+/// form, as 50000000 in Tk.
+fn expDigits(w: *const Widget) ?usize {
+    const digits = int(w, "-digits");
+    if (digits <= 0 or digits > 17) return null;
+    const m = @max(@abs(dbl(w, "-from")), @abs(dbl(w, "-to")));
+    if (!(m > 0) or !std.math.isFinite(m)) return null;
+    const most: i64 = @intFromFloat(@floor(std.math.log10(m)));
+    if (most >= 0) return null;
+    const least = most - digits + 1;
+    const after: i64 = @max(-least, 0);
+    const fixed_len = 1 + (if (after > 0) after + 1 else 0);
+    const exp_len = digits + @as(i64, if (digits > 1) 1 else 0) + 4;
+    return if (exp_len < fixed_len) @intCast(digits - 1) else null;
+}
+
+/// Writes `v` as `%.*e` of C: `p` digits after the point and an exponent
+/// of at least two digits, such as 6e-05.
+fn exponent(buf: []u8, v: f64, p: usize) ?[]const u8 {
+    if (!std.math.isFinite(v)) return null;
+    var e: i32 = if (v == 0) 0 else @intFromFloat(@floor(std.math.log10(@abs(v))));
+    var mb: [64]u8 = undefined;
+    var mant = fixed(&mb, v / std.math.pow(f64, 10, @floatFromInt(e)), p) orelse return null;
+    // A mantissa that rounds up to 10 moves the exponent.
+    const digits_start: usize = if (mant[0] == '-') 1 else 0;
+    if (mant.len > digits_start + 1 and std.ascii.isDigit(mant[digits_start + 1])) {
+        e += 1;
+        mant = fixed(&mb, v / std.math.pow(f64, 10, @floatFromInt(e)), p) orelse return null;
+    }
+    const sign: u8 = if (e < 0) '-' else '+';
+    return std.fmt.bufPrint(buf, "{s}e{c}{d:0>2}", .{ mant, sign, @abs(e) }) catch null;
+}
+
 /// The place of the first digit of a value after the point, or 0 for a
 /// value of 1 or more.
 fn firstDigit(v: f64) usize {
@@ -234,8 +274,9 @@ fn firstDigit(v: f64) usize {
 /// The value as text, with the digits of the scale.
 fn format(w: *const Widget, a: std.mem.Allocator, v: f64) ![]const u8 {
     if (w.class.ttk) return options.formatDouble(a, v);
-    const n = decimals(w);
     var buf: [64]u8 = undefined;
+    if (expDigits(w)) |p| if (exponent(&buf, v, p)) |t| return a.dupe(u8, t);
+    const n = decimals(w);
     const t = fixed(&buf, v, n) orelse std.fmt.bufPrint(&buf, "{d:.[1]}", .{ v, n }) catch return a.dupe(u8, "0");
     return a.dupe(u8, t);
 }
@@ -301,14 +342,35 @@ fn setValue(w: *Widget, v_in: f64, user: bool, animate: bool) ztcl.Error!void {
         try varlink.write(w, d.var_name, text);
         if (!w.alive()) return;
     }
+    const cmd = options.get(w, "-command");
+    if (!cmd.set or cmd.text.len == 0) return;
     if (user) {
-        const cmd = options.get(w, "-command");
-        if (cmd.set and cmd.text.len > 0) {
-            const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, text });
-            defer app.gpa.free(script);
-            app.callback(script);
-        }
+        const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, text });
+        defer app.gpa.free(script);
+        app.callback(script);
+    } else if (!w.class.ttk and !d.cmd_pending) {
+        // A `set` of a classic scale runs -command at idle with the value
+        // then, once for the sets before it, as in Tk.
+        d.cmd_pending = true;
+        var path: std.ArrayList(u8) = .empty;
+        try ztcl.value.appendElement(app.it.alloc(), &path, w.path, false);
+        const script = try std.fmt.allocPrint(app.it.alloc(), "::ztk::priv::scale invoke {s}", .{path.items});
+        _ = app.loop.addIdle(script) catch {};
     }
+}
+
+/// Runs the -command of a `set` at idle: `::ztk::priv::scale invoke PATH`.
+fn invokePending(w: *Widget) ztcl.Error!void {
+    const d = data(w);
+    if (!d.cmd_pending) return;
+    d.cmd_pending = false;
+    const cmd = options.get(w, "-command");
+    if (!cmd.set or cmd.text.len == 0) return;
+    const app = w.app;
+    const text = try format(w, app.it.alloc(), d.value);
+    const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, text });
+    defer app.gpa.free(script);
+    app.callback(script);
 }
 
 const move_us: i64 = 160_000;
@@ -787,7 +849,7 @@ fn identify(w: *Widget, x: i32, y: i32) []const u8 {
     return if (along < p) "trough1" else "trough2";
 }
 
-const Action = enum { press, motion, release, jump, set, step, big, home, end };
+const Action = enum { press, motion, release, jump, set, step, big, home, end, invoke };
 
 /// `::ztk::priv::scale action path ?x y? ?dir?`
 fn cmdScale(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -797,7 +859,12 @@ fn cmdScale(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (argv.len < 3) return it.wrongArgs("::ztk::priv::scale action window ?x y?");
     const act = std.meta.stringToEnum(Action, try it.str(argv[1])) orelse return it.fail("bad action", .{});
     const w = app.find(try it.str(argv[2])) orelse return Value.empty;
-    if (!isScale(w) or w.state.disabled) return Value.empty;
+    if (!isScale(w)) return Value.empty;
+    if (act == .invoke) {
+        try invokePending(w);
+        return Value.empty;
+    }
+    if (w.state.disabled) return Value.empty;
     const d = data(w);
     const g = geo(w);
     const res = blk: {
@@ -866,6 +933,7 @@ fn cmdScale(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
         .home => try setValue(w, dbl(w, "-from"), true, true),
         .end => try setValue(w, dbl(w, "-to"), true, true),
+        .invoke => {},
     }
     return Value.empty;
 }
@@ -879,6 +947,15 @@ fn cmdScalevar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     if (!isScale(w)) return Value.empty;
     const d = data(w);
+    // An unset of the variable of a classic scale: the scale sets it
+    // again to its value, and traces it again, as Tk does. Tcl dropped
+    // the trace with the variable.
+    if (varlink.isUnset(it, argv)) {
+        if (w.class.ttk or d.var_name.len == 0) return Value.empty;
+        try varlink.write(w, d.var_name, try format(w, it.alloc(), d.value));
+        if (w.alive() and d.var_name.len > 0) varlink.revive(w, d.var_name, trace_command);
+        return Value.empty;
+    }
     const t = varlink.read(w, d.var_name) orelse return Value.empty;
     const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch {
         if (w.class.ttk) return Value.empty;

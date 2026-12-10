@@ -75,13 +75,15 @@ test "scale: the variable in both directions, and -command" {
     try t.expectEqualStrings("2", try h.eval("set v"));
     _ = try h.eval("set v 9");
     try t.expectEqualStrings("9", try h.eval(".t get"));
-    // set does not run the command; a key does.
+    // set runs the command at idle, once, with the value then, as in
+    // Tk; a write of the variable does not run it. A key runs it at once.
     try t.expectEqualStrings("", try h.eval("set log"));
     _ = try h.eval("focus .t; update");
+    try t.expectEqualStrings("9", try h.eval("set log"));
     try h.head.press(h.win, "Left");
     try h.update();
     try t.expectEqualStrings("8", try h.eval(".t get"));
-    try t.expectEqualStrings("8", try h.eval("set log"));
+    try t.expectEqualStrings("9 8", try h.eval("set log"));
     try h.head.press(h.win, "End");
     try h.update();
     try t.expectEqualStrings("10", try h.eval("set v"));

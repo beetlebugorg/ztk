@@ -18,13 +18,13 @@ fn words(w: *const Widget, name: []const u8, command: []const u8, verb: []const 
     return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = name }, .{ .str = opsOf(command) }, .{ .str = script } };
 }
 
-/// The operations of a link trace. A label, a checkbutton, or a
-/// radiobutton also watches `unset`: an unset removes the traces of the
-/// variable, so its handler adds the link again (`revive`).
+/// The operations of a link trace. A label, a checkbutton, a
+/// radiobutton, or a scale also watches `unset`: an unset removes the
+/// traces of the variable, so its handler adds the link again (`revive`).
 pub const ops = "write unset";
 
 fn opsOf(command: []const u8) []const u8 {
-    if (std.mem.eql(u8, command, "::ztk::priv::textvar") or std.mem.eql(u8, command, "::ztk::priv::checkvar")) return ops;
+    if (std.mem.eql(u8, command, "::ztk::priv::textvar") or std.mem.eql(u8, command, "::ztk::priv::checkvar") or std.mem.eql(u8, command, "::ztk::priv::scalevar")) return ops;
     return "write";
 }
 
