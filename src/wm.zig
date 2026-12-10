@@ -71,6 +71,9 @@ pub const State = struct {
     iconic: bool = false,
     /// An idle update found the toplevel on the screen.
     map_seen: bool = false,
+    /// An idle update laid out the toplevel: before it, `wm geometry`
+    /// gives 1x1, the size of a new window of Tk.
+    geom_seen: bool = false,
     /// The toplevel got its first Map event.
     mapped_once: bool = false,
     /// The place on the screen of the last Configure event.
@@ -309,6 +312,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             // The title bar that the core draws is outside the size, as a frame of the system is.
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
+            if (!st.geom_seen and st.geometry == null and grid == null) size = .{ .w = 1, .h = 1 };
             // An embedded toplevel is at the corner of its container.
             if (st.embed != null or st.embed_remote != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
             const pos = geometryPlace(app, w);
@@ -418,6 +422,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
         if (iconOwner(app, w)) |o| return it.fail("can't {s} {s}: it is an icon for {s}", .{ name, w.path, o.path });
+        if (eq(name, "deiconify") and embedded(st)) return it.fail("can't deiconify {s}: it is an embedded window", .{w.path});
         const hidden = st.withdrawn or st.iconic;
         st.withdrawn = eq(name, "withdraw");
         st.follows = false;
@@ -475,6 +480,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
+        if (embedded(st)) return it.fail("can't iconify {s}: it is an embedded window", .{w.path});
         try checkIconify(app, it, w, st);
         // A withdrawn window becomes iconic, as in Tk.
         st.withdrawn = false;
@@ -931,10 +937,29 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
 /// the place of the client area, and else the place of the frame. A
 /// position from the right or the bottom counts from that edge of the
 /// screen.
+/// True for a toplevel in a container: `toplevel -use`.
+pub fn embedded(st: *const State) bool {
+    return st.embed != null or st.embed_remote != null;
+}
+
 pub fn screenOrigin(app: *App, top: *Widget, client: bool) geom.Point {
     std.debug.assert(top.isToplevel());
-    if (app.winOf(top)) |win| if (app.platform.windowOrigin(win)) |p| return if (client) p.client else p.frame;
     const st = app.wmOf(top);
+    // An embedded toplevel is at the corner of its container.
+    if (st.embed) |c| {
+        var p: geom.Point = .{ .x = 0, .y = 0 };
+        var x: ?*Widget = c;
+        while (x) |w| : (x = w.parent) {
+            if (w.isToplevel()) {
+                const o = screenOrigin(w.app, w, true);
+                return .{ .x = p.x +| o.x, .y = p.y +| o.y };
+            }
+            p.x +|= w.geom.x;
+            p.y +|= w.geom.y;
+        }
+        return p;
+    }
+    if (app.winOf(top)) |win| if (app.platform.windowOrigin(win)) |p| return if (client) p.client else p.frame;
     var p = st.pos;
     if (st.corner[0] or st.corner[1]) {
         const scr = @import("cmds.zig").screenSize(app);
@@ -1320,7 +1345,7 @@ fn raiseTree(app: *App, w: *Widget, up: bool, depth: u32) void {
 /// True when the toplevel is on the screen: mapped, and not withdrawn or
 /// iconic.
 fn onScreen(app: *App, w: *Widget) bool {
-    return w.alive() and w.mapped and !app.wmOf(w).withdrawn and !iconicNow(app, w);
+    return w.alive() and w.mapped and app.wmOf(w).map_seen and !app.wmOf(w).withdrawn and !iconicNow(app, w);
 }
 
 /// The place of the toplevel in the stacking order: a window with
@@ -1359,7 +1384,9 @@ fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl
     }
     var list: std.ArrayListUnmanaged(*Widget) = .empty;
     if (app.root) |r| if (inTree(w, r) and onScreen(app, r)) try list.append(a, r);
-    for (app.tops.items) |t| if (inTree(w, t) and onScreen(app, t)) try list.append(a, t);
+    // An embedded toplevel is a window in its container, not a toplevel
+    // of the stacking order.
+    for (app.tops.items) |t| if (inTree(w, t) and onScreen(app, t) and !embedded(app.wmOf(t))) try list.append(a, t);
     std.mem.sort(*Widget, list.items, app, stackLess);
     const out = try a.alloc(Value, list.items.len);
     for (list.items, out) |t, *v| v.* = .{ .str = try a.dupe(u8, t.path) };

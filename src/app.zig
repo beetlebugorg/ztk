@@ -1652,6 +1652,7 @@ pub const App = struct {
         // The toplevel is on the screen after this idle update, also while
         // its Map event waits (`winfo ismapped`).
         if (w.isToplevel() and mapped) app.wmOf(w).map_seen = true;
+        if (w.isToplevel()) app.wmOf(w).geom_seen = true;
         if (w.isToplevel() and mapped and !hold) app.wmOf(w).mapped_once = true;
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;

@@ -91,8 +91,9 @@ pub fn destroyed(top: *Widget) void {
         layout.dropData(c, &manager);
         c.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         c.app.requestFrame();
-        // As in Tk, the container goes away with the window that it holds.
-        if (!c.app.closing) widget.destroy(c);
+        // As in Tk, the container goes away with the window that it holds,
+        // but stays when the app of that window ends (unixWm.test 50.3).
+        if (!c.app.closing and !top.app.closing) widget.destroy(c);
     }
 }
 
