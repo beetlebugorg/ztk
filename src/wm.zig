@@ -52,6 +52,8 @@ pub const State = struct {
     follows: bool = false,
     /// The requested size of `.` at the last window size request.
     last_req: geom.Size = .{},
+    /// The size of -width and -height at the last window size check.
+    last_opt: geom.Size = .{},
     /// The width signature of the style set at the last layout
     /// (`StyleSet.widthSignature`): a change restyles the window.
     media_sig: ?u64 = null,

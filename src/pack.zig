@@ -320,7 +320,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     switch (found.idx) {
         0 => {
             const s0 = try it.str(rest[0]);
-            if (s0.len == 0 or s0[0] != '.') return it.fail("bad argument \"{s}\": must be name of window", .{s0});
+            if (s0.len == 0 or s0[0] != '.') return options.failCode(it, "TK VALUE WINDOW_PATH", null, "bad argument \"{s}\": must be name of window", .{s0});
             return configure(it, app, rest);
         },
         1, 5 => {
@@ -590,7 +590,10 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         const s = try it.str(args[n]);
         if (s.len == 0 or s[0] != '.') break;
     }
-    if (n == 0) return it.wrongArgs("pack option arg ?arg ...?");
+    if (n == 0) {
+        if (args.len == 0) return it.wrongArgs("pack option arg ?arg ...?");
+        return options.failCode(it, "TK VALUE WINDOW_PATH", null, "bad argument \"{s}\": must be name of window", .{try it.str(args[0])});
+    }
     const words = args[0..n];
     for (words) |wd| {
         const w = try findWidget(it, app, try it.str(wd));

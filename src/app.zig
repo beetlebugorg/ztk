@@ -1730,6 +1730,22 @@ pub const App = struct {
         const own = top.req.w > 1 and top.req.h > 1 and (!layout.hasContent(top) or ownSize(top));
         if (!layout.propagates(top) and !own) {
             if (app.winOf(top) == null or top.geom.w <= 0) return;
+            // A new size of -width or -height sets the window size, as in Tk
+            // (Tk_GeometryRequest from ConfigureToplevel in tkWindow.c). A
+            // change of the request by the content or by `pack propagate` does
+            // not, and a size that the user set stays.
+            const opt = optionSize(top);
+            if (opt.w != wms.last_opt.w or opt.h != wms.last_opt.h) {
+                wms.last_opt = opt;
+                if (opt.w > 0 and opt.h > 0) {
+                    // The least size of the window follows the propagation, so
+                    // it must be current before the window gets smaller.
+                    if (app.winOf(top)) |win| app.syncMinSize(top, wms, win);
+                    app.setTopSize(top, wm_mod.clampSize(opt, lim));
+                    _ = layout.run(top);
+                    return;
+                }
+            }
             const bar = @import("titlebar.zig").height(top);
             const cur: geom.Size = .{ .w = top.geom.w, .h = top.geom.h - bar };
             const c = wm_mod.clampSize(cur, lim);
@@ -1738,6 +1754,7 @@ pub const App = struct {
             _ = layout.run(top);
             return;
         }
+        wms.last_opt = optionSize(top);
         const want = wm_mod.clampSize(top.req, lim);
         if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
         wms.last_req = want;
@@ -1752,6 +1769,12 @@ pub const App = struct {
             if (v == .pixels and v.pixels > 0) return true;
         }
         return false;
+    }
+
+    /// The size that the options -width and -height of a toplevel give.
+    fn optionSize(top: *widget.Widget) geom.Size {
+        const f = top.class.measure orelse return .{};
+        return f(top);
     }
 
     /// The least size of a toplevel: the size of `wm minsize`, or, with no
