@@ -2214,6 +2214,9 @@ test "canvas: history undoes and redoes steps, and a deleted item keeps its id" 
     try t.expectEqualStrings("{A B x} 3", try h.eval(".c history undo; .c create line 0 0 1 1; .c history mark x; .c history steps"));
     try t.expectEqualStrings("{x y} 2", try h.eval(".c history on -limit 2; .c move 1 1 1; .c history mark y; .c history steps"));
     try t.expectEqualStrings("0 {{} 0}", try h.eval(".c history off; list [.c history] [.c history steps]"));
+    // The options of ztk come back too.
+    try t.expectEqualStrings("{} 1", try h.eval(".c history on; .c transform 1 translate 5 5; .c itemconfigure 1 -opacity 0.5; .c history mark t; .c history undo; list [.c itemcget 1 -transform] [.c itemcget 1 -opacity]"));
+    try t.expectEqualStrings("{1 0 0 1 5 5} 0.5", try h.eval(".c history redo; list [.c itemcget 1 -transform] [.c itemcget 1 -opacity]"));
 }
 
 test "canvas: path fromtext makes the glyph outlines of a text" {

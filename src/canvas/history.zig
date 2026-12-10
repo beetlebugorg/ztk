@@ -5,7 +5,8 @@
 //! `changes.zig`) keeps a snapshot of each of its items before the run
 //! and after it. A snapshot is the state of the item as a script reads
 //! it: the type, the coordinates (the path data for a path), each option
-//! with its value from `itemconfigure`, and the id of the item below it
+//! with its value from `itemconfigure` and each option of ztk (`-transform`,
+//! `-opacity`, and the others that `itemconfigure` does not list), and the id of the item below it
 //! (`find below`), or no snapshot for no item. The records of the
 //! changes after the last `mark` make the open step. A second change of
 //! an item in the same step keeps the first "before" and the last
@@ -156,6 +157,12 @@ pub fn snap(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!?Snap {
         try pairs.append(a, f[0]);
         try pairs.append(a, f[4]);
     }
+    // The options of ztk, such as -transform and -opacity, are not in the
+    // list of `itemconfigure` with no option.
+    for (@import("items.zig").optsOf(item.type)) |o| if (o.ext) {
+        try pairs.append(a, .{ .str = o.name });
+        try pairs.append(a, try eval(it, &.{ p, .{ .str = "itemcget" }, idv, .{ .str = o.name } }));
+    };
     const opts = try it.str(try ztcl.value.wrapList(a, pairs.items));
     const below_v = try it.str(try eval(it, &.{ p, .{ .str = "find" }, .{ .str = "below" }, idv }));
     const below: u32 = std.fmt.parseInt(u32, below_v, 10) catch 0;

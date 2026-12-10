@@ -1,0 +1,1 @@
+- **`CANVAS history` and the options of ztk:** an undo and a redo now put back `-transform`, `-opacity`, and the other options that `itemconfigure` with no option does not list (#1275).
