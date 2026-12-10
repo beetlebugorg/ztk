@@ -864,7 +864,7 @@ command text {
         synopsis {PATHNAME dlineinfo INDEX}
         summary {Gives the box of the display line of INDEX.}
         description {
-            Gives five integers: the x and the y of the display line, its width, its height, and the distance from its top to its baseline. A line out of the view gives an empty list.
+            Gives five integers: the x and the y of the display line, its width, its height, and the distance from its top to its baseline. The width of a display line that wraps ends at the right edge of the text. A line out of the view gives an empty list.
         }
         returns {A list of five integers, or an empty list.}
         see {{text bbox}}
@@ -1242,6 +1242,8 @@ command text {
             - `ranges`: gives the start and the end of each range of the tag.
 
             The options of a tag are `-background`, `-foreground`, `-font`, `-justify`, `-lmargin1`, `-lmargin2`, `-lmargincolor`, `-rmargin`, `-rmargincolor`, `-offset`, `-overstrike`, `-overstrikefg`, `-underline`, `-underlinefg`, `-relief`, `-borderwidth`, `-spacing1`, `-spacing2`, `-spacing3`, `-tabs`, `-tabstyle`, `-wrap`, `-elide`, `-selectbackground`, `-selectforeground`, `-bgstipple`, and `-fgstipple`. The tag `sel` is the selection.
+
+            As in Tk, `-justify`, `-lmargin2`, and `-spacing2` come from the first character of each display line that is not elided, and the other options of the layout from the first character of the line. Half of `-spacing2` goes above a display line and half below it. A tab of a display line that is not justified left has no width.
         }
         returns {A list for `names`, `ranges`, `nextrange`, and `prevrange`, the value for `cget`, else an empty string.}
         see {{text insert} bind}

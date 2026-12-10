@@ -65,7 +65,7 @@ send.test	74	14	0	60	0	ok
 spinbox.test	318	284	7	27	0	ok
 text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
-textDisp.test	397	322	72	3	0	ok
+textDisp.test	397	335	59	3	0	ok
 textImage.test	26	25	0	1	0	ok
 textIndex.test	190	146	2	42	0	ok
 textMark.test	46	45	1	0	0	ok
