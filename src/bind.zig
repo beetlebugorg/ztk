@@ -841,6 +841,10 @@ fn handle(app: *App, err: ztcl.Error) Code {
         error.TclContinue => return .cont,
         error.TclReturn => return .ok,
         else => {
+            // The trace ends with the line of Tk for a binding
+            // (TkBindEventProc of tkBind.c).
+            const it = app.it;
+            if (err == error.TclError and it.in_error) it.error_info.appendSlice(it.alloc(), "\n    (command bound to event)") catch {};
             app.backgroundError(err);
             return .err;
         },
