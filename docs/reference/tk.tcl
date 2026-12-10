@@ -150,7 +150,7 @@ command tk {
             tk busy forget .w2
             tk busy status .w2
         } 0
-        error {tk busy stop .} {unknown or ambiguous subcommand "stop": must be cget, configure, current, forget, hold, or status} NONE
+        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} NONE
     }
 
     subcommand caret {
