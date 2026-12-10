@@ -253,7 +253,7 @@ fn forgetWidget(s: *Widget) void {
         e.managed = false;
     }
     if (s.manager == &manager) s.manager = null;
-    layout.setMapped(s, false);
+    layout.unmapForgotten(s);
 }
 
 fn forgetAtDelete(s: *Widget) void {

@@ -129,6 +129,9 @@ const Pane = struct {
     weight: i64 = 0,
     /// The size along the axis after a sash move, without the padding, or null.
     size: ?i32 = null,
+    /// The request of a pane of `ttk::panedwindow` along the axis. A mapped pane does not change it.
+    req_along: i32 = 0,
+    req_seen: bool = false,
     /// The place of the pane along the axis and its size with the padding, from the last arrange.
     pos: i32 = 0,
     dim: i32 = 0,
@@ -189,9 +192,33 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const d = data(w);
             for (d.panes.items) |p| p.size = null;
             d.last_avail = null;
+        } else if (w.class.ttk and (std.mem.eql(u8, n, "-width") or std.mem.eql(u8, n, "-height"))) {
+            placeSashesAtSize(w);
         }
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// A change of `-width` or `-height` places the sashes again for the size
+/// that the option gives, or for the size of the window when the option is
+/// 0, as PanedPostConfigure does with PlaceSashes (ttkPanedwindow.c). The
+/// widget can be unmapped: `sashpos` then works from this size.
+fn placeSashesAtSize(w: *Widget) void {
+    const d = data(w);
+    if (d.panes.items.len == 0) return;
+    const hz = horizontal(w);
+    const o = if (hz) options.get(w, "-width") else options.get(w, "-height");
+    const own: i32 = if (o.value == .pixels) @intCast(@min(o.value.pixels, num.max_px)) else 0;
+    const avail = if (own > 0) own else @max(if (hz) w.geom.w else w.geom.h, 0);
+    // The panes keep their request first, so a new size changes only the share.
+    for (d.panes.items) |p| if (!p.req_seen) {
+        layout.measureNow(p.w);
+        p.req_along = if (hz) p.w.req.w else p.w.req.h;
+        p.req_seen = true;
+    };
+    stretchTtk(w, avail);
+    for (d.panes.items) |p| p.size = p.dim;
+    d.last_avail = avail;
 }
 
 // ---- Option values ----
@@ -247,7 +274,7 @@ fn sashGeo(w: *const Widget) SashGeo {
 /// The size of the pane along the axis with its padding, before a stretch.
 fn baseDim(w: *const Widget, p: *const Pane) i32 {
     const hz = horizontal(w);
-    if (w.class.ttk) return p.size orelse (if (hz) p.w.req.w else p.w.req.h);
+    if (w.class.ttk) return p.size orelse p.req_along;
     const content = p.size orelse (if (hz) (p.width orelse p.w.req.w) else (p.height orelse p.w.req.h));
     return @max(content + 2 * (if (hz) p.padx else p.pady), p.minsize);
 }
@@ -285,8 +312,13 @@ fn reqSize(w: *Widget) geom.Size {
         // A pane is a sibling or a cousin, so the measure of the
         // panedwindow can come first: `winfo reqwidth` after `add`.
         layout.measureNow(p.w);
+        // As in Tk, only an unmapped pane (PaneRequest in ttkPanedwindow.c) changes its request.
+        if (w.class.ttk and (!p.req_seen or !p.w.mapped)) {
+            p.req_along = if (hz) p.w.req.w else p.w.req.h;
+            p.req_seen = true;
+        }
         // `ttk::panedwindow` asks for the requested sizes, also after a sash move.
-        along += if (w.class.ttk) (if (hz) p.w.req.w else p.w.req.h) else baseDim(w, p);
+        along += baseDim(w, p);
         cross = @max(cross, crossDim(w, p));
         n += 1;
     }
@@ -528,12 +560,14 @@ fn containerWidget(c: *const Widget) ?*Widget {
 /// Makes the widget the manager of `c`, at the place `at` of the list.
 fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Pane {
     const it = w.app.it;
+    // The pane leaves its old manager first: that manager may be the
+    // one that holds `w` as a container, as when pack took the pane.
+    if (c.manager) |m| if (m != &manager) m.forget(c);
     if (w.container_manager != &manager) {
         try layout.claim(w, &manager);
         w.container_manager = &manager;
         w.container_data = w.data;
     }
-    if (c.manager) |m| if (m != &manager) m.forget(c);
     const p = try w.app.gpa.create(Pane);
     p.* = .{ .w = c };
     data(w).panes.insert(w.app.gpa, at, p) catch |e| {
@@ -636,7 +670,12 @@ fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
     const d = data(w);
     const panes = d.panes.items;
     const n = panes.len;
-    const avail = @max(if (horizontal(w)) w.geom.w else w.geom.h, 0);
+    var avail: i32 = @max(if (horizontal(w)) w.geom.w else w.geom.h, 0);
+    // An unmapped widget has the size of its last placement of the sashes
+    // (`placeSashesAtSize`), which `-width` or `-height` set.
+    if (!w.mapped) if (d.last_avail) |la| {
+        avail = la;
+    };
     const ii: i32 = @intCast(i);
     const after: i32 = @intCast(n - 1 - i);
     const t = ttkSash(w);
@@ -1271,7 +1310,9 @@ fn ttkPaneOpts(w: *Widget, it: *ztcl.Interp, p: ?*Pane, args: []const Value) ztc
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
         // A weight above this limit has the limit: the sum of the weights
         // of the panes and the share of each pane stay inside 64 bits.
-        weight = std.math.clamp(try it.int(args[i + 1]), std.math.minInt(i32), max_weight);
+        const v = try it.int(args[i + 1]);
+        if (v < 0) return it.fail("-weight must be nonnegative", .{});
+        weight = @min(v, max_weight);
     }
     return weight;
 }

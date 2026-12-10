@@ -199,6 +199,16 @@ pub fn setMapped(w: *Widget, mapped: bool) void {
     w.toplevel().dirty.paint = true;
 }
 
+/// Clears the mapped flag of a widget that its manager let go. A `ttk`
+/// container with content then unmaps that content: Tk does the same when
+/// the container gets an UnmapNotify (ManagerEventHandler in ttkManager.c,
+/// which calls Tk_UnmapWindow for each content window). The flag for layout
+/// makes the manager of the container arrange its content again.
+pub fn unmapForgotten(w: *Widget) void {
+    setMapped(w, false);
+    if (w.class.ttk and w.container_manager != null) w.dirty.layout = true;
+}
+
 /// Makes the requested size of a widget current now, as Tk does when a
 /// widget is configured: `winfo reqwidth` right after a widget is made
 /// gives its size.
