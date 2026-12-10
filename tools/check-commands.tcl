@@ -52,7 +52,11 @@ foreach n {boot Call color command device_event device_grant enum event f64s fai
 # The classes that the Android backend lacks: they give `bad kind`, and
 # the page of ztk::android says so.
 lappend internal ztk::android::TabScreen ztk::android::TextView ztk::android::TextInput \
-    ztk::android::TkScreen ztk::android::DatePicker ztk::android::photos
+    ztk::android::TkScreen ztk::android::DatePicker ztk::android::photos \
+    ztk::android::Slider
+# The commands with a page in the reference of docs/reference/, not in
+# docs/commands/.
+lappend internal ztk::canvas
 # The second names of a command: the page of the first name covers each.
 set aliases {ztk::flex flex}
 set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native::}
