@@ -1281,20 +1281,11 @@ proc ::ztk::priv::sel::Remote {w s t} {
         }
     }
     set start [clock milliseconds]
-    set out [Part $key $w 0 $fail]
-    if {[string length $out] == 4000} {
-        set off 4000
-        while {[string length [Part $key $w $off $fail]] == 4000} {incr off 4000}
-        set out ""
-        set off 0
-        while 1 {
-            if {[catch {Part $key $w $off $fail} part] || [clock milliseconds] - $start > 5000} {
-                return -code error -errorcode {TK SELECTION TIMEOUT} "selection owner didn't respond"
-            }
-            append out $part
-            if {[string length $part] < 4000} break
-            incr off 4000
-        }
+    # The first pass measures the value. A value of more than one part
+    # goes again from the start, as the send of an INCR transfer.
+    set out [Chunks $key $w $fail 0 calls]
+    if {$calls > 1} {
+        set out [Chunks $key $w $fail [expr {$t in {STRING TEXT COMPOUND_TEXT}}] calls $start]
     }
     if {[info exists hformat($key)] && $hformat($key) ni {STRING UTF8_STRING TEXT COMPOUND_TEXT ATOM}} {
         return [Hex {*}[regexp -all -inline {\S+} $out]]
@@ -1304,19 +1295,82 @@ proc ::ztk::priv::sel::Remote {w s t} {
     return $out
 }
 
-# The part at OFFSET of the handler KEY of the owner W, for Remote: an
-# error with the message FAIL when the handler fails, destroys W, or
-# removes itself.
-proc ::ztk::priv::sel::Part {key w offset fail} {
+# The value of the handler KEY of the owner W in parts of 4000 bytes of
+# UTF-8, as HandleTclCommand of generic/tkSelect.c (Tk core-8-6-16) asks
+# for them: the handler gets an offset in characters and a count of
+# bytes. A character that the end of a part cuts goes at the start of
+# the next part, and the count of that part is less by its bytes. With
+# CONVERT, the bytes of a cut character at the end of the value so far
+# wait for the next part too, as the conversion to the type of X11 holds
+# them, and the count is less by them as well. The part that is shorter
+# than its count is the last. CALLS gets the number of calls. With
+# START, a send that takes more than 5 seconds fails.
+proc ::ztk::priv::sel::Chunks {key w fail convert callsVar {start ""}} {
+    upvar 1 $callsVar calls
+    set calls 0
+    set char 0
+    set carry ""
+    set held 0
+    set out ""
+    while 1 {
+        set ask [expr {4000 - $held}]
+        set max [expr {$ask - [string length $carry]}]
+        incr calls
+        if {$start eq ""} {
+            set part [Part $key $w $char $max $fail]
+        } elseif {[catch {Part $key $w $char $max $fail} part] || [clock milliseconds] - $start > 5000} {
+            return -code error -errorcode {TK SELECTION TIMEOUT} "selection owner didn't respond"
+        }
+        set bytes [encoding convertto utf-8 $part]
+        set n [string length $bytes]
+        if {$n <= $max} {
+            set chunk $carry$bytes
+            incr char [string length $part]
+            set carry ""
+        } else {
+            set chunk $carry[string range $bytes 0 $max-1]
+            # Each character that starts before the cut counts.
+            set pos 0
+            foreach c [split $part ""] {
+                if {$pos >= $max} break
+                incr pos [string length [encoding convertto utf-8 $c]]
+                incr char
+            }
+            set carry [string range $bytes $max $pos-1]
+        }
+        append out $chunk
+        if {$convert} {set held [Cut $out]}
+        if {[string length $chunk] < $ask} break
+    }
+    return [encoding convertfrom utf-8 $out]
+}
+
+# The number of bytes at the end of the UTF-8 BYTES that start a
+# character and do not end it.
+proc ::ztk::priv::sel::Cut {bytes} {
+    set n [string length $bytes]
+    for {set k 1} {$k <= 3 && $k <= $n} {incr k} {
+        binary scan [string index $bytes end-[expr {$k - 1}]] cu b
+        if {($b & 0xc0) == 0x80} continue
+        set need [expr {$b >= 0xf0 ? 4 : $b >= 0xe0 ? 3 : $b >= 0xc0 ? 2 : 1}]
+        return [expr {$need > $k ? $k : 0}]
+    }
+    return 0
+}
+
+# The part at OFFSET of at most MAX of the handler KEY of the owner W,
+# for Remote: an error with the message FAIL when the handler fails,
+# destroys W, or removes itself.
+proc ::ztk::priv::sel::Part {key w offset max fail} {
     set cmd [Handler $key]
     if {$cmd eq ""} {return -code error $fail}
     # An error of the handler is a background error too, as in Tk.
-    if {[catch {uplevel #0 $cmd [list $offset 4000]} part]} {
+    if {[catch {uplevel #0 $cmd [list $offset $max]} part]} {
         after idle [list return -code error $part]
         return -code error $fail
     }
     if {![winfo exists $w] || [Handler $key] eq ""} {return -code error $fail}
-    return [string range $part 0 3999]
+    return $part
 }
 
 # The words as the 32-bit numbers of the X11 Tk, each in hex and with a

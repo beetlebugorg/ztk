@@ -203,17 +203,34 @@ fn tabMargins(w: *Widget) geom.Insets {
     return tabsStyle(w).padding;
 }
 
-/// The top of the row of tabs.
-fn rowTop(w: *Widget) i32 {
-    return outer(w).top + tabMargins(w).top;
+/// The row of tabs is under the client area: `flex-direction:
+/// column-reverse` of the notebook, which `-tabposition s` of
+/// `ttk::style` gives (notebook.test 198376af5a).
+fn tabsBelow(w: *Widget) bool {
+    w.app.ensureStyle(w);
+    return w.style.flex.direction == .column_reverse;
 }
 
-/// The top of the client area: under the row of tabs and its margin, or
-/// above the bottom of the row by the negative margin of `::tabs`.
-fn clientTop(w: *Widget) i32 {
+/// The top of the row of tabs.
+fn rowTop(w: *Widget) i32 {
+    const o = outer(w);
+    const tm = tabMargins(w);
+    if (tabsBelow(w)) return w.geom.h - o.bottom - tm.bottom - rowHeight(w);
+    return o.top + tm.top;
+}
+
+/// The depth of the band of the tabs from its edge of the notebook to
+/// the client area: the row of tabs and its margin, less the negative
+/// margin of `::tabs` on the side of the client area.
+fn bandDepth(w: *Widget) i32 {
     const ts = tabsStyle(w);
-    const top = rowTop(w);
-    return @max(top, top + rowHeight(w) + ts.padding.bottom + @min(ts.flex.margin.bottom, 0));
+    const o = outer(w);
+    if (tabsBelow(w)) {
+        const edge = o.bottom + ts.padding.bottom;
+        return @max(edge, edge + rowHeight(w) + ts.padding.top + @min(ts.flex.margin.top, 0));
+    }
+    const edge = o.top + ts.padding.top;
+    return @max(edge, edge + rowHeight(w) + ts.padding.bottom + @min(ts.flex.margin.bottom, 0));
 }
 
 /// The inset of the page from the edge of the client area.
@@ -265,8 +282,9 @@ fn placeTabs(w: *Widget) i32 {
 /// The box of the client area, which `::client` paints.
 fn clientBox(w: *Widget) geom.Rect {
     const o = outer(w);
-    const top = clientTop(w);
-    return .{ .x = o.left, .y = top, .w = w.geom.w - o.horizontal(), .h = w.geom.h - top - o.bottom };
+    const band = bandDepth(w);
+    if (tabsBelow(w)) return .{ .x = o.left, .y = o.top, .w = w.geom.w - o.horizontal(), .h = w.geom.h - band - o.top };
+    return .{ .x = o.left, .y = band, .w = w.geom.w - o.horizontal(), .h = w.geom.h - band - o.bottom };
 }
 
 /// The area of the page: the client area inside its border and padding.
@@ -295,7 +313,7 @@ fn reqSize(w: *Widget) geom.Size {
     const tm = tabMargins(w);
     return .{
         .w = @max(cw + pad.horizontal() + ins.horizontal(), row + tm.horizontal()) + o.horizontal(),
-        .h = ch + pad.vertical() + ins.vertical() + clientTop(w) + o.bottom,
+        .h = ch + pad.vertical() + ins.vertical() + bandDepth(w) + (if (tabsBelow(w)) o.top else o.bottom),
     };
 }
 
@@ -537,7 +555,9 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         const at = indicatorAt(w);
         d.ind_valid = true;
         const th: i32 = 2;
-        try paint.styledBox(b, .{ .x = num.pxRound(at[0]), .y = top + row - th, .w = num.pxRound(at[1]), .h = th }, &ind);
+        // The indicator is on the side of the row next to the page.
+        const ind_y = if (tabsBelow(w)) top else top + row - th;
+        try paint.styledBox(b, .{ .x = num.pxRound(at[0]), .y = ind_y, .w = num.pxRound(at[1]), .h = th }, &ind);
     }
 }
 

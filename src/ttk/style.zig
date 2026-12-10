@@ -423,6 +423,12 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
         const p = style_mod.parsePadding(v) orelse return null;
         return .{ .part = "", .text = try std.fmt.allocPrint(a, "margin: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };
     }
+    if (eq(u8, opt, "-tabposition") and std.mem.endsWith(u8, st, "TNotebook")) {
+        // The tabs go under the pages for a position on the bottom edge:
+        // s, sw, or se. The other positions keep them on the top.
+        const below = v.len > 0 and v[0] == 's';
+        return .{ .part = "", .text = if (below) "flex-direction: column-reverse;" else "flex-direction: column;" };
+    }
     if (eq(u8, opt, "-tabmargins") and std.mem.endsWith(u8, st, "TNotebook")) {
         const p = style_mod.parsePadding(v) orelse return null;
         return .{ .part = "::tabs", .text = try std.fmt.allocPrint(a, "padding: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };

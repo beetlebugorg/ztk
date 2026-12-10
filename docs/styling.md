@@ -160,7 +160,7 @@ TButton.Accent:hover { background-color: #1d4ed8; }
 
 | Command | What it does in ztk |
 |---|---|
-| `configure STYLE ?-option VALUE ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-margin`, `-tabmargins` (of `TNotebook`), `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
+| `configure STYLE ?-option VALUE ...?` | Adds a rule. `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-margin`, `-tabmargins` and `-tabposition` (of `TNotebook`), `-font`, and `-indicatorcolor` change the look. Other options are stored for `lookup`. |
 | `map STYLE -option {STATES VALUE ...}` | Adds one rule for each pair. The first pair that matches wins, as in Tk. |
 | `lookup STYLE -option ?STATE? ?DEFAULT?` | Gives the value, as `wish` gives it. In the modern look, `-padding`, `-margin`, and `-tabmargins` give the value of the theme (see below). |
 | `layout STYLE ?SPEC?` | Gives the layout of `wish`. A new layout is stored and has no effect on the look. |
@@ -176,6 +176,7 @@ A theme of Tk puts space in some places, so a script with little `-padx` and `-p
 |---|---|---|---|
 | The tabs and the client area of a notebook, from its edge | `TNotebook { padding }` | `TNotebook -padding` | `8 4 8 8` |
 | Around the row of tabs | `TNotebook::tabs { padding }` | `TNotebook -tabmargins` | `4 0` |
+| The row of tabs under the client area | `TNotebook { flex-direction: column-reverse }` | `TNotebook -tabposition s` | |
 | The row of tabs centered, over the top edge of the client area | `TNotebook::tabs { justify-content: center; margin-bottom: -12px }` | | the macOS look |
 | The page, from the edge of the client area | `TNotebook::client { padding }` | | 8, inside a border of 1 |
 | Room for the focus ring of a button and a menu button | `TButton { margin }` | `TButton -margin` | `4 2` |
