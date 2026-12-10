@@ -491,10 +491,15 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
         const m = paint.fontMetrics(app, r.attrs.font);
         if (c.emb) |e| {
             if (!r.attrs.elide) {
-                const h = textembed.contentSize(w, e).h + 2 * e.pady;
+                const ch = textembed.contentSize(w, e).h;
                 switch (e.valign) {
-                    .baseline => asc = @max(asc, h),
-                    else => box_h = @max(box_h, h),
+                    // The pad at the bottom of a baseline embed goes below
+                    // the baseline.
+                    .baseline => {
+                        asc = @max(asc, ch + e.pady);
+                        desc = @max(desc, e.pady);
+                    },
+                    else => box_h = @max(box_h, ch + 2 * e.pady),
                 }
                 if (e.valign != .baseline) box_align = e.valign;
             }

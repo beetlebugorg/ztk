@@ -8200,7 +8200,7 @@ textWind.test	pass	textWind-5.1
 textWind.test	pass	textWind-5.2	
 textWind.test	pass	textWind-5.3	
 textWind.test	pass	textWind-5.4	
-textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {19 13 0 0} {19 5 7 17} | want: 0 1.2 {19 8 20 10} {39 5 7 17}
+textWind.test	pass	textWind-5.5	
 textWind.test	pass	textWind-6.1	
 textWind.test	fail	textWind-7.1	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
 textWind.test	fail	textWind-7.2	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
@@ -8209,20 +8209,20 @@ textWind.test	pass	textWind-8.2
 textWind.test	pass	textWind-9.1	
 textWind.test	pass	textWind-10.1	
 textWind.test	pass	textWind-10.2	
-textWind.test	fail	textWind-10.3	code 0/0,2: xyzzy {40 13 0 0} | want: {{bad window path name "gorp"}} {40 13 0 0}
-textWind.test	fail	textWind-10.4	code 0/0,2: {40 13 0 0} 1 | want: {{can't embed .t.f.f relative to .t}} {{window name "f" already exists in parent}} {40 13 0 0} 1
-textWind.test	fail	textWind-10.5	code 0/0,2: 1 | want: {{can't embed .t.f.f relative to .t}} 1
-textWind.test	fail	textWind-10.6	code 0/0,2: {40 13 0 0} | want: {{can't embed .t relative to .t}} {40 13 0 0}
-textWind.test	fail	textWind-10.7	code 0/0,2: {40 13 0 0} | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}} {40 13 0 0}
-textWind.test	fail	textWind-10.8	code 2/0,2:  | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}}
+textWind.test	pass	textWind-10.3	
+textWind.test	pass	textWind-10.4	
+textWind.test	pass	textWind-10.5	
+textWind.test	pass	textWind-10.6	
+textWind.test	pass	textWind-10.7	
+textWind.test	pass	textWind-10.8	
 textWind.test	pass	textWind-10.9	
-textWind.test	fail	textWind-10.10	code 0/0,2: {89 13 1 1} {90 5 7 17} | want: {89 5 126 20} {5 25 7 17}
+textWind.test	pass	textWind-10.10	
 textWind.test	pass	textWind-10.11	
 textWind.test	pass	textWind-10.12	
-textWind.test	fail	textWind-10.13	code 0/0,2: {89 5 131 20} {} | want: {89 5 126 20} {}
-textWind.test	fail	textWind-10.14	code 0/0,2: {89 5 131 220} {} | want: {89 5 126 102} {}
-textWind.test	fail	textWind-10.15	code 0/0,2: {5 22 250 220} {} | want: {5 22 210 85} {}
-textWind.test	fail	textWind-11.1	code 0/0,2: 30x20+89+5 | want: 30x20+119+55
+textWind.test	pass	textWind-10.13	
+textWind.test	pass	textWind-10.14	
+textWind.test	pass	textWind-10.15	
+textWind.test	pass	textWind-11.1	
 textWind.test	pass	textWind-11.2	
 textWind.test	pass	textWind-11.3	
 textWind.test	pass	textWind-11.4	
@@ -8230,11 +8230,11 @@ textWind.test	pass	textWind-11.5
 textWind.test	pass	textWind-12.1	
 textWind.test	pass	textWind-13.1	
 textWind.test	pass	textWind-13.2	
-textWind.test	fail	textWind-13.3	code 0/0,2: 5x5+21+12 {21 12 5 5} | want: 5x5+21+13 {21 13 5 5}
+textWind.test	pass	textWind-13.3	
 textWind.test	pass	textWind-13.4	
 textWind.test	pass	textWind-13.5	
 textWind.test	pass	textWind-13.6	
-textWind.test	fail	textWind-13.7	code 0/0,2: 5x15+21+6 {21 6 5 15} | want: 5x12+21+6 {21 6 5 12}
+textWind.test	pass	textWind-13.7	
 textWind.test	pass	textWind-13.8	
 textWind.test	pass	textWind-13.9	
 textWind.test	fail	textWind-14.1	code 2/0,2: modified removed updated unmapped | want: modified removed unmapped updated
@@ -8244,7 +8244,7 @@ textWind.test	pass	textWind-14.4
 textWind.test	pass	textWind-15.1	
 textWind.test	pass	textWind-15.2	
 textWind.test	fail	textWind-16.1	code 0/0,2: 1 | want: 0
-textWind.test	fail	textWind-16.2	code 0/0,2: 30x20+47+5 {47 5 30 20} 30x20+47+5 {47 5 30 20} | want: 30x20+47+5 {47 5 30 20} 30x20+47+35 {47 5 30 20}
+textWind.test	pass	textWind-16.2	
 textWind.test	pass	textWind-16.3	
 textWind.test	pass	textWind-16.4	
 textWind.test	pass	textWind-17.1	

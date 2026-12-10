@@ -606,9 +606,18 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, pl.dl.w, @min(pl.dl.h, bottom - top), pl.dl.ascent });
     }
     // An embed gives the box of its window or image.
+    // As a character, an embed at the end of a wrapped display line
+    // reaches the right edge, and the edges of the window cut it off.
     if (textembed.at(w, p)) |e| for (pl.dl.pieces) |pc| if (pc.emb == e) {
         const r = textembed.box(w, e, pl.dl, pc);
-        return try intsValue(it.alloc(), &.{ c.x + r.x - xoff, top + r.y, r.w, r.h });
+        const ex = c.x + r.x - xoff;
+        const ey = top + r.y;
+        const right: i64 = c.x + c.w;
+        const ends = pc.c1 >= pl.dl.c1 and pl.dl.c1 < d.buf.lineChars(p.line);
+        var ew: i64 = if (ends) @max(right - ex, r.w) else r.w;
+        ew = @max(@min(ew, right - ex), 0);
+        const eh = @max(@min(@as(i64, r.h), bottom - ey), 0);
+        return try intsValue(it.alloc(), &.{ ex, ey, ew, eh });
     };
     // The last character of a display line reaches the right edge of the
     // window, and one past that edge gets the edge and no width, as in Tk.
