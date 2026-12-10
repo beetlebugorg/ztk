@@ -69,6 +69,8 @@ pub const Quad = extern struct {
     /// (`Scene.nodes`). Node 0 is the root, with no change. A shader reads
     /// `shape` and `node` as one 32-bit word, the shape in its low 16 bits.
     node: u16 = 0,
+    /// A glyph: `mesh[0]` 1 for a subpixel glyph, with three texels
+    /// (red, green, and blue coverage) for each pixel.
     /// A mesh: the first index and the count of indices of its triangles
     /// in `Pages.mesh_idx`. `uv[0]` has the bits of a hash of its points,
     /// so two meshes with other points are two other quads.
@@ -778,6 +780,7 @@ fn drawGlyph(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
     const rx = pxFloor(q.rect[0]);
     const ry = pxFloor(q.rect[1]);
     const color = rgbOf(q.fill);
+    if (q.mesh[0] == 1) return drawLcdGlyph(alpha, q, pages, img, b);
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
@@ -787,6 +790,41 @@ fn drawGlyph(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) voi
             const cov = page[trow + @as(usize, @intCast(ux + x - rx))];
             if (cov == 0) continue;
             blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], color, q.fill[3] * (@as(f32, @floatFromInt(cov)) / 255) * q.params[3]);
+        }
+    }
+}
+
+/// Draws a subpixel glyph: each channel of the pixel blends with the
+/// coverage of its own texel. An image with alpha has no order of
+/// subpixels, so it takes the mean of the three as one coverage.
+fn drawLcdGlyph(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, b: [4]i32) void {
+    const page = pages.glyphs;
+    const stride: usize = @as(usize, img.width) * 4;
+    const ux: i32 = @intFromFloat(q.uv[0]);
+    const uy: i32 = @intFromFloat(q.uv[1]);
+    const rx = pxFloor(q.rect[0]);
+    const ry = pxFloor(q.rect[1]);
+    const color = rgbOf(q.fill);
+    const a = q.fill[3] * q.params[3];
+    var y = b[1];
+    while (y < b[3]) : (y += 1) {
+        const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+        const trow: usize = @as(usize, @intCast(uy + y - ry)) * pages.size;
+        var x = b[0];
+        while (x < b[2]) : (x += 1) {
+            const t = page[trow + @as(usize, @intCast(ux + (x - rx) * 3)) ..][0..3];
+            if (t[0] == 0 and t[1] == 0 and t[2] == 0) continue;
+            const dst = row[@as(usize, @intCast(x)) * 4 ..][0..4];
+            if (alpha) {
+                const mean = (@as(f32, @floatFromInt(t[0])) + @as(f32, @floatFromInt(t[1])) + @as(f32, @floatFromInt(t[2]))) / (3 * 255);
+                blend(alpha, dst, color, a * mean);
+                continue;
+            }
+            inline for (0..3) |i| {
+                const ca = a * @as(f32, @floatFromInt(t[i])) / 255;
+                const d: f32 = @floatFromInt(dst[i]);
+                dst[i] = @intFromFloat(std.math.clamp(@round(color[i] * 255 * ca + d * (1 - ca)), 0, 255));
+            }
         }
     }
 }

@@ -1,0 +1,1 @@
+- **Subpixel glyphs on X11** (ztk#2170): `Xft.rgba` and `Xft/RGBA` give subpixel glyphs for `rgb`, `bgr`, `vrgb`, and `vbgr` screens, with the filter of `Xft.lcdfilter`. Turned text, canvas text, and a window with alpha keep gray glyphs.

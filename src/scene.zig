@@ -1353,6 +1353,8 @@ pub const Builder = struct {
             q.fill = colorF(color);
             q.fill2 = q.fill;
             q.uv = ag.uv;
+            // A subpixel glyph: three texels for each pixel.
+            if (ag.lcd) q.mesh[0] = 1;
             try b.scene.quads.append(b.gpa, q);
         }
     }

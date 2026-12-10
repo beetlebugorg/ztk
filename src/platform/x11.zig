@@ -384,6 +384,7 @@ pub const X11 = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .external_images = true,
+        .lcd_text = true,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .setCursor = vSetCursor,

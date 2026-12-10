@@ -34,6 +34,7 @@ const font_mod = @import("font.zig");
 const raster = @import("raster.zig");
 const fontrender = @import("fontrender.zig");
 const hint = @import("hint.zig");
+const lcd = @import("lcd.zig");
 const AtlasPatch = @import("../scene.zig").AtlasPatch;
 const Font = font_mod.Font;
 
@@ -45,6 +46,8 @@ pub const AtlasGlyph = struct {
     top: f32,
     w: f32,
     h: f32,
+    /// Three texels for each pixel: red, green, and blue coverage.
+    lcd: bool = false,
 };
 
 /// A glyph image: its font, its glyph, its offset in quarter pixels in x
@@ -149,8 +152,12 @@ pub const Atlas = struct {
             const us = font.unitScale();
             const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
             const xf: raster.Xf = .{ .a = us, .c = us * shear, .d = -us, .e = sub_x };
-            if (g.hint == .none) break :bm try raster.rasterizeXf(gpa, o, xf);
-            break :bm try hinted(gpa, o, xf, g.hint, font.slant);
+            const sub = g.rgba != .none and g.antialias and !font.face.pixel;
+            if (g.hint == .none and !sub) break :bm try raster.rasterizeXf(gpa, o, xf);
+            const pts = try devicePoints(gpa, o, xf, g.hint, font.slant);
+            defer gpa.free(pts);
+            if (sub) break :bm try lcd.render(gpa, pts, o.contour_ends, g.rgba, g.lcdfilter);
+            break :bm try raster.rasterizeXf(gpa, .{ .points = pts, .contour_ends = o.contour_ends }, .{ .a = 1, .d = 1 });
         };
         // A pixel font, and the glyphs with no anti-aliasing: a pixel is
         // full when the outline covers half of it or more.
@@ -160,20 +167,21 @@ pub const Atlas = struct {
         return bm;
     }
 
-    /// The image of an outline with its edges on whole pixels
-    /// (`hint.zig`). Each style hints the y axis. `medium` and `full` also
-    /// hint the x axis and put the origin on a whole pixel, except for a
-    /// slanted glyph, which has no vertical edges.
-    fn hinted(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool) !raster.Bitmap {
+    /// The points of an outline in device pixels, with the edges on
+    /// whole pixels for a hint style (`hint.zig`). Each style hints the y
+    /// axis. `medium` and `full` also hint the x axis and put the origin
+    /// on a whole pixel, except for a slanted glyph, which has no
+    /// vertical edges. The caller frees the points.
+    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool) ![]@import("ttf.zig").Point {
         var xf = xf0;
-        const both = style != .slight and !slant;
+        const both = (style == .medium or style == .full) and !slant;
         if (both) xf.e = @round(xf.e);
         const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
-        defer gpa.free(pts);
+        errdefer gpa.free(pts);
         for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
-        try hint.snap(gpa, pts, o.contour_ends, .y);
+        if (style != .none) try hint.snap(gpa, pts, o.contour_ends, .y);
         if (both) try hint.snap(gpa, pts, o.contour_ends, .x);
-        return raster.rasterizeXf(gpa, .{ .points = pts, .contour_ends = o.contour_ends }, .{ .a = 1, .d = 1 });
+        return pts;
     }
 
     /// Sets the options of the rasterizer. A change starts the glyph page
@@ -261,7 +269,8 @@ pub const Atlas = struct {
                 @memcpy(a.pixels[dst..][0..bm.width], bm.pixels[y * bm.width ..][0..bm.width]);
             }
             entry.uv = .{ @floatFromInt(a.cursor_x), @floatFromInt(a.shelf_y), @floatFromInt(bm.width), @floatFromInt(bm.height) };
-            entry.w = @floatFromInt(bm.width);
+            entry.w = @floatFromInt(if (bm.lcd) bm.width / 3 else bm.width);
+            entry.lcd = bm.lcd;
             entry.h = @floatFromInt(bm.height);
             try a.pending.append(a.gpa, .{ a.cursor_x, a.shelf_y, bm.width, bm.height });
             a.cursor_x += bm.width + 1;

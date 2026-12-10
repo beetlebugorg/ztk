@@ -971,6 +971,10 @@ pub const Platform = struct {
         /// view draws its frame from the image page of the atlas, at a
         /// smaller scale when the frame is larger than the page.
         external_images: bool = false,
+        /// The target of each window draws subpixel glyphs: the CPU
+        /// renderer on an opaque window (ztk#2170). The core asks for
+        /// them only then, and gray glyphs on the other targets.
+        lcd_text: bool = false,
         /// With `setMaterials`: false for a window that shows no material,
         /// such as a window of the CPU renderer of Windows, with no alpha.
         /// The app then paints the background in place of a hole. With no
