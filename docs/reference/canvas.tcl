@@ -1243,6 +1243,34 @@ command canvas {
         error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {NONE}
     }
 
+    subcommand snap {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME snap X Y ?-radius PX? ?-targets LIST? ?-exclude TAGORID? ?-tags TAGORID? ?-visible BOOLEAN? ?-unlocked BOOLEAN? ?-box {X0 Y0 X1 Y1}? ?-all?}
+        summary {Gives the best snap of a canvas point to the items near it.}
+        description {
+            Looks for targets within `-radius` window pixels of the canvas point X Y (default 8, at each zoom). The targets are the kinds of `-targets` (default each one):
+
+            - `point`: the end points of the commands of a shape. `midpoint`: the middle of each segment.
+            - `corner`, `edgecenter`, `center`: the corners, the middles of the edges, and the center of the box of an item.
+            - `crossing`: the crossings of the outlines of two items. `nearest`: the nearest point of an outline.
+            - `baseline`: the nearest point of the base line of a line of a text.
+
+            The best target is the nearest one of a kind other than `nearest`; only with none of them is it the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
+
+            `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
+        }
+        returns {A dictionary, a list of dictionaries with `-all`, or an empty string.}
+        see {{canvas pick} {ztk::canvas}}
+        example {
+            canvas .sn
+            .sn create rectangle 10 10 50 50
+            .sn create line 0 30 100 30
+            list [dict get [.sn snap 49 12] kind] [dict get [.sn snap 11 32 -targets crossing] y]
+        } {corner 30.0}
+        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, or baseline} NONE
+        error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -box, -exclude, -radius, -tags, -targets, -unlocked, or -visible} NONE
+    }
+
     subcommand postscript {
         since 1.0.0-beta.10
         synopsis {PATHNAME postscript ?OPTION VALUE ...?}

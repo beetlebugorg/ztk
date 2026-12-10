@@ -64,6 +64,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "bulk")) return try @import("bulk.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "svg")) return try @import("export.zig").svgCommand(w, it, args);
     if (std.mem.eql(u8, sub, "pdf")) return try @import("export.zig").pdfCommand(w, it, args);
+    if (std.mem.eql(u8, sub, "snap")) return try @import("snapcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "pick")) return try @import("pickcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
