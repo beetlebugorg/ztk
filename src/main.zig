@@ -82,6 +82,7 @@ const usage =
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
     \\  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
     \\  --help, -h               print this text
+    \\  -help                    print the options of Tk's command line and stop, as wish does
     \\
 ;
 
@@ -1015,6 +1016,11 @@ fn mainHost(init: std.process.Init) !void {
             // of the script, such as -demo.
             rest = args[i..];
             break;
+        } else if (script == null and ztk.tkload.isHelp(a)) {
+            // `-help`, as in wish: the options of Tk, then the end.
+            err.print("application-specific initialization failed: {s}\n", .{ztk.tkload.options_help}) catch {};
+            err.flush() catch {};
+            std.process.exit(1);
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
             err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
