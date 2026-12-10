@@ -234,6 +234,11 @@ fn canvasUsers(app: *App, name: []const u8) usize {
 /// that loads Tk.
 var test_types: bool = false;
 
+/// True when the image types of the Tk test suite are on.
+pub fn testTypesOn() bool {
+    return test_types;
+}
+
 /// `::ztk::priv::testimages on|off`: the image types of the Tk test suite.
 pub fn cmdTestImages(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len != 2) return it.wrongArgs("::ztk::priv::testimages on|off");

@@ -1607,7 +1607,7 @@ fn imageRect(it: *const ItemT, ph: *const image_mod.Photo, c: []const f64) [4]f6
 /// that holds the changed parts of each of its test images, and each
 /// image item draws the part of it in that box.
 fn testDisplay(w: *Widget, item: *const ItemT, ph: *const image_mod.Photo, c: []const f64) void {
-    var u: ?[4]f64 = null;
+    var u: ?[4]f64 = canvas.dataOf(w).test_damage;
     var oi = canvas.dataOf(w).order.iterator();
     while (oi.next()) |other| {
         if (other.type != .image) continue;

@@ -17,6 +17,7 @@ const bitmaps = @import("bitmaps.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
+const canvas = @import("canvas.zig");
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
@@ -529,6 +530,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     errdefer d.order.remove(gpa, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
+    canvas.testDamage(w, item);
     changed(w);
     return .{ .int = item.id };
 }
@@ -536,6 +538,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
+    canvas.testDamage(w, item);
     const gpa = w.app.gpa;
     if (d.current == item) d.current = null;
     if (d.focus_item == item) d.focus_item = null;

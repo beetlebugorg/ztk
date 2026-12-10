@@ -335,6 +335,11 @@ pub const ItemT = struct {
 };
 
 pub const Data = struct {
+    /// The box of the items that the next paint draws again for a new or
+    /// a deleted item, in canvas units: the test images of the Tk suite
+    /// log their part of it (`image.zig`). Null when the test image types
+    /// are off.
+    test_damage: ?[4]f64 = null,
     /// Bottom first.
     /// The display order of the items (`order.zig`).
     order: order_mod.Order(ItemT) = .{},
@@ -682,6 +687,16 @@ pub fn optionText(item: *const ItemT, name: []const u8) ?[]const u8 {
     return null;
 }
 
+/// A new or a deleted item: the next paint draws its box again, and the
+/// test images under it log the part they draw (canvImg-7.1).
+pub fn testDamage(w: *Widget, item: *ItemT) void {
+    if (!@import("../image.zig").testTypesOn()) return;
+    const b = @import("extent.zig").itemBox(w, item) orelse return;
+    const f = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+    const d = dataOf(w);
+    d.test_damage = if (d.test_damage) |v| .{ @min(v[0], f[0]), @min(v[1], f[1]), @max(v[2], f[2]), @max(v[3], f[3]) } else f;
+}
+
 /// The count of the image items of each canvas whose `-image` is `name`.
 pub fn imageUsers(app: *App, name: []const u8) usize {
     var n: usize = 0;
@@ -760,6 +775,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const st = anim.shown(app, w);
     try paint.box(w, b, st);
     const d = dataOf(w);
+    defer d.test_damage = null;
     syncViews(w);
     reportViews(w, false);
     const i = inset(w);
