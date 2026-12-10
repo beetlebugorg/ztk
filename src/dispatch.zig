@@ -176,6 +176,40 @@ fn pointerEvent(app: *App, t: bind.EventType, w: *Widget, x: f32, y: f32, mods: 
     };
 }
 
+/// A widget and a place in the coordinates of its toplevel.
+pub const Hit = struct { widget: *Widget, x: i32, y: i32 };
+
+/// The widget at a point of the screen: the toplevels from the top of the
+/// stack (`wm stackorder` gives the main window, then app.tops from the
+/// bottom), then the main window, as Tk_CoordsToWindow of tkWindow.c.
+pub fn widgetAtRoot(app: *App, rx: i64, ry: i64) ?Hit {
+    var i = app.tops.items.len;
+    while (i > 0) {
+        i -= 1;
+        const t = app.tops.items[i];
+        if (!t.alive() or app.wmOf(t).withdrawn or !t.mapped) continue;
+        if (hitIn(app, t, rx, ry)) |h| return h;
+    }
+    const root = app.root orelse return null;
+    if (!root.alive()) return null;
+    return hitIn(app, root, rx, ry);
+}
+
+fn hitIn(app: *App, top: *Widget, rx: i64, ry: i64) ?Hit {
+    const off = @import("wm.zig").rootOffset(app, top);
+    const x = rx - off.x;
+    const y = ry - off.y;
+    if (x < 0 or y < 0 or x >= top.geom.w or y >= top.geom.h) return null;
+    return .{ .widget = widgetAt(top, @intCast(x), @intCast(y)), .x = @intCast(x), .y = @intCast(y) };
+}
+
+/// After a toplevel with the pointer goes away, the window under the
+/// pointer gets Enter, as in Tk (bug b1d115fa60, event-9.1 of event.test).
+pub fn reenter(app: *App, rx: i64, ry: i64) void {
+    const h = widgetAtRoot(app, rx, ry) orelse return;
+    updateHover(app, h.widget, @floatFromInt(h.x), @floatFromInt(h.y), .{}, 0);
+}
+
 /// Moves the hover to `under`: Leave for the old widget, Enter for the new one.
 fn updateHover(app: *App, under: ?*Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
     const d = &app.dispatch;
@@ -729,6 +763,13 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             ry +|= n.geom.y;
         }
         app.dispatch.pointer = .{ .x = rx +| ev.x, .y = ry +| ev.y };
+        // The widget under the new place gets the hover, with Leave and
+        // Enter, as a move of the pointer of the system gives in Tk.
+        const top = w.toplevel();
+        const at = app.dispatch.pointer;
+        if (top.alive() and at.x >= 0 and at.y >= 0 and at.x < top.geom.w and at.y < top.geom.h) {
+            updateHover(app, widgetAt(top, at.x, at.y), @floatFromInt(at.x), @floatFromInt(at.y), .{}, 0);
+        }
     }
     return Value.empty;
 }
