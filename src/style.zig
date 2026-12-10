@@ -2308,11 +2308,10 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         if (argv.len == 3) {
             const name = try it.str(argv[2]);
             if (!themes.valid(name)) return it.fail("bad theme \"{s}\": must be {s}", .{ name, themes.choices });
-            const ttk_name = if (std.mem.eql(u8, name, "modern")) "default" else name;
-            _ = try @import("ttk/style.zig").useTheme(app, ttk_name);
+            _ = try @import("ttk/style.zig").useTheme(app, name);
             return ztcl.Value.empty;
         }
-        return stringResult(it, if (app.classic_look) "classic" else if (app.skin) |k| themes.list[k].name else "modern");
+        return stringResult(it, if (app.tk_look) |t| @tagName(t) else if (app.skin) |k| themes.list[k].name else "modern");
     }
     if (std.mem.eql(u8, sub, "themes")) {
         // `ztk::style themes`: the name of each theme, Ember first.

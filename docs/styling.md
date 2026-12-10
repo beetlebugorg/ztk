@@ -110,8 +110,9 @@ A change of a setting of accessibility applies the rules again at once, and `.` 
 
 | Theme | Look |
 |---|---|
-| `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme, with the native touches of the platform (Fluent on Windows, Aqua on macOS). `ttk::style theme use default`, `clam`, and `alt` select it. |
+| `modern` | Round corners, an accent color, overlay scrollbars, and a dark scheme, with the native touches of the platform (Fluent on Windows, Aqua on macOS). |
 | `classic` | The reliefs and the gray of Tk on X11, with square corners. |
+| `default`, `clam`, `alt` | For old scripts: the geometry of the classic look, with the colors of the theme of that name of Tk. A script that measures a themed widget in one of them gets the sizes of Tk. |
 | `ember` | The default. The modern widgets in the design of Ember (below). It looks the same on each platform. |
 | `pixel` | The console games of the 1980s: the pixel font Press Start 2P, lines of 2 pixels, corners in steps of 2 pixels, hard shadows, and a palette of its own. The panels, the menus, and the dialogs are text boxes. A light and a dark scheme. |
 | `mono` | The desktops of the late 1980s in black and white: lines of 1 pixel, round buttons, square boxes with a hard shadow of 1 pixel, a thick ring on the default button, and a selection in reverse. The dark scheme is the reverse. |

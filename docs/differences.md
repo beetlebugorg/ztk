@@ -84,7 +84,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `ttk::style layout` and `element create` store their data with no effect on the look, because CSS gives the look of each part ([ttk::style](styling.md#ttkstyle)). A layout of the script sets the requested size of a widget when ztk knows the size of each element of it: image elements, `border`, `padding`, and `null`.
 - In `ttk::style map`, a pair with more states wins over an earlier pair with fewer states. Tk takes the earlier pair.
 - The states `active` and `hover` are one flag.
-- The themes `default`, `clam`, and `alt` have the modern look.
+- The themes `default`, `clam`, and `alt` have the geometry of the classic look, with the colors of the theme of that name of Tk. Their elements are those of the classic look: a `clam` button has no gradient.
 
 ### Behavior
 

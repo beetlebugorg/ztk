@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const themes = @import("themes/themes.zig");
+const TkLook = @import("ttk/style.zig").Tk;
 const num = @import("base/num.zig");
 const compact = @import("compact.zig");
 const scriptpaths = @import("scriptpaths.zig");
@@ -183,6 +184,8 @@ pub const App = struct {
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
+    /// The theme of Tk of the look, or null for the modern look.
+    tk_look: ?TkLook = null,
     /// The theme over the modern sheet (an index of `themes.list`), such
     /// as Ember, in place of the sheet of the platform. Null for the
     /// modern and classic looks.
@@ -697,13 +700,16 @@ pub const App = struct {
         app.contrast_sheet = app.styles.add(.platform, "system-contrast", w.buffered()) catch 0;
     }
 
-    /// Changes the theme sheets to the classic look, the modern look, or
-    /// a theme of `themes.list` (`skin`), such as Ember. A theme of the
-    /// list is the same on each platform: its sheet takes the place of
-    /// the sheet of the platform, over the modern sheet.
-    pub fn setLook(app: *App, classic: bool, skin: ?u8) !void {
+    /// Changes the theme sheets to the look of a theme of Tk (`tk`), the
+    /// modern look, or a theme of `themes.list` (`skin`), such as Ember. A
+    /// theme of the list is the same on each platform: its sheet takes the
+    /// place of the sheet of the platform, over the modern sheet. Each
+    /// theme of Tk has the sheet of the classic look, and `default`,
+    /// `clam`, and `alt` add the colors and borders of their own.
+    pub fn setLook(app: *App, tk: ?TkLook, skin: ?u8) !void {
+        const classic = tk != null;
         const want: ?u8 = if (classic) null else skin;
-        if (classic == app.classic_look and std.meta.eql(want, app.skin)) return;
+        if (std.meta.eql(tk, app.tk_look) and std.meta.eql(want, app.skin)) return;
         if (app.theme_sheet != 0) app.styles.remove(app.theme_sheet);
         if (app.platform_sheet != 0) app.styles.remove(app.platform_sheet);
         if (app.skin_sheet != 0) app.styles.remove(app.skin_sheet);
@@ -711,10 +717,18 @@ pub const App = struct {
         app.platform_sheet = 0;
         app.skin_sheet = 0;
         app.classic_look = classic;
+        app.tk_look = tk;
         app.fonts.setWholeAdvances(classic);
         app.skin = want;
-        if (classic) {
-            app.theme_sheet = try app.styles.add(.theme, "classic", @embedFile("themes/classic.css"));
+        if (tk) |t| {
+            const classic_css = @embedFile("themes/classic.css");
+            const text = switch (t) {
+                .classic => classic_css,
+                .default => classic_css ++ @embedFile("themes/tk-default.css"),
+                .clam => classic_css ++ @embedFile("themes/tk-default.css") ++ @embedFile("themes/tk-clam.css"),
+                .alt => classic_css ++ @embedFile("themes/tk-default.css") ++ @embedFile("themes/tk-alt.css"),
+            };
+            app.theme_sheet = try app.styles.add(.theme, @tagName(t), text);
         } else {
             app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
             if (want) |k| {

@@ -16,7 +16,7 @@ command ttk::style {
     }
     difference {`configure`, `map`, and `lookup` change the look only for the options of the list above, through CSS. `layout` and `element create` have no effect on the look.}
     difference {In `map`, a pair with more states wins over an earlier pair with fewer states. Tk 8.6.16 uses the first pair that matches.}
-    difference {The themes `default`, `clam`, and `alt` have the modern look of ztk. The theme `classic` has the look of Tk on X11.}
+    difference {The themes `classic`, `default`, `clam`, and `alt` have the geometry of Tk on X11, and `default`, `clam`, and `alt` have the colors of the theme of that name of Tk. Their elements are those of `classic`: a `clam` button has no gradient. The theme `modern` and the themes of ztk, such as `ember`, have the look of ztk.}
     difference {The errors of `ttk::style` have the error code `NONE`, except the errors of a wrong count of arguments of `ttk::style`, `lookup`, `layout`, `theme`, and `element`. Tk 8.6.16 gives a code such as `TTK LOOKUP THEME` or `TCL WRONGARGS`.}
     difference {`configure STYLE` gives the options in the order of the script. Tk 8.6.16 gives them in another order.}
     difference {`layout` accepts each option of an element with no check. `element create` accepts an image spec with no image and a theme that does not exist. Tk 8.6.16 gives an error for each one.}
@@ -107,7 +107,7 @@ command ttk::style {
         synopsis {ttk::style theme create THEME ?-parent PARENT? ?-settings SCRIPT?}
         summary {Lists, changes, and makes the themes.}
         description {
-            `names` gives the name of each theme: `ember`, `clam`, `alt`, `default`, and `classic`, and the themes of the script. `use` with no THEME gives the current theme: `ember` at the start, the default look of ztk. With THEME, it makes THEME the theme of each themed widget.
+            `names` gives the name of each theme: `clam`, `alt`, `default`, and `classic` of Tk, `ember`, the other themes of ztk, and `modern`, and the themes of the script. `use` with no THEME gives the current theme: `ember` at the start, the default look of ztk. With THEME, it makes THEME the theme of each themed widget.
 
             `create` makes a new theme with the styles of PARENT, or of the theme `default` with no PARENT. `settings THEME SCRIPT` runs SCRIPT with THEME as the current theme of the `ttk::style` commands, so a `configure` in it changes the styles of THEME.
         }

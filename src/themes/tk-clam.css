@@ -1,0 +1,43 @@
+/* Copyright (c) 2026 Jeremy Collins
+   The theme `clam` of Tk, over classic.css and tk-default.css: the warm
+   gray of the theme `clam` of `wish` 8.6.16 (from `ttk::style lookup`). */
+TFrame, TLabel, TLabelframe, TButton, TCheckbutton, TRadiobutton, TMenubutton, TNotebook, TScale, TScrollbar, TPanedwindow, TProgressbar, TSeparator, TSizegrip {
+  background-color: #dcdad5;
+}
+
+TButton:hover, TMenubutton:hover, TCheckbutton:hover, TRadiobutton:hover {
+  background-color: #eeebe7;
+}
+
+TButton:active {
+  background-color: #bab5ab;
+}
+
+TEntry::selection, TCombobox::selection, TSpinbox::selection, Treeview::selection {
+  background-color: #9e9a91;
+  color: #ffffff;
+}
+
+TEntry:focus::selection, TCombobox:focus::selection, TSpinbox:focus::selection, Treeview:focus::selection {
+  background-color: #4a6984;
+}
+
+TCheckbutton:checked::indicator, TCheckbutton:indeterminate::indicator, TRadiobutton:checked::indicator {
+  background-color: #5895bc;
+}
+
+TProgressbar::trough, TScrollbar::trough {
+  background-color: #bab5ab;
+}
+
+TProgressbar::bar {
+  background-color: #dcdad5;
+}
+
+TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled {
+  background-color: #bab5ab;
+}
+
+TNotebook::tab-selected {
+  background-color: #dcdad5;
+}

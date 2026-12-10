@@ -1,0 +1,8 @@
+/* Copyright (c) 2026 Jeremy Collins
+   The theme `alt` of Tk, over classic.css and tk-default.css: the colors
+   of the theme `alt` of `wish` 8.6.16 (from `ttk::style lookup`), which
+   are those of `default` but for its check marks. */
+TCheckbutton:checked::indicator, TCheckbutton:indeterminate::indicator, TRadiobutton:checked::indicator {
+  color: #000000;
+  background-color: #ffffff;
+}
