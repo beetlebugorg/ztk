@@ -727,6 +727,21 @@ fn addWidgetExamples(b: *std.Build, target: std.Build.ResolvedTarget, optimize: 
     b.step("widget-examples", "Build the Zig examples of the widget pages (examples/widgets/zig/)").dependOn(&b.addInstallArtifact(exe, .{}).step);
 }
 
+/// `zig build doc-snippets -Ddoc-snippets=FILE`: compiles the file of the
+/// Zig snippets of the docs that tools/doc-snippets.tcl writes.
+fn addDocSnippets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, m: Built) void {
+    const step = b.step("doc-snippets", "Compile the Zig snippets of the docs (tools/doc-snippets.tcl)");
+    const file = b.option([]const u8, "doc-snippets", "The file of tools/doc-snippets.tcl") orelse return;
+    const exe = b.addExecutable(.{ .name = "ztk-doc-snippets", .use_llvm = m.use_llvm, .use_lld = m.use_lld, .root_module = b.createModule(.{
+        .root_source_file = .{ .cwd_relative = file },
+        .target = target,
+        .optimize = optimize,
+        .link_libc = m.libc,
+        .imports = &.{.{ .name = "ztk", .module = m.ztk }},
+    }) });
+    step.dependOn(&b.addInstallArtifact(exe, .{}).step);
+}
+
 /// The targets of `ztk bundle --target`, and of `zig build runtimes`.
 // No aarch64-windows: the file layer of ztcl has Windows for x86-64 only.
 const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-macos", "aarch64-macos", "x86_64-windows" };
@@ -922,6 +937,7 @@ pub fn build(b: *std.Build) void {
     addLibztk(b, target, optimize, cfg, strip, shaders);
     addBindings(b, cfg, shaders);
     addWidgetExamples(b, target, optimize, main_ztk);
+    addDocSnippets(b, target, optimize, main_ztk);
 
     const run = b.addRunArtifact(exe);
     run.addPassthruArgs();

@@ -115,8 +115,8 @@ nb, _ := ztk.NewNotebook(ztk.Root(), ztk.NotebookOptions{})
 nb.Pack(ztk.Pack{})
 general, _ := ztk.NewFrame(nb.Widget, ztk.FrameOptions{})
 advanced, _ := ztk.NewFrame(nb.Widget, ztk.FrameOptions{})
-nb.Add(general.Widget, ztk.Tab{Text: ztk.Ptr("General")})
-nb.Add(advanced.Widget, ztk.Tab{Text: ztk.Ptr("Advanced")})
+nb.Add(general.Widget, ztk.NotebookTabOptions{Text: ztk.Ptr("General")})
+nb.Add(advanced.Widget, ztk.NotebookTabOptions{Text: ztk.Ptr("Advanced")})
 nb.Select(advanced.Widget)
 ```
 
@@ -127,8 +127,8 @@ let nb = ztk.notebook(&ztk.root(), NotebookOptions::default())?;
 nb.w.pack(Pack::default())?;
 let general = ztk.frame(&nb.w, FrameOptions::default())?;
 let advanced = ztk.frame(&nb.w, FrameOptions::default())?;
-nb.add(&general.w, Tab { text: Some("General".into()), ..Default::default() })?;
-nb.add(&advanced.w, Tab { text: Some("Advanced".into()), ..Default::default() })?;
+nb.add(&general.w, &NotebookTabOptions { text: Some("General".into()), ..Default::default() })?;
+nb.add(&advanced.w, &NotebookTabOptions { text: Some("Advanced".into()), ..Default::default() })?;
 nb.select(&advanced.w)?;
 ```
 

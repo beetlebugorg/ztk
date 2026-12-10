@@ -238,6 +238,7 @@ T is a string, a bool, an integer, or a float. A bool is "1" or "0" in Tcl, the 
 <!-- tabs -->
 
 <!-- tab: Tcl -->
+<!-- check: skip -->
 
 ```tcl
 pack .f.l -side left -fill x -expand 1
@@ -245,6 +246,7 @@ grid .f.e -row 1 -column 2 -sticky nsew
 ```
 
 <!-- tab: Zig -->
+<!-- check-setup: const l = try ztk.Label.create(&ui, ui.root(), .{}); const e = try ztk.Entry.create(&ui, ui.root(), .{}); -->
 
 ```zig
 try l.pack(.{ .side = .left, .fill = .x, .expand = true });
@@ -252,6 +254,7 @@ try e.grid(.{ .row = 1, .column = 2, .sticky = "nsew" });
 ```
 
 <!-- tab: Go -->
+<!-- check-setup: l, _ := ztk.NewLabel(ztk.Root(), ztk.LabelOptions{}); e, _ := ztk.NewEntry(ztk.Root(), ztk.EntryOptions{}) -->
 
 ```go
 l.Pack(ztk.Pack{Side: ztk.SideLeft, Fill: ztk.FillX, Expand: ztk.Ptr(true)})
@@ -259,10 +262,11 @@ e.Grid(ztk.Grid{Row: ztk.Ptr(1), Column: ztk.Ptr(2), Sticky: ztk.Ptr("nsew")})
 ```
 
 <!-- tab: Rust -->
+<!-- check-setup: let l = ztk.label(&ztk.root(), LabelOptions::default())?; let e = ztk.entry(&ztk.root(), EntryOptions::default())?; -->
 
 ```rust
 l.w.pack(Pack { side: Some(Side::Left), fill: Some(Fill::X), expand: Some(true), ..Default::default() })?;
-e.w.grid(Grid { row: Some(1), column: Some(2), sticky: Some("nsew".into()) })?;
+e.w.grid(Grid { row: Some(1), column: Some(2), sticky: Some("nsew".into()), ..Default::default() })?;
 ```
 
 <!-- end tabs -->

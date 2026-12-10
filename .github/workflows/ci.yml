@@ -838,6 +838,8 @@ jobs:
           zig build
           zig build widget-examples
           zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict
+      - name: Check the snippets of the tab groups of the docs in Zig, Go, and Rust
+        run: zig-out/bin/ztk --headless --allow file,channels,exec,env,webview tools/doc-snippets.tcl -strict
 
   report:
     name: Report a failure of the full run

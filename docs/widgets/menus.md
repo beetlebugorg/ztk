@@ -69,6 +69,7 @@ menu .bar.file -tearoff 0
 ```
 
 <!-- tab: Zig -->
+<!-- check-setup: const App = struct { fn open(_: *App, _: ztk.Press) void {} }; var app: App = .{}; -->
 
 ```zig
 const bar = try ztk.Menu.create(&ui, ui.root(), .{ .tearoff = false });
@@ -81,6 +82,7 @@ try bar.attach(ui.root());
 ```
 
 <!-- tab: Go -->
+<!-- check-setup: openFile := func() {} -->
 
 ```go
 bar, _ := ztk.NewMenu(ztk.Root(), ztk.MenuOptions{Tearoff: ztk.Ptr(false)})
@@ -94,6 +96,7 @@ bar.Attach(ztk.Root())
 ```
 
 <!-- tab: Rust -->
+<!-- check-setup: fn open_file() {} -->
 
 ```rust
 let bar = ztk.menu(&ztk.root(), MenuOptions { tearoff: Some(false), ..Default::default() })?;
