@@ -287,7 +287,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const p = try it.str(argv[2]);
         if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
         const name = try it.str(argv[3]);
-        const c = geom.Color.parseTk(name) orelse return it.fail("unknown color name \"{s}\"", .{name});
+        const c = geom.Color.parseTk(name) orelse return options.colorError(it, name);
         const vals = [_]Value{ .{ .int = @as(i64, c.r) * 257 }, .{ .int = @as(i64, c.g) * 257 }, .{ .int = @as(i64, c.b) * 257 } };
         return try ztcl.value.newList(it.alloc(), &vals);
     }

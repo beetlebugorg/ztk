@@ -1517,10 +1517,10 @@ color.test	skip	color-2.4	colorsFree
 color.test	skip	color-2.5	colorsFree
 color.test	skip	color-2.6	colorsFree
 color.test	skip	color-2.7	colorsFree
-color.test	fail	color-2.8	code 1/1: unknown color name "#abcg" | want: invalid color name "#abcg"
-color.test	fail	color-2.9	code 1/1: unknown color name "#aabbccz" | want: invalid color name "#aabbccz"
-color.test	fail	color-2.10	code 1/1: unknown color name "#abz" | want: invalid color name "#abz"
-color.test	fail	color-2.11	code 1/1: unknown color name "#12345g" | want: invalid color name "#12345g"
+color.test	pass	color-2.8	
+color.test	pass	color-2.9	
+color.test	pass	color-2.10	
+color.test	pass	color-2.11	
 color.test	skip	color-3.1	colorsFree
 color.test	skip	color-3.2	colorsFree
 color.test	skip	color-3.3	colorsFree

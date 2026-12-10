@@ -380,7 +380,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const o = try it.str(rest[1]);
             if (!std.mem.eql(u8, o, "-background")) return it.fail("bad option \"{s}\": must be -background", .{o});
             const ct = try it.str(rest[2]);
-            const c = geom.Color.parseTk(ct) orelse return it.fail("unknown color name \"{s}\"", .{ct});
+            const c = geom.Color.parseTk(ct) orelse return @import("options.zig").colorError(it, ct);
             outside = .{ c.r, c.g, c.b, 255 };
         }
         break :blk rotate(gpa, in, deg, outside) catch |e| switch (e) {
