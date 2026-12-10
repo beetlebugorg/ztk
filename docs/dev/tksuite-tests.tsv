@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x1c2000
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,7 +167,7 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x1c2000
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0xa62000
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x1cd000" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0xa6e800" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x1c2000
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x1c2000
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2861446
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2015191
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2861446672
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2015191327
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2861446
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2015191
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,13 +2298,13 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2861446672
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2015191327
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
 focus.test	pass	focus-1.1	
 focus.test	skip	focus-1.2	altDisplay
-focus.test	fail	focus-1.3	code 0/0,2: .t.b3 | want: 
+focus.test	pass	focus-1.3	
 focus.test	pass	focus-1.4	
 focus.test	pass	focus-1.5	
 focus.test	pass	focus-1.6	
@@ -2313,18 +2313,18 @@ focus.test	pass	focus-1.8
 focus.test	pass	focus-1.9	
 focus.test	pass	focus-1.10	
 focus.test	pass	focus-1.11	
-focus.test	fail	focus-1.12	code 0/0,2: .t | want: 
+focus.test	pass	focus-1.12	
 focus.test	pass	focus-1.13	
 focus.test	skip	focus-1.14	altDisplay
 focus.test	pass	focus-1.15	
 focus.test	pass	focus-1.16	
 focus.test	pass	focus-1.17	
-focus.test	fail	focus-1.18	code 1/0: bad window path name "" | want: 
-focus.test	fail	focus-1.19	code 0/0,2: .t.b1 .t.b1 | want: {} .t.b1
+focus.test	pass	focus-1.18	
+focus.test	pass	focus-1.19	
 focus.test	pass	focus-1.20	
 focus.test	pass	focus-1.21	
 focus.test	pass	focus-1.22	
-focus.test	fail	focus-1.23	code 0/0,2: .t.b1 .t.b1 | want: .b .t.b1
+focus.test	pass	focus-1.23	
 focus.test	pass	focus-1.24	
 focus.test	pass	focus-1.25	
 focus.test	skip	focus-2.1	nonPortable
@@ -2802,7 +2802,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x9bc000" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x652800" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -3049,7 +3049,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: º | want: foo
+grid.test	fail	grid-10.20	code 0/0,2:     | want: foo
 grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -8410,7 +8410,7 @@ unixEmbed.test	skip	unixEmbed-2.3	testembed
 unixEmbed.test	skip	unixEmbed-2.4	testembed
 unixEmbed.test	skip	unixEmbed-3.1	testembed
 unixEmbed.test	skip	unixEmbed-3.1a	testembed
-unixEmbed.test	fail	unixEmbed-3.2	code 1/0,2: couldn't create child of window "0xb3a000" | want: 200x200+0+0
+unixEmbed.test	fail	unixEmbed-3.2	code 1/0,2: couldn't create child of window "0xbc5800" | want: 200x200+0+0
 unixEmbed.test	fail	unixEmbed-3.3	code 0/0,2: bad window path name ".t1" | want: 200x200+0+0
 unixEmbed.test	fail	unixEmbed-3.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-3.4	code 0/0,2: bad window path name ".t1" | want: 300x100+0+0
@@ -8431,9 +8431,9 @@ unixEmbed.test	pass	unixEmbed-5.2
 unixEmbed.test	fail	unixEmbed-5.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-5.3	code 0/0,2: {can't read "x": no such variable} {can't read "x": no such variable} | want: {{focus in .t1}} {{focus in .t1} {focus out .t1}}
 unixEmbed.test	fail	unixEmbed-5.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0xa62000" | want: {{configure .t1 300 120}} 300x120+0+0
+unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0xbc7000" | want: {{configure .t1 300 120}} 300x120+0+0
 unixEmbed.test	fail	unixEmbed-6.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0xb3a800" | want: {{configure .t1 200 200}} 200x200+0+0
+unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0xc6000" | want: {{configure .t1 200 200}} 200x200+0+0
 unixEmbed.test	fail	unixEmbed-6.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-7.1	code 0/0,2: {} {bad window path name ".t1"} | want: {{key a 1}} {}
 unixEmbed.test	fail	unixEmbed-7.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
@@ -8445,9 +8445,9 @@ unixEmbed.test	fail	unixEmbed-8.2	code 1/0,2: ztk has no Tk in a child interpret
 unixEmbed.test	skip	unixEmbed-9.1	testembed
 unixEmbed.test	skip	unixEmbed-9.2	testembed
 unixEmbed.test	skip	unixEmbed-9.2a	testembed
-unixEmbed.test	fail	unixEmbed-10.1	code 1/0,2: couldn't create child of window "0xa62000" | want: 150x80+0+0
-unixEmbed.test	fail	unixEmbed-10.2	code 1/0,2: couldn't create child of window "0xa62000" | want: 70x300+0+0
-unixEmbed.test	fail	unixEmbed-11.1	code 1/0,2: couldn't create child of window "0xa64000" | want: .embed
+unixEmbed.test	fail	unixEmbed-10.1	code 1/0,2: couldn't create child of window "0xc9800" | want: 150x80+0+0
+unixEmbed.test	fail	unixEmbed-10.2	code 1/0,2: couldn't create child of window "0xc9800" | want: 70x300+0+0
+unixEmbed.test	fail	unixEmbed-11.1	code 1/0,2: couldn't create child of window "0xc9000" | want: .embed
 unixEmbed.test	skip	unixEmbed-11.2	pressbutton
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
@@ -8678,12 +8678,12 @@ unixWm.test	skip	unixWm-6.5	nonPortable
 unixWm.test	fail	unixWm-7.1	code 0/0,2: 1 normal 0 0 | want: 1 normal 100 200
 unixWm.test	fail	unixWm-7.2	code 0/0,2: 1 normal 0 0 | want: 1 normal 150 210
 unixWm.test	pass	unixWm-7.3	
-unixWm.test	fail	unixWm-8.1	code 0/0,2: 0 {} | want: 1 {can't withdraw .icon: it is an icon for .t}
+unixWm.test	pass	unixWm-8.1	
 unixWm.test	pass	unixWm-8.2	
-unixWm.test	fail	unixWm-8.3	code 0/0,2: 1 {wrong # args: should be "wm iconwindow window ?value?"} | want: 1 {wrong # args: should be "wm iconwindow window ?pathName?"}
+unixWm.test	pass	unixWm-8.3	
 unixWm.test	fail	unixWm-8.4	code 0/0,2: .icon normal {} normal 1 1 0 1 | want: .icon icon {} withdrawn 1 0 0 0
-unixWm.test	fail	unixWm-8.5	code 0/0,2: 0 {} | want: 1 {bad window path name ".gorp"}
-unixWm.test	fail	unixWm-8.6	code 0/0,2: 0 {} | want: 1 {can't use .t.icon as icon window: not at top level}
+unixWm.test	pass	unixWm-8.5	
+unixWm.test	pass	unixWm-8.6	
 unixWm.test	fail	unixWm-8.7	code 0/0,2: .icon normal normal .icon2 normal normal | want: .icon icon normal .icon2 withdrawn icon
 unixWm.test	fail	unixWm-8.8	code 0/0,2: 1 1 1 | want: 1 1 0
 unixWm.test	skip	unixWm-8.9	nonPortable
@@ -8700,24 +8700,24 @@ unixWm.test	pass	unixWm-11.1
 unixWm.test	pass	unixWm-11.2	
 unixWm.test	pass	unixWm-11.3	
 unixWm.test	pass	unixWm-11.4	
-unixWm.test	fail	unixWm-12.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"}
-unixWm.test	fail	unixWm-12.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"}
-unixWm.test	fail	unixWm-12.3	code 0/0,2: {12 13 14 15 16} {3 4 10 2} {{} {} {} {}} | want: {} {3 4 10 2} {}
-unixWm.test	fail	unixWm-12.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
-unixWm.test	fail	unixWm-12.5	code 0/0,2: 0 {} | want: 1 {expected integer but got "foo"}
-unixWm.test	fail	unixWm-12.6	code 0/0,2: 0 {} | want: 1 {expected integer but got "bar"}
-unixWm.test	fail	unixWm-12.7	code 0/0,2: 0 {} | want: 1 {expected integer but got "baz"}
-unixWm.test	fail	unixWm-12.8	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
-unixWm.test	fail	unixWm-12.9	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
-unixWm.test	fail	unixWm-12.10	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
-unixWm.test	fail	unixWm-12.11	code 0/0,2: 0 {} | want: 1 {aspect number can't be <= 0}
-unixWm.test	fail	unixWm-13.1	code 0/0,2: 1 {wrong # args: should be "wm client window ?value?"} | want: 1 {wrong # args: should be "wm client window ?name?"}
+unixWm.test	pass	unixWm-12.1	
+unixWm.test	pass	unixWm-12.2	
+unixWm.test	pass	unixWm-12.3	
+unixWm.test	pass	unixWm-12.4	
+unixWm.test	pass	unixWm-12.5	
+unixWm.test	pass	unixWm-12.6	
+unixWm.test	pass	unixWm-12.7	
+unixWm.test	pass	unixWm-12.8	
+unixWm.test	pass	unixWm-12.9	
+unixWm.test	pass	unixWm-12.10	
+unixWm.test	pass	unixWm-12.11	
+unixWm.test	pass	unixWm-13.1	
 unixWm.test	skip	unixWm-13.2	testwrapper
 unixWm.test	pass	unixWm-13.3	
-unixWm.test	fail	unixWm-14.1	code 0/0,2: 1 {wrong # args: should be "wm colormapwindows window ?value?"} | want: 1 {wrong # args: should be "wm colormapwindows window ?windowList?"}
+unixWm.test	pass	unixWm-14.1	
 unixWm.test	fail	unixWm-14.2	code 0/0,2: {} {} | want: {.t2.b .t2} {.t2.b .t2.c .t2}
-unixWm.test	fail	unixWm-14.3	code 0/0,2: 0 {} | want: 1 {unmatched open brace in list}
-unixWm.test	fail	unixWm-14.4	code 0/0,2: 0 {} | want: 1 {bad window path name "foo"}
+unixWm.test	pass	unixWm-14.3	
+unixWm.test	pass	unixWm-14.4	
 unixWm.test	pass	unixWm-14.5	
 unixWm.test	pass	unixWm-14.6	
 unixWm.test	pass	unixWm-14.7	
@@ -8725,14 +8725,14 @@ unixWm.test	pass	unixWm-15.1
 unixWm.test	pass	unixWm-15.2	
 unixWm.test	skip	unixWm-15.3	testwrapper
 unixWm.test	pass	unixWm-15.4	
-unixWm.test	fail	unixWm-15.5	code 0/0,2: 0 {} | want: 1 {unmatched open brace in list}
+unixWm.test	pass	unixWm-15.5	
 unixWm.test	pass	unixWm-16.1	
-unixWm.test	fail	unixWm-16.2	code 0/0,2: 0 {} | want: 1 {can't deiconify .icon: it is an icon for .t}
+unixWm.test	pass	unixWm-16.2	
 unixWm.test	pass	unixWm-16.3	
-unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
+unixWm.test	pass	unixWm-17.1	
 unixWm.test	pass	unixWm-17.2	
 unixWm.test	pass	unixWm-17.3	
-unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0x338800 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	pass	unixWm-18.1	
 unixWm.test	skip	unixWm-18.2	nonPortable
 unixWm.test	skip	unixWm-18.3	nonPortable
 unixWm.test	pass	unixWm-19.1	
@@ -8741,47 +8741,47 @@ unixWm.test	skip	unixWm-19.3	nonPortable
 unixWm.test	skip	unixWm-19.4	nonPortable
 unixWm.test	skip	unixWm-19.5	nonPortable
 unixWm.test	pass	unixWm-19.6	
-unixWm.test	fail	unixWm-20.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"}
-unixWm.test	fail	unixWm-20.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"}
-unixWm.test	fail	unixWm-20.3	code 0/0,2: {12 13 14 15 16} {5 6 20 10} {} | want: {} {5 6 20 10} {}
-unixWm.test	fail	unixWm-20.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
-unixWm.test	fail	unixWm-20.5	code 0/0,2: 0 {} | want: 1 {baseWidth can't be < 0}
-unixWm.test	fail	unixWm-20.6	code 0/0,2: 0 {} | want: 1 {expected integer but got "foo"}
-unixWm.test	fail	unixWm-20.7	code 0/0,2: 0 {} | want: 1 {baseHeight can't be < 0}
-unixWm.test	fail	unixWm-20.8	code 0/0,2: 0 {} | want: 1 {expected integer but got "bar"}
-unixWm.test	fail	unixWm-20.9	code 0/0,2: 0 {} | want: 1 {widthInc can't be <= 0}
-unixWm.test	fail	unixWm-20.10	code 0/0,2: 0 {} | want: 1 {expected integer but got "bogus"}
-unixWm.test	fail	unixWm-20.11	code 0/0,2: 0 {} | want: 1 {heightInc can't be <= 0}
-unixWm.test	fail	unixWm-21.1	code 0/0,2: 1 {wrong # args: should be "wm group window ?value?"} | want: 1 {wrong # args: should be "wm group window ?pathName?"}
-unixWm.test	fail	unixWm-21.2	code 0/0,2: 0 {} | want: 1 {bad window path name "bogus"}
+unixWm.test	pass	unixWm-20.1	
+unixWm.test	pass	unixWm-20.2	
+unixWm.test	pass	unixWm-20.3	
+unixWm.test	pass	unixWm-20.4	
+unixWm.test	pass	unixWm-20.5	
+unixWm.test	pass	unixWm-20.6	
+unixWm.test	pass	unixWm-20.7	
+unixWm.test	pass	unixWm-20.8	
+unixWm.test	pass	unixWm-20.9	
+unixWm.test	pass	unixWm-20.10	
+unixWm.test	pass	unixWm-20.11	
+unixWm.test	pass	unixWm-21.1	
+unixWm.test	pass	unixWm-21.2	
 unixWm.test	skip	unixWm-21.3	testwrapper
 unixWm.test	skip	unixWm-21.4	testwrapper
 unixWm.test	skip	unixWm-21.5	testwrapper
-unixWm.test	fail	unixWm-22.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconbitmap window ?bitmap?"}
+unixWm.test	pass	unixWm-22.1	
 unixWm.test	skip	unixWm-22.2	testwrapper
-unixWm.test	fail	unixWm-22.3	code 0/0,2: 0 {} | want: 1 {bitmap "bad-bitmap" not defined}
+unixWm.test	pass	unixWm-22.3	
 unixWm.test	pass	unixWm-23.1	
-unixWm.test	fail	unixWm-23.2	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": override-redirect flag is set}
-unixWm.test	fail	unixWm-23.3	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": it is a transient}
-unixWm.test	fail	unixWm-23.4	code 0/0,2: 0 {} | want: 1 {can't iconify .t2: it is an icon for .t}
+unixWm.test	pass	unixWm-23.2	
+unixWm.test	pass	unixWm-23.3	
+unixWm.test	pass	unixWm-23.4	
 unixWm.test	pass	unixWm-23.5	
 unixWm.test	pass	unixWm-23.6	
-unixWm.test	fail	unixWm-24.1	code 0/0,2: 1 {wrong # args: should be "wm iconmask window ?value?"} | want: 1 {wrong # args: should be "wm iconmask window ?bitmap?"}
+unixWm.test	pass	unixWm-24.1	
 unixWm.test	skip	unixWm-24.2	testwrapper
-unixWm.test	fail	unixWm-24.3	code 0/0,2: 0 {} | want: 1 {bitmap "bogus" not defined}
+unixWm.test	pass	unixWm-24.3	
 unixWm.test	fail	unixWm-25.1	code 0/0,2: 1 {bad option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, gr | want: 1 {ambiguous option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, g
-unixWm.test	fail	unixWm-25.2	code 0/0,2: 1 {wrong # args: should be "wm iconname window ?value?"} | want: 1 {wrong # args: should be "wm iconname window ?newName?"}
+unixWm.test	pass	unixWm-25.2	
 unixWm.test	skip	unixWm-25.3	testwrapper
-unixWm.test	fail	unixWm-26.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconposition window ?x y?"}
-unixWm.test	fail	unixWm-26.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconposition window ?x y?"}
+unixWm.test	pass	unixWm-26.1	
+unixWm.test	pass	unixWm-26.2	
 unixWm.test	skip	unixWm-26.3	testwrapper
-unixWm.test	fail	unixWm-26.4	code 0/0,2: 0 {} | want: 1 {expected integer but got "bad"}
-unixWm.test	fail	unixWm-26.5	code 0/0,2: 0 {} | want: 1 {expected integer but got "lousy"}
-unixWm.test	fail	unixWm-27.1	code 0/0,2: 1 {wrong # args: should be "wm iconwindow window ?value?"} | want: 1 {wrong # args: should be "wm iconwindow window ?pathName?"}
+unixWm.test	pass	unixWm-26.4	
+unixWm.test	pass	unixWm-26.5	
+unixWm.test	pass	unixWm-27.1	
 unixWm.test	skip	unixWm-27.2	testwrapper
-unixWm.test	fail	unixWm-27.3	code 0/0,2: 0 {} | want: 1 {bad window path name "bogus"}
-unixWm.test	fail	unixWm-27.4	code 0/0,2: 0 {} | want: 1 {can't use .b as icon window: not at top level}
-unixWm.test	fail	unixWm-27.5	code 0/0,2: 0 {} | want: 1 {.icon is already an icon for .t2}
+unixWm.test	pass	unixWm-27.3	
+unixWm.test	pass	unixWm-27.4	
+unixWm.test	pass	unixWm-27.5	
 unixWm.test	fail	unixWm-27.6	code 0/0,2: normal normal normal normal | want: icon normal withdrawn icon
 unixWm.test	fail	unixWm-27.7	code 0/0,2: normal 1 normal 1 | want: normal 1 icon 0
 unixWm.test	skip	unixWm-28.1	testwrapper
@@ -8790,28 +8790,28 @@ unixWm.test	skip	unixWm-28.3	testwrapper
 unixWm.test	skip	unixWm-29.1	testwrapper
 unixWm.test	skip	unixWm-29.2	testwrapper
 unixWm.test	skip	unixWm-29.3	testwrapper
-unixWm.test	fail	unixWm-30.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm overrideredirect window ?boolean?"}
+unixWm.test	pass	unixWm-30.1	
 unixWm.test	pass	unixWm-30.2	
-unixWm.test	fail	unixWm-30.3	code 0/0,2: 1 1 0 | want: 0 1 0
-unixWm.test	fail	unixWm-31.1	code 0/0,2: 1 {wrong # args: should be "wm positionfrom window ?value?"} | want: 1 {wrong # args: should be "wm positionfrom window ?user/program?"}
+unixWm.test	pass	unixWm-30.3	
+unixWm.test	pass	unixWm-31.1	
 unixWm.test	skip	unixWm-31.2	testwrapper
-unixWm.test	fail	unixWm-31.3	code 0/0,2: 0 {} | want: 1 {bad argument "none": must be program or user}
+unixWm.test	pass	unixWm-31.3	
 unixWm.test	pass	unixWm-32.1	
-unixWm.test	fail	unixWm-32.2	code 0/0,2:  | want: bar {foo a}
+unixWm.test	pass	unixWm-32.2	
 unixWm.test	skip	unixWm-32.3	testwrapper
-unixWm.test	fail	unixWm-32.4	code 0/0,2: {} {} {} {} | want: {a b c} {test script for bar} {} {}
-unixWm.test	fail	unixWm-32.5	code 0/0,2:  | want: test script
+unixWm.test	pass	unixWm-32.4	
+unixWm.test	pass	unixWm-32.5	
 unixWm.test	pass	unixWm-33.1	
 unixWm.test	pass	unixWm-33.2	
 unixWm.test	pass	unixWm-33.3	
 unixWm.test	pass	unixWm-33.4	
 unixWm.test	pass	unixWm-33.5	
 unixWm.test	pass	unixWm-33.6	
-unixWm.test	fail	unixWm-34.1	code 0/0,2: 1 {wrong # args: should be "wm sizefrom window ?value?"} | want: 1 {wrong # args: should be "wm sizefrom window ?user|program?"}
+unixWm.test	pass	unixWm-34.1	
 unixWm.test	skip	unixWm-34.2	testwrapper
-unixWm.test	fail	unixWm-34.3	code 0/0,2: 0 {} | want: 1 {bad argument "none": must be program or user}
+unixWm.test	pass	unixWm-34.3	
 unixWm.test	fail	unixWm-35.1	code 0/0,2: 1 {bad argument "1": must be normal, iconic, withdrawn, or zoomed} | want: 1 {bad argument "1": must be normal, iconic, or withdrawn}
-unixWm.test	fail	unixWm-35.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm state window ?state?"}
+unixWm.test	pass	unixWm-35.2	
 unixWm.test	fail	unixWm-35.3	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
 unixWm.test	fail	unixWm-35.4	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
 unixWm.test	pass	unixWm-36.1	
@@ -8820,7 +8820,7 @@ unixWm.test	skip	unixWm-37.3	testwrapper
 unixWm.test	skip	unixWm-37.4	testwrapper
 unixWm.test	skip	unixWm-37.5	testwrapper
 unixWm.test	pass	unixWm-38.1	
-unixWm.test	fail	unixWm-38.2	code 0/0,2: 0 {} | want: 1 {can't withdraw .t2: it is an icon for .t}
+unixWm.test	pass	unixWm-38.2	
 unixWm.test	pass	unixWm-38.3	
 unixWm.test	pass	unixWm-39.1	
 unixWm.test	skip	unixWm-40.1	nonPortable
@@ -8830,7 +8830,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0xe1000" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x910800" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8868,7 +8868,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . .t2 .t2 .t2 {} | want: {} {} .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0x33d000" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xaec800" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: .t .t.f . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: .t .t.f . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: .t2 .t2 | want: .t2 .t
@@ -8913,7 +8913,7 @@ unixWm.test	pass	unixWm-60.2
 unixWm.test	pass	unixWm-60.3	
 unixWm.test	pass	unixWm-60.4	
 unixWm.test	pass	unixWm-60.5	
-unixWm.test	fail	unixWm-61.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"}
+unixWm.test	pass	unixWm-61.1	
 unixWm.test	pass	unixWm-61.2	
 unixWm.test	pass	unixWm-62.0	
 unixWm.test	pass	unixWm-62.1	
@@ -9347,10 +9347,10 @@ window.test	pass	window-2.5
 window.test	pass	window-2.6	
 window.test	pass	window-2.7	
 window.test	pass	window-2.8	
-window.test	fail	window-2.9	code 0/0,2: 1 {Destroy .t2 child process exited abnormally} | want: 0 {Destroy .t2 Destroy .t1}
+window.test	pass	window-2.9	
 window.test	pass	window-2.10	
-window.test	fail	window-2.11	code 0/0,2: 0 {} | want: 0 YES
-window.test	fail	window-2.12	code 0/0,2: 1 waiting\nchild\ killed:\ SIGABRT\nframes:\ 0\nSegmentation\ fault\ at\ address\ 0x7f688137fc18\n/home/user/ztk-geom/src/main.zig:1427:12:\ | want: 0 {waiting ringing the bell -> can't invoke "bell" command: application has been destroyed done waiting bell -> can't invoke "bell" command
+window.test	pass	window-2.11	
+window.test	fail	window-2.12	code 0/0,2: 1 {waiting frames: 0} | want: 0 {waiting ringing the bell -> can't invoke "bell" command: application has been destroyed done waiting bell -> can't invoke "bell" command:
 window.test	skip	window-3.1	testmenubar
 window.test	skip	window-3.2	testmenubar
 window.test	skip	window-4.1	testmenubar
@@ -9419,32 +9419,32 @@ winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
 winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x6ca800" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x6ca000" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x6cb000" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x6cb800" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x6ac000" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x6ac000" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x6ab800" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x6ac800" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
 winfo.test	pass	winfo-14.4	
 wm.test	pass	wm-1.1	
-wm.test	fail	wm-1.2	code 1/1: wrong # args: should be "wm option window ?arg ...?" | want: bad option "foo": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group,
+wm.test	pass	wm-1.2	
 wm.test	pass	wm-1.3	
 wm.test	pass	wm-1.4	
 wm.test	pass	wm-1.5	
 wm.test	pass	wm-aspect-1.1	
-wm.test	fail	wm-aspect-1.2	code 0/1:  | want: wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"
-wm.test	fail	wm-aspect-1.3	code 0/1:  | want: wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"
-wm.test	fail	wm-aspect-1.4	code 0/1:  | want: wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"
-wm.test	fail	wm-aspect-1.5	code 0/1:  | want: expected integer but got "bad"
-wm.test	fail	wm-aspect-1.6	code 0/1:  | want: expected integer but got "foo"
-wm.test	fail	wm-aspect-1.7	code 0/1:  | want: expected integer but got "bar"
-wm.test	fail	wm-aspect-1.8	code 0/1:  | want: expected integer but got "baz"
-wm.test	fail	wm-aspect-1.9	code 0/1:  | want: aspect number can't be <= 0
-wm.test	fail	wm-aspect-1.10	code 0/1:  | want: aspect number can't be <= 0
-wm.test	fail	wm-aspect-1.11	code 0/1:  | want: aspect number can't be <= 0
-wm.test	fail	wm-aspect-1.12	code 0/1:  | want: aspect number can't be <= 0
-wm.test	fail	wm-aspect-2.1	code 0/0,2: {} {3 4 10 2} {{} {} {} {}} | want: {} {3 4 10 2} {}
+wm.test	pass	wm-aspect-1.2	
+wm.test	pass	wm-aspect-1.3	
+wm.test	pass	wm-aspect-1.4	
+wm.test	pass	wm-aspect-1.5	
+wm.test	pass	wm-aspect-1.6	
+wm.test	pass	wm-aspect-1.7	
+wm.test	pass	wm-aspect-1.8	
+wm.test	pass	wm-aspect-1.9	
+wm.test	pass	wm-aspect-1.10	
+wm.test	pass	wm-aspect-1.11	
+wm.test	pass	wm-aspect-1.12	
+wm.test	pass	wm-aspect-2.1	
 wm.test	pass	wm-attributes-1.1	
 wm.test	skip	wm-attributes-1.2.1	win
 wm.test	skip	wm-attributes-1.2.2	win
@@ -9452,7 +9452,7 @@ wm.test	skip	wm-attributes-1.2.3	win
 wm.test	fail	wm-attributes-1.2.4	code 1/1: bad attribute "_": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom | want: bad attribute "_": must be -alpha, -topmost, -zoomed, -fullscreen, or -type
 wm.test	skip	wm-attributes-1.2.5	aqua
 wm.test	pass	wm-client-1.1	
-wm.test	fail	wm-client-1.2	code 1/1: wrong # args: should be "wm client window ?value?" | want: wrong # args: should be "wm client window ?name?"
+wm.test	pass	wm-client-1.2	
 wm.test	pass	wm-client-2.1	
 wm.test	skip	wm-attributes-1.3.0	win
 wm.test	skip	wm-attributes-1.3.1	win
@@ -9476,90 +9476,90 @@ wm.test	skip	wm-attributes-1.5.3	win
 wm.test	skip	wm-attributes-1.5.4	win
 wm.test	skip	wm-attributes-1.5.5	win
 wm.test	pass	wm-colormapwindows-1.1	
-wm.test	fail	wm-colormapwindows-1.2	code 1/1: wrong # args: should be "wm colormapwindows window ?value?" | want: wrong # args: should be "wm colormapwindows window ?windowList?"
-wm.test	fail	wm-colormapwindows-1.3	code 0/1:  | want: unmatched open brace in list
-wm.test	fail	wm-colormapwindows-1.4	code 0/1:  | want: bad window path name "foo"
+wm.test	pass	wm-colormapwindows-1.2	
+wm.test	pass	wm-colormapwindows-1.3	
+wm.test	pass	wm-colormapwindows-1.4	
 wm.test	fail	wm-colormapwindows-2.1	code 0/0,2: {} {} | want: {.t2.b .t2} {.t2.b .t2.c .t2}
 wm.test	pass	wm-colormapwindows-2.2	
 wm.test	pass	wm-command-1.1	
 wm.test	pass	wm-command-1.2	
-wm.test	fail	wm-command-1.3	code 0/1:  | want: unmatched open brace in list
+wm.test	pass	wm-command-1.3	
 wm.test	pass	wm-command-2.1	
 wm.test	pass	wm-deiconify-1.1	
 wm.test	pass	wm-deiconify-1.2	
 wm.test	pass	wm-deiconify-1.3	
-wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
+wm.test	pass	wm-deiconify-1.4	
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xe3000" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xba8800" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
 wm.test	pass	wm-deiconify-2.4	
 wm.test	pass	wm-focusmodel-1.1	
-wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or passive | want: wrong # args: should be "wm focusmodel window ?active|passive?"
+wm.test	pass	wm-focusmodel-1.2	
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0x91800 | want: wrong # args: should be "wm frame window"
+wm.test	pass	wm-frame-1.2	
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
 wm.test	fail	wm-geometry-2.1	code 2/0,2: 150x150+50+50 1 | want: 150x150+*+* 0
 wm.test	pass	wm-grid-1.1	
-wm.test	fail	wm-grid-1.2	code 0/1:  | want: wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"
-wm.test	fail	wm-grid-1.3	code 0/1:  | want: wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"
-wm.test	fail	wm-grid-1.4	code 0/1:  | want: wrong # args: should be "wm grid window ?baseWidth baseHeight widthInc heightInc?"
-wm.test	fail	wm-grid-1.5	code 0/1:  | want: expected integer but got "bad"
-wm.test	fail	wm-grid-1.6	code 0/1:  | want: expected integer but got "foo"
-wm.test	fail	wm-grid-1.7	code 0/1:  | want: expected integer but got "bar"
-wm.test	fail	wm-grid-1.8	code 0/1:  | want: expected integer but got "baz"
-wm.test	fail	wm-grid-1.9	code 0/1:  | want: baseWidth can't be < 0
-wm.test	fail	wm-grid-1.10	code 0/1:  | want: baseHeight can't be < 0
-wm.test	fail	wm-grid-1.11	code 0/1:  | want: widthInc can't be <= 0
-wm.test	fail	wm-grid-1.12	code 0/1:  | want: heightInc can't be <= 0
+wm.test	pass	wm-grid-1.2	
+wm.test	pass	wm-grid-1.3	
+wm.test	pass	wm-grid-1.4	
+wm.test	pass	wm-grid-1.5	
+wm.test	pass	wm-grid-1.6	
+wm.test	pass	wm-grid-1.7	
+wm.test	pass	wm-grid-1.8	
+wm.test	pass	wm-grid-1.9	
+wm.test	pass	wm-grid-1.10	
+wm.test	pass	wm-grid-1.11	
+wm.test	pass	wm-grid-1.12	
 wm.test	pass	wm-grid-2.1	
 wm.test	pass	wm-group-1.1	
-wm.test	fail	wm-group-1.2	code 1/1: wrong # args: should be "wm group window ?value?" | want: wrong # args: should be "wm group window ?pathName?"
-wm.test	fail	wm-group-1.3	code 0/1:  | want: bad window path name "bogus"
-wm.test	fail	wm-group-2.1	code 0/0,2: bogus . {} | want: {} . {}
+wm.test	pass	wm-group-1.2	
+wm.test	pass	wm-group-1.3	
+wm.test	pass	wm-group-2.1	
 wm.test	pass	wm-iconbitmap-1.1	
-wm.test	fail	wm-iconbitmap-1.2.1	code 0/1:  | want: wrong # args: should be "wm iconbitmap window ?bitmap?"
+wm.test	pass	wm-iconbitmap-1.2.1	
 wm.test	skip	wm-iconbitmap-1.2.2	win
 wm.test	skip	wm-iconbitmap-1.3	win
-wm.test	fail	wm-iconbitmap-1.4	code 0/1:  | want: bitmap "bad-bitmap" not defined
-wm.test	fail	wm-iconbitmap-2.1	code 0/0,2: bad-bitmap hourglass {{}} | want: {} hourglass {}
+wm.test	pass	wm-iconbitmap-1.4	
+wm.test	pass	wm-iconbitmap-2.1	
 wm.test	pass	wm-iconify-1.1	
 wm.test	pass	wm-iconify-1.2	
-wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-redirect flag is set
-wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
-wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
+wm.test	pass	wm-iconify-2.1	
+wm.test	pass	wm-iconify-2.2	
+wm.test	pass	wm-iconify-2.3	
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xe3000" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xba8800" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
-wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
-wm.test	fail	wm-iconmask-1.3	code 0/1:  | want: bitmap "bad-bitmap" not defined
-wm.test	fail	wm-iconmask-2.1	code 0/0,2: bad-bitmap hourglass {} | want: {} hourglass {}
+wm.test	pass	wm-iconmask-1.2	
+wm.test	pass	wm-iconmask-1.3	
+wm.test	pass	wm-iconmask-2.1	
 wm.test	pass	wm-iconname-1.1	
-wm.test	fail	wm-iconname-1.2	code 1/1: wrong # args: should be "wm iconname window ?value?" | want: wrong # args: should be "wm iconname window ?newName?"
+wm.test	pass	wm-iconname-1.2	
 wm.test	pass	wm-iconname-2.1	
 wm.test	pass	wm-iconphoto-1.1	
-wm.test	fail	wm-iconphoto-1.2	code 0/1:  | want: wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"
+wm.test	pass	wm-iconphoto-1.2	
 wm.test	pass	wm-iconphoto-1.3	
 wm.test	pass	wm-iconphoto-1.4	
 wm.test	skip	wm-iconphoto-1.5.1	aquaOrWin32
 wm.test	fail	wm-iconphoto-1.5.2	code 1/0,2: couldn't open "": no such file or directory | want: 
 wm.test	pass	wm-iconposition-1.1	
-wm.test	fail	wm-iconposition-1.2	code 0/1:  | want: wrong # args: should be "wm iconposition window ?x y?"
-wm.test	fail	wm-iconposition-1.3	code 0/1:  | want: wrong # args: should be "wm iconposition window ?x y?"
-wm.test	fail	wm-iconposition-1.4	code 0/1:  | want: expected integer but got "bad"
-wm.test	fail	wm-iconposition-1.5	code 0/1:  | want: expected integer but got "lousy"
-wm.test	fail	wm-iconposition-2.1	code 0/0,2: {13 lousy} {10 20} {{} {}} | want: {} {10 20} {}
+wm.test	pass	wm-iconposition-1.2	
+wm.test	pass	wm-iconposition-1.3	
+wm.test	pass	wm-iconposition-1.4	
+wm.test	pass	wm-iconposition-1.5	
+wm.test	pass	wm-iconposition-2.1	
 wm.test	pass	wm-iconwindow-1.1	
-wm.test	fail	wm-iconwindow-1.2	code 1/1: wrong # args: should be "wm iconwindow window ?value?" | want: wrong # args: should be "wm iconwindow window ?pathName?"
-wm.test	fail	wm-iconwindow-1.3	code 0/1:  | want: bad window path name "bogus"
-wm.test	fail	wm-iconwindow-1.4	code 0/1:  | want: can't use .b as icon window: not at top level
-wm.test	fail	wm-iconwindow-1.5	code 0/1:  | want: .icon is already an icon for .t2
+wm.test	pass	wm-iconwindow-1.2	
+wm.test	pass	wm-iconwindow-1.3	
+wm.test	pass	wm-iconwindow-1.4	
+wm.test	pass	wm-iconwindow-1.5	
 wm.test	pass	wm-iconwindow-2.1	
 wm.test	pass	wm-maxsize-1.1	
 wm.test	pass	wm-maxsize-1.2	
@@ -9585,18 +9585,18 @@ wm.test	fail	wm-minsize-2.3	code 0/0,2: 200 200 | want: 300 300
 wm.test	fail	wm-minsize-2.4	code 0/0,2: 4 4 | want: 6 6
 wm.test	pass	wm-minsize-2.5	
 wm.test	pass	wm-overrideredirect-1.1	
-wm.test	fail	wm-overrideredirect-1.2	code 0/1:  | want: wrong # args: should be "wm overrideredirect window ?boolean?"
+wm.test	pass	wm-overrideredirect-1.2	
 wm.test	pass	wm-overrideredirect-1.3	
-wm.test	fail	wm-overrideredirect-2.1	code 0/0,2: 1 1 0 | want: 0 1 0
+wm.test	pass	wm-overrideredirect-2.1	
 wm.test	pass	wm-positionfrom-1.1	
-wm.test	fail	wm-positionfrom-1.2	code 1/1: wrong # args: should be "wm positionfrom window ?value?" | want: wrong # args: should be "wm positionfrom window ?user/program?"
-wm.test	fail	wm-positionfrom-1.3	code 0/1:  | want: bad argument "none": must be program or user
+wm.test	pass	wm-positionfrom-1.2	
+wm.test	pass	wm-positionfrom-1.3	
 wm.test	pass	wm-positionfrom-2.1	
 wm.test	pass	wm-protocol-1.1	
 wm.test	pass	wm-protocol-1.2	
-wm.test	fail	wm-protocol-2.1	code 0/0,2:  | want: bar {foo a}
-wm.test	fail	wm-protocol-2.2	code 0/0,2: {} {} {} {} | want: {a b c} {test script for bar} {} {}
-wm.test	fail	wm-protocol-2.3	code 0/0,2:  | want: test script
+wm.test	pass	wm-protocol-2.1	
+wm.test	pass	wm-protocol-2.2	
+wm.test	pass	wm-protocol-2.3	
 wm.test	pass	wm-resizable-1.1	
 wm.test	pass	wm-resizable-1.2	
 wm.test	pass	wm-resizable-1.3	
@@ -9604,9 +9604,9 @@ wm.test	pass	wm-resizable-1.4
 wm.test	pass	wm-resizable-1.5	
 wm.test	pass	wm-resizable-2.1	
 wm.test	pass	wm-sizefrom-1.1	
-wm.test	fail	wm-sizefrom-1.2	code 1/1: wrong # args: should be "wm sizefrom window ?value?" | want: wrong # args: should be "wm sizefrom window ?user|program?"
-wm.test	fail	wm-sizefrom-1.4	code 0/1:  | want: bad argument "bad": must be program or user
-wm.test	fail	wm-sizefrom-2.1	code 0/0,2: bad user program {} | want: {} user program {}
+wm.test	pass	wm-sizefrom-1.2	
+wm.test	pass	wm-sizefrom-1.4	
+wm.test	pass	wm-sizefrom-2.1	
 wm.test	pass	wm-stackorder-1.1	
 wm.test	fail	wm-stackorder-1.2	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
 wm.test	fail	wm-stackorder-1.3	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
@@ -9641,41 +9641,41 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x160800" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xc25000" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
-wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
-wm.test	fail	wm-transient-1.1	code 1/1: bad window path name "1" | want: wrong # args: should be "wm transient window ?master?"
+wm.test	pass	wm-title-2.1	
+wm.test	pass	wm-transient-1.1	
 wm.test	pass	wm-transient-1.2	
 wm.test	pass	wm-transient-1.3	
-wm.test	fail	wm-transient-1.4	code 0/1:  | want: can't iconify ".subject": it is a transient
-wm.test	fail	wm-transient-1.5	code 0/1:  | want: can't make ".icon" a transient: it is an icon for .top
-wm.test	fail	wm-transient-1.6	code 0/1:  | want: can't make ".icon" a master: it is an icon for .top
-wm.test	fail	wm-transient-1.7	code 0/1:  | want: setting ".top" as master creates a transient/master cycle
-wm.test	fail	wm-transient-1.8	code 0/1:  | want: setting ".t3" as master creates a transient/master cycle
-wm.test	fail	wm-transient-1.9	code 0/1:  | want: setting ".top" as master creates a transient/master cycle
+wm.test	pass	wm-transient-1.4	
+wm.test	pass	wm-transient-1.5	
+wm.test	pass	wm-transient-1.6	
+wm.test	pass	wm-transient-1.7	
+wm.test	pass	wm-transient-1.8	
+wm.test	pass	wm-transient-1.9	
 wm.test	pass	wm-transient-2.1	
-wm.test	fail	wm-transient-2.2	code 0/0,2: .top.f | want: .top
-wm.test	fail	wm-transient-3.1	code 0/0,2: normal 1 | want: withdrawn 0
-wm.test	fail	wm-transient-3.2	code 0/0,2: normal 1 | want: withdrawn 0
-wm.test	fail	wm-transient-3.3	code 0/0,2: normal 1 normal 1 | want: withdrawn 0 normal 1
-wm.test	fail	wm-transient-4.1	code 0/0,2: normal 1 | want: withdrawn 0
-wm.test	fail	wm-transient-4.2	code 0/0,2: normal 1 | want: withdrawn 0
-wm.test	fail	wm-transient-4.3	code 0/0,2: normal 1 normal 1 | want: withdrawn 0 normal 1
-wm.test	fail	wm-transient-5.1	code 0/0,2: 1 normal normal | want: 1 withdrawn normal
-wm.test	fail	wm-transient-5.2	code 0/0,2: .top | want: 
-wm.test	fail	wm-transient-5.3	code 0/0,2: .top | want: 
+wm.test	pass	wm-transient-2.2	
+wm.test	pass	wm-transient-3.1	
+wm.test	pass	wm-transient-3.2	
+wm.test	pass	wm-transient-3.3	
+wm.test	pass	wm-transient-4.1	
+wm.test	pass	wm-transient-4.2	
+wm.test	pass	wm-transient-4.3	
+wm.test	pass	wm-transient-5.1	
+wm.test	pass	wm-transient-5.2	
+wm.test	pass	wm-transient-5.3	
 wm.test	pass	wm-transient-6.1	
-wm.test	fail	wm-transient-6.2	code 0/0,2: withdrawn normal normal normal | want: withdrawn normal withdrawn normal
+wm.test	pass	wm-transient-6.2	
 wm.test	pass	wm-transient-6.3	
 wm.test	pass	wm-transient-7.1	
-wm.test	fail	wm-transient-7.2	code 0/0,2: .top | want: 
+wm.test	pass	wm-transient-7.2	
 wm.test	pass	wm-transient-7.3	
 wm.test	pass	wm-transient-7.4	
 wm.test	pass	wm-transient-7.5	
-wm.test	fail	wm-transient-8.1	code 0/0,2: 0 1 1 1 {.t1 .t2} | want: 0 0 1 1 {.t1 .t2}
+wm.test	pass	wm-transient-8.1	
 wm.test	pass	wm-state-1.1	
-wm.test	fail	wm-state-1.2	code 1/1: bad argument "_": must be normal, iconic, withdrawn, or zoomed | want: wrong # args: should be "wm state window ?state?"
+wm.test	pass	wm-state-1.2	
 wm.test	pass	wm-state-2.1	
 wm.test	pass	wm-state-2.2	
 wm.test	pass	wm-state-2.3	
@@ -9696,7 +9696,7 @@ wm.test	pass	wm-state-2.17
 wm.test	skip	wm-state-2.18	win
 wm.test	pass	wm-withdraw-1.1	
 wm.test	pass	wm-withdraw-1.2	
-wm.test	fail	wm-withdraw-2.1	code 0/1:  | want: can't withdraw .t2: it is an icon for .t
+wm.test	pass	wm-withdraw-2.1	
 wm.test	pass	wm-withdraw-3.1	
 wm.test	skip	wm-deletion-epoch-1.1	altDisplay
 wm.test	pass	wm-manage-1.1	
