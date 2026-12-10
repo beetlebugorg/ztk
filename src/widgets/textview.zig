@@ -28,6 +28,7 @@ const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const scroll = @import("../scroll.zig");
 const textsync = @import("textsync.zig");
+const textdebug = @import("textdebug.zig");
 const buffer = @import("../text_widget/buffer.zig");
 const text = @import("text.zig");
 const tl = @import("textlayout.zig");
@@ -83,6 +84,7 @@ pub fn noteEdit(w: *Widget, first: u32, old: u32, new: u32) void {
 fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32) void {
     const d = text.viewData(w);
     if (d.spell) |s| s.edited();
+    textdebug.edited(w, first, old, new);
     const gpa = w.app.gpa;
     var hs = &d.view;
     if (hs.h.items.len < first + old) {
@@ -109,12 +111,15 @@ fn ensureSize(w: *Widget) void {
     const n = d.buf.lineCount();
     const avail = text.content(w).w;
     if (hs.width != avail or hs.h.items.len != n) {
+        const old_width = hs.width;
         hs.h.resize(gpa, n) catch return;
         @memset(hs.h.items, -1);
         hs.width = avail;
         hs.max_w = 0;
         hs.dirty = true;
         textsync.measureLater(w);
+        // A width of -1 asks for new heights after a change of the tags.
+        if (old_width >= 0 and old_width != avail) textdebug.relayoutAll(w);
     }
 }
 
@@ -122,7 +127,7 @@ fn ensureSize(w: *Widget) void {
 /// line, as the idle calls of Tk bring the line metrics up to date. True
 /// when no estimate is left.
 pub fn measureSome(w: *Widget, budget: usize) bool {
-    if (!w.alive() or text.content(w).w <= 0) return true;
+    if (!w.alive() or w.geom.w <= 0) return true;
     ensure(w);
     const d = text.data(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -346,6 +351,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
         // The view starts at a whole pixel, as in Tk.
         v.pos = v.clampPos(@round(v.pos));
         if (!v.moving) v.jump(v.pos);
+        if (axis == 0) textdebug.xscrolled(w) else textdebug.scrolled(w);
         text.repaintView(w);
         report(w);
         return Value.empty;
@@ -371,6 +377,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
             .pixels => n,
         };
         v.scrollBy(w, delta, n != @trunc(n));
+        if (axis == 0) textdebug.xscrolled(w) else textdebug.scrolled(w);
         text.repaintView(w);
         report(w);
         return Value.empty;
@@ -399,6 +406,7 @@ fn yviewIndex(w: *Widget, it: *ztcl.Interp, argv: []const Value, pick: bool) ztc
         report(w);
         return Value.empty;
     }
+    textdebug.topSet(w, p);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const pl = place(w, p, arena.allocator()) orelse return Value.empty;
@@ -441,7 +449,47 @@ pub fn yOf(w: *Widget, p: Pos) i64 {
 
 /// Scrolls so that a position shows: by the least move when it is near
 /// the window, and to the middle of the window when it is far.
+/// Gives the trace of `text debug` the display lines in the window.
+pub fn traceLines(w: *Widget) void {
+    const d = text.data(w);
+    if (!d.debug) return;
+    w.app.ensureStyle(w);
+    sync(w);
+    const content_h = text.content(w).h;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var recs: std.ArrayList(textdebug.Rec) = .empty;
+    const yoff: i64 = @intFromFloat(@round(d.vy.pos));
+    var line = lineAt(w, @max(yoff, 0));
+    const n = d.buf.lineCount();
+    var from: ?Pos = null;
+    while (line < n) : (line += 1) {
+        const ly = lineY(w, line) - yoff;
+        if (ly >= content_h) break;
+        const para = layoutLine(w, line, a) catch break;
+        for (para.lines) |dl| {
+            const y = ly + dl.y;
+            const at: Pos = .{ .line = line, .ch = dl.c0 };
+            // An elided display line joins the next display line.
+            if (dl.h <= 0) {
+                if (from == null) from = at;
+                continue;
+            }
+            if (y + dl.h <= 0) continue;
+            if (y >= content_h) break;
+            recs.append(a, .{ .pos = at, .from = from orelse at, .y = @intCast(y), .h = dl.h }) catch break;
+            from = null;
+        }
+    }
+    textdebug.painted(w, recs.items, content_h);
+    // The layout above can change the sizes of the views.
+    sync(w);
+    report(w);
+}
+
 pub fn see(w: *Widget, p0: Pos) void {
+    textdebug.scrolled(w);
     w.app.ensureStyle(w);
     const d = text.data(w);
     var p = p0;

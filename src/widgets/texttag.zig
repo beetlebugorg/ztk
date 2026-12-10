@@ -158,6 +158,45 @@ fn optItem(a: std.mem.Allocator, tag: *const Tag, i: usize) !Value {
 
 /// Adds or removes a tag on the ranges of `args`: pairs of indexes, or
 /// one index for one character.
+fn maxPos(x: Pos, y: Pos) Pos {
+    return if (x.lt(y)) y else x;
+}
+
+fn minPos(x: Pos, y: Pos) Pos {
+    return if (x.lt(y)) x else y;
+}
+
+/// The first and the last position from `a` to `z` that an add of the
+/// tag gives the tag (outside `ranges`) or a remove clears it from
+/// (inside `ranges`), or null for no change. `ranges` is in order.
+fn changedSpan(ranges: []const tags_mod.Range, a: Pos, z: Pos, add: bool) ?[2]Pos {
+    var first: ?Pos = null;
+    var last: Pos = a;
+    if (add) {
+        var cur = a;
+        for (ranges) |r| {
+            if (!cur.lt(r.z)) continue;
+            if (!r.a.lt(z)) break;
+            if (cur.lt(r.a)) {
+                if (first == null) first = cur;
+                last = r.a;
+            }
+            cur = maxPos(cur, r.z);
+        }
+        if (cur.lt(z)) {
+            if (first == null) first = cur;
+            last = z;
+        }
+    } else for (ranges) |r| {
+        const x = maxPos(a, r.a);
+        const y = minPos(z, r.z);
+        if (!x.lt(y)) continue;
+        if (first == null) first = x;
+        last = y;
+    }
+    return if (first) |f| .{ f, last } else null;
+}
+
 fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, add: bool) ztcl.Error!void {
     const d = text.data(w);
     var lo: u32 = std.math.maxInt(u32);
@@ -167,9 +206,11 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
         const a = try text.getIndex(w, it, args[i]);
         const z = if (i + 1 < args.len) try text.getIndex(w, it, args[i + 1]) else d.buf.forward(a, 1);
         if (!a.lt(z)) continue;
+        // Only the characters that get or lose the tag change, as in Tk.
+        const span = changedSpan(tag.ranges.items, a, z, add) orelse continue;
         if (add) try tag.add(w.app.gpa, a, z) else try tag.remove(w.app.gpa, a, z);
-        lo = @min(lo, a.line);
-        hi = @max(hi, z.line);
+        lo = @min(lo, span[0].line);
+        hi = @max(hi, span[1].line);
     }
     if (std.mem.eql(u8, tag.name, "sel")) {
         const tb = @import("textbind.zig");
