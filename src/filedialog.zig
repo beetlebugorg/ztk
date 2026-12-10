@@ -71,6 +71,12 @@ fn parseFilters(it: *ztcl.Interp, a: std.mem.Allocator, v: Value) ztcl.Error![]p
     for (types, 0..) |tv, i| {
         const parts = try it.list(tv);
         if (parts.len < 2 or parts.len > 3) return it.fail("bad file type \"{s}\", should be \"typeName {{extension ?extensions ...?}} ?{{macType ?macTypes ...?}}?\"", .{try it.str(tv)});
+        // A type of the Mac is four characters, as Tk checks on each platform.
+        if (parts.len == 3) for (try it.list(parts[2])) |mv| {
+            const m = try it.str(mv);
+            const n = std.unicode.utf8CountCodepoints(m) catch m.len;
+            if (n != 4) return it.fail("bad Macintosh file type \"{s}\"", .{m});
+        };
         const pats = try it.list(parts[1]);
         var list = a.alloc([]const u8, pats.len) catch return error.OutOfMemory;
         for (pats, 0..) |pv, k| {

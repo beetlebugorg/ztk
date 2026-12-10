@@ -188,6 +188,9 @@ program goes to the script. The app reads these environment variables:
   ZTK_NO_ANIMATION=1 each transition and animation shows its end at once
   ZTK_POPUPS=0       menus and lists draw in the window, not in a popup
                     surface, so a snapshot of the window shows them
+  ZTK_FILE_DIALOGS=0 with the headless backend, the file dialogs are those
+                    that ztk draws, as with Tk on X11, in place of the fake
+                    dialog that cancels at once
   ZTK_RENDERER=R     the output: cpu, vulkan, or auto on Wayland; cpu,
                     d3d12, or warp on Windows
   ZTK_FRAME_STATS=1  the time of each stage of a frame, on stderr at the exit

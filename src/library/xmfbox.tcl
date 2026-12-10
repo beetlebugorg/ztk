@@ -17,6 +17,12 @@
 namespace eval ::tk::dialog::file {}
 
 # Joins a folder and a name as text, so a name such as ~x stays a name.
+# A path from the root, also with the drive of Windows. A name with ~
+# stays a name.
+proc ::tk::MotifFDialog_Absolute {path} {
+    return [expr {[string index $path 0] eq "/" || [regexp {^[A-Za-z]:/} $path]}]
+}
+
 proc ::tk::MotifFDialog_Join {dir name} {
     if {$name eq ""} { return $dir }
     return [expr {[string index $dir end] eq "/" ? "$dir$name" : "$dir/$name"}]
@@ -52,11 +58,11 @@ proc ::tk::MotifFDialog {type args} {
 # Gives the path of its toplevel: the dataName under the parent.
 proc ::tk::MotifFDialog_Create {dataName type argList} {
     upvar #0 ::tk::dialog::file::$dataName data
-    set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title "" -typevariable ""]
+    # The options in the order of the message of a bad option of Tk.
     if {$type eq "open"} {
-        lappend defaults -multiple 0
+        set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title "" -typevariable ""]
     } else {
-        lappend defaults -confirmoverwrite 1
+        set defaults [list -confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title "" -typevariable ""]
     }
     set opts [::ztk::dialog::Options $defaults $argList]
     foreach {k v} $opts { set data($k) $v }
@@ -121,6 +127,9 @@ proc ::tk::MotifFDialog_Build {w dataName} {
     set data(dList) $w.lists.d.b
     set data(fList) $w.lists.f.b
     set data(sEnt) $w.se
+    set data(okBtn) $w.bot.ok
+    set data(filterBtn) $w.bot.filter
+    set data(cancelBtn) $w.bot.cancel
     bind $w <Key-Escape> [list $w.__cancel invoke]
     bind $data(fEnt) <Key-Return> [list ::tk::MotifFDialog_ActivateFEnt $w]
     bind $data(sEnt) <Key-Return> [list ::tk::MotifFDialog_ActivateSEnt $w]
@@ -149,7 +158,7 @@ proc ::tk::MotifFDialog_InterpFilter {w} {
     upvar #0 [MotifFDialog_Data $w] data
     set text [string trim [$data(fEnt) get]]
     if {$text eq ""} { return [list $data(selectPath) *] }
-    if {[string index $text 0] ne "/"} { set text [MotifFDialog_Join $data(selectPath) $text] }
+    if {![MotifFDialog_Absolute $text]} { set text [MotifFDialog_Join $data(selectPath) $text] }
     if {[file isdirectory $text]} {
         if {$text ne "/"} { set text [string trimright $text /] }
         return [list $text *]
@@ -271,7 +280,7 @@ proc ::tk::MotifFDialog_ActivateSEnt {w} {
         set ::ztk::dialog::answer $paths
         return
     }
-    if {[string index $text 0] ne "/"} { set text [MotifFDialog_Join $data(selectPath) $text] }
+    if {![MotifFDialog_Absolute $text]} { set text [MotifFDialog_Join $data(selectPath) $text] }
     if {[file isdirectory $text]} {
         set data(selectPath) [expr {$text eq "/" ? "/" : [string trimright $text /]}]
         set data(selectFile) ""

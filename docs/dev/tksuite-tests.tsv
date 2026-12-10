@@ -1436,12 +1436,12 @@ choosedir.test	pass	choosedir-1.5.1
 choosedir.test	skip	choosedir-1.5.2	aqua
 choosedir.test	pass	choosedir-1.6	
 choosedir.test	pass	choosedir-2.1	
-choosedir.test	fail	choosedir-3.1	code 0/0,2:  | want: TESTS/choosedirTest
-choosedir.test	fail	choosedir-3.2	code 0/0,2:  | want: TESTS/non-existant
-choosedir.test	fail	choosedir-4.1	code 0/0,2:  | want: TESTS/choosedirTest
-choosedir.test	fail	choosedir-4.2	code 0/0,2:  | want: TESTS/non-existant
-choosedir.test	fail	choosedir-4.3	code 0/0,2:  | want: TESTS
-choosedir.test	fail	choosedir-5.1	code 0/0,2:  | want: TESTS/choosedirTest
+choosedir.test	pass	choosedir-3.1	
+choosedir.test	pass	choosedir-3.2	
+choosedir.test	pass	choosedir-4.1	
+choosedir.test	pass	choosedir-4.2	
+choosedir.test	pass	choosedir-4.3	
+choosedir.test	pass	choosedir-5.1	
 clipboard.test	pass	clipboard-1.1	
 clipboard.test	pass	clipboard-1.2	
 clipboard.test	pass	clipboard-1.3	
@@ -1491,14 +1491,14 @@ clrpick.test	pass	clrpick-1.3
 clrpick.test	pass	clrpick-1.4	
 clrpick.test	pass	clrpick-1.5	
 clrpick.test	pass	clrpick-1.6	
-clrpick.test	fail	clrpick-1.7	code 1/1: unknown color name "##badbadbaadcolor" | want: invalid color name "##badbadbaadcolor"
-clrpick.test	fail	clrpick-2.1	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: #404040
-clrpick.test	fail	clrpick-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: #808040
-clrpick.test	fail	clrpick-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: #808040
-clrpick.test	fail	clrpick-2.4	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: 
-clrpick.test	fail	clrpick-3.1	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: #000000
-clrpick.test	fail	clrpick-3.2	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: 
-clrpick.test	fail	clrpick-4.1	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: :0.0
+clrpick.test	pass	clrpick-1.7	
+clrpick.test	pass	clrpick-2.1	
+clrpick.test	pass	clrpick-2.2	
+clrpick.test	pass	clrpick-2.3	
+clrpick.test	pass	clrpick-2.4	
+clrpick.test	pass	clrpick-3.1	
+clrpick.test	pass	clrpick-3.2	
+clrpick.test	pass	clrpick-4.1	
 cmds.test	pass	cmds-1.1	
 cmds.test	pass	cmds-1.2	
 cmds.test	pass	cmds-1.3	
@@ -2194,114 +2194,110 @@ event.test	pass	event-7.2(double-click)
 event.test	skip	event-8	nonPortable
 event.test	pass	event-9.1	
 event.test	pass	event-9.2	
-filebox.test	fail	fileDialog-0.1	code 0/0,2: 0 {} | want: 1 {bad Macintosh file type "\0\0\0\0\0"}
-filebox.test	fail	fileDialog-0.2	code 0/0,2: 0 {} | want: 1 {bad Macintosh file type "\0\0"}
-filebox.test	fail	filebox-1.1.1-0	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	pass	fileDialog-0.1	
+filebox.test	pass	fileDialog-0.2	
+filebox.test	pass	filebox-1.1.1-0	
 filebox.test	skip	filebox-1.1.2-0	aqua
 filebox.test	pass	filebox-1.2-0-defaultextension	
 filebox.test	pass	filebox-1.2-0-filetypes	
 filebox.test	pass	filebox-1.2-0-initialdir	
 filebox.test	pass	filebox-1.2-0-initialfile	
-filebox.test	pass	filebox-1.2-0-message	
 filebox.test	pass	filebox-1.2-0-multiple	
 filebox.test	pass	filebox-1.2-0-parent	
 filebox.test	pass	filebox-1.2-0-title	
 filebox.test	pass	filebox-1.2-0-typevariable	
-filebox.test	fail	filebox-1.3.1-0	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	pass	filebox-1.3.1-0	
 filebox.test	skip	filebox-1.3.2-0	aqua
 filebox.test	pass	filebox-1.4-0	
 filebox.test	pass	filebox-1.5-0	
 filebox.test	pass	filebox-1.6-0	
 filebox.test	pass	filebox-2.1-0	
-filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2993416
-filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	pass	filebox-2.2-0	
+filebox.test	pass	filebox-2.3-0	
+filebox.test	pass	filebox-2.4-0	
+filebox.test	pass	filebox-2.5-0	
+filebox.test	pass	filebox-2.6-0	
+filebox.test	pass	filebox-3.1-0	
+filebox.test	pass	filebox-3.2-0	
+filebox.test	pass	filebox-3.3-0	
 filebox.test	pass	filebox-3.4-0	
-filebox.test	fail	filebox-3.5-0	code 0/0,2: -unset- | want: Text files
-filebox.test	fail	filebox-4.1.1-0	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	pass	filebox-3.5-0	
+filebox.test	pass	filebox-4.1.1-0	
 filebox.test	skip	filebox-4.1.2-0	aqua
 filebox.test	pass	filebox-4.2-0-confirmoverwrite	
 filebox.test	pass	filebox-4.2-0-defaultextension	
 filebox.test	pass	filebox-4.2-0-filetypes	
 filebox.test	pass	filebox-4.2-0-initialdir	
 filebox.test	pass	filebox-4.2-0-initialfile	
-filebox.test	pass	filebox-4.2-0-message	
 filebox.test	pass	filebox-4.2-0-parent	
 filebox.test	pass	filebox-4.2-0-title	
 filebox.test	pass	filebox-4.2-0-typevariable	
-filebox.test	fail	filebox-4.3.1-0	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	pass	filebox-4.3.1-0	
 filebox.test	skip	filebox-4.3.2-0	aqua
 filebox.test	pass	filebox-4.4-0	
 filebox.test	pass	filebox-4.5-0	
 filebox.test	pass	filebox-4.6-0	
 filebox.test	pass	filebox-5.1-0	
-filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2993416839
-filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
-filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
+filebox.test	pass	filebox-5.2-0	
+filebox.test	pass	filebox-5.3-0	
+filebox.test	pass	filebox-5.4-0	
+filebox.test	pass	filebox-5.5-0	
+filebox.test	pass	filebox-5.6-0	
+filebox.test	pass	filebox-6.1-0	
+filebox.test	pass	filebox-6.2-0	
+filebox.test	pass	filebox-6.3-0	
 filebox.test	fail	filebox-7.1-0	code 0/0,2:  | want: *NOTREADABLE*
-filebox.test	fail	filebox-7.2-0	code 0/0,2:  | want: *RUBBISH*
-filebox.test	fail	filebox-1.1.1-1	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	pass	filebox-7.2-0	
+filebox.test	pass	filebox-1.1.1-1	
 filebox.test	skip	filebox-1.1.2-1	aqua
 filebox.test	pass	filebox-1.2-1-defaultextension	
 filebox.test	pass	filebox-1.2-1-filetypes	
 filebox.test	pass	filebox-1.2-1-initialdir	
 filebox.test	pass	filebox-1.2-1-initialfile	
-filebox.test	pass	filebox-1.2-1-message	
 filebox.test	pass	filebox-1.2-1-multiple	
 filebox.test	pass	filebox-1.2-1-parent	
 filebox.test	pass	filebox-1.2-1-title	
 filebox.test	pass	filebox-1.2-1-typevariable	
-filebox.test	fail	filebox-1.3.1-1	code 1/1: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable | want: bad option "-foo": must be -defaultextension, -filetypes, -initialdir, -initialfile, -multiple, -parent, -title, or -typevariable
+filebox.test	pass	filebox-1.3.1-1	
 filebox.test	skip	filebox-1.3.2-1	aqua
 filebox.test	pass	filebox-1.4-1	
 filebox.test	pass	filebox-1.5-1	
 filebox.test	pass	filebox-1.6-1	
 filebox.test	pass	filebox-2.1-1	
-filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2993416
-filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
+filebox.test	pass	filebox-2.2-1	
+filebox.test	pass	filebox-2.3-1	
+filebox.test	pass	filebox-2.4-1	
+filebox.test	pass	filebox-2.5-1	
+filebox.test	pass	filebox-2.6-1	
+filebox.test	pass	filebox-3.1-1	
+filebox.test	pass	filebox-3.2-1	
+filebox.test	pass	filebox-3.3-1	
 filebox.test	pass	filebox-3.4-1	
-filebox.test	fail	filebox-3.5-1	code 0/0,2: -unset- | want: Text files
-filebox.test	fail	filebox-4.1.1-1	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	pass	filebox-3.5-1	
+filebox.test	pass	filebox-4.1.1-1	
 filebox.test	skip	filebox-4.1.2-1	aqua
 filebox.test	pass	filebox-4.2-1-confirmoverwrite	
 filebox.test	pass	filebox-4.2-1-defaultextension	
 filebox.test	pass	filebox-4.2-1-filetypes	
 filebox.test	pass	filebox-4.2-1-initialdir	
 filebox.test	pass	filebox-4.2-1-initialfile	
-filebox.test	pass	filebox-4.2-1-message	
 filebox.test	pass	filebox-4.2-1-parent	
 filebox.test	pass	filebox-4.2-1-title	
 filebox.test	pass	filebox-4.2-1-typevariable	
-filebox.test	fail	filebox-4.3.1-1	code 1/1: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typev | want: bad option "-foo": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable
+filebox.test	pass	filebox-4.3.1-1	
 filebox.test	skip	filebox-4.3.2-1	aqua
 filebox.test	pass	filebox-4.4-1	
 filebox.test	pass	filebox-4.5-1	
 filebox.test	pass	filebox-4.6-1	
 filebox.test	pass	filebox-5.1-1	
-filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2993416839
-filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
+filebox.test	pass	filebox-5.2-1	
+filebox.test	pass	filebox-5.3-1	
+filebox.test	pass	filebox-5.4-1	
+filebox.test	pass	filebox-5.5-1	
+filebox.test	pass	filebox-5.6-1	
+filebox.test	pass	filebox-6.1-1	
+filebox.test	pass	filebox-6.2-1	
+filebox.test	pass	filebox-6.3-1	
 focus.test	pass	focus-1.1	
 focus.test	skip	focus-1.2	altDisplay
 focus.test	pass	focus-1.3	
@@ -2360,6 +2356,7 @@ focus.test	skip	focus-6.1	testwrapper
 focus.test	skip	focus-6.2	testwrapper
 focus.test	pass	focus-7.1	
 focus.test	pass	focus-8.1	
+focus.test	blocked	*	58: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 focusTcl.test	pass	focusTcl-1.1	
 focusTcl.test	pass	focusTcl-1.2	
 focusTcl.test	pass	focusTcl-1.3	
