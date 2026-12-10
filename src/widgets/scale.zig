@@ -866,7 +866,12 @@ fn cmdScalevar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (!isScale(w)) return Value.empty;
     const d = data(w);
     const t = varlink.read(w, d.var_name) orelse return Value.empty;
-    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return Value.empty;
+    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch {
+        if (w.class.ttk) return Value.empty;
+        // The classic scale refuses the text and puts the old value back.
+        if (format(w, it.alloc(), d.value)) |old| varlink.write(w, d.var_name, old) catch {} else |_| {}
+        return it.fail("can't assign non-numeric value to scale variable", .{});
+    };
     if (w.class.ttk) try options.store(w, options.index(w, "-value"), t, .{ .double = v });
     const r = round(w, v);
     if (r != d.value) {
