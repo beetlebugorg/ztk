@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit 6f92574e, on Linux x86_64.
+# 2026-12-10 at commit 407a63e9, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
@@ -26,7 +26,7 @@ dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
 entry.test	294	260	1	33	0	ok
 event.test	19	18	0	1	0	ok
-filebox.test	104	95	1	8	0	ok
+filebox.test	104	22	0	2	80	exit 1
 focus.test	58	25	0	33	0	ok
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	201	58	33	0	ok
@@ -83,7 +83,7 @@ visual.test	40	11	0	29	0	ok
 visual_bb.test	1	0	0	1	0	ok
 winButton.test	9	0	0	9	0	ok
 winClipboard.test	8	0	0	8	0	ok
-winDialog.test	74	0	0	74	0	ok
+winDialog.test	73	0	0	74	0	ok
 winFont.test	30	0	0	30	0	ok
 winMenu.test	144	1	0	143	0	ok
 winMsgbox.test	19	0	0	19	0	ok
