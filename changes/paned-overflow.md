@@ -1,0 +1,1 @@
+A classic `panedwindow` that is smaller than its panes now shrinks them as Tk does: the stretchable panes in proportion to their size without padding, then the panes in order from the first. The sashes stay.

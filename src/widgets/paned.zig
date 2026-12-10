@@ -8,8 +8,10 @@
 //! pane on one side and shrinks the panes on the other side, the nearest
 //! first, down to their `-minsize`. When the widget is larger or smaller
 //! than its panes, the panes that `-stretch` allows change: each one in
-//! order gets the rest of the difference in proportion to its size among
-//! the panes left, rounded toward zero. The sash slot is `-sashwidth` (or
+//! order gets the rest of the difference in proportion to its size
+//! without padding among the panes left, rounded toward zero, and stops
+//! at its padding. What still does not fit comes off the panes in order
+//! from the first, as in wish. The sash slot is `-sashwidth` (or
 //! `-handlesize` with `-showhandle`, when that is larger) plus two times
 //! `-sashpad`. `sash coord` gives the top-left corner of the sash in it.
 //!
@@ -369,18 +371,39 @@ fn stretchClassic(w: *Widget, avail: i32) void {
     var amount: i64 = 0;
     var count: i64 = 0;
     for (d.panes.items, 0..) |p, i| if (!p.hide and stretches(p.stretch, i, f, last)) {
-        amount += p.dim;
+        amount += p.dim - padAlong(w, p);
         count += 1;
     };
-    if (count == 0) return;
-    for (d.panes.items, 0..) |p, i| {
+    if (count != 0) for (d.panes.items, 0..) |p, i| {
         if (p.hide or !stretches(p.stretch, i, f, last)) continue;
-        const delta: i64 = if (amount > 0) @divTrunc(reserve * p.dim, amount) else @divTrunc(reserve, count);
-        amount -= p.dim;
+        const c = p.dim - padAlong(w, p);
+        const delta: i64 = if (amount > 0) @divTrunc(reserve * c, amount) else @divTrunc(reserve, count);
+        amount -= c;
         count -= 1;
         reserve -= delta;
-        p.dim = @intCast(@max(@as(i64, p.dim) + delta, 0));
+        p.dim = @intCast(@max(@as(i64, p.dim) + delta, padAlong(w, p)));
+    };
+    // As in wish, a pane that does not fit after the stretch takes the
+    // rest from the panes in order from the first, down to their padding.
+    var over: i64 = -@as(i64, avail);
+    for (d.panes.items) |p| {
+        if (!p.hide) over += p.dim;
     }
+    if (n > 1) over += (n - 1) * g.slot;
+    for (d.panes.items) |p| {
+        if (over <= 0) break;
+        if (p.hide) continue;
+        const cut = @min(over, p.dim - padAlong(w, p));
+        if (cut <= 0) continue;
+        p.dim -= @intCast(cut);
+        over -= cut;
+    }
+}
+
+/// The padding of a pane along the axis: the part of its size that a
+/// stretch does not take.
+fn padAlong(w: *const Widget, p: *const Pane) i32 {
+    return 2 * (if (horizontal(w)) p.padx else p.pady);
 }
 
 /// Sets `dim` of each pane of a `ttk::panedwindow` from its size and the weights.
