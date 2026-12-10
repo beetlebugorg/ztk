@@ -194,7 +194,10 @@ foreach f $argv {
     foreach r $wishRows {
         if {[lindex $r 0] eq $f} {set total [lindex $r 1]; break}
     }
-    if {$total eq ""} {set total [expr {$p + $x + $s}]}
+    # A file can define a test that wish skips at its definition: the
+    # osVersion of ztk is 0, so winDialog-5.15 of `if {![vista?]}` is
+    # there. The total then counts each test of the run.
+    if {$total eq "" || $total < $p + $x + $s} {set total [expr {$p + $x + $s}]}
     set b [expr {$total - $p - $x - $s}]
     if {$b < 0} {set b 0}
     if {$rc == 124 || $rc == 137} {
