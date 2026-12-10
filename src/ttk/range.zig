@@ -139,6 +139,8 @@ const Data = struct {
     move: style_mod.TransSpec = default_move,
     /// True while `start` runs, and the time when it started.
     running: bool = false,
+    /// The bar is disabled because its variable does not exist.
+    unset_disabled: bool = false,
     run_start: i64 = 0,
     trough: paint.PartAnim = .{},
     bar: paint.PartAnim = .{},
@@ -229,7 +231,21 @@ fn setValue(w: *Widget, v: f64) ztcl.Error!void {
 /// sets the state `invalid`.
 fn readVariable(w: *Widget) ztcl.Error!void {
     const d = data(w);
-    const t = varlink.read(w, d.var_name) orelse return;
+    // A variable that does not exist disables the bar until it exists
+    // again (progressbar.test 1.6).
+    const t = varlink.read(w, d.var_name) orelse {
+        if (!w.state.disabled) {
+            w.state.disabled = true;
+            d.unset_disabled = true;
+            w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+        }
+        return;
+    };
+    if (d.unset_disabled) {
+        w.state.disabled = false;
+        d.unset_disabled = false;
+        w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+    }
     const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch {
         w.state.invalid = true;
         w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
@@ -374,7 +390,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
         var v = dbl(w, "-value") + amount;
         const max = dbl(w, "-maximum");
-        if (max > 0 and v >= max) v = @mod(v, max);
+        // Only the determinate mode wraps (progressbar.test 2.3).
+        if (!indeterminate(w) and max > 0 and v >= max) v = @mod(v, max);
         try setValue(w, v);
         return Value.empty;
     }

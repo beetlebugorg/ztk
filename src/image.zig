@@ -991,7 +991,8 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         if (std.mem.eql(u8, name, "-file")) {
             gpa.free(p.file);
             p.file = try gpa.dupe(u8, v);
-            load = .file;
+            // An empty name reads no file, as in Tk (wm.test iconphoto-1.5.2).
+            if (v.len > 0) load = .file;
         } else if (std.mem.eql(u8, name, "-data")) {
             gpa.free(p.data);
             p.data = try gpa.dupe(u8, v);

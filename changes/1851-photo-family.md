@@ -1,0 +1,1 @@
+- **More of the Tk suite passes** (ztk#1851): `image create photo -file {}` gives an empty image, a `ttk::progressbar` is disabled while its `-variable` does not exist, `step` of an indeterminate progressbar does not wrap, `TNotebook -tabposition s` of `ttk::style` puts the tabs under the pages, and a selection for another app of the display goes in parts of 4000 bytes, as in Tk.
