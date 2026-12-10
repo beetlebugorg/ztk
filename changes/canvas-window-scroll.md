@@ -1,0 +1,1 @@
+- **Canvas window items, as in Tk:** a scroll of the script (`xview`, `yview`) of a canvas with window items goes to its end at once, so `winfo y` and `winfo ismapped` give the new place after `update`. A window shows while a part of it is in the window of the canvas, its border included, and goes away at its last place.

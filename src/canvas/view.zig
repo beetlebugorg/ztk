@@ -140,6 +140,10 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
     syncViews(w);
     const v = if (y) &d.vy else &d.vx;
     const r = try scroll.command(w, it, argv, v, st, false);
+    // With window items, a scroll of the script goes to its end at once,
+    // as in Tk: `winfo y` and `winfo ismapped` of a window give its new
+    // place right after `update`.
+    if (d.windows > 0 and v.moving) v.jump(v.pos);
     if (argv.len > 2) {
         const p = v.clampPos(snap(w, y, v.pos));
         if (p != v.pos) {
