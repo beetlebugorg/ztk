@@ -107,10 +107,10 @@ jobs:
             sudo apt-get install -y glslc
           fi
       - run: |
-          # The tests in 4 parts: one compile of all of them needs more
+          # The tests in 5 parts: one compile of all of them needs more
           # than 6 GB of address space (build.zig, -Dtest-group).
           ulimit -v 6000000
-          for g in 1 2 3 4; do zig build test -Dtest-group=$g; done
+          for g in 1 2 3 4 5; do zig build test -Dtest-group=$g; done
 
   build:
     name: Build ${{ matrix.target }}

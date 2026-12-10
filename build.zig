@@ -754,9 +754,9 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const filter = b.option([]const u8, "test-filter", "Run only the tests whose name has this text");
     // `zig build test -Dtest-group=N` builds and runs one part of the
-    // tests, 1 to 4: one compile of all the tests needs more than 6 GB of
+    // tests, 1 to 5: one compile of all the tests needs more than 6 GB of
     // address space, so CI and the release run the parts one by one.
-    const test_group = b.option(u8, "test-group", "Run only the part N (1 to 4) of the unit tests") orelse 0;
+    const test_group = b.option(u8, "test-group", "Run only the part N (1 to 5) of the unit tests") orelse 0;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;

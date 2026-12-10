@@ -1,0 +1,1 @@
+- **The unit tests build in 5 parts in CI and in the release**: `zig build test -Dtest-group=N`, N from 1 to 5. The tests of the C ABI have a part of their own: they compile the code of `bindings/c/abi`, and with it the fourth part needed more than 6 GB of address space on Linux. `zig build test` with no option still runs each test.

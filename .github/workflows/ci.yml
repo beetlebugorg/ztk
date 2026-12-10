@@ -237,9 +237,9 @@ jobs:
         if: hashFiles('build.zig') != ''
         run: |
           if [ "$RUNNER_OS" = Linux ]; then ulimit -v 6000000; fi
-          # The tests in 4 parts, each under 6 GB (build.zig, -Dtest-group).
+          # The tests in 5 parts, each under 6 GB (build.zig, -Dtest-group).
           zig build install
-          for g in 1 2 3 4; do zig build test -Dtest-group=$g; done
+          for g in 1 2 3 4 5; do zig build test -Dtest-group=$g; done
       # HEIC with -Dheif: Linux has no decoder of its own, so the tests
       # of src/imagefile.zig decode through libheif and libde265.
       - name: Decode HEIC with -Dheif
@@ -877,7 +877,7 @@ jobs:
         run: |
           ulimit -v 6000000
           zig build install
-          for g in 1 2 3 4; do zig build test -Dtest-group=$g; done
+          for g in 1 2 3 4 5; do zig build test -Dtest-group=$g; done
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$(zig-out/bin/ztk --headless "$RUNNER_TEMP/t.tcl")" = 42
 
