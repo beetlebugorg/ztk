@@ -418,11 +418,10 @@ pub fn parsePath(gpa: std.mem.Allocator, it: *ztcl.Interp, text: []const u8) ztc
     };
 }
 
-pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    const d = dataOf(w);
-    const gpa = w.app.gpa;
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} create type coords ?arg ...?\"", .{w.path});
-    const tname = try it.str(argv[2]);
+/// The item type that `v` names: a type of Tk, or a prefix of one;
+/// then a type of ztk.
+pub fn typeArg(it: *ztcl.Interp, v: Value) ztcl.Error!items.Type {
+    const tname = try it.str(v);
     var ty: ?items.Type = null;
     var hits: usize = 0;
     // The types of Tk first: a type of ztk (`path`) takes only a prefix
@@ -440,7 +439,15 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (hits > 0) break;
     }
     if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
-    const t = ty.?;
+    return ty.?;
+}
+
+pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} create type coords ?arg ...?\"", .{w.path});
+    const tname = try it.str(argv[2]);
+    const t = try typeArg(it, argv[2]);
     // Tk asks for the coordinates with the type as the script wrote it
     // (tkCanvas.c, CanvasWidgetCmd).
     if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });

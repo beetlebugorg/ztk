@@ -163,6 +163,20 @@ pub fn around(
         if (r) |v| if (it.int(v)) |id| record(w, @intCast(id), .create) else |_| {};
         return r;
     }
+    if (std.mem.eql(u8, sub, "bulk") and argv.len >= 4) {
+        const r = try inner(w, it, argv);
+        const what = try it.str(argv[2]);
+        if (std.mem.eql(u8, what, "create")) {
+            if (r) |v| {
+                const ends = try it.list(v);
+                var id = try it.int(ends[0]);
+                while (id <= try it.int(ends[1])) : (id += 1) record(w, @intCast(id), .create);
+            }
+        } else if (std.mem.eql(u8, what, "configure")) {
+            for (try it.list(argv[3])) |v| record(w, @intCast(try it.int(v)), .config);
+        }
+        return r;
+    }
     const p = try plan(w, it, argv);
     // The ids before the run: a deleted item can go back to a free list.
     const ids: []u32 = if (p) |pl| try it.alloc().alloc(u32, pl.items.len) else &.{};
