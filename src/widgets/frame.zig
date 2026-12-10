@@ -120,9 +120,17 @@ fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
         if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
         return;
     }
-    // A number is the id of a visual.
-    if (parseTclInt(v) != null) return;
-    const end = std.mem.indexOfAny(u8, v, " \t\n") orelse v.len;
+    // A value that starts with a digit is the id of a visual, as in
+    // Tk_GetVisual of tkVisual.c. The one visual of ztk has the id 0x21
+    // of `winfo visualid`.
+    if (v[0] >= '0' and v[0] <= '9') {
+        const id = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TK VALUE VISUALID", "bad X identifier for visual: \"{s}\"", .{v});
+        if (id != 0x21) return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{});
+        return;
+    }
+    // The name of the class ends at a space or a digit: "truecolor24"
+    // is the class truecolor with the depth 24.
+    const end = std.mem.indexOfAny(u8, v, " \t\n0123456789") orelse v.len;
     const word = v[0..end];
     var found: ?bool = null;
     for (visual_classes) |c| {
@@ -131,7 +139,7 @@ fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
             break;
         }
     }
-    const ok = found orelse return options.failCode(it, "TK LOOKUP VISUAL", word, "unknown or ambiguous visual name \"{s}\": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default", .{word});
+    const ok = found orelse return options.failCode(it, "TK LOOKUP VISUAL", v, "unknown or ambiguous visual name \"{s}\": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default", .{v});
     const rest = std.mem.trim(u8, v[end..], " \t\n");
     if (rest.len > 0 and parseTclInt(rest) == null) return it.failCode("TCL VALUE INTEGER", "expected integer but got \"{s}\"", .{rest});
     if (!ok) return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{});
