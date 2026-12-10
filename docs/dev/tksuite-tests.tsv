@@ -558,7 +558,7 @@ bitmap.test	skip	bitmap-1.1	testbitmap
 bitmap.test	skip	bitmap-1.2	testbitmap
 bitmap.test	skip	bitmap-1.3	testbitmap
 bitmap.test	pass	bitmap-2.1	
-bitmap.test	fail	bitmap-2.2	code 0/1: .b1 | want: error reading bitmap file "xyzzy"
+bitmap.test	pass	bitmap-2.2	
 bitmap.test	skip	bitmap-3.1	testbitmap
 bitmap.test	skip	bitmap-4.1	testbitmap
 border.test	skip	border-1.1	testborder
@@ -2756,7 +2756,7 @@ frame.test	pass	frame-7.1
 frame.test	pass	frame-7.2	
 frame.test	pass	frame-8.1	
 frame.test	pass	frame-8.2	
-frame.test	fail	frame-9.1	code 0/0,2: 1 1 | want: 0 1
+frame.test	pass	frame-9.1	
 frame.test	pass	frame-9.2	
 frame.test	pass	frame-9.3	
 frame.test	pass	frame-10.1	
@@ -3071,7 +3071,7 @@ grid.test	pass	grid-23
 image.test	pass	image-1.1	
 image.test	pass	image-1.2	
 image.test	pass	image-1.3	
-image.test	fail	image-1.4	code 1/1: bad option "c": must be create, delete, height, inuse, names, type, types, or width | want: image type "bad_type" doesn't exist
+image.test	pass	image-1.4	
 image.test	skip	image-1.5	testImageType
 image.test	skip	image-1.6	testImageType
 image.test	skip	image-1.7	testImageType
@@ -3122,32 +3122,32 @@ image.test	skip	image-13.1	testImageType
 image.test	skip	image-13.2	testImageType
 image.test	skip	image-13.3	testOldImageType
 image.test	skip	image-13.4	testOldImageType
-image.test	fail	image-14.1	code 0/0,2: 0 | want: 1
+image.test	pass	image-14.1	
 image.test	pass	image-15.1	
-imgBmap.test	fail	imageBmap-1.1	code 1/0,2: value for "-background" missing | want: #123456
-imgBmap.test	fail	imageBmap-1.2	cleanup: image "i1" doesn't exist
-imgBmap.test	fail	imageBmap-1.3	code 1/0,2: value for "-data" missing | want: #define foo_width 16 #define foo_height 16 #define foo_x_hot 3 #define foo_y_hot 3 static unsigned char foo_bits[] = {    0xff, 0xff, 0x81, 
+imgBmap.test	pass	imageBmap-1.1	
+imgBmap.test	pass	imageBmap-1.2	
+imgBmap.test	pass	imageBmap-1.3	
 imgBmap.test	pass	imageBmap-1.4	
-imgBmap.test	fail	imageBmap-1.5	code 1/0,2: value for "-file" missing | want: foo.bm
-imgBmap.test	fail	imageBmap-1.6	code 0/0,2: 1 {couldn't open "bogus": no such file or directory} | want: 1 {couldn't read bitmap file "bogus": no such file or directory}
-imgBmap.test	fail	imageBmap-1.7	code 1/0,2: value for "-foreground" missing | want: #00ff00
-imgBmap.test	fail	imageBmap-1.8	cleanup: image "i1" doesn't exist
-imgBmap.test	fail	imageBmap-1.9	code 1/0,2: value for "-maskdata" missing | want:      #define foo2_width 16     #define foo2_height 16     static char foo2_bits[] = {        0xff, 0xff, 0xff, 0x81, 0xff, 0x81, 0xff, 0x81,
+imgBmap.test	pass	imageBmap-1.5	
+imgBmap.test	pass	imageBmap-1.6	
+imgBmap.test	pass	imageBmap-1.7	
+imgBmap.test	pass	imageBmap-1.8	
+imgBmap.test	pass	imageBmap-1.9	
 imgBmap.test	pass	imageBmap-1.10	
-imgBmap.test	fail	imageBmap-1.11	code 1/0,2: value for "-maskfile" missing | want: foo2.bm
-imgBmap.test	fail	imageBmap-1.12	code 0/0,2: 1 {couldn't open "bogus": no such file or directory} | want: 1 {couldn't read bitmap file "bogus": no such file or directory}
+imgBmap.test	pass	imageBmap-1.11	
+imgBmap.test	pass	imageBmap-1.12	
 imgBmap.test	pass	imageBmap-2.1	
-imgBmap.test	fail	imageBmap-2.2	code 1/0,2: value for "-foreground" missing | want: image1 image1 0 0 #000000 {}
+imgBmap.test	pass	imageBmap-2.2	
 imgBmap.test	pass	imageBmap-3.1	
 imgBmap.test	pass	imageBmap-3.2	
 imgBmap.test	pass	imageBmap-3.3	
-imgBmap.test	fail	imageBmap-3.4	code 1/1: bitmap and mask have different sizes | want: can't have mask without bitmap
+imgBmap.test	pass	imageBmap-3.4	
 imgBmap.test	pass	imageBmap-3.5	
 imgBmap.test	pass	imageBmap-3.6	
 imgBmap.test	pass	imageBmap-3.7	
-imgBmap.test	fail	imageBmap-4.1	code 1/0,2: unknown color name "bogus" | want: 
+imgBmap.test	pass	imageBmap-4.1	
 imgBmap.test	fail	imageBmap-5.1	code 0/0,2: 1 {user "bad_user" doesn't exist} | want: 1 {couldn't read bitmap file "~bad_user/a/b": no such file or directory}
-imgBmap.test	fail	imageBmap-5.2	code 0/0,2: 1 {couldn't open "bad_name": no such file or directory} | want: 1 {couldn't read bitmap file "bad_name": no such file or directory}
+imgBmap.test	pass	imageBmap-5.2	
 imgBmap.test	pass	imageBmap-5.3	
 imgBmap.test	pass	imageBmap-5.4	
 imgBmap.test	pass	imageBmap-5.5	
@@ -3156,8 +3156,8 @@ imgBmap.test	pass	imageBmap-5.7
 imgBmap.test	pass	imageBmap-5.8	
 imgBmap.test	pass	imageBmap-5.9	
 imgBmap.test	pass	imageBmap-5.10	
-imgBmap.test	fail	imageBmap-5.11	cleanup: image "i1" doesn't exist
-imgBmap.test	fail	imageBmap-5.12	code 0/1: i1 | want: format error in bitmap data; looks like it's an obsolete X10 bitmap file
+imgBmap.test	pass	imageBmap-5.11	
+imgBmap.test	pass	imageBmap-5.12	
 imgBmap.test	pass	imageBmap-5.13	
 imgBmap.test	pass	imageBmap-5.14	
 imgBmap.test	pass	imageBmap-5.15	
@@ -3169,21 +3169,21 @@ imgBmap.test	pass	imageBmap-6.3
 imgBmap.test	pass	imageBmap-7.1	
 imgBmap.test	pass	imageBmap-7.2	
 imgBmap.test	pass	imageBmap-7.3	
-imgBmap.test	fail	imageBmap-7.4	code 1/0,2: bad option "co": must be cget or configure | want: #123456
+imgBmap.test	pass	imageBmap-7.4	
 imgBmap.test	pass	imageBmap-7.5	
 imgBmap.test	pass	imageBmap-7.6	
-imgBmap.test	fail	imageBmap-7.7	code 1/0,2: bad option "co": must be cget or configure | want: -foreground {} {} #000000 #001122
-imgBmap.test	fail	imageBmap-7.8	code 1/1: value for "-gorp" missing | want: unknown option "-gorp"
+imgBmap.test	pass	imageBmap-7.7	
+imgBmap.test	pass	imageBmap-7.8	
 imgBmap.test	pass	imageBmap-7.9	
 imgBmap.test	pass	imageBmap-7.10	
 imgBmap.test	pass	imageBmap-8.1	
 imgBmap.test	pass	imageBmap-9.1	
-imgBmap.test	fail	imageBmap-9.2	code 1/0,2: unknown color name "bogus" | want: 
+imgBmap.test	pass	imageBmap-9.2	
 imgBmap.test	pass	imageBmap-10.1	
 imgBmap.test	pass	imageBmap-10.2	
 imgBmap.test	pass	imageBmap-11.1	
-imgBmap.test	fail	imageBmap-11.2	code 1/0,2: invalid command name "newi2" | want: {} newi2 foo.bm {}
-imgBmap.test	fail	imageBmap-12.1	code 0/0,2: 1 1 {invalid command name "i2"} | want: 0 1 {invalid command name "i2"}
+imgBmap.test	pass	imageBmap-11.2	
+imgBmap.test	pass	imageBmap-12.1	
 imgPNG.test	pass	imgPNG-1.1	
 imgPNG.test	pass	imgPNG-1.2	
 imgPNG.test	pass	imgPNG-1.3	
@@ -3191,48 +3191,48 @@ imgPNG.test	pass	imgPNG-1.4
 imgPNG.test	fail	imgPNG-2.1	code 0/1: image1 | want: unfinalized data stream in PNG data
 imgPNG.test	pass	imgPNG-2.2	
 imgPNG.test	pass	imgPNG-3.1	
-imgPPM.test	fail	imgPPM-1.1	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-1.2	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-1.3	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-1.4	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-1.5	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has bad maximum intensity value 100000
-imgPPM.test	fail	imgPPM-1.6	code 1/1: couldn't recognize image data | want: PPM image file "test.ppm" has bad maximum intensity value 0
-imgPPM.test	fail	imgPPM-1.7	code 1/1: couldn't recognize image data | want: error reading PPM image file "test.ppm": not enough data
-imgPPM.test	fail	imgPPM-1.8	code 1/1: couldn't recognize image data | want: error reading PPM image file "test.ppm": not enough data
+imgPPM.test	pass	imgPPM-1.1	
+imgPPM.test	pass	imgPPM-1.2	
+imgPPM.test	pass	imgPPM-1.3	
+imgPPM.test	pass	imgPPM-1.4	
+imgPPM.test	pass	imgPPM-1.5	
+imgPPM.test	pass	imgPPM-1.6	
+imgPPM.test	pass	imgPPM-1.7	
+imgPPM.test	pass	imgPPM-1.8	
 imgPPM.test	pass	imgPPM-1.9	
 imgPPM.test	pass	imgPPM-2.1	
-imgPPM.test	fail	imgPPM-2.2	code 1/0,2: wrong # args: should be "p1 write fileName ?-option value ...?" | want: P6 5 4 255 012345678901234567890123456789012345678901234567890123456789
-imgPPM.test	fail	imgPPM-3.1	cleanup: image "p1" doesn't exist
+imgPPM.test	pass	imgPPM-2.2	
+imgPPM.test	pass	imgPPM-3.1	
 imgPPM.test	pass	imgPPM-3.2	
 imgPPM.test	pass	imgPPM-3.3	
 imgPPM.test	pass	imgPPM-3.4	
 imgPPM.test	pass	imgPPM-3.5	
-imgPPM.test	fail	imgPPM-3.6	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.7	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.8	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.9	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.10	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.11	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.12	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-3.13	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "test.ppm"
-imgPPM.test	fail	imgPPM-4.1	code 1/1: couldn't recognize image data | want: truncated PPM data
-imgPPM.test	fail	imgPPM-5.1	code 1/1: couldn't recognize image data | want: PPM image data has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-5.2	code 1/1: couldn't recognize image data | want: PPM image data has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-5.3	code 1/1: couldn't recognize image data | want: PPM image data has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-5.4	code 1/1: couldn't recognize image data | want: PPM image data has dimension(s) <= 0
-imgPPM.test	fail	imgPPM-5.5	code 1/1: couldn't recognize image data | want: PPM image data has bad maximum intensity value 100000
-imgPPM.test	fail	imgPPM-5.6	code 1/1: couldn't recognize image data | want: PPM image data has bad maximum intensity value 0
-imgPPM.test	fail	imgPPM-5.7	code 1/1: couldn't recognize image data | want: truncated PPM data
-imgPPM.test	fail	imgPPM-5.8	code 1/1: couldn't recognize image data | want: truncated PPM data
-imgPPM.test	fail	imgPPM-5.9	code 1/0,2: couldn't recognize image data | want: 5 4
+imgPPM.test	pass	imgPPM-3.6	
+imgPPM.test	pass	imgPPM-3.7	
+imgPPM.test	pass	imgPPM-3.8	
+imgPPM.test	pass	imgPPM-3.9	
+imgPPM.test	pass	imgPPM-3.10	
+imgPPM.test	pass	imgPPM-3.11	
+imgPPM.test	pass	imgPPM-3.12	
+imgPPM.test	pass	imgPPM-3.13	
+imgPPM.test	pass	imgPPM-4.1	
+imgPPM.test	pass	imgPPM-5.1	
+imgPPM.test	pass	imgPPM-5.2	
+imgPPM.test	pass	imgPPM-5.3	
+imgPPM.test	pass	imgPPM-5.4	
+imgPPM.test	pass	imgPPM-5.5	
+imgPPM.test	pass	imgPPM-5.6	
+imgPPM.test	pass	imgPPM-5.7	
+imgPPM.test	pass	imgPPM-5.8	
+imgPPM.test	pass	imgPPM-5.9	
 imgPhoto.test	pass	imgPhoto-1.1	
 imgPhoto.test	pass	imgPhoto-1.2	
-imgPhoto.test	fail	imgPhoto-1.3	code 0/1: photo1 | want: image file format "no.such.format" is not supported
+imgPhoto.test	pass	imgPhoto-1.3	
 imgPhoto.test	pass	imgPhoto-1.4	
-imgPhoto.test	fail	imgPhoto-1.5	code 0/0,2: 79 83 ./teapot.ppm {} | want: 79 83 ./teapot.ppm ppm
-imgPhoto.test	fail	imgPhoto-1.6	code 0/0,2: 1.0 {} | want: 2.2 2/2/2
-imgPhoto.test	fail	imgPhoto-1.7	code 1/1: couldn't recognize image data | want: couldn't recognize data in image file "TESTS/README-imgPhoto"
-imgPhoto.test	fail	imgPhoto-1.8	code 1/1: bad option "-blah": must be -data, -density, -file, -format, -gamma, -height, -palette, or -width | want: unknown option "-blah"
+imgPhoto.test	pass	imgPhoto-1.5	
+imgPhoto.test	pass	imgPhoto-1.6	
+imgPhoto.test	pass	imgPhoto-1.7	
+imgPhoto.test	pass	imgPhoto-1.8	
 imgPhoto.test	pass	imgPhoto-1.9	
 imgPhoto.test	pass	imgPhoto-1.10	
 imgPhoto.test	pass	imgPhoto-1.11	
@@ -3243,11 +3243,11 @@ imgPhoto.test	pass	imgPhoto-3.2
 imgPhoto.test	pass	imgPhoto-3.3	
 imgPhoto.test	pass	imgPhoto-4.1	
 imgPhoto.test	pass	imgPhoto-4.2	
-imgPhoto.test	fail	imgPhoto-4.3	code 0/1:  | want: wrong # args: should be "photo1 blank"
+imgPhoto.test	pass	imgPhoto-4.3	
 imgPhoto.test	pass	imgPhoto-4.4	
 imgPhoto.test	pass	imgPhoto-4.5	
-imgPhoto.test	fail	imgPhoto-4.6	code 0/0,2: 0 | want: 7
-imgPhoto.test	fail	imgPhoto-4.7	code 1/0,2: bad option "conf": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: -palette {} {} {} 3/4/2
+imgPhoto.test	pass	imgPhoto-4.6	
+imgPhoto.test	pass	imgPhoto-4.7	
 imgPhoto.test	pass	imgPhoto-4.8	
 imgPhoto.test	pass	imgPhoto-4.9	
 imgPhoto.test	pass	imgPhoto-4.10	
@@ -3261,60 +3261,60 @@ imgPhoto.test	pass	imgPhoto-4.17
 imgPhoto.test	pass	imgPhoto-4.18	
 imgPhoto.test	pass	imgPhoto-4.19	
 imgPhoto.test	pass	imgPhoto-4.20	
-imgPhoto.test	fail	imgPhoto-4.21	code 1/0,2: bad option "conf": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 256 256 49 51 49 51 49 51 10 51 10 10
+imgPhoto.test	pass	imgPhoto-4.21	
 imgPhoto.test	pass	imgPhoto-4.22	
 imgPhoto.test	pass	imgPhoto-4.23	
 imgPhoto.test	pass	imgPhoto-4.24	
 imgPhoto.test	pass	imgPhoto-4.25	
 imgPhoto.test	pass	imgPhoto-4.26	
-imgPhoto.test	fail	imgPhoto-4.27	code 0/1:  | want: all elements of color list must have the same number of elements
-imgPhoto.test	fail	imgPhoto-4.28	code 1/1: couldn't recognize image data | want: can't parse color "blahgle"
-imgPhoto.test	fail	imgPhoto-4.29	code 1/0,2: bad option "10": must be -format or -to | want: 255 255 255
+imgPhoto.test	pass	imgPhoto-4.27	
+imgPhoto.test	pass	imgPhoto-4.28	
+imgPhoto.test	pass	imgPhoto-4.29	
 imgPhoto.test	pass	imgPhoto-4.30	
-imgPhoto.test	fail	imgPhoto-4.31	code 1/1: bad option "-zoom": must be -format, -from, -shrink, or -to | want: unrecognized option "-zoom": must be -format, -from, -shrink, or -to
+imgPhoto.test	pass	imgPhoto-4.31	
 imgPhoto.test	pass	imgPhoto-4.32	
-imgPhoto.test	fail	imgPhoto-4.33	code 0/1:  | want: image file format "bogus" is not supported
+imgPhoto.test	pass	imgPhoto-4.33	
 imgPhoto.test	pass	imgPhoto-4.34	
 imgPhoto.test	pass	imgPhoto-4.35	
-imgPhoto.test	fail	imgPhoto-4.36	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: 70 60 {244 180 144}
-imgPhoto.test	fail	imgPhoto-4.37	code 1/1: bad option "redither": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 redither"
+imgPhoto.test	pass	imgPhoto-4.36	
+imgPhoto.test	pass	imgPhoto-4.37	
 imgPhoto.test	pass	imgPhoto-4.38	
 imgPhoto.test	pass	imgPhoto-4.39	
-imgPhoto.test	fail	imgPhoto-4.40	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency option ?arg ...?"
-imgPhoto.test	fail	imgPhoto-4.41	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency get x y"
-imgPhoto.test	fail	imgPhoto-4.42	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency get x y"
-imgPhoto.test	fail	imgPhoto-4.43	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency get x y"
-imgPhoto.test	fail	imgPhoto-4.44	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: expected integer but got "bogus"
-imgPhoto.test	fail	imgPhoto-4.45	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: expected integer but got "bogus"
-imgPhoto.test	fail	imgPhoto-4.46	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0
-imgPhoto.test	fail	imgPhoto-4.47	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency get: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.48	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency get: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.49	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency get: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.50	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency get: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.51	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 1
-imgPhoto.test	fail	imgPhoto-4.52	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency set x y boolean"
-imgPhoto.test	fail	imgPhoto-4.53	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency set x y boolean"
-imgPhoto.test	fail	imgPhoto-4.54	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency set x y boolean"
-imgPhoto.test	fail	imgPhoto-4.55	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: wrong # args: should be "photo1 transparency set x y boolean"
-imgPhoto.test	fail	imgPhoto-4.56	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: expected integer but got "bogus"
-imgPhoto.test	fail	imgPhoto-4.57	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: expected integer but got "bogus"
-imgPhoto.test	fail	imgPhoto-4.58	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: expected boolean value but got "bogus"
-imgPhoto.test	fail	imgPhoto-4.59	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency set: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.60	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency set: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.61	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency set: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.62	code 1/1: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: photo1 transparency set: coordinates out of range
-imgPhoto.test	fail	imgPhoto-4.63	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0
-imgPhoto.test	fail	imgPhoto-4.64	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 1
-imgPhoto.test	fail	imgPhoto-4.65	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 
-imgPhoto.test	fail	imgPhoto-4.66	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,0 0,1 0,2 1,0 1,1 1,2 2,0 2,1 2,2
-imgPhoto.test	fail	imgPhoto-4.67	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,0:. 0,1:. 0,2:. 1,0:. 1,1:. 1,2:. 2,0:. 2,1:. 2,2:.
-imgPhoto.test	fail	imgPhoto-4.68	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,1 0,2 1,0 1,1 1,2 2,0 2,1 2,2: 0,0 0,1 0,2 1,0 1,1 1,2 2,0 2,1 2,2. 0,0 0,2 1,0 1,1 1,2 2,0 2,1 2,2: 0,0 0,1 0,2 1,0 1,1 1,2 2,0 2,1 2,2. 
+imgPhoto.test	pass	imgPhoto-4.40	
+imgPhoto.test	pass	imgPhoto-4.41	
+imgPhoto.test	pass	imgPhoto-4.42	
+imgPhoto.test	pass	imgPhoto-4.43	
+imgPhoto.test	pass	imgPhoto-4.44	
+imgPhoto.test	pass	imgPhoto-4.45	
+imgPhoto.test	pass	imgPhoto-4.46	
+imgPhoto.test	pass	imgPhoto-4.47	
+imgPhoto.test	pass	imgPhoto-4.48	
+imgPhoto.test	pass	imgPhoto-4.49	
+imgPhoto.test	pass	imgPhoto-4.50	
+imgPhoto.test	pass	imgPhoto-4.51	
+imgPhoto.test	pass	imgPhoto-4.52	
+imgPhoto.test	pass	imgPhoto-4.53	
+imgPhoto.test	pass	imgPhoto-4.54	
+imgPhoto.test	pass	imgPhoto-4.55	
+imgPhoto.test	pass	imgPhoto-4.56	
+imgPhoto.test	pass	imgPhoto-4.57	
+imgPhoto.test	pass	imgPhoto-4.58	
+imgPhoto.test	pass	imgPhoto-4.59	
+imgPhoto.test	pass	imgPhoto-4.60	
+imgPhoto.test	pass	imgPhoto-4.61	
+imgPhoto.test	pass	imgPhoto-4.62	
+imgPhoto.test	pass	imgPhoto-4.63	
+imgPhoto.test	pass	imgPhoto-4.64	
+imgPhoto.test	pass	imgPhoto-4.65	
+imgPhoto.test	pass	imgPhoto-4.66	
+imgPhoto.test	pass	imgPhoto-4.67	
+imgPhoto.test	pass	imgPhoto-4.68	
 imgPhoto.test	pass	imgPhoto-4.69	
 imgPhoto.test	pass	imgPhoto-4.70	
-imgPhoto.test	fail	imgPhoto-4.71	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,2 2,0
-imgPhoto.test	fail	imgPhoto-4.72	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,2 2,0
-imgPhoto.test	fail	imgPhoto-4.73	code 1/0,2: bad option "transparency": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write | want: 0,2 1,1 2,0
-imgPhoto.test	fail	imgPhoto-4.74	code 1/1: bad option "{white}": must be -format or -to | want: wrong # args: should be "photo1 put data ?-option value ...?"
+imgPhoto.test	pass	imgPhoto-4.71	
+imgPhoto.test	pass	imgPhoto-4.72	
+imgPhoto.test	pass	imgPhoto-4.73	
+imgPhoto.test	pass	imgPhoto-4.74	
 imgPhoto.test	pass	imgPhoto-4.75	
 imgPhoto.test	pass	imgPhoto-4.76	
 imgPhoto.test	pass	imgPhoto-5.1	
@@ -3323,9 +3323,9 @@ imgPhoto.test	pass	imgPhoto-7.1
 imgPhoto.test	pass	imgPhoto-7.2	
 imgPhoto.test	pass	imgPhoto-7.3	
 imgPhoto.test	pass	imgPhoto-8.1	
-imgPhoto.test	fail	imgPhoto-8.2	code 1/0,2: invalid command name "newphoto2" | want: {} newphoto2 ./teapot.ppm {}
+imgPhoto.test	pass	imgPhoto-8.2	
 imgPhoto.test	pass	imgPhoto-8.3	
-imgPhoto.test	fail	imgPhoto-9.1	code 0/0,2: 1 1 {invalid command name "photo2"} | want: 0 1 {invalid command name "photo2"}
+imgPhoto.test	pass	imgPhoto-9.1	
 imgPhoto.test	pass	imgPhoto-10.1	
 imgPhoto.test	pass	imgPhoto-10.2	
 imgPhoto.test	pass	imgPhoto-10.3	
@@ -3335,45 +3335,45 @@ imgPhoto.test	pass	imgPhoto-12.1
 imgPhoto.test	pass	imgPhoto-12.2	
 imgPhoto.test	pass	imgPhoto-12.3	
 imgPhoto.test	pass	imgPhoto-12.4	
-imgPhoto.test	fail	imgPhoto-12.5	code 0/1:  | want: coordinates for -from option extend outside source image
+imgPhoto.test	pass	imgPhoto-12.5	
 imgPhoto.test	fail	imgPhoto-13.1	setup: invalid command name "load"
 imgPhoto.test	pass	imgPhoto-14.1	
-imgPhoto.test	fail	imgPhoto-14.2	code 0/1:  | want: no image data for this index
+imgPhoto.test	pass	imgPhoto-14.2	
 imgPhoto.test	pass	imgPhoto-14.3	
-imgPhoto.test	fail	imgPhoto-14.4	code 1/1: couldn't recognize image data | want: malformed image
-imgPhoto.test	fail	imgPhoto-14.5	code 0/1: image8 | want: no image data for this index
+imgPhoto.test	pass	imgPhoto-14.4	
+imgPhoto.test	pass	imgPhoto-14.5	
 imgPhoto.test	pass	imgPhoto-14.6	
 imgPhoto.test	skip	imgPhoto-15.1	nonPortable
 imgPhoto.test	pass	imgPhoto-16.1	
-imgPhoto.test	fail	imgPhoto-17.1	code 0/0,2: 6 3 | want: PNG
-imgPhoto.test	fail	imgPhoto-17.2	code 0/0,2: P6  | want: GIF
+imgPhoto.test	pass	imgPhoto-17.1	
+imgPhoto.test	pass	imgPhoto-17.2	
 imgPhoto.test	pass	imgPhoto-17.3	
-imgPhoto.test	fail	imgPhoto-18.1	code 1/1: couldn't recognize image data | want: error reading color map|not enough free memory for image buffer
-imgPhoto.test	fail	imgPhoto-18.2	code 1/1: couldn't recognize image data | want: error reading color map|not enough free memory for image buffer
-imgPhoto.test	fail	imgPhoto-18.3	code 1/1: couldn't recognize image data | want: error reading color map|not enough free memory for image buffer
-imgPhoto.test	fail	imgPhoto-18.4	code 1/1: couldn't recognize image data | want: error reading color map
-imgPhoto.test	fail	imgPhoto-18.5	code 1/1: couldn't recognize image data | want: error reading color map
-imgPhoto.test	fail	imgPhoto-18.6	code 1/1: couldn't recognize image data | want: error reading color map
-imgPhoto.test	fail	imgPhoto-18.6.1	code 1/1: couldn't recognize image data | want: GIF file truncated
-imgPhoto.test	fail	imgPhoto-18.6.2	code 1/1: couldn't recognize image data | want: GIF file truncated
+imgPhoto.test	pass	imgPhoto-18.1	
+imgPhoto.test	pass	imgPhoto-18.2	
+imgPhoto.test	pass	imgPhoto-18.3	
+imgPhoto.test	pass	imgPhoto-18.4	
+imgPhoto.test	pass	imgPhoto-18.5	
+imgPhoto.test	pass	imgPhoto-18.6	
+imgPhoto.test	pass	imgPhoto-18.6.1	
+imgPhoto.test	pass	imgPhoto-18.6.2	
 imgPhoto.test	skip	imgPhoto-18.7	nonPortable
 imgPhoto.test	skip	imgPhoto-18.8	nonPortable
 imgPhoto.test	skip	imgPhoto-18.9	nonPortable
 imgPhoto.test	pass	imgPhoto-18.10	
 imgPhoto.test	pass	imgPhoto-18.11	
 imgPhoto.test	pass	imgPhoto-18.12	
-imgPhoto.test	fail	imgPhoto-19.1	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#d8c8b8} 33 35
+imgPhoto.test	pass	imgPhoto-19.1	
 imgPhoto.test	pass	imgPhoto-19.2	
 imgPhoto.test	pass	imgPhoto-19.3	
-imgPhoto.test	fail	imgPhoto-19.4	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#d8c8b8} 133 235
-imgPhoto.test	fail	imgPhoto-19.5	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#d8c8b8} 113 155
-imgPhoto.test	fail	imgPhoto-19.6	code 0/0,2: {bad option "-from": must be -format, -from, -shrink, or -to} 0 0 | want: {coordinates for -from option extend outside source image} 0 0
-imgPhoto.test	fail	imgPhoto-20.1	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#c97962} 33 35
+imgPhoto.test	pass	imgPhoto-19.4	
+imgPhoto.test	pass	imgPhoto-19.5	
+imgPhoto.test	pass	imgPhoto-19.6	
+imgPhoto.test	pass	imgPhoto-20.1	
 imgPhoto.test	pass	imgPhoto-20.2	
 imgPhoto.test	pass	imgPhoto-20.3	
-imgPhoto.test	fail	imgPhoto-20.4	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#c97962} 133 235
-imgPhoto.test	fail	imgPhoto-20.5	code 1/0,2: bad option "-from": must be -format, -from, -shrink, or -to | want: {#c97962} 113 155
-imgPhoto.test	fail	imgPhoto-20.6	code 0/0,2: {bad option "-from": must be -format, -from, -shrink, or -to} 0 0 | want: {coordinates for -from option extend outside source image} 0 0
+imgPhoto.test	pass	imgPhoto-20.4	
+imgPhoto.test	pass	imgPhoto-20.5	
+imgPhoto.test	pass	imgPhoto-20.6	
 listbox.test	pass	listbox-1.1	
 listbox.test	pass	listbox-1.2	
 listbox.test	pass	listbox-1.3	
@@ -4890,12 +4890,12 @@ pack.test	pass	pack-8.7
 pack.test	pass	pack-8.8	
 pack.test	pass	pack-8.9	
 pack.test	pass	pack-9.1	
-pack.test	fail	pack-9.2	code 0/0,2: .pack.b .pack.c .pack.d .pack.a | want: .pack.a .pack.b .pack.c .pack.d
+pack.test	pass	pack-9.2	
 pack.test	pass	pack-9.3	
 pack.test	pass	pack-9.4	
 pack.test	pass	pack-9.5	
 pack.test	pass	pack-9.6	
-pack.test	fail	pack-9.7	code 0/0,2: .pack.b .pack.c .pack.d .pack.a | want: .pack.a .pack.b .pack.c .pack.d
+pack.test	pass	pack-9.7	
 pack.test	pass	pack-9.8	
 pack.test	pass	pack-9.9	
 pack.test	pass	pack-9.10	
@@ -4926,7 +4926,7 @@ pack.test	pass	pack-11.18
 pack.test	pass	pack-11.19	
 pack.test	pass	pack-12.1	
 pack.test	pass	pack-12.2	
-pack.test	fail	pack-12.3	code 1/1: wrong # args: should be "pack option arg ?arg ...?" | want: bad argument "x": must be name of window
+pack.test	pass	pack-12.3	
 pack.test	pass	pack-12.4	
 pack.test	pass	pack-12.5	
 pack.test	pass	pack-12.6	
@@ -4955,7 +4955,7 @@ pack.test	pass	pack-12.28
 pack.test	pass	pack-12.29	
 pack.test	pass	pack-12.30	
 pack.test	pass	pack-12.31	
-pack.test	fail	pack-12.32	code 1/1: extra option "?" (option with no value?) | want: bad option "?": must be -after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side
+pack.test	pass	pack-12.32	
 pack.test	pass	pack-12.33	
 pack.test	pass	pack-12.34	
 pack.test	pass	pack-12.35	
@@ -4971,15 +4971,15 @@ pack.test	pass	pack-12.44
 pack.test	pass	pack-12.45	
 pack.test	pass	pack-12.46	
 pack.test	pass	pack-13.1	
-pack.test	fail	pack-14.1	setup: bad window path name ".pack.d"
+pack.test	pass	pack-14.1	
 pack.test	fail	pack-15.1	setup: bad window path name ".pack.d"
-pack.test	fail	pack-15.2	setup: bad window path name ".pack.d"
+pack.test	pass	pack-15.2	
 pack.test	fail	pack-15.3	setup: bad window path name ".pack.d"
-pack.test	fail	pack-15.4	setup: bad window path name ".pack.d"
-pack.test	fail	pack-15.5	setup: bad window path name ".pack.d"
-pack.test	fail	pack-16.1	setup: bad window path name ".pack.d"
-pack.test	fail	pack-17.1	setup: bad window path name ".pack.d"
-pack.test	fail	pack-17.2	setup: bad window path name ".pack.d"
+pack.test	pass	pack-15.4	
+pack.test	pass	pack-15.5	
+pack.test	pass	pack-16.1	
+pack.test	pass	pack-17.1	
+pack.test	pass	pack-17.2	
 pack.test	fail	pack-18.1.1	code 0/0,2: 1 1 200 75 1 1 | want: 1 0 200 75 0 1
 pack.test	skip	pack-18.1.2	win
 pack.test	fail	pack-18.2	code 0/0,2: 1 1 100 30 1 1 | want: 1 0 100 30 0 1
@@ -5520,7 +5520,7 @@ raise.test	pass	raise-7.6
 raise.test	pass	raise-7.7	
 raise.test	pass	raise-7.8	
 safe.test	pass	safe-1.1	
-safe.test	fail	safe-1.2	code 0/0,2: bell clipboard grab menu selection send toplevel wm | want: bell cd clipboard encoding exec exit fconfigure glob grab load menu open pwd selection send socket source tcl:encoding:dirs tcl:file:atime t
+safe.test	pass	safe-1.2	
 safe.test	pass	safe-1.3	
 safe.test	pass	safe-2.1	
 safe.test	pass	safe-2.2	
@@ -8296,7 +8296,7 @@ tk.test	pass	tk-6.3
 tk.test	pass	tk-6.4	
 tk.test	pass	tk-6.5	
 tk.test	pass	tk-7.1	
-tk.test	fail	tk-7.2	code 0/1:  | want: resetting the user inactivity timer is not allowed in a safe interpreter
+tk.test	pass	tk-7.2	
 unixButton.test	skip	unixbutton-1.1	testImageType
 unixButton.test	pass	unixbutton-1.2	
 unixButton.test	pass	unixbutton-1.3	
@@ -9219,16 +9219,16 @@ window.test	skip	window-5.1	testmenubar
 winfo.test	pass	winfo-1.1	
 winfo.test	pass	winfo-1.2	
 winfo.test	pass	winfo-1.3	
-winfo.test	fail	winfo-1.4	code 0/1: 73769 | want: bad window path name "geek"
-winfo.test	fail	winfo-1.5	code 0/0,2: 94916 | want: 1
-winfo.test	fail	winfo-1.6	code 0/0,2: 94916 | want: 1
+winfo.test	pass	winfo-1.4	
+winfo.test	pass	winfo-1.5	
+winfo.test	pass	winfo-1.6	
 winfo.test	pass	winfo-2.1	
 winfo.test	pass	winfo-2.2	
 winfo.test	pass	winfo-2.3	
-winfo.test	fail	winfo-2.4	code 1/1: no atom exists with id "foo" | want: bad window path name "geek"
+winfo.test	pass	winfo-2.4	
 winfo.test	pass	winfo-2.5	
-winfo.test	fail	winfo-2.6	code 1/0,2: no atom exists with id "2" | want: SECONDARY
-winfo.test	fail	winfo-2.7	code 1/0,2: no atom exists with id "2" | want: SECONDARY
+winfo.test	pass	winfo-2.6	
+winfo.test	pass	winfo-2.7	
 winfo.test	skip	winfo-3.1	defaultPseudocolor8
 winfo.test	skip	winfo-3.2	defaultPseudocolor8
 winfo.test	skip	winfo-3.3	defaultPseudocolor8
@@ -9236,13 +9236,13 @@ winfo.test	skip	winfo-3.4	defaultPseudocolor8
 winfo.test	pass	winfo-4.1	
 winfo.test	pass	winfo-4.2	
 winfo.test	pass	winfo-4.3	
-winfo.test	fail	winfo-4.4	code 0/1: . | want: bad window path name "geek"
+winfo.test	pass	winfo-4.4	
 winfo.test	pass	winfo-4.5	
 winfo.test	skip	winfo-4.6	nonPortable
-winfo.test	fail	winfo-4.7	code 1/0,2: wrong # args: should be "winfo containing ?-displayof window? rootX rootY" | want: 1
+winfo.test	pass	winfo-4.7	
 winfo.test	pass	winfo-5.1	
 winfo.test	pass	winfo-5.2	
-winfo.test	fail	winfo-5.3	code 0/1: tktest | want: bad window path name "geek"
+winfo.test	pass	winfo-5.3	
 winfo.test	pass	winfo-5.4	
 winfo.test	pass	winfo-5.5	
 winfo.test	pass	winfo-6.1	
@@ -9253,8 +9253,8 @@ winfo.test	pass	winfo-6.5
 winfo.test	pass	winfo-7.1	
 winfo.test	pass	winfo-7.2	
 winfo.test	pass	winfo-7.3	
-winfo.test	fail	winfo-7.4	code 1/1: window id "25" doesn't exist in this application | want: bad window path name "geek"
-winfo.test	fail	winfo-7.5	code 1/1: window id "xyz" doesn't exist in this application | want: expected integer but got "xyz"
+winfo.test	pass	winfo-7.4	
+winfo.test	pass	winfo-7.5	
 winfo.test	pass	winfo-7.6	
 winfo.test	pass	winfo-7.7	
 winfo.test	skip	winfo-7.8	testwrapper
@@ -9275,17 +9275,17 @@ winfo.test	pass	winfo-11.1
 winfo.test	pass	winfo-11.2	
 winfo.test	pass	winfo-11.3	
 winfo.test	pass	winfo-11.4	
-winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
-winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
+winfo.test	pass	winfo-11.5	
+winfo.test	pass	winfo-11.6	
 winfo.test	pass	winfo-12.1	
-winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
+winfo.test	pass	winfo-12.2	
 winfo.test	pass	winfo-13.1	
 winfo.test	pass	winfo-13.2	
 winfo.test	fail	winfo-13.3	code 0/0,2: child 1 parent 1 | want: child 0 parent 0
 winfo.test	pass	winfo-13.4	
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
-winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
+winfo.test	pass	winfo-14.3	
 winfo.test	pass	winfo-14.4	
 wm.test	pass	wm-1.1	
 wm.test	pass	wm-1.2	
@@ -9351,7 +9351,7 @@ wm.test	pass	wm-deiconify-1.3
 wm.test	pass	wm-deiconify-1.4	
 wm.test	skip	wm-deiconify-1.5	win
 wm.test	fail	wm-deiconify-1.6	code 0/1:  | want: can't deiconify .embed: it is an embedded window
-wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
+wm.test	pass	wm-deiconify-2.1	
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
 wm.test	pass	wm-deiconify-2.4	

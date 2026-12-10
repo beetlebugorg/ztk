@@ -1,10 +1,10 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit 48925590, on Linux x86_64.
+# 2026-12-10 at commit 6f92574e, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
-bitmap.test	7	1	1	5	0	ok
+bitmap.test	7	2	0	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	56	51	0	5	0	ok
 button.test	402	347	41	14	0	ok
@@ -31,16 +31,16 @@ focus.test	58	25	0	33	0	ok
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	201	58	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
-frame.test	186	162	11	13	0	ok
+frame.test	186	163	10	13	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	26	2	1	0	ok
 grid.test	195	160	33	2	0	ok
-image.test	56	18	6	32	0	ok
-imgBmap.test	60	37	23	0	0	error
+image.test	56	20	4	32	0	ok
+imgBmap.test	60	59	1	0	0	ok
 imgPNG.test	7	6	1	0	0	error
-imgPPM.test	34	6	28	0	0	ok
-imgPhoto.test	149	71	74	4	0	error
+imgPPM.test	34	34	0	0	0	ok
+imgPhoto.test	149	144	1	4	0	ok
 listbox.test	376	303	37	36	0	ok
 main.test	7	3	0	4	0	ok
 menu.test	536	494	33	9	0	ok
@@ -51,12 +51,12 @@ msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
 option.test	104	104	0	0	0	ok
-pack.test	193	173	19	1	0	ok
+pack.test	193	184	8	1	0	ok
 packgrid.test	18	18	0	0	0	ok
 panedwindow.test	427	403	22	2	0	ok
 place.test	55	46	8	1	0	ok
 raise.test	34	21	0	13	0	ok
-safe.test	16	15	1	0	0	ok
+safe.test	16	16	0	0	0	ok
 safePrimarySelection.test	60	30	30	0	0	ok
 scale.test	208	180	10	18	0	ok
 scrollbar.test	178	145	0	33	0	ok
@@ -71,7 +71,7 @@ textIndex.test	190	146	2	42	0	ok
 textMark.test	46	45	1	0	0	ok
 textTag.test	175	174	1	0	0	ok
 textWind.test	112	107	5	0	0	ok
-tk.test	37	34	2	1	0	ok
+tk.test	37	35	1	1	0	ok
 unixButton.test	12	6	0	6	0	ok
 unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	49	41	8	0	0	ok
@@ -90,8 +90,8 @@ winMsgbox.test	19	0	0	19	0	ok
 winSend.test	51	0	0	51	0	ok
 winWm.test	30	0	1	29	0	ok
 window.test	18	13	0	5	0	ok
-winfo.test	71	49	16	6	0	ok
-wm.test	285	245	7	33	0	ok
+winfo.test	71	64	1	6	0	ok
+wm.test	285	246	6	33	0	ok
 xmfbox.test	8	8	0	0	0	ok
 ttk/checkbutton.test	8	7	1	0	0	ok
 ttk/combobox.test	15	11	4	0	0	ok

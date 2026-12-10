@@ -1,0 +1,3 @@
+- **Changed:** ztk uses the ztcl of ztcl#2172: a safe child has the commands of the safe interpreter of Tcl, visible and hidden, as far as the capabilities of its parent allow. With `safe::loadTk`, `interp hidden` of the child is the list of Tk, so safe.test passes each test.
+- **Fixed:** `tk inactive reset` in a safe interpreter gives the error of Tk: "resetting the user inactivity timer is not allowed in a safe interpreter".
+- **Changed:** The Tk suite runs ztk with the capability `socket` too, as wish has it. The default policy of sockets is loopback only.

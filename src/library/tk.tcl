@@ -622,6 +622,10 @@ proc ::ztk::priv::tk_inactive {args} {
         if {[lindex $args 0] ne "reset"} {
             return -code error "bad option \"[lindex $args 0]\": must be reset"
         }
+        variable tkstate
+        if {[info exists tkstate(safe)] && $tkstate(safe)} {
+            return -code error "resetting the user inactivity timer is not allowed in a safe interpreter"
+        }
         return
     }
     return -1
