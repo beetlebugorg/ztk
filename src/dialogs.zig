@@ -1,8 +1,8 @@
 //! The dialogs that ztk draws: `src/library/dialogs.tcl` has
 //! `tk_messageBox`, `tk_dialog`, `tk_chooseColor`, `tk_getOpenFile`,
-//! `tk_getSaveFile`, `tk_chooseDirectory`, and `ztk::toast`, as Tcl on
-//! the widgets of ztk. The file evaluates after the commands of the
-//! backend, and it keeps a file dialog command that a backend with
+//! `tk_getSaveFile`, and `tk_chooseDirectory`, as Tcl on the widgets of
+//! ztk. `ztk::toast` is in Zig (`toast.zig`). The file evaluates after
+//! the commands of the backend, and it keeps a file dialog command that a backend with
 //! native dialogs registered (`filedialog.zig`).
 //!
 //! A backend with `messageBox` gets `::ztk::priv::nativemessagebox`:
@@ -40,6 +40,7 @@ pub fn register(app: *App) !void {
         };
     }
     _ = try it.eval(script);
+    try @import("toast.zig").register(it);
     for (names, keep) |n, k| if (k) {
         const s = try std.fmt.allocPrint(it.alloc(), "rename {s} {{}}; rename ::ztk::priv::native_{s} {s}", .{ n, n, n });
         _ = try it.eval(s);

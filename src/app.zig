@@ -237,6 +237,11 @@ pub const App = struct {
     /// The state of the dialog that asks for a capability (capask.zig),
     /// in a run with a window.
     capask: ?*@import("capask.zig").State = null,
+    /// The count of `ztk::toast`, for the path of its label (toast.zig).
+    toasts: u32 = 0,
+    /// The slides of `ztk::toast` that wait for a timer, freed at the end
+    /// of the app (toast.zig).
+    toast_slides: ?*anyopaque = null,
     /// Above 0 while `event generate` or `ztk::inject` gives an event:
     /// a sealed widget drops it (capask.zig).
     synthetic: u32 = 0,
@@ -728,6 +733,7 @@ pub const App = struct {
             if (app.hook_worker != null) _ = ztcl.thread.setMessageHook(app.it, null, null);
         }
         app.dbg.deinit(app.gpa);
+        @import("toast.zig").deinit(app);
         app.share.deinit(app.gpa);
         // The render thread draws no held frame into a window that goes away.
         if (app.render_ready) {
