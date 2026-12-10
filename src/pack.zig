@@ -318,7 +318,11 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
     const rest = argv[2..];
     switch (found.idx) {
-        0 => return configure(it, app, rest),
+        0 => {
+            const s0 = try it.str(rest[0]);
+            if (s0.len == 0 or s0[0] != '.') return it.fail("bad argument \"{s}\": must be name of window", .{s0});
+            return configure(it, app, rest);
+        },
         1, 5 => {
             if (rest.len != 1) return it.fail("wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
             const w = try findWidget(it, app, try it.str(rest[0]));
@@ -329,9 +333,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return ztcl.value.wrapList(a, items);
         },
         2 => {
-            for (rest) |v| _ = try findWidget(it, app, try it.str(v));
+            // PACK_FORGET of tkPack.c passes over a name of no window.
             for (rest) |v| {
-                const w = app.find(try it.str(v)).?;
+                const w = app.find(try it.str(v)) orelse continue;
                 if (w.manager == &manager) {
                     forgetWidget(w);
                     w.forgotten = true;
@@ -543,7 +547,6 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         if (i + 1 >= args.len) return it.fail("extra option \"{s}\" (option with no value?)", .{name});
-        if (name.len == 0 or name[0] != '-') return it.fail("extra option \"{s}\" (option with no value?)", .{name});
         const found = grid.findPrefix(void, &opt_names, name) orelse
             return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
         if (found.ambiguous) return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
@@ -624,7 +627,12 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
         w.pack_data = ne;
         break :blk ne;
     };
-    if (e.managed and w.manager == &manager) {
+    // `-after` or `-before` the window itself keeps its place, as the
+    // test `prevPtr == contentPtr` of ConfigureContent in tkPack.c.
+    // A packed window with no -in, -after, or -before keeps its place too.
+    const packed_here = e.managed and w.manager == &manager and e.in == container;
+    const keep = packed_here and (anchor_widget.* == w or (o.in == null and o.after == null and o.before == null));
+    if (keep) {} else if (e.managed and w.manager == &manager) {
         unlinkManaged(e, w);
     } else {
         // A window that is not packed now starts from the defaults, as in
@@ -649,7 +657,7 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
             break;
         };
     }
-    try cont.list.insert(gpa, pos, w);
+    if (!keep) try cont.list.insert(gpa, pos, w);
     e.managed = true;
     w.manager = &manager;
     w.forgotten = false;

@@ -57,3 +57,7 @@ The section on line items of `doc/canvas.n` defines `-arrowshape` by three dista
 ## tk busy, bell, and -visual
 
 The tests of `busy.test`, `bell.test`, and `visual.test` give the messages but not the order of the checks, the name and class of the cover of a busy window, or how a class word of a visual ends. These come from the C code of Tk at `core-8-6-16`: `tkBusy.c` (`Tk_BusyObjCmd`), `tkCmds.c` (`Tk_BellObjCmd`), and `tkVisual.c` (`Tk_GetVisual`). ztk writes the same rules in Tcl and Zig; it does not copy the code.
+
+## Photo and bitmap images, and pack
+
+The tests of `imgPhoto.test`, `imgPPM.test`, `imgBmap.test`, and `pack.test` give one result for each case, but not the order of the checks, the words of an XBM file that a reader takes, the place of a GIF frame on its logical screen, or the rule for a packed window that a call gives no place. These come from the C code of Tk at `core-8-6-16`, with no code copied: `tkImgPhoto.c` (`ParseSubcommandOptions`, `ImgPhotoCmd`, `ImgPhotoConfigureModel`, `MatchFileFormat`, `MatchStringFormat`, `GetExtension`), `tkImgGIF.c` (`FileReadGIF`), `tkImgPPM.c` (`ReadPPMFileHeader`), `tkImgBmap.c` (`TkGetBitmapData`, `NextBitmapWord`, `ImgBmapConfigureModel`, `ImgBmapConfigureInstance`), and `tkPack.c` (`PackObjCmd`, `ConfigureContent`). Each place in ztk names the file and the function in a comment.

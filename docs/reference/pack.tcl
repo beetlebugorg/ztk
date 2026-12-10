@@ -18,7 +18,6 @@ command pack {
     see {{pack configure} {pack forget} {pack info} {pack propagate} {pack append} grid place winfo label button}
     difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
     difference {A widget that `pack forget` removed from its list keeps its old options in ztk. When it is packed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
-    difference {`pack forget` with a name of a widget that does not exist gives an error in ztk. Tk 8.6.16 gives no error.}
     difference {A distance such as `1c` can give a pixel count that differs by one from Tk, because the count of pixels for each centimeter differs.}
     example {
         frame .row
@@ -355,7 +354,10 @@ command pack {
             frame .fg2
             pack forget .fg2
         } {} -note {A widget that is not packed gives no error.}
-        error {pack forget .fg.none} {bad window path name ".fg.none"} NONE
+        example {
+            pack forget .fg.none
+        } {} -note {A name of no window gives no error, as in Tk.}
+        noerrors {A name of no window and a widget that is not packed give no error.}
     }
 
     subcommand info {

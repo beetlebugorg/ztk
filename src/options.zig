@@ -313,6 +313,20 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .bitmap => {
             if (matchExact(text, &bitmap_names) == null and !std.mem.startsWith(u8, text, "@"))
                 return failCode(it, "TK LOOKUP BITMAP", text, "bitmap \"{s}\" not defined", .{text});
+            // An `@file` bitmap reads at the configure, as Tk_GetBitmap
+            // does: a file that does not read is an error.
+            if (text.len > 1 and text[0] == '@' and w.app.file_bitmaps.find(text) == null) {
+                const image_mod = @import("image.zig");
+                const file = text[1..];
+                const bad = struct {
+                    fn of(i: *ztcl.Interp, f: []const u8) ztcl.Error {
+                        return i.fail("error reading bitmap file \"{s}\"", .{f});
+                    }
+                }.of;
+                const data = image_mod.bitmapText(it, "", file) catch |e| return if (e == error.OutOfMemory) e else bad(it, file);
+                const x = image_mod.parseXbm(it.alloc(), data) orelse return bad(it, file);
+                try w.app.file_bitmaps.add(w.app.gpa, text, x.w, x.h, x.bits);
+            }
             return .{ .text = text };
         },
         .synonym => return .none,

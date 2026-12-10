@@ -2563,6 +2563,13 @@ pub const App = struct {
     /// `backgroundError` of an error that `Interp.eval` has finished: the
     /// trace is in `errorInfo` already, and a second finish would make
     /// it the message alone.
+    /// Reports the error in the result and `last_info` of the interpreter
+    /// as a background error: the bitmap images of `image.zig` give their
+    /// errors of color so, as Tcl_BackgroundException of Tk does.
+    pub fn reportBackgroundError(app: *App) void {
+        app.reportBackground();
+    }
+
     fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
         if (e != error.TclError) return;
         app.reportBackground();

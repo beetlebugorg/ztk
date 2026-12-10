@@ -3,7 +3,7 @@
 //! gives 8-bit RGBA.
 //!
 //!   PNG   base/png.zig, the decoder of ztk
-//!   GIF   base/gif.zig, the decoder of ztk (the first image)
+//!   GIF   base/gif.zig, the decoder of ztk (one frame, on its screen)
 //!   PPM   base/gif.zig, the decoder of ztk (P5 and P6)
 //!   JPEG  libjpeg-turbo, compiled in (base/codecs/decode.c)
 //!   WebP  libwebp, compiled in (base/codecs/decode.c), a still image
@@ -32,7 +32,7 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const png = @import("base/png.zig");
-const gif = @import("base/gif.zig");
+pub const gif = @import("base/gif.zig");
 const heif = @import("base/codecs/heif.zig");
 pub const svg = @import("base/svg.zig");
 const windows = @import("builtin").os.tag == .windows;

@@ -47,7 +47,10 @@ const NameCheck = struct {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
         if (c.any) return true;
         @import("../tkicons.zig").ensure(c.w.app, name);
-        return c.w.app.images.find(name) != null;
+        const p = c.w.app.images.find(name) orelse return false;
+        // The item makes an instance of the image, as in Tk.
+        @import("../image.zig").instance(c.w.app, p);
+        return true;
     }
 
     /// A built-in name is good. An `@file` name is good when the store

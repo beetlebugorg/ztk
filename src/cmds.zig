@@ -134,6 +134,7 @@ pub fn register(app: *App) !void {
         try @import("canvas/canvas.zig").register(app);
     } else try it.register("image", @import("image.zig").cmdImage);
     try it.register("ztk::photo", @import("photo_ops.zig").command);
+    try it.register("ztk::priv::imageerror", @import("image.zig").cmdImageError);
     try it.register("tk", wm.cmdTk);
     app.root = try widget.makeNode(app, &toplevel.root_class, ".", null);
     try toplevel.register(app);

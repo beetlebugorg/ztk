@@ -14,21 +14,19 @@ command image {
 
         ztk has three types of image:
 
-        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `copy`, `data`, `get`, `put`, `read`, and `write`.
+        - `photo`: a picture of RGBA pixels from image data, a file, or the colors of a script. Its command has `blank`, `cget`, `configure`, `copy`, `data`, `get`, `put`, `read`, `redither`, `transparency`, and `write`.
         - `bitmap`: a picture of two colors from the data of an XBM file. Its command has `cget` and `configure`.
         - `icon`: a vector picture of SVG path data, drawn in the color of the text of the widget that shows it. Its command has `cget` and `configure`.
 
-        A photo reads the formats PNG, GIF (the first image), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. The images of an app bundle (`ztk bundle --target wasm`) are the exception: the page decodes them before the script starts, up to 64 MiB of pixels in all, so they load in each call and in each browser. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
+        A photo reads the formats PNG, GIF (the frame of `-format {gif -index N}`, the first by default, on the logical screen of the file), PPM, JPEG, WebP, and SVG. The format comes from the first bytes of the data. The web build has no decoder of its own for JPEG and WebP: it gives the bytes to the decoder of the browser, and AVIF also. The script waits while the browser decodes, so `image create` gives the image at once, as in the native build. This needs the JavaScript Promise Integration (JSPI) of the browser and a script that runs in the frames or in `evalAsync` of the page. In a synchronous `eval` of the page, or in a browser with no JSPI, the result is the error of data that no decoder reads. The images of an app bundle (`ztk bundle --target wasm`) are the exception: the page decodes them before the script starts, up to 64 MiB of pixels in all, so they load in each call and in each browser. HEIF images need the decoder of the system on macOS, iOS, Android, and Windows, or a build with `-Dheif`.
 
         A widget that shows an image draws again when the pixels change. The sizes of an image are in logical pixels.
     }
-    difference {The photo commands `redither` and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
+    difference {`redither` does nothing: ztk draws a photo in full color, with no dither.}
     difference {The PNG that `data` and `write` give has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels. The PPM and the GIF have the bytes of Tk 8.6.}
     difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
-    difference {The `-foreground` of a bitmap is an empty string by default. Tk 8.6.16 gives `#000000`. A bitmap file that does not open gives the message of `open`, `couldn't open "FILE"`. Tk 8.6.16 gives `couldn't read bitmap file "FILE"`.}
     difference {`-density` and the SVG options of `-format` are part of ztk. Tk 8.6.16 has no `-density` and no SVG format.}
     difference {The type `icon` is part of ztk. Tk 8.6.16 has no vector image.}
-    difference {A subcommand needs its full name: `image c` is an error. Tk 8.6.16 accepts a unique short form.}
     difference {The errors have the `-errorcode` `NONE`, except some wrong counts of arguments. Tk 8.6.16 gives codes such as `TK LOOKUP IMAGE` and `TK IMAGE PHOTO BAD_OPTION`.}
     see {{image create} {image put} {image get} button label}
     example {
@@ -68,7 +66,7 @@ command image {
         } {40 30}
         error {image create vector} {image type "vector" doesn't exist} NONE
         error {image create} {wrong # args: should be "image create type ?name? ?-option value ...?"} {TCL WRONGARGS}
-        error {image create photo p -size 3} {bad option "-size": must be -data, -density, -file, -format, -gamma, -height, -palette, or -width} NONE
+        error {image create photo p -size 3} {unknown option "-size"} NONE
         option -data {
             value DATA
             type string
@@ -183,25 +181,25 @@ command image {
             default 1.0
             summary {The gamma correction of a photo in Tk, stored with no effect.}
             description {
-                ztk accepts the option, and `cget -gamma` gives 1.0.
+                ztk keeps the number for `cget` and draws the pixels as they are.
             }
             example {
                 image create photo g -gamma 2.2
                 g cget -gamma
-            } 1.0
-            noerrors {ztk accepts any value.}
+            } 2.2
+            error {image create photo g2 -gamma x} {expected floating-point number but got "x"} NONE
         }
         option -palette {
             value PALETTE
             type string
             summary {The palette of colors for a display with few colors, stored with no effect.}
             description {
-                ztk accepts the option, and `cget -palette` gives an empty string.
+                ztk keeps the text for `cget` and draws the pixels in full color.
             }
             example {
                 image create photo pal -palette 8
                 pal cget -palette
-            } {}
+            } 8
             noerrors {ztk accepts any value.}
         }
         option -foreground {
@@ -209,7 +207,7 @@ command image {
             type color
             summary {The color of the set bits of a bitmap, or of an icon.}
             description {
-                The default is an empty string. The set bits of a bitmap are then black, and an icon has the color of the text of the widget that draws it. An icon with a color keeps it in each widget and each scheme, as a mark of a state.
+                The default of a bitmap is `#000000`, as in Tk. A color that is not valid is no error of `configure`: as in Tk, the bitmap shows nothing, and each widget or item that shows it gives the error in the background (`bgerror`). The default of an icon is an empty string: the icon then has the color of the text of the widget that draws it. An icon with a color keeps it in each widget and each scheme, as a mark of a state.
             }
             example {
                 image create bitmap fg -foreground red
@@ -296,7 +294,8 @@ command image {
                 image create bitmap mf
                 mf cget -maskfile
             } {}
-            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {couldn't open "/nonexistent/m.xbm": no such file or directory} {POSIX ENOENT {no such file or directory}}
+            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {can't have mask without bitmap} NONE
+            error {image create bitmap mf3 -file /nonexistent/m.xbm} {couldn't read bitmap file "/nonexistent/m.xbm": no such file or directory} NONE
         }
     }
 
@@ -428,7 +427,7 @@ command image {
             p2 put #ff00ff -to 0 0 4 2
             list [image width p2] [image height p2] [p2 get 3 1]
         } {4 2 {255 0 255}}
-        error {image create photo p3; p3 put red -at 0 0} {bad option "-at": must be -format or -to} NONE
+        error {image create photo p3; p3 put red -at 0 0} {unrecognized option "-at": must be -format, or -to} NONE
         error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE
         error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} NONE
     }
@@ -487,7 +486,7 @@ command image {
         synopsis {IMAGENAME write FILENAME ?-background COLOR? ?-format FORMAT? ?-from X1 Y1 ?X2 Y2?? ?-grayscale?}
         summary {A command of a photo: writes its pixels to a file.}
         description {
-            Writes the bytes that `data` gives for the same options, in the PPM format unless `-format` names PNG or GIF; the name of the file has no part in the choice. The file opens through the file commands of the script, as for `read`.
+            Writes the bytes that `data` gives for the same options, in the format of `-format`: PNG, GIF, or PPM. With no `-format`, the extension of the file name chooses it, as in Tk: `a.png` is PNG, and a name with no extension of a format is PPM. The file opens through the file commands of the script, as for `read`.
         }
         returns {An empty string.}
         see {{image data} {image read}}
@@ -517,7 +516,40 @@ command image {
             bl blank
             list [bl get 0 0] [image width bl]
         } {{0 0 0} 2}
-        noerrors {ztk does not check the count of arguments of `blank`. Tk 8.6.16 gives a wrong # args error for an extra word.}
+        error {image create photo bl2; bl2 blank x} {wrong # args: should be "bl2 blank"} NONE
+    }
+    subcommand transparency {
+        since 1.0.0-beta.17
+        synopsis {IMAGENAME transparency get X Y}
+        synopsis {IMAGENAME transparency set X Y BOOLEAN}
+        summary {A command of a photo: gives or sets whether a pixel is transparent.}
+        description {
+            `get` gives 1 when the pixel at X Y has no opacity, else 0. `set` makes the pixel transparent for a true BOOLEAN, and opaque for a false one; its color stays.
+        }
+        returns {1 or 0 for `get`, an empty string for `set`.}
+        see {{image blank} {image get}}
+        example {
+            image create photo tr
+            tr put white -to 0 0 2 2
+            tr transparency set 1 0 true
+            list [tr transparency get 0 0] [tr transparency get 1 0]
+        } {0 1}
+        error {image create photo tr2; tr2 transparency get 0 0} {tr2 transparency get: coordinates out of range} NONE
+        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y boolean"} NONE
+    }
+    subcommand redither {
+        since 1.0.0-beta.17
+        synopsis {IMAGENAME redither}
+        summary {A command of a photo: does nothing in ztk.}
+        description {
+            Tk makes the dither of a photo again for a display with few colors. ztk draws each photo in full color, so the command has no effect.
+        }
+        returns {An empty string.}
+        example {
+            image create photo rd -width 1 -height 1
+            rd redither
+        } {}
+        error {image create photo rd2; rd2 redither x} {wrong # args: should be "rd2 redither"} NONE
     }
 
     subcommand copy {
@@ -543,13 +575,12 @@ command image {
     }
 
     subcommand read {
-        synopsis {IMAGENAME read FILENAME ?-format FORMAT? ?-to X Y? ?-shrink?}
+        synopsis {IMAGENAME read FILENAME ?-format FORMAT? ?-from X1 Y1 ?X2 Y2?? ?-to X Y? ?-shrink?}
         summary {A command of a photo: reads an image file into the photo.}
         description {
-            Decodes the file and puts its pixels at X Y, 0 0 by default. A photo with no `-width` or `-height` grows to hold them. The file opens through the file commands of the script, as for `-file`. `-format` and `-shrink` are accepted, and the decoder finds the format from the data.
+            Decodes the file and puts the part `-from X1 Y1 X2 Y2` of its pixels, all of them by default, at X Y, 0 0 by default. A photo with no `-width` or `-height` grows to hold them, and with `-shrink` it takes the size of X Y plus the part. A part outside the image of the file is an error. The file opens through the file commands of the script, as for `-file`. The decoder finds the format from the data; a `-format` that names no format of ztk is an error.
         }
         returns {An empty string.}
-        difference {`-from` is an error, although the message of a bad option lists it. Tk 8.6.16 reads the part of the file in `-from X1 Y1 X2 Y2`.}
         see {{image put} {image create}}
         example {
             set png iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==
@@ -562,7 +593,7 @@ command image {
             list [image width r] [image height r] [r get 2 1]
         } {3 2 {255 0 0}}
         error {image create photo r2; r2 read /nonexistent/a.png} {couldn't open "/nonexistent/a.png": no such file or directory} {POSIX ENOENT {no such file or directory}}
-        error {image create photo r3; r3 read a.png -from 0 0 1 1} {bad option "-from": must be -format, -from, -shrink, or -to} NONE
+        error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -shrink, or -to} NONE
         error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} NONE
     }
 
@@ -601,11 +632,11 @@ command image {
             image create photo cf
             cf configure -width 5 -height 2
             list [image width cf] [cf configure -width]
-        } {5 {-width {} {} {} 5}}
+        } {5 {-width {} {} 0 5}}
         example {
             image create bitmap cfb -foreground red
             llength [cfb configure]
         } 6
-        error {image create photo cf2; cf2 configure -size 1} {bad option "-size": must be -data, -density, -file, -format, -gamma, -height, -palette, or -width} NONE
+        error {image create photo cf2; cf2 configure -size 1} {unknown option "-size"} NONE
     }
 }

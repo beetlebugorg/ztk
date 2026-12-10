@@ -145,7 +145,7 @@ ok = got is not None and got[:2] == [16, 8] and all(abs(a - b) <= 40 for a, b in
 check(ok, "red-blue.avif: red on the left, blue on the right: %s" % r.get("red-blue.avif"))
 check(r.get("bad.jpg") == "ERR couldn't recognize image data", "bytes that no decoder reads: %r" % r.get("bad.jpg"))
 check(r.get("timer") == "0 16", "a timer callback in a vwait decodes: %r" % r.get("timer"))
-check(r.get("sync") == "ERR couldn't recognize image data", "an eval that cannot suspend has no decoder: %r" % r.get("sync"))
+check(r.get("sync") == "ERR couldn't recognize data in image file \"//zipfs:/app/test.webp\"", "an eval that cannot suspend has no decoder: %r" % r.get("sync"))
 jpg, webp = nums(native["red-blue.jpg"]), nums(native["test.webp"])
 check(nums(b.get("main", "")) == jpg[:5], "the main script of a bundle reads its JPEG: %r" % b)
 check(nums(b.get("sync", "")) == webp[:5], "a synchronous eval reads a WebP of the bundle: %r" % b.get("sync"))

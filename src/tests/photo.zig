@@ -383,7 +383,7 @@ test "photo: copy with -from, -to, -zoom, -subsample, -shrink, and -compositingr
         .{ "image create photo f3; f3 copy src -from 3 3 1 1; list [sz f3] [f3 get 0 0]", "2x2 {255 0 0}" },
         .{ "image create photo f4; f4 copy src -zoom 3 -subsample 2; sz f4", "6x6" },
         .{ "image create photo f5; f5 copy src -to 4 4 0 0; sz f5", "4x4" },
-        .{ "d1 copy src -from 5 5", "" },
+        .{ "list [catch {d1 copy src -from 5 5} m] $m", "1 {coordinates for -from option extend outside source image}" },
     };
     for (cases) |c| {
         t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {

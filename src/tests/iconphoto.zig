@@ -47,7 +47,7 @@ test "photo: the pixels count in the memory limit, and a GIF of 35 bytes is no i
     try t.expectEqualStrings("0 0 0", try h.eval("set r {}; foreach i {1 2 3} {lappend r [catch {ztk::limit -memory 10000000 {image create photo big -width 1024 -height 1024; image delete big}}]}; set r"));
     // The GIF of the issue: 35 bytes with an image block of 32,768 by
     // 32,768 pixels. The data cannot have that many pixels.
-    try t.expectEqualStrings("couldn't recognize image data", try h.eval("set gif [binary decode hex 47494638396102000200800000000000ffffff2c00000000008000800002034401003b]; catch {image create photo im -data $gif} e; set e"));
+    try t.expectEqualStrings("malformed image", try h.eval("set gif [binary decode hex 47494638396102000200800000000000ffffff2c00000000008000800002034401003b]; catch {image create photo im -data $gif} e; set e"));
     // The same GIF with its real size of 2 by 2 pixels.
     try t.expectEqualStrings("2 2", try h.eval("set gif [binary decode hex 47494638396102000200800000000000ffffff2c00000000020002000002034401003b]; image create photo ok -data $gif; list [image width ok] [image height ok]"));
 }
