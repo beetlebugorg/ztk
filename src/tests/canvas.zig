@@ -2172,3 +2172,24 @@ test "canvas: -smooth prefixes, a relief message, and tags given twice, as in Tk
     try t.expectEqualStrings("bad relief \"r\": must be flat, groove, raised, ridge, solid, or sunken", try h.evalError(".c configure -relief r"));
     try t.expectEqualStrings("{a b a a} b 1", try h.eval(".c itemconfigure $id -tags {a b a a}; set r [list [.c gettags $id]]; .c dtag $id a; lappend r [.c gettags $id] [llength [.c find withtag b]]"));
 }
+
+test "canvas: bulk create shares one style and one tag set, and bulk configure gives each item its value" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c");
+    try t.expectEqualStrings("1 3", try h.eval(".c bulk create rectangle {0 0 8 8 10 0 18 8 20 0 28 8} -fill red -tags {cell grid}"));
+    try t.expectEqualStrings("10.0 0.0 18.0 8.0 red {cell grid} 3", try h.eval("list {*}[.c coords 2] [.c itemcget 3 -fill] [.c gettags 3] [llength [.c find withtag grid]]"));
+    try t.expectEqualStrings("4 5", try h.eval(".c bulk create text {5 5 9 9} -text hi"));
+    _ = try h.eval(".c bulk configure {1 3} -fill {blue green}");
+    try t.expectEqualStrings("blue red green", try h.eval("lmap i {1 2 3} {.c itemcget $i -fill}"));
+    // A change of one item of the group leaves the others as they were.
+    _ = try h.eval(".c dtag 2 grid");
+    try t.expectEqualStrings("{cell grid} cell", try h.eval("list [.c gettags 1] [.c gettags 2]"));
+    try expectErrors(&h, &.{
+        .{ ".c bulk create line {0 0 5 5 1}", "5 coordinates are not a whole count of items of 4" },
+        .{ ".c bulk create path {M0 0 L1 1}", "bulk create does not make path items" },
+        .{ ".c bulk configure {1 99} -fill {red red}", "no item with the id \"99\"" },
+        .{ ".c bulk nothing", "bad option \"nothing\": must be create or configure" },
+    });
+}

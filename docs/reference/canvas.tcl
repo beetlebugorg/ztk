@@ -545,6 +545,33 @@ command canvas {
         error {canvas .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox tagOrId ?tagOrId ...?"} {NONE}
     }
 
+    subcommand bulk {
+        synopsis {PATHNAME bulk create TYPE COORDS ?-stride N? ?OPTION VALUE ...?}
+        synopsis {PATHNAME bulk configure IDS ?OPTION LIST ...?}
+        summary {Makes or configures many items with one command.}
+        description {
+            `bulk create` makes one item of TYPE for each N numbers of the list COORDS, each with the same options, and gives the ids of the first and the last item. N is 4 by default, 6 for a polygon, and 2 for a text, an image, a bitmap, a window, and a picture. The items share one parsed style and one tag set, so 100,000 rectangles take about one tenth of the time of 100,000 `create` commands. A `path` item takes its own path data, so `bulk create` does not make one. The options are checked once, on the first item.
+
+            `bulk configure` gives item K of the list IDS the value K of each LIST. Each list has one value for each id. Each id is checked first, so a bad id changes no item.
+
+            With `changes on`, each item counts as a `create` or a `config` change.
+        }
+        returns {`bulk create`: the first and the last id. `bulk configure`: an empty string.}
+        see {{canvas create} {canvas itemconfigure}}
+        example {
+            canvas .bk
+            .bk bulk create rectangle {0 0 8 8 10 0 18 8 20 0 28 8} -fill red -tags cell
+        } {1 3}
+        example {
+            canvas .bk2
+            .bk2 bulk create text {10 10 10 30} -text hi
+            .bk2 bulk configure {1 2} -text {first second}
+            list [.bk2 itemcget 1 -text] [.bk2 itemcget 2 -text]
+        } {first second}
+        error {canvas .bk3; .bk3 bulk create line {0 0 5 5 1}} {5 coordinates are not a whole count of items of 4} {NONE}
+        error {canvas .bk4; .bk4 create line 0 0 1 1; .bk4 bulk configure {1} -fill {red blue}} {the list of "-fill" has 2 values for 1 items} {NONE}
+    }
+
     subcommand bind {
         synopsis {PATHNAME bind TAGORID ?SEQUENCE? ?SCRIPT?}
         summary {Binds a script to an event on the items of a tag or an ID.}
