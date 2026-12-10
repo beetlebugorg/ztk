@@ -16,7 +16,7 @@ pub fn main(init: std.process.Init) !void {
     const root = ui.root();
     try ui.title("Editor");
     _ = try ui.styleAdd("Label.muted { color: var(--muted); }");
-    const status = try ui.variable([]const u8, "Rest the pointer on a button to see its tip.");
+    const status = try ui.variable([]const u8, "Point at a button to see its tip.");
     var tools_list = [_]Tool{
         .{ .text = "Save", .tip = "Save the document (Ctrl+S)", .done = "Saved" },
         .{ .text = "Share", .tip = "Copy a link to the document", .done = "Link copied" },

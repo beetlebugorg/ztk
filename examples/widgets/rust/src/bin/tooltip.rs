@@ -7,7 +7,7 @@ fn main() -> Result<()> {
     let root = ztk.root();
     ztk.title("Editor")?;
     ztk.style_add("Label.muted { color: var(--muted); }")?;
-    let status = ztk.variable(String::from("Rest the pointer on a button to see its tip."))?;
+    let status = ztk.variable(String::from("Point at a button to see its tip."))?;
     let tools = ztk.frame(&root, FrameOptions::default())?;
     for (text, tip, done) in [
         ("Save", "Save the document (Ctrl+S)", "Saved"),

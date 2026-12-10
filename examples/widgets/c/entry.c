@@ -13,7 +13,7 @@ static void sign_in(void *data, ztk_widget w) {
     size_t n;
     char text[256];
     if (ztk_var_get(ui, email, &who, &n) != ZTK_OK) return;
-    snprintf(text, sizeof text, "Signed in as %s", who);
+    snprintf(text, sizeof text, "Signed in as %.*s", (int)n, who);
     ztk_var_set(ui, status, text);
 }
 

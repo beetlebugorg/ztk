@@ -118,7 +118,8 @@ typedef uint64_t ztk_var;
 /* A variable with the text initial. */
 int ztk_var_new(ztk_ui *ui, const char *initial, ztk_var *out);
 int ztk_var_set(ztk_ui *ui, ztk_var v, const char *text);
-/* The text of a variable. Valid until the next call. */
+/* The text of a variable: out_len bytes, with no NUL at the end. Valid
+ * until the next call. */
 int ztk_var_get(ztk_ui *ui, ztk_var v, const char **out, size_t *out_len);
 /* Calls f(data, 0) after each write of a variable (trace add variable
  * write), and gives the id of the watch for ztk_var_unwatch. Valid
