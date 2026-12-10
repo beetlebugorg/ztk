@@ -620,11 +620,14 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     app.enter();
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("event option ?arg1 arg2 ...?");
-    const sub = try it.str(argv[1]);
-    if (std.mem.eql(u8, sub, "add") or std.mem.eql(u8, sub, "delete") or std.mem.eql(u8, sub, "info")) {
-        return virtualCmd(app, it, sub, argv[2..]);
-    }
-    if (!std.mem.eql(u8, sub, "generate")) return it.fail("bad option \"{s}\": must be add, delete, generate, or info", .{sub});
+    const word = try it.str(argv[1]);
+    // A start of a subcommand names it, as in Tk: each one starts with
+    // another letter.
+    const subs = [_][]const u8{ "add", "delete", "generate", "info" };
+    const sub = for (subs) |n| {
+        if (word.len > 0 and std.mem.startsWith(u8, n, word)) break n;
+    } else return it.fail("{s} option \"{s}\": must be add, delete, generate, or info", .{ if (word.len == 0) "ambiguous" else "bad", word });
+    if (!std.mem.eql(u8, sub, "generate")) return virtualCmd(app, it, sub, argv[2..]);
     if (argv.len < 4) return it.fail("wrong # args: should be \"event generate window event ?-option value ...?\"", .{});
     const path = try it.str(argv[2]);
     // The window {} is the screen: Tk moves the pointer with -warp and

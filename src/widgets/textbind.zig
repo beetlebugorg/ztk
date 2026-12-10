@@ -88,6 +88,12 @@ fn setSel(w: *Widget, a: Pos, z: Pos) void {
 /// Queues `<<Selection>>` for a change of the selection.
 pub fn selectionChanged(w: *Widget) void {
     exportSel(w);
+    selectionEvent(w);
+}
+
+/// Queues `<<Selection>>` with no claim of PRIMARY: a part of the
+/// selection that goes does not take PRIMARY back (textTag.test 13.3).
+pub fn selectionEvent(w: *Widget) void {
     const script = std.fmt.allocPrint(w.app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<Selection>>}}", .{ w.path, w.path }) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.loop.addIdle(script) catch {};

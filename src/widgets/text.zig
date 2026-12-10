@@ -154,6 +154,11 @@ pub const Data = struct {
     /// The pointer is in the widget, and the tags of `current`.
     pointer_in: bool = false,
     cur_tags: std.ArrayListUnmanaged([]u8) = .empty,
+    /// The last place of the pointer, a button down there, and the idle
+    /// call that picks `current` again after a change.
+    pick_xy: [2]i32 = .{ 0, 0 },
+    pick_buttons: bool = false,
+    pick_idle: ?u64 = null,
     sel_anim: paint.PartAnim = .{},
     /// The heights of the lines, and the views.
     view: textview.Heights = .{},
@@ -388,7 +393,7 @@ fn syncSel(w: *Widget) !void {
         const slot = options.get(w, pr[1]);
         if (slot.set) {
             const gpa = w.app.gpa;
-            const i = @backingInt(pr[0]);
+            const i = @backingInt(selPeer(sel, pr[0]));
             gpa.free(sel.text[i]);
             sel.text[i] = try gpa.dupe(u8, slot.text);
             sel.value[i] = switch (slot.value) {
@@ -402,6 +407,46 @@ fn syncSel(w: *Widget) !void {
         }
     }
     if (sel.text[@backingInt(T.relief)].len == 0) try texttag.showOnly(w, sel, .relief, "raised");
+}
+
+/// The option of `sel` that shows a selection option of the widget: the
+/// `-background` and the `-foreground` of the tag, or its
+/// `-selectbackground` and `-selectforeground` when they have a value.
+fn selPeer(sel: *const tags_mod.Tag, o: tags_mod.Opt) tags_mod.Opt {
+    const T = tags_mod.Opt;
+    return switch (o) {
+        .background => if (sel.text[@backingInt(T.selectbackground)].len > 0) .selectbackground else .background,
+        .foreground => if (sel.text[@backingInt(T.selectforeground)].len > 0) .selectforeground else .foreground,
+        else => o,
+    };
+}
+
+/// Shows the options of `sel` in the selection options of the widget,
+/// after a `tag configure sel`. A value that the option of the widget
+/// does not take, as an empty color, leaves it. An empty border width
+/// empties `-selectborderwidth` (textTag.test 5.22).
+pub fn selToWidget(w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
+    const sel = data(w).buf.tags.find("sel") orelse return;
+    const T = tags_mod.Opt;
+    const pairs = [_]struct { T, []const u8 }{
+        .{ .background, "-selectbackground" },
+        .{ .foreground, "-selectforeground" },
+        .{ .borderwidth, "-selectborderwidth" },
+    };
+    inline for (pairs) |pr| {
+        const o = selPeer(sel, pr[0]);
+        {
+            const i = options.index(w, pr[1]);
+            const t = sel.text[@backingInt(o)];
+            var norm: []const u8 = t;
+            if (options.parseValue(w, it, specs[i], t, &norm)) |v| {
+                try options.store(w, i, norm, v);
+            } else |e| switch (e) {
+                error.OutOfMemory => return e,
+                else => {},
+            }
+        }
+    }
 }
 
 /// The options that the peers of a text share.
@@ -469,6 +514,8 @@ fn deinit(w: *Widget) void {
     textsync.deinit(w);
     if (d.events_idle) |id| _ = w.app.loop.cancel(id);
     d.events_idle = null;
+    if (d.pick_idle) |id| _ = w.app.loop.cancel(id);
+    d.pick_idle = null;
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
     if (std.mem.indexOfScalar(*buffer.Parked, sh.buf.parked.items, &d.parked)) |i| _ = sh.buf.parked.swapRemove(i);
     d.parked.sel.deinit(gpa);
@@ -546,6 +593,7 @@ pub fn nearestChar(w: *Widget, x: i64, y: i64) Pos {
 pub fn tagsChanged(w: *Widget) void {
     data(w).view.width = -1;
     repaint(w);
+    texttag.queuePick(w);
 }
 
 /// The tag `tag` changed on the lines from `first` to `last`. Only a tag
@@ -555,6 +603,7 @@ pub fn tagsChanged(w: *Widget) void {
 pub fn tagLinesChanged(w: *Widget, tag: *const tags_mod.Tag, first: u32, last: u32) void {
     if (tag.affectsLayout() and last >= first) textview.noteEdit(w, first, last - first + 1, last - first + 1);
     repaint(w);
+    texttag.queuePick(w);
 }
 
 /// `tagLinesChanged` for each range of `tag`. With `force`, the lines get
@@ -563,6 +612,7 @@ pub fn tagLinesChanged(w: *Widget, tag: *const tags_mod.Tag, first: u32, last: u
 pub fn tagRangesChanged(w: *Widget, tag: *const tags_mod.Tag, force: bool) void {
     if (force or tag.affectsLayout()) for (tag.ranges.items) |r| textview.noteEdit(w, r.a.line, r.z.line - r.a.line + 1, r.z.line - r.a.line + 1);
     repaint(w);
+    texttag.queuePick(w);
 }
 
 pub fn repaintView(w: *Widget) void {
@@ -961,6 +1011,7 @@ fn changed(w: *Widget) void {
         syncLineOpts(p) catch {};
         repaint(p);
     }
+    texttag.queuePick(w);
 }
 
 /// The peers of the text of `w`, with `w`.
