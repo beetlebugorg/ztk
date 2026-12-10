@@ -19,6 +19,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
+const history = @import("history.zig");
 const ItemT = canvas.ItemT;
 const search = @import("search.zig");
 
@@ -156,24 +157,38 @@ pub fn around(
     argv: []const Value,
     comptime inner: fn (*Widget, *ztcl.Interp, []const Value) ztcl.Error!?Value,
 ) ztcl.Error!?Value {
-    if (!canvas.dataOf(w).changes.on or argv.len < 2) return inner(w, it, argv);
+    const d = canvas.dataOf(w);
+    const hist = d.history.records();
+    if (!(d.changes.on or hist) or argv.len < 2) return inner(w, it, argv);
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "create")) {
         const r = try inner(w, it, argv);
-        if (r) |v| if (it.int(v)) |id| record(w, @intCast(id), .create) else |_| {};
+        if (r) |v| if (it.int(v)) |id| {
+            record(w, @intCast(id), .create);
+            if (hist) try history.after(w, it, @intCast(id));
+        } else |_| {};
         return r;
     }
     if (std.mem.eql(u8, sub, "bulk") and argv.len >= 4) {
-        const r = try inner(w, it, argv);
         const what = try it.str(argv[2]);
+        const conf = std.mem.eql(u8, what, "configure");
+        const conf_ids: []const Value = if (conf) try it.list(argv[3]) else &.{};
+        if (hist) for (conf_ids) |v| try history.before(w, it, @intCast(try it.int(v)));
+        const r = try inner(w, it, argv);
         if (std.mem.eql(u8, what, "create")) {
             if (r) |v| {
                 const ends = try it.list(v);
                 var id = try it.int(ends[0]);
-                while (id <= try it.int(ends[1])) : (id += 1) record(w, @intCast(id), .create);
+                while (id <= try it.int(ends[1])) : (id += 1) {
+                    record(w, @intCast(id), .create);
+                    if (hist) try history.after(w, it, @intCast(id));
+                }
             }
-        } else if (std.mem.eql(u8, what, "configure")) {
-            for (try it.list(argv[3])) |v| record(w, @intCast(try it.int(v)), .config);
+        } else if (conf) {
+            for (conf_ids) |v| {
+                record(w, @intCast(try it.int(v)), .config);
+                if (hist) try history.after(w, it, @intCast(try it.int(v)));
+            }
         }
         return r;
     }
@@ -188,7 +203,9 @@ pub fn around(
             k.* = if (pl.text and item.type == .text) .config else pl.kind;
         }
     }
+    if (hist) for (ids) |id| try history.before(w, it, id);
     const r = try inner(w, it, argv);
     for (ids, kinds) |id, k| record(w, id, k);
+    if (hist) for (ids) |id| try history.after(w, it, id);
     return r;
 }

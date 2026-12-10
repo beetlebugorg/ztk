@@ -988,6 +988,41 @@ command canvas {
         error {canvas .tf3; .tf3 create line 0 0 1 1; .tf3 transform 1 {1 2 3}} {bad transform "1 2 3": must be a list of 6 numbers} {NONE}
     }
 
+    subcommand history {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME history ?on ?-limit N?|off|clear?}
+        synopsis {PATHNAME history mark ?LABEL?}
+        synopsis {PATHNAME history undo|redo}
+        synopsis {PATHNAME history steps}
+        synopsis {PATHNAME history get STEP}
+        summary {Records the changes of the items, and undoes and redoes them in steps.}
+        description {
+            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, and `bulk`. The record is off by default. With no argument, the command gives 1 or 0.
+
+            - `mark ?LABEL?` closes the open step: the changes after the last mark are one step.
+            - `undo` puts the items of the last step back, and `redo` does the step again. Each gives 1, or 0 when there is no step to undo or redo. Changes after the last mark become a step first.
+            - `steps` gives a list of two elements: the labels of the steps, and the count of the steps that are done. The steps after that count are the steps to redo. A new change after an undo drops them.
+            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, and `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom.
+            - `on -limit N` keeps at most N steps (0 for no limit). `off` stops the record and drops the steps. `clear` drops the steps.
+
+            An undo and a redo use the commands of the canvas, so `changes` and `<<CanvasChanged>>` see their changes. An item that an undo brings back keeps its id. The coordinates of a path are its path data.
+        }
+        returns {1 or 0 for `undo`, `redo`, and no argument; a list for `steps` and `get`; else an empty result.}
+        see {{canvas changes} {canvas bulk}}
+        example {
+            canvas .hi
+            .hi history on
+            .hi create rectangle 0 0 10 10 -fill red
+            .hi history mark Draw
+            .hi itemconfigure 1 -fill blue
+            .hi history mark Color
+            .hi history undo
+            list [.hi itemcget 1 -fill] [.hi history steps]
+        } {red {{Draw Color} 1}}
+        error {canvas .hi2; .hi2 history get 0} {bad step "0": must be from 0 to the count of steps less 1} {NONE}
+        error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, redo, steps, or undo} {NONE}
+    }
+
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
         summary {Moves one point of a line or a polygon.}
