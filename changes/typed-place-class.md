@@ -1,0 +1,1 @@
+- **Zig API:** `place.set(widget, entry)` places a widget from a typed `place.Entry`, and `style.addClass(widget, name)` adds an app class, with no words of Tcl. `ztk::toast` uses them.

@@ -2340,6 +2340,25 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
+/// Adds the app class `name` to `w`, as `ztk::class W add NAME`: the
+/// typed call for Zig code. A class that `w` has already stays one.
+pub fn addClass(w: *Widget, name: []const u8) !void {
+    if (w.hasClass(name)) return;
+    if (std.mem.eql(u8, name, "segmented")) {
+        w.segment_auto = false;
+        w.segment_off = false;
+    }
+    try appendClass(w, name);
+    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+}
+
+fn appendClass(w: *Widget, name: []const u8) !void {
+    const gpa = w.app.gpa;
+    const owned = try gpa.dupe(u8, name);
+    errdefer gpa.free(owned);
+    try w.classes.append(gpa, owned);
+}
+
 pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = @import("app.zig").App.of(it);
     app.enter();
@@ -2375,11 +2394,7 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         }
         if (std.mem.eql(u8, sub, "remove")) {
             if (idx) |i| gpa.free(w.classes.orderedRemove(i));
-        } else if (idx == null) {
-            const owned = try gpa.dupe(u8, name);
-            errdefer gpa.free(owned);
-            try w.classes.append(gpa, owned);
-        }
+        } else if (idx == null) try appendClass(w, name);
     }
     // `set` with no class `segmented` turns the class off like `remove`.
     if (std.mem.eql(u8, sub, "set") and had_segmented and !w.hasClass("segmented")) {
