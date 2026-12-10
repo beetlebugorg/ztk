@@ -906,7 +906,6 @@ spinbox.test	skip	spinbox-6.7	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-6.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-6.9	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-7.11	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-8.18	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-10.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.11	1	platform	a constraint of Windows or Aqua
 spinbox.test	skip	spinbox-13.13	1	platform	a constraint of Windows or Aqua
@@ -918,11 +917,6 @@ spinbox.test	skip	spinbox-13.18	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.19	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-20.8	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-20.9	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-20.10	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-20.12	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-24.1	1	bug	a difference from wish with no rule
 text.test	skip	text-2.7	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-2.8	1	platform	a constraint of Windows or Aqua
 text.test	fail	text-10.39	1	bug	a difference from wish with no rule

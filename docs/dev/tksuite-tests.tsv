@@ -6473,7 +6473,7 @@ spinbox.test	pass	spinbox-8.14
 spinbox.test	pass	spinbox-8.15	
 spinbox.test	pass	spinbox-8.16	
 spinbox.test	pass	spinbox-8.17	
-spinbox.test	fail	spinbox-8.18	code 0/0,2: 0 | want: 1
+spinbox.test	pass	spinbox-8.18	
 spinbox.test	pass	spinbox-9.1	
 spinbox.test	skip	spinbox-10.1	fonts
 spinbox.test	pass	spinbox-10.2	
@@ -6551,17 +6551,17 @@ spinbox.test	pass	spinbox-20.4
 spinbox.test	pass	spinbox-20.5	
 spinbox.test	pass	spinbox-20.6	
 spinbox.test	pass	spinbox-20.7	
-spinbox.test	fail	spinbox-20.8	code 1/0: bad spinbox format specifier "%-2.02f" | want: 
-spinbox.test	fail	spinbox-20.9	code 1/0: bad spinbox format specifier "% 2.02f" | want: 
-spinbox.test	fail	spinbox-20.10	code 1/0: bad spinbox format specifier "% -2.200f" | want: 
+spinbox.test	pass	spinbox-20.8	
+spinbox.test	pass	spinbox-20.9	
+spinbox.test	pass	spinbox-20.10	
 spinbox.test	pass	spinbox-20.11	
-spinbox.test	fail	spinbox-20.12	code 0/0,2: 0 01 3 3 | want: 0 01 3 003
+spinbox.test	pass	spinbox-20.12	
 spinbox.test	pass	spinbox-21.1	
 spinbox.test	pass	spinbox-22.1	
 spinbox.test	pass	spinbox-22.2	
 spinbox.test	pass	spinbox-22.3	
 spinbox.test	pass	spinbox-23.1	
-spinbox.test	fail	spinbox-24.1	code 0/0,2: mystring {can't set "myvar": Intentional error here!} {can't set "myvar": Intentional error here!} {} | want: {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*t set "myvar": Intentional error here!} {can*
+spinbox.test	pass	spinbox-24.1	
 spinbox.test	pass	spinbox-25.1	
 spinbox.test	pass	spinbox-25.3	
 text.test	pass	text-1.1	

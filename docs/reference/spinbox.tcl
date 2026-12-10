@@ -316,7 +316,7 @@ command spinbox {
         dbclass Format
         summary {The format of a number that the arrows make.}
         description {
-            A format of `format` with one `%f`, such as `%.2f` or `%5.1f`. An empty value uses the fewest digits that show `-increment`.
+            A format of `format` with one `%f`, such as `%.2f` or `%5.1f`, with the flags `-`, `+`, a space, `0`, or `#` allowed after the `%`. An empty value uses the fewest digits that show `-increment`. A new format shows a number in the spinbox in that format, as in Tk.
         }
         example {
             spinbox .format -from 0 -to 1 -increment 0.25 -format %.2f
@@ -1077,7 +1077,7 @@ command spinbox {
         synopsis {PATHNAME set ?TEXT?}
         summary {Gives or sets the text of the spinbox.}
         description {
-            With TEXT, replaces the text of the spinbox with TEXT and gives the new text. TEXT need not be in the range or in `-values`. With no TEXT, gives the text, as `get` does. It runs no `-command`.
+            With TEXT, replaces the text of the spinbox with TEXT and gives the new text. TEXT need not be in the range or in `-values`. With no TEXT, gives the text, as `get` does. It runs no `-command`. An error of a write trace of `-textvariable` is the error of `set`, and of `invoke`.
         }
         returns {The text of the spinbox.}
         see {{spinbox get} {spinbox invoke}}

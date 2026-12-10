@@ -129,6 +129,8 @@ fn values(w: *Widget) ztcl.Error![]const Value {
 fn validFormat(f: []const u8) bool {
     if (f.len < 2 or f[0] != '%' or f.len > 24) return false;
     var i: usize = 1;
+    // The flags of `format` go before the width (spinbox-20.8 to 20.10).
+    while (i < f.len and std.mem.indexOfScalar(u8, "-+ 0#", f[i]) != null) i += 1;
     while (i < f.len and std.ascii.isDigit(f[i])) i += 1;
     if (i < f.len and f[i] == '.') {
         i += 1;
@@ -183,6 +185,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     const d = entry.dataOf(w);
     var range = false;
     var vals = false;
+    var reformat = false;
     // A bad list fails before the entry side effects, and the old list
     // returns: SpinboxConfigure of tk/generic/ttk/ttkEntry.c checks
     // `-values` before EntryConfigure, and restores the saved options.
@@ -216,6 +219,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             // A valid format is at most 24 bytes.
             @memcpy(d.format[0..f.len], f);
             d.format_len = f.len;
+            reformat = true;
         }
     }
     const old_from = d.from;
@@ -253,6 +257,9 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         var v = scanDouble(d.edit.text()) orelse from;
         v = std.math.clamp(v, from, to);
         entry.valueChanged(w, try formatValue(w, v));
+    } else if (list.len == 0 and reformat and from != to) {
+        // A new `-format` shows a number of the range in it, as in Tk.
+        if (scanDouble(d.edit.text())) |v| entry.valueChanged(w, try formatValue(w, std.math.clamp(v, from, to)));
     }
 }
 
@@ -301,7 +308,11 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
                 if (v < d.from) v = if (wrap) d.to else d.from else if (v > d.to) v = d.to;
             }
         }
+        d.var_failed = false;
         entry.valueChanged(w, try formatValue(w, v));
+        // An error of a trace of `-textvariable` is the error of the
+        // command, as in Tk (spinbox-24.1).
+        if (w.life != .dead and d.var_failed and !w.class.ttk) return error.TclError;
     }
     if (w.life == .dead) return;
     const cmd = options.get(w, "-command");
@@ -364,7 +375,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "set")) {
         if (argv.len != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} set ?string?\"", .{w.path});
-        if (argv.len == 3) entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
+        if (argv.len == 3) {
+            d.var_failed = false;
+            entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
+            // An error of a trace of `-textvariable` is the error of
+            // `set`, as in Tk (spinbox-24.1).
+            if (w.life != .dead and d.var_failed) return error.TclError;
+        }
         if (w.life == .dead) return Value.empty;
         return .{ .str = try it.alloc().dupe(u8, d.edit.text()) };
     }
@@ -387,7 +404,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 // ---- The buttons ----
 
 /// The width of the column of the buttons.
-pub fn buttonWidth(app: *App, st: *const style_mod.Style) i32 {
+/// The width of the buttons of a spinbox. With the classic look, a
+/// classic spinbox has the width of Tk: the width of "0" in its font and
+/// 4 pixels, and at least 11 (spinbox-8.18).
+pub fn buttonWidth(w: *const Widget, st: *const style_mod.Style) i32 {
+    const app = w.app;
+    if (app.classic_look and !w.class.ttk) return @max(paint.zeroWidth(app, st.font) + 4, 11);
     return @max(@divTrunc(paint.lineHeight(app, st.font) * 5, 4), 14);
 }
 

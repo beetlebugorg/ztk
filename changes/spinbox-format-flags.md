@@ -1,0 +1,3 @@
+- **The `-format` of a spinbox accepts the flags of `format`**: `%-2.02f`, `% 2.02f`, and `%02.f` are formats, as in Tk, and a new `-format` shows a number in the spinbox in that format.
+- **A spinbox gives the error of a trace of its variable**: `set` and `invoke` of a classic `spinbox` fail with the error of a write trace of `-textvariable`, as `insert` and `delete` do.
+- **The buttons of a classic spinbox have the width of Tk**: the width of "0" in the font and 4 pixels, and at least 11. spinbox.test passes 290 of its tests (284 before).
