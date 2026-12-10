@@ -4531,9 +4531,9 @@ menubut.test	skip	menubutton-7.2	testImageType
 menubut.test	skip	menubutton-7.3	testImageType
 menubut.test	skip	menubutton-7.4	testImageType
 menubut.test	skip	menubutton-7.5	testImageType
-menubut.test	fail	menubutton-7.6	code 0/0,2: 59 43 | want: 25 35
-menubut.test	fail	menubutton-7.7	code 0/0,2: 57 41 | want: 46 33
-menubut.test	fail	menubutton-7.8	code 0/0,2: 57 41 | want: 23 56
+menubut.test	pass	menubutton-7.6	
+menubut.test	pass	menubutton-7.7	
+menubut.test	pass	menubutton-7.8	
 menubut.test	skip	menubutton-7.9	fonts
 menubut.test	skip	menubutton-7.10	fonts
 menubut.test	skip	menubutton-7.11	fonts

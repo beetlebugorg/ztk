@@ -748,9 +748,6 @@ menubut.test	skip	menubutton-7.2	1	internals	a C test command of the Tk test bin
 menubut.test	skip	menubutton-7.3	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-7.4	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-7.5	1	internals	a C test command of the Tk test binary
-menubut.test	fail	menubutton-7.6	1	bug	a difference from wish with no rule
-menubut.test	fail	menubutton-7.7	1	bug	a difference from wish with no rule
-menubut.test	fail	menubutton-7.8	1	bug	a difference from wish with no rule
 menubut.test	skip	menubutton-7.9	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.10	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.11	1	fonts	the metrics of the fonts of an X server
