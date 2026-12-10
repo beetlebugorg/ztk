@@ -100,6 +100,10 @@ pub const Data = struct {
     shown: []u8 = &.{},
     /// A button is armed by a press and invoked by the release.
     armed: bool = false,
+    /// The binding of <Enter> put the pointer in the button, and no
+    /// <Leave> took it out: a release there invokes it, as in Tk, also
+    /// after the events of `event generate`.
+    inside: bool = false,
     /// The data of a class that builds on the label, for example the checkbutton. That class frees it.
     ext: ?*anyopaque = null,
 };

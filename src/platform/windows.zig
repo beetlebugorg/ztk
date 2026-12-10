@@ -155,6 +155,9 @@ const WinRec = struct {
     /// True between `WM_ENTERSIZEMOVE` and `WM_EXITSIZEMOVE`: the modal
     /// loop of a drag of the edge or the title bar runs.
     sizing: bool = false,
+    /// True while a change of its menu builds the bar of the window again
+    /// (`attachBar`): a `WM_SIZE` then comes from a wrap of the bar.
+    bar_rebuild: bool = false,
     /// True while the live resize of the core draws the window, so a
     /// `WM_SIZE` that its script makes draws no frame of its own.
     live_drawing: bool = false,
@@ -294,7 +297,9 @@ pub const Win32 = struct {
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
         .windowOrigin = vWindowOrigin,
+        .screenSize = vScreenSize,
         .moveWindow = vMoveWindow,
+        .placeCorner = vPlaceCorner,
         .spellCheck = vSpellCheck,
         .spellSuggest = vSpellSuggest,
         .spellLearn = vSpellLearn,
@@ -383,13 +388,30 @@ pub const Win32 = struct {
     /// The size of the window for a client area of `size`. With no
     /// caption (`ztk::titlebar`) the client area starts at the top of the
     /// window.
+    /// Grows a rectangle of the client area to the frame of the window, by
+    /// the styles that the window has now: a window of `wm
+    /// overrideredirect` has no frame.
+    fn frameAround(hwnd: w32.HWND, r: *w32.RECT) void {
+        const has_menu: w32.BOOL = if (w32.GetMenu(hwnd) != null) 1 else 0;
+        const style: usize = @bitCast(w32.GetWindowLongPtrW(hwnd, winstate.GWL_STYLE));
+        const ex: usize = @bitCast(w32.GetWindowLongPtrW(hwnd, winstate.GWL_EXSTYLE));
+        const dpi = w32.GetDpiForWindow(hwnd);
+        _ = w32.AdjustWindowRectExForDpi(r, @truncate(style), has_menu, @truncate(ex), dpi);
+        // AdjustWindowRectEx counts one row of the menu bar: SM_CYMENU,
+        // the row of the bar and the line under it. A bar that wraps to
+        // more rows takes the rest from the frame too.
+        if (has_menu != 0) if (windark.barHeight(hwnd)) |bar| {
+            const one = w32.GetSystemMetricsForDpi(15, dpi) - 1; // SM_CYMENU
+            if (bar > one) r.top -= bar - one;
+        };
+    }
+
     fn outerSize(hwnd: w32.HWND, size: geom.Size, scale: f32, no_caption: bool) [2]c_int {
         var r: w32.RECT = .{
             .right = @intFromFloat(@round(@as(f32, @floatFromInt(size.w)) * scale)),
             .bottom = @intFromFloat(@round(@as(f32, @floatFromInt(size.h)) * scale)),
         };
-        const has_menu: w32.BOOL = if (w32.GetMenu(hwnd) != null) 1 else 0;
-        _ = w32.AdjustWindowRectExForDpi(&r, w32.WS_OVERLAPPEDWINDOW, has_menu, 0, w32.GetDpiForWindow(hwnd));
+        frameAround(hwnd, &r);
         return .{ r.right - r.left, if (no_caption) r.bottom else r.bottom - r.top };
     }
 
@@ -510,6 +532,11 @@ pub const Win32 = struct {
         const b = self(ptr);
         const rec = b.recOf(w) orelse return;
         const outer = outerSize(rec.hwnd, size, w.scale, rec.noCaption());
+        // A minimized window gets the size when it comes back, as in Tk.
+        if (winstate.restoredRect(rec.hwnd)) |r| {
+            _ = winstate.setRestoredRect(rec.hwnd, .{ .left = r.left, .top = r.top, .right = r.left + outer[0], .bottom = r.top + outer[1] });
+            return;
+        }
         // The window procedure gives the `resize` event from WM_SIZE.
         _ = w32.SetWindowPos(rec.hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
     }
@@ -521,6 +548,12 @@ pub const Win32 = struct {
     /// divided by the scale of the window.
     fn vWindowOrigin(ptr: *anyopaque, w: *Window) ?plat.Platform.WindowPlace {
         const rec = self(ptr).recOf(w) orelse return null;
+        // A minimized window is at the place where it comes back, as in Tk.
+        if (winstate.restoredRect(rec.hwnd)) |n| {
+            var c: w32.RECT = .{};
+            frameAround(rec.hwnd, &c);
+            return .{ .frame = logicalPoint(w, n.left, n.top), .client = logicalPoint(w, n.left - c.left, n.top - c.top) };
+        }
         var r: w32.RECT = .{};
         if (w32.GetWindowRect(rec.hwnd, &r) == 0) return null;
         var c: w32.POINT = .{ .x = 0, .y = 0 };
@@ -528,12 +561,45 @@ pub const Win32 = struct {
         return .{ .frame = logicalPoint(w, r.left, r.top), .client = logicalPoint(w, c.x, c.y) };
     }
 
+    /// Puts the right or the bottom edge of the frame of a window `off`
+    /// logical pixels from the same edge of the main screen, in device
+    /// pixels, so the client area keeps its place to the pixel when the
+    /// frame grows.
+    fn vPlaceCorner(ptr: *anyopaque, w: *Window, off: geom.Point, corner: [2]bool) void {
+        const rec = self(ptr).recOf(w) orelse return;
+        var r: w32.RECT = .{};
+        if (winstate.restoredRect(rec.hwnd)) |n| r = n else if (w32.GetWindowRect(rec.hwnd, &r) == 0) return;
+        const dx: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(off.x)) * w.scale));
+        const dy: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(off.y)) * w.scale));
+        const x = if (corner[0]) GetSystemMetrics(0) - (r.right - r.left) - dx else dx;
+        const y = if (corner[1]) GetSystemMetrics(1) - (r.bottom - r.top) - dy else dy;
+        if (x == r.left and y == r.top) return;
+        if (winstate.setRestoredRect(rec.hwnd, .{ .left = x, .top = y, .right = x + r.right - r.left, .bottom = y + r.bottom - r.top })) return;
+        _ = w32.SetWindowPos(rec.hwnd, null, x, y, 0, 0, w32.SWP_NOSIZE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    }
+
+    /// The size of the main screen in logical pixels: device pixels
+    /// divided by the scale of the system.
+    fn vScreenSize(_: *anyopaque) ?geom.Size {
+        const w = GetSystemMetrics(0);
+        const h = GetSystemMetrics(1);
+        if (w <= 0 or h <= 0) return null;
+        const scale = @as(f32, @floatFromInt(@max(GetDpiForSystem(), 96))) / 96;
+        return .{ .w = @intFromFloat(@round(@as(f32, @floatFromInt(w)) / scale)), .h = @intFromFloat(@round(@as(f32, @floatFromInt(h)) / scale)) };
+    }
+    extern "user32" fn GetSystemMetrics(index: c_int) callconv(.winapi) c_int;
+    extern "user32" fn GetDpiForSystem() callconv(.winapi) u32;
+
     /// Moves the frame of a window to a place in logical pixels, for
     /// `wm geometry +X+Y`. The size stays.
     fn vMoveWindow(ptr: *anyopaque, w: *Window, frame: geom.Point) void {
         const rec = self(ptr).recOf(w) orelse return;
         const x: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.x)) * w.scale));
         const y: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.y)) * w.scale));
+        if (winstate.restoredRect(rec.hwnd)) |r| {
+            _ = winstate.setRestoredRect(rec.hwnd, .{ .left = x, .top = y, .right = x + r.right - r.left, .bottom = y + r.bottom - r.top });
+            return;
+        }
         _ = w32.SetWindowPos(rec.hwnd, null, x, y, 0, 0, w32.SWP_NOSIZE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
     }
 
@@ -697,18 +763,25 @@ pub const Win32 = struct {
         for (b.windows.items) |r| if (r.bar_id == id) b.attachBar(r, id);
     }
 
-    /// Gives a window the bar of a menu, or no bar for 0, and keeps the
-    /// client size: the bar goes above the client area.
+    /// Gives a window the bar of a menu, or no bar for 0. A new bar keeps
+    /// the client size: the bar goes above the client area. A bar built
+    /// again for a change of its menu keeps the frame, as in Tk: a bar
+    /// that wraps to more rows makes the client area smaller, until the
+    /// next size of the window.
     fn attachBar(b: *Win32, rec: *WinRec, id: plat.MenuId) void {
+        const fresh = rec.bar_id != id;
         const old = rec.bar;
         // SetMenu gives WM_SIZE with the smaller client area, so the size to keep is the one from before.
         const keep = rec.win.size;
         const bar: ?w32.HMENU = if (id == 0) null else b.menus.makeBar(id) catch null;
+        rec.bar_rebuild = !fresh;
+        defer rec.bar_rebuild = false;
         _ = w32.SetMenu(rec.hwnd, bar);
         if (old) |h| b.menus.dropBar(h);
         rec.bar = bar;
         rec.bar_id = if (bar != null) id else 0;
         _ = w32.DrawMenuBar(rec.hwnd);
+        if (!fresh) return;
         const outer = outerSize(rec.hwnd, keep, rec.win.scale, rec.noCaption());
         _ = w32.SetWindowPos(rec.hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
     }
@@ -960,6 +1033,7 @@ pub const Win32 = struct {
 
     fn vSetWindowState(ptr: *anyopaque, w: *Window, s: plat.WindowState) void {
         const r = self(ptr).recOf(w) orelse return;
+        if (r.fullscreen == null) winstate.setOverride(r.hwnd, s.override);
         winstate.setFullscreen(r.hwnd, s.fullscreen, &r.fullscreen);
         winstate.setTopmost(r.hwnd, s.topmost);
         winstate.setZoomed(r.hwnd, s.zoomed, &r.zoom_wanted);
@@ -1562,7 +1636,7 @@ pub const Win32 = struct {
                         hook.call(hook.ctx, w, size);
                         return 0;
                     };
-                    b.push(.{ .resize = .{ .window = w, .size = size } });
+                    b.push(.{ .resize = .{ .window = w, .size = size, .by_bar = rec.bar_rebuild } });
                 }
                 return 0;
             },

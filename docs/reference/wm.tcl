@@ -18,9 +18,9 @@ command wm {
     difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
     difference {An ambiguous short form of a subcommand gives the error `bad option`. Tk 8.6.16 gives `ambiguous option`.}
     difference {`wm geometry WINDOW {}` keeps the last size of the window. In Tk 8.6.16 the window goes back to its requested size. Also, the requested size of an empty toplevel is 1x1 in ztk, and 200x200 in Tk 8.6.16.}
-    difference {A position from the right or the bottom, such as `-0-0`, is given back as `+0+0`. Tk 8.6.16 keeps `-0-0`.}
+    difference {A position from the right or the bottom, such as `-0-0`, is given back as the place of the frame from the top left, such as `+1340+916`. Tk 8.6.16 keeps `-0-0`.}
     difference {ztk does not check the values of the attributes `-alpha` and `-zoomed`. Tk 8.6.16 gives an error for a bad value.}
-    difference {`wm attributes` has the attributes of X11 on each platform, and `-orientation` and `-zoom` of ztk. Tk 8.6.16 has other attributes on Windows and macOS, such as `-transparentcolor` and `-modified`.}
+    difference {`wm attributes` has the attributes of Tk on Windows for the windowing system `win32`, and the attributes of Tk on X11 for the others, also on macOS. Tk 8.6.16 on macOS has other attributes, such as `-modified`. The attributes of ztk, `-orientation` and `-zoom`, and `-zoomed` on Windows, are not in the list of all attributes.}
     difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`.}
     difference {In Tk 8.6.16 on X11, `-zoom` is a short form of `-zoomed`. In ztk it is its own attribute.}
     example {
@@ -57,13 +57,13 @@ command wm {
         synopsis {wm attributes WINDOW OPTION}
         synopsis {wm attributes WINDOW OPTION VALUE ?OPTION VALUE ...?}
         summary {Gives or sets the attributes of a toplevel that depend on the platform.}
-        description {With no OPTION, gives each attribute and its value. With one OPTION, gives its value. With pairs, sets them. The attributes are the attributes of Tk on X11 and two of ztk, `-orientation` and `-zoom`.}
+        description {With no OPTION, gives each attribute of Tk for the windowing system and its value: the attributes of Windows for `win32`, and those of X11 for the others. With one OPTION, gives its value. With pairs, sets them. An OPTION can be a unique short form. The attributes of ztk, `-orientation` and `-zoom`, are not in the list of all attributes. On Windows, `-transparentcolor` is a color or an empty string, and `-disabled` and `-toolwindow` are booleans that ztk stores.}
         returns {A list of attributes and values, one value, or an empty string.}
         example {
             toplevel .t
             wm attributes .t
-        } {-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {} -orientation any -zoom 1.0}
-        error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom} NONE
+        } {-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}}
+        error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -topmost, -zoomed, -fullscreen, or -type} NONE
         error {wm attributes .t -alpha 0.5 -topmost} {wrong # args: should be "wm attributes window ?-option value ...?"} NONE
 
         option -alpha {
@@ -71,13 +71,19 @@ command wm {
             type number
             default 1.0
             summary {The opacity of the window, from 0.0 to 1.0.}
-            description {ztk stores the value with no check and with no effect on the window.}
-            noerrors {ztk stores each value with no check.}
+            description {A value under 0.0 is 0.0, and a value over 1.0 is 1.0, as in Tk. ztk stores the value with no effect on the window.}
             example {
                 toplevel .a
                 wm attributes .a -alpha 0.5
                 wm attributes .a -alpha
             } 0.5
+            example {
+                toplevel .a2
+                wm attributes .a2 -alpha 7
+                wm attributes .a2 -alpha
+            } 1.0
+            error {toplevel .a3
+                wm attributes .a3 -alpha x} {expected floating-point number but got "x"} NONE
         }
         option -fullscreen {
             value BOOLEAN

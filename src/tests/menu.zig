@@ -163,10 +163,13 @@ test "menu: the native menus get the entries, the posts, and the events" {
     try h.update();
     h.head.menu_log.clearRetainingCapacity();
     _ = try h.eval("menu .bar -tearoff 0; .bar add cascade -label Help -menu .bar.help; menu .bar.help -tearoff 0; toplevel .t -menu .bar");
+    // The bar goes to the backend in the next frame, as Tk builds it at idle.
+    try h.update();
     try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "\"Help\" role=help") != null);
     try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "bar 1 ") != null);
     h.head.menu_log.clearRetainingCapacity();
     _ = try h.eval(". configure -menu .bar");
+    try h.update();
     try t.expect(std.mem.indexOf(u8, h.head.menu_log.items, "bar 0 ") != null);
     try expectEval(&h, ". cget -menu", ".bar");
     _ = try h.eval("destroy .m");

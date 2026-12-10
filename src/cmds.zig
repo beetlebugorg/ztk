@@ -418,8 +418,14 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
         // A child whose parent was deleted first has no toplevel, as in `wish`.
         .toplevel => return if (w.parent == null and !w.isToplevel()) Value.empty else .{ .str = try a.dupe(u8, w.toplevel().path) },
-        .x => return .{ .int = w.geom.x },
-        .y => return .{ .int = w.geom.y },
+        // On win32 a toplevel is at the place of its frame on the screen.
+        .x, .y => {
+            if (w.isToplevel() and std.mem.eql(u8, wm.windowingOf(app), "win32")) {
+                const o = wm.screenOrigin(app, w, false);
+                return .{ .int = if (which == .x) o.x else o.y };
+            }
+            return .{ .int = if (which == .x) w.geom.x else w.geom.y };
+        },
         .width => return .{ .int = w.geom.w },
         .height => return .{ .int = w.geom.h },
         .reqwidth, .reqheight => {
