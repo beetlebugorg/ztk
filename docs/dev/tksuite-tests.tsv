@@ -5778,7 +5778,7 @@ scale.test	pass	scale-3.32
 scale.test	pass	scale-4.1	
 scale.test	pass	scale-5.1	
 scale.test	pass	scale-5.2	
-scale.test	fail	scale-5.3	code 1/0,2: can't read "x": no such variable | want: 0 0 92 3 3
+scale.test	pass	scale-5.3	
 scale.test	pass	scale-5.4	
 scale.test	pass	scale-5.5	
 scale.test	pass	scale-5.6	
@@ -5798,12 +5798,12 @@ scale.test	pass	scale-6.12
 scale.test	pass	scale-6.13	
 scale.test	pass	scale-6.14	
 scale.test	pass	scale-6.15	
-scale.test	fail	scale-6.16	code 0/0,2: 0 | want: 1
+scale.test	pass	scale-6.16	
 scale.test	pass	scale-6.17	
 scale.test	pass	scale-6.18	
 scale.test	pass	scale-6.19	
 scale.test	pass	scale-6.20	
-scale.test	fail	scale-6.21	code 0/0,2: 1001.23456788999999389489 | want: 1001.235
+scale.test	pass	scale-6.21	
 scale.test	skip	scale-7.1	nonPortable
 scale.test	skip	scale-7.2	fonts
 scale.test	skip	scale-7.3	fonts
@@ -5832,10 +5832,10 @@ scale.test	pass	scale-9.8
 scale.test	pass	scale-9.9	
 scale.test	skip	scale-10.1	fonts
 scale.test	skip	scale-10.2	fonts
-scale.test	fail	scale-11.1	code 2/0,2: initial 1 | want: initial 1 0 {}
+scale.test	pass	scale-11.1	
 scale.test	pass	scale-11.2	
 scale.test	pass	scale-12.1	
-scale.test	fail	scale-13.1	code 0/0,2: xyzzy 44 xyzzy 44 | want: xyzzy 44 44 44
+scale.test	pass	scale-13.1	
 scale.test	pass	scale-13.2	
 scale.test	pass	scale-13.3	
 scale.test	pass	scale-13.4	
@@ -5862,7 +5862,7 @@ scale.test	pass	scale-15.3
 scale.test	pass	scale-15.4	
 scale.test	pass	scale-15.5	
 scale.test	pass	scale-15.6	
-scale.test	fail	scale-15.7	code 0/0,2: 1 {can't read "y": no such variable} 6 untouched | want: 0 6 6 untouched
+scale.test	pass	scale-15.7	
 scale.test	pass	scale-15.8	
 scale.test	pass	scale-16.1	
 scale.test	pass	scale-17.1	
@@ -5874,11 +5874,11 @@ scale.test	pass	scale-19
 scale.test	pass	scale-20.1	
 scale.test	pass	scale-20.2	
 scale.test	pass	scale-20.3	
-scale.test	fail	scale-20.4	code 1/0,2: can't wait for variable "commandedVar": would wait forever | want: 10 10
+scale.test	pass	scale-20.4	
 scale.test	pass	scale-20.5	
-scale.test	fail	scale-20.6	code 1/0,2: can't wait for variable "commandedVar": would wait forever | want: 10 10
-scale.test	fail	scale-20.7	code 1/0,2: can't wait for variable "commandedVar": would wait forever | want: 10 10
-scale.test	fail	scale-20.8	code 1/0,2: can't wait for variable "commandedVar": would wait forever | want: 10 10
+scale.test	pass	scale-20.6	
+scale.test	pass	scale-20.7	
+scale.test	pass	scale-20.8	
 scale.test	pass	scale-21.1	
 scale.test	pass	scale-21.2	
 scale.test	pass	scale-22.1	

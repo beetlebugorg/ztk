@@ -23,50 +23,20 @@ busy.test	skip	busy-4.4-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.5-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.7-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.8-win	1	platform	a constraint of Windows or Aqua
-button.test	fail	button-1.57	1	bug	a difference from wish with no rule
-button.test	fail	button-1.59	1	bug	a difference from wish with no rule
-button.test	fail	button-1.61	1	bug	a difference from wish with no rule
-button.test	fail	button-1.63	1	bug	a difference from wish with no rule
-button.test	fail	button-1.143	1	bug	a difference from wish with no rule
-button.test	fail	button-1.145	1	bug	a difference from wish with no rule
-button.test	fail	button-1.147	1	bug	a difference from wish with no rule
-button.test	fail	button-1.149	1	bug	a difference from wish with no rule
 button.test	skip	button-1.151	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.153	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.155	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.157	1	internals	a C test command of the Tk test binary
-button.test	fail	button-1.183	1	bug	a difference from wish with no rule
-button.test	fail	button-1.185	1	bug	a difference from wish with no rule
-button.test	fail	button-1.187	1	bug	a difference from wish with no rule
-button.test	fail	button-1.189	1	bug	a difference from wish with no rule
-button.test	fail	button-1.191	1	bug	a difference from wish with no rule
-button.test	fail	button-1.193	1	bug	a difference from wish with no rule
-button.test	fail	button-1.195	1	bug	a difference from wish with no rule
-button.test	fail	button-1.197	1	bug	a difference from wish with no rule
 button.test	skip	button-1.215	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.217	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.239	1	internals	a C test command of the Tk test binary
 button.test	skip	button-1.241	1	internals	a C test command of the Tk test binary
-button.test	fail	button-1.270	1	bug	a difference from wish with no rule
-button.test	fail	button-2.8	1	message	wish gives an error and ztk does not
-button.test	fail	button-2.9	1	bug	a difference from wish with no rule
 button.test	skip	button-4.1	1	internals	a C test command of the Tk test binary
 button.test	skip	button-5.5	1	internals	a C test command of the Tk test binary
-button.test	fail	button-5.14	1	message	the error message differs from wish
-button.test	fail	button-5.17	1	bug	a difference from wish with no rule
-button.test	fail	button-5.19	1	bug	a difference from wish with no rule
-button.test	fail	button-5.20	1	message	the error message differs from wish
-button.test	fail	button-5.21	1	bug	a difference from wish with no rule
 button.test	skip	button-5.22	1	internals	a C test command of the Tk test binary
 button.test	skip	button-5.23	1	internals	a C test command of the Tk test binary
 button.test	skip	button-5.24	1	fonts	the metrics of the fonts of an X server
-button.test	fail	button-9.1	1	bug	a difference from wish with no rule
-button.test	fail	button-10.1	1	bug	a difference from wish with no rule
 button.test	skip	button-11.1	1	internals	a C test command of the Tk test binary
-button.test	fail	button-13.5	1	bug	a difference from wish with no rule
-button.test	fail	button-13.6	1	bug	a difference from wish with no rule
-button.test	fail	button-13.7	1	bug	a difference from wish with no rule
-button.test	fail	button-13.8	1	bug	a difference from wish with no rule
 canvImg.test	skip	canvImg-1.3	1	internals	a C test command of the Tk test binary
 canvImg.test	skip	canvImg-1.5	1	internals	a C test command of the Tk test binary
 canvImg.test	skip	canvImg-2.6	1	internals	a C test command of the Tk test binary
@@ -155,17 +125,7 @@ canvText.test	fail	canvText-17.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
-clipboard.test	fail	clipboard-2.1	1	bug	a difference from wish with no rule
-clipboard.test	fail	clipboard-3.1	1	bug	a difference from wish with no rule
-clipboard.test	fail	clipboard-4.1	1	message	wish gives an error and ztk does not
-clipboard.test	fail	clipboard-4.2	1	message	wish gives an error and ztk does not
-clipboard.test	fail	clipboard-4.3	1	message	wish gives an error and ztk does not
-clipboard.test	fail	clipboard-4.4	1	message	wish gives an error and ztk does not
-clipboard.test	fail	clipboard-4.5	1	message	wish gives an error and ztk does not
-clipboard.test	fail	clipboard-5.1	1	feature	a subcommand or an option that ztk does not have
-clipboard.test	fail	clipboard-5.2	1	feature	a subcommand or an option that ztk does not have
 clipboard.test	fail	clipboard-6.2	1	bug	a difference from wish with no rule
-clipboard.test	fail	clipboard-6.3	1	message	wish gives an error and ztk does not
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -401,7 +361,6 @@ config.test	skip	config-12.17	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.1	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.2	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.3	1	internals	a C test command of the Tk test binary
-cursor.test	fail	cursor-2.2	1	message	wish gives an error and ztk does not
 cursor.test	skip	cursor-2.3	1	platform	a constraint of Windows or Aqua
 cursor.test	skip	cursor-2.4	1	platform	a constraint of Windows or Aqua
 cursor.test	skip	cursor-3.1	1	internals	a C test command of the Tk test binary
@@ -674,7 +633,6 @@ image.test	skip	image-13.2	1	internals	a C test command of the Tk test binary
 image.test	skip	image-13.3	1	internals	a C test command of the Tk test binary
 image.test	skip	image-13.4	1	internals	a C test command of the Tk test binary
 imgBmap.test	fail	imageBmap-5.1	1	bug	a difference from wish with no rule
-imgPNG.test	fail	imgPNG-2.1	1	message	wish gives an error and ztk does not
 imgPhoto.test	fail	imgPhoto-13.1	1	internals	`load` of the Tk library into a child interpreter
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.7	1	tcl	tcltest skips it in wish too
@@ -700,7 +658,6 @@ listbox.test	skip	listbox-3.122	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-3.126	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.1	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-4.3	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-4.5	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-4.6	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-4.8	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-4.18	1	bug	a difference from wish with no rule
@@ -715,7 +672,6 @@ listbox.test	fail	listbox-6.10	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-6.11	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-6.12	1	fonts	the metrics of the fonts of an X server
 listbox.test	fail	listbox-6.15	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-7.1	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-7.9	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-7.13	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-7.18	1	bug	a difference from wish with no rule
@@ -735,11 +691,6 @@ listbox.test	skip	listbox-13.3	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-14.2	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-14.3	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-14.4	1	fonts	the metrics of the fonts of an X server
-listbox.test	fail	listbox-15.2	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-16.1	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-16.2	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-16.3	1	bug	a difference from wish with no rule
-listbox.test	fail	listbox-17.1	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-18.1	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-18.2	1	bug	a difference from wish with no rule
 listbox.test	fail	listbox-18.3	1	bug	a difference from wish with no rule
@@ -759,43 +710,22 @@ main.test	skip	main-2.2	1	feature	a second wish through a pipe
 main.test	skip	main-2.3	1	feature	a second wish through a pipe
 menu.test	fail	menu-2.3	1	bug	a difference from wish with no rule
 menu.test	fail	menu-2.11	1	bug	a difference from wish with no rule
-menu.test	fail	menu-2.80	1	message	wish gives an error and ztk does not
-menu.test	fail	menu-2.81	1	message	wish gives an error and ztk does not
-menu.test	fail	menu-2.83	1	message	wish gives an error and ztk does not
-menu.test	fail	menu-2.84	1	message	wish gives an error and ztk does not
 menu.test	fail	menu-3.66a	1	bug	a difference from wish with no rule
 menu.test	fail	menu-3.66b	1	bug	a difference from wish with no rule
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
-menu.test	fail	menu-4.1	1	bug	a difference from wish with no rule
-menu.test	fail	menu-6.5	1	bug	a difference from wish with no rule
-menu.test	fail	menu-6.8	1	bug	a difference from wish with no rule
 menu.test	skip	menu-8.3	1	internals	a C test command of the Tk test binary
-menu.test	fail	menu-9.7	1	bug	a difference from wish with no rule
-menu.test	fail	menu-9.8	1	bug	a difference from wish with no rule
-menu.test	fail	menu-10.2	1	bug	a difference from wish with no rule
 menu.test	skip	menu-11.18	1	internals	a C test command of the Tk test binary
 menu.test	skip	menu-11.19	1	internals	a C test command of the Tk test binary
 menu.test	skip	menu-11.20	1	internals	a C test command of the Tk test binary
 menu.test	skip	menu-11.21	1	internals	a C test command of the Tk test binary
-menu.test	fail	menu-16.12	1	feature	an option that ztk does not have
-menu.test	fail	menu-16.13	1	feature	an option that ztk does not have
 menu.test	fail	menu-16.19	1	bug	a difference from wish with no rule
-menu.test	fail	menu-19.1	1	bug	a difference from wish with no rule
-menu.test	fail	menu-20.12	1	bug	a difference from wish with no rule
-menu.test	fail	menu-20.13	1	bug	a difference from wish with no rule
-menu.test	fail	menu-20.14	1	bug	a difference from wish with no rule
-menu.test	fail	menu-20.15	1	bug	a difference from wish with no rule
-menu.test	fail	menu-20.16	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.2	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.3	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.4	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.5	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.9	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.10	1	bug	a difference from wish with no rule
 menu.test	fail	menu-32.9	1	bug	a difference from wish with no rule
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 menu.test	fail	menu-35.1	1	feature	a procedure of the library of Tk that ztk does not have
-menu.test	fail	menu-37.1	1	bug	a difference from wish with no rule
 menu.test	fail	menu-38.1	1	bug	a difference from wish with no rule
 menu.test	skip	menu-40.1	1	tcl	real wish skips it too
 menu.test	skip	menu-40.2	1	tcl	real wish skips it too
@@ -807,14 +737,9 @@ menuDraw.test	fail	menuDraw-12.7	1	bug	a difference from wish with no rule
 menuDraw.test	fail	menuDraw-13.2	1	bug	a difference from wish with no rule
 menuDraw.test	skip	menuDraw-14.1	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-14.2	1	internals	a C test command of the Tk test binary
-menuDraw.test	fail	menuDraw-15.4	1	bug	a difference from wish with no rule
 menuDraw.test	skip	menuDraw-16.6	1	platform	a constraint of Windows or Aqua
 menuDraw.test	skip	menuDraw-17.2	1	platform	a constraint of Windows or Aqua
 menubut.test	skip	menubutton-1.36	1	internals	a C test command of the Tk test binary
-menubut.test	fail	menubutton-4.2	1	bug	a difference from wish with no rule
-menubut.test	fail	menubutton-4.4	1	bug	a difference from wish with no rule
-menubut.test	fail	menubutton-4.5	1	message	the error message differs from wish
-menubut.test	fail	menubutton-4.6	1	bug	a difference from wish with no rule
 menubut.test	skip	menubutton-4.7	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-4.8	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-4.9	1	tcl	tcltest skips it in wish too
@@ -869,43 +794,10 @@ raise.test	skip	raise-6.3	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.4	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.5	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.6	1	tcl	tcltest skips it in wish too
-safePrimarySelection.test	fail	safePrimarySelection-1.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-1.9	1	feature	a procedure of the library of Tk that ztk does not have
-safePrimarySelection.test	fail	safePrimarySelection-1.10	1	feature	a procedure of the library of Tk that ztk does not have
-safePrimarySelection.test	fail	safePrimarySelection-2.1	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.2	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.3	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.4	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.5	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.6	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.7	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.8	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.9	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-2.10	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-3.9	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-3.10	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-4.9	1	feature	a procedure of the library of Tk that ztk does not have
-safePrimarySelection.test	fail	safePrimarySelection-4.10	1	feature	a procedure of the library of Tk that ztk does not have
-safePrimarySelection.test	fail	safePrimarySelection-5.1	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.2	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.3	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.4	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.5	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.6	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.7	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.8	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.9	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-5.10	1	feature	`package require Tk` in a child interpreter
-safePrimarySelection.test	fail	safePrimarySelection-6.9	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-6.10	1	bug	a difference from wish with no rule
 scale.test	skip	scale-3.11	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.12	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.23	1	fonts	the metrics of the fonts of an X server
-scale.test	fail	scale-5.3	1	bug	a difference from wish with no rule
 scale.test	skip	scale-6.6	1	tcl	tcltest skips it in wish too
-scale.test	fail	scale-6.16	1	bug	a difference from wish with no rule
-scale.test	fail	scale-6.21	1	bug	a difference from wish with no rule
 scale.test	skip	scale-7.1	1	tcl	tcltest skips it in wish too
 scale.test	skip	scale-7.2	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-7.3	1	fonts	the metrics of the fonts of an X server
@@ -920,13 +812,6 @@ scale.test	skip	scale-8.5	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-8.6	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-10.1	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-10.2	1	fonts	the metrics of the fonts of an X server
-scale.test	fail	scale-11.1	1	bug	a difference from wish with no rule
-scale.test	fail	scale-13.1	1	bug	a difference from wish with no rule
-scale.test	fail	scale-15.7	1	bug	a difference from wish with no rule
-scale.test	fail	scale-20.4	1	bug	a difference from wish with no rule
-scale.test	fail	scale-20.6	1	bug	a difference from wish with no rule
-scale.test	fail	scale-20.7	1	bug	a difference from wish with no rule
-scale.test	fail	scale-20.8	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.12	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.12.1	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.14	1	tcl	tcltest skips it in wish too
@@ -1734,7 +1619,6 @@ winfo.test	skip	winfo-3.3	1	platform	a property of a real X11 display: a second 
 winfo.test	skip	winfo-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 winfo.test	skip	winfo-4.6	1	tcl	tcltest skips it in wish too
 winfo.test	skip	winfo-7.8	1	internals	a C test command of the Tk test binary
-winfo.test	fail	winfo-13.3	1	bug	a difference from wish with no rule
 wm.test	skip	wm-attributes-1.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.3	1	platform	a constraint of Windows or Aqua
@@ -1774,10 +1658,8 @@ wm.test	skip	wm-stackorder-5.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	fail	wm-stackorder-6.1	1	bug	a difference from wish with no rule
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-ttk/checkbutton.test	fail	checkbutton-1.5	1	bug	a difference from wish with no rule
 ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/image.test	fail	image-1.1	1	message	wish gives an error and ztk does not
 ttk/notebook.test	fail	notebook-198376af5a	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-1.5	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-1.6	1	bug	a difference from wish with no rule
@@ -1787,11 +1669,9 @@ ttk/panedwindow.test	fail	paned-sashpos-restore	1	bug	a difference from wish wit
 ttk/panedwindow.test	fail	paned-propagation-5	1	bug	a difference from wish with no rule
 ttk/progressbar.test	fail	progressbar-1.6	1	bug	a difference from wish with no rule
 ttk/progressbar.test	fail	progressbar-2.3	1	bug	a difference from wish with no rule
-ttk/radiobutton.test	fail	radiobutton-1.7	1	bug	a difference from wish with no rule
 ttk/scrollbar.test	skip	scrollbar-swapout-1	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-2	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-3	1	tcl	real wish skips it too
-ttk/scrollbar.test	fail	scale-1.0	1	message	wish gives an error and ztk does not
 ttk/spinbox.test	skip	spinbox-2.0	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	skip	spinbox-2.1	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	skip	spinbox-2.2	1	tcl	tcltest skips it in wish too

@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `dc283ebb`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,503 pass (96.4 %) and 318 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `dc283ebb`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,513 pass (96.5 %) and 308 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,821 | 86.3 % |
-| Pass | 8,503 | 83.2 % |
-| Open | 318 | 3.1 % |
+| Pass | 8,513 | 83.3 % |
+| Open | 308 | 3.0 % |
 | Do not apply | 1,401 | 13.7 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,503 |
-| Bug | Yes | A bug in ztk. | 268 |
+| Pass | Yes | The test passes. | 8,513 |
+| Bug | Yes | A bug in ztk. | 258 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 20 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 30 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
@@ -39,12 +39,12 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Text | 8 | 1,723 | 1,638 | 85 | 0 | 0 | 95.1 % |
 | Geometry managers | 6 | 572 | 556 | 12 | 0 | 4 | 97.2 % |
 | Menus | 5 | 792 | 773 | 16 | 3 | 0 | 97.6 % |
-| Buttons, scales, and other classic widgets | 8 | 1,379 | 1,355 | 23 | 0 | 1 | 98.3 % |
 | Window manager | 6 | 521 | 512 | 7 | 0 | 2 | 98.3 % |
 | Images | 6 | 270 | 266 | 4 | 0 | 0 | 98.5 % |
 | Entry and spinbox | 2 | 552 | 544 | 8 | 0 | 0 | 98.6 % |
 | Events and bindings | 6 | 653 | 644 | 7 | 0 | 2 | 98.6 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
+| Buttons, scales, and other classic widgets | 8 | 1,379 | 1,365 | 13 | 0 | 1 | 99.0 % |
 | Clipboard and selection | 5 | 215 | 213 | 2 | 0 | 0 | 99.1 % |
 | Canvas | 7 | 309 | 308 | 1 | 0 | 0 | 99.7 % |
 | Dialogs | 8 | 199 | 199 | 0 | 0 | 0 | 100.0 % |
@@ -70,7 +70,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `listbox.test` | Listbox | 340 | 310 | 28 | 0 | 2 | 91.2 % |
 | `grab.test` | Events and bindings | 28 | 26 | 0 | 0 | 2 | 92.9 % |
 | `frame.test` | Buttons, scales, and other classic widgets | 173 | 163 | 9 | 0 | 1 | 94.2 % |
-| `scale.test` | Buttons, scales, and other classic widgets | 190 | 180 | 10 | 0 | 0 | 94.7 % |
 | `unixSelect.test` | Clipboard and selection | 19 | 18 | 1 | 0 | 0 | 94.7 % |
 | `textWind.test` | Text | 112 | 107 | 5 | 0 | 0 | 95.5 % |
 | `message.test` | Buttons, scales, and other classic widgets | 52 | 50 | 2 | 0 | 0 | 96.2 % |
@@ -131,6 +130,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `raise.test` | Window manager | 21 | 21 | 0 | 0 | 0 | 100.0 % |
 | `safe.test` | Core, options, and send | 16 | 16 | 0 | 0 | 0 | 100.0 % |
 | `safePrimarySelection.test` | Clipboard and selection | 60 | 60 | 0 | 0 | 0 | 100.0 % |
+| `scale.test` | Buttons, scales, and other classic widgets | 190 | 190 | 0 | 0 | 0 | 100.0 % |
 | `scrollbar.test` | Buttons, scales, and other classic widgets | 145 | 145 | 0 | 0 | 0 | 100.0 % |
 | `select.test` | Clipboard and selection | 95 | 95 | 0 | 0 | 0 | 100.0 % |
 | `send.test` | Core, options, and send | 14 | 14 | 0 | 0 | 0 | 100.0 % |

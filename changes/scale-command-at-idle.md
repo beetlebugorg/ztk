@@ -1,0 +1,3 @@
+- **`set` of a scale runs `-command` at idle, as in Tk**: after `set` of a classic `scale` with a `-command`, the command runs at the next idle time with the value then, once for the calls of `set` before it. Making or configuring a scale runs no command.
+- **A scale sets its variable again after an `unset`**: the classic `scale` writes its value back to the variable of `-variable` and traces it again.
+- **The digits of a scale follow Tk**: a `-digits` above 17 counts as 0, and with both ends under 1 the value has the form with an exponent when it is shorter, such as `6e-05`. scale.test passes 190 of its tests (180 before).

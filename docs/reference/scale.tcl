@@ -13,7 +13,6 @@ command scale {
         The parent of PATHNAME must exist, and PATHNAME must not. A scale is a `Scale` in CSS and for the option database, and `ztk::class` gives it a style class for a stylesheet. The default `-orient` is `vertical`.
     }
     returns {PATHNAME.}
-    difference {A scale runs `-command` at once after a change of the user. Tk 8.6.16 runs it as an idle callback.}
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a wrong count of arguments of a widget command, or of a bad number in `set`, has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
     difference {`-sliderlength`, `-sliderrelief`, `-troughcolor`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the trough and the slider.}
@@ -121,7 +120,7 @@ command scale {
         dbclass Command
         summary {A command prefix that the scale calls when the user changes the value.}
         description {
-            The scale adds the new value as one more word and runs the command at the global level, at once after the change. A change of `set` or of the variable runs no command.
+            The scale adds the new value as one more word and runs the command at the global level, at once after a change of the user. After `set` with a `-command`, the scale runs it at idle with its value then, once for the calls of `set` before it, as in Tk. A change of the variable runs no command.
         }
         example {
             scale .command -command {set ::done 1}
@@ -153,7 +152,7 @@ command scale {
         dbclass Digits
         summary {The count of significant digits of the value.}
         description {
-            The scale rounds its value to this count of digits for `get`, the variable, and the text of the value. 0 or less uses the fewest digits that show each step of `-resolution`.
+            The scale rounds its value to this count of digits for `get`, the variable, and the text of the value. 0 or less, or more than 17, uses the fewest digits that show each step of `-resolution`. When both ends are under 1 and the form with an exponent is shorter, the value has that form, such as `6e-05`, as in Tk.
         }
         example {
             scale .digits -digits 5
@@ -519,7 +518,7 @@ command scale {
         dbclass Variable
         summary {A global variable that holds the value of the scale.}
         description {
-            The scale sets the variable when its value changes, and a change of the variable moves the slider. When the variable has no value, the scale sets it to its value.
+            The scale sets the variable when its value changes, and a change of the variable moves the slider. When the variable has no value, the scale sets it to its value, also after an `unset` of the variable.
         }
         example {
             scale .variable -variable level
@@ -610,7 +609,7 @@ command scale {
         synopsis {PATHNAME set VALUE}
         summary {Sets the value of the scale.}
         description {
-            Moves the slider to VALUE. The scale limits the value to the range of `-from` and `-to`, rounds it by `-resolution`, and sets the variable of `-variable`. It runs no `-command`. A scale with `-state disabled` keeps its value.
+            Moves the slider to VALUE. The scale limits the value to the range of `-from` and `-to`, rounds it by `-resolution`, and sets the variable of `-variable`. It runs `-command` at idle (see `-command`). A scale with `-state disabled` keeps its value.
         }
         returns {An empty string.}
         see {{scale get}}
