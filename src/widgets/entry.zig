@@ -508,7 +508,7 @@ pub fn areas(w: *Widget, st: *const style_mod.Style) Areas {
     const r = f.inset(paint.insets(st));
     var out: Areas = .{ .content = r };
     if (dataOf(w).spin) {
-        const bw = spinbox.buttonWidth(w.app, st);
+        const bw = spinbox.buttonWidth(w, st);
         const top = ceilPx(st.border_width[0]);
         const right = ceilPx(st.border_width[1]);
         const h = @max(w.geom.h - top - ceilPx(st.border_width[2]), 0);
@@ -519,7 +519,7 @@ pub fn areas(w: *Widget, st: *const style_mod.Style) Areas {
         out.content.w = @max(@min(out.content.w, x - out.content.x), 0);
     }
     if (dataOf(w).combo) {
-        const bw = spinbox.buttonWidth(w.app, st);
+        const bw = spinbox.buttonWidth(w, st);
         const top = f.y + ceilPx(st.border_width[0]);
         const x = f.x + f.w - ceilPx(st.border_width[1]) - bw;
         out.arrow = .{ .x = x, .y = top, .w = bw, .h = @max(f.y + f.h - top - ceilPx(st.border_width[2]), 0) };
@@ -551,7 +551,7 @@ pub fn measure(w: *Widget) geom.Size {
     } else num.px(@as(i64, chars) * paint.zeroWidth(app, st.font));
     const ins = paint.insets(st);
     var extra: i32 = 0;
-    if (dataOf(w).spin or dataOf(w).combo) extra += spinbox.buttonWidth(app, st);
+    if (dataOf(w).spin or dataOf(w).combo) extra += spinbox.buttonWidth(w, st);
     // The margin of a combobox is inside its window.
     var m: geom.Insets = .{};
     if (dataOf(w).combo) m = @import("../ttk/widgets.zig").marginOf(w);
