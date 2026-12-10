@@ -44,7 +44,7 @@ The `ztk` program turns on three capabilities of ztcl with no flag. `src/main.zi
 
 In a window run of `ztk script.tcl` or `ztk run`, the first use of a command of a capability that is off opens a dialog of ztk: "Allow once", "Always allow", and "Don't allow". Allow turns on the capability for the run and runs the command, so the script gets no error. "Always allow" also writes a line to `~/.ztcl_allow`, the store of `ztcl run`: for the real path and the text of the script, or for the folder and the code of the project. The next run of the same script starts with the capability. "Don't allow", Escape, Return on "Don't allow", and the close button give the error `invalid command name`, and the dialog does not come again for that capability in the run.
 
-The dialog asks only for a command of the table of `errreport.ofCommand` (`src/errreport.zig`). It does not come with `--headless`, in a bundled app, for a child interpreter, or while another of its dialogs is open. A refused network address still gives its error: the dialog for an address waits for a hook of ztcl (`docs/dev/capability-dialog.md`).
+The dialog asks only for a command of the table of `errreport.ofCommand` (`src/errreport.zig`). It does not come with `--headless`, in a bundled app, for a child interpreter, or while another of its dialogs is open. A connection that the network policy refuses opens the same dialog with the host and the port, and "Allow once" and "Don't allow" (below).
 
 A script cannot answer the dialog. Its widgets are sealed (`src/capask.zig`): their paths are not commands, `winfo children`, `focus`, `destroy`, `bind`, and `event generate` do not reach them, and they run no binding of the script. A click or a key of `ztk::inject` or `event generate` that the grab sends to the dialog is dropped. Only the input of the window system answers it.
 
@@ -65,6 +65,8 @@ With `--allow socket`, a script reaches only this computer by default: `socket` 
 | `loopback` | This computer only. It is the default. |
 | `allow=LIST` | The hosts, address ranges, and ports of the list, with commas between them, such as `allow=example.com:443,10.0.0.0/8,[::1]:8080`. A port range is `PORT-PORT`. |
 | `any` | Each host. |
+
+In a window run, a connection of the main interpreter that the policy refuses asks the user first: "Allow once" adds a rule for that host and port to the policy until the run ends, and the connection opens. "Don't allow" gives the error, and the dialog does not come again for that host and port in the run. The dialog has no "Always allow": a project keeps a policy in its key `net`. A child interpreter and `--headless` get the error.
 
 A project file can ask for a policy with the key `net`, such as `net allow=api.example.com:443`. `ztk run` applies a policy other than `loopback` only with the consent of the user. On a terminal, it asks the question, and an answer other than `y` stops the run. With no terminal, the user gives the same policy with `--net`, and with no `--net` the run stops with status 2 and names the flag. `--net` with another policy than the key is an error.
 
@@ -136,6 +138,7 @@ These tests prove the rules of this page. `zig build test` runs the unit tests, 
 | The Chromium engine needs its own grant | `webview: -engine chromium needs its own grant, and a bad engine is an error (ztk#1871)` (`src/tests/webview.zig`) |
 | The dialog of the first use runs the command after Allow, gives the error after "Don't allow" and does not ask again, and asks no question for a child interpreter | `capask: Allow once runs the command, and a second use asks no more`, `capask: Don't allow gives the error, and the dialog does not come again`, and `capask: a child interpreter gets the error and no dialog` (`src/tests/capask.zig`) |
 | A script reaches no widget of the dialog, and its clicks and keys do not answer it | `capask: a script reaches no widget of the dialog and its events are dropped` (`src/tests/capask.zig`) |
+| A refused connection asks; "Allow once" adds one rule and keeps the loopback, and "Don't allow" asks no more for that host and port | `capask: a refused connection asks; Allow once adds a rule, and Don't allow asks no more` (`src/tests/capask.zig`) |
 | "Always allow" writes one line for the script, and no other script reads it | `capask: Always allow writes one line, and the next run reads it` (`src/tests/capask.zig`) |
 | A file dialog needs `file` | `filedialog: the errors of the options and of the capability` (`src/tests/filedialog.zig`) |
 | A file that the system opens in the app, out of the root folder, is copied into the root | `inject: a file out of the root folder is copied to /ztk-opened (#904)` (`src/tests/inject.zig`) |

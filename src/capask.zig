@@ -80,6 +80,11 @@ pub const State = struct {
     top: ?*Widget = null,
     buttons: [3]?*Widget = .{ null, null, null },
     serial: u32 = 0,
+    /// The rules that "Allow once" of a connection adds to `Interp.net`,
+    /// and the hosts and ports of "Don't allow", in `net_arena`.
+    net_arena: std.heap.ArenaAllocator,
+    rules: std.ArrayList(ztcl.sock.Rule) = .empty,
+    refused: std.StringHashMapUnmanaged(void) = .empty,
     /// Tests: called once the dialog shows, with the buttons.
     shown: ?*const fn (app: *App, buttons: [3]?*Widget) void = null,
 };
@@ -87,14 +92,21 @@ pub const State = struct {
 /// Installs the dialog in the main interpreter of `app`.
 pub fn install(app: *App, o: Options) !void {
     const st = try app.gpa.create(State);
-    st.* = .{ .prev = app.it.missing, .io = o.io, .home = o.home, .name = try app.gpa.dupe(u8, o.name), .store = o.store };
+    st.* = .{ .prev = app.it.missing, .io = o.io, .home = o.home, .name = try app.gpa.dupe(u8, o.name), .store = o.store, .net_arena = .init(app.gpa) };
     app.capask = st;
     app.it.missing = .{ .name = "unknown", .impl = .{ .native = cmdMissing } };
+    app.it.net_ask = netAsk;
+    app.it.net_ask_ctx = app;
 }
 
 pub fn deinit(app: *App) void {
     const st = app.capask orelse return;
     app.it.missing = st.prev;
+    app.it.net_ask = null;
+    app.it.net_ask_ctx = null;
+    // The policy holds the rules of the arena.
+    if (st.rules.items.len > 0) app.it.net = .loopback;
+    st.net_arena.deinit();
     app.gpa.free(st.name);
     app.gpa.destroy(st);
     app.capask = null;
@@ -184,7 +196,7 @@ fn cmdMissing(it: *ztcl.Interp, argv: []const Value, c: ?*ztcl.interp.Cmd) ztcl.
     const m = errreport.ofCommand(name) orelse return it.call(&st.prev, argv, c);
     const bit = Capability.parse(m.cap) orelse return it.call(&st.prev, argv, c);
     if (st.denied & bit != 0) return it.call(&st.prev, argv, c);
-    const answer = ask(app, st, m) catch |e| switch (e) {
+    const answer = ask(app, st, try capText(it.alloc(), st, m)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => .deny,
     };
@@ -200,11 +212,73 @@ fn cmdMissing(it: *ztcl.Interp, argv: []const Value, c: ?*ztcl.interp.Cmd) ztcl.
 }
 
 /// Shows the dialog for `m` and waits for the answer.
-pub fn ask(app: *App, st: *State, m: errreport.Missing) !Answer {
+/// The words of a dialog: the request, the detail, and whether it has
+/// the button "Always allow".
+pub const Text = struct { head: []const u8, detail: []const u8, always: bool };
+
+/// The words of the dialog for the command of a capability.
+fn capText(a: std.mem.Allocator, st: *const State, m: errreport.Missing) !Text {
+    const what, const warn = about(m.cap);
+    return .{
+        .head = try std.fmt.allocPrint(a, "{s} wants to {s}.", .{ st.name, what }),
+        .detail = try std.fmt.allocPrint(a, "It needs the capability \"{s}\" for the command \"{s}\".{s}{s}", .{ m.cap, m.what, if (warn != null) "\n\n" else "", warn orelse "" }),
+        .always = st.store != .none,
+    };
+}
+
+/// `Interp.net_ask`: the policy refuses a connection of the main
+/// interpreter to `host` and `port`. "Allow once" adds a rule for the
+/// host and the port to `Interp.net` for the run, and ztcl checks the
+/// policy again. The dialog has no "Always allow": the key `net` of a
+/// project keeps a policy (runperm.zig).
+fn netAsk(ctx: ?*anyopaque, it: *ztcl.Interp, host: []const u8, port: u16) bool {
+    const app: *App = @ptrCast(@alignCast(ctx orelse return false));
+    const st = app.capask orelse return false;
+    if (it != app.it or st.busy or app.closing) return false;
+    if (it.net == .any) return false;
+    const a = it.alloc();
+    const key = std.fmt.allocPrint(a, "{s}:{d}", .{ host, port }) catch return false;
+    if (st.refused.contains(key)) return false;
+    const text: Text = .{
+        .head = std.fmt.allocPrint(a, "{s} wants to connect to {s}, port {d}.", .{ st.name, host, port }) catch return false,
+        .detail = "The network policy of the app gives no connection to this host. \"Allow once\" lets the app connect to this host and port until it ends.",
+        .always = false,
+    };
+    const answer = ask(app, st, text) catch .deny;
+    const na = st.net_arena.allocator();
+    if (answer == .deny) {
+        st.refused.put(na, na.dupe(u8, key) catch return false, {}) catch {};
+        return false;
+    }
+    addRule(it, st, host, port) catch return false;
+    return true;
+}
+
+/// Adds a rule for `host` and `port` to the policy of `it`. The first
+/// rule keeps the loopback of the policy `loopback`.
+fn addRule(it: *ztcl.Interp, st: *State, host: []const u8, port: u16) !void {
+    const na = st.net_arena.allocator();
+    if (st.rules.items.len == 0) switch (it.net) {
+        .loopback => {
+            const p = (try ztcl.sock.parsePolicy(na, "allow=127.0.0.0/8,::1")).?;
+            try st.rules.appendSlice(na, p.allow);
+        },
+        .allow => |r| try st.rules.appendSlice(na, r),
+        .any => return,
+    };
+    const v6 = std.mem.indexOfScalar(u8, host, ':') != null;
+    const text = try std.fmt.allocPrint(na, "allow={s}{s}{s}:{d}", .{ if (v6) "[" else "", host, if (v6) "]" else "", port });
+    const p = (try ztcl.sock.parsePolicy(na, text)) orelse return error.BadHost;
+    try st.rules.appendSlice(na, p.allow);
+    it.net = .{ .allow = st.rules.items };
+}
+
+/// Shows the dialog with `text` and waits for the answer.
+pub fn ask(app: *App, st: *State, text: Text) !Answer {
     st.busy = true;
     defer st.busy = false;
     st.answer = null;
-    const top = try build(app, st, m);
+    const top = try build(app, st, text);
     defer {
         st.top = null;
         st.buttons = .{ null, null, null };
@@ -228,14 +302,13 @@ pub fn ask(app: *App, st: *State, m: errreport.Missing) !Answer {
     return st.answer orelse .deny;
 }
 
-fn build(app: *App, st: *State, m: errreport.Missing) !*Widget {
+fn build(app: *App, st: *State, text: Text) !*Widget {
     const it = app.it;
     const a = it.alloc();
     st.serial +%= 1;
     const path = try std.fmt.allocPrint(a, ".ztk#ask{d}", .{st.serial});
-    const what, const warn = about(m.cap);
-    const msg = try std.fmt.allocPrint(a, "{s} wants to {s}.", .{ st.name, what });
-    const detail = try std.fmt.allocPrint(a, "It needs the capability \"{s}\" for the command \"{s}\".{s}{s}", .{ m.cap, m.what, if (warn != null) "\n\n" else "", warn orelse "" });
+    const msg = text.head;
+    const detail = text.detail;
     const top = try widget.make(app, &toplevel.class, path, &.{ .{ .str = "-padx" }, .{ .str = "16" }, .{ .str = "-pady" }, .{ .str = "12" } });
     errdefer widget.destroy(top);
     const wm = app.wmOf(top);
@@ -251,7 +324,7 @@ fn build(app: *App, st: *State, m: errreport.Missing) !*Widget {
     const texts = [3][]const u8{ "Allow once", "Always allow", "Don't allow" };
     const names = [3][]const u8{ ".b.once", ".b.always", ".b.deny" };
     for (0..3) |i| {
-        if (i == 1 and st.store == .none) continue;
+        if (i == 1 and !text.always) continue;
         const b = try widget.make(app, &button.class, try cat(a, path, names[i]), &.{ .{ .str = "-text" }, .{ .str = texts[i] } });
         try pack.packWidget(it, app, b, .{ .side = .right, .padx = .{ 6, 0 } });
         st.buttons[i] = b;
