@@ -12,9 +12,12 @@ command ttk::combobox {
 
         The parent of PATHNAME must exist, and PATHNAME must not. The class of the combobox is `TCombobox`, the name of its style. The combobox has each option and each widget command of `ttk::entry`, and adds `-values`, `-height`, `-postcommand`, `current`, and `set`.
 
-        With `-state readonly`, the user can only pick a value from the list. ztk draws the list inside the window of the combobox. The list closes with the Escape key or a click outside it.
+        With `-state readonly`, the user can only pick a value from the list. The list closes with the Escape key or a click outside it.
+
+        In the themes of Tk (`default`, `classic`, `alt`, and `clam`), the list is the popdown window of Tk: the toplevel `PATHNAME.popdown` with the listbox `PATHNAME.popdown.f.l`, which `ttk::combobox::Post` and `ttk::combobox::Unpost` show and hide. The other themes draw the list inside the window of the combobox. The style option `-popdown` chooses in any theme: `window` for the popdown of Tk, `drawn` for the drawn list, as in `ttk::style configure TCombobox -popdown drawn`.
     }
     returns {PATHNAME.}
+    difference {The drawn list and the style option `-popdown` are additions of ztk. Tk 8.6.16 always uses its popdown window.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 does not have them.}
     difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
     difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}

@@ -431,6 +431,9 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (!st.withdrawn) setIconic(app, w, st, false);
         // A window that comes back goes on top, as a map of X11 does.
         if (!st.withdrawn and hidden) restackTop(app, w, true);
+        // A toplevel that an idle update saw maps at once, as in wish; a
+        // new one maps when the event loop is idle.
+        if (!st.withdrawn and hidden and st.geom_seen and w.mapped) st.map_seen = true;
         showWindow(app, w, !st.withdrawn);
         followMaster(app, w, st.withdrawn);
         // On Windows, Tk raises a window that it deiconifies and gives it

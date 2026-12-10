@@ -28,6 +28,10 @@
 //! sheet, the scrim, and the widgets paint at each frame of the move from
 //! one clock, so they move together.
 //!
+//! In the themes of Tk, or with the style option `-popdown window`, the
+//! list is the popdown window of Tk in place of the drawn list: the
+//! toplevel `CB.popdown` with a listbox, from `library/combobox.tcl`.
+//!
 //! With `Platform.hasNativeLists` (Android) the list is a native menu in
 //! place of the popover: `::ztk::priv::combo_list` makes the menu
 //! `.ztk_combo_list` with a radio entry for each value, the current one
@@ -53,6 +57,7 @@ const ttk = @import("widgets.zig");
 const entry = @import("../widgets/entry.zig");
 const App = @import("../app.zig").App;
 const popover = @import("../popover.zig");
+const ttk_style = @import("style.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -567,6 +572,7 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const act = std.meta.stringToEnum(Action, try it.str(argv[1])) orelse return it.fail("bad action", .{});
     const w = app.find(try it.str(argv[2])) orelse return .{ .int = 0 };
     if (w.class != &class) return .{ .int = 0 };
+    if (act != .pick and tkPopdown(w)) return try tkAction(w, act, argv);
     const pd = &app.popdown;
     const open = pd.widget == w and !pd.closing;
     const count = if (open or act == .press or act == .down) (try values(w)).len else 0;
@@ -653,6 +659,50 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
     }
 }
+
+/// True when the list is the popdown window of Tk (`library/combobox.tcl`):
+/// with the style option `-popdown window`, or in a theme of Tk when the
+/// style does not set it. `-popdown drawn` keeps the drawn list.
+fn tkPopdown(w: *Widget) bool {
+    const app = w.app;
+    const st_text = options.get(w, "-style").text;
+    const st = if (st_text.len == 0) "TCombobox" else st_text;
+    if (ttk_style.lookup(app, st, "-popdown", 0) catch null) |v| return std.mem.eql(u8, v, "window");
+    return app.tk_look != null;
+}
+
+/// The bindings of Tk for a combobox with the popdown window: a press on
+/// the arrow, or on a readonly field, and Down post the list, Escape
+/// takes it away, and the wheel steps the value.
+fn tkAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
+    const it = w.app.it;
+    const p: Value = .{ .str = w.path };
+    switch (act) {
+        .press => {
+            if (argv.len < 5 or w.state.disabled) return .{ .int = 0 };
+            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
+            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
+            if (x < 0 or y < 0 or x >= w.geom.w or y >= w.geom.h) return .{ .int = 0 };
+            if (!onArrow(w, x, y) and !w.state.readonly) return .{ .int = 0 };
+            _ = try it.callWords(&.{ .{ .str = "focus" }, p });
+            _ = try it.callWords(&.{ .{ .str = "ttk::combobox::Post" }, p });
+            return .{ .int = 1 };
+        },
+        .down => _ = try it.callWords(&.{ .{ .str = "ttk::combobox::Post" }, p }),
+        .escape => _ = try it.callWords(&.{ .{ .str = "ttk::combobox::Unpost" }, p }),
+        .wheel => {
+            if (argv.len < 4) return .{ .int = 0 };
+            const dir: i64 = if (try it.int(argv[3]) > 0) -1 else 1;
+            _ = try it.callWords(&.{ .{ .str = "ttk::combobox::Scroll" }, p, .{ .int = dir } });
+        },
+        else => return .{ .int = 0 },
+    }
+    return .{ .int = 1 };
+}
+
+/// The procs and the bindings of the popdown window of Tk. The startup
+/// runs it after `library/tk.tcl`, when `option` and `bind` exist.
+pub const library = @embedFile("../library/combobox.tcl");
 
 fn onArrow(w: *Widget, x: i32, y: i32) bool {
     w.app.ensureStyle(w);
