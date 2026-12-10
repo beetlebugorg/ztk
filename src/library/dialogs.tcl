@@ -227,7 +227,7 @@ proc ::ztk::dialog::Buttons {w items default} {
     pack $w.bot -side bottom -fill x -padx 16 -pady {8 14}
     bind $w <Key-Return> {
         set f [focus]
-        if {[winfo class $f] eq "Button"} { $f invoke }
+        if {[winfo class $f] in {Button TButton}} { $f invoke }
     }
     return $first
 }
@@ -312,7 +312,7 @@ proc tk_dialog {w title text bitmap default args} {
     pack $w.top -side top -fill both -expand 1 -padx 18 -pady {18 4}
     bind $w <Key-Return> {
         set f [focus]
-        if {[winfo class $f] eq "Button"} { $f invoke }
+        if {[winfo class $f] in {Button TButton}} { $f invoke }
     }
     set focus ""
     if {$default >= 0 && [winfo exists $w.bot.$default]} { set focus $w.bot.$default }
@@ -484,62 +484,313 @@ proc tk_getOpenFile {args} { return [::ztk::dialog::FileDialog open {*}$args] }
 proc tk_getSaveFile {args} { return [::ztk::dialog::FileDialog save {*}$args] }
 proc tk_chooseDirectory {args} { return [::ztk::dialog::FileDialog dir {*}$args] }
 
+# The file box: a bar with the button of the parent folder and a button
+# for each folder of the path, the places at the left, and the list of
+# the folder, with an icon, the size, and the time of the last change of
+# each item. A click on a heading sorts the list; a second click turns
+# the order. Each part has a name for a screen reader, and each action
+# has a key: Return opens a folder or takes the file, BackSpace in the
+# list and Alt-Up go to the parent folder, Control-l goes to the name,
+# Control-h shows or hides the hidden files, and Tab in the name
+# completes a name of the folder. A path in the name, such as /tmp or
+# ../src, opens its folder with Return.
 proc ::ztk::dialog::FileBox {parent title} {
     variable fd
+    FileIcons
+    foreach {k v} {hidden 0 sort name rev 0} { if {![info exists fd($k)]} { set fd($k) $v } }
     set w [Toplevel .__tk_filedialog $parent $title]
     bind $w <Key-Escape> [list $w.__cancel invoke]
     set ok [expr {$fd(kind) eq "save" ? "Save" : ($fd(kind) eq "dir" ? "Choose" : "Open")}]
-    Buttons $w [list cancel Cancel ok $ok] ok
-    $w.bot.ok configure -command [list ::ztk::dialog::FileOk $w]
-    $w.bot.cancel configure -command [list set ::ztk::dialog::answer ""]
-    frame $w.path
-    button $w.path.up -text "↑" -command [list ::ztk::dialog::FileUp $w]
-    label $w.path.l -textvariable ::ztk::dialog::fd(dir) -anchor w
-    pack $w.path.up -side left
-    pack $w.path.l -side left -fill x -expand 1 -padx 8
-    pack $w.path -side top -fill x -padx 16 -pady {14 6}
+
+    # The name and the filter: first in the order of Tab.
     frame $w.name
-    label $w.name.l -text [expr {$fd(kind) eq "dir" ? "Folder:" : "Name:"}]
+    label $w.name.l -text [Mc [expr {$fd(kind) eq "dir" ? "Folder:" : "Name:"}]]
     entry $w.name.e -textvariable ::ztk::dialog::fd(name)
+    Name $w.name.e [Mc [expr {$fd(kind) eq "dir" ? "Folder name" : "File name"}]] \
+        [Mc "Type a name, or a path and Return to open a folder. Tab completes."]
     pack $w.name.l -side left
     pack $w.name.e -side left -fill x -expand 1 -padx {8 0}
     if {[llength $fd(filters)]} {
         set fd(filtername) [lindex [dict keys $fd(filters)] $fd(filter)]
         ttk::combobox $w.name.f -state readonly -width 14 -values [dict keys $fd(filters)] -textvariable ::ztk::dialog::fd(filtername)
+        Name $w.name.f [Mc "File type"]
         bind $w.name.f <<ComboboxSelected>> [list ::ztk::dialog::FileFilter $w]
         pack $w.name.f -side left -padx {8 0}
     }
-    pack $w.name -side bottom -fill x -padx 16 -pady 6
-    frame $w.list
+
+    # The list of the folder and the places.
+    frame $w.main
+    frame $w.main.list
+    set t $w.main.list.t
     set mode [expr {$fd(kind) eq "open" && [dict get $fd(opts) -multiple] ? "extended" : "browse"}]
-    listbox $w.list.l -height 12 -width 44 -selectmode $mode -exportselection 0 -yscrollcommand [list $w.list.s set]
-    scrollbar $w.list.s -command [list $w.list.l yview]
-    pack $w.list.s -side right -fill y
-    pack $w.list.l -side left -fill both -expand 1
-    pack $w.list -side top -fill both -expand 1 -padx 16
-    bind $w.list.l <<ListboxSelect>> [list ::ztk::dialog::FilePick $w]
-    bind $w.list.l <Double-Button-1> [list ::ztk::dialog::FileOpen $w]
-    bind $w.name.e <Key-Return> [list ::ztk::dialog::FileOk $w]
+    ttk::treeview $t -columns {size modified} -height 12 -selectmode $mode \
+        -yscrollcommand [list ::ztk::dialog::Scroll $w.main.list.s]
+    if {$fd(kind) eq "dir"} { $t configure -displaycolumns {modified} }
+    $t column #0 -width 260 -stretch 1
+    $t column size -width 90 -anchor e -stretch 0
+    $t column modified -width 140 -stretch 0
+    foreach {col text} {#0 Name size Size modified Modified} {
+        $t heading $col -text [Mc $text] -command [list ::ztk::dialog::FileSort $w $col]
+    }
+    ttk::scrollbar $w.main.list.s -command [list $t yview]
+    frame $w.main.list.foot
+    ttk::checkbutton $w.main.list.foot.hidden -text [Mc "Show hidden files"] \
+        -variable ::ztk::dialog::fd(hidden) -command [list ::ztk::dialog::FileList $w]
+    label $w.main.list.foot.count -textvariable ::ztk::dialog::fd(count) -anchor e
+    ::ztk::class $w.main.list.foot.count add muted
+    pack $w.main.list.foot.hidden -side left
+    pack $w.main.list.foot.count -side right
+    pack $w.main.list.foot -side bottom -fill x -pady {6 0}
+    pack $w.main.list.s -side right -fill y
+    pack $t -side left -fill both -expand 1
+
+    set p $w.main.places
+    ttk::treeview $p -show tree -selectmode browse -height 12
+    $p column #0 -width 130
+    Name $p [Mc "Places"]
+    foreach {text path} [FilePlaces] {
+        $p insert {} end -text $text -image ::ztk::dialog::folderIcon -values [list $path]
+    }
+    bind $p <<TreeviewSelect>> [list ::ztk::dialog::FilePlace $w]
+    pack $p -side left -fill y -padx {0 12}
+    pack $w.main.list -side left -fill both -expand 1
+
+    # The path bar.
+    frame $w.path
+    ttk::button $w.path.up -text "↑" -width 3 -command [list ::ztk::dialog::FileUp $w]
+    Name $w.path.up [Mc "Parent folder"] "Alt-Up"
+    frame $w.path.c
+    pack $w.path.up -side left
+    pack $w.path.c -side left -fill x -expand 1 -padx {8 0}
+
+    Buttons $w [list cancel Cancel ok $ok] ok
+    $w.bot.ok configure -command [list ::ztk::dialog::FileOk $w]
+    $w.bot.cancel configure -command [list set ::ztk::dialog::answer ""]
+    pack $w.path -side top -fill x -padx 16 -pady {14 8}
+    pack $w.name -side bottom -fill x -padx 16 -pady 6
+    pack $w.main -side top -fill both -expand 1 -padx 16
+
+    bind $t <<TreeviewSelect>> [list ::ztk::dialog::FilePick $w]
+    bind $t <Double-Button-1> [list ::ztk::dialog::FileOpen $w]
+    bind $t <Key-Return> "[list ::ztk::dialog::FileOpen $w]; break"
+    bind $t <Key-BackSpace> "[list ::ztk::dialog::FileUp $w]; break"
+    bind $w.name.e <Key-Return> "[list ::ztk::dialog::FileOk $w]; break"
+    bind $w.name.e <Key-Tab> "if {\[[list ::ztk::dialog::FileComplete $w]\]} break"
+    bind $w <Alt-Key-Up> [list ::ztk::dialog::FileUp $w]
+    bind $w <Control-Key-l> "[list focus $w.name.e]; [list $w.name.e selection range 0 end]; break"
+    bind $w <Control-Key-h> "set ::ztk::dialog::fd(hidden) \[expr {!\$::ztk::dialog::fd(hidden)}\]; [list ::ztk::dialog::FileList $w]; break"
     FileList $w
+    # A save selects the name without its extension, so typing replaces it.
+    if {$fd(kind) eq "save" && $fd(name) ne ""} {
+        $w.name.e selection range 0 [string length [file rootname $fd(name)]]
+        $w.name.e icursor [string length [file rootname $fd(name)]]
+    }
     return $w
 }
 
-# Fills the list: the folders with a "/" after the name, then the files
-# that match the filter. A folder dialog lists folders only.
+# Sets a scrollbar that may be gone: the list can call it after the
+# dialog closed.
+proc ::ztk::dialog::Scroll {s args} {
+    if {[winfo exists $s]} { $s set {*}$args }
+}
+
+# Gives a widget a name and a description for a screen reader.
+proc ::ztk::dialog::Name {path name {description ""}} {
+    set a [list -name $name]
+    if {$description ne ""} { lappend a -description $description }
+    catch {::ztk::accessible $path {*}$a}
+}
+
+# The icons of the list: a folder and a page, 16 pixels.
+proc ::ztk::dialog::FileIcons {} {
+    if {"::ztk::dialog::folderIcon" in [image names]} { return }
+    set f [image create photo ::ztk::dialog::folderIcon -width 16 -height 16]
+    $f put #c98f22 -to 1 2 7 4
+    $f put #c98f22 -to 1 4 15 14
+    $f put #f0b84c -to 2 5 14 13
+    set d [image create photo ::ztk::dialog::fileIcon -width 16 -height 16]
+    $d put #7d838c -to 3 1 13 15
+    $d put #ffffff -to 4 2 12 14
+    foreach y {5 8 11} { $d put #a9aeb6 -to 6 $y 11 [expr {$y + 1}] }
+}
+
+# The places: the home folder and its usual folders that exist, and the
+# root of each volume.
+proc ::ztk::dialog::FilePlaces {} {
+    set out {}
+    if {![catch {file home} home] && [file isdirectory $home]} {
+        lappend out [Mc Home] $home
+        foreach d {Desktop Documents Downloads Pictures Music Videos} {
+            if {[file isdirectory [file join $home $d]]} { lappend out [Mc $d] [file join $home $d] }
+        }
+    }
+    foreach v [file volumes] {
+        lappend out [expr {$v eq "/" ? [Mc Computer] : $v}] $v
+    }
+    return $out
+}
+
+# Fills the list: the folders first, then the files that match the
+# filter, each group in the order of the sort. A folder dialog lists
+# folders only. Then the path bar, the count, and the names for a screen
+# reader follow the folder.
 proc ::ztk::dialog::FileList {w} {
     variable fd
-    set l $w.list.l
-    $l delete 0 end
-    set dirs [lsort -dictionary [glob -nocomplain -tails -types d -directory $fd(dir) *]]
-    foreach d $dirs { $l insert end $d/ }
-    if {$fd(kind) eq "dir"} { return }
-    set pats *
-    if {[llength $fd(filters)]} { set pats [lindex [dict values $fd(filters)] $fd(filter)] }
-    set files {}
-    foreach p $pats {
-        foreach f [glob -nocomplain -tails -types f -directory $fd(dir) $p] { lappend files $f }
+    set t $w.main.list.t
+    $t delete [$t children {}]
+    set globs [expr {$fd(hidden) ? {* .*} : {*}}]
+    set dirs {}
+    foreach g $globs {
+        foreach d [glob -nocomplain -tails -types d -directory $fd(dir) $g] {
+            if {$d ni {. ..}} { lappend dirs [FileRow $fd(dir) $d] }
+        }
     }
-    foreach f [lsort -dictionary -unique $files] { $l insert end $f }
+    set files {}
+    if {$fd(kind) ne "dir"} {
+        set pats *
+        if {[llength $fd(filters)]} { set pats [lindex [dict values $fd(filters)] $fd(filter)] }
+        set nocase [expr {$::tcl_platform(platform) eq "windows" ? "-nocase" : "-exact"}]
+        foreach g $globs {
+            foreach f [glob -nocomplain -tails -types f -directory $fd(dir) $g] {
+                foreach p $pats {
+                    if {$p eq "*" || [string match {*}[expr {$nocase eq "-nocase" ? "-nocase" : ""}] $p $f]} {
+                        lappend files [FileRow $fd(dir) $f]
+                        break
+                    }
+                }
+            }
+        }
+    }
+    set first ""
+    foreach {kind rows} [list dir [FileOrder [lsort -unique $dirs]] file [FileOrder [lsort -unique $files]]] {
+        foreach r $rows {
+            lassign $r name size mtime
+            set id [$t insert {} end -text $name -image [expr {$kind eq "dir" ? "::ztk::dialog::folderIcon" : "::ztk::dialog::fileIcon"}] -tags $kind \
+                -values [list [expr {$kind eq "dir" ? "" : [FileSize $size]}] [FileTime $mtime]]]
+            if {$first eq ""} { set first $id }
+            if {$name eq $fd(name)} { $t selection set $id; $t see $id }
+        }
+    }
+    if {$first ne "" && [$t focus] eq ""} { $t focus $first }
+    foreach {col text} {#0 Name size Size modified Modified} {
+        if {$col eq [expr {$fd(sort) eq "name" ? "#0" : $fd(sort)}]} { append text [expr {$fd(rev) ? " ↓" : " ↑"}] }
+        $t heading $col -text $text
+    }
+    set nd [llength $dirs]
+    set nf [llength $files]
+    set fd(count) [expr {$fd(kind) eq "dir" ? [Count $nd folder] : "[Count $nd folder], [Count $nf file]"}]
+    Name $t [Mc "Files in [file tail $fd(dir)]"] $fd(count)
+    FileCrumbs $w
+}
+
+proc ::ztk::dialog::Count {n what} {
+    return "$n [Mc [expr {$n == 1 ? $what : "${what}s"}]]"
+}
+
+# One row of the list: the name, the size, and the time of the change.
+# An item that cannot be read, such as a link to nothing, has 0 and 0.
+proc ::ztk::dialog::FileRow {dir name} {
+    set p [file join $dir $name]
+    if {[catch {file size $p} size]} { set size 0 }
+    if {[catch {file mtime $p} mtime]} { set mtime 0 }
+    return [list $name $size $mtime]
+}
+
+proc ::ztk::dialog::FileOrder {rows} {
+    variable fd
+    set rows [lsort -dictionary -index 0 $rows]
+    switch -- $fd(sort) {
+        size { set rows [lsort -integer -index 1 $rows] }
+        modified { set rows [lsort -integer -index 2 $rows] }
+    }
+    return [expr {$fd(rev) ? [lreverse $rows] : $rows}]
+}
+
+proc ::ztk::dialog::FileSort {w col} {
+    variable fd
+    set key [expr {$col eq "#0" ? "name" : $col}]
+    if {$fd(sort) eq $key} { set fd(rev) [expr {!$fd(rev)}] } else { set fd(sort) $key; set fd(rev) 0 }
+    FileList $w
+}
+
+# A size in bytes, kB, MB, GB, or TB, in powers of 1000.
+proc ::ztk::dialog::FileSize {n} {
+    if {$n < 1000} { return [Count $n byte] }
+    foreach u {kB MB GB TB} {
+        set n [expr {$n / 1000.0}]
+        if {$n < 999.5 || $u eq "TB"} { return [format [expr {$n < 9.95 ? "%.1f %s" : "%.0f %s"}] $n $u] }
+    }
+}
+
+# A time as a date and the hour. With no clock command (no capability
+# clock), the date is in UTC from the count of days.
+proc ::ztk::dialog::FileTime {t} {
+    if {$t == 0} { return "" }
+    if {[info commands ::clock] ne "" && ![catch {clock format $t -format "%Y-%m-%d %H:%M"} s]} { return $s }
+    set z [expr {$t / 86400 + 719468}]
+    set s [expr {$t % 86400}]
+    set era [expr {$z / 146097}]
+    set doe [expr {$z - $era * 146097}]
+    set yoe [expr {($doe - $doe / 1460 + $doe / 36524 - $doe / 146096) / 365}]
+    set doy [expr {$doe - (365 * $yoe + $yoe / 4 - $yoe / 100)}]
+    set mp [expr {(5 * $doy + 2) / 153}]
+    set d [expr {$doy - (153 * $mp + 2) / 5 + 1}]
+    set m [expr {$mp < 10 ? $mp + 3 : $mp - 9}]
+    set y [expr {$yoe + $era * 400 + ($m <= 2)}]
+    return [format "%04d-%02d-%02d %02d:%02d UTC" $y $m $d [expr {$s / 3600}] [expr {$s % 3600 / 60}]]
+}
+
+# The path bar: a button for each folder of the path, the last one the
+# current folder. A long path shows its last four folders after a "…"
+# button, which opens the folder above them.
+proc ::ztk::dialog::FileCrumbs {w} {
+    variable fd
+    variable traps
+    set c $w.path.c
+    foreach b [winfo children $c] { destroy $b }
+    set parts [file split $fd(dir)]
+    set from [expr {max(0, [llength $parts] - 4)}]
+    set i 0
+    if {$from > 0} {
+        ttk::button $c.b$i -text "…" -width 2 -command [list ::ztk::dialog::FileGo $w [file join {*}[lrange $parts 0 [expr {$from - 1}]]]]
+        Name $c.b$i [Mc "Folders above"]
+        pack $c.b$i -side left -padx {0 4}
+        incr i
+    }
+    for {set k $from} {$k < [llength $parts]} {incr k} {
+        set path [file join {*}[lrange $parts 0 $k]]
+        set text [lindex $parts $k]
+        ttk::button $c.b$i -text $text -command [list ::ztk::dialog::FileGo $w $path]
+        Name $c.b$i [Mc "Folder $text"] $path
+        if {$k == [llength $parts] - 1} { ::ztk::class $c.b$i add primary }
+        pack $c.b$i -side left -padx {0 4}
+        incr i
+    }
+    # A dialog that keeps Tab inside gets its binding on the new buttons.
+    if {[info exists traps] && $w in $traps} {
+        foreach b [winfo children $c] {
+            set tags [bindtags $b]
+            set k [lsearch -exact $tags [winfo toplevel $b]]
+            if {$k < 0} { set k end }
+            bindtags $b [linsert $tags $k $w]
+        }
+    }
+}
+
+proc ::ztk::dialog::FileGo {w dir} {
+    variable fd
+    if {![file isdirectory $dir]} { bell; return }
+    set fd(dir) [file normalize $dir]
+    set fd(name) ""
+    $w.main.list.t focus {}
+    FileList $w
+}
+
+proc ::ztk::dialog::FilePlace {w} {
+    set p $w.main.places
+    set id [$p selection]
+    if {[llength $id] != 1} { return }
+    FileGo $w [lindex [$p item $id -values] 0]
 }
 
 proc ::ztk::dialog::FileFilter {w} {
@@ -550,14 +801,11 @@ proc ::ztk::dialog::FileFilter {w} {
 
 proc ::ztk::dialog::FilePick {w} {
     variable fd
+    set t $w.main.list.t
     set names {}
-    foreach i [$w.list.l curselection] {
-        set n [$w.list.l get $i]
-        if {[string index $n end] eq "/"} {
-            if {$fd(kind) eq "dir"} { lappend names [string range $n 0 end-1] }
-            continue
-        }
-        lappend names $n
+    foreach id [$t selection] {
+        if {[$t tag has dir $id] && $fd(kind) ne "dir"} { continue }
+        lappend names [$t item $id -text]
     }
     if {[llength $names] == 1} {
         set fd(name) [lindex $names 0]
@@ -568,25 +816,62 @@ proc ::ztk::dialog::FilePick {w} {
 
 proc ::ztk::dialog::FileUp {w} {
     variable fd
-    set fd(dir) [file dirname $fd(dir)]
-    set fd(name) ""
-    FileList $w
+    set old [file tail $fd(dir)]
+    FileGo $w [file dirname $fd(dir)]
+    # The folder that was open stays selected, so Return goes back.
+    set t $w.main.list.t
+    foreach id [$t children {}] {
+        if {[$t item $id -text] eq $old} { $t selection set $id; $t focus $id; $t see $id; break }
+    }
+    set fd(name) [expr {$fd(kind) eq "dir" ? $old : ""}]
 }
 
-# A double click: a folder opens, and a file is the answer.
+# A double click or Return in the list: a folder opens, and a file is
+# the answer.
 proc ::ztk::dialog::FileOpen {w} {
     variable fd
-    set i [$w.list.l curselection]
-    if {[llength $i] != 1} { return }
-    set n [$w.list.l get $i]
-    if {[string index $n end] eq "/"} {
-        set fd(dir) [file join $fd(dir) [string range $n 0 end-1]]
-        set fd(name) ""
-        FileList $w
+    set t $w.main.list.t
+    set ids [$t selection]
+    if {[llength $ids] == 0 && [$t focus] ne ""} { set ids [list [$t focus]] }
+    if {[llength $ids] != 1} {
+        if {[llength $ids] > 1} { FileOk $w }
+        return
+    }
+    set n [$t item [lindex $ids 0] -text]
+    if {[$t tag has dir [lindex $ids 0]]} {
+        FileGo $w [file join $fd(dir) $n]
+        set first [lindex [$t children {}] 0]
+        if {$first ne ""} { $t selection set $first; $t focus $first }
         return
     }
     set fd(name) $n
     FileOk $w
+}
+
+# Tab in the name: completes the name from the items of its folder. It
+# gives 1 when it added text; else Tab moves the focus.
+proc ::ztk::dialog::FileComplete {w} {
+    variable fd
+    set text $fd(name)
+    if {$text eq "" || [llength $text] != 1} { return 0 }
+    set sub [file dirname $text]
+    set pre [file tail $text]
+    if {[string index $text end] eq "/"} { set sub $text; set pre "" }
+    set base [file join $fd(dir) $sub]
+    set m [glob -nocomplain -tails -directory $base -- $pre*]
+    if {$fd(kind) eq "dir"} { set m [glob -nocomplain -tails -types d -directory $base -- $pre*] }
+    if {![llength $m]} { bell; return 0 }
+    set common [lindex $m 0]
+    foreach x $m {
+        while {![string match [string map {* \\* ? \\? [ \\[ ] \\] \\ \\\\} $common]* $x]} { set common [string range $common 0 end-1] }
+    }
+    if {[llength $m] == 1 && [file isdirectory [file join $base $common]]} { append common / }
+    set new [expr {$sub eq "." && [string index $text 0] ne "." ? $common : [file join $sub $common]}]
+    if {[string index $common end] eq "/" && [string index $new end] ne "/"} { append new / }
+    if {$new eq $text} { bell; return 0 }
+    set fd(name) $new
+    $w.name.e icursor end
+    return 1
 }
 
 proc ::ztk::dialog::FileOk {w} {

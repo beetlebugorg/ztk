@@ -11,6 +11,7 @@
 # fList, sEnt), the folder (selectPath), the pattern (filter), and the
 # file (selectFile). A name that starts with ~ is a file name, never the
 # home folder of a user, so the paths are joined as text with "/".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 namespace eval ::tk::dialog::file {}

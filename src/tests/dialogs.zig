@@ -202,11 +202,11 @@ test "dialogs: the file dialogs list a folder and give paths" {
     try ztcl.fsroot.setRoot(&h.it, root);
     _ = try h.eval("set dir /");
     try expectEvals(&h, &.{
-        .{ "after 10 {set l [.__tk_filedialog.list.l get 0 end]; .__tk_filedialog.bot.cancel invoke}; list [catch {::ztk::dialog::FileDialog open -initialdir $dir -filetypes {{Tcl .tcl} {Style .css}}} e] $e", "0 {}" },
+        .{ "after 10 {set t .__tk_filedialog.main.list.t; set l [lmap id [$t children {}] {$t item $id -text}]; .__tk_filedialog.bot.cancel invoke}; list [catch {::ztk::dialog::FileDialog open -initialdir $dir -filetypes {{Tcl .tcl} {Style .css}}} e] $e", "0 {}" },
         .{ "expr {[lsearch $l gallery.tcl] >= 0 && [lsearch $l gallery.css] < 0}", "1" },
         .{ "after 10 {set ::ztk::dialog::fd(name) gallery.tcl; event generate .__tk_filedialog.name.e <Key-Return>}; file tail [::ztk::dialog::FileDialog open -initialdir $dir -typevariable ty -filetypes {{Tcl .tcl} {All *}}]", "gallery.tcl" },
         .{ "set ty", "Tcl" },
-        .{ "after 10 {set i [lsearch [.__tk_filedialog.list.l get 0 end] gallery.tcl]; .__tk_filedialog.list.l selection set $i; event generate .__tk_filedialog.list.l <<ListboxSelect>>; .__tk_filedialog.bot.ok invoke}; file tail [::ztk::dialog::FileDialog open -initialdir $dir]", "gallery.tcl" },
+        .{ "after 10 {set t .__tk_filedialog.main.list.t; foreach id [$t children {}] {if {[$t item $id -text] eq \"gallery.tcl\"} {$t selection set $id}}; event generate $t <<TreeviewSelect>>; .__tk_filedialog.bot.ok invoke}; file tail [::ztk::dialog::FileDialog open -initialdir $dir]", "gallery.tcl" },
         .{ "after 10 {set ::ztk::dialog::fd(name) new; .__tk_filedialog.bot.ok invoke}; file tail [::ztk::dialog::FileDialog save -initialdir $dir -defaultextension .tcl]", "new.tcl" },
         .{ "after 10 {after 20 {set q [winfo exists .__tk__messagebox]; event generate [focus] <Key-Escape>; after 10 {.__tk_filedialog.bot.cancel invoke}}; set ::ztk::dialog::fd(name) gallery.tcl; .__tk_filedialog.bot.ok invoke}; ::ztk::dialog::FileDialog save -initialdir $dir", "" },
         .{ "set q", "1" },

@@ -1,0 +1,1 @@
+- **File dialog:** the file dialog that ztk draws has a path bar with a button for each folder, the places, icons, and the columns Size and Modified, which sort with a click. Each part has a name for a screen reader, and keys open a folder (Return), go up (BackSpace, Alt-Up), complete a name (Tab), and show the hidden files (Control-H).
