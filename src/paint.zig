@@ -427,6 +427,13 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
     return out.toOwnedSlice(gpa);
 }
 
+/// The width of a space. `textSize` gives a space at the end of a line
+/// no width.
+pub fn spaceWidth(app: *App, desc: font_mod.FontDesc) i32 {
+    const font = measureFont(app, desc) orelse return 0;
+    return shape.measure(&app.fonts, font, " ");
+}
+
 /// The width of the character "0", for the option `-width` of text widgets.
 pub fn zeroWidth(app: *App, desc: font_mod.FontDesc) i32 {
     const font = measureFont(app, desc) orelse return 0;

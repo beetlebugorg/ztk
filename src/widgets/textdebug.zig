@@ -27,6 +27,18 @@
 //!   or after a change of all of them, and the borders ("borders") after
 //!   a change of the configuration or the size.
 //!
+//! - A display line is named by its first character that is not elided.
+//!   A display line of lines that elided newlines join is laid out again
+//!   when one of its lines changed.
+//! - A display line that shows more of itself after a scroll is drawn:
+//!   the scroll copies only the part that showed.
+//! - A view that moved left or right draws each display line; `xview` to
+//!   the same place draws none.
+//! - A window that leaves the screen over a text (a destroy or an unmap)
+//!   exposes its area: the display lines in the area are drawn again, the
+//!   space below the last one ("eof") if the area reaches it, and the
+//!   borders if the area reaches past the content, with no new layout.
+//!
 //! As the redisplay of Tk, an idle call after a change of the text, the
 //! tags, the insert mark, the view, or the widget sets the variables, so
 //! they do not wait for a paint.
@@ -39,6 +51,7 @@ const widget = @import("../widget.zig");
 const text = @import("text.zig");
 const index = @import("../text_widget/index.zig");
 const textview = @import("textview.zig");
+const geom = @import("../base/geom.zig");
 const Widget = widget.Widget;
 const Pos = buffer.Pos;
 
@@ -53,6 +66,10 @@ pub const Trace = struct {
     /// The top of the empty space below the last display line, from the
     /// top of the content, at the last paint.
     prev_eof: i32 = 0,
+    /// The height of the content at the last paint.
+    prev_content_h: i32 = 0,
+    /// The horizontal offset of the view at the last paint.
+    prev_x: i64 = 0,
     /// The lines to lay out again, first and last.
     dirty: std.ArrayListUnmanaged([2]u32) = .empty,
     /// The characters to draw again, from the first to before the last.
@@ -60,9 +77,10 @@ pub const Trace = struct {
     full: bool = false,
     touched: bool = false,
     req_top: ?Pos = null,
-    /// The view scrolled by `yview` or `see`, or by `xview`.
+    /// The view scrolled by `yview` or `see`.
     scroll: bool = false,
-    xscroll: bool = false,
+    /// The areas that a window exposed, in the coordinates of the text.
+    exposed: std.ArrayListUnmanaged(geom.Rect) = .empty,
     idle: ?u64 = null,
 
     pub fn deinit(t: *Trace, w: *Widget) void {
@@ -72,6 +90,7 @@ pub const Trace = struct {
         t.prev.deinit(gpa);
         t.dirty.deinit(gpa);
         t.redraw.deinit(gpa);
+        t.exposed.deinit(gpa);
     }
 
     fn clear(t: *Trace) void {
@@ -81,9 +100,62 @@ pub const Trace = struct {
         t.touched = false;
         t.req_top = null;
         t.scroll = false;
-        t.xscroll = false;
+        t.exposed.clearRetainingCapacity();
     }
 };
+
+/// True after `debug on` of any text, as the flag of Tk is global: then a
+/// window that leaves the screen looks for the texts under it.
+pub var any: bool = false;
+
+/// The place of `w` in its toplevel.
+fn inTop(w: *const Widget) geom.Point {
+    var o: geom.Point = .{ .x = 0, .y = 0 };
+    var x: ?*const Widget = w;
+    while (x) |p| : (x = p.parent) {
+        if (p.isToplevel()) break;
+        o.x +|= p.cfg_geom.x;
+        o.y +|= p.cfg_geom.y;
+    }
+    return o;
+}
+
+/// The window `gone` leaves the screen: the area that it had on the
+/// screen, at its last Configure, is exposed in each text under it.
+pub fn windowGone(gone: *Widget) void {
+    if (!any or !gone.cfg_mapped or gone.isToplevel()) return;
+    const o = inTop(gone);
+    const area: geom.Rect = .{ .x = o.x, .y = o.y, .w = gone.cfg_geom.w, .h = gone.cfg_geom.h };
+    exposeIn(gone.toplevel(), gone, area);
+}
+
+fn exposeIn(x: *Widget, gone: *Widget, area: geom.Rect) void {
+    if (x == gone or !x.alive()) return;
+    if (x.class == &text.class and x.cfg_mapped and text.viewData(x).debug) {
+        const o = inTop(x);
+        const r: geom.Rect = .{ .x = area.x - o.x, .y = area.y - o.y, .w = area.w, .h = area.h };
+        const x0 = @max(r.x, 0);
+        const y0 = @max(r.y, 0);
+        const x1 = @min(r.x + r.w, x.cfg_geom.w);
+        const y1 = @min(r.y + r.h, x.cfg_geom.h);
+        if (x1 > x0 and y1 > y0) {
+            const t = &text.viewData(x).trace;
+            touch(x, t);
+            t.exposed.append(x.app.gpa, .{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 }) catch {};
+        }
+    }
+    for (x.children.items) |c| exposeIn(c, gone, area);
+}
+
+/// True when the band of y from `y0` to before `y1`, in the coordinates
+/// of the text, meets an exposed area that meets the content.
+fn exposedBand(t: *const Trace, c: geom.Rect, y0: i32, y1: i32) bool {
+    for (t.exposed.items) |r| {
+        if (r.x >= c.x + c.w or r.x + r.w <= c.x) continue;
+        if (r.y < y1 and y0 < r.y + r.h) return true;
+    }
+    return false;
+}
 
 fn on(w: *const Widget) ?*Trace {
     const d = text.viewData(w);
@@ -181,11 +253,11 @@ pub fn scrolled(w: *Widget) void {
     t.req_top = null;
 }
 
-/// The view moved left or right: Tk draws each display line again.
+/// `xview` ran: Tk redisplays, and draws each display line again if
+/// the view moved.
 pub fn xscrolled(w: *Widget) void {
     const t = on(w) orelse return;
     touch(w, t);
-    t.xscroll = true;
 }
 
 /// True when a tag with a relief and a border covers a character from `a`
@@ -200,13 +272,28 @@ fn bordered(w: *Widget, a: Pos, z: Pos) bool {
     return false;
 }
 
-fn dirtyLine(t: *const Trace, l: u32) bool {
-    for (t.dirty.items) |r| if (l >= r[0] and l <= r[1]) return true;
+/// True when a line from `a` to `z` is dirty.
+fn dirtyLines(t: *const Trace, a: u32, z: u32) bool {
+    for (t.dirty.items) |r| if (a <= r[1] and r[0] <= z) return true;
     return false;
 }
 
 fn inPrev(t: *const Trace, p: Pos) bool {
     for (t.prev.items) |r| if (!r.gone and r.pos.eql(p)) return true;
+    return false;
+}
+
+/// The height of the part of a display line at `y` of height `h` in the
+/// content.
+fn visible(y: i32, h: i32, content_h: i32) i32 {
+    return @max(@min(y + h, content_h) - @max(y, 0), 0);
+}
+
+/// True when the display line `r` was in the window at the last paint
+/// and less of it showed: a scroll copies the part that showed, and the
+/// rest is drawn.
+fn grew(t: *const Trace, r: Rec, content_h: i32) bool {
+    for (t.prev.items) |p| if (!p.gone and p.pos.eql(r.pos)) return visible(r.y, r.h, content_h) > visible(p.y, p.h, t.prev_content_h);
     return false;
 }
 
@@ -217,13 +304,15 @@ fn redrawn(t: *const Trace, a: Pos, z: Pos) bool {
 
 /// At the redisplay: the display lines `recs` in the window, from the top,
 /// and the height of the content. Sets the variables of the trace.
-pub fn painted(w: *Widget, recs: []const Rec, content_h: i32) void {
+pub fn painted(w: *Widget, recs: []const Rec, content_h: i32, xoff: i64) void {
     const t = on(w) orelse return;
     const gpa = w.app.gpa;
     defer {
         t.prev.clearRetainingCapacity();
         t.prev.appendSlice(gpa, recs) catch {};
         t.have_prev = true;
+        t.prev_content_h = content_h;
+        t.prev_x = xoff;
         t.prev_eof = if (recs.len > 0) @min(recs[recs.len - 1].y + recs[recs.len - 1].h, content_h) else 0;
         t.clear();
     }
@@ -237,26 +326,40 @@ pub fn painted(w: *Widget, recs: []const Rec, content_h: i32) void {
     var back: std.ArrayList([]const u8) = .empty;
     var draw: std.ArrayList([]const u8) = .empty;
     const d = text.data(w);
-    if (t.full) draw.append(a, "borders") catch return;
+    const c = text.content(w);
+    // Only a view that moved left or right draws each display line: an
+    // `xview` at the same place draws none, and an edit that makes the
+    // longest line shorter can move the view.
+    const xmoved = t.have_prev and xoff != t.prev_x;
+    var borders = t.full;
+    for (t.exposed.items) |r| {
+        if (r.x < c.x or r.y < c.y or r.x + r.w > c.x + c.w or r.y + r.h > c.y + c.h) borders = true;
+    }
+    if (borders) draw.append(a, "borders") catch return;
     for (recs, 0..) |r, k| {
         var b: [32]u8 = undefined;
         const name = a.dupe(u8, index.format(&b, d.buf, r.pos)) catch return;
-        const before = if (top) |tp| r.pos.lt(tp) else false;
-        const relay = !t.have_prev or t.full or before or dirtyLine(t, r.pos.line) or !inPrev(t, r.pos);
-        if (relay) (if (before) &back else &fwd).append(a, name) catch return;
         const end: Pos = if (k + 1 < recs.len) recs[k + 1].from else .{ .line = r.pos.line + 1, .ch = 0 };
+        // A display line of lines that elided newlines join is dirty when
+        // one of its lines is.
+        const last_line = if (end.ch == 0 and end.line > r.from.line) end.line - 1 else end.line;
+        // `yview` of a character puts its display line at the top.
+        const before = if (top) |tp| r.pos.lt(tp) and !tp.lt(end) else false;
+        const relay = !t.have_prev or t.full or before or dirtyLines(t, r.from.line, last_line) or !inPrev(t, r.pos);
+        if (relay) (if (before) &back else &fwd).append(a, name) catch return;
         // After a scroll, a display line that becomes or stops being the
         // top or the bottom one draws the border of a tag again.
         const last = k + 1 == recs.len;
         const edge = t.scroll and prev.len > 0 and
             ((r.pos.eql(prev[0].pos) and k != 0) or (r.pos.eql(prev[prev.len - 1].pos) and !last) or
                 ((k == 0 or last) and !r.pos.eql(prev[if (k == 0) 0 else prev.len - 1].pos))) and bordered(w, r.from, end);
-        if (relay or t.xscroll or edge or redrawn(t, r.from, end)) draw.append(a, name) catch return;
+        const shown = exposedBand(t, c, c.y + r.y, c.y + r.y + r.h);
+        if (relay or xmoved or edge or shown or grew(t, r, content_h) or redrawn(t, r.from, end)) draw.append(a, name) catch return;
     }
     std.mem.reverse([]const u8, back.items);
     fwd.appendSlice(a, back.items) catch return;
     const eof = if (recs.len > 0) recs[recs.len - 1].y + recs[recs.len - 1].h else 0;
-    if (eof < content_h and (t.full or !t.have_prev or eof < t.prev_eof)) draw.append(a, "eof") catch return;
+    if (eof < content_h and (t.full or !t.have_prev or eof < t.prev_eof or exposedBand(t, c, c.y + eof, c.y + content_h))) draw.append(a, "eof") catch return;
     setList(w, "::tk_textRelayout", fwd.items);
     setList(w, "::tk_textRedraw", draw.items);
 }

@@ -560,13 +560,14 @@ pub fn traceLines(w: *Widget) void {
     var line = lineAt(w, @max(yoff, 0));
     const n = d.buf.lineCount();
     var from: ?Pos = null;
+    const any_elide = d.buf.tags.anyElide();
     while (line < n) : (line += 1) {
         const ly = lineY(w, line) - yoff;
         if (ly >= content_h) break;
         const para = layoutLine(w, line, a) catch break;
         for (para.lines) |dl| {
             const y = ly + dl.y;
-            const at = tl.posAt(line, para.starts, dl.c0);
+            var at = tl.posAt(line, para.starts, dl.c0);
             // An elided display line joins the next display line.
             if (dl.h <= 0) {
                 if (from == null) from = at;
@@ -574,11 +575,15 @@ pub fn traceLines(w: *Widget) void {
             }
             if (y + dl.h <= 0) continue;
             if (y >= content_h) break;
-            recs.append(a, .{ .pos = at, .from = from orelse at, .y = @intCast(y), .h = dl.h }) catch break;
+            // Tk names a display line by its first character that shows.
+            const start = at;
+            var c = dl.c0;
+            while (c < dl.c1 and any_elide and d.buf.tags.elided(at)) : (c += 1) at = tl.posAt(line, para.starts, c + 1);
+            recs.append(a, .{ .pos = at, .from = from orelse start, .y = @intCast(y), .h = dl.h }) catch break;
             from = null;
         }
     }
-    textdebug.painted(w, recs.items, content_h);
+    textdebug.painted(w, recs.items, content_h, @intFromFloat(@round(d.vx.pos)));
     // The layout above can change the sizes of the views.
     sync(w);
     report(w);
@@ -886,7 +891,12 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
                 line += @intCast(para.starts.len);
                 para = layoutLine(w, line, a) catch return p;
                 k = 0;
-            } else break;
+            } else {
+                // Past the last display line, as in Tk: `end` at the left
+                // edge, else the last newline.
+                const dl = para.lines[para.lines.len - 1];
+                return if (tl.charAtX(w, dl, goal, a) == dl.c0) d.buf.end() else d.buf.last();
+            }
             left -= 1;
         }
     }

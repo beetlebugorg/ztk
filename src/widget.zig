@@ -815,6 +815,7 @@ pub fn destroy(w: *Widget) void {
     defer app.leave();
     w.life = .destroying;
     app.segmentsChanged();
+    @import("widgets/textdebug.zig").windowGone(w);
     // A toplevel with the pointer: the window under the pointer gets
     // Enter when it is gone.
     var back: ?[2]i64 = null;

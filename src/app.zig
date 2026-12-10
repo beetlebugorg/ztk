@@ -1660,6 +1660,7 @@ pub const App = struct {
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
         } else if (mapped != w.cfg_mapped) {
+            if (!mapped) @import("widgets/textdebug.zig").windowGone(w);
             w.cfg_mapped = mapped;
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);

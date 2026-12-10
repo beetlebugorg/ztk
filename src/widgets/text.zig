@@ -1421,6 +1421,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 2) return .{ .int = @intFromBool(d.debug) };
         const t = try it.str(argv[2]);
         d.debug = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        if (d.debug) textdebug.any = true;
         return Value.empty;
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);

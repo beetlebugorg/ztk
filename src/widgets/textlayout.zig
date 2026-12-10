@@ -388,7 +388,7 @@ fn tabAdvance(w: *Widget, o: ParaOpts, s: []const u8, runs: []const Run, chars: 
     // before it. The decimal point of a numeric stop is the last `.` or
     // `,`, or else the first other character after a digit.
     const wrap = o.wrap != .none;
-    const space: f32 = @floatFromInt(paint.textSize(w.app, " ", runs[chars[i].run].attrs.font).w);
+    const space: f32 = @floatFromInt(paint.spaceWidth(w.app, runs[chars[i].run].attrs.font));
     const tentative = @max(space, switch (st.al) {
         .left, .numeric => st.x - x,
         .right => 0,
