@@ -525,6 +525,260 @@ proc ::ztk::dialog::ColorDone {w} {
     set ::ztk::dialog::answer $color(hex)
 }
 
+# ---- tk fontchooser ----
+
+# Where the backend has no font dialog, `tk fontchooser show` shows the
+# dialog that ztk draws, .__tk__fontdialog under -parent. The dialog does
+# not wait: `show` returns, and OK, Apply, and Cancel end its work. Each
+# change of the family, the style, the size, or an effect shows in the
+# sample. OK and Apply set -font, call -command with the font, and send
+# <<TkFontchooserFontChanged>> to -parent. The names of Tk, the commands
+# ::tk::fontchooser::Configure, Show, and Hide, the buttons $w.ok,
+# $w.cancel, and $w.apply, and the variable ::tk_dialog with the dialog,
+# are the ones that the tests of Tk use.
+namespace eval ::ztk::dialog {
+    variable fontsizes {8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72}
+    variable fontstyles {Regular Italic Bold {Bold Italic}}
+}
+if {[info commands ::ztk::priv::nativefont] eq ""} {
+    namespace eval ::tk::fontchooser {}
+    proc ::tk::fontchooser::Configure {args} {
+        return [::ztk::priv::tk_fontchooser configure {*}$args]
+    }
+    proc ::tk::fontchooser::Show {} { return [::ztk::priv::tk_fontchooser show] }
+    proc ::tk::fontchooser::Hide {} { return [::ztk::priv::tk_fontchooser hide] }
+}
+
+proc ::ztk::dialog::FontPath {parent} {
+    return [expr {$parent eq "." ? ".__tk__fontdialog" : "$parent.__tk__fontdialog"}]
+}
+
+# Shows the dialog, or raises it when it shows.
+proc ::ztk::dialog::FontShow {} {
+    upvar #0 ::ztk::priv::fontchooser fc
+    variable font
+    variable fontsizes
+    variable fontstyles
+    set parent $fc(-parent)
+    set w [FontPath $parent]
+    if {[winfo exists $w]} {
+        raise $w
+        return
+    }
+    set title $fc(-title)
+    if {$title eq ""} { set title [Mc Font] }
+    # The first choice: -font, else the default font of the app.
+    set f $fc(-font)
+    if {$f eq "" || [catch {font actual $f} a]} { set a [font actual TkDefaultFont] }
+    set size [dict get $a -size]
+    # A size below 0 is in pixels.
+    if {$size < 0} { set size [expr {round(-$size * 72.0 / [winfo fpixels . 1i])}] }
+    set font(family) [dict get $a -family]
+    set font(size) $size
+    set font(lastsize) $size
+    set bold [expr {[dict get $a -weight] eq "bold"}]
+    set italic [expr {[dict get $a -slant] eq "italic"}]
+    set font(style) [lindex $fontstyles [expr {2 * $bold + $italic}]]
+    set font(styletext) [Mc $font(style)]
+    set font(under) [dict get $a -underline]
+    set font(over) [dict get $a -overstrike]
+
+    set w [Toplevel $w $parent $title]
+    $w.__cancel configure -command [list ::ztk::dialog::FontEnd $w 0]
+    ::ztk::dialog::Buttons $w {apply Apply cancel Cancel ok OK} ok {}
+    $w.ok configure -command [list ::ztk::dialog::FontEnd $w 1]
+    $w.cancel configure -command [list ::ztk::dialog::FontEnd $w 0]
+    $w.apply configure -command [list ::ztk::dialog::FontApply $w]
+    if {$fc(-command) eq ""} { pack forget $w.apply }
+    bind $w <Key-Escape> [list ::ztk::dialog::FontEnd $w 0]
+    bind $w <Key-Return> [list ::ztk::dialog::FontReturn $w]
+
+    frame $w.top
+    set col 0
+    foreach part {family style size} text {Font: {Font style:} Size:} width {26 14 6} {
+        set c $w.top.$part
+        frame $c
+        label $c.l -text [Mc $text] -anchor w
+        entry $c.e -width $width -textvariable ::ztk::dialog::font([expr {$part eq "style" ? "styletext" : $part}])
+        listbox $c.lb -height 8 -width $width -exportselection 0 \
+            -yscrollcommand [list $c.sb set]
+        scrollbar $c.sb -command [list $c.lb yview]
+        grid $c.l - -sticky w
+        grid $c.e - -sticky we -pady {2 4}
+        grid $c.lb $c.sb -sticky nswe
+        grid columnconfigure $c 0 -weight 1
+        grid rowconfigure $c 2 -weight 1
+        grid $c -row 0 -column $col -sticky nswe -padx 4
+        bind $c.lb <<ListboxSelect>> [list ::ztk::dialog::FontPick $w $part]
+        bind $c.e <KeyRelease> [list ::ztk::dialog::FontTyped $w $part]
+        incr col
+    }
+    grid columnconfigure $w.top 0 -weight 1
+    grid rowconfigure $w.top 0 -weight 1
+    $w.top.family.lb insert end {*}[lsort -dictionary -unique [font families]]
+    foreach s $fontstyles { $w.top.style.lb insert end [Mc $s] }
+    grid remove $w.top.style.sb
+    $w.top.size.lb insert end {*}$fontsizes
+
+    frame $w.fx
+    checkbutton $w.fx.under -text [Mc Underline] -variable ::ztk::dialog::font(under) \
+        -command [list ::ztk::dialog::FontSample $w]
+    checkbutton $w.fx.over -text [Mc Overstrike] -variable ::ztk::dialog::font(over) \
+        -command [list ::ztk::dialog::FontSample $w]
+    pack $w.fx.under $w.fx.over -side left -padx {0 12}
+    labelframe $w.sf -text [Mc Sample]
+    label $w.sf.sample -text AaBbYyZz01 -height 2
+    pack $w.sf.sample -fill both -expand 1 -padx 8 -pady 8
+
+    pack $w.top -side top -fill both -expand 1 -padx 12 -pady {14 4}
+    pack $w.fx -side top -fill x -padx 16 -pady 4
+    pack $w.sf -side top -fill x -padx 16 -pady 4
+    FontSync $w
+    FontSample $w
+
+    set fc(-visible) 1
+    set ::tk_dialog $w
+    variable fontw $w
+    if {[InWindow] || [Layered]} { Trap $w }
+    bind $w <Destroy> +[list ::ztk::dialog::FontGone $w %W]
+    catch {event generate $parent <<TkFontchooserVisibility>>}
+    focus $w.top.family.e
+    return
+}
+
+# `tk fontchooser hide`: closes the dialog that shows.
+proc ::ztk::dialog::FontHide {} {
+    variable fontw
+    if {[info exists fontw] && [winfo exists $fontw]} { destroy $fontw }
+}
+
+# Return: a focused button gets its click, else OK.
+proc ::ztk::dialog::FontReturn {w} {
+    set f [focus]
+    if {$f ne "" && [winfo class $f] in {Button TButton}} {
+        $f invoke
+    } else {
+        $w.ok invoke
+    }
+}
+
+# The font of the dialog now, as {family size ?bold? ?italic? ?underline?
+# ?overstrike?}.
+proc ::ztk::dialog::FontValue {} {
+    variable font
+    set v [list $font(family) $font(lastsize)]
+    if {[string match Bold* $font(style)]} { lappend v bold }
+    if {[string match *Italic $font(style)]} { lappend v italic }
+    if {$font(under)} { lappend v underline }
+    if {$font(over)} { lappend v overstrike }
+    return $v
+}
+
+# Selects in each list the item of the value now.
+proc ::ztk::dialog::FontSync {w} {
+    variable font
+    variable fontstyles
+    foreach part {family style size} value [list $font(family) $font(style) $font(size)] {
+        set lb $w.top.$part.lb
+        $lb selection clear 0 end
+        if {$part eq "style"} {
+            set i [lsearch -exact $fontstyles $value]
+        } else {
+            set i [lsearch -exact -nocase [$lb get 0 end] $value]
+        }
+        if {$i >= 0} {
+            $lb selection set $i
+            $lb activate $i
+            $lb see $i
+        }
+    }
+}
+
+proc ::ztk::dialog::FontSample {w} {
+    if {[winfo exists $w.sf.sample]} { $w.sf.sample configure -font [FontValue] }
+}
+
+# A click in a list sets its value.
+proc ::ztk::dialog::FontPick {w part} {
+    variable font
+    variable fontstyles
+    set lb $w.top.$part.lb
+    set i [lindex [$lb curselection] 0]
+    if {$i eq ""} { return }
+    switch -- $part {
+        family { set font(family) [$lb get $i] }
+        style {
+            set font(style) [lindex $fontstyles $i]
+            set font(styletext) [$lb get $i]
+        }
+        size {
+            set font(size) [$lb get $i]
+            set font(lastsize) $font(size)
+        }
+    }
+    FontSample $w
+}
+
+# A key in a field: the first item of the list that starts with the text
+# gets the selection, and a whole name or a size sets the value.
+proc ::ztk::dialog::FontTyped {w part} {
+    variable font
+    variable fontstyles
+    set lb $w.top.$part.lb
+    set text [$w.top.$part.e get]
+    set items [$lb get 0 end]
+    set i -1
+    if {$text ne ""} {
+        set i [lsearch -glob -nocase $items "[string map {* \\* ? \\? [ \\[ \\ \\\\} $text]*"]
+    }
+    $lb selection clear 0 end
+    if {$i >= 0} {
+        $lb selection set $i
+        $lb see $i
+    }
+    set exact [lsearch -exact -nocase $items $text]
+    switch -- $part {
+        family { if {$exact >= 0} { set font(family) [lindex $items $exact] } }
+        style { if {$exact >= 0} { set font(style) [lindex $fontstyles $exact] } }
+        size {
+            set font(size) $text
+            if {[string is integer -strict $text] && $text > 0 && $text <= 1000} {
+                set font(lastsize) $text
+            }
+        }
+    }
+    FontSample $w
+}
+
+# Apply: the font goes in -font and to -command, and -parent gets
+# <<TkFontchooserFontChanged>>.
+proc ::ztk::dialog::FontApply {w} {
+    upvar #0 ::ztk::priv::fontchooser fc
+    set v [FontValue]
+    set fc(-font) $v
+    if {$fc(-command) ne ""} { uplevel #0 [linsert $fc(-command) end $v] }
+    catch {event generate $fc(-parent) <<TkFontchooserFontChanged>>}
+}
+
+# OK applies the font and closes the dialog; Cancel closes it.
+proc ::ztk::dialog::FontEnd {w ok} {
+    if {$ok} { FontApply $w }
+    catch {destroy $w}
+}
+
+# The dialog is gone: -visible goes to 0, and -parent gets
+# <<TkFontchooserVisibility>>.
+proc ::ztk::dialog::FontGone {w W} {
+    variable traps
+    if {$W ne $w} { return }
+    upvar #0 ::ztk::priv::fontchooser fc
+    set i [lsearch -exact $traps $w]
+    if {$i >= 0} { set traps [lreplace $traps $i $i] }
+    if {[info exists ::tk_dialog] && $::tk_dialog eq $w} { set ::tk_dialog {} }
+    set fc(-visible) 0
+    catch {event generate [winfo parent $w] <<TkFontchooserVisibility>>}
+}
+
 # ---- The file dialogs ----
 
 # The filters of -filetypes: a list of {name patterns}, with the patterns

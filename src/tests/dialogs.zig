@@ -165,6 +165,30 @@ test "dialogs: tk_chooseColor gives a native color dialog its options" {
     });
 }
 
+test "dialogs: tk fontchooser show draws a dialog with no font dialog of the backend" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "info procs ::tk::fontchooser::Configure", "::tk::fontchooser::Configure" },
+        .{ "set ::log {}; bind . <<TkFontchooserVisibility>> {lappend ::log vis}; bind . <<TkFontchooserFontChanged>> {lappend ::log font}", "" },
+        // The dialog does not wait: show returns, and the dialog shows.
+        .{ "tk fontchooser configure -title Hello -font {Courier 14 bold} -command {lappend ::log got}; tk fontchooser show; update; list [winfo exists $::tk_dialog] [wm title $::tk_dialog] [winfo parent $::tk_dialog] [tk fontchooser configure -visible]", "1 Hello . 1" },
+        .{ "list [$::tk_dialog.top.size.lb get [$::tk_dialog.top.size.lb curselection]] [$::tk_dialog.top.style.lb curselection] [winfo ismapped $::tk_dialog.apply]", "14 2 1" },
+        // A click in the size list and on Italic shows in the sample.
+        .{ "set d $::tk_dialog; $d.top.size.lb selection clear 0 end; $d.top.size.lb selection set [lsearch [$d.top.size.lb get 0 end] 20]; event generate $d.top.size.lb <<ListboxSelect>>; update; lrange [$d.sf.sample cget -font] 1 end", "20 bold" },
+        .{ "$d.top.style.lb selection clear 0 end; $d.top.style.lb selection set 3; event generate $d.top.style.lb <<ListboxSelect>>; set ::ztk::dialog::font(under) 1; $d.fx.under invoke; $d.fx.under invoke; lrange [$d.sf.sample cget -font] 1 end", "20 bold italic underline" },
+        // A size typed in its field.
+        .{ "$d.top.size.e delete 0 end; $d.top.size.e insert 0 9; event generate $d.top.size.e <KeyRelease>; lindex [$d.sf.sample cget -font] 1", "9" },
+        // Apply calls -command and keeps the dialog; OK closes it.
+        .{ "set ::log {}; $d.apply invoke; update; list [lrange [lindex $::log 1] 1 end] [winfo exists $d]", "{9 bold italic underline} 1" },
+        .{ "set ::log {}; $d.ok invoke; update; list [lindex $::log 0] [lindex $::log 2] [lindex $::log 3] [winfo exists $d] [tk fontchooser configure -visible] [lrange [tk fontchooser configure -font] 1 end]", "got font vis 0 0 {9 bold italic underline}" },
+        // Cancel changes no font, and hide closes the dialog.
+        .{ "set ::log {}; tk fontchooser show; update; $::tk_dialog.cancel invoke; update; set ::log", "vis vis" },
+        .{ "tk fontchooser configure -command {}; tk fontchooser show; update; set d $::tk_dialog; set m [winfo ismapped $d.apply]; tk fontchooser hide; update; list $m [winfo exists $d] [tk fontchooser configure -visible]", "0 0 0" },
+    });
+}
+
 test "dialogs: tk fontchooser show gives a native font dialog its options and takes its font" {
     var h: Harness = undefined;
     try h.init();

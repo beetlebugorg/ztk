@@ -193,12 +193,10 @@ command tk {
 
             On Windows and macOS, `show` runs the font dialog of the platform to its end, with `-font` as the first choice. A chosen font goes in `-font`, the script of `-command` runs with the font appended, and `-parent` gets the virtual event `<<TkFontchooserFontChanged>>`. The parent gets `<<TkFontchooserVisibility>>` when the dialog opens and closes.
 
-            The other backends, also the headless backend and the web build, have no font dialog: `show` sets `-visible` to 1 and sends `<<TkFontchooserVisibility>>`, and `hide` sets it to 0.
+            The other backends, also X11, Wayland, the headless backend, and the web build, show the font dialog that ztk draws, as Tk on X11 does. `show` returns at once, and the dialog stays until OK, Cancel, or `hide`. It has a list of the font families, the styles, and the sizes, a field over each list, the effects underline and overstrike, and a sample. OK and Apply set `-font`, run `-command` with the font appended, and send `<<TkFontchooserFontChanged>>` to `-parent`. Apply shows only when `-command` is set.
         }
         returns {The options, a value, or an empty string.}
-        difference {With no font dialog of the backend, `show` shows no dialog. Tk 8.6.16 on X11 shows a dialog of its own.}
         difference {`-font` is an empty string at the start. Tk 8.6.16 gives `TkDefaultFont`.}
-        difference {`-parent` does not check that the window exists.}
         example {
             tk fontchooser configure -title "Text font"
             tk fontchooser configure -title
