@@ -831,7 +831,7 @@ command text {
         synopsis {PATHNAME debug ?BOOLEAN?}
         summary {Gives or sets the debug flag of the text widgets.}
         description {
-            In Tk, a true value makes the text widgets check their data structures after each change. ztk keeps the flag for `debug` and makes no check.
+            The flag is one flag for each text widget of the app, as in Tk. In Tk, a true value makes the text widgets check their data structures after each change. ztk makes no check. With a true value, each text sets the global variables of the trace of Tk at a redisplay: `tk_textRelayout` and `tk_textRedraw` get the display lines that it laid out and drew, and `tk_textHeightCalc` gets the display lines of the lines that an edit changed.
         }
         returns {The flag with no argument, else an empty string.}
         see {{text configure}}

@@ -266,9 +266,9 @@ fn setHeight(w: *Widget, line: u32, h: i32) void {
 pub fn sync(w: *Widget) void {
     const d = text.data(w);
     const c = text.content(w);
-    const wv = options.get(w, "-wrap").value;
-    const none = wv == .word and wv.word == 1;
-    const xw = if (none) @max(shownWidth(w), c.w) else c.w;
+    // A wrapped line is wider than the window only for an embedded
+    // window or image wider than it: the view scrolls to it, as in Tk.
+    const xw = @max(shownWidth(w), c.w);
     d.vy.setSize(@floatFromInt(total(w)), @floatFromInt(c.h));
     d.vx.setSize(@floatFromInt(xw), @floatFromInt(c.w));
 }
@@ -285,13 +285,37 @@ fn shownWidth(w: *Widget) i32 {
     const n = d.buf.lineCount();
     var l = lineAt(w, @max(yoff, 0));
     var widest: i32 = 0;
+    const wv = options.get(w, "-wrap").value;
+    const none = wv == .word and wv.word == 1;
     while (l < n and lineY(w, l) < yoff + c.h) : (l += 1) {
         // The layout alone: the heights keep their values until a paint
         // or `count -update`.
         const p = tl.layout(w, l, d.view.width, arena.allocator()) catch break;
-        widest = @max(widest, p.w);
+        if (none) {
+            widest = @max(widest, p.w);
+            continue;
+        }
+        // A wrapped line can end in spaces past the edge: they do not
+        // count, as in Tk.
+        for (p.lines) |dl| widest = @max(widest, shownEnd(w, dl, arena.allocator()));
     }
     return widest;
+}
+
+/// The right end of a display line without its spaces at the end.
+fn shownEnd(w: *Widget, dl: tl.DLine, a: std.mem.Allocator) i32 {
+    var k = dl.pieces.len;
+    while (k > 0) {
+        k -= 1;
+        const pc = dl.pieces[k];
+        if (pc.attrs.elide) continue;
+        if (pc.tab or pc.emb != null) return pc.x + pc.w;
+        const t = dl.s[pc.b0..pc.b1];
+        const kept = std.mem.trimEnd(u8, t, " ");
+        if (kept.len == 0) continue;
+        return tl.xOf(w, dl, pc.c1 - @as(u32, @intCast(t.len - kept.len)), a);
+    }
+    return dl.x;
 }
 
 fn report(w: *Widget) void {
@@ -548,7 +572,7 @@ pub fn yOf(w: *Widget, p: Pos) i64 {
 /// Gives the trace of `text debug` the display lines in the window.
 pub fn traceLines(w: *Widget) void {
     const d = text.data(w);
-    if (!d.debug) return;
+    if (!textdebug.enabled) return;
     w.app.ensureStyle(w);
     sync(w);
     const content_h = text.content(w).h;
@@ -559,6 +583,15 @@ pub fn traceLines(w: *Widget) void {
     const yoff: i64 = @intFromFloat(@round(d.vy.pos));
     var line = lineAt(w, @max(yoff, 0));
     const n = d.buf.lineCount();
+    // The display lines of the lines that an edit changed.
+    for (textdebug.dirtyRanges(w)) |r| {
+        var l = r[0];
+        while (l <= r[1] and l < n) : (l += 1) {
+            if (tl.headOf(w, l) != l) continue;
+            const para = layoutLine(w, l, a) catch break;
+            for (para.lines) |dl| if (dl.h > 0) textdebug.heightCalc(w, tl.posAt(l, para.starts, dl.c0));
+        }
+    }
     var from: ?Pos = null;
     const any_elide = d.buf.tags.anyElide();
     while (line < n) : (line += 1) {
@@ -623,12 +656,24 @@ pub fn see(w: *Widget, p0: Pos) void {
     if (to) |t| {
         const at = d.vy.clampPos(@floatFromInt(t));
         if (@abs(at - d.vy.pos) > @as(f64, @floatFromInt(ch))) d.vy.jump(at) else d.vy.moveTo(w, at, scroll.step_us);
+        // The width of the view counts the lines that now show.
+        sync(w);
     }
+    // Across, a character more than half the window away goes to the
+    // middle, and a nearer one gets the least scroll, as the tests of Tk
+    // show (textDisp-13.7).
     const xpos: i64 = @intFromFloat(@round(d.vx.pos));
+    const cw: i64 = @max(tl.xOf(w, pl.dl, pl.ch + 1, arena.allocator()) - pl.x, 2);
+    const half = @divTrunc(@as(i64, c.w), 2);
+    var xto: ?i64 = null;
     if (pl.x < xpos) {
-        d.vx.moveTo(w, d.vx.clampPos(@floatFromInt(pl.x)), scroll.step_us);
-    } else if (pl.x + 2 > xpos + c.w) {
-        d.vx.moveTo(w, d.vx.clampPos(@floatFromInt(pl.x + 2 - c.w)), scroll.step_us);
+        xto = if (xpos - pl.x > half) pl.x - half else pl.x;
+    } else if (pl.x + cw > xpos + c.w) {
+        xto = if (pl.x + cw - (xpos + c.w) > half) pl.x - half else pl.x + cw - c.w;
+    }
+    if (xto) |t| {
+        const at = d.vx.clampPos(@floatFromInt(t));
+        if (@abs(at - d.vx.pos) > @as(f64, @floatFromInt(c.w))) d.vx.jump(at) else d.vx.moveTo(w, at, scroll.step_us);
     }
     text.repaintView(w);
 }
