@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit 5182ba7d, on Linux x86_64.
+# 2026-12-10 at commit e17a1c8b, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
@@ -106,7 +106,7 @@ ttk/radiobutton.test	8	8	0	0	0	ok
 ttk/scrollbar.test	9	6	0	3	0	ok
 ttk/spinbox.test	31	26	0	5	0	ok
 ttk/treetags.test	23	23	0	0	0	ok
-ttk/treeview.test	106	84	22	0	0	ok
+ttk/treeview.test	106	106	0	0	0	ok
 ttk/ttk.test	97	97	0	0	0	ok
 ttk/validate.test	32	26	0	6	0	ok
 ttk/vsapi.test	3	0	0	3	0	ok
