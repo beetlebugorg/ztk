@@ -686,10 +686,11 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
 /// The box of an embed from the left of the content and the top of the
 /// text, or null when it is elided.
 fn placeOf(w: *Widget, e: *const Embed, a: std.mem.Allocator) ?geom.Rect {
-    const para = textview.layoutLine(w, e.pos.line, a) catch return null;
-    const top = textview.lineY(w, e.pos.line);
+    const para = textview.layoutLine(w, tl.headOf(w, e.pos.line), a) catch return null;
+    const top = textview.lineY(w, para.head);
+    const ch = tl.charOf(para.head, para.starts, e.pos);
     for (para.lines) |dl| for (dl.pieces) |pc| {
-        if (pc.c0 != e.pos.ch or pc.emb == null) continue;
+        if (pc.c0 != ch or pc.emb == null) continue;
         if (pc.attrs.elide) return null;
         const r = box(w, e, dl, pc);
         return .{ .x = r.x, .y = @intCast(top + dl.y + r.y), .w = r.w, .h = r.h };

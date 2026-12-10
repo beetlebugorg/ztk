@@ -234,23 +234,32 @@ pub fn layoutLine(w: *Widget, line: u32, a: std.mem.Allocator) !tl.Para {
     ensureSize(w);
     const hs = &d.view;
     const p = try tl.layout(w, line, hs.width, a);
-    if (line < hs.h.items.len and hs.h.items[line] != p.h) {
+    setHeight(w, line, p.h);
+    // The other lines of a paragraph have no display line of their own.
+    if (p.head == line) for (1..p.starts.len) |i| setHeight(w, line + @as(u32, @intCast(i)), 0);
+    return p;
+}
+
+/// Records the height of a line from its layout.
+fn setHeight(w: *Widget, line: u32, h: i32) void {
+    const d = text.data(w);
+    const hs = &d.view;
+    if (line < hs.h.items.len and hs.h.items[line] != h) {
         const old = if (hs.h.items[line] >= 0) hs.h.items[line] else estimate(w, line, estMeasures(w, hs.width));
-        hs.h.items[line] = p.h;
+        hs.h.items[line] = h;
         // The sums after the line move by the change of its height.
-        if (!hs.dirty and old != p.h and hs.ys.items.len == hs.h.items.len + 1) {
+        if (!hs.dirty and old != h and hs.ys.items.len == hs.h.items.len + 1) {
             // A line above the window keeps the first line of the window
             // at the top, as the view of Tk starts at an index.
             const v = &d.vy;
             if (@as(f64, @floatFromInt(hs.ys.items[line + 1])) <= v.pos) {
-                const dy: f64 = @floatFromInt(p.h - old);
+                const dy: f64 = @floatFromInt(h - old);
                 v.pos += dy;
                 if (v.moving) v.from += dy;
             }
-            for (hs.ys.items[line + 1 ..]) |*y| y.* += p.h - old;
+            for (hs.ys.items[line + 1 ..]) |*y| y.* += h - old;
         }
     }
-    return p;
 }
 
 /// Sets the sizes of the views from the heights and the window.
@@ -291,15 +300,25 @@ fn report(w: *Widget) void {
     scroll.report(w, &d.vy, "-yscrollcommand");
 }
 
-/// A point of a position in the window: the display line and the x.
-const Place = struct { line_y: i64, dl: tl.DLine, x: i32 };
+/// A point of a position in the window: the display line, the x, and the
+/// character of the position in its paragraph.
+const Place = struct { line_y: i64, dl: tl.DLine, x: i32, ch: u32 };
+
+/// The paragraph of a position (textlayout.zig): the layout of its first
+/// line and the character of the position in it.
+const At = struct { para: tl.Para, ch: u32 };
+
+fn paraAt(w: *Widget, p: Pos, a: std.mem.Allocator) !At {
+    const para = try layoutLine(w, tl.headOf(w, p.line), a);
+    return .{ .para = para, .ch = tl.charOf(para.head, para.starts, p) };
+}
 
 fn place(w: *Widget, p: Pos, a: std.mem.Allocator) ?Place {
     const d = text.data(w);
     if (p.line >= d.buf.lineCount()) return null;
-    const para = layoutLine(w, p.line, a) catch return null;
-    const dl = para.lines[tl.lineOf(para, p.ch)];
-    return .{ .line_y = lineY(w, p.line), .dl = dl, .x = tl.xOf(w, dl, p.line, p.ch, a) };
+    const at = paraAt(w, p, a) catch return null;
+    const dl = at.para.lines[tl.lineOf(at.para, at.ch)];
+    return .{ .line_y = lineY(w, at.para.head), .dl = dl, .x = tl.xOf(w, dl, at.ch, a), .ch = at.ch };
 }
 
 /// The position that covers a point of the widget.
@@ -326,7 +345,7 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
         }
     }
     const ty = std.math.clamp(cy - c.y + yoff, 0, @max(total(w) - 1, 0));
-    const line = lineAt(w, ty);
+    const line = tl.headOf(w, lineAt(w, ty));
     const para = layoutLine(w, line, a) catch return .{ .line = line };
     const top = lineY(w, line);
     var k: usize = 0;
@@ -336,7 +355,7 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
     // 38.1).
     // A point left of the content counts as the left edge of the content.
     const px = if (y < c.y) xoff else @max(x, c.x) - c.x + xoff;
-    return .{ .line = line, .ch = tl.charAtX(w, para.lines[k], line, px, a) };
+    return tl.posAt(line, para.starts, tl.charAtX(w, para.lines[k], px, a));
 }
 
 /// The x offset of a position in its display line.
@@ -355,12 +374,17 @@ pub fn displayLines(w: *Widget, p: Pos, z: Pos) i64 {
     const a = arena.allocator();
     const d = text.data(w);
     var n: i64 = 0;
-    var line = p.line;
-    while (line <= z.line and line < d.buf.lineCount()) : (line += 1) {
+    // The lines of a paragraph count as its first line.
+    const n_lines = d.buf.lineCount();
+    const p_head = if (p.line < n_lines) tl.headOf(w, p.line) else p.line;
+    const z_head = if (z.line < n_lines) tl.headOf(w, z.line) else z.line;
+    var line = p_head;
+    while (line <= z_head and line < n_lines) {
         const para = layoutLine(w, line, a) catch return n;
-        const from = if (line == p.line) tl.lineOf(para, p.ch) else 0;
-        const to = if (line == z.line) tl.lineOf(para, z.ch) else para.lines.len;
+        const from = if (line == p_head) tl.lineOf(para, tl.charOf(line, para.starts, p)) else 0;
+        const to = if (line == z_head) tl.lineOf(para, tl.charOf(line, para.starts, z)) else para.lines.len;
         n += @as(i64, @intCast(to)) - @as(i64, @intCast(from));
+        line += @intCast(para.starts.len);
         _ = arena.reset(.retain_capacity);
     }
     return n;
@@ -423,6 +447,31 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
             .pages => n * st.page,
             .pixels => n,
         };
+        // The lines on the way get their real heights first, as the view
+        // of Tk counts display lines: an estimate is wrong for a line that
+        // an elided newline joins to the line above it. A layout of a line
+        // above the window moves the view with it, so the top stays.
+        if (axis == 1 and delta != 0) {
+            const c = text.content(w);
+            const anchor = nearest(w, c.x, c.y);
+            const off = v.pos - @as(f64, @floatFromInt(yOf(w, anchor)));
+            var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+            defer arena.deinit();
+            const want: i64 = @intFromFloat(@abs(delta) + @as(f64, @floatFromInt(c.h)));
+            var got: i64 = 0;
+            var l = anchor.line;
+            const n_lines = d.buf.lineCount();
+            while (got < want and l < n_lines) {
+                const para = layoutLine(w, l, arena.allocator()) catch break;
+                got += para.h;
+                if (delta < 0) {
+                    if (l <= d.buf.first) break;
+                    l -= 1;
+                } else l += 1;
+                _ = arena.reset(.retain_capacity);
+            }
+            v.jump(@as(f64, @floatFromInt(yOf(w, anchor))) + off);
+        }
         v.scrollBy(w, delta, n != @trunc(n));
         if (axis == 0) textdebug.xscrolled(w) else textdebug.scrolled(w);
         text.repaintView(w);
@@ -517,7 +566,7 @@ pub fn traceLines(w: *Widget) void {
         const para = layoutLine(w, line, a) catch break;
         for (para.lines) |dl| {
             const y = ly + dl.y;
-            const at: Pos = .{ .line = line, .ch = dl.c0 };
+            const at = tl.posAt(line, para.starts, dl.c0);
             // An elided display line joins the next display line.
             if (dl.h <= 0) {
                 if (from == null) from = at;
@@ -619,7 +668,7 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         const ex = c.x + r.x - xoff;
         const ey = top + r.y;
         const right: i64 = c.x + c.w;
-        const ends = pc.c1 >= pl.dl.c1 and pl.dl.c1 < d.buf.lineChars(p.line);
+        const ends = pc.c1 >= pl.dl.c1 and pl.dl.c1 < pl.dl.n;
         var ew: i64 = if (ends) @max(right - ex, r.w) else r.w;
         ew = @max(@min(ew, right - ex), 0);
         const eh = @max(@min(@as(i64, r.h), bottom - ey), 0);
@@ -628,10 +677,10 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
     // The last character of a display line reaches the right edge of the
     // window, and one past that edge gets the edge and no width, as in Tk.
     const right: i64 = c.x + c.w;
-    const n = d.buf.lineChars(p.line);
-    const last = p.ch >= n or (p.ch + 1 >= pl.dl.c1 and pl.dl.c1 < n);
+    const n = pl.dl.n;
+    const last = pl.ch >= n or (pl.ch + 1 >= pl.dl.c1 and pl.dl.c1 < n);
     var x: i64 = c.x + pl.x - xoff;
-    var cw: i64 = if (last) @max(right - x, 0) else @max(tl.xOf(w, pl.dl, p.line, p.ch + 1, a) - pl.x, 0);
+    var cw: i64 = if (last) @max(right - x, 0) else @max(tl.xOf(w, pl.dl, pl.ch + 1, a) - pl.x, 0);
     if (x >= right) {
         if (!last) return Value.empty;
         x = right;
@@ -644,7 +693,7 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
     // display line, as in Tk.
     var y = top;
     var h: i64 = pl.dl.h;
-    for (pl.dl.pieces) |pc| if (pc.c0 <= p.ch and p.ch < pc.c1 and pc.emb == null) {
+    for (pl.dl.pieces) |pc| if (pc.c0 <= pl.ch and pl.ch < pc.c1 and pc.emb == null) {
         const m = paint.fontMetrics(w.app, pc.attrs.font);
         y = top + pl.dl.ascent - pc.attrs.offset - pc.ascent;
         h = m.line_height;
@@ -703,8 +752,8 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     var y: i32 = c.y + num.pxRound(@as(f64, @floatFromInt(lineY(w, line))) - yoff);
     while (line < d.buf.lineCount() and y < c.y + c.h) : (line += 1) {
         const para = try layoutLine(w, line, a);
-        const s = d.buf.lineText(line);
         for (para.lines) |dl| {
+            const s = dl.s;
             const top = y + dl.y;
             if (top + dl.h <= c.y) continue;
             if (top >= c.y + c.h) break;
@@ -733,17 +782,21 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
                 try paintSpelling(w, b, list, s, dl, c.x - xoff, base_y, spell_color);
             };
         }
-        if (show_caret and ins.line == line) {
-            const dl = para.lines[tl.lineOf(para, ins.ch)];
-            const cx = c.x + tl.xOf(w, dl, line, ins.ch, a) - xoff;
+        // The caret and the text of an input method are in the paragraph
+        // of the insert mark.
+        const in_para = para.lines.len > 0 and ins.line >= line and ins.line - line < para.starts.len;
+        const ins_ch = if (in_para) tl.charOf(line, para.starts, ins) else 0;
+        if (show_caret and in_para) {
+            const dl = para.lines[tl.lineOf(para, ins_ch)];
+            const cx = c.x + tl.xOf(w, dl, ins_ch, a) - xoff;
             const color = optColor(w, "-insertbackground") orelse st.caret_color;
             try b.box(.{ .x = cx, .y = y + dl.y, .w = @max(text.int(w, "-insertwidth"), 1), .h = dl.h }, .{ .fill = color });
         }
         // The text of an input method shows at the caret, underlined.
         const ti = &app.text_input;
-        if (ins.line == line and ti.preedit_widget == w and ti.preedit.items.len > 0) {
-            const dl = para.lines[tl.lineOf(para, ins.ch)];
-            const cx = c.x + tl.xOf(w, dl, line, ins.ch, a) - xoff;
+        if (in_para and ti.preedit_widget == w and ti.preedit.items.len > 0) {
+            const dl = para.lines[tl.lineOf(para, ins_ch)];
+            const cx = c.x + tl.xOf(w, dl, ins_ch, a) - xoff;
             const pw = paint.textSize(app, ti.preedit.items, w.style.font).w;
             try b.box(.{ .x = cx, .y = y + dl.y, .w = pw, .h = dl.h }, .{ .fill = st.background });
             try paint.textAt(app, b, cx, y + dl.y + dl.ascent, ti.preedit.items, w.style.font, st.color);
@@ -792,14 +845,15 @@ pub fn displayEdge(w: *Widget, p: Pos, end: bool) Pos {
     if (p.line >= d.buf.lineCount()) return p;
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
-    const para = layoutLine(w, p.line, arena.allocator()) catch return p;
-    const k = tl.lineOf(para, p.ch);
+    const at = paraAt(w, p, arena.allocator()) catch return p;
+    const para = at.para;
+    const k = tl.lineOf(para, at.ch);
     const dl = para.lines[k];
-    if (!end) return .{ .line = p.line, .ch = dl.c0 };
+    if (!end) return tl.posAt(para.head, para.starts, dl.c0);
     // The end of a wrapped display line is before its last character,
     // so the caret stays on that display line.
     const last = k + 1 < para.lines.len;
-    return .{ .line = p.line, .ch = if (last and dl.c1 > dl.c0) dl.c1 - 1 else dl.c1 };
+    return tl.posAt(para.head, para.starts, if (last and dl.c1 > dl.c0) dl.c1 - 1 else dl.c1);
 }
 
 /// The position `n` display lines above (n < 0) or below a position, at
@@ -809,16 +863,18 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    var line = @min(p.line, d.buf.lineCount() - 1);
+    const p_line = @min(p.line, d.buf.lineCount() - 1);
+    var line = tl.headOf(w, p_line);
     var para = layoutLine(w, line, a) catch return p;
-    var k: i64 = @intCast(tl.lineOf(para, if (p.line >= d.buf.lineCount()) d.buf.lineChars(line) else p.ch));
+    const p_at: Pos = if (p.line >= d.buf.lineCount()) .{ .line = p_line, .ch = d.buf.lineChars(p_line) } else p;
+    var k: i64 = @intCast(tl.lineOf(para, tl.charOf(line, para.starts, p_at)));
     var left = n;
     while (left != 0) {
         if (left < 0) {
             if (k > 0) {
                 k -= 1;
             } else if (line > 0) {
-                line -= 1;
+                line = tl.headOf(w, line - 1);
                 para = layoutLine(w, line, a) catch return p;
                 k = @as(i64, @intCast(para.lines.len)) - 1;
             } else break;
@@ -826,8 +882,8 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
         } else {
             if (k + 1 < para.lines.len) {
                 k += 1;
-            } else if (line + 1 < d.buf.lineCount()) {
-                line += 1;
+            } else if (line + para.starts.len < d.buf.lineCount()) {
+                line += @intCast(para.starts.len);
                 para = layoutLine(w, line, a) catch return p;
                 k = 0;
             } else break;
@@ -835,10 +891,10 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
         }
     }
     const dl = para.lines[@intCast(k)];
-    var ch = tl.charAtX(w, dl, line, goal, a);
+    var ch = tl.charAtX(w, dl, goal, a);
     // The end of a wrapped display line is before its last character.
     if (@as(usize, @intCast(k)) + 1 < para.lines.len and ch >= dl.c1 and dl.c1 > dl.c0) ch = dl.c1 - 1;
-    return .{ .line = line, .ch = ch };
+    return tl.posAt(line, para.starts, ch);
 }
 
 /// The count of display lines that fill the window.

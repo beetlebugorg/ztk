@@ -1243,7 +1243,7 @@ command text {
 
             The options of a tag are `-background`, `-foreground`, `-font`, `-justify`, `-lmargin1`, `-lmargin2`, `-lmargincolor`, `-rmargin`, `-rmargincolor`, `-offset`, `-overstrike`, `-overstrikefg`, `-underline`, `-underlinefg`, `-relief`, `-borderwidth`, `-spacing1`, `-spacing2`, `-spacing3`, `-tabs`, `-tabstyle`, `-wrap`, `-elide`, `-selectbackground`, `-selectforeground`, `-bgstipple`, and `-fgstipple`. The tag `sel` is the selection.
 
-            As in Tk, `-justify`, `-lmargin2`, and `-spacing2` come from the first character of each display line that is not elided, and the other options of the layout from the first character of the line. Half of `-spacing2` goes above a display line and half below it. A tab of a display line that is not justified left has no width.
+            As in Tk, `-justify`, `-lmargin2`, and `-spacing2` come from the first character of each display line that is not elided, and the other options of the layout from the first character of the line. Half of `-spacing2` goes above a display line and half below it. A tab of a display line that is not justified left has no width. A display line goes on over an elided newline, as in Tk: the next line of the text joins it, with the paragraph options of the first line.
         }
         returns {A list for `names`, `ranges`, `nextrange`, and `prevrange`, the value for `cget`, else an empty string.}
         see {{text insert} bind}
