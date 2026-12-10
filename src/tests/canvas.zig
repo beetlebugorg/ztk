@@ -1651,7 +1651,7 @@ test "canvas: a path item and the path subcommands" {
         .{ ".c create path {L 1 1}", "bad path data \"L 1 1\"" },
         .{ ".c create path {}", "bad path data \"\": no point" },
         .{ ".c itemconfigure 1 -fillrule odd", "bad fill rule \"odd\": must be nonzero or evenodd" },
-        .{ ".c path spin 1", "bad path command \"spin\": must be data, flatten, outline, point, or reverse" },
+        .{ ".c path spin 1", "bad path command \"spin\": must be data, flatten, fromtext, outline, point, or reverse" },
         .{ ".c path data 1 -world", "bad option \"-world\": must be -canvas" },
     });
 }
@@ -2192,6 +2192,18 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
         .{ ".c bulk configure {1 99} -fill {red red}", "no item with the id \"99\"" },
         .{ ".c bulk nothing", "bad option \"nothing\": must be create or configure" },
     });
+}
+
+test "canvas: path fromtext makes the glyph outlines of a text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create text 20 20 -text \"Hi\\nyo\" -anchor nw -font {TkDefaultFont 20} -fill red; .c create rectangle 0 0 5 5; .c create text 0 0 -text x -fill {}");
+    try t.expectEqualStrings("4", try h.eval(".c path fromtext all"));
+    try t.expectEqualStrings("path red {}", try h.eval("list [.c type 4] [.c itemcget 4 -fill] [.c itemcget 4 -outline]"));
+    // The ink is inside the box of the layout, to 1 unit of the rounding.
+    try t.expectEqualStrings("1", try h.eval("lassign [.c bbox 1] a b c d; lassign [.c bbox 4] e f g k; expr {$e >= $a - 1 && $f >= $b && $g <= $c + 1 && $k <= $d + 1 && $k - $f > 20}"));
+    try t.expectEqualStrings("wrong # args: should be \".c path fromtext tagOrId\"", try h.evalError(".c path fromtext 1 2"));
 }
 
 test "canvas: pick follows the true shape, the transform, the state, and the halo" {

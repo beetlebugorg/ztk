@@ -1,0 +1,1 @@
+- **`CANVAS path fromtext`:** `CANVAS path fromtext TAGORID` makes a new path item of the glyph outlines of each text item, at the places of the paint, turned by `-angle` and `-transform`. The outlines come from the draw API (`src/draw/glyphs.zig`) (#1263).
