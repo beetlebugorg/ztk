@@ -126,7 +126,7 @@ fn forgetWidget(s: *Widget) void {
         e.managed = false;
     }
     if (s.manager == &manager) s.manager = null;
-    layout.setMapped(s, false);
+    layout.unmapForgotten(s);
     // The widgets placed in a descendant of `s` look at this flag.
     s.dirty.layout = true;
     s.toplevel().dirty.paint = true;

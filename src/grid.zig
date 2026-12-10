@@ -518,7 +518,7 @@ fn forgetWidget(s: *Widget) void {
         cell.managed = false;
     }
     s.manager = null;
-    layout.setMapped(s, false);
+    layout.unmapForgotten(s);
 }
 
 fn release(w: *Widget) void {

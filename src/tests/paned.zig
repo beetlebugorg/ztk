@@ -338,9 +338,8 @@ test "ttk::panedwindow: weights at the edge of 64 bits share the space as equal 
     // The weight has its limit, and the two panes have the same width.
     try t.expectEqualStrings("1048576 1048576", try h.eval("list [.q pane .q.a -weight] [.q pane .q.b -weight]"));
     try t.expectEqualStrings("1", try h.eval("expr {abs([winfo width .q.a] - [winfo width .q.b]) <= 1 && [winfo width .q.a] > 100}"));
-    // A negative weight at the edge is a pane with no share.
-    _ = try h.eval(".q pane .q.a -weight -9223372036854775808; update");
-    try t.expectEqualStrings("1", try h.eval("expr {[winfo width .q.b] > [winfo width .q.a]}"));
+    // A negative weight is an error.
+    try t.expectEqualStrings("-weight must be nonnegative", try h.evalError(".q pane .q.a -weight -9223372036854775808"));
     // The classic paned window with sizes at the edge keeps its window small.
     _ = try h.eval(
         \\panedwindow .p -width 200 -height 60
@@ -354,4 +353,88 @@ test "ttk::panedwindow: weights at the edge of 64 bits share the space as equal 
         \\update
     );
     try t.expectEqualStrings("", h.err.items);
+}
+
+test "ttk::panedwindow: a pane unmaps with its panedwindow and maps again" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set log {}
+        \\pack [ttk::panedwindow .pw]
+        \\.pw add [ttk::button .pw.b]
+        \\bind .pw.b <Unmap> {lappend log unmap}
+        \\bind .pw.b <Map> {lappend log map}
+        \\update
+    );
+    try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .pw] [winfo ismapped .pw.b]"));
+    _ = try h.eval("pack forget .pw; update");
+    try t.expectEqualStrings("0 0", try h.eval("list [winfo ismapped .pw] [winfo ismapped .pw.b]"));
+    _ = try h.eval("pack .pw; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .pw] [winfo ismapped .pw.b]"));
+    // The events of the pane follow the container, as in Tk.
+    try t.expectEqualStrings("map unmap map", try h.eval("set log"));
+}
+
+test "ttk::panedwindow: a mapped pane keeps its request, an unmapped pane changes it" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::panedwindow .pw -orient vertical
+        \\frame .pw.f1 -width 100 -height 50
+        \\frame .pw.f2 -width 100 -height 50
+        \\.pw add .pw.f1
+        \\.pw add .pw.f2
+    );
+    // Before the map, a new request of a pane is taken.
+    _ = try h.eval(".pw.f1 configure -height 70; update idletasks");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqheight .pw] >= 120}"));
+    _ = try h.eval("pack .pw; update");
+    const before = try h.eval("winfo reqheight .pw");
+    // After the map, a new request along the axis is denied.
+    _ = try h.eval(".pw.f1 configure -height 30; update");
+    try t.expectEqualStrings(before, try h.eval("winfo reqheight .pw"));
+}
+
+test "ttk::panedwindow: add takes a pane from pack" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::panedwindow .pw
+        \\ttk::frame .pw.f1
+        \\pack .pw.f1
+        \\.pw add .pw.f1
+        \\update
+    );
+    try t.expectEqualStrings("panedwindow", try h.eval("winfo manager .pw.f1"));
+    try t.expectEqualStrings(".pw.f1", try h.eval(".pw panes"));
+}
+
+test "ttk::panedwindow: sashpos works from -height before the map" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::panedwindow .pw -orient vertical
+        \\foreach i {1 2 3 4} {frame .pw.f$i -width 20 -height 5; .pw add .pw.f$i}
+        \\.pw configure -height 120
+        \\.pw sashpos 0 30
+        \\.pw sashpos 1 60
+        \\.pw sashpos 2 90
+    );
+    try t.expectEqualStrings("30 60 90", try h.eval("list [.pw sashpos 0] [.pw sashpos 1] [.pw sashpos 2]"));
 }
