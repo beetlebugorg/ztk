@@ -182,6 +182,12 @@ proc ::ztk::dialog::Wait {w focus} {
         }
     }
     catch {grab $w}
+    # A script that destroys the dialog ends the wait with no answer.
+    # The + keeps the binding that drops the scrim of a dialog in a window,
+    # and a dialog that comes back, as the one of Motif, gets it once.
+    if {[string first ::ztk::dialog::Gone [bind $w <Destroy>]] < 0} {
+        bind $w <Destroy> +[list ::ztk::dialog::Gone $w %W]
+    }
     if {$focus ne "" && [winfo exists $focus]} { focus $focus }
     set code [catch {
         while {$answer eq "\0"} {
@@ -200,6 +206,11 @@ proc ::ztk::dialog::Wait {w focus} {
     return $result
 }
 
+proc ::ztk::dialog::Gone {w W} {
+    variable answer
+    if {$W eq $w && $answer eq "\0"} { set answer "" }
+}
+
 # A text of a dialog in the locale of msgcat, from the messages of the
 # namespace ::tk, as in the dialogs of Tk: an app translates "Cancel"
 # with `namespace eval ::tk {msgcat::mcset de Cancel Abbrechen}`. With
@@ -209,20 +220,24 @@ proc ::ztk::dialog::Mc {text} {
     return [namespace eval ::tk [list ::msgcat::mc $text]]
 }
 
-# The row of buttons at the bottom right. Each item is {name label}.
-# The label goes through Mc. The default button has the style class
-# primary.
-proc ::ztk::dialog::Buttons {w items default} {
+# The row of buttons $w.bot at the bottom right. Each item is {name
+# label}. The label goes through Mc. The default button has the style
+# class primary. Each button is $w.PREFIXNAME, as $w.bot.ok for the
+# prefix `bot.`, or $w.ok and $w.button0, the names of the buttons of
+# the message box and of tk_dialog in Tk, which the row holds with
+# `pack -in`.
+proc ::ztk::dialog::Buttons {w items default {prefix bot.}} {
     frame $w.bot
     ::ztk::class $w.bot add dialog-buttons
     set first ""
     foreach {name text} $items {
-        button $w.bot.$name -text [Mc $text] -command [list set ::ztk::dialog::answer $name]
-        if {$name eq $default} { ::ztk::class $w.bot.$name add primary }
-        if {$first eq ""} { set first $w.bot.$name }
+        set b $w.$prefix$name
+        button $b -text [Mc $text] -command [list set ::ztk::dialog::answer $name]
+        if {$name eq $default} { ::ztk::class $b add primary }
+        if {$first eq ""} { set first $b }
     }
     foreach name [lreverse [dict keys $items]] {
-        pack $w.bot.$name -side right -padx {6 0}
+        pack $w.$prefix$name -in $w.bot -side right -padx {6 0}
     }
     pack $w.bot -side bottom -fill x -padx 16 -pady {8 14}
     bind $w <Key-Return> {
@@ -235,7 +250,29 @@ proc ::ztk::dialog::Buttons {w items default} {
 # ---- tk_messageBox ----
 
 proc tk_messageBox {args} {
-    set opts [::ztk::dialog::Options {-default "" -detail "" -icon info -message "" -parent . -title "" -type ok} $args]
+    set opts [::ztk::dialog::MessageOptions $args]
+    dict with opts {}
+    # A backend with native message boxes shows its own.
+    if {[info commands ::ztk::priv::nativemessagebox] ne ""} {
+        return [::ztk::priv::nativemessagebox ${-type} ${-icon} ${-title} ${-message} ${-detail} ${-default} ${-parent}]
+    }
+    return [::ztk::dialog::MessageRun $opts]
+}
+
+# Tk on X11 has its message box in Tcl as tk::MessageBox, which
+# tk_messageBox calls, and Tk on Windows and macOS has none. ztk has it
+# where it draws the message box itself.
+if {[info commands ::ztk::priv::nativemessagebox] eq ""} {
+    namespace eval ::tk {}
+    proc ::tk::MessageBox {args} {
+        return [::ztk::dialog::MessageRun [::ztk::dialog::MessageOptions $args]]
+    }
+}
+
+# The options of a message box, checked, with -default filled in and
+# `items`, the names and the labels of its buttons.
+proc ::ztk::dialog::MessageOptions {argv} {
+    set opts [::ztk::dialog::Options {-default "" -detail "" -icon info -message "" -parent . -title "" -type ok} $argv]
     dict with opts {}
     set types {
         abortretryignore {abort Abort retry Retry ignore Ignore}
@@ -259,12 +296,16 @@ proc tk_messageBox {args} {
     } else {
         set -default [lindex $items 0]
     }
-    # A backend with native message boxes shows its own.
-    if {[info commands ::ztk::priv::nativemessagebox] ne ""} {
-        return [::ztk::priv::nativemessagebox ${-type} ${-icon} ${-title} ${-message} ${-detail} ${-default} ${-parent}]
-    }
+    dict set opts -default ${-default}
+    dict set opts items $items
+    return $opts
+}
+
+# Shows the message box that ztk draws and gives the answer.
+proc ::ztk::dialog::MessageRun {opts} {
+    dict with opts {}
     set w [::ztk::dialog::MessageBox ${-parent} ${-title} ${-icon} ${-message} ${-detail} $items ${-default}]
-    return [::ztk::dialog::Wait $w $w.bot.${-default}]
+    return [::ztk::dialog::Wait $w $w.${-default}]
 }
 
 # Builds the window of a message box and gives its path. The Escape key
@@ -277,7 +318,7 @@ proc ::ztk::dialog::MessageBox {parent title icon message detail items default} 
         if {$c in $names} { $w.__cancel configure -command [list set ::ztk::dialog::answer $c]; break }
     }
     bind $w <Key-Escape> [list $w.__cancel invoke]
-    ::ztk::dialog::Buttons $w $items $default
+    ::ztk::dialog::Buttons $w $items $default ""
     frame $w.top
     set glyph [dict get {error ! info i question ? warning !} $icon]
     label $w.top.icon -text $glyph
@@ -299,25 +340,48 @@ proc ::ztk::dialog::MessageBox {parent title icon message detail items default} 
 
 proc tk_dialog {w title text bitmap default args} {
     ::ztk::dialog::Toplevel $w . $title
+    # The bitmap is $w.bitmap, as in Tk, which gives the error of an
+    # unknown bitmap before the dialog shows.
+    if {$bitmap ne "" && [catch {label $w.bitmap -bitmap $bitmap} msg]} {
+        destroy $w
+        return -code error $msg
+    }
     $w.__cancel configure -command [list set ::ztk::dialog::answer -1]
     set items {}
     set i 0
     foreach s $args { lappend items $i $s; incr i }
-    ::ztk::dialog::Buttons $w $items $default
+    # The buttons are $w.button0, $w.button1, and so on, as in Tk.
+    ::ztk::dialog::Buttons $w $items $default button
     frame $w.top
+    if {$bitmap ne ""} {
+        pack $w.bitmap -in $w.top -side left -anchor n -padx {0 14}
+        raise $w.bitmap
+    }
     # The message is $w.msg, as in Tk, so a script can configure it.
     ttk::label $w.msg -text $text -justify left -anchor w -wraplength 320
     ::ztk::class $w.msg add dialog-message
     pack $w.msg -in $w.top -side top -anchor w -fill x
     pack $w.top -side top -fill both -expand 1 -padx 18 -pady {18 4}
-    bind $w <Key-Return> {
-        set f [focus]
-        if {[winfo class $f] in {Button TButton}} { $f invoke }
-    }
+    # Return invokes the button with the focus, or else the default one.
+    bind $w <Key-Return> [list ::ztk::dialog::DialogReturn $w $default]
     set focus ""
-    if {$default >= 0 && [winfo exists $w.bot.$default]} { set focus $w.bot.$default }
+    if {[string is integer -strict $default] && $default >= 0 && [winfo exists $w.button$default]} {
+        set focus $w.button$default
+    }
     if {$focus eq ""} { set focus $w }
-    return [::ztk::dialog::Wait $w $focus]
+    # A dialog that a script destroys gives -1, as in Tk.
+    set r [::ztk::dialog::Wait $w $focus]
+    if {$r eq ""} { return -1 }
+    return $r
+}
+
+proc ::ztk::dialog::DialogReturn {w default} {
+    set f [focus]
+    if {$f ne "" && [winfo class $f] in {Button TButton}} {
+        $f invoke
+    } elseif {[string is integer -strict $default] && [winfo exists $w.button$default]} {
+        $w.button$default invoke
+    }
 }
 
 # ---- tk_chooseColor ----

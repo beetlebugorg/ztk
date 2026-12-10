@@ -22,7 +22,7 @@ cmds.test	6	6	0	0	0	ok
 color.test	21	4	0	17	0	ok
 config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
-dialog.test	6	2	4	0	0	ok
+dialog.test	6	6	0	0	0	ok
 embed.test	7	2	3	2	0	ok
 entry.test	294	244	17	33	0	ok
 event.test	19	18	0	1	0	ok
@@ -47,7 +47,7 @@ menu.test	536	492	35	9	0	ok
 menuDraw.test	65	54	3	8	0	ok
 menubut.test	106	83	7	16	0	ok
 message.test	52	50	2	0	0	ok
-msgbox.test	63	16	45	2	0	ok
+msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
 option.test	104	75	28	1	0	ok

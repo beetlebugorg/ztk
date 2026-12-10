@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,354 of the tests do not apply to ztk. Of the 8,872 tests that apply, 7,170 pass (80.8 %) and 1,702 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,354 of the tests do not apply to ztk. Of the 8,872 tests that apply, 7,219 pass (81.4 %) and 1,653 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,18 +10,18 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,226 | 100.0 % |
 | Tests that apply | 8,872 | 86.8 % |
-| Pass | 7,170 | 70.1 % |
-| Open | 1,702 | 16.6 % |
+| Pass | 7,219 | 70.6 % |
+| Open | 1,653 | 16.2 % |
 | Do not apply | 1,354 | 13.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 7,170 |
-| Bug | Yes | A bug in ztk. | 1,215 |
+| Pass | Yes | The test passes. | 7,219 |
+| Bug | Yes | A bug in ztk. | 1,167 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 200 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 287 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 286 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 550 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 547 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
@@ -33,11 +33,11 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Dialogs | 8 | 203 | 95 | 98 | 0 | 10 | 46.8 % |
 | Window manager | 6 | 536 | 251 | 217 | 3 | 65 | 46.8 % |
 | Images | 6 | 270 | 139 | 34 | 25 | 72 | 51.5 % |
 | Clipboard and selection | 5 | 216 | 116 | 68 | 26 | 6 | 53.7 % |
 | Events and bindings | 6 | 686 | 387 | 151 | 107 | 41 | 56.4 % |
+| Dialogs | 8 | 203 | 144 | 50 | 0 | 9 | 70.9 % |
 | Fonts | 4 | 324 | 233 | 69 | 11 | 11 | 71.9 % |
 | ttk widgets | 17 | 488 | 364 | 91 | 2 | 31 | 74.6 % |
 | Core, options, and send | 20 | 484 | 396 | 56 | 21 | 11 | 81.8 % |
@@ -62,9 +62,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `imgPPM.test` | Images | 34 | 6 | 3 | 0 | 25 | 17.6 % |
 | `ttk/labelframe.test` | ttk widgets | 19 | 4 | 11 | 0 | 4 | 21.1 % |
 | `safePrimarySelection.test` | Clipboard and selection | 60 | 14 | 22 | 24 | 0 | 23.3 % |
-| `msgbox.test` | Dialogs | 61 | 16 | 45 | 0 | 0 | 26.2 % |
 | `window.test` | Core, options, and send | 13 | 4 | 9 | 0 | 0 | 30.8 % |
-| `dialog.test` | Dialogs | 6 | 2 | 3 | 0 | 1 | 33.3 % |
 | `embed.test` | Window manager | 5 | 2 | 0 | 0 | 3 | 40.0 % |
 | `unixWm.test` | Window manager | 207 | 88 | 119 | 0 | 0 | 42.5 % |
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
@@ -141,8 +139,10 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `cmds.test` | Core, options, and send | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `color.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
 | `config.test` | Core, options, and send | 27 | 27 | 0 | 0 | 0 | 100.0 % |
+| `dialog.test` | Dialogs | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `event.test` | Events and bindings | 18 | 18 | 0 | 0 | 0 | 100.0 % |
 | `get.test` | Core, options, and send | 15 | 15 | 0 | 0 | 0 | 100.0 % |
+| `msgbox.test` | Dialogs | 61 | 61 | 0 | 0 | 0 | 100.0 % |
 | `obj.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
 | `oldpack.test` | Geometry managers | 105 | 105 | 0 | 0 | 0 | 100.0 % |
 | `raise.test` | Window manager | 21 | 21 | 0 | 0 | 0 | 100.0 % |

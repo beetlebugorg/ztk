@@ -151,9 +151,9 @@ if (!jspi) {
 await sleep(600);
 const top = await tcl("list [winfo exists .__tk__messagebox] [winfo exists .bplain] [focus]");
 const busy = await evalJs("window.ztk.waiting");
-check(top === "1 1 .__tk__messagebox.bot.yes" && busy === true, `a tk_messageBox at the top of the main script shows and the script waits (${top}, ${busy})`);
+check(top === "1 1 .__tk__messagebox.yes" && busy === true, `a tk_messageBox at the top of the main script shows and the script waits (${top}, ${busy})`);
 await shot("top");
-await click(...(await center(".__tk__messagebox.bot.no")));
+await click(...(await center(".__tk__messagebox.no")));
 const topAfter = await waitFor("list $::top [winfo exists .__tk__messagebox]", "no 0");
 check(topAfter === "no 0", `a click on No ends the wait, and the main script goes on with the answer (${topAfter})`);
 
@@ -176,7 +176,7 @@ for (const [type, action, want, focus] of cases) {
   const m = ".__tk__messagebox";
   const state = await tcl(`list [winfo exists ${m}] [winfo toplevel ${m}] [grab current] [focus] $::after`);
   const layers = await evalJs(`document.querySelectorAll("[data-ztk-layers] canvas").length`);
-  check(state === `1 ${m} ${m} ${m}.bot.${focus} ${before}` && layers === 1, `${type}: the dialog shows on its layer with the grab and the focus on ${focus}, and the binding waits (${state}, ${layers} layer)`);
+  check(state === `1 ${m} ${m} ${m}.${focus} ${before}` && layers === 1, `${type}: the dialog shows on its layer with the grab and the focus on ${focus}, and the binding waits (${state}, ${layers} layer)`);
   await shot(`messagebox-${type}-${n++}`);
   // A click on another button of the app, under the grab of the dialog, invokes no command.
   const [px, py] = await center(".bplain");
@@ -186,8 +186,8 @@ for (const [type, action, want, focus] of cases) {
   for (const a of action.split(" ")) {
     if (a === "Enter" || a === "Escape" || a === "Tab") await key(a);
     else if (a === "ShiftTab") await key("Tab", true);
-    else if (a === "click") await click(...(await center(`${m}.bot.${action.split(" ")[1]}`)));
-    else if (a === "tap") await tap(...(await center(`${m}.bot.${action.split(" ")[1]}`)));
+    else if (a === "click") await click(...(await center(`${m}.${action.split(" ")[1]}`)));
+    else if (a === "tap") await tap(...(await center(`${m}.${action.split(" ")[1]}`)));
     await sleep(120);
   }
   const got = await waitFor("list $::answer $::after [winfo exists .__tk__messagebox] [grab current]", `${want} ${before + 1} 0 {}`);
@@ -199,7 +199,7 @@ for (const [type, action, want, focus] of cases) {
   const [bx, by] = await center(".bdialog");
   await click(bx, by);
   await sleep(500);
-  check(await tcl("list [winfo exists .d] [focus]") === "1 .d.bot.1", "tk_dialog shows with the focus on its default button");
+  check(await tcl("list [winfo exists .d] [focus]") === "1 .d.button1", "tk_dialog shows with the focus on its default button");
   await shot("tk_dialog");
   await key("Tab");
   await sleep(100);
