@@ -53,6 +53,11 @@ pub fn takeFrame(_: *View, _: *std.ArrayListUnmanaged(u8), _: std.mem.Allocator)
     return null;
 }
 
+/// No frame comes, so no wait (`cef.awaitSize`).
+pub fn awaitSize(_: *View, _: u32, _: u32, _: u32) bool {
+    return false;
+}
+
 /// No frame, so no part of one changed (`cef.lastDirty`).
 pub fn lastDirty(_: *View) ?[4]u32 {
     return null;
