@@ -623,16 +623,16 @@ fn atPoint(ptr: *anyopaque, x: i64, y: i64) Pos {
     return nearestChar(lk.w, x, y);
 }
 
-fn hiddenAt(ptr: *anyopaque, p: Pos, chars: bool) bool {
+fn hiddenAt(ptr: *anyopaque, p: Pos, skip: index.Skip) bool {
     const lk: *Lookup = @ptrCast(@alignCast(ptr));
-    return hidden(lk.w, p, chars);
+    return hidden(lk.w, p, skip);
 }
 
-/// True when the character at `p` is elided, or, with `chars`, is an
-/// embed: a character that `display chars` does not count.
-fn hidden(w: *Widget, p: Pos, chars: bool) bool {
-    if (chars and textembed.isEmbed(w, p)) return true;
-    return data(w).buf.tags.elided(p);
+/// True when a move or a count by `skip` leaves out the character at `p`:
+/// an embed for `any chars`, an elided character for `display indices`.
+fn hidden(w: *Widget, p: Pos, skip: index.Skip) bool {
+    if (skip != .elided and textembed.isEmbed(w, p)) return true;
+    return skip != .embeds and data(w).buf.tags.elided(p);
 }
 
 fn displayMove(ptr: *anyopaque, op: index.Display, p: Pos, n: i64) Pos {
@@ -671,7 +671,7 @@ fn clampMove(w: *Widget, p: Pos, m: i32, goal: i32) Pos {
 pub fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Pos {
     const s = try it.str(v);
     var lk: Lookup = .{ .w = w };
-    const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove, .hidden = hiddenAt };
+    const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove, .hidden = hiddenAt, .embeds = data(w).embeds.items.len > 0 };
     return index.parse(c, s) catch |e| switch (e) {
         error.BadIndex => it.fail("bad text index \"{s}\"", .{s}),
         error.NoTag => it.fail("text doesn't contain any characters tagged with \"{s}\"", .{lk.tag}),
@@ -720,6 +720,9 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         z = d.buf.last();
         if (a.ch == 0 and a.line > d.buf.first and a.line < d.buf.lineCount()) a = d.buf.backward(a, 1);
         if (a.line >= d.buf.lineCount()) a = z;
+        // A delete to the end removes the tags of the last newline. The
+        // newline stays.
+        for (d.buf.tags.order.items) |t| t.remove(w.app.gpa, z, d.buf.end()) catch {};
     }
     if (!a.lt(z)) return;
     if (recording(w)) {
@@ -729,10 +732,25 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         d.undo.record(w.app.gpa, .delete, a, out.items, autoSep(w), maxUndo(w)) catch {};
         undoStackChanged(w);
     }
+    // Each view keeps the text at its top: a top in the range goes to the
+    // start of the range, and a top after it moves with the text.
+    const ps = peers(w);
+    var none = [0]?Pos{};
+    const tops: []?Pos = w.app.gpa.alloc(?Pos, ps.len) catch none[0..];
+    defer w.app.gpa.free(tops);
+    for (tops, ps[0..tops.len]) |*t, p| {
+        t.* = textview.topIndex(p);
+        if (t.*) |tp| {
+            if (!tp.lt(z)) t.* = if (tp.line == z.line) .{ .line = a.line, .ch = a.ch + tp.ch - z.ch } else .{ .line = tp.line - (z.line - a.line), .ch = tp.ch } else if (!tp.lt(a)) t.* = a;
+        }
+    }
+    _ = data(w);
     textembed.deleteIn(w, a, z);
     d.buf.delete(a, z);
     textembed.shiftDelete(w, a, z);
     textview.noteEdit(w, a.line, z.line - a.line + 1, 1);
+    for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
+    _ = data(w);
     setModified(w, true);
 }
 
@@ -757,7 +775,10 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     // newline) takes no text, as in Tk.
     if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
     const p = if (at.line >= d.buf.lineCount()) d.buf.last() else at;
+    // A text inside the selection makes the selection longer.
+    const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
+    if (in_sel) textbind.selectionChanged(w);
     textembed.shiftInsert(w, p, e);
     textview.noteEdit(w, p.line, 1, e.line - p.line + 1);
     setModified(w, true);
@@ -868,6 +889,13 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
         // The inverse of an insert is a delete, and the inverse of a
         // delete is an insert. A redo applies the action itself.
         const ins = (act.kind == .delete) != redo;
+        if (widget.commandWrapped(w)) {
+            // A wrapped command sees each edit of the undo, with the move
+            // of the insert cursor and `see`, as in Tk (text.test 8.22).
+            at = try replayVia(w, ins, act.pos, act.text);
+            if (!w.alive()) return true;
+            continue;
+        }
         if (ins) {
             at = try insertText(w, act.pos, act.text);
         } else {
@@ -892,6 +920,32 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     textview.see(w, at);
     undoStackChanged(w);
     return true;
+}
+
+/// Runs one edit of an undo through the command of the widget: `insert`
+/// or `delete`, then `mark set insert` and `see insert`. Gives the place
+/// of the insert cursor.
+fn replayVia(w: *Widget, ins: bool, p: Pos, s: []const u8) ztcl.Error!Pos {
+    const it = w.app.it;
+    const a = it.alloc();
+    const d = data(w);
+    var b1: [48]u8 = undefined;
+    var b2: [48]u8 = undefined;
+    const at = try a.dupe(u8, index.format(&b1, d.buf, p));
+    const e = if (ins) p else d.buf.forward(p, buffer.countChars(s));
+    const words: []const Value = if (ins)
+        &.{ .{ .str = w.path }, .{ .str = "insert" }, .{ .str = at }, .{ .str = s } }
+    else
+        &.{ .{ .str = w.path }, .{ .str = "delete" }, .{ .str = at }, .{ .str = try a.dupe(u8, index.format(&b2, d.buf, e)) } };
+    _ = try it.eval(try it.str(try ztcl.value.newList(a, words)));
+    if (!w.alive()) return p;
+    const to = if (ins) data(w).buf.forward(p, buffer.countChars(s)) else p;
+    const mark: []const Value = &.{ .{ .str = w.path }, .{ .str = "mark" }, .{ .str = "set" }, .{ .str = "insert" }, .{ .str = try a.dupe(u8, index.format(&b1, data(w).buf, to)) } };
+    _ = try it.eval(try it.str(try ztcl.value.newList(a, mark)));
+    if (!w.alive()) return to;
+    const see: []const Value = &.{ .{ .str = w.path }, .{ .str = "see" }, .{ .str = "insert" } };
+    _ = try it.eval(try it.str(try ztcl.value.newList(a, see)));
+    return to;
 }
 
 fn changed(w: *Widget) void {
@@ -1064,7 +1118,7 @@ fn countOne(w: *Widget, which: usize, p: Pos, z: Pos) i64 {
                 n = 0;
                 var q = lo;
                 while (q.lt(hi)) : (q = d.buf.forward(q, 1)) {
-                    if (!hidden(w, q, which == 1)) n += 1;
+                    if (!hidden(w, q, if (which == 1) .both else .elided)) n += 1;
                 }
             } else if (which < 2) for (d.embeds.items) |e| {
                 // `-chars` and `-displaychars` leave out the embeds.
@@ -1107,6 +1161,7 @@ fn cmdGet(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
     const a = it.alloc();
     var i: usize = 2;
+    var disp = false;
     while (i + 1 < argv.len) {
         const s = try it.str(argv[i]);
         if (std.mem.eql(u8, s, "--")) {
@@ -1114,6 +1169,7 @@ fn cmdGet(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             break;
         }
         if (s.len > 1 and prefix(s, "-displaychars")) {
+            disp = true;
             i += 1;
             continue;
         }
@@ -1124,10 +1180,21 @@ fn cmdGet(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     while (i < argv.len) : (i += 2) {
         const p = try getIndex(w, it, argv[i]);
         const z = if (i + 1 < argv.len) try getIndex(w, it, argv[i + 1]) else d.buf.forward(p, 1);
+        // A range that does not go forward gives no part.
+        if (!p.lt(z)) continue;
         var out: std.ArrayList(u8) = .empty;
-        if (p.lt(z)) try textembed.getText(w, p, z, &out, a);
+        if (disp and d.buf.tags.anyElide()) {
+            // `-displaychars` leaves out the elided characters.
+            var q = p;
+            while (q.lt(z)) {
+                const e = d.buf.forward(q, 1);
+                if (!hidden(w, q, .both)) try d.buf.get(q, e, &out, a);
+                q = e;
+            }
+        } else try textembed.getText(w, p, z, &out, a);
         try parts.append(a, .{ .str = out.items });
     }
+    if (parts.items.len == 0) return Value.empty;
     if (parts.items.len == 1) return parts.items[0];
     return try ztcl.value.newList(a, parts.items);
 }

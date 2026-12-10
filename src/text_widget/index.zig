@@ -44,26 +44,33 @@ pub const Ctx = struct {
     /// end of the display line of `p`.
     display: ?*const fn (ptr: *anyopaque, op: Display, p: Pos, n: i64) Pos = null,
     /// True when the character at `p` does not count in a move by
-    /// `display chars` (`chars` true) or `display indices`: an elided
-    /// character, or an embed for `display chars`.
-    hidden: ?*const fn (ptr: *anyopaque, p: Pos, chars: bool) bool = null,
+    /// True for a character that a move by `skip` does not count.
+    hidden: ?*const fn (ptr: *anyopaque, p: Pos, skip: Skip) bool = null,
+    /// False when the text has no embed: a move by `any chars` then
+    /// counts each character.
+    embeds: bool = false,
 };
+
+/// The characters that a move by characters does not count: the embeds
+/// for `any chars`, the elided characters for `display indices`, and both
+/// for `display chars`. `chars` and `indices` count each character.
+pub const Skip = enum { embeds, elided, both };
 
 /// Moves `n` characters that count from `p`, forwards for a positive
 /// `n`: past each character that `hidden` leaves out.
-fn displayStep(c: Ctx, p0: Pos, n: i64, chars: bool) Pos {
+fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
     const buf = c.buf;
     var p = p0;
     var k: u64 = @abs(n);
     if (n >= 0) {
         while (k > 0 and p.lt(buf.end())) {
-            if (!c.hidden.?(c.ptr, p, chars)) k -= 1;
+            if (!c.hidden.?(c.ptr, p, skip)) k -= 1;
             p = buf.forward(p, 1);
         }
     } else {
         while (k > 0 and buf.start().lt(p)) {
             const q = buf.backward(p, 1);
-            if (!c.hidden.?(c.ptr, q, chars)) k -= 1;
+            if (!c.hidden.?(c.ptr, q, skip)) k -= 1;
             p = q;
         }
     }
@@ -197,8 +204,10 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             i += n.n;
             var unit = word(s, &i);
             var disp = false;
+            var any = false;
             if (isSubmodifier(unit)) {
                 disp = isDisplay(unit);
+                any = !disp;
                 unit = word(s, &i);
             } else if (std.mem.startsWith(u8, unit, "display") and unit.len > 7) {
                 disp = true;
@@ -206,8 +215,9 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             }
             if (unit.len == 0) return error.BadIndex;
             const count: i64 = if (neg) -n.v else n.v;
-            if (disp and c.hidden != null and (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1))) {
-                p = displayStep(c, p, count, prefixOf(unit, "chars", 1));
+            const is_chars = prefixOf(unit, "chars", 1);
+            if (c.hidden != null and (disp or (any and is_chars and c.embeds)) and (is_chars or prefixOf(unit, "indices", 1))) {
+                p = displayStep(c, p, count, if (!disp) .embeds else if (is_chars) .both else .elided);
             } else if (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1)) {
                 p = if (count >= 0) buf.forward(p, @intCast(count)) else buf.backward(p, @abs(count));
             } else if (prefixOf(unit, "graphemes", 1)) {

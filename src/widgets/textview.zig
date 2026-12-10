@@ -240,7 +240,11 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
     const top = lineY(w, line);
     var k: usize = 0;
     while (k + 1 < para.lines.len and ty >= top + para.lines[k].y + para.lines[k].h) k += 1;
-    return .{ .line = line, .ch = tl.charAtX(w, para.lines[k], line, x - c.x + xoff, a) };
+    // A point above the content gives the left edge of the top display line,
+    // as in Tk: a drag above the window selects to the start (text.test
+    // 38.1).
+    const px = if (y < c.y) xoff else x - c.x + xoff;
+    return .{ .line = line, .ch = tl.charAtX(w, para.lines[k], line, px, a) };
 }
 
 /// The x offset of a position in its display line.
@@ -339,6 +343,24 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     text.repaintView(w);
     report(w);
     return Value.empty;
+}
+
+/// The position at the top left of the view, or null when the view shows
+/// the start of the text.
+pub fn topIndex(w: *Widget) ?Pos {
+    const d = text.data(w);
+    if (d.vy.pos <= 0) return null;
+    const c = text.content(w);
+    return nearest(w, c.x, c.y);
+}
+
+/// Puts the display line of `p` at the top of the view, or as near as the
+/// end of the text lets it, with no glide.
+pub fn setTop(w: *Widget, p: Pos) void {
+    const d = text.data(w);
+    w.app.ensureStyle(w);
+    sync(w);
+    d.vy.jump(d.vy.clampPos(@floatFromInt(yOf(w, p))));
 }
 
 /// The y of the top of the display line of a position, from the top of
