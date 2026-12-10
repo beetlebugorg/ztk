@@ -79,7 +79,7 @@ const slide: f32 = 6;
 const specs = options.withHidden(&([_]Spec{
     s("-height", "height", "Height", .string, "10"),
     s("-postcommand", "postCommand", "PostCommand", .script, ""),
-    s("-values", "values", "Values", .string, ""),
+    .{ .name = "-values", .db_name = "values", .db_class = "Values", .type = .string, .default = "", .check = checkValues },
 } ++ ttk.entry_common ++ entry.addition_specs), &entry.specs);
 
 const subs = [_][]const u8{ "bbox", "cget", "configure", "current", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
@@ -98,6 +98,14 @@ pub const class = ttk.derive(base, "ttk::combobox", "TCombobox", specs, &subs, "
 fn init(w: *Widget) anyerror!void {
     try entry.init(w);
     entry.dataOf(w).combo = true;
+}
+
+/// A `-values` text that is not a list is an error. The check runs in the
+/// parse step, so a bad text never reaches the slot. Tk does the same:
+/// ttkEntry.c, ComboboxCurrentCommand and the option table of the widget
+/// read `-values` with Tcl_ListObjLength, which sets TCL VALUE LIST.
+fn checkValues(_: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    _ = try it.list(.{ .str = text });
 }
 
 fn teardown(w: *Widget) void {
@@ -127,8 +135,16 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 2) return .{ .int = try currentIndex(w) };
         const list = try values(w);
         const t = try it.str(argv[2]);
-        const i: i64 = if (std.mem.eql(u8, t, "end")) @as(i64, @intCast(list.len)) - 1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return it.fail("Incorrect index {s}", .{t});
-        if (i < 0 or i >= list.len) return it.fail("Index {s} out of range", .{t});
+        // ttkEntry.c, ComboboxCurrentCommand: the name `end` or a unique
+        // prefix of it (Tcl_GetIndexFromObj) is the last index; an empty
+        // list gives the message of INDEX_END and the code IDX_RANGE.
+        const is_end = t.len > 0 and std.mem.startsWith(u8, "end", t);
+        const i: i64 = if (is_end) @as(i64, @intCast(list.len)) - 1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
+            return it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
+        if (i < 0 or i >= list.len) {
+            if (is_end) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"end\" out of range", .{});
+            return it.failCode("TTK COMBOBOX IDX_RANGE", "Index {s} out of range", .{t});
+        }
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(i)])));
         return Value.empty;
     }
