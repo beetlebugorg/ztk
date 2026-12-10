@@ -1,0 +1,5 @@
+- `selection get` gives the types of Tk: `TARGETS`, `TIMESTAMP`, `TK_APPLICATION`, and `TK_WINDOW`, unless the owner has a handler of that type. A get of `UTF8_STRING` uses the handler of `STRING`, and a get of another type needs a handler of that type.
+- `selection get` asks a handler for parts of 4000 characters, as Tk does. An error of the handler, or a destroy of the owner while it runs, makes the get fail, and the error of the handler is also a background error.
+- The destroy of a window drops its handlers and its ownership of each selection, so a new window with the same path has none.
+- `clipboard clear` and `clipboard append` take `CLIPBOARD` from the window that owns it with `selection own`, and run its command of the loss.
+- `selection` accepts a unique short form of each subcommand and option, the old forms `selection clear window`, `selection handle window command type format`, and `selection own window command`, and checks each window. Its errors have the messages and the `-errorcode` of Tk.

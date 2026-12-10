@@ -14,9 +14,6 @@ command selection {
 
         The entry, the text, and the listbox do not take the selection `PRIMARY` when the user selects text in them. A script reads the selected text of such a widget with the commands of the widget.
     }
-    difference {A widget with `-exportselection 1` does not own `PRIMARY` when the user or the script selects text in it, and `selection get` does not give that text. In Tk 8.6.16 on X11, the widget owns `PRIMARY`, and `selection own` gives the widget.}
-    difference {A subcommand needs its full name: `selection o` is an error. Tk 8.6.16 accepts a unique short form.}
-    difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK SELECTION NONE`.}
     see {{selection own} {selection handle} {selection get} clipboard}
     example {
         frame .f
@@ -27,8 +24,8 @@ command selection {
         selection own .f
         selection get
     } {selected text}
-    error {selection} {wrong # args: should be "selection sub ?arg ...?"} {TCL WRONGARGS}
-    error {selection exists} {bad option "exists": must be clear, get, handle, or own} NONE
+    error {selection} {wrong # args: should be "selection option ?arg ...?"} {TCL WRONGARGS}
+    error {selection exists} {bad option "exists": must be clear, get, handle, or own} {TCL LOOKUP INDEX option exists}
 
     subcommand own {
         synopsis {selection own ?-displayof WINDOW? ?-selection NAME?}
@@ -52,7 +49,7 @@ command selection {
             destroy .o2
             selection own
         } {}
-        error {selection own -cmd x .} {bad option "-cmd": must be -command, -displayof, or -selection} NONE
+        error {selection own -cmd x .} {bad option "-cmd": must be -command, -displayof, or -selection} {TCL LOOKUP INDEX option -cmd}
         option -command {
             value SCRIPT
             type script
@@ -118,7 +115,7 @@ command selection {
             selection clear
             list [selection own] $gone
         } {{} 1}
-        error {selection clear -foo 1} {bad option "-foo": must be -displayof, or -selection} NONE
+        error {selection clear -foo 1} {bad option "-foo": must be -displayof or -selection} {TCL LOOKUP INDEX option -foo}
         option -displayof {
             value WINDOW
             type window
@@ -167,7 +164,7 @@ command selection {
             selection own .h
             string length [selection get]
         } 6000
-        error {selection handle -foo 1 . x} {bad option "-foo": must be -format, -selection, or -type} NONE
+        error {selection handle -foo 1 . x} {bad option "-foo": must be -format, -selection, or -type} {TCL LOOKUP INDEX option -foo}
         option -format {
             value FORMAT
             type string
@@ -204,13 +201,13 @@ command selection {
             default STRING
             summary {The type of data that the handler gives.}
             description {
-                `selection get -type` runs the handler of that type. A get of `STRING` uses the handler of `STRING` and then the handler of `UTF8_STRING`.
+                `selection get -type` runs the handler of that type. A get of `UTF8_STRING` with no handler of it uses the handler of `STRING`, and the targets of an owner with a handler of `STRING` include `UTF8_STRING`.
             }
             example {
                 frame .h4
-                selection handle -type UTF8_STRING .h4 list
+                selection handle -type STRING .h4 list
                 selection own .h4
-                selection get
+                selection get -type UTF8_STRING
             } {0 4000}
             noerrors {Any name is a type.}
         }
@@ -234,8 +231,8 @@ command selection {
         error {
             selection clear
             selection get
-        } {PRIMARY selection doesn't exist or form "STRING" not defined} NONE
-        error {selection get -foo 1} {bad option "-foo": must be -displayof, -selection, or -type} NONE
+        } {PRIMARY selection doesn't exist or form "STRING" not defined} {TK SELECTION NONE}
+        error {selection get -foo 1} {bad option "-foo": must be -displayof, -selection, or -type} {TCL LOOKUP INDEX option -foo}
         option -displayof {
             value WINDOW
             type window
@@ -264,7 +261,7 @@ command selection {
                 clipboard append text
                 selection get -selection CLIPBOARD
             } text
-            error {selection get -selection SECONDARY} {SECONDARY selection doesn't exist or form "STRING" not defined} NONE
+            error {selection get -selection SECONDARY} {SECONDARY selection doesn't exist or form "STRING" not defined} {TK SELECTION NONE}
         }
         option -type {
             value TYPE

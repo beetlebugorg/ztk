@@ -100,6 +100,44 @@ fn checkWindow(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
     if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
 }
 
+/// `::ztk::priv::sel::serial window`: the serial of the widget, which
+/// differs for each widget that a script makes, or -1 when the window
+/// does not exist. The `selection` command of src/library/tk.tcl keeps
+/// it with an owner and a handler: a widget of the same path made after
+/// the destroy of the first gets neither, as in Tk.
+pub fn cmdSerial(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::sel::serial window");
+    const w = App.of(it).find(try it.str(argv[1])) orelse return .{ .int = -1 };
+    return .{ .int = @intCast(w.serial) };
+}
+
+/// Takes the selection CLIPBOARD from the window that owns it with
+/// `selection own` (src/library/tk.tcl), as `clipboard clear` and
+/// `clipboard append` of Tk do: the owner loses it, and its command of
+/// the loss runs at the global level.
+fn takeClipboard(app: *App) void {
+    const it = app.it;
+    if ((it.getVarOpt("::ztk::priv::sel::owner(CLIPBOARD)") catch null) == null) return;
+    const lost = it.getVarOpt("::ztk::priv::sel::lost(CLIPBOARD)") catch null;
+    const cmd = if (lost) |v| app.gpa.dupe(u8, it.str(v) catch "") catch return else "";
+    defer app.gpa.free(cmd);
+    _ = it.unsetVar("::ztk::priv::sel::owner(CLIPBOARD)") catch {};
+    _ = it.unsetVar("::ztk::priv::sel::oserial(CLIPBOARD)") catch {};
+    _ = it.unsetVar("::ztk::priv::sel::lost(CLIPBOARD)") catch {};
+    if (cmd.len > 0) app.callback(cmd);
+}
+
+/// True when the widget owns PRIMARY: the owner of the `selection`
+/// command of src/library/tk.tcl has its path and its serial.
+pub fn ownsPrimary(w: *const @import("widget.zig").Widget) bool {
+    const it = w.app.it;
+    const v = (it.getVarOpt("::ztk::priv::sel::owner(PRIMARY)") catch null) orelse return false;
+    if (!std.mem.eql(u8, it.str(v) catch "", w.path)) return false;
+    const sv = (it.getVarOpt("::ztk::priv::sel::oserial(PRIMARY)") catch null) orelse return false;
+    const n = it.int(sv) catch return false;
+    return n == @as(i64, @intCast(w.serial));
+}
+
 pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("clipboard option ?arg ...?");
@@ -129,6 +167,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 }
             }
             if (argv.len - i != 1) return it.wrongArgs("clipboard append ?-option value ...? data");
+            takeClipboard(app);
             app.clipboard.append(gpa, typ, try it.str(argv[i])) catch return error.OutOfMemory;
             publish(app);
             return Value.empty;
@@ -139,6 +178,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 _ = try option(it, try it.str(argv[2]), &.{"-displayof"}, "-displayof");
                 try checkWindow(app, it, try it.str(argv[3]));
             }
+            takeClipboard(app);
             app.clipboard.clear(gpa);
             publish(app);
             return Value.empty;

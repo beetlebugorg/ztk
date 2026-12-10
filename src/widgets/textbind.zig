@@ -107,9 +107,7 @@ pub fn exportSel(w: *Widget) void {
     const ex = options.get(w, "-exportselection").value;
     if (!(ex == .boolean and ex.boolean)) return;
     const it = w.app.it;
-    if (it.getVarOpt("::ztk::priv::sel::owner(PRIMARY)") catch null) |v| {
-        if (std.mem.eql(u8, it.str(v) catch "", w.path)) return;
-    }
+    if (@import("../clipboard.zig").ownsPrimary(w)) return;
     const a = w.app.gpa;
     const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::textLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::textFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
     defer a.free(script);
