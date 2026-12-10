@@ -1,0 +1,1 @@
+- **exit:** `exit` destroys the windows first, as the exit handler of Tk does, so their Destroy bindings run, and an `exit` in one of them gives the code of the process. A ztk on a shared headless display no longer crashes when its script goes on after `destroy .`.

@@ -379,6 +379,8 @@ pub const App = struct {
     /// The display that this app shares with other apps, or null
     /// (platform.Shared). main.zig sets it.
     shared_display: ?platform_mod.Shared = null,
+    /// True while `exit` destroys the windows before the process ends.
+    exiting: bool = false,
     /// The shortcuts of `ztk::hotkey`.
     hotkeys: @import("hotkey.zig").State = .{},
     /// The drop targets of `tkdnd::drop_target`.

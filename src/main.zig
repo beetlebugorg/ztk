@@ -1423,8 +1423,9 @@ fn mainHost(init: std.process.Init) !void {
         exit_display = shared;
         _ = it.eval("tk appname [tk appname]") catch {};
     };
+    // This runs after `app.deinit` (a defer below), so it does not touch
+    // the app.
     defer if (shared) |d| {
-        app.shared_display = null;
         exit_display = null;
         d.close();
     };
