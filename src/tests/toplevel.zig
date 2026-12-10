@@ -327,3 +327,19 @@ test "toplevel: with no propagation, the least size is that of Tk" {
     try t.expectEqual(@as(i32, 1), h.head.minSize(h.win).w);
     try t.expectEqualStrings("1 1", try h.eval("wm minsize ."));
 }
+
+test "toplevel: -use embeds a toplevel in a container of the same app" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f1 -container 1 -width 200 -height 50; pack .f1; toplevel .t1 -use [winfo id .f1] -width 150 -height 80; update");
+    // The container takes the size of the embedded toplevel, and a move does nothing.
+    _ = try h.eval("wm geometry .t1 +40+50; update");
+    try t.expectEqualStrings("150x80+0+0", try h.eval("wm geometry .t1"));
+    try t.expectEqualStrings("150 80", try h.eval("list [winfo width .f1] [winfo height .f1]"));
+    _ = try h.eval("wm geometry .t1 70x300; update");
+    try t.expectEqualStrings("70x300+0+0", try h.eval("wm geometry .t1"));
+    // The container goes back to its own size when the toplevel goes.
+    _ = try h.eval("destroy .t1; update");
+    try t.expectEqualStrings("200 50", try h.eval("list [winfo reqwidth .f1] [winfo reqheight .f1]"));
+}

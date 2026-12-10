@@ -1633,6 +1633,7 @@ pub const App = struct {
     /// A size of `wm geometry`, or the size of a toplevel that does not
     /// propagate, goes into the limits too, as in Tk.
     fn fitTop(app: *App, top: *widget.Widget, wms: anytype) void {
+        if (@import("embed.zig").fit(app, top)) return;
         const lim = wm_mod.sizeLimits(app, top);
         if (wms.geometry) |g| {
             const c = wm_mod.clampSize(g, lim);
