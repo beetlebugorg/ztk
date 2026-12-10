@@ -15,10 +15,10 @@ command scrollbar {
 
         The parent of PATHNAME must exist, and PATHNAME must not. A scrollbar is a `Scrollbar` in CSS and for the option database, and `ztk::class` gives it a style class for a stylesheet. The default `-orient` is `vertical`.
 
-        The modern scrollbar has a trough and a slider, and no arrows. The theme `classic` has the look of Tk on X11.
+        The modern scrollbar has a trough and a slider, and no arrows. In the themes of Tk (`classic`, `default`, `clam`, and `alt`), it has the look of Tk on X11: an arrow at each end, a square of `-width` and 1 pixel longer, and the trough between them.
     }
     returns {PATHNAME.}
-    difference {The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough. As in Tk, they divide by the length of the trough less 1.}
+    difference {The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough. As in Tk, they divide by the length of the trough less 1. In the themes of Tk, the scrollbar has the arrows of Tk.}
     difference {A new scrollbar gives `0.0 1.0` for `get`. Tk 8.6.16 gives `0 0 0 0`, the form of four numbers.}
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a widget command has the `-errorcode` `NONE`, and the error of a bad value of `-orient`, `-relief`, `-activerelief`, `-jump`, or a distance has another code than in Tk 8.6.16, such as `TCL LOOKUP INDEX orientation bogus` for `TK VALUE ORIENTATION`.}

@@ -21,6 +21,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const vpath = @import("../path.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
@@ -163,14 +164,24 @@ fn measure(w: *Widget) geom.Size {
 
 // ---- Geometry ----
 
-/// The trough along the axis: its start and its length.
-const Geo = struct { start: i32, len: i32, across: i32 };
+/// The trough along the axis: its start and its length, and the
+/// length of each arrow before and after it.
+const Geo = struct { start: i32, len: i32, across: i32, arrow: i32 = 0 };
+
+/// True for a `scrollbar` in a theme of Tk: it has the arrows of Tk.
+fn hasArrows(w: *const Widget) bool {
+    return w.app.classic_look and !w.class.ttk;
+}
 
 fn geo(w: *const Widget) Geo {
     const i = inset(w);
     const along = if (horizontal(w)) w.geom.w else w.geom.h;
-    const across = if (horizontal(w)) w.geom.h else w.geom.w;
-    return .{ .start = i, .len = @max(along - 2 * i, 0), .across = @max(across - 2 * i, 0) };
+    const across = @max((if (horizontal(w)) w.geom.h else w.geom.w) - 2 * i, 0);
+    const inner = @max(along - 2 * i, 0);
+    // An arrow of Tk is a square of the width, and 1 pixel longer; a
+    // short scrollbar has shorter arrows and no trough.
+    const arrow: i32 = if (hasArrows(w)) @min(across + 1, @divTrunc(inner, 2)) else 0;
+    return .{ .start = i + arrow, .len = inner - 2 * arrow, .across = across, .arrow = arrow };
 }
 
 /// The thumb from the fractions, in pixels from the start of the trough.
@@ -197,11 +208,14 @@ fn identify(w: *const Widget, x: i32, y: i32) Element {
     if (x < 0 or y < 0 or x >= w.geom.w or y >= w.geom.h) return .none;
     const g = geo(w);
     const d = data(w);
-    const p: f64 = @floatFromInt(alongOf(w, x, y) - g.start);
-    if (p < 0 or p >= @as(f64, @floatFromInt(g.len))) return .none;
-    // The border and the highlight across the scrollbar are no element.
-    const q = (if (horizontal(w)) y else x) - g.start;
+    // The border and the highlight around the scrollbar are no element.
+    const q = (if (horizontal(w)) y else x) - inset(w);
     if (q < 0 or q >= g.across) return .none;
+    const a = alongOf(w, x, y);
+    if (a < g.start - g.arrow or a >= g.start + g.len + g.arrow) return .none;
+    if (a < g.start) return .arrow1;
+    if (a >= g.start + g.len) return .arrow2;
+    const p: f64 = @floatFromInt(a - g.start);
     const t = thumb(g, d.first, d.last);
     if (p < t[0]) return .trough1;
     if (p < t[1]) return .slider;
@@ -210,6 +224,9 @@ fn identify(w: *const Widget, x: i32, y: i32) Element {
 
 fn fractionAt(w: *const Widget, x: i32, y: i32) f64 {
     const g = geo(w);
+    // A classic scrollbar with a trough of 1 pixel or less is at 0, as
+    // in Tk: its span is 0.
+    if (hasArrows(w) and g.len <= 1) return 0;
     if (g.len <= 0) return 0.5;
     const p: f64 = @floatFromInt(alongOf(w, x, y) - g.start);
     return std.math.clamp(p / troughSpan(w, g), 0, 1);
@@ -255,8 +272,13 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
     const trough = paint.partStyle(w, "trough", &d.trough).style;
     var th = paint.partStyle(w, "thumb", &d.thumb).style;
     th.background = thumbColor(w, &trough, th.background);
-    const tr: geom.Rect = if (hz) .{ .x = i, .y = i, .w = g.len, .h = g.across } else .{ .x = i, .y = i, .w = g.across, .h = g.len };
+    const all = g.len + 2 * g.arrow;
+    const tr: geom.Rect = if (hz) .{ .x = i, .y = i, .w = all, .h = g.across } else .{ .x = i, .y = i, .w = g.across, .h = all };
     try paint.styledBox(b, tr, &trough);
+    if (g.arrow > 0) {
+        try paintArrow(w, b, g, i, false, th.background);
+        try paintArrow(w, b, g, i, true, th.background);
+    }
     const f = shownFractions(w);
     // A view that shows all of its content has no thumb.
     if (f[0] <= 0 and f[1] >= 1 and !d.dragging) return;
@@ -266,17 +288,52 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
     const a0 = num.pxRound(t[0]);
     const a1 = num.pxRound(t[1]);
     const r: geom.Rect = if (hz)
-        .{ .x = i + a0 + pad.left, .y = i + pad.top, .w = @max(a1 - a0 - pad.horizontal(), 1), .h = @max(g.across - pad.vertical(), 1) }
+        .{ .x = g.start + a0 + pad.left, .y = i + pad.top, .w = @max(a1 - a0 - pad.horizontal(), 1), .h = @max(g.across - pad.vertical(), 1) }
     else
-        .{ .x = i + pad.left, .y = i + a0 + pad.top, .w = @max(g.across - pad.horizontal(), 1), .h = @max(a1 - a0 - pad.vertical(), 1) };
+        .{ .x = i + pad.left, .y = g.start + a0 + pad.top, .w = @max(g.across - pad.horizontal(), 1), .h = @max(a1 - a0 - pad.vertical(), 1) };
     const at = b.scene.quads.items.len;
     try paint.styledBox(b, r, &th);
     if (d.dragging and !d.moving) {
-        const origin: f32 = @floatCast(@as(f64, @floatFromInt((if (hz) b.off.x else b.off.y) + i)) + t[0] + d.drag_off);
+        const origin: f32 = @floatCast(@as(f64, @floatFromInt((if (hz) b.off.x else b.off.y) + g.start)) + t[0] + d.drag_off);
         const lo: f32 = @floatCast(-t[0]);
         const hi: f32 = @floatCast(@as(f64, @floatFromInt(g.len)) - t[1]);
         try app.addDrag(b, at, if (hz) 0 else 1, false, origin, lo, hi);
     }
+}
+
+/// Paints an arrow of Tk: a raised triangle that points away from the
+/// trough, at the start of the scrollbar, or at its end when `last`.
+fn paintArrow(w: *Widget, b: *scene.Builder, g: Geo, i: i32, last: bool, bg: geom.Color) !void {
+    const gpa = w.app.gpa;
+    const hz = horizontal(w);
+    const al: f32 = @floatFromInt(if (last) g.start + g.len else i);
+    const n: f32 = @floatFromInt(g.arrow);
+    const c0: f32 = @floatFromInt(i);
+    const m: f32 = @floatFromInt(g.across);
+    // Along and across: the tip, then the two corners of the base.
+    const tip: f32 = if (last) al + n - 1 else al + 1;
+    const base: f32 = if (last) al + 1 else al + n - 1;
+    const pts = [3][2]f32{ .{ tip, c0 + m / 2 }, .{ base, c0 + 1 }, .{ base, c0 + m - 1 } };
+    var xy: [3]vpath.Pt = undefined;
+    for (pts, 0..) |p, k| xy[k] = if (hz) .{ .x = p[0], .y = p[1] } else .{ .x = p[1], .y = p[0] };
+    var sh: vpath.Shape = .{};
+    defer sh.deinit(gpa);
+    try sh.contour(gpa, &xy);
+    try paint.fillShape(b, &sh, bg, 1);
+    // The light shade on the edges that face up and left, the dark one
+    // on the other edge: a raised relief.
+    const s = paint.shades(bg);
+    const lit_base = !last;
+    var e: vpath.Shape = .{};
+    defer e.deinit(gpa);
+    try e.stroke(gpa, &.{ xy[0], xy[1] }, 1, false);
+    if (lit_base) try e.stroke(gpa, &.{ xy[1], xy[2] }, 1, false);
+    try paint.fillShape(b, &e, s[0], 1);
+    var f: vpath.Shape = .{};
+    defer f.deinit(gpa);
+    try f.stroke(gpa, &.{ xy[2], xy[0] }, 1, false);
+    if (!lit_base) try f.stroke(gpa, &.{ xy[1], xy[2] }, 1, false);
+    try paint.fillShape(b, &f, s[1], 1);
 }
 
 /// The thumb on a -background of the script keeps 3 to 1 on its
