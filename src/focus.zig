@@ -213,8 +213,7 @@ fn viewable(w: *const Widget) bool {
 
 /// True when a traversal can stop at the widget.
 pub fn accepts(w: *const Widget) bool {
-    // A toplevel has -takefocus 0 by default, so a traversal passes it.
-    if (!viewable(w) or w.state.disabled or w.isToplevel()) return false;
+    if (!viewable(w) or w.state.disabled) return false;
     for (w.class.specs, w.opts) |sp, slot| {
         if (!std.mem.eql(u8, sp.name, "-takefocus")) continue;
         const text = if (slot.set) slot.text else sp.default;
@@ -222,7 +221,12 @@ pub fn accepts(w: *const Widget) bool {
         if (std.mem.eql(u8, text, "0")) return false;
         break;
     }
-    return w.class.focusable or w.app.bindings.hasKeyBinding(w.path);
+    // A toplevel with no -takefocus is passed by a traversal.
+    if (w.isToplevel()) return false;
+    // A key binding of the widget or of its class makes it take keys, as
+    // the manual page of the option -takefocus says.
+    const b = &w.app.bindings;
+    return w.class.focusable or b.hasKeyBinding(w.path) or b.hasKeyBinding(w.tk_class);
 }
 
 /// The next widget in depth-first order.

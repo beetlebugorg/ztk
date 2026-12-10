@@ -1113,8 +1113,10 @@ proc ::tk_focusPrev {w} {
 # or else a widget that is viewable, not disabled, and takes keys.
 proc ::tk::FocusOK {w} {
     if {![catch {$w cget -takefocus} value] && $value ni {"" 0 1}} {
+        # The answer of a script decides, also for a window that is not
+        # mapped.
         set value [uplevel #0 $value [list $w]]
-        if {$value ne ""} {return [expr {!!$value && [winfo viewable $w]}]}
+        if {$value ne ""} {return [expr {!!$value}]}
     }
     return [::ztk::priv::focus_ok $w]
 }
