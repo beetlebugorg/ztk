@@ -170,7 +170,7 @@ command font {
         description {
             Gives the six attributes of FONT, or the value of one OPTION. An attribute that the description does not give has its default, and a standard font gives the font of the theme. A size in pixels gives the size in points.
 
-            ztk checks `-displayof WINDOW` (it can be cut to `-d`) and CHAR, and they have no effect on the result. A name of X, such as `-adobe-times-medium-r-*-12-*`, gives its family, weight, slant, and size, as Tk does: a size in tenths of a point counts as a size in pixels.
+            ztk checks `-displayof WINDOW` (it can be cut to `-d`) and CHAR, and they have no effect on the result. A name of X, such as `-adobe-times-medium-r-*-12-*`, gives its family, weight, slant, and size, as Tk does: a size in tenths of a point counts as a size in pixels. So `-size` of `-adobe-times-medium-i-*-*-*-120-*` gives 12 pixels in points: 12 with a `tk scaling` of 1, and 9 with a `tk scaling` of 1.33.
         }
         returns {A list of options and values, or one value.}
         see {{font configure} {font metrics}}
@@ -178,7 +178,8 @@ command font {
         example {font actual {Helvetica 12} --} {-family Helvetica -size 12 -weight normal -slant roman -underline 0 -overstrike 0}
         example {font actual {Helvetica 12} -size --} 12
         example {font actual {Helvetica 12} -size} 12
-        example {font actual -adobe-times-medium-i-*-*-*-120-*} {-family times -size 12 -weight normal -slant italic -underline 0 -overstrike 0}
+        example {font actual -adobe-times-medium-i-*-*-*-120-* -family} Times
+        example {font actual -adobe-times-medium-i-*-*-*-120-* -slant} italic
         example {font actual TkFixedFont -family} {JetBrains Mono}
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS}
         error {font actual {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}

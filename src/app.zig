@@ -1776,9 +1776,20 @@ pub const App = struct {
     }
 
     /// The size that the options -width and -height of a toplevel give.
+    /// The options are read directly: the measure of a frame or a
+    /// toplevel gives its old request for a size of 0 by 0, and that
+    /// request is not an option size.
     fn optionSize(top: *widget.Widget) geom.Size {
-        const f = top.class.measure orelse return .{};
-        return f(top);
+        const options = @import("options.zig");
+        const ws = options.maybe(top, "-width") orelse {
+            const f = top.class.measure orelse return .{};
+            return f(top);
+        };
+        const hs = options.maybe(top, "-height") orelse return .{};
+        return .{
+            .w = if (ws.value == .pixels) ws.value.pixels else 0,
+            .h = if (hs.value == .pixels) hs.value.pixels else 0,
+        };
     }
 
     /// The least size of a toplevel: the size of `wm minsize`, or, with no
