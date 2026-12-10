@@ -24,6 +24,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | [widget-pages.md](widget-pages.md) | The shape of a widget page: the fixed size of its screenshot and its live snippet. |
 | [widget-reference.md](widget-reference.md) | The reference page of each widget: the bindings, the states, and the pictures of each option, drawn at each build of the site. |
 | [canvas-scene.md](canvas-scene.md) | The design of the canvas as the drawing of a vector app (#808): the state today, layers, groups, transforms, paths, paint, the view, snapping, the export, and the plan of tickets. |
+| [tk-child-interp.md](tk-child-interp.md) | The plan of Tk in a child interpreter: where the state of an app lives, the hub of the apps of a process, one event loop for all, embedding between apps, safe Tk, and the order of the PRs. |
 | [menus.md](menus.md) | The design of the menus: the native menus of macOS and Windows, and the drawn menus of Linux and the web. |
 | [platform-features.md](platform-features.md) | The plan of the platform features in ztk and in ztcl: the rules of the namespaces and of `ztk::has`, the features by priority, and the platform interface for them. |
 | [native-look.md](native-look.md) | The plan of a native look and feel on each platform (ztk#154): the native themes, the text of the system, the window chrome, the behavior, accessibility, and the pixel tests against native reference apps. |
