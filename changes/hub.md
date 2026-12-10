@@ -1,0 +1,1 @@
+- **The hub of the apps:** the Tk apps of a process share the backend and one event loop through a hub, the first step of Tk in a child interpreter (docs/dev/tk-child-interp.md). An app with no other app works as before.

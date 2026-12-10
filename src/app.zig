@@ -35,10 +35,14 @@ const atlas_mod = @import("text/atlas.zig");
 const event = @import("base/event.zig");
 const platform_mod = @import("platform/platform.zig");
 const Platform = platform_mod.Platform;
+const Hub = @import("hub.zig").Hub;
 const Widget = widget.Widget;
 const Class = widget.Class;
 
 pub const Options = struct {
+    /// The hub of the apps of the process, for an app after the first
+    /// (hub.zig). Null: the app makes the hub and owns it.
+    hub: ?*Hub = null,
     /// The class of ".". Tk uses the program name with a capital letter.
     root_class: []const u8 = "Ztk",
     /// With no embedded fonts (the web build): gives the bytes of the
@@ -390,6 +394,9 @@ pub const App = struct {
     /// The display that this app shares with other apps, or null
     /// (platform.Shared). main.zig sets it.
     shared_display: ?platform_mod.Shared = null,
+    /// The hub of the apps of the process (hub.zig), and whether this app made it.
+    hub: *Hub = undefined,
+    hub_owned: bool = false,
     /// True while `exit` destroys the windows before the process ends.
     exiting: bool = false,
     /// The shortcuts of `ztk::hotkey`.
@@ -496,9 +503,15 @@ pub const App = struct {
         errdefer gpa.free(rc);
         const an = try gpa.dupe(u8, opts.app_name);
         errdefer gpa.free(an);
+        // The first app makes the hub of the process and owns it; another
+        // app of the process joins the hub of `opts.hub`.
+        const hub = opts.hub orelse try Hub.create(gpa);
+        errdefer if (opts.hub == null) hub.destroy();
+        try hub.add(app);
+        errdefer hub.remove(app);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa) };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
         app.env.dark = opts.dark;
         app.env.coarse = opts.platform.touch;
         // With no --dark, the scheme follows the system when the backend gives it.
@@ -506,14 +519,17 @@ pub const App = struct {
         app.followMotion();
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
-        app.platform.setLiveResize(.{ .ctx = app, .call = liveResize, .tick = liveTick });
-        app.platform.setAccessTree(.{ .ctx = app, .call = accessTree, .act = accessAct, .value = accessValue, .set_value = accessSetValue });
+        // The callbacks of the backend go through the hub to the app of the window.
+        if (app.hub_owned) {
+            app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
+            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+        }
         return app;
     }
 
     /// A window at a new size during the live resize of the system: the
     /// resize, then one frame at once, inside the loop of the system.
-    fn liveResize(ctx: *anyopaque, w: *platform_mod.Window, size: geom.Size) void {
+    pub fn liveResize(ctx: *anyopaque, w: *platform_mod.Window, size: geom.Size) void {
         const app: *App = @ptrCast(@alignCast(ctx));
         app.handleEvent(.{ .resize = .{ .window = w, .size = size } });
         const top = app.topOfWindow(w) orelse return;
@@ -529,7 +545,7 @@ pub const App = struct {
     /// of a web view at the new size, then a frame of the window when it
     /// changed. The loop of ztk does not run during the modal loop of the
     /// system, so this is the only way such work runs during a drag.
-    fn liveTick(ctx: *anyopaque, w: *platform_mod.Window) void {
+    pub fn liveTick(ctx: *anyopaque, w: *platform_mod.Window) void {
         const app: *App = @ptrCast(@alignCast(ctx));
         if (app.inbox_pending.swap(false, .acquire)) {
             if (app.inbox_drain) |f| _ = f(app);
@@ -542,7 +558,7 @@ pub const App = struct {
 
     /// The function of `setAccessTree`: the accessible nodes of the
     /// window `w`, for the screen readers of the system.
-    fn accessTree(ctx: *anyopaque, w: *platform_mod.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(platform_mod.AccessNode)) void {
+    pub fn accessTree(ctx: *anyopaque, w: *platform_mod.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(platform_mod.AccessNode)) void {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return;
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
@@ -840,6 +856,9 @@ pub const App = struct {
         @import("grab.zig").deinit(app);
         app.gpa.free(app.root_class);
         app.gpa.free(app.app_name);
+        app.hub.remove(app);
+        // The owner goes last: the apps of child interpreters end first.
+        if (app.hub_owned) app.hub.destroy();
         app.gpa.destroy(app);
     }
 
@@ -2259,6 +2278,7 @@ pub const App = struct {
         app.enter();
         defer app.leave();
         app.platform.poll(app.gpa, &app.events) catch return error.OutOfMemory;
+        app.hub.route(app);
         dispatch.collapse(&app.events, app.event_head);
         // The requests of the other apps of a shared display.
         if (app.shared_display) |sh| sh.vt.serve(sh.ctx);
@@ -2316,7 +2336,7 @@ pub const App = struct {
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         if (try app.pass()) return true;
         if (!wait) return false;
-        var timeout = app.loop.nextTimeoutUs();
+        var timeout = if (app.hub.apps.items.len > 1) app.hub.nextTimeoutUs(app.loop.nextTimeoutUs()) else app.loop.nextTimeoutUs();
         // A channel with a handler can become ready at any time: the wait
         // ends after 5 ms to look at it again.
         if (ztcl.event.hasWatches(app.it)) timeout = @min(timeout orelse 5000, 5000);
@@ -2337,7 +2357,12 @@ pub const App = struct {
         }
         if (timeout == null and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
         app.platform.wait(timeout);
-        return app.pass();
+        var ran = try app.pass();
+        // The other apps of the process: their events and timers.
+        if (app.hub.apps.items.len > 1) for (app.hub.apps.items) |a| if (a != app) {
+            if (try a.pass()) ran = true;
+        };
+        return ran;
     }
 
     /// Sets the message hook of the main thread of ztcl to the wake of

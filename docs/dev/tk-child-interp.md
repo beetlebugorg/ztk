@@ -37,6 +37,12 @@ Each piece of state is already in `App`, and no global holds a widget. A second 
 5. **The ids of windows.** `winfo id` is unique in the process. `toplevel -use ID` and `embed.zig` look for the container in every app of the hub, so a child can embed its `.` or a toplevel in a container of the parent.
 6. **A safe child.** `safe::loadTk` loads Tk with the commands of Tk that `safe.tcl` keeps. The other commands are hidden, as `safe.tcl` hides them. A safe child gets no `wm` and no `send`, and its `.` is embedded (`-use`) when the parent gives a container.
 
+## The rules for each PR
+
+1. **Capabilities.** A child app never has more capabilities than its parent. It has no clipboard, file dialogs, `send`, or tray unless the parent has them, and a safe child gets only what `safe::loadTk` allows.
+2. **Limits.** The memory and compute limits of the child interpreter cover its app too. A child that hits a limit cannot crash the parent or the hub.
+3. **The end.** `interp delete` of the child destroys its app and its windows with no leak, and a test checks it.
+
 ## The order of the work
 
 Each step is one PR. Before each PR, the full Tk suite must lose no test that passed.
