@@ -715,11 +715,31 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
     variable fontchooser
     switch -- $sub {
         configure {
-            if {[llength $args] == 0} {return [array get fontchooser]}
-            if {[llength $args] == 1} {return $fontchooser([lindex $args 0])}
-            foreach {k v} $args {
-                if {![info exists fontchooser($k)] || $k eq "-visible"} {
-                    return -code error "bad option \"$k\": must be -command, -font, -parent, or -title"
+            # As FontchooserConfigureCmd of Tk's macosx/tkMacOSXDialog.c:
+            # all the options in a dict, the value of one option, or the
+            # pairs to set, each checked before it is set.
+            set names {-parent -title -font -command -visible}
+            if {[llength $args] == 0} {
+                set d {}
+                foreach k $names {dict set d $k $fontchooser($k)}
+                return $d
+            }
+            for {set i 0} {$i < [llength $args]} {incr i 2} {
+                set k [tcl::prefix match -message option $names [lindex $args $i]]
+                if {[llength $args] == 1} {return $fontchooser($k)}
+                if {$i + 1 == [llength $args]} {
+                    return -code error -errorcode {TK FONTDIALOG VALUE} "value for \"[lindex $args $i]\" missing"
+                }
+                set v [lindex $args $i+1]
+                switch -- $k {
+                    -visible {
+                        return -code error -errorcode {TK FONTDIALOG READONLY} "cannot change read-only option \"-visible\": use the show or hide command"
+                    }
+                    -parent {
+                        if {![winfo exists $v]} {
+                            return -code error -errorcode [list TK LOOKUP WINDOW $v] "bad window path name \"$v\""
+                        }
+                    }
                 }
                 set fontchooser($k) $v
             }

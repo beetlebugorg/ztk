@@ -1,0 +1,1 @@
+- **`tk fontchooser configure` checks its options as Tk does:** an option can be a prefix, `-visible` is in the list and is read-only, a missing value gives `value for "-font" missing`, `-parent` must be a window, and the result with no option is a dict in the order of Tk. Tk's fontchooser.test passes (9 of 9 that apply).

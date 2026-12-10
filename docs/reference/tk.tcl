@@ -195,7 +195,10 @@ command tk {
             tk fontchooser show
             tk fontchooser configure -visible
         } 1 -note {The headless backend has no font dialog, so `show` only sets `-visible`.}
-        error {tk fontchooser configure -size 12} {bad option "-size": must be -command, -font, -parent, or -title} NONE
+        error {tk fontchooser configure -size 12} {bad option "-size": must be -parent, -title, -font, -command, or -visible} {TCL LOOKUP INDEX option -size}
+        error {tk fontchooser configure -parent . -title} {value for "-title" missing} {TK FONTDIALOG VALUE}
+        error {tk fontchooser configure -visible 1} {cannot change read-only option "-visible": use the show or hide command} {TK FONTDIALOG READONLY}
+        error {tk fontchooser configure -parent .nosuch} {bad window path name ".nosuch"} {TK LOOKUP WINDOW .nosuch}
         error {tk fontchooser open} {unknown or ambiguous subcommand "open": must be configure, hide, or show} NONE
     }
 
