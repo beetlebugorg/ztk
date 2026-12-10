@@ -2218,6 +2218,7 @@ filebox.test	pass	filebox-2.4-0
 filebox.test	pass	filebox-2.5-0	
 filebox.test	pass	filebox-2.6-0	
 filebox.test	pass	filebox-3.1-0	
+filebox.test	blocked	*	80: exit 1
 focus.test	pass	focus-1.1	
 focus.test	skip	focus-1.2	altDisplay
 focus.test	pass	focus-1.3	
@@ -2494,7 +2495,7 @@ font.test	fail	font-24.8	code 0/0,2: 0 1 | want: 1 1
 font.test	fail	font-24.9	code 2/0,2: 0 1 0 1 | want: 1 1 1 1
 font.test	fail	font-24.10	code 2/0,2: 0 1 0 0 | want: 1 1 1 1
 font.test	pass	font-24.11	
-font.test	fail	font-24.12	code 2/0,2: 1 0 0 1 | want: 1 1 1 1
+font.test	fail	font-24.12	code 2/0,2: 1 1 0 1 | want: 1 1 1 1
 font.test	pass	font-24.13	
 font.test	pass	font-24.14	
 font.test	pass	font-24.15	
@@ -2965,7 +2966,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: P1 | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: ê | want: foo
 grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -3146,7 +3147,7 @@ imgBmap.test	pass	imageBmap-3.5
 imgBmap.test	pass	imageBmap-3.6	
 imgBmap.test	pass	imageBmap-3.7	
 imgBmap.test	pass	imageBmap-4.1	
-imgBmap.test	fail	imageBmap-5.1	code 0/0,2: 1 {user "bad_user" doesn't exist} | want: 1 {couldn't read bitmap file "~bad_user/a/b": no such file or directory}
+imgBmap.test	fail	imageBmap-5.1	code 0/0,2: 1 {couldn't read bitmap file "~bad_user/a/b": user "bad_user" doesn't exist} | want: 1 {couldn't read bitmap file "~bad_user/a/b": no such file or directory}
 imgBmap.test	pass	imageBmap-5.2	
 imgBmap.test	pass	imageBmap-5.3	
 imgBmap.test	pass	imageBmap-5.4	
@@ -4972,9 +4973,9 @@ pack.test	pass	pack-12.45
 pack.test	pass	pack-12.46	
 pack.test	pass	pack-13.1	
 pack.test	pass	pack-14.1	
-pack.test	fail	pack-15.1	setup: bad window path name ".pack.d"
+pack.test	fail	pack-15.1	code 0/0,2: 50x30+75+40 50x30+75+40 | want: 50x30+0+40 50x30+0+0
 pack.test	pass	pack-15.2	
-pack.test	fail	pack-15.3	setup: bad window path name ".pack.d"
+pack.test	fail	pack-15.3	code 0/0,2: 1 1 | want: 1 0
 pack.test	pass	pack-15.4	
 pack.test	pass	pack-15.5	
 pack.test	pass	pack-16.1	
@@ -7351,7 +7352,7 @@ textDisp.test	pass	textDisp-2.27
 textDisp.test	pass	textDisp-2.28	
 textDisp.test	pass	textDisp-2.29	
 textDisp.test	pass	textDisp-2.30	
-textDisp.test	fail	textDisp-3.1	code 0/0,2: {12 5 7 30} {53 5 13 30} {5 5 117 30 24} {5 86 35 17 13} | want: {12 16 7 17} {53 5 13 30} {5 5 117 30 24} {5 99 35 17 13}
+textDisp.test	fail	textDisp-3.1	code 0/0,2: {12 16 7 17} {53 5 13 30} {5 5 117 30 24} {5 86 35 17 13} | want: {12 16 7 17} {53 5 13 30} {5 5 117 30 24} {5 99 35 17 13}
 textDisp.test	pass	textDisp-4.1	
 textDisp.test	pass	textDisp-4.2	
 textDisp.test	pass	textDisp-4.3	
@@ -7371,7 +7372,7 @@ textDisp.test	pass	textDisp-4.16
 textDisp.test	pass	textDisp-4.17	
 textDisp.test	pass	textDisp-4.18	
 textDisp.test	pass	textDisp-4.19	
-textDisp.test	fail	textDisp-4.20	code 0/0,2: 2.0 2.0 {10 20 7 17} | want: 2.0 {1.0 2.0 3.0 4.0} {108 20 7 17}
+textDisp.test	fail	textDisp-4.20	code 0/0,2: 2.0 2.0 {108 20 7 17} | want: 2.0 {1.0 2.0 3.0 4.0} {108 20 7 17}
 textDisp.test	fail	textDisp-4.21	code 0/0,2: {} {1.0 2.0 3.0 4.0} | want: {} {}
 textDisp.test	pass	textDisp-4.22	
 textDisp.test	pass	textDisp-4.23	
@@ -7441,7 +7442,7 @@ textDisp.test	pass	textDisp-11.14
 textDisp.test	pass	textDisp-11.15	
 textDisp.test	pass	textDisp-11.16	
 textDisp.test	pass	textDisp-11.17	
-textDisp.test	fail	textDisp-11.18	code 0/0,2: 7.60 | want: 4.0
+textDisp.test	fail	textDisp-11.18	code 0/0,2: 6.60 | want: 4.0
 textDisp.test	fail	textDisp-11.19	code 0/0,2: 0 0 | want: 1 1
 textDisp.test	pass	textDisp-11.20	
 textDisp.test	pass	textDisp-11.21	
@@ -7457,9 +7458,9 @@ textDisp.test	pass	textDisp-13.3
 textDisp.test	pass	textDisp-13.4	
 textDisp.test	pass	textDisp-13.5	
 textDisp.test	pass	textDisp-13.6	
-textDisp.test	fail	textDisp-13.7	code 0/0,2: {141 88 7 17} {64 88 7 17} {57 88 7 17} {3 88 7 17} | want: {73 88 7 17} {3 88 7 17} {3 88 7 17} {73 88 7 17}
-textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{141 79 7 17} {141 79 7 17} {141 79 7 17} {141 79 7 17}} - expected: {{73 79 7 17} {136 79 7 17} {136 79 7 17} {73 79 7 17}} | want: 1
-textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{143 81 7 17} {143 81 7 17} {143 81 7 17} {143 81 7 17}} - expected: {{74 81 7 17} {138 81 7 17} {138 81 7 17} {74 81 7 17}} | want: 1
+textDisp.test	fail	textDisp-13.7	code 0/0,2: {141 88 2 17} {64 88 7 17} {57 88 7 17} {3 88 7 17} | want: {73 88 7 17} {3 88 7 17} {3 88 7 17} {73 88 7 17}
+textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{} {141 80 2 17} {141 80 2 17} {141 80 2 17}} - expected: {{73 80 7 17} {136 80 7 17} {136 80 7 17} {73 80 7 17}} | want: 1
+textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{} {143 82 2 17} {143 82 2 17} {143 82 2 17}} - expected: {{74 82 7 17} {138 82 7 17} {138 82 7 17} {74 82 7 17}} | want: 1
 textDisp.test	pass	textDisp-13.10	
 textDisp.test	pass	textDisp-13.11	
 textDisp.test	pass	textDisp-14.1	
@@ -7474,7 +7475,7 @@ textDisp.test	pass	textDisp-14.9
 textDisp.test	pass	textDisp-14.10	
 textDisp.test	pass	textDisp-14.11	
 textDisp.test	pass	textDisp-14.12	
-textDisp.test	fail	textDisp-14.13	code 0/0,2: 2.0 2.0 2.0 | want: 2.36 2.18 2.0
+textDisp.test	fail	textDisp-14.13	code 0/0,2: 2.35 2.17 2.0 | want: 2.36 2.18 2.0
 textDisp.test	fail	textDisp-14.14	code 0/0,2: 2.20 2.19 2.98 2.83 | want: 2.21 2.20 2.99 2.84
 textDisp.test	pass	textDisp-14.15	
 textDisp.test	pass	textDisp-14.16	
@@ -7550,7 +7551,7 @@ textDisp.test	pass	textDisp-18.5
 textDisp.test	pass	textDisp-18.6	
 textDisp.test	pass	textDisp-18.7	
 textDisp.test	pass	textDisp-18.8	
-textDisp.test	fail	textDisp-19.1	code 0/0,2: unchanged | want: 0.0 1.0
+textDisp.test	fail	textDisp-19.1	code 0/0,2: 0.0 0.47619047619047616 | want: 0.0 1.0
 textDisp.test	pass	textDisp-19.2	
 textDisp.test	pass	textDisp-19.3	
 textDisp.test	pass	textDisp-19.4	
@@ -7596,7 +7597,7 @@ textDisp.test	fail	textDisp-19.17	code 0/0,2: 85 85 51 0 204 34 255 0 340 -340 3
 textDisp.test	fail	textDisp-19.18	code 0/0,2: 340 340 | want: 85 85
 textDisp.test	fail	textDisp-19.19	code 0/0,2: 119 136 | want: 17 34
 textDisp.test	pass	textDisp-20.1	
-textDisp.test	fail	textDisp-20.2	code 0/0,2: result: {{3 -6 147 17 13} {3 -6 147 17 13} {3 11 133 17 13}} - expected: {{3 -6 140 17 13} {3 -6 140 17 13} {3 11 133 17 13}} | want: 1
+textDisp.test	fail	textDisp-20.2	code 0/0,2: result: {{3 -5 147 17 13} {3 -5 147 17 13} {3 12 133 17 13}} - expected: {{3 -5 140 17 13} {3 -5 140 17 13} {3 12 133 17 13}} | want: 1
 textDisp.test	fail	textDisp-20.3	code 0/0,2: {3 20 147 17 13} {3 37 133 17 13} {} | want: {3 20 140 17 13} {3 37 133 17 13} {}
 textDisp.test	fail	textDisp-20.4	code 0/0,2: {3 139 147 17 13} {3 156 133 17 13} {} | want: {3 139 140 17 13} {3 156 133 17 13} {}
 textDisp.test	pass	textDisp-20.5	
@@ -8309,6 +8310,62 @@ unixButton.test	pass	unixbutton-1.9
 unixButton.test	pass	unixbutton-1.10	
 unixButton.test	pass	unixbutton-1.11	
 unixButton.test	pass	unixbutton-2.1	
+unixEmbed.test	pass	unixEmbed-1.1	
+unixEmbed.test	pass	unixEmbed-1.2	
+unixEmbed.test	skip	unixEmbed-1.3	nonPortable
+unixEmbed.test	skip	unixEmbed-1.4	nonPortable
+unixEmbed.test	skip	unixEmbed-1.5	testembed
+unixEmbed.test	skip	unixEmbed-1.5a	testembed
+unixEmbed.test	skip	unixEmbed-1.6	testembed
+unixEmbed.test	skip	unixEmbed-1.6a	testembed
+unixEmbed.test	skip	unixEmbed-1.7	testembed
+unixEmbed.test	skip	unixEmbed-2.1	testembed
+unixEmbed.test	skip	unixEmbed-2.1a	testembed
+unixEmbed.test	skip	unixEmbed-2.2	testembed
+unixEmbed.test	skip	unixEmbed-2.2a	testembed
+unixEmbed.test	skip	unixEmbed-2.3	testembed
+unixEmbed.test	skip	unixEmbed-2.4	testembed
+unixEmbed.test	skip	unixEmbed-3.1	testembed
+unixEmbed.test	skip	unixEmbed-3.1a	testembed
+unixEmbed.test	pass	unixEmbed-3.2	
+unixEmbed.test	pass	unixEmbed-3.3	
+unixEmbed.test	pass	unixEmbed-3.3a	
+unixEmbed.test	pass	unixEmbed-3.4	
+unixEmbed.test	pass	unixEmbed-3.4a	
+unixEmbed.test	pass	unixEmbed-3.5	
+unixEmbed.test	pass	unixEmbed-3.5a	
+unixEmbed.test	pass	unixEmbed-3.6	
+unixEmbed.test	pass	unixEmbed-3.6a	
+unixEmbed.test	pass	unixEmbed-3.7	
+unixEmbed.test	pass	unixEmbed-3.7a	
+unixEmbed.test	pass	unixEmbed-4.1	
+unixEmbed.test	pass	unixEmbed-4.1a	
+unixEmbed.test	skip	unixEmbed-4.2	testembed
+unixEmbed.test	skip	unixEmbed-4.2a	testembed
+unixEmbed.test	pass	unixEmbed-5.1	
+unixEmbed.test	pass	unixEmbed-5.1a	
+unixEmbed.test	pass	unixEmbed-5.2	
+unixEmbed.test	pass	unixEmbed-5.2a	
+unixEmbed.test	pass	unixEmbed-5.3	
+unixEmbed.test	pass	unixEmbed-5.3a	
+unixEmbed.test	pass	unixEmbed-6.1	
+unixEmbed.test	pass	unixEmbed-6.1a	
+unixEmbed.test	pass	unixEmbed-6.2	
+unixEmbed.test	pass	unixEmbed-6.2a	
+unixEmbed.test	pass	unixEmbed-7.1	
+unixEmbed.test	pass	unixEmbed-7.1a	
+unixEmbed.test	pass	unixEmbed-7.2	
+unixEmbed.test	pass	unixEmbed-7.2a	
+unixEmbed.test	pass	unixEmbed-8.1	
+unixEmbed.test	pass	unixEmbed-8.1a	
+unixEmbed.test	pass	unixEmbed-8.2	
+unixEmbed.test	skip	unixEmbed-9.1	testembed
+unixEmbed.test	skip	unixEmbed-9.2	testembed
+unixEmbed.test	skip	unixEmbed-9.2a	testembed
+unixEmbed.test	pass	unixEmbed-10.1	
+unixEmbed.test	pass	unixEmbed-10.2	
+unixEmbed.test	pass	unixEmbed-11.1	
+unixEmbed.test	skip	unixEmbed-11.2	pressbutton
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
 unixFont.test	pass	unixfont-2.1	
@@ -8766,8 +8823,8 @@ unixWm.test	skip	unixWm-57.1	testmenubar
 unixWm.test	skip	unixWm-57.2	testmenubar
 unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
-unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuite.1 | want: 0 {}
-unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuite.1 | want: 0 {}
+unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
+unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
 unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
@@ -10085,139 +10142,3 @@ ttk/validate.test	pass	validate-3.last
 ttk/vsapi.test	skip	vsapi-1.1	xpnative
 ttk/vsapi.test	skip	vsapi-1.2	xpnative
 ttk/vsapi.test	skip	vsapi-1.3	xpnative
-filebox.test	pass	filebox-3.2-0	
-filebox.test	pass	filebox-3.3-0	
-filebox.test	pass	filebox-3.4-0	
-filebox.test	pass	filebox-3.5-0	
-filebox.test	pass	filebox-4.1.1-0	
-filebox.test	skip	filebox-4.1.2-0	aqua
-filebox.test	pass	filebox-4.2-0-confirmoverwrite	
-filebox.test	pass	filebox-4.2-0-defaultextension	
-filebox.test	pass	filebox-4.2-0-filetypes	
-filebox.test	pass	filebox-4.2-0-initialdir	
-filebox.test	pass	filebox-4.2-0-initialfile	
-filebox.test	pass	filebox-4.2-0-parent	
-filebox.test	pass	filebox-4.2-0-title	
-filebox.test	pass	filebox-4.2-0-typevariable	
-filebox.test	pass	filebox-4.3.1-0	
-filebox.test	skip	filebox-4.3.2-0	aqua
-filebox.test	pass	filebox-4.4-0	
-filebox.test	pass	filebox-4.5-0	
-filebox.test	pass	filebox-4.6-0	
-filebox.test	pass	filebox-5.1-0	
-filebox.test	pass	filebox-5.2-0	
-filebox.test	pass	filebox-5.3-0	
-filebox.test	pass	filebox-5.4-0	
-filebox.test	pass	filebox-5.5-0	
-filebox.test	pass	filebox-5.6-0	
-filebox.test	pass	filebox-6.1-0	
-filebox.test	pass	filebox-6.2-0	
-filebox.test	pass	filebox-6.3-0	
-filebox.test	fail	filebox-7.1-0	code 0/0,2:  | want: *NOTREADABLE*
-filebox.test	pass	filebox-7.2-0	
-filebox.test	pass	filebox-1.1.1-1	
-filebox.test	skip	filebox-1.1.2-1	aqua
-filebox.test	pass	filebox-1.2-1-defaultextension	
-filebox.test	pass	filebox-1.2-1-filetypes	
-filebox.test	pass	filebox-1.2-1-initialdir	
-filebox.test	pass	filebox-1.2-1-initialfile	
-filebox.test	pass	filebox-1.2-1-multiple	
-filebox.test	pass	filebox-1.2-1-parent	
-filebox.test	pass	filebox-1.2-1-title	
-filebox.test	pass	filebox-1.2-1-typevariable	
-filebox.test	pass	filebox-1.3.1-1	
-filebox.test	skip	filebox-1.3.2-1	aqua
-filebox.test	pass	filebox-1.4-1	
-filebox.test	pass	filebox-1.5-1	
-filebox.test	pass	filebox-1.6-1	
-filebox.test	pass	filebox-2.1-1	
-filebox.test	pass	filebox-2.2-1	
-filebox.test	pass	filebox-2.3-1	
-filebox.test	pass	filebox-2.4-1	
-filebox.test	pass	filebox-2.5-1	
-filebox.test	pass	filebox-2.6-1	
-filebox.test	pass	filebox-3.1-1	
-filebox.test	pass	filebox-3.2-1	
-filebox.test	pass	filebox-3.3-1	
-filebox.test	pass	filebox-3.4-1	
-filebox.test	pass	filebox-3.5-1	
-filebox.test	pass	filebox-4.1.1-1	
-filebox.test	skip	filebox-4.1.2-1	aqua
-filebox.test	pass	filebox-4.2-1-confirmoverwrite	
-filebox.test	pass	filebox-4.2-1-defaultextension	
-filebox.test	pass	filebox-4.2-1-filetypes	
-filebox.test	pass	filebox-4.2-1-initialdir	
-filebox.test	pass	filebox-4.2-1-initialfile	
-filebox.test	pass	filebox-4.2-1-parent	
-filebox.test	pass	filebox-4.2-1-title	
-filebox.test	pass	filebox-4.2-1-typevariable	
-filebox.test	pass	filebox-4.3.1-1	
-filebox.test	skip	filebox-4.3.2-1	aqua
-filebox.test	pass	filebox-4.4-1	
-filebox.test	pass	filebox-4.5-1	
-filebox.test	pass	filebox-4.6-1	
-filebox.test	pass	filebox-5.1-1	
-filebox.test	pass	filebox-5.2-1	
-filebox.test	pass	filebox-5.3-1	
-filebox.test	pass	filebox-5.4-1	
-filebox.test	pass	filebox-5.5-1	
-filebox.test	pass	filebox-5.6-1	
-filebox.test	pass	filebox-6.1-1	
-filebox.test	pass	filebox-6.2-1	
-filebox.test	pass	filebox-6.3-1	
-unixEmbed.test	pass	unixEmbed-1.1	
-unixEmbed.test	pass	unixEmbed-1.2	
-unixEmbed.test	skip	unixEmbed-1.3	nonPortable
-unixEmbed.test	skip	unixEmbed-1.4	nonPortable
-unixEmbed.test	skip	unixEmbed-1.5	testembed
-unixEmbed.test	skip	unixEmbed-1.5a	testembed
-unixEmbed.test	skip	unixEmbed-1.6	testembed
-unixEmbed.test	skip	unixEmbed-1.6a	testembed
-unixEmbed.test	skip	unixEmbed-1.7	testembed
-unixEmbed.test	skip	unixEmbed-2.1	testembed
-unixEmbed.test	skip	unixEmbed-2.1a	testembed
-unixEmbed.test	skip	unixEmbed-2.2	testembed
-unixEmbed.test	skip	unixEmbed-2.2a	testembed
-unixEmbed.test	skip	unixEmbed-2.3	testembed
-unixEmbed.test	skip	unixEmbed-2.4	testembed
-unixEmbed.test	skip	unixEmbed-3.1	testembed
-unixEmbed.test	skip	unixEmbed-3.1a	testembed
-unixEmbed.test	pass	unixEmbed-3.2	
-unixEmbed.test	pass	unixEmbed-3.3	
-unixEmbed.test	pass	unixEmbed-3.3a	
-unixEmbed.test	pass	unixEmbed-3.4	
-unixEmbed.test	pass	unixEmbed-3.4a	
-unixEmbed.test	pass	unixEmbed-3.5	
-unixEmbed.test	pass	unixEmbed-3.5a	
-unixEmbed.test	pass	unixEmbed-3.6	
-unixEmbed.test	pass	unixEmbed-3.6a	
-unixEmbed.test	pass	unixEmbed-3.7	
-unixEmbed.test	pass	unixEmbed-3.7a	
-unixEmbed.test	pass	unixEmbed-4.1	
-unixEmbed.test	pass	unixEmbed-4.1a	
-unixEmbed.test	skip	unixEmbed-4.2	testembed
-unixEmbed.test	skip	unixEmbed-4.2a	testembed
-unixEmbed.test	pass	unixEmbed-5.1	
-unixEmbed.test	pass	unixEmbed-5.1a	
-unixEmbed.test	pass	unixEmbed-5.2	
-unixEmbed.test	pass	unixEmbed-5.2a	
-unixEmbed.test	pass	unixEmbed-5.3	
-unixEmbed.test	pass	unixEmbed-5.3a	
-unixEmbed.test	pass	unixEmbed-6.1	
-unixEmbed.test	pass	unixEmbed-6.1a	
-unixEmbed.test	pass	unixEmbed-6.2	
-unixEmbed.test	pass	unixEmbed-6.2a	
-unixEmbed.test	pass	unixEmbed-7.1	
-unixEmbed.test	pass	unixEmbed-7.1a	
-unixEmbed.test	pass	unixEmbed-7.2	
-unixEmbed.test	pass	unixEmbed-7.2a	
-unixEmbed.test	pass	unixEmbed-8.1	
-unixEmbed.test	pass	unixEmbed-8.1a	
-unixEmbed.test	pass	unixEmbed-8.2	
-unixEmbed.test	skip	unixEmbed-9.1	testembed
-unixEmbed.test	skip	unixEmbed-9.2	testembed
-unixEmbed.test	skip	unixEmbed-9.2a	testembed
-unixEmbed.test	pass	unixEmbed-10.1	
-unixEmbed.test	pass	unixEmbed-10.2	
-unixEmbed.test	pass	unixEmbed-11.1	
-unixEmbed.test	skip	unixEmbed-11.2	pressbutton
