@@ -950,11 +950,14 @@ command canvas {
 
     subcommand svg {
         synopsis {PATHNAME svg ?-x X? ?-y Y? ?-width W? ?-height H?}
-        summary {Gives the items as an SVG document of vectors.}
+        synopsis {PATHNAME svg import DATA ?-tags TAGS?}
+        summary {Gives the items as an SVG document of vectors, or reads an SVG document into items.}
         description {
             Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
 
             A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
+
+            `svg import` reads the SVG document DATA and makes a `path` item for each shape, from the bottom to the top, with the tags TAGS, and gives the new IDs. A unit of the document is a canvas unit. The shapes keep their curves: `path`, `rect` with its corners, `circle`, `ellipse`, `line`, `polyline`, and `polygon`. Each item gets the fill, the stroke, the width, the caps, the joins, the fill rule, and the opacities of its shape. The transforms of the shape, of its groups, and of the `viewBox` of the root become its `-transform`. Text, images, gradients, clips, masks, and the elements in `defs` are left out, and a paint that is not a color is no paint.
         }
         returns {The SVG document.}
         see {{canvas postscript} {canvas transform}}
@@ -963,7 +966,13 @@ command canvas {
             .sv create rectangle 10 10 30 20 -fill red -outline ""
             string match {*<path d="M10 10 L30 10 L30 20 L10 20 Z" fill="#ff0000"*} [.sv svg]
         } {1}
+        example {
+            canvas .si
+            set ids [.si svg import {<svg width="40" height="20"><circle cx="10" cy="10" r="5" fill="red"/><rect x="20" y="5" width="10" height="10" fill="none" stroke="blue"/></svg>}]
+            list $ids [.si itemcget 1 -fill] [.si itemcget 2 -outline] [.si bbox 1]
+        } {{1 2} #ff0000 #0000ff {4 4 16 16}}
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
+        error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
         error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {NONE}
     }
 

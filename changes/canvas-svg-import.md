@@ -1,0 +1,1 @@
+- **`CANVAS svg import`:** `CANVAS svg import DATA ?-tags TAGS?` reads an SVG document into path items that keep the curves, the styles, and the transforms. The reader is part of the draw API (`src/draw/svgread.zig`) (#1281).
