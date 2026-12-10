@@ -28,7 +28,8 @@ SKIP_DIRS = {"dev", "references", "tasks"}
 TOP = ("README.md", "SECURITY.md", "CONTRIBUTING.md")
 # A command name with a namespace of the two projects.
 NS = r"(?:ztcl|ztk|web|tkdnd)::[A-Za-z_][\w:]*[A-Za-z0-9_]"
-FENCE = re.compile(r"^(```+)([^\n]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
+# A fence can have the indent of a list item; its closing fence has the same.
+FENCE = re.compile(r"^([ \t]*)(```+)([^\n]*)\n(.*?)^\1\2[ \t]*$", re.M | re.S)
 # The words that the last column of a table of options or commands must
 # not use: the column is "Description".
 LAST_COLUMN = {"What it does", "Meaning", "Use", "Summary"}
@@ -128,7 +129,9 @@ def main():
         for m in FENCE.finditer(text):
             start = text.count("\n", 0, m.start()) + 1
             check_text(text[pos:m.start()], text.count("\n", 0, pos) + 1, say)
-            check_block(m.group(2).strip().split(" ")[0], m.group(3), start, say)
+            indent = m.group(1)
+            body = "\n".join(l[len(indent):] if l.startswith(indent) else l for l in m.group(4).split("\n"))
+            check_block(m.group(3).strip().split(" ")[0], body, start, say)
             pos = m.end()
         check_text(text[pos:], text.count("\n", 0, pos) + 1, say)
     if faults:
