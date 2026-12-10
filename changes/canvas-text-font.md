@@ -1,0 +1,1 @@
+- **Canvas text font:** `-font {}` on a canvas text item gives the error `font "" doesn't exist`.

@@ -670,7 +670,11 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 return std.fmt.bufPrint(buf, "bad justification \"{s}\": must be left, right, or center", .{text}) catch "bad";
             a.justify = j;
         },
-        .font => a.font = text,
+        .font => {
+            // An empty name names no font.
+            if (std.mem.trim(u8, text, " \t").len == 0) return std.fmt.bufPrint(buf, "font \"{s}\" doesn't exist", .{text}) catch "bad";
+            a.font = text;
+        },
         .text => a.text = text,
         .image, .active_image, .disabled_image => {
             if (text.len > 0 and !names.image(names.ctx, text)) return std.fmt.bufPrint(buf, "image \"{s}\" doesn't exist", .{text}) catch "bad";
