@@ -318,16 +318,14 @@ fn arrange(w: *Widget) void {
             layout.setMapped(t.w, false);
             continue;
         }
+        // The page is mapped even when the notebook has no room for it,
+        // as Ttk_PlaceContent of Tk's ttkManager.c does.
         const cell: geom.Rect = .{
             .x = c.x + pad.left + t.pad.left,
             .y = c.y + pad.top + t.pad.top,
-            .w = c.w - pad.horizontal() - t.pad.horizontal(),
-            .h = c.h - pad.vertical() - t.pad.vertical(),
+            .w = @max(1, c.w - pad.horizontal() - t.pad.horizontal()),
+            .h = @max(1, c.h - pad.vertical() - t.pad.vertical()),
         };
-        if (cell.w <= 0 or cell.h <= 0) {
-            layout.setMapped(t.w, false);
-            continue;
-        }
         var r = cell;
         const n = t.sticky & 1 != 0;
         const e = t.sticky & 2 != 0;
@@ -435,6 +433,10 @@ fn selectAt(w: *Widget, i: ?usize) void {
     if (d.current) |old| if (old < d.tabs.items.len) layout.setMapped(d.tabs.items[old].w, false);
     d.current = i;
     if (i) |k| d.tabs.items[k].state = if (d.tabs.items[k].state == .hidden) .normal else d.tabs.items[k].state;
+    // The new page is placed and mapped now, as NotebookPlaceContent in
+    // SelectTab of Tk's ttkNotebook.c does, so `winfo ismapped` is 1
+    // before the next layout pass.
+    if (w.mapped) arrange(w);
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     queueChanged(w);
 }
@@ -567,32 +569,43 @@ pub fn indicatorOf(w: *Widget) [2]f32 {
 
 // ---- The subcommands ----
 
+/// The index of a tab, as FindTabIndex and GetTabIndex of Tk's
+/// generic/ttk/ttkNotebook.c read it: `@x,y`, `current`, an index, or a
+/// page. `end` is the place after the last tab for `insert` and `index`,
+/// and no tab for the other subcommands.
 fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!usize {
     const d = data(w);
     const t = try it.str(v);
-    const n = d.tabs.items.len;
-    // `end` is the place after the last tab: a place for `insert` and
-    // `index`, and no tab for the other subcommands, which read the tab.
     if (std.mem.eql(u8, t, "end")) {
-        if (for_insert) return n;
+        if (for_insert) return d.tabs.items.len;
         return it.fail("Invalid slave specification {s}", .{t});
     }
-    if (std.mem.eql(u8, t, "current")) return d.current orelse it.fail("No tabs", .{});
+    if (std.mem.eql(u8, t, "current")) return d.current orelse it.fail("tab '{s}' not found", .{t});
     if (t.len > 0 and t[0] == '@') {
         var parts = std.mem.splitScalar(u8, t[1..], ',');
         const xs = parts.next() orelse "";
         const ys = parts.next() orelse "";
-        const x = std.fmt.parseInt(i32, xs, 10) catch return it.fail("Invalid slave specification {s}", .{t});
-        const y = std.fmt.parseInt(i32, ys, 10) catch return it.fail("Invalid slave specification {s}", .{t});
-        return tabAt(w, x, y) orelse it.fail("Invalid slave specification {s}", .{t});
+        if (std.fmt.parseInt(i32, xs, 10)) |x| {
+            if (std.fmt.parseInt(i32, ys, 10)) |y| {
+                return tabAt(w, x, y) orelse it.fail("tab '{s}' not found", .{t});
+            } else |_| {}
+        } else |_| {}
     }
-    if (t.len > 0 and t[0] == '.') {
-        const c = w.app.find(t) orelse return it.fail("Invalid slave specification {s}", .{t});
+    return contentIndex(w, it, t);
+}
+
+/// The index of a page, as Ttk_GetContentIndexFromObj of Tk's
+/// generic/ttk/ttkManager.c: an index of a tab, or the name of a page.
+fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
+    const d = data(w);
+    if (std.fmt.parseInt(i64, t, 0)) |i| {
+        if (i < 0 or i >= d.tabs.items.len) return it.fail("Slave index {d} out of bounds", .{i});
+        return @intCast(i);
+    } else |_| {}
+    if (t.len > 0 and t[0] == '.') if (w.app.find(t)) |c| {
         return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
-    }
-    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("Invalid slave specification {s}", .{t});
-    if (i < 0 or i > n or (!for_insert and i == n)) return it.fail("Slave index {s} out of bounds", .{t});
-    return @intCast(i);
+    };
+    return it.fail("Invalid slave specification {s}", .{t});
 }
 
 fn tabAt(w: *Widget, x: i32, y: i32) ?usize {
@@ -758,8 +771,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, name, "insert")) {
         if (argv.len < 4) return it.fail("wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
-        const at = try tabArg(w, it, argv[2], true);
-        const c = try pageArg(w, it, argv[3]);
+        // The place is `end` or a tab (NotebookInsertCommand of Tk), and
+        // the page is a window or the index of a tab.
+        const at = if (std.mem.eql(u8, try it.str(argv[2]), "end")) d.tabs.items.len else try contentIndex(w, it, try it.str(argv[2]));
+        const src = try it.str(argv[3]);
+        const c = if (src.len > 0 and src[0] == '.') try pageArg(w, it, argv[3]) else d.tabs.items[try contentIndex(w, it, src)].w;
         const o = try parseTabOpts(w, it, argv[4..]);
         insert(w, at, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;

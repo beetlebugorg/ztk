@@ -734,13 +734,11 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     return w;
 }
 
-/// The last child that is alive.
-fn lastAliveChild(w: *const Widget) ?*Widget {
-    var i = w.children.items.len;
-    while (i > 0) {
-        i -= 1;
-        if (w.children.items[i].alive()) return w.children.items[i];
-    }
+/// The first child that is alive. `destroy` of `wish` 8.6.16 deletes
+/// the children in their order, the first child first (a run with
+/// <Destroy> bindings).
+fn firstAliveChild(w: *const Widget) ?*Widget {
+    for (w.children.items) |c| if (c.alive()) return c;
     return null;
 }
 
@@ -762,7 +760,7 @@ pub fn destroy(w: *Widget) void {
         back = .{ @as(i64, o.x) + app.dispatch.pointer.x, @as(i64, o.y) + app.dispatch.pointer.y };
     };
     release(w);
-    while (lastAliveChild(w)) |c| destroy(c);
+    while (firstAliveChild(w)) |c| destroy(c);
     // Each child that is left is destroying in an outer call of this function.
     for (w.children.items) |c| c.parent = null;
     w.children.clearRetainingCapacity();
