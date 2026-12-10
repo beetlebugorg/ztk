@@ -199,13 +199,22 @@ pub fn widgetAtRoot(app: *App, rx: i64, ry: i64) ?Hit {
     const root: [1]*Widget = if (app.root) |r| .{r} else undefined;
     const lists = [_][]const *Widget{ if (app.root != null) &root else &.{}, app.tops.items };
     for (lists) |list| for (list) |t| {
-        if (!shown(app, t)) continue;
+        if (!shown(app, t) or wm.embedded(app.wmOf(t))) continue;
         if (best_top) |b| if (wm.stackLess(app, t, b)) continue;
         if (hitIn(app, t, rx, ry)) |h| {
             best = h;
             best_top = t;
         }
     };
+    // An embedded toplevel covers its container: it wins over the
+    // toplevel of the container, or alone when its container is in
+    // another app.
+    for (app.tops.items) |t| {
+        const c = app.wmOf(t).embed orelse continue;
+        if (!shown(app, t)) continue;
+        if (best_top) |b| if (c.app != app or c.toplevel() != b) continue;
+        if (hitIn(app, t, rx, ry)) |h| return h;
+    }
     return best;
 }
 
