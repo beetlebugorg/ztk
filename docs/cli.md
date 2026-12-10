@@ -68,6 +68,7 @@ usage: ztk [flags] script.tcl [arguments]
   --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
   version, --version       print the version, the Tcl release, the target, the build mode, and the commit
   --help, -h               print this text
+  -help                    print the options of Tk's command line and stop, as wish does
 ```
 
 ## ztk bundle

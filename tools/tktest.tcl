@@ -244,9 +244,10 @@ proc tcltest::loadTestedCommands {args} {
     }
     uplevel #0 $text
 }
-# The interpreter of a child process. The runs start no child process,
-# and the constraint stdio is false.
-proc tcltest::interpreter {args} { return ztk }
+# The interpreter of a child process: the ztk program of the run, as
+# `exec [interpreter] -help` of main.test needs. The constraint stdio is
+# false: no test runs a script in a child ztk through a pipe.
+proc tcltest::interpreter {args} { return [info nameofexecutable] }
 proc tcltest::temporaryDirectory {args} { return [pwd] }
 proc tcltest::testsDirectory {args} { return [pwd] }
 proc tcltest::workingDirectory {args} { return [pwd] }

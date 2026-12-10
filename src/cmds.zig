@@ -75,6 +75,8 @@ pub fn register(app: *App) !void {
     try @import("spell.zig").register(it);
     try @import("debug.zig").register(it);
     try it.register("interp", cmdInterp);
+    // `load {} Tk`, where the build of ztcl has no `load` of its own.
+    if (it.commands.get("load") == null) try it.register("load", @import("tkload.zig").cmdLoad);
     try it.register("destroy", cmdDestroy);
     try it.register("exit", cmdExit);
     try it.register("winfo", cmdWinfo);

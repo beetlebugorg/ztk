@@ -6,6 +6,7 @@ pub const version: []const u8 = @import("build_options").version;
 /// The commit of `-Dcommit`, or the empty string.
 pub const commit: []const u8 = @import("build_options").commit;
 pub const geom = @import("base/geom.zig");
+pub const tkload = @import("tkload.zig");
 pub const app = @import("app.zig");
 pub const complete = @import("complete.zig");
 pub const options = @import("options.zig");

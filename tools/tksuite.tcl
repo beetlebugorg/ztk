@@ -99,7 +99,7 @@ proc runFile {f} {
     set old [pwd]
     cd $dir
     set ch [open |[list env HOME=$dir timeout -k 5 600 $ztk --headless --windowingsystem x11 --tcl 8.6 \
-        --allow package,clock,event,env,interp [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
+        --allow package,clock,event,env,interp,exec [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0
     set out [open [file join $work out $n.txt] wb]
