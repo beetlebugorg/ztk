@@ -10,7 +10,7 @@ command raise {
     description {
         Each container keeps its children in a stacking order. A widget higher in the order is drawn on top of a lower one where the two overlap, such as two widgets of `place` at the same position. `winfo children` gives the children from the bottom of the order to the top.
 
-        With no ABOVETHIS, WINDOW goes to the top of the order of its siblings. With ABOVETHIS, WINDOW goes just above it. ABOVETHIS is a sibling of WINDOW or a descendant of a sibling. For a toplevel, `raise` moves its platform window above the other windows of the application.
+        With no ABOVETHIS, WINDOW goes to the top of the order of its siblings. With ABOVETHIS, WINDOW goes just above it. ABOVETHIS is a sibling of WINDOW or a descendant of a sibling. For a toplevel, `raise` puts it on top of the stacking order of `wm stackorder`, and ABOVETHIS has no effect.
     }
     returns {An empty string.}
     see {lower place}

@@ -142,6 +142,7 @@ pub fn register(app: *App) !void {
     app.window = win;
     app.root.?.data = win;
     app.root.?.mapped = true;
+    wm.restackTop(app, app.root.?, true);
     app.root.?.geom = .{ .w = win.size.w, .h = win.size.h };
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
@@ -256,7 +257,7 @@ fn winfoSub(word: []const u8) error{ Ambiguous, Bad }!Winfo {
 /// The size of the screen that `winfo` gives: the size of `--size`,
 /// or the screen of the backend (ztk#1482), or else the size of a
 /// common monitor, or the root window when it is larger.
-fn screenSize(app: *App) geom.Size {
+pub fn screenSize(app: *App) geom.Size {
     if (app.screen_size) |s| return s;
     if (app.platform.screenSize()) |s| if (s.w > 0 and s.h > 0) return s;
     var s: geom.Size = .{ .w = 1920, .h = 1080 };
@@ -452,7 +453,7 @@ fn cmdLower(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
 /// widget in the stacking order of its siblings, which is the order of
 /// the children of the parent. The paint draws the children in that
 /// order, so the last one is on top. A reference widget stands for its
-/// ancestor that is a sibling of the widget. A toplevel keeps its place.
+/// ancestor that is a sibling of the widget. A toplevel moves in the stacking order of the display (`wm.restackTop`).
 fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
@@ -466,7 +467,12 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
         const rp = try it.str(argv[2]);
         ref = app.find(rp) orelse return it.fail("bad window path name \"{s}\"", .{rp});
     }
-    if (w.isToplevel()) return Value.empty;
+    // A toplevel goes to the top or the bottom of the stacking order of
+    // the display.
+    if (w.isToplevel()) {
+        wm.restackTop(app, w, up);
+        return Value.empty;
+    }
     const parent = w.parent orelse return Value.empty;
     var sib: ?*widget.Widget = null;
     if (ref) |r| {

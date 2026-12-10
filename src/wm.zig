@@ -18,6 +18,13 @@ const Widget = @import("widget.zig").Widget;
 const toplevel = @import("widgets/toplevel.zig");
 
 pub const State = struct {
+    /// The place of the toplevel in the stacking order of the display: a
+    /// larger value is higher. A map or a `raise` puts it on top, a
+    /// `lower` at the bottom (`restackTop`).
+    stack: i64 = 0,
+    /// True after `lower`: a window with override-redirect stays where
+    /// `lower` put it.
+    lowered: bool = false,
     title: []u8 = &.{},
     /// True after `wm title` with a value, also an empty one.
     title_set: bool = false,
@@ -33,6 +40,9 @@ pub const State = struct {
     /// The least size that the backend has, or null before the first.
     min_sent: ?geom.Size = null,
     maxsize: geom.Size = .{ .w = 10000, .h = 10000 },
+    /// True after `wm maxsize` with a size. Else the largest size is the
+    /// size of the screen, as in Tk.
+    maxsize_set: bool = false,
     resizable: [2]bool = .{ true, true },
     /// The script of WM_DELETE_WINDOW, owned.
     delete_script: ?[]u8 = null,
@@ -294,13 +304,17 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(name, "minsize") or eq(name, "maxsize")) {
         const is_min = eq(name, "minsize");
         const cur = if (is_min) &st.minsize else &st.maxsize;
+        if (args.len == 0 and !is_min and !st.maxsize_set) {
+            const s = @import("cmds.zig").screenSize(app);
+            return .{ .str = try sizeText(a, s.w, s.h) };
+        }
         if (args.len == 0) return .{ .str = try sizeText(a, cur.w, cur.h) };
         if (args.len != 2) return it.fail("wrong # args: should be \"wm {s} window ?width height?\"", .{name});
         const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[0])});
         const ht = options.parsePixels(try it.str(args[1]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[1])});
         cur.* = .{ .w = wd, .h = ht };
         // The next frame gives the backend the least size (App.syncMinSize).
-        if (is_min) st.minsize_set = true;
+        if (is_min) st.minsize_set = true else st.maxsize_set = true;
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         return Value.empty;
     }
@@ -353,9 +367,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
         if (iconOwner(app, w)) |o| return it.fail("can't {s} {s}: it is an icon for {s}", .{ name, w.path, o.path });
+        const hidden = st.withdrawn or st.iconic;
         st.withdrawn = eq(name, "withdraw");
         st.follows = false;
         if (!st.withdrawn) setIconic(app, w, st, false);
+        // A window that comes back goes on top, as a map of X11 does.
+        if (!st.withdrawn and hidden) restackTop(app, w, true);
         showWindow(app, w, !st.withdrawn);
         followMaster(app, w, st.withdrawn);
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
@@ -374,6 +391,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             applyState(app, w, st);
         }
         if (eq(t, "normal") or eq(t, "zoomed")) {
+            if (st.withdrawn or st.iconic) restackTop(app, w, true);
             st.withdrawn = false;
             st.follows = false;
             setIconic(app, w, st, false);
@@ -400,13 +418,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         followMaster(app, w, true);
         return Value.empty;
     }
-    if (eq(name, "stackorder")) {
-        if (args.len != 0) return it.fail("wm stackorder with a comparison is not supported", .{});
-        var out: std.ArrayListUnmanaged(Value) = .empty;
-        if (app.root) |r| if (!app.wm.withdrawn) try out.append(a, .{ .str = r.path });
-        for (app.tops.items) |t| if (!app.wmOf(t).withdrawn) try out.append(a, .{ .str = try a.dupe(u8, t.path) });
-        return ztcl.value.wrapList(a, out.items);
-    }
+    if (eq(name, "stackorder")) return stackorder(app, it, w, args);
     if (eq(name, "frame") and args.len != 0) return it.fail("wrong # args: should be \"wm frame window\"", .{});
     if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) };
     if (eq(name, "attributes")) return attributes(app, w, st, args);
@@ -982,6 +994,117 @@ fn forget(app: *App, w: *Widget) ztcl.Error!Value {
     if (w.parent) |p| p.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     app.requestFrame();
     return Value.empty;
+}
+
+/// The least and the largest size of the toplevel in pixels, with no
+/// title bar: the sizes of `wm minsize` and `wm maxsize`, in units of
+/// `wm grid` for a gridded window. With no `wm minsize` the least size is
+/// 1x1, and with no `wm maxsize` the largest is the size of the screen.
+pub fn sizeLimits(app: *App, top: *Widget) [2]geom.Size {
+    const st = app.wmOf(top);
+    var lo: geom.Size = if (st.minsize_set) st.minsize else .{ .w = 1, .h = 1 };
+    var hi: geom.Size = if (st.maxsize_set) st.maxsize else @import("cmds.zig").screenSize(app);
+    if (gridProp(st)) |g| {
+        if (st.minsize_set) lo = unitsToPixels(top, g, lo);
+        if (st.maxsize_set) hi = unitsToPixels(top, g, hi);
+    }
+    lo = .{ .w = @max(lo.w, 1), .h = @max(lo.h, 1) };
+    return .{ lo, .{ .w = @max(hi.w, lo.w), .h = @max(hi.h, lo.h) } };
+}
+
+/// A size clamped to the limits of `sizeLimits`.
+pub fn clampSize(s: geom.Size, lim: [2]geom.Size) geom.Size {
+    return .{ .w = std.math.clamp(s.w, lim[0].w, lim[1].w), .h = std.math.clamp(s.h, lim[0].h, lim[1].h) };
+}
+
+/// The four numbers of `wm grid`, or null with no grid.
+fn gridProp(st: *const State) ?[4]i32 {
+    var it = std.mem.tokenizeAny(u8, st.prop("grid"), " \t");
+    var g: [4]i32 = undefined;
+    for (&g) |*slot| slot.* = std.fmt.parseInt(i32, it.next() orelse return null, 10) catch return null;
+    if (it.next() != null or g[2] <= 0 or g[3] <= 0) return null;
+    return g;
+}
+
+/// A size in units of the grid G as pixels: the requested size is BASE
+/// units, and each unit more is one increment more.
+fn unitsToPixels(top: *const Widget, g: [4]i32, u: geom.Size) geom.Size {
+    return .{
+        .w = top.req.w +| (std.math.clamp(u.w, 0, app_mod.max_window) - g[0]) *| g[2],
+        .h = top.req.h +| (std.math.clamp(u.h, 0, app_mod.max_window) - g[1]) *| g[3],
+    };
+}
+
+/// Puts the toplevel on top of the stacking order of the display, or at
+/// the bottom.
+/// A raise puts the transients of the window above it too, as a window
+/// manager of X11 does.
+pub fn restackTop(app: *App, w: *Widget, up: bool) void {
+    raiseTree(app, w, up, 0);
+}
+
+fn raiseTree(app: *App, w: *Widget, up: bool, depth: u32) void {
+    app.restack(w, up);
+    if (!up or depth > 32) return;
+    for (app.tops.items) |t| {
+        if (t != w and t.alive() and masterOf(app, t) == w) raiseTree(app, t, true, depth + 1);
+    }
+}
+
+/// True when the toplevel is on the screen: mapped, and not withdrawn or
+/// iconic.
+fn onScreen(app: *App, w: *Widget) bool {
+    return w.alive() and w.mapped and !app.wmOf(w).withdrawn and !iconicNow(app, w);
+}
+
+/// The place of the toplevel in the stacking order: a window with
+/// override-redirect is above the others, as on X11, until a `lower`.
+fn stackKey(app: *App, w: *Widget) struct { i64, i64 } {
+    const st = app.wmOf(w);
+    const over = !st.lowered and (options.parseBool(st.prop("overrideredirect")) orelse false);
+    return .{ @intFromBool(over), st.stack };
+}
+
+fn stackLess(app: *App, x: *Widget, y: *Widget) bool {
+    const kx = stackKey(app, x);
+    const ky = stackKey(app, y);
+    return if (kx[0] != ky[0]) kx[0] < ky[0] else kx[1] < ky[1];
+}
+
+/// `wm stackorder window ?isabove|isbelow window?`: the toplevels on the
+/// screen that are the window or below it in the tree, from the bottom of
+/// the stacking order, or 1 when the window is above or below the other.
+fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!Value {
+    const a = it.alloc();
+    if (args.len != 0 and args.len != 2) return it.fail("wrong # args: should be \"wm stackorder window ?isabove|isbelow window?\"", .{});
+    if (args.len == 2) {
+        const op = try it.str(args[0]);
+        const above = op.len > 0 and std.mem.startsWith(u8, "isabove", op);
+        const below = op.len > 0 and std.mem.startsWith(u8, "isbelow", op);
+        if (above and below) return it.fail("ambiguous argument \"{s}\": must be isabove or isbelow", .{op});
+        if (!above and !below) return it.fail("bad argument \"{s}\": must be isabove or isbelow", .{op});
+        const p = try it.str(args[1]);
+        const other = app.find(p) orelse return it.fail("bad window path name \"{s}\"", .{p});
+        if (!other.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{p});
+        if (!onScreen(app, w)) return it.fail("window \"{s}\" isn't mapped", .{w.path});
+        if (!onScreen(app, other)) return it.fail("window \"{s}\" isn't mapped", .{p});
+        const less = stackLess(app, w, other);
+        return .{ .int = @intFromBool(if (above) !less and w != other else less) };
+    }
+    var list: std.ArrayListUnmanaged(*Widget) = .empty;
+    if (app.root) |r| if (inTree(w, r) and onScreen(app, r)) try list.append(a, r);
+    for (app.tops.items) |t| if (inTree(w, t) and onScreen(app, t)) try list.append(a, t);
+    std.mem.sort(*Widget, list.items, app, stackLess);
+    const out = try a.alloc(Value, list.items.len);
+    for (list.items, out) |t, *v| v.* = .{ .str = try a.dupe(u8, t.path) };
+    return ztcl.value.wrapList(a, out);
+}
+
+/// True when `t` is `w` or below it in the tree of windows.
+fn inTree(w: *const Widget, t: *const Widget) bool {
+    var x: ?*const Widget = t;
+    while (x) |y| : (x = y.parent) if (y == w) return true;
+    return false;
 }
 
 /// Clears the mapped flag of a widget and of each widget below it in the

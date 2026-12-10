@@ -108,6 +108,8 @@ pub fn openWindow(w: *widget.Widget) !void {
     try app.tops.append(app.gpa, w);
     w.data = t;
     w.mapped = true;
+    // A new window goes on top of the stacking order.
+    app.restack(w, true);
     w.geom = .{ .w = win.size.w, .h = win.size.h };
     w.dirty.layout = true;
     w.dirty.paint = true;
