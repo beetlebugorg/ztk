@@ -1,0 +1,1 @@
+- **tk_chooseDirectory on iOS is the document picker of iOS** (#2150): the app gets a copy of the picked folder, with its files and subfolders, in a new folder of `ztk-files` of `tk appdata`, and the command gives the path of the copy.

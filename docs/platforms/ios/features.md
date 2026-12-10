@@ -87,7 +87,20 @@ if {$f ne ""} {
 }
 ```
 
-The copies stay until the script deletes them. `tk_getSaveFile` and `tk_chooseDirectory` are the dialogs that ztk draws: a save of iOS needs the file before it asks for a place, and a folder of the Files app is out of the root folder of the file commands. `tk fontchooser` is also the dialog that ztk draws.
+`tk_getOpenFile -multiple 1` picks more than one file, and gives a list of the copies.
+
+`tk_chooseDirectory` shows the document picker of iOS for a folder. A folder of the Files app is out of the root folder of the file commands, so the app gets a copy of the folder, with its files, its subfolders, and their names, in a new folder of `ztk-files` of `tk appdata`. The command gives the path of the copy:
+
+```tcl
+set dir [tk_chooseDirectory -title "Sample pack"]
+if {$dir ne ""} {
+    foreach f [glob -nocomplain -directory $dir -types f *.wav] {
+        puts [file tail $f]
+    }
+}
+```
+
+The copies stay until the script deletes them. A big folder takes time to copy, and the app waits until the copy ends. `tk_getSaveFile` is the dialog that ztk draws: a save of iOS needs the file before it asks for a place. `tk fontchooser` is also the dialog that ztk draws.
 
 ## A trackpad and a mouse wheel
 
