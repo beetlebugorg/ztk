@@ -76,7 +76,7 @@ unixButton.test	12	6	0	6	0	ok
 unixEmbed.test	56	0	0	0	56	error
 unixFont.test	49	37	12	0	0	ok
 unixMenu.test	122	115	2	5	0	ok
-unixSelect.test	19	18	0	1	0	ok
+unixSelect.test	19	18	1	0	0	ok
 unixWm.test	281	151	60	70	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	40	11	0	29	0	ok

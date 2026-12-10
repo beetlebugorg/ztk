@@ -1207,66 +1207,66 @@ select.test	skip	select-5.13	1	platform	a property of a real X11 display: a seco
 select.test	skip	select-5.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-7.1	1	tcl	tcltest skips it in wish too
 select.test	skip	select-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-2.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-2.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-2.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-2.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-3.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-3.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-3.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-4.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-4.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-5.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-5.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-5.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-5.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-1.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-1.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-1.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-2.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-2.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-2.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-2.4	1	internals	a C test command of the Tk test binary
+send.test	skip	send-3.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-3.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-3.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-3.4	1	internals	a C test command of the Tk test binary
+send.test	skip	send-3.5	1	internals	a C test command of the Tk test binary
+send.test	skip	send-4.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-4.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-5.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-5.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-5.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-5.4	1	internals	a C test command of the Tk test binary
 send.test	skip	send-6.1	1	tcl	tcltest skips it in wish too
 send.test	skip	send-6.2	1	tcl	tcltest skips it in wish too
 send.test	skip	send-6.3	1	tcl	tcltest skips it in wish too
-send.test	skip	send-7.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-7.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-7.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-7.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-7.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-7.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-7.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-7.4	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.17	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-9.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-9.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-9.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.7	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.8	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.9	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.10	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.17	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.18	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-10.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-11.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-11.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-12.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.11	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.12	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.13	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.14	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.15	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.16	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.17	1	tcl	tcltest skips it in wish too
+send.test	skip	send-9.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-9.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-9.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.3	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.4	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.5	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.6	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.7	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.8	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.9	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.10	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.11	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.12	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.13	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.14	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.15	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.16	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.17	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.18	1	internals	a C test command of the Tk test binary
+send.test	skip	send-10.19	1	internals	a C test command of the Tk test binary
+send.test	skip	send-11.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-11.2	1	internals	a C test command of the Tk test binary
+send.test	skip	send-12.1	1	internals	a C test command of the Tk test binary
 send.test	skip	send-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-15.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-15.1	1	internals	a C test command of the Tk test binary
 spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.7	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.8	1	fonts	the metrics of the fonts of an X server
@@ -1535,7 +1535,7 @@ unixMenu.test	skip	unixMenu-24.1	1	internals	a C test command of the Tk test bin
 unixMenu.test	fail	unixMenu-25.5	1	feature	a procedure of the library of Tk that ztk does not have
 unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
-unixSelect.test	skip	unixSelect-1.4	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.1	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.2	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.3	1	bug	a difference from wish with no rule

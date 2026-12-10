@@ -6093,33 +6093,33 @@ select.test	pass	select-12.5
 select.test	pass	select-12.6	
 select.test	pass	select-13.1	
 select.test	skip	select-14.1	cliboardManagerPresent
-send.test	skip	send-1.1	secureserver
-send.test	skip	send-1.2	secureserver
-send.test	skip	send-1.3	secureserver
-send.test	skip	send-2.1	secureserver
-send.test	skip	send-2.2	secureserver
-send.test	skip	send-2.3	secureserver
-send.test	skip	send-2.4	secureserver
-send.test	skip	send-3.1	secureserver
-send.test	skip	send-3.2	secureserver
-send.test	skip	send-3.3	secureserver
-send.test	skip	send-3.4	secureserver
-send.test	skip	send-3.5	secureserver
-send.test	skip	send-4.1	secureserver
-send.test	skip	send-4.2	secureserver
-send.test	skip	send-5.1	secureserver
-send.test	skip	send-5.2	secureserver
-send.test	skip	send-5.3	secureserver
-send.test	skip	send-5.4	secureserver
+send.test	skip	send-1.1	testsend
+send.test	skip	send-1.2	testsend
+send.test	skip	send-1.3	testsend
+send.test	skip	send-2.1	testsend
+send.test	skip	send-2.2	testsend
+send.test	skip	send-2.3	testsend
+send.test	skip	send-2.4	testsend
+send.test	skip	send-3.1	testsend
+send.test	skip	send-3.2	testsend
+send.test	skip	send-3.3	testsend
+send.test	skip	send-3.4	testsend
+send.test	skip	send-3.5	testsend
+send.test	skip	send-4.1	testsend
+send.test	skip	send-4.2	testsend
+send.test	skip	send-5.1	testsend
+send.test	skip	send-5.2	testsend
+send.test	skip	send-5.3	testsend
+send.test	skip	send-5.4	testsend
 send.test	skip	send-6.1	nonPortable
 send.test	skip	send-6.2	nonPortable
 send.test	skip	send-6.3	nonPortable
-send.test	skip	send-7.1	secureserver
-send.test	skip	send-7.2	secureserver
-send.test	skip	send-7.3	secureserver
-send.test	skip	send-7.4	secureserver
+send.test	skip	send-7.1	testsend
+send.test	skip	send-7.2	testsend
+send.test	skip	send-7.3	testsend
+send.test	skip	send-7.4	testsend
 send.test	pass	send-8.1	
-send.test	skip	send-8.2	secureserver
+send.test	skip	send-8.2	altDisplay
 send.test	pass	send-8.3	
 send.test	pass	send-8.4	
 send.test	pass	send-8.5	
@@ -6128,45 +6128,45 @@ send.test	pass	send-8.7
 send.test	pass	send-8.8	
 send.test	pass	send-8.9	
 send.test	pass	send-8.10	
-send.test	skip	send-8.11	secureserver
-send.test	skip	send-8.12	secureserver
-send.test	skip	send-8.13	secureserver
-send.test	skip	send-8.14	secureserver
-send.test	skip	send-8.15	secureserver
-send.test	skip	send-8.16	secureserver
-send.test	skip	send-8.17	secureserver
+send.test	skip	send-8.11	testsend
+send.test	skip	send-8.12	testsend
+send.test	skip	send-8.13	testsend
+send.test	skip	send-8.14	testsend
+send.test	skip	send-8.15	testsend
+send.test	skip	send-8.16	testsend
+send.test	skip	send-8.17	nonPortable
 send.test	pass	send-8.18	
 send.test	pass	send-8.19	
-send.test	skip	send-9.1	secureserver
-send.test	skip	send-9.2	secureserver
-send.test	skip	send-9.3	secureserver
-send.test	skip	send-10.1	secureserver
-send.test	skip	send-10.2	secureserver
-send.test	skip	send-10.3	secureserver
-send.test	skip	send-10.4	secureserver
-send.test	skip	send-10.5	secureserver
-send.test	skip	send-10.6	secureserver
-send.test	skip	send-10.7	secureserver
-send.test	skip	send-10.8	secureserver
-send.test	skip	send-10.9	secureserver
-send.test	skip	send-10.10	secureserver
-send.test	skip	send-10.11	secureserver
-send.test	skip	send-10.12	secureserver
-send.test	skip	send-10.13	secureserver
-send.test	skip	send-10.14	secureserver
-send.test	skip	send-10.15	secureserver
-send.test	skip	send-10.16	secureserver
-send.test	skip	send-10.17	secureserver
-send.test	skip	send-10.18	secureserver
-send.test	skip	send-10.19	secureserver
-send.test	skip	send-11.1	secureserver
-send.test	skip	send-11.2	secureserver
-send.test	skip	send-12.1	secureserver
+send.test	skip	send-9.1	testsend
+send.test	skip	send-9.2	testsend
+send.test	skip	send-9.3	testsend
+send.test	skip	send-10.1	testsend
+send.test	skip	send-10.2	testsend
+send.test	skip	send-10.3	testsend
+send.test	skip	send-10.4	testsend
+send.test	skip	send-10.5	testsend
+send.test	skip	send-10.6	testsend
+send.test	skip	send-10.7	testsend
+send.test	skip	send-10.8	testsend
+send.test	skip	send-10.9	testsend
+send.test	skip	send-10.10	testsend
+send.test	skip	send-10.11	testsend
+send.test	skip	send-10.12	testsend
+send.test	skip	send-10.13	testsend
+send.test	skip	send-10.14	testsend
+send.test	skip	send-10.15	testsend
+send.test	skip	send-10.16	testsend
+send.test	skip	send-10.17	testsend
+send.test	skip	send-10.18	testsend
+send.test	skip	send-10.19	testsend
+send.test	skip	send-11.1	testsend
+send.test	skip	send-11.2	testsend
+send.test	skip	send-12.1	testsend
 send.test	pass	send-12.2	
 send.test	pass	send-13.1	
 send.test	pass	send-13.2	
-send.test	skip	send-14.1	secureserver
-send.test	skip	send-15.1	secureserver
+send.test	skip	send-14.1	altDisplay
+send.test	skip	send-15.1	testsend
 spinbox.test	pass	spinbox-1.1	
 spinbox.test	pass	spinbox-1.2	
 spinbox.test	pass	spinbox-1.3	
@@ -8485,7 +8485,7 @@ unixMenu.test	pass	unixMenu-26.1
 unixSelect.test	pass	unixSelect-1.1	
 unixSelect.test	pass	unixSelect-1.2	
 unixSelect.test	pass	unixSelect-1.3	
-unixSelect.test	skip	unixSelect-1.4	sharedDisplay
+unixSelect.test	fail	unixSelect-1.4	code 0/0,2: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 | want: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3999 COMPOUND_TEXT 7998 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3998 COMPOUND_TEXT 799
 unixSelect.test	pass	unixSelect-1.5	
 unixSelect.test	pass	unixSelect-1.6	
 unixSelect.test	pass	unixSelect-1.7	

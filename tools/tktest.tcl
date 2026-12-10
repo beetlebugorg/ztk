@@ -274,7 +274,9 @@ proc tcltest::loadTestedCommands {args} {
     # platform its constraints, the constraint sharedDisplay is false, and
     # a test that starts a second app with setupbg or dobg is a skip. A
     # setupbg outside a test, at the top of focus.test, does nothing.
-    tcltest::testConstraint sharedDisplay [expr {$::tcl_platform(os) eq "Linux"}]
+    # tcl_platform(os) of ztcl does not name the host, so the check
+    # asks ztk whether it has the display.
+    tcltest::testConstraint sharedDisplay [expr {![catch {::ztk::priv::display on} on] && $on}]
     if {![tcltest::testConstraint sharedDisplay]} {
         proc ::setupbg args {
             if {!$::tt_in_test} return

@@ -19,13 +19,13 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
 | Pass | Yes | The test passes. | 7,868 |
-| Bug | Yes | A bug in ztk. | 742 |
-| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 77 |
+| Bug | Yes | A bug in ztk. | 743 |
+| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 76 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 159 |
-| Tk internals | No | The test needs a C test command of the Tk test binary. | 522 |
-| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 597 |
+| Tk internals | No | The test needs a C test command of the Tk test binary. | 576 |
+| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 542 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
-| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 131 |
+| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 132 |
 
 ## Open tests by area
 
@@ -37,7 +37,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 324 | 234 | 68 | 11 | 11 | 72.2 % |
 | Window manager | 6 | 539 | 420 | 117 | 0 | 2 | 77.9 % |
-| Clipboard and selection | 5 | 215 | 173 | 8 | 28 | 6 | 80.5 % |
+| Clipboard and selection | 5 | 215 | 173 | 9 | 27 | 6 | 80.5 % |
 | ttk widgets | 17 | 488 | 415 | 48 | 2 | 23 | 85.0 % |
 | Listbox | 1 | 340 | 303 | 35 | 0 | 2 | 89.1 % |
 | Geometry managers | 6 | 572 | 516 | 45 | 0 | 11 | 90.2 % |
@@ -99,7 +99,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `tk.test` | Core, options, and send | 36 | 34 | 0 | 1 | 1 | 94.4 % |
 | `scale.test` | Buttons, scales, and other classic widgets | 190 | 180 | 10 | 0 | 0 | 94.7 % |
 | `menuDraw.test` | Menus | 57 | 54 | 3 | 0 | 0 | 94.7 % |
-| `unixSelect.test` | Clipboard and selection | 19 | 18 | 0 | 1 | 0 | 94.7 % |
+| `unixSelect.test` | Clipboard and selection | 19 | 18 | 1 | 0 | 0 | 94.7 % |
 | `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 403 | 20 | 0 | 2 | 94.8 % |
 | `message.test` | Buttons, scales, and other classic widgets | 52 | 50 | 2 | 0 | 0 | 96.2 % |
 | `wm.test` | Window manager | 252 | 243 | 7 | 0 | 2 | 96.4 % |
