@@ -1243,7 +1243,11 @@ fn cmdCount(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value 
     for (argv[2 .. argv.len - 2]) |o| {
         const s = try it.str(o);
         const which = unique(&count_names, s) orelse return it.fail("bad option \"{s}\" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels", .{s});
-        if (which == 6) continue;
+        if (which == 6) {
+            // `-update` brings the heights of the range up to date first.
+            textview.measureRange(w, @min(p.line, z.line), @max(p.line, z.line));
+            continue;
+        }
         try out.append(a, .{ .int = countOne(w, which, p, z) });
     }
     if (out.items.len == 0) return .{ .int = countOne(w, 0, p, z) };
