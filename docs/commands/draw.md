@@ -19,6 +19,7 @@ ztk::draw picture NAME OTHER ?-transform MATRIX?
 ztk::draw clear NAME
 ztk::draw delete NAME
 ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?
+ztk::draw svg NAME WIDTH HEIGHT
 ztk::draw names
 ztk::draw info NAME
 PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-state STATE?
@@ -58,6 +59,7 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `delete NAME` | subcommand | | Removes the picture. An item that shows it draws nothing. |
 | `render NAME PHOTO WIDTH HEIGHT` | subcommand | | Draws the picture into the photo image PHOTO with the CPU renderer. The photo gets WIDTH by HEIGHT units (1 to 4096), with the point 0 0 of the picture at its top-left corner. A pixel where the picture draws nothing is clear. |
 | `-scale N` | 1, 2, or 3 | 1 | The pixels for each unit. The photo gets the density N, so a widget shows it at WIDTH by HEIGHT. |
+| `svg NAME WIDTH HEIGHT` | subcommand | | Gives the picture as an SVG document of vectors, WIDTH by HEIGHT units, with the point 0 0 of the picture at its top-left corner. A fill is a path with the even-odd rule. A stroke keeps its width in pixels at each zoom (`vector-effect="non-scaling-stroke"`). A text is a `<text>` with the family, the size, the weight, and the slant of its font. An image is an `<image>` with the PNG of the photo in a data URI. A push is a group with its transform, its opacity, and its clip. |
 | `names` | subcommand | | The names of the pictures, in the order of their creation. |
 | `info NAME` | subcommand | | A dict: `commands`, the count of commands, and `bbox`, the box in the units of the picture: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip. |
 
