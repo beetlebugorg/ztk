@@ -61,3 +61,16 @@ The tests of `busy.test`, `bell.test`, and `visual.test` give the messages but n
 ## Photo and bitmap images, and pack
 
 The tests of `imgPhoto.test`, `imgPPM.test`, `imgBmap.test`, and `pack.test` give one result for each case, but not the order of the checks, the words of an XBM file that a reader takes, the place of a GIF frame on its logical screen, or the rule for a packed window that a call gives no place. These come from the C code of Tk at `core-8-6-16`, with no code copied: `tkImgPhoto.c` (`ParseSubcommandOptions`, `ImgPhotoCmd`, `ImgPhotoConfigureModel`, `MatchFileFormat`, `MatchStringFormat`, `GetExtension`), `tkImgGIF.c` (`FileReadGIF`), `tkImgPPM.c` (`ReadPPMFileHeader`), `tkImgBmap.c` (`TkGetBitmapData`, `NextBitmapWord`, `ImgBmapConfigureModel`, `ImgBmapConfigureInstance`), and `tkPack.c` (`PackObjCmd`, `ConfigureContent`). Each place in ztk names the file and the function in a comment.
+
+## The C source read for the fixes of the Tk suite (December 2026)
+
+For some fixes of the Tk suite, the authors read functions of the C source of Tk 8.6.16, tag `core-8-6-16`, before the rule that the C source is a last resort. No code was copied: ztk has its own structure, and each function below has a comment in ztk with the file and the name of the function. The test files give the results that a test checks, but not each rule behind them, such as the sizes that a layout adds or the order of the checks of an option. Today the rules come from runs of `wish` 8.6.16 first.
+
+| Tk file and function | What ztk took | ztk |
+|---|---|---|
+| `generic/ttk/ttkLayout.c`: `Ttk_ParseLayoutTemplate`, `Ttk_NodeSize`, `Ttk_NodeListSize` | The options and errors of a layout, and the sums of the sizes of its nodes by side | `src/ttk/layoutsize.zig` (#2045) |
+| `macosx/tkMacOSXDialog.c`: `FontchooserConfigureCmd` | The order of the options of `tk fontchooser configure` and its errors | `src/library/tk.tcl` (#2050) |
+| `generic/ttk/ttkFrame.c`: `LabelframePlaceContent`, `RaiseLabelWidget`, `LabelframeConfigure`; `generic/ttk/ttkManager.c`: `Ttk_Maintainable` | The label widget of a labelframe as managed content, its place in the stacking order, and the check of `-labelwidget` | `src/widgets/labelframe.zig`, `src/options.zig` |
+| `unix/tkUnixEmbed.c`: `TkpUseWindow`; `generic/tkFrame.c`: `CreateFrame` | The checks of the window of `-use` and their order | `src/widgets/frame.zig` |
+| `generic/tkColor.c`: `Tk_GetColor` | "invalid" or "unknown" color name, and the error codes | `src/options.zig` |
+| `generic/ttk/ttkNotebook.c`: `FindTabIndex`, `GetTabIndex`, `NotebookInsertCommand`, `SelectTab`; `generic/ttk/ttkManager.c`: `Ttk_GetContentIndexFromObj`, `Ttk_PlaceContent` | The forms of a tab index and their errors, `insert` with an index, and the page that `select` maps at once | `src/ttk/notebook.zig` |
