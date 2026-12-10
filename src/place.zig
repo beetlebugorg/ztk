@@ -126,7 +126,7 @@ fn forgetWidget(s: *Widget) void {
         e.managed = false;
     }
     if (s.manager == &manager) s.manager = null;
-    s.mapped = false;
+    layout.setMapped(s, false);
     // The widgets placed in a descendant of `s` look at this flag.
     s.dirty.layout = true;
     s.toplevel().dirty.paint = true;
@@ -161,7 +161,7 @@ pub fn releaseContainer(c: *Widget) void {
             e.managed = false;
             e.in = s.parent orelse s;
         }
-        s.mapped = false;
+        layout.setMapped(s, false);
     }
     c.placed.clearRetainingCapacity();
 }

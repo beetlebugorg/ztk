@@ -518,7 +518,7 @@ fn forgetWidget(s: *Widget) void {
         cell.managed = false;
     }
     s.manager = null;
-    s.mapped = false;
+    layout.setMapped(s, false);
 }
 
 fn release(w: *Widget) void {
@@ -527,7 +527,7 @@ fn release(w: *Widget) void {
         const cell = cellOf(s).?;
         cell.managed = false;
         s.manager = null;
-        s.mapped = false;
+        layout.setMapped(s, false);
     }
     c.deinit();
     w.app.gpa.destroy(c);

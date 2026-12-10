@@ -68,6 +68,9 @@ pub const Spec = struct {
     word_name: []const u8 = "",
     /// An empty string is a valid value.
     allow_empty: bool = false,
+    /// A `pixels` option keeps the text of the script, as an option of
+    /// Tk that has no pixel field does.
+    keep_text: bool = false,
     /// The option can be set only when the widget is made.
     create_only: bool = false,
     /// A bad relief gives "bad relief", never "ambiguous relief", as
@@ -342,7 +345,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
                 norm.* = "0";
                 return .{ .pixels = 0 };
             }
-            norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+            if (!spec.keep_text) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
             return .{ .pixels = v };
         },
         .color => {
