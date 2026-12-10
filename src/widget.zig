@@ -379,6 +379,9 @@ pub const Class = struct {
     specs: []const options.Spec = &.{},
     /// The requested size from the content, the style, and the options.
     measure: ?*const fn (w: *Widget) geom.Size = null,
+    /// The least size that the widget requests, whatever its geometry
+    /// manager asks for. A labelframe needs room for its title.
+    req_floor: ?*const fn (w: *Widget) geom.Size = null,
     /// Adds the quads of the widget. The origin of the builder is the
     /// top-left corner of the widget.
     paint: ?*const fn (w: *Widget, b: *scene.Builder) anyerror!void = null,
@@ -483,8 +486,30 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
         const a = it.alloc();
         app.dbg.from_db = true;
         defer app.dbg.from_db = false;
+        // The class of the window picks the entries of the database, so a
+        // `-class` of the command or of the database goes first. As the
+        // pre-scan of TkCreateFrame (generic/tkFrame.c, tag core-8-6-16),
+        // an abbreviation of at least `-cl` counts. A bad pair fails again
+        // in the apply of all pairs below, which reports the error.
+        // The last `-class` wins, as in the pre-scan of Tk. A name that is
+        // not a string cannot be `-class`.
+        var found: ?usize = null;
+        var k: usize = 0;
+        while (k + 1 < pairs.len) : (k += 2) {
+            const arg = it.str(pairs[k]) catch continue;
+            if (arg.len >= 3 and std.mem.startsWith(u8, "-class", arg)) found = k;
+        }
+        if (found) |f| {
+            options.applyEx(w, it, pairs[f .. f + 2], true) catch {};
+        } else for (class.specs) |sp| {
+            if (!std.mem.eql(u8, sp.name, "-class") or sp.db_name.len == 0) continue;
+            const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
+            const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
+            options.applyEx(w, it, &pair, true) catch {};
+        }
         for (class.specs) |sp| {
             if (sp.type == .synonym or sp.db_name.len == 0) continue;
+            if (std.mem.eql(u8, sp.name, "-class")) continue;
             const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
             const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
             options.applyEx(w, it, &pair, true) catch |e| {

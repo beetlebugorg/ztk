@@ -1148,7 +1148,10 @@ pub const App = struct {
         } else if (sheet) {
             // The style of a part, such as `Entry::placeholder`, can
             // change with no change of the style of the widget.
-            w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+            // A widget with its own `-font` can change its size when a
+            // named font changes, as the title of a labelframe does.
+            const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
+            w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
         w.dirty.style = false;
         w.styled = true;
@@ -1851,6 +1854,7 @@ pub const App = struct {
         app.restyle();
         @import("ttk/style.zig").reportBad(app);
         app.stats.end(.style, wall.*());
+        layout.mapTop(top);
         app.stats.begin(.layout, wall.*());
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());

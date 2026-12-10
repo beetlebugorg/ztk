@@ -245,6 +245,10 @@ fn measureNode(w: *Widget) void {
     if (size.w > 0 or size.h > 0 or !hasContent(w) or propagates(w)) setReq(w, size);
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.shared_manager) |m| m.measure(w);
+    if (w.class.req_floor) |f| {
+        const fl = f(w);
+        setReq(w, .{ .w = @max(w.req.w, fl.w), .h = @max(w.req.h, fl.h) });
+    }
     if (w.req.w != old.w or w.req.h != old.h) {
         w.dirty.layout = true;
         if (w.parent) |p| {
@@ -294,6 +298,17 @@ fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
         }
     }
     for (w.children.items) |c| arrangeNode(c, changed, moved);
+}
+
+/// Maps a toplevel that is not mapped yet, as MapFrame of generic/
+/// tkFrame.c does at idle time for a new toplevel. The next layout
+/// measures it again, and the next frame reports the Map event.
+pub fn mapTop(top: *Widget) void {
+    if (top.mapped) return;
+    top.mapped = true;
+    top.dirty.measure = true;
+    top.dirty.layout = true;
+    top.dirty.paint = true;
 }
 
 /// Measures bottom-up and arranges top-down, for the widgets with the

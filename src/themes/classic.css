@@ -173,12 +173,12 @@ Radiobutton.segmented:checked {
 Labelframe {
   background-color: var(--bg);
   border: 2px groove var(--bg);
-  padding: 4px 6px;
+  padding: 0px;
 }
 
 Labelframe::label {
   color: var(--fg);
-  padding: 0px 2px 2px 2px;
+  padding: 0px 1px 2px 1px;
 }
 
 :root::tooltip, Toplevel::tooltip {
