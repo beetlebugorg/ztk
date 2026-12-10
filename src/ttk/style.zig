@@ -313,7 +313,7 @@ pub fn parseSpec(it: *ztcl.Interp, v: Value) ztcl.Error!Spec {
         const word = try it.str(e);
         const neg = word.len > 0 and word[0] == '!';
         const name = if (neg) word[1..] else word;
-        const i = stateIndex(name) orelse return it.fail("Invalid state name {s}", .{name});
+        const i = stateIndex(name) orelse return options.failCode(it, "TTK VALUE STATE", null, "Invalid state name {s}", .{name});
         const bit = @as(u16, 1) << @intCast(i);
         if (neg) sp.off |= bit else sp.on |= bit;
     }
@@ -904,21 +904,19 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const ty = try it.str(argv[4]);
             if (std.mem.eql(u8, ty, "from") and argv.len < 6) return it.wrongArgs("theme ?element?");
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
+            const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
             if (elementKnown(d, name)) return it.fail("Duplicate element {s}", .{name});
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
             try d.elements.append(app.gpa, owned);
             // The first word of the image spec is the image of each state
             // that the map does not name.
-            if (std.mem.eql(u8, ty, "image") and argv.len > 5) {
-                const spec = try it.list(argv[5]);
-                if (spec.len > 0) {
-                    const e = try app.gpa.dupe(u8, name);
-                    errdefer app.gpa.free(e);
-                    const img = try app.gpa.dupe(u8, try it.str(spec[0]));
-                    errdefer app.gpa.free(img);
-                    try d.element_images.append(app.gpa, .{ e, img });
-                }
+            if (base) |img| {
+                const e = try app.gpa.dupe(u8, name);
+                errdefer app.gpa.free(e);
+                const im = try app.gpa.dupe(u8, img);
+                errdefer app.gpa.free(im);
+                try d.element_images.append(app.gpa, .{ e, im });
             }
             return Value.empty;
         },
@@ -939,6 +937,47 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         },
         else => unreachable,
     }
+}
+
+/// Checks the arguments of `ttk::style element create NAME image` in the
+/// order of Ttk_CreateImageElement and TtkGetImageSpecEx of Tk's
+/// generic/ttk/ttkImage.c, with its messages and error codes: the base
+/// image, each state and image of the map (Ttk_GetStateSpecFromObj of
+/// ttkState.c, Tk_GetImage of tkImage.c), then the options. Returns the
+/// name of the base image.
+fn checkImageElement(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error![]const u8 {
+    if (args.len == 0) return options.failCode(it, "TTK IMAGE BASE", null, "Must supply a base image", .{});
+    const spec = try it.list(args[0]);
+    if (spec.len % 2 != 1) return options.failCode(it, "TTK IMAGE SPEC", null, "image specification must contain an odd number of elements", .{});
+    const base = try it.str(spec[0]);
+    try checkImageName(app, it, base);
+    var i: usize = 1;
+    while (i < spec.len) : (i += 2) {
+        _ = try parseSpec(it, spec[i]);
+        try checkImageName(app, it, try it.str(spec[i + 1]));
+    }
+    const opts = [_][]const u8{ "-border", "-height", "-padding", "-sticky", "-width" };
+    i = 1;
+    while (i < args.len) : (i += 2) {
+        const o = try it.str(args[i]);
+        if (i == args.len - 1) return options.failCode(it, "TTK IMAGE VALUE", null, "Value for {s} missing", .{o});
+        // The five names differ at the second letter, so a prefix is unique.
+        const k = for (opts, 0..) |w, n| {
+            if (o.len > 1 and std.mem.startsWith(u8, w, o)) break n;
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -border, -height, -padding, -sticky, or -width", .{o});
+        if (k == 1 or k == 4) {
+            const v = try it.str(args[i + 1]);
+            _ = std.fmt.parseInt(i32, std.mem.trim(u8, v, " \t\n"), 0) catch
+                return options.failCode(it, "TCL VALUE NUMBER", null, "expected integer but got \"{s}\"", .{v});
+        }
+    }
+    return base;
+}
+
+/// Tk_GetImage of tkImage.c: an image that does not exist is an error
+/// with the code {TK LOOKUP IMAGE name}.
+fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void {
+    if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" doesn't exist", .{name});
 }
 
 fn elementKnown(d: *const Data, name: []const u8) bool {

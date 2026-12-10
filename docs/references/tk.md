@@ -89,3 +89,6 @@ The pane order, the `-after` and `-before` options, the check of a duplicate win
 ## ttk::scale set and configure when a trace destroys the widget
 
 The test `scale-1.0` of `ttk/scrollbar.test` shows that `ttk::scale set` fails when a trace on the variable destroys the widget. The order of the steps follows `generic/ttk/ttkScale.c` at `core-8-6-16`: `ScaleSetCommand` always writes the variable, also for an equal value, then checks `WidgetDestroyed` and returns TCL_ERROR with the result unchanged. `ScalePostConfigure` has the same check after a configure. ztk writes the same rules in Zig; it does not copy the code.
+## ttk::style element create image
+
+The test `image-1.1` of `ttk/image.test` gives one message. The order of the checks, the messages, and the error codes of the other cases come from the C code of Tk at `core-8-6-16`: `ttkImage.c` (`Ttk_CreateImageElement`, `TtkGetImageSpecEx`), `ttkState.c` (`StateSpecSetFromAny`), and `tkImage.c` (`Tk_GetImage`). ztk writes the same rules in Zig; it does not copy the code.
