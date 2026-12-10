@@ -71,8 +71,8 @@ fn cmdToast(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     app.toasts +%= 1;
     const path = try std.fmt.allocPrint(a, ".__ztk_toast{d}", .{app.toasts});
     const w = try widget.make(app, app.classes.get("label") orelse &label.class, path, &.{ .{ .str = "-text" }, argv[1] });
-    _ = try style.cmdClass(it, &.{ .{ .str = "ztk::class" }, .{ .str = path }, .{ .str = "add" }, .{ .str = "toast" } }, null);
-    _ = try place.command(it, &.{ .{ .str = "place" }, .{ .str = path }, .{ .str = "-relx" }, .{ .str = "0.5" }, .{ .str = "-rely" }, .{ .str = "1.0" }, .{ .str = "-anchor" }, .{ .str = "n" }, .{ .str = "-y" }, .{ .str = "0" } }, null);
+    try style.addClass(w, "toast");
+    try place.set(w, .{ .in = w.parent.?, .relx = 0.5, .rely = 1, .anchor = .n });
     app.ensureStyle(w);
     layout.measureNow(w);
     const up = -w.req.h - 24;

@@ -329,7 +329,15 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             else => unreachable,
         }
     }
-    const gpa = app.gpa;
+    try set(w, e);
+    return Value.empty;
+}
+
+/// Places `w` in `e.in` with the values of `e`, as `place configure`
+/// does with all its options: the typed call for Zig code, with no
+/// words of Tcl.
+pub fn set(w: *Widget, e: Entry) !void {
+    const gpa = w.app.gpa;
     const slot = entryOf(w) orelse blk: {
         const ne = try gpa.create(Entry);
         ne.* = .{ .in = e.in };
@@ -353,5 +361,4 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
     e.in.dirty.layout = true;
     w.dirty.layout = true;
     e.in.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
-    return Value.empty;
 }
