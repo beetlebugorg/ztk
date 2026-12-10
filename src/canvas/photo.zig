@@ -1,7 +1,12 @@
-//! `PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM?` of Tk 9 (`canvas.zig`):
-//! the canvas paints its items into a photo, over the scroll region or the
-//! size of the widget, with a subsample that keeps each Nth pixel and a zoom
-//! that repeats each pixel.
+//! `PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM? ?-box BOX? ?-zoom SCALE?`
+//! of Tk 9 (`canvas.zig`): the canvas paints its items into a photo, over
+//! the scroll region or the size of the widget, with a subsample that
+//! keeps each Nth pixel and a zoom that repeats each pixel.
+//!
+//! The options of ztk (ztk#1283): `-box {X0 Y0 X1 Y1}` paints that area of
+//! the canvas in place of the scroll region, and `-zoom SCALE` paints the
+//! items at that scale, so the vectors and the text stay sharp. The photo
+//! is the box times the scale, at most 8192 pixels on each side.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -26,13 +31,37 @@ const itemBox = @import("extent.zig").itemBox;
 /// the canvas. A subsample keeps each Nth pixel, and a zoom repeats each
 /// pixel N times. The CPU renderer draws at one pixel for each point.
 pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
+    // The words of Tk, then the options of ztk.
+    var npos: usize = 0;
+    while (npos < args.len) : (npos += 1) {
+        const t = try it.str(args[npos]);
+        if (npos > 0 and t.len >= 2 and t[0] == '-' and std.ascii.isAlphabetic(t[1])) break;
+    }
+    if (npos < 1 or npos > 3) return it.fail("wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
+    var box: ?[4]f64 = null;
+    var scale: f64 = 1;
+    var k = npos;
+    while (k < args.len) : (k += 2) {
+        const opt = try it.str(args[k]);
+        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        if (std.mem.eql(u8, opt, "-box")) {
+            const l = try it.list(args[k + 1]);
+            if (l.len != 4) return it.fail("bad box \"{s}\": must be x0 y0 x1 y1", .{try it.str(args[k + 1])});
+            var b: [4]f64 = undefined;
+            for (l, &b) |v, *o| o.* = try it.real(v);
+            if (!(b[2] > b[0] and b[3] > b[1])) return it.fail("bad box \"{s}\": must be x0 y0 x1 y1 with x1 > x0 and y1 > y0", .{try it.str(args[k + 1])});
+            box = b;
+        } else if (std.mem.eql(u8, opt, "-zoom")) {
+            scale = try it.real(args[k + 1]);
+            if (!(scale >= 0.01 and scale <= 64)) return it.fail("bad zoom \"{s}\": must be from 0.01 to 64", .{try it.str(args[k + 1])});
+        } else return it.fail("bad option \"{s}\": must be -box or -zoom", .{opt});
+    }
     const app = w.app;
     const name = try it.str(args[0]);
     @import("../tkicons.zig").ensure(app, name);
     const photo = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
-    const sub: u32 = if (args.len >= 2) try factor(it, args[1]) else 1;
-    const zoom: u32 = if (args.len >= 3) try factor(it, args[2]) else 1;
+    const sub: u32 = if (npos >= 2) try factor(it, args[1]) else 1;
+    const zoom: u32 = if (npos >= 3) try factor(it, args[2]) else 1;
     const d = dataOf(w);
     var x0: f64 = 0;
     var y0: f64 = 0;
@@ -50,6 +79,16 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         wd = @intFromFloat(std.math.clamp(@floor(r[2] - r[0]) + 1, 1, 8192));
         ht = @intFromFloat(std.math.clamp(@floor(r[3] - r[1]) + 1, 1, 8192));
     }
+    if (box) |r| {
+        x0 = r[0];
+        y0 = r[1];
+        wd = @intFromFloat(std.math.clamp(@ceil(r[2] - r[0]), 1, 8192));
+        ht = @intFromFloat(std.math.clamp(@ceil(r[3] - r[1]), 1, 8192));
+    }
+    if (scale != 1) {
+        wd = @intFromFloat(std.math.clamp(@ceil(@as(f64, @floatFromInt(wd)) * scale), 1, 8192));
+        ht = @intFromFloat(std.math.clamp(@ceil(@as(f64, @floatFromInt(ht)) * scale), 1, 8192));
+    }
     const gpa = app.gpa;
     var sc: scene.Scene = .{};
     defer sc.deinit(gpa);
@@ -57,7 +96,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const st = anim.shown(app, w);
     sc.clear = colorF(st.background);
     var b = scene.Builder.init(gpa, &sc, 1);
-    var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = 1, .clip = b.clip }, .fg = st.color, .gpa = gpa };
+    var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = scale, .clip = b.clip }, .fg = st.color, .gpa = gpa };
     var oi4 = d.order.iterator();
     while (oi4.next()) |item| {
         if (effState(w, item) == .hidden) continue;

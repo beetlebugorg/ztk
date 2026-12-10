@@ -1029,6 +1029,11 @@ test "canvas: image draws the scroll region into a photo, as the canvas-23 tests
     _ = try h.eval("canvas .c -width 40 -height 20 -highlightthickness 0 -borderwidth 0; image create photo p; .c image p");
     try t.expectEqualStrings("40 20", try h.eval("list [image width p] [image height p]"));
     try t.expectEqualStrings("wrong # args: should be \".c image imagename ?subsample? ?zoom?\"", try h.evalError(".c image"));
+    // -box and -zoom of ztk: the area, and a sharp scale.
+    _ = try h.eval(".c create rectangle 10 10 20 20 -fill red -outline {}; image create photo bz");
+    try t.expectEqualStrings("40 20 {255 0 0} {255 0 0}", try h.eval(".c image bz -box {10 10 30 20} -zoom 2; list [image width bz] [image height bz] [bz get 0 0] [bz get 19 19]"));
+    try t.expectEqualStrings("bad option \"-size\": must be -box or -zoom", try h.evalError(".c image bz -size 2"));
+    try t.expectEqualStrings("bad box \"1 2 3\": must be x0 y0 x1 y1", try h.evalError(".c image bz -box {1 2 3}"));
     try t.expectEqualStrings("image \"absent\" doesn't exist", try h.evalError(".c image absent"));
     try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError(".c image p x"));
 }

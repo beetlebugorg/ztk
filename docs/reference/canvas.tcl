@@ -831,10 +831,17 @@ command canvas {
 
     subcommand image {
         since 1.0.0-beta.10
-        synopsis {PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM?}
+        synopsis {PATHNAME image IMAGENAME ?SUBSAMPLE? ?ZOOM? ?-box BOX? ?-zoom SCALE?}
         summary {Draws the canvas into a photo image.}
         description {
             Draws the items into the photo IMAGENAME, as in Tk 9. With a `-scrollregion`, the photo covers that region, both ends counted; else it covers the widget from 0,0. The background of the canvas fills the rest. A SUBSAMPLE keeps each Nth pixel, and a ZOOM repeats each pixel N times. The canvas draws at one pixel for each point, with no scale of the screen.
+
+            Two options of ztk follow the words of Tk:
+
+            - `-box {X0 Y0 X1 Y1}` draws that area of the canvas in place of the scroll region or the widget. The photo is X1 - X0 by Y1 - Y0 pixels.
+            - `-zoom SCALE` draws the items at SCALE, from 0.01 to 64, so the shapes and the text stay sharp. A ZOOM word only repeats pixels.
+
+            The photo is at most 8192 pixels on each side.
         }
         returns {An empty string.}
         see {{image create}}
@@ -851,7 +858,15 @@ command canvas {
             .ci2 image ci_small 2
             list [image width ci_small] [image height ci_small]
         } {5 5} -note {A subsample of 2 halves each side.}
+        example {
+            canvas .ci4
+            .ci4 create rectangle 10 10 20 20 -fill red -outline ""
+            image create photo ci_box
+            .ci4 image ci_box -box {10 10 30 20} -zoom 2
+            list [image width ci_box] [image height ci_box] [ci_box get 5 5]
+        } {40 20 {255 0 0}}
         error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {NONE}
+        error {canvas .ci5; image create photo ci_e; .ci5 image ci_e -zoom 0} {bad zoom "0": must be from 0.01 to 64} {NONE}
     }
 
     subcommand path {
