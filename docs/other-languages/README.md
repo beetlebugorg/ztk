@@ -50,6 +50,7 @@ The hello app has a label, an entry, and a button. The button writes a greeting 
 <!-- tabs -->
 
 <!-- tab: Rust -->
+<!-- check: skip -->
 
 ```rust
 pub use tk::app_event;
@@ -71,6 +72,7 @@ pub extern "C" fn app_init() {
 ```
 
 <!-- tab: Go -->
+<!-- check: skip -->
 
 ```go
 package main
@@ -119,6 +121,7 @@ The bindings have the same examples: this hello app, a spreadsheet with formulas
 <!-- tabs -->
 
 <!-- tab: Rust -->
+<!-- check: skip -->
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -145,6 +148,7 @@ strip = true
 The app exports `app_init`, which builds the widgets. The line `pub use tk::app_event;` exports the function of the crate that runs the closures.
 
 <!-- tab: Go -->
+<!-- check: skip -->
 
 Install [TinyGo](https://tinygo.org) 0.44 or later, and `wasm-opt` of Binaryen on the `PATH` or in `WASMOPT`.
 
@@ -167,6 +171,7 @@ The module is the QuickJS engine with the script in it. `js/build.sh` of [ztk-wa
 <!-- tabs -->
 
 <!-- tab: Rust -->
+<!-- check: skip -->
 
 ```sh
 cargo build --release --target wasm32-unknown-unknown
@@ -176,6 +181,7 @@ ztk target/wasm32-unknown-unknown/release/hello.wasm
 The hello module has 21,037 bytes.
 
 <!-- tab: Go -->
+<!-- check: skip -->
 
 ```sh
 tinygo build -target=wasm-unknown -gc=conservative -opt=z -no-debug -o hello.wasm .

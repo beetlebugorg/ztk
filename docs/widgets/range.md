@@ -58,7 +58,7 @@ std.debug.print("{d}\n", .{try level.get()});
 
 ```go
 level, _ := ztk.Variable(2.5)
-s, _ := ztk.NewScale(ztk.Root(), ztk.ScaleOptions{From: ztk.Ptr(0.0), To: ztk.Ptr(10.0), Resolution: ztk.Ptr(0.5), Orient: ztk.Ptr(ztk.OrientHorizontal), Variable: level})
+s, _ := ztk.NewScale(ztk.Root(), ztk.ScaleOptions{From: ztk.Ptr(0.0), To: ztk.Ptr(10.0), Resolution: ztk.Ptr(0.5), Orient: ztk.OrientHorizontal, Variable: level})
 s.Pack(ztk.Pack{})
 v, _ := level.Get()
 fmt.Println(v)

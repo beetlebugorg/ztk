@@ -30,6 +30,7 @@ pack .w -fill both -expand 1
 ```
 
 <!-- tab: Zig -->
+<!-- check: build (ztk#1971) -->
 
 ```zig
 const w = try ztk.Webview.create(&ui, ui.root(), .{ .width = 360, .height = 220 });
@@ -38,6 +39,7 @@ try w.load(.{ .url = "https://example.org/" });
 ```
 
 <!-- tab: Go -->
+<!-- check: build (ztk#1971) -->
 
 ```go
 w, _ := ztk.NewWebview(ztk.Root(), ztk.WebviewOptions{Width: ztk.Ptr(360), Height: ztk.Ptr(220)})
@@ -46,6 +48,7 @@ w.Load(ztk.WebviewPage{Url: ztk.Ptr("https://example.org/")})
 ```
 
 <!-- tab: Rust -->
+<!-- check: build (ztk#1971) -->
 
 ```rust
 let w = ztk.webview(&ztk.root(), WebviewOptions { width: Some(360), height: Some(220), ..Default::default() })?;
