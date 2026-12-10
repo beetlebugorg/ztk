@@ -1,0 +1,1 @@
+- **`CANVAS pick`:** `CANVAS pick X Y ?-halo PX? ?-all? ?-hidden? ?-locked?` gives the top item at a canvas point by its true shape and its transform, or each item there with `-all`. The bindings use the same hit test. The options of groups and layers come with those features (#1271).

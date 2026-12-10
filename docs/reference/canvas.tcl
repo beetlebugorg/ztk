@@ -1152,6 +1152,30 @@ command canvas {
         error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {NONE}
     }
 
+    subcommand pick {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME pick X Y ?-halo PX? ?-all? ?-hidden? ?-locked?}
+        summary {Gives the items at a point of the canvas, by their true shape.}
+        description {
+            Gives the top item whose shape is at most the halo from the canvas point X Y. The test is the one of the bindings: the point goes through the inverse of the `-transform` of each item. A filled shape is hit inside it, and a shape with no fill only near its outline. The halo PX is in window pixels, so it is the same at each zoom. The default is the `-closeenough` of the canvas.
+
+            - `-all` gives each item at the point, from the top down.
+            - `-hidden` also tests the hidden items.
+            - `-locked` also tests the disabled items, which the bindings skip.
+
+            A window item is never a result. The result is empty when no item is at the point.
+        }
+        returns {The id of the top item, or a list of ids with `-all`.}
+        see {{canvas find} {canvas transform}}
+        example {
+            canvas .pk
+            .pk create rectangle 10 10 50 50 -fill red
+            .pk create oval 30 30 70 70
+            list [.pk pick 40 40] [.pk pick 50 30 -all] [.pk pick 60 60]
+        } {1 {2 1} {}}
+        error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {NONE}
+    }
+
     subcommand postscript {
         since 1.0.0-beta.10
         synopsis {PATHNAME postscript ?OPTION VALUE ...?}
