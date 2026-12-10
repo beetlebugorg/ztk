@@ -228,13 +228,23 @@ fn startAttrs(w: *Widget, line: u32) Attrs {
 const Align = enum { left, right, center, numeric };
 const Stop = struct { x: f32, exact: f64, al: Align };
 
+/// The alignment of a word of `-tabs`: `left`, `right`, `center`, or
+/// `numeric`, or an abbreviation, as `r` for `right`.
+fn alignOf(word: []const u8) ?Align {
+    if (word.len == 0) return null;
+    for ([_]Align{ .left, .right, .center, .numeric }) |al| {
+        if (std.mem.startsWith(u8, @tagName(al), word)) return al;
+    }
+    return null;
+}
+
 /// The stops of `-tabs`: each position, with the alignment that follows
 /// it or left.
 fn parseStops(w: *Widget, tabs: []const u8, out: []Stop) usize {
     var n: usize = 0;
     var it = std.mem.tokenizeAny(u8, tabs, " \t\n");
     while (it.next()) |word| {
-        if (std.meta.stringToEnum(Align, word)) |al| {
+        if (alignOf(word)) |al| {
             if (n > 0) out[n - 1].al = al;
         } else if (options.parseFPixels(word, w.app.scaling)) |px| {
             if (n < out.len) {

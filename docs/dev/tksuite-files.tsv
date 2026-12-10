@@ -63,7 +63,7 @@ scrollbar.test	178	145	0	33	0	ok
 select.test	111	95	0	16	0	ok
 send.test	74	14	0	60	0	ok
 spinbox.test	318	282	9	27	0	ok
-text.test	692	680	5	7	0	ok
+text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	320	74	3	0	ok
 textImage.test	26	25	0	1	0	ok

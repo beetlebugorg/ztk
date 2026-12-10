@@ -7056,7 +7056,7 @@ text.test	pass	text-23.1
 text.test	pass	text-23.2	
 text.test	pass	text-23.3	
 text.test	pass	text-23.4	
-text.test	fail	text-23.5	code 0/0,2: 112 205 308 419 | want: 105 205 305 405
+text.test	pass	text-23.5	
 text.test	pass	text-23.6	
 text.test	pass	text-23.7	
 text.test	pass	text-24.1	

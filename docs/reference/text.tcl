@@ -605,7 +605,7 @@ command text {
         dbclass Tabs
         summary {The tab stops of the text.}
         description {
-            A list of distances, each one with an optional alignment after it: `left`, `right`, `center`, or `numeric`. An empty value puts a tab stop at each 8 average characters.
+            A list of distances, each one with an optional alignment after it: `left`, `right`, `center`, or `numeric`, or an abbreviation such as `r`. An empty value puts a tab stop at each 8 average characters.
         }
         example {
             text .tabs -tabs {2c left 4c right}
