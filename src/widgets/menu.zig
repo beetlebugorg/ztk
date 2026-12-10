@@ -81,7 +81,7 @@ const opt_specs = [n_opts]Spec{
     e("-activeforeground", .color, ""),
     e("-accelerator", .string, ""),
     e("-background", .color, ""),
-    e("-bitmap", .string, ""),
+    e("-bitmap", .bitmap, ""),
     e("-columnbreak", .boolean, "0"),
     e("-command", .script, ""),
     .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .default = "none", .words = &compound_words },
@@ -186,6 +186,14 @@ pub const Data = struct {
     /// The move of the highlight of a drawn menu: its top at the start, and the start time, or 0.
     hl_from: i32 = 0,
     hl_us: i64 = 0,
+    /// The path of the menu that this menu clones, or null.
+    master: ?[]u8 = null,
+    /// The paths of the clones of this menu.
+    clones: std.ArrayListUnmanaged([]u8) = .empty,
+    /// A change of an option is going out to the linked menus.
+    syncing: bool = false,
+    /// The result of the last `-postcommand`.
+    post_result: Value = Value.empty,
 };
 
 pub fn data(w: *const Widget) *Data {
@@ -195,6 +203,7 @@ pub fn data(w: *const Widget) *Data {
 pub const class: widget.Class = .{
     .command = "menu",
     .tk_class = "Menu",
+    .no_toplevel_tag = true,
     .role = "menu",
     .specs = &specs,
     .init = init,
@@ -225,6 +234,9 @@ fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     for (d.entries.items) |*en| en.free(gpa);
     d.entries.deinit(gpa);
+    if (d.master) |m| gpa.free(m);
+    for (d.clones.items) |c| gpa.free(c);
+    d.clones.deinit(gpa);
     gpa.destroy(d);
     w.data = null;
 }
@@ -233,6 +245,25 @@ fn teardown(w: *Widget) void {
     const app = w.app;
     const d = data(w);
     drawn.forget(w);
+    // A clone leaves the list of its master.
+    if (d.master) |m| if (app.find(m)) |mw| if (mw.class == &class) {
+        const md = data(mw);
+        for (md.clones.items, 0..) |c, i| if (std.mem.eql(u8, c, w.path)) {
+            app.gpa.free(md.clones.orderedRemove(i));
+            break;
+        };
+    };
+    // A clone goes away with its master.
+    var gone = d.clones;
+    d.clones = .empty;
+    defer {
+        for (gone.items) |c| app.gpa.free(c);
+        gone.deinit(app.gpa);
+    }
+    for (gone.items) |c| {
+        if (app.find(c) == null) continue;
+        _ = app.it.callWords(&.{ .{ .str = "destroy" }, .{ .str = c } }) catch {};
+    }
     if (d.native_id != 0) {
         if (d.posted) app.platform.unpostMenu(d.native_id);
         app.platform.menuDrop(d.native_id);
@@ -271,9 +302,71 @@ fn created(w: *Widget) ztcl.Error!void {
     syncTearoff(w) catch return error.OutOfMemory;
 }
 
-fn configured(w: *Widget, _: []const usize) ztcl.Error!void {
+fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     syncTearoff(w) catch return error.OutOfMemory;
     changed(w);
+    try shareOptions(w, changed_opts);
+}
+
+/// The menus of the group of w, except w: the first master and all its clones.
+/// Tk keeps one list of instances for a master (tkMenu.c: MenuAddOrInsert,
+/// ConfigureMenuEntry, and DeleteMenuCloneEntries loop over it).
+fn linked(w: *Widget) ztcl.Error![]const *Widget {
+    const app = w.app;
+    const a = app.it.alloc();
+    var out: std.ArrayListUnmanaged(*Widget) = .empty;
+    const top = topOf(w);
+    if (top != w) try out.append(a, top);
+    for (data(top).clones.items) |c| {
+        const cw = app.find(c) orelse continue;
+        if (cw != w and cw.class == &class) try out.append(a, cw);
+    }
+    return out.items;
+}
+
+/// The first master of a menu: the menu itself if it is no clone.
+fn topOf(w: *Widget) *Widget {
+    const m = data(w).master orelse return w;
+    const mw = w.app.find(m) orelse return w;
+    return if (mw.class == &class) mw else w;
+}
+
+/// The count of tearoff entries of a menu: 0 or 1.
+fn tearCount(w: *Widget) i64 {
+    return if (hasTearoff(data(w))) 1 else 0;
+}
+
+/// Copies the changed options to the other menus of the group, as `ConfigureMenu` does (tkMenu.c).
+fn shareOptions(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
+    const d = data(w);
+    if (d.syncing or changed_opts.len == 0) return;
+    const app = w.app;
+    const it = app.it;
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    for (changed_opts) |i| {
+        const sp = specs[i];
+        if (sp.type == .synonym or std.mem.eql(u8, sp.name, "-type")) continue;
+        try words.append(a, .{ .str = sp.name });
+        try words.append(a, .{ .str = try a.dupe(u8, w.opts[i].text) });
+    }
+    if (words.items.len == 0) return;
+    // The whole group is syncing, so a nested `configure` does not fan out again.
+    const targets = try linked(w);
+    d.syncing = true;
+    for (targets) |tw| data(tw).syncing = true;
+    defer {
+        d.syncing = false;
+        for (targets) |tw| data(tw).syncing = false;
+    }
+    for (targets) |tw| {
+        var call: std.ArrayListUnmanaged(Value) = .empty;
+        try call.append(a, .{ .str = try a.dupe(u8, tw.path) });
+        try call.append(a, .{ .str = "configure" });
+        try call.appendSlice(a, words.items);
+        // An error, also a limit error, goes to the caller, as in `ConfigureMenu`.
+        _ = try it.callWords(call.items);
+    }
 }
 
 /// Sends the entries again to the native menu after a change.
@@ -314,8 +407,10 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
     if (std.mem.eql(u8, text, "active")) return d.active;
     if (std.mem.eql(u8, text, "end") or std.mem.eql(u8, text, "last")) return n - 1;
     if (text[0] == '@') {
-        const y = std.fmt.parseInt(i32, text[1..], 0) catch return it.fail("bad menu entry index \"{s}\"", .{text});
-        return entryAtY(w, y);
+        // `@y` or `@x,y`. Text that is no number goes on as a label pattern.
+        const rest = text[1..];
+        const ys = if (std.mem.indexOfScalar(u8, rest, ',')) |c| rest[c + 1 ..] else rest;
+        if (std.fmt.parseInt(i32, ys, 0)) |y| return entryAtY(w, y) else |_| {}
     }
     if (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0)) |i| {
         if (i < 0) return it.fail("bad menu entry index \"{s}\"", .{text});
@@ -427,6 +522,8 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
     }
 }
 
+/// Adds one entry to this menu only. The caller runs it for each instance, as
+/// `MenuAddOrInsert` does (tkMenu.c).
 fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
     var en: Entry = .{ .kind = kind };
@@ -438,6 +535,16 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     const d = data(w);
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
     if (d.active >= @as(i64, @intCast(at))) d.active += 1;
+    try initVariable(w, &d.entries.items[at]);
+}
+
+/// A check entry sets an unset variable to its off value.
+fn initVariable(w: *Widget, en: *const Entry) ztcl.Error!void {
+    if (en.kind != .checkbutton) return;
+    const name = en.get(.variable);
+    if (name.len == 0 or varlink.read(w, name) != null) return;
+    const a = w.app.it.alloc();
+    try varlink.write(w, try a.dupe(u8, name), try a.dupe(u8, en.get(.offvalue)));
 }
 
 fn entryInfo(it: *ztcl.Interp, en: *const Entry, i: usize) ztcl.Error!Value {
@@ -514,8 +621,9 @@ pub fn activate(w: *Widget, index: i64) void {
 /// Runs `-postcommand`. An error goes to the background error handler.
 pub fn runPostCommand(w: *Widget) ztcl.Error!void {
     const cmd = options.get(w, "-postcommand").text;
+    data(w).post_result = Value.empty;
     if (cmd.len == 0) return;
-    _ = try evalGlobal(w.app, cmd);
+    data(w).post_result = try evalGlobal(w.app, cmd);
 }
 
 fn subWindow(w: *Widget) ?*plat.Window {
@@ -703,15 +811,33 @@ fn wrong(it: *ztcl.Interp, w: *Widget, comptime rest: []const u8) ztcl.Error {
     return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} " ++ rest ++ "\"", .{w.path});
 }
 
+/// Deletes the entries first to last of this menu only. The caller runs it for
+/// each instance, as `DeleteMenuCloneEntries` does (tkMenu.c).
+fn deleteRange(w: *Widget, first: i64, last: i64) void {
+    const d = data(w);
+    var k = last;
+    while (k >= first) : (k -= 1) {
+        var en = d.entries.orderedRemove(@intCast(k));
+        en.free(w.app.gpa);
+    }
+    const n = last - first + 1;
+    if (d.active >= first and d.active <= last) d.active = -1 else if (d.active > last) d.active -= n;
+    changed(w);
+}
+
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     const d = data(w);
-    const gpa = w.app.gpa;
     const eq = std.mem.eql;
     if (eq(u8, sub, "add")) {
         if (argv.len < 3) return wrong(it, w, "add type ?-option value ...?");
-        try addEntry(w, it, d.entries.items.len, try kindOf(it, try it.str(argv[2])), argv[3..]);
+        const kind = try kindOf(it, try it.str(argv[2]));
+        try addEntry(w, it, d.entries.items.len, kind, argv[3..]);
         changed(w);
+        for (try linked(w)) |o| {
+            try addEntry(o, it, data(o).entries.items.len, kind, argv[3..]);
+            changed(o);
+        }
         return Value.empty;
     }
     if (eq(u8, sub, "insert")) {
@@ -720,8 +846,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var at: i64 = if (eq(u8, idx_text, "end") or eq(u8, idx_text, "last")) @intCast(d.entries.items.len) else try parseIndex(w, it, idx_text);
         if (at < 0) at = @intCast(d.entries.items.len);
         if (hasTearoff(d) and at == 0) at = 1;
-        try addEntry(w, it, @intCast(@min(at, @as(i64, @intCast(d.entries.items.len)))), try kindOf(it, try it.str(argv[3])), argv[4..]);
+        const kind = try kindOf(it, try it.str(argv[3]));
+        try addEntry(w, it, @intCast(@min(at, @as(i64, @intCast(d.entries.items.len)))), kind, argv[4..]);
         changed(w);
+        for (try linked(w)) |o| {
+            const od = data(o);
+            const at_o = @max(0, at - tearCount(w) + tearCount(o));
+            try addEntry(o, it, @intCast(@min(at_o, @as(i64, @intCast(od.entries.items.len)))), kind, argv[4..]);
+            changed(o);
+        }
         return Value.empty;
     }
     if (eq(u8, sub, "delete")) {
@@ -736,14 +869,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // The tearoff entry stays, as in `wish`.
         if (first == 0 and hasTearoff(d)) first = 1;
         if (last < first) return Value.empty;
-        var k = last;
-        while (k >= first) : (k -= 1) {
-            var en = d.entries.orderedRemove(@intCast(k));
-            en.free(gpa);
+        deleteRange(w, first, last);
+        for (try linked(w)) |o| {
+            const shift = tearCount(o) - tearCount(w);
+            const f = @max(first + shift, tearCount(o));
+            const l = @min(last + shift, @as(i64, @intCast(data(o).entries.items.len)) - 1);
+            if (l >= f) deleteRange(o, f, l);
         }
-        const n = last - first + 1;
-        if (d.active >= first and d.active <= last) d.active = -1 else if (d.active > last) d.active -= n;
-        changed(w);
         return Value.empty;
     }
     if (eq(u8, sub, "index")) {
@@ -781,6 +913,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
         try configureEntry(w, it, en, i, argv[3..]);
         changed(w);
+        for (try linked(w)) |o| {
+            const io = i - tearCount(w) + tearCount(o);
+            const eo = entryAt(o, io) orelse continue;
+            try configureEntry(o, it, eo, io, argv[3..]);
+            changed(o);
+        }
         return Value.empty;
     }
     if (eq(u8, sub, "activate")) {
@@ -794,6 +932,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "post")) {
         if (argv.len != 4 and argv.len != 5) return wrong(it, w, "post x y ?index?");
+        if (options.get(w, "-type").value == .word and options.get(w, "-type").value.word == 2)
+            return it.fail("a menubar menu cannot be posted", .{});
         // A root place of the screen, to the window of the toplevel.
         const off = @import("../wm.zig").rootOffset(w.app, w);
         const x = try it.int(argv[2]) - off.x;
@@ -805,7 +945,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             }
         }.f;
         try post(w, .{ .x = clamp(x), .y = clamp(y) }, entry);
-        return Value.empty;
+        return if (w.alive()) data(w).post_result else Value.empty;
     }
     if (eq(u8, sub, "unpost")) {
         if (argv.len != 2) return wrong(it, w, "unpost");
@@ -867,6 +1007,13 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
     _ = try it.callWords(words.items);
     const c = app.find(path) orelse return;
     const cd = data(c);
+    // A clone of a clone belongs to the first master.
+    const top = topOf(w);
+    // The clone has its own path first, then the tags of the first master (tkMenu.c: CloneMenu).
+    const tags = try it.callWords(&.{ .{ .str = "bindtags" }, .{ .str = top.path } });
+    _ = try it.callWords(&.{ .{ .str = "bindtags" }, .{ .str = path }, try it.callWords(&.{ .{ .str = "linsert" }, tags, .{ .str = "0" }, .{ .str = try a.dupe(u8, path) } }) });
+    cd.master = app.gpa.dupe(u8, top.path) catch return error.OutOfMemory;
+    data(top).clones.append(app.gpa, app.gpa.dupe(u8, path) catch return error.OutOfMemory) catch return error.OutOfMemory;
     for (data(w).entries.items) |*en| {
         if (en.kind == .tearoff) continue;
         var copy: Entry = .{ .kind = en.kind };

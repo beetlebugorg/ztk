@@ -1,0 +1,1 @@
+Make 21 more tests of menu.test pass: clones share options and entries (add, insert, delete, and entryconfigure go to each instance), bitmap errors, check entry variable start, post result, menubar post error.

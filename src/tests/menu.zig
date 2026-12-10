@@ -752,3 +752,36 @@ test "menu: winfo ismapped and viewable follow post and unpost, as in Tk" {
     _ = try h.eval(".m unpost; update");
     try t.expectEqualStrings("0 0", try h.eval("list [winfo ismapped .m] [winfo viewable .m]"));
 }
+
+test "menu: clones share add, delete, entryconfigure, and options, and leave at destroy" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The values are the ones of Tk 8.6.16.
+    _ = try h.eval("menu .m -tearoff 0; .m clone .c");
+    try expectEval(&h, ".m add command -label a; list [.m index end] [.c index end]", "0 0");
+    try expectEval(&h, ".c add command -label b; list [.m index end] [.c index end]", "1 1");
+    try expectEval(&h, ".m insert 1 command -label x; list [.m index end] [.c index end]", "2 2");
+    try expectEval(&h, ".m entryconfigure 1 -label Z; .c entrycget 1 -label", "Z");
+    try expectEval(&h, ".m delete 1; list [.m index end] [.c index end]", "1 1");
+    try expectEval(&h, ".m configure -background red; .c cget -background", "red");
+    try expectEval(&h, ".m clone .d; .c clone .e; .e add command; list [.m index end] [.d index end] [.e index end]", "2 2 2");
+    try expectEval(&h, "bindtags .e", ".e .m Menu all");
+    // A destroyed clone leaves the list of its master.
+    _ = try h.eval("destroy .c; menu .c -tearoff 0");
+    try expectEval(&h, ".m add command -label q; list [.m index end] [.c index end]", "3 none");
+    try expectEval(&h, "destroy .m; list [winfo exists .c] [winfo exists .d] [winfo exists .e]", "1 0 0");
+    // A menubar clone has no tearoff entry.
+    _ = try h.eval("menu .t; .t clone .b menubar; .t add command -label a");
+    try expectEval(&h, "list [.t index end] [.b index end]", "1 0");
+    try expectEval(&h, ".t insert 1 command -label k; list [.t entrycget 1 -label] [.b entrycget 0 -label]", "k k");
+}
+
+test "menu: configure on a group of 10 menus runs one time for each menu" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m -tearoff 0; for {set i 0} {$i < 9} {incr i} {.m clone .c$i}");
+    try expectEval(&h, ".c4 configure -background red; list [.m cget -background] [.c0 cget -background] [.c8 cget -background]", "red red red");
+    try expectError(&h, ".m configure -background red -bogus 1", "unknown option \"-bogus\"");
+}

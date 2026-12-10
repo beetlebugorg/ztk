@@ -354,6 +354,8 @@ pub const Class = struct {
     /// "Frame"
     tk_class: []const u8,
     is_toplevel: bool = false,
+    /// True for a class whose widgets have no bind tag of their toplevel (the menu).
+    no_toplevel_tag: bool = false,
     /// True for a class whose children scroll with its content, such as the
     /// window items of a canvas: each child stays inside the box of the
     /// widget, with its focus outline and its shadow (`App.paintNode`).

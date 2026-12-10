@@ -968,7 +968,8 @@ pub fn tagsOf(w: *const Widget, buf: *[4][]const u8) []const []const u8 {
     n += 1;
     buf[n] = w.tk_class;
     n += 1;
-    if (!w.isToplevel()) {
+    // A menu has no tag of its toplevel, as in Tk.
+    if (!w.isToplevel() and !w.class.no_toplevel_tag) {
         buf[n] = w.toplevelPath();
         n += 1;
     }
