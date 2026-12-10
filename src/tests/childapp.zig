@@ -121,7 +121,7 @@ test "child: safe::loadTk gives a safe child Tk with the commands of the Safe Ba
     try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
     _ = try h.eval("safe::interpCreate kid; safe::loadTk kid");
     try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
-    try t.expectEqualStrings("bell clipboard grab menu selection toplevel wm", try h.eval("lsort [lmap c [interp hidden kid] {if {$c eq {send}} continue; set c}]"));
+    try t.expectEqualStrings("bell clipboard exit grab load menu selection toplevel unload wm", try h.eval("lsort [lmap c [interp hidden kid] {if {$c eq {send}} continue; set c}]"));
     try t.expectEqualStrings("1", try h.eval("kid eval {button .b; winfo exists .b}"));
     try t.expectEqualStrings("1", try h.eval("catch {kid eval {toplevel .t}}"));
     try t.expectEqualStrings("appname not accessible in a safe interpreter", try h.eval("catch {kid eval {tk appname}} m; set m"));
