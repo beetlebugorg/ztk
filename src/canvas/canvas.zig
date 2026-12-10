@@ -106,7 +106,7 @@ pub const specs = [_]Spec{
     .{ .name = "-insertofftime", .db_name = "insertOffTime", .db_class = "OffTime", .type = .int, .default = "300" },
     .{ .name = "-insertontime", .db_name = "insertOnTime", .db_class = "OnTime", .type = .int, .default = "600" },
     .{ .name = "-insertwidth", .db_name = "insertWidth", .db_class = "InsertWidth", .type = .pixels, .default = "2" },
-    .{ .name = "-offset", .db_name = "offset", .db_class = "Offset", .type = .string, .default = "0,0", .check = options.checkOffset },
+    .{ .name = "-offset", .db_name = "offset", .db_class = "Offset", .type = .string, .default = "0,0", .check = options.checkOffset, .extra = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .bad_relief_only = true },
     .{ .name = "-scrollregion", .db_name = "scrollRegion", .db_class = "ScrollRegion", .type = .string, .allow_empty = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
@@ -120,7 +120,7 @@ pub const specs = [_]Spec{
     .{ .name = "-yscrollcommand", .db_name = "yScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
     .{ .name = "-yscrollincrement", .db_name = "yScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
     // ztk: the scale from canvas units to logical pixels (ztk#1265).
-    .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1" },
+    .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1", .extra = true },
 };
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";

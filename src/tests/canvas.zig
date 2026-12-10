@@ -53,7 +53,8 @@ test "canvas: options and the messages of wish" {
         .{ ".c configure -scrollregion", "-scrollregion scrollRegion ScrollRegion {} {}" },
         .{ ".c configure -xscrollincrement", "-xscrollincrement xScrollIncrement ScrollIncrement 0 0" },
         .{ ".c cget -state", "normal" },
-        .{ "llength [.c configure]", "30" },
+        .{ "llength [.c configure]", "28" },
+        .{ "llength [.c configure -all]", "30" },
     });
     try expectErrors(&h, &.{
         .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview" },

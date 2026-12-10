@@ -380,7 +380,6 @@ entry.test	skip	entry-3.6	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-3.7	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-3.8	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-3.10	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-3.15	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.46	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-5.8	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-5.9	1	fonts	the metrics of the fonts of an X server
@@ -607,7 +606,6 @@ image.test	skip	image-2.3	1	internals	a C test command of the Tk test binary
 image.test	skip	image-2.4	1	internals	a C test command of the Tk test binary
 image.test	skip	image-3.4	1	internals	a C test command of the Tk test binary
 image.test	skip	image-4.2	1	internals	a C test command of the Tk test binary
-image.test	fail	image-4.3	1	bug	a difference from wish with no rule
 image.test	skip	image-5.4	1	internals	a C test command of the Tk test binary
 image.test	skip	image-5.5	1	internals	a C test command of the Tk test binary
 image.test	skip	image-5.6	1	internals	a C test command of the Tk test binary
@@ -642,7 +640,6 @@ listbox.test	skip	listbox-3.16	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.17	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.18	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.18a	1	fonts	the metrics of the fonts of an X server
-listbox.test	fail	listbox-3.23	1	bug	a difference from wish with no rule
 listbox.test	skip	listbox-3.78	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.116	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.119	1	fonts	the metrics of the fonts of an X server
@@ -887,7 +884,6 @@ spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.7	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.10	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-3.15	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.46	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-5.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-5.9	1	fonts	the metrics of the fonts of an X server

@@ -87,16 +87,16 @@ pub const specs = [_]Spec{
 
 /// The options of ztk after the options of Tk, with the names of Tk 8.7.
 pub const addition_specs = [_]Spec{
-    .{ .name = "-placeholder", .db_name = "placeHolder", .db_class = "PlaceHolder", .type = .string, .allow_empty = true },
-    .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3" },
+    .{ .name = "-placeholder", .db_name = "placeHolder", .db_class = "PlaceHolder", .type = .string, .allow_empty = true, .extra = true },
+    .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3", .extra = true },
 };
 
 /// The spell check of ztk (ztk#1080), for an entry and a ttk::entry: the
 /// wavy underline of the misspelled words, from the spell check of the
 /// platform. An empty language is the language of the user.
 pub const spell_specs = [_]Spec{
-    .{ .name = "-spellcheck", .db_name = "spellCheck", .db_class = "SpellCheck", .type = .boolean, .default = "0" },
-    .{ .name = "-spelllanguage", .db_name = "spellLanguage", .db_class = "SpellLanguage", .type = .string, .allow_empty = true },
+    .{ .name = "-spellcheck", .db_name = "spellCheck", .db_class = "SpellCheck", .type = .boolean, .default = "0", .extra = true },
+    .{ .name = "-spelllanguage", .db_name = "spellLanguage", .db_class = "SpellLanguage", .type = .string, .allow_empty = true, .extra = true },
 };
 
 const subcommand_list = "bbox, cget, configure, delete, get, icursor, index, insert, scan, selection, validate, or xview";

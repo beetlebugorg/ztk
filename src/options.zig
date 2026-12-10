@@ -83,6 +83,11 @@ pub const Spec = struct {
     /// `ttk` class has the options of its classic class this way, so the
     /// shared code reads them with their defaults.
     hidden: bool = false,
+    /// An option of ztk that Tk lacks, on a classic class. A bare
+    /// `configure` lists only the options of Tk, in their order, as the
+    /// tests of Tk count them; `configure -all` lists this option too, and
+    /// `configure OPTION` and `cget` work for it.
+    extra: bool = false,
     /// A check of a value that is not empty, after the check of `type`.
     /// It fails with the message of wish.
     check: ?*const fn (w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void = null,
@@ -672,13 +677,22 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
     });
 }
 
+/// True for the word `-all` of `configure -all`, in a class with no
+/// option whose name starts with it.
+fn isAll(it: *ztcl.Interp, specs: []const Spec, arg: ztcl.Value) ztcl.Error!bool {
+    if (!std.mem.eql(u8, try it.str(arg), "-all")) return false;
+    for (specs) |sp| if (std.mem.startsWith(u8, sp.name, "-all")) return false;
+    return true;
+}
+
 /// `path configure ?option? ?value option value ...?`
 pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Error!ztcl.Value {
     const specs = w.class.specs;
-    if (args.len == 0) {
+    if (args.len == 0 or (args.len == 1 and try isAll(it, specs, args[0]))) {
+        const all = args.len == 1;
         const a = it.alloc();
         var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-        for (specs, 0..) |sp, i| if (!sp.hidden) try items.append(a, try item(it, w, i));
+        for (specs, 0..) |sp, i| if (!sp.hidden and (all or !sp.extra or w.class.ttk)) try items.append(a, try item(it, w, i));
         return ztcl.value.wrapList(a, items.items);
     }
     if (args.len == 1) {

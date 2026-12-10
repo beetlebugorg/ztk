@@ -24,7 +24,7 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	84	0	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
-entry.test	294	260	1	33	0	ok
+entry.test	294	261	0	33	0	ok
 event.test	19	18	0	1	0	ok
 filebox.test	104	95	1	8	0	ok
 focus.test	58	25	0	33	0	ok
@@ -36,12 +36,12 @@ geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	28	0	1	0	ok
 grid.test	195	186	7	2	0	ok
-image.test	56	20	4	32	0	ok
+image.test	56	21	3	32	0	ok
 imgBmap.test	60	59	1	0	0	ok
 imgPNG.test	7	7	0	0	0	ok
 imgPPM.test	34	34	0	0	0	ok
 imgPhoto.test	149	144	1	4	0	ok
-listbox.test	376	339	1	36	0	ok
+listbox.test	376	340	0	36	0	ok
 main.test	7	3	0	4	0	ok
 menu.test	536	515	12	9	0	ok
 menuDraw.test	65	57	0	8	0	ok
@@ -62,7 +62,7 @@ scale.test	208	190	0	18	0	ok
 scrollbar.test	178	145	0	33	0	ok
 select.test	111	95	0	16	0	ok
 send.test	74	14	0	60	0	ok
-spinbox.test	318	290	1	27	0	ok
+spinbox.test	318	291	0	27	0	ok
 text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	322	72	3	0	ok

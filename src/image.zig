@@ -461,6 +461,8 @@ pub const Registry = struct {
     generation: u32 = 0,
     /// The serial of the last photo made.
     serials: u32 = 0,
+    /// True after the first `image names` made the Tk icons.
+    icons_listed: bool = false,
     /// The state of `pixelGpa`, made at its first use.
     pix: ?PixelAlloc = null,
 
@@ -1496,8 +1498,10 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "names")) {
-        // The Tk icons are in the list, as in wish.
-        @import("tkicons.zig").ensureAll(app);
+        // The Tk icons are in the first list, as in wish. A script that
+        // deletes them sees them no more (image-4.3).
+        if (!reg.icons_listed) @import("tkicons.zig").ensureAll(app);
+        reg.icons_listed = true;
         if (argv.len != 2) return it.wrongArgs("image names");
         const items = try a.alloc(Value, reg.list.items.len);
         for (reg.list.items, items) |p, *s| s.* = .{ .str = try a.dupe(u8, p.name) };

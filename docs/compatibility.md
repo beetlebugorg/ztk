@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `7b44b5a2`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,573 pass (97.2 %) and 248 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `7b44b5a2`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,577 pass (97.2 %) and 244 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,821 | 86.3 % |
-| Pass | 8,573 | 83.9 % |
-| Open | 248 | 2.4 % |
+| Pass | 8,577 | 83.9 % |
+| Open | 244 | 2.4 % |
 | Do not apply | 1,401 | 13.7 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,573 |
-| Bug | Yes | A bug in ztk. | 208 |
+| Pass | Yes | The test passes. | 8,577 |
+| Bug | Yes | A bug in ztk. | 204 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 18 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 22 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
@@ -38,16 +38,16 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Text | 8 | 1,723 | 1,639 | 84 | 0 | 0 | 95.1 % |
 | Geometry managers | 6 | 572 | 556 | 12 | 0 | 4 | 97.2 % |
 | Menus | 5 | 792 | 780 | 11 | 1 | 0 | 98.5 % |
-| Images | 6 | 270 | 266 | 4 | 0 | 0 | 98.5 % |
+| Images | 6 | 270 | 267 | 3 | 0 | 0 | 98.9 % |
 | Events and bindings | 6 | 653 | 646 | 7 | 0 | 0 | 98.9 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
 | Clipboard and selection | 5 | 215 | 213 | 2 | 0 | 0 | 99.1 % |
 | Buttons, scales, and other classic widgets | 8 | 1,379 | 1,367 | 11 | 0 | 1 | 99.1 % |
 | Window manager | 6 | 521 | 519 | 2 | 0 | 0 | 99.6 % |
-| Entry and spinbox | 2 | 552 | 550 | 2 | 0 | 0 | 99.6 % |
 | Canvas | 7 | 309 | 308 | 1 | 0 | 0 | 99.7 % |
-| Listbox | 1 | 340 | 339 | 1 | 0 | 0 | 99.7 % |
 | Dialogs | 8 | 199 | 199 | 0 | 0 | 0 | 100.0 % |
+| Entry and spinbox | 2 | 552 | 552 | 0 | 0 | 0 | 100.0 % |
+| Listbox | 1 | 340 | 340 | 0 | 0 | 0 | 100.0 % |
 
 ## Open tests by file
 
@@ -64,8 +64,8 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `unixFont.test` | Fonts | 49 | 41 | 8 | 0 | 0 | 83.7 % |
 | `ttk/progressbar.test` | ttk widgets | 14 | 12 | 2 | 0 | 0 | 85.7 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 13 | 0 | 2 | 0 | 86.7 % |
-| `image.test` | Images | 23 | 20 | 3 | 0 | 0 | 87.0 % |
 | `place.test` | Geometry managers | 52 | 46 | 2 | 0 | 4 | 88.5 % |
+| `image.test` | Images | 23 | 21 | 2 | 0 | 0 | 91.3 % |
 | `frame.test` | Buttons, scales, and other classic widgets | 173 | 163 | 9 | 0 | 1 | 94.2 % |
 | `unixSelect.test` | Clipboard and selection | 19 | 18 | 1 | 0 | 0 | 94.7 % |
 | `textWind.test` | Text | 112 | 107 | 5 | 0 | 0 | 95.5 % |
@@ -84,9 +84,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `unixWm.test` | Window manager | 208 | 207 | 1 | 0 | 0 | 99.5 % |
 | `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 423 | 2 | 0 | 0 | 99.5 % |
 | `wm.test` | Window manager | 252 | 251 | 1 | 0 | 0 | 99.6 % |
-| `entry.test` | Entry and spinbox | 261 | 260 | 1 | 0 | 0 | 99.6 % |
-| `spinbox.test` | Entry and spinbox | 291 | 290 | 1 | 0 | 0 | 99.7 % |
-| `listbox.test` | Listbox | 340 | 339 | 1 | 0 | 0 | 99.7 % |
 | `bell.test` | Core, options, and send | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `bgerror.test` | Events and bindings | 3 | 3 | 0 | 0 | 0 | 100.0 % |
 | `bind.test` | Events and bindings | 537 | 537 | 0 | 0 | 0 | 100.0 % |
@@ -108,6 +105,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `cursor.test` | Core, options, and send | 84 | 84 | 0 | 0 | 0 | 100.0 % |
 | `dialog.test` | Dialogs | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `embed.test` | Window manager | 5 | 5 | 0 | 0 | 0 | 100.0 % |
+| `entry.test` | Entry and spinbox | 261 | 261 | 0 | 0 | 0 | 100.0 % |
 | `event.test` | Events and bindings | 18 | 18 | 0 | 0 | 0 | 100.0 % |
 | `filebox.test` | Dialogs | 95 | 95 | 0 | 0 | 0 | 100.0 % |
 | `focus.test` | Events and bindings | 25 | 25 | 0 | 0 | 0 | 100.0 % |
@@ -117,6 +115,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `imgPNG.test` | Images | 7 | 7 | 0 | 0 | 0 | 100.0 % |
 | `imgPPM.test` | Images | 34 | 34 | 0 | 0 | 0 | 100.0 % |
 | `imgPhoto.test` | Images | 144 | 144 | 0 | 0 | 0 | 100.0 % |
+| `listbox.test` | Listbox | 340 | 340 | 0 | 0 | 0 | 100.0 % |
 | `menuDraw.test` | Menus | 57 | 57 | 0 | 0 | 0 | 100.0 % |
 | `menubut.test` | Menus | 90 | 90 | 0 | 0 | 0 | 100.0 % |
 | `message.test` | Buttons, scales, and other classic widgets | 52 | 52 | 0 | 0 | 0 | 100.0 % |
@@ -132,6 +131,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `scrollbar.test` | Buttons, scales, and other classic widgets | 145 | 145 | 0 | 0 | 0 | 100.0 % |
 | `select.test` | Clipboard and selection | 95 | 95 | 0 | 0 | 0 | 100.0 % |
 | `send.test` | Core, options, and send | 14 | 14 | 0 | 0 | 0 | 100.0 % |
+| `spinbox.test` | Entry and spinbox | 291 | 291 | 0 | 0 | 0 | 100.0 % |
 | `textBTree.test` | Text | 138 | 138 | 0 | 0 | 0 | 100.0 % |
 | `textImage.test` | Text | 25 | 25 | 0 | 0 | 0 | 100.0 % |
 | `ttk/checkbutton.test` | ttk widgets | 8 | 8 | 0 | 0 | 0 | 100.0 % |

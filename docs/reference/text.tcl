@@ -1353,11 +1353,12 @@ command text {
 
     subcommand configure {
         synopsis {PATHNAME configure}
+        synopsis {PATHNAME configure -all}
         synopsis {PATHNAME configure OPTION}
         synopsis {PATHNAME configure OPTION VALUE ?OPTION VALUE ...?}
         summary {Gives or sets the options of the text.}
         description {
-            With no argument, gives a list with an entry for each option. With one OPTION, gives its entry: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
+            With no argument, gives a list with an entry for each option of Tk, in the order of Tk. `-all` gives the options of ztk too: `-spellcheck` and `-spelllanguage`. With one OPTION, gives its entry, also for an option of ztk: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
 
             With pairs of options and values, sets each option in order and gives an empty string. A bad value stops at that option with an error.
         }
@@ -1370,6 +1371,10 @@ command text {
         example {
             text .cf2
             llength [.cf2 configure]
+        } 44
+        example {
+            text .cfa
+            llength [.cfa configure -all]
         } 46
         error {text .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {text .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
