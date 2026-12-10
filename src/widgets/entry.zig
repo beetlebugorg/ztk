@@ -869,7 +869,10 @@ fn indexAtX(w: *Widget, x: i32) usize {
     defer run.deinit(a);
     const content = areas(w, &w.style).content;
     const shift = justifyShift(w, run.width, content.w, insertWidth(w));
-    const byte = run.indexAt(shown, x - content.x + num.pxRound(d.view.pos) - shift);
+    // A point outside the text area counts as its nearest edge, as in
+    // the entry of Tk. The ttk entry uses the point as it is.
+    const cx = if (w.class.ttk) x else std.math.clamp(x, content.x, content.x + @max(content.w - 1, 0));
+    const byte = run.indexAt(shown, cx - content.x + num.pxRound(d.view.pos) - shift);
     // Convert the byte offset in the shown text to a character index.
     var chars: usize = 0;
     for (shown[0..@min(byte, shown.len)]) |c| {
@@ -1119,7 +1122,8 @@ fn setText(w: *Widget, value: []const u8) void {
     // Tk keeps the part of the selection inside the new text.
     if (had and f < e.len()) e.select(f, @min(l, e.len()));
     syncPlaceholder(w);
-    d.see = true;
+    // A new value keeps the view, as in Tk, which only keeps the view
+    // inside the text.
     rescroll(d);
     changed(w);
 }

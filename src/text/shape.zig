@@ -133,6 +133,11 @@ fn decode(text: []const u8, i: usize) Decoded {
     return .{ .cp = cp, .len = @intCast(len), .valid = true };
 }
 
+/// A length in device pixels rounded to whole logical pixels.
+fn wholePx(dev: f32, scale: f32) f32 {
+    return @round(dev / scale) * scale;
+}
+
 fn ceilWidth(dev: f32, scale: f32) i32 {
     return num.pxCeil(dev / scale - 1e-3);
 }
@@ -154,7 +159,8 @@ fn tabulate(font: *Font, text: []const u8, r: *Run) void {
     const gs = r.glyphs;
     if (gs.len == 0) return;
     for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return;
-    const dw = font.digitWidth();
+    const whole = if (font.fonts) |fs| fs.whole_advances else false;
+    const dw = if (whole) wholePx(font.digitWidth(), font.scale) else font.digitWidth();
     const us = font.unitScale();
     var shift: f32 = 0;
     var any = false;
@@ -162,11 +168,12 @@ fn tabulate(font: *Font, text: []const u8, r: *Run) void {
         const next_x = if (k + 1 < gs.len) gs[k + 1].x else r.end_x;
         const step = next_x - g.x;
         const own = digitAt(gs, text, k);
-        const adv = @as(f32, @floatFromInt(font.advance(g.id))) * us;
+        const raw = @as(f32, @floatFromInt(font.advance(g.id))) * us;
+        const adv = if (whole) wholePx(raw, font.scale) else raw;
         g.x += shift;
         if (own) {
             any = true;
-            g.x += (dw - adv) / 2;
+            g.x += if (whole) @floor((dw - adv) / 2 / font.scale) * font.scale else (dw - adv) / 2;
             shift += dw - step;
         } else if (k + 1 < gs.len and digitAt(gs, text, k + 1) and alone(gs, k)) {
             // The step to a digit loses its kerning.
@@ -506,6 +513,8 @@ fn colorCluster(first: Picked, text: []const u8, at: u32, pen: *f32, gpa: std.me
 fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.ArrayListUnmanaged(Glyph)) !f32 {
     var pen: f32 = 0;
     var prev: ?Picked = null;
+    // The classic look of Tk on X11 places each glyph at a whole pixel.
+    const whole = if (font.fonts) |fs| fs.whole_advances else false;
     var i: usize = 0;
     while (i < text.len) {
         const end = seg.graphemeEnd(text, i);
@@ -564,7 +573,8 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
             else
                 pick(font, base, d.cp);
             const us = got.font.unitScale();
-            const adv = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
+            const raw = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
+            const adv = if (whole) wholePx(raw, font.scale) else raw;
             if (j > i and d.valid and seg.props(d.cp).width == 0) {
                 if (!invisible(d.cp)) {
                     var x = if (adv == 0) pen else base_x + (base_adv - adv) / 2;
@@ -591,7 +601,8 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
             } else {
                 // The kerning applies inside one face.
                 if (prev) |p| if (p.face == got.face) {
-                    pen += @as(f32, @floatFromInt(got.font.kern(p.gid, got.gid))) * us;
+                    const k = @as(f32, @floatFromInt(got.font.kern(p.gid, got.gid))) * us;
+                    pen += if (whole) wholePx(k, font.scale) else k;
                 };
                 base_x = pen;
                 base_adv = adv;

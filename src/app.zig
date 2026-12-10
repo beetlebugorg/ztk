@@ -686,6 +686,7 @@ pub const App = struct {
         app.platform_sheet = 0;
         app.skin_sheet = 0;
         app.classic_look = classic;
+        app.fonts.setWholeAdvances(classic);
         app.skin = want;
         if (classic) {
             app.theme_sheet = try app.styles.add(.theme, "classic", @embedFile("themes/classic.css"));

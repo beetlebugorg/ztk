@@ -186,6 +186,9 @@ pub const Fonts = struct {
     finder: ?Finder = null,
     /// The number in `faces` of each face of the finder, by its id.
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
+    /// Each advance of `shape.layout` is a whole logical pixel, as in
+    /// the classic look of Tk on X11. `setWholeAdvances` sets it.
+    whole_advances: bool = false,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
     /// The cache of `shape.cached`: the glyphs of a line for a font, with
@@ -323,6 +326,12 @@ pub const Fonts = struct {
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
         f.clearRuns();
+    }
+
+    pub fn setWholeAdvances(f: *Fonts, on: bool) void {
+        if (f.whole_advances == on) return;
+        f.whole_advances = on;
+        f.clearWidths();
     }
 
     pub fn clearRuns(f: *Fonts) void {
@@ -575,7 +584,7 @@ pub const Fonts = struct {
         if (f.cache.get(key)) |font| return font;
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
-        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = if (sys_face != null) f else null, .slant = slant };
+        font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = f, .slant = slant };
         if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
             const adv = try f.gpa.alloc(i32, face.glyph_count);
             for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));

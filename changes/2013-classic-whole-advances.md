@@ -1,0 +1,2 @@
+- In the classic theme, each glyph moves by a whole pixel, as in Tk on X11, so `font measure` and the places of the characters in a text, an entry, and a label agree.
+- A new value of the `-textvariable` of an entry keeps the view, and `index @x` of an entry counts a point outside the text area as the nearest edge of that area, as in Tk.
