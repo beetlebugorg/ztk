@@ -1066,7 +1066,7 @@ canvImg.test	pass	canvImg-6.9
 canvImg.test	pass	canvImg-6.10	
 canvImg.test	pass	canvImg-6.11	
 canvImg.test	pass	canvImg-6.12	
-canvImg.test	fail	canvImg-7.1	code 0/0,2:  | want: {foo display 4 9 12 6}
+canvImg.test	pass	canvImg-7.1	
 canvImg.test	pass	canvImg-7.2	
 canvImg.test	pass	canvImg-8.1	
 canvImg.test	pass	canvImg-8.2	

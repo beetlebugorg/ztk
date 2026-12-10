@@ -24,7 +24,6 @@ busy.test	skip	busy-4.5-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.7-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.8-win	1	platform	a constraint of Windows or Aqua
 button.test	skip	button-5.24	1	fonts	the metrics of the fonts of an X server
-canvImg.test	fail	canvImg-7.1	1	bug	a difference from wish with no rule
 canvPs.test	skip	canvPs-2.4	1	platform	a constraint of Windows or Aqua
 canvRect.test	skip	canvRect-11.1	1	tcl	tcltest skips it in wish too
 canvText.test	skip	canvText-6.1	1	fonts	the metrics of the fonts of an X server
