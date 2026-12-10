@@ -500,7 +500,7 @@ The query reads the spatial index in the box of the radius divided by the zoom, 
 
 **Guides.** `CANVAS guide create -x X` or `-y Y` (or `-angle A -through {X Y}`), `names`, `delete`, and `configure`. A guide draws in a layer with `-space screen` that the script names with `CANVAS guide layer NAME`.
 
-**Helpers in Tcl.** A new file `src/library/canvas.tcl` has `ztk::canvas::select`, `ztk::canvas::handles`, `ztk::canvas::marquee`, `ztk::canvas::rulers`, and `ztk::canvas::drag CANVAS TAGORID ?-snap OPTIONS? ?-nosnapkey Alt?`. They use only the public subcommands, so the app of the issue can use them or replace them.
+**Helpers.** The command `ztk::canvas` (`src/canvas/editor.zig`, Zig as each `ztk::` command) has `select` (the selection, the handles, and the marquee, ztk#1277) and `selection`. Ticket F8 adds `rulers` and `drag CANVAS TAGORID ?-snap OPTIONS? ?-nosnapkey Alt?`. They use only the public subcommands, so the app of the issue can use them or replace them.
 
 **History.** `CANVAS history` records each change of the drawing:
 

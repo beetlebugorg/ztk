@@ -159,7 +159,7 @@ pub fn around(
 ) ztcl.Error!?Value {
     const d = canvas.dataOf(w);
     const hist = d.history.records();
-    if (!(d.changes.on or hist) or argv.len < 2) return inner(w, it, argv);
+    if (d.quiet or !(d.changes.on or hist) or argv.len < 2) return inner(w, it, argv);
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "create")) {
         const r = try inner(w, it, argv);

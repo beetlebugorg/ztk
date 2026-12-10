@@ -2295,6 +2295,24 @@ test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, an
     try t.expect(std.mem.startsWith(u8, pdf, "%PDF-"));
 }
 
+test "ztk::canvas: selection, move, scale by a handle, marquee, and the history" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -closeenough 0; .c create rectangle 10 10 50 50 -fill red; .c create oval 100 10 140 50 -fill blue; .c create rectangle 200 100 240 140 -fill green; .c history on; set n 0; ztk::canvas select .c -command {apply {{w} {incr ::n}}}");
+    // The events of the bind tag, in window points (no scroll, no zoom).
+    try t.expectEqualStrings("1 9 1", try h.eval("ztk::canvas event .c press 20 20 0; ztk::canvas event .c release 20 20 0; list [ztk::canvas selection .c] [llength [.c find withtag ztk::handle]] $n"));
+    try t.expectEqualStrings("1 2", try h.eval("ztk::canvas event .c press 120 30 1; ztk::canvas event .c release 120 30 1; ztk::canvas selection .c"));
+    try t.expectEqualStrings("30.0 20.0 70.0 60.0 Move", try h.eval("foreach {e x y} {press 20 20 motion 30 25 motion 40 30 release 40 30} {ztk::canvas event .c $e $x $y 0}; list {*}[.c coords 1] [lindex [.c history steps] 0]"));
+    // The handle at the bottom right scales about the top left.
+    try t.expectEqualStrings("29 19 201 81", try h.eval("foreach {e x y} {press 161 61 motion 201 81 release 201 81} {ztk::canvas event .c $e $x $y 0}; .c bbox selected"));
+    try t.expectEqualStrings("3 0", try h.eval("foreach {e x y} {press 290 190 motion 150 90 release 150 90} {ztk::canvas event .c $e $x $y 0}; list [ztk::canvas selection .c] [llength [.c find withtag ztk::marquee]]"));
+    // An undo keeps the selection, and the handles follow.
+    try t.expectEqualStrings("10.0 10.0 50.0 50.0 3 194 94 246 146", try h.eval(".c history undo; .c history undo; list {*}[.c coords 1] [ztk::canvas selection .c] {*}[.c bbox ztk::handle]"));
+    try t.expectEqualStrings("{Move Scale} 0", try h.eval(".c history steps"));
+    try t.expectEqualStrings(".c Canvas . all 0", try h.eval("ztk::canvas select .c off; list {*}[bindtags .c] [llength [.c find withtag ztk::handle]]"));
+}
+
 test "canvas: svg writes the items as vectors in the area" {
     var h: Harness = undefined;
     try h.init();

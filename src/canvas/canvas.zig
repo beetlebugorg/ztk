@@ -412,6 +412,11 @@ pub const Data = struct {
     /// The id that the next `create` takes in place of `next_id`: an item
     /// that an undo or a redo brings back keeps its id.
     reuse_id: ?u32 = null,
+    /// The tools of an editor (`ztk::canvas`, editor.zig), or null.
+    editor: ?*@import("editor.zig").Editor = null,
+    /// True while the editor changes its own items (handles, marquee):
+    /// the history and the record of changes do not see them.
+    quiet: bool = false,
 };
 
 /// The quads of the items of a canvas, painted for the view with a margin
@@ -528,6 +533,7 @@ pub fn deinit(w: *Widget) void {
     d.retained.quads.deinit(gpa);
     d.changes.deinit(gpa);
     d.history.deinit(gpa);
+    if (d.editor) |e| e.destroy(gpa);
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     d.retained.loose.deinit(gpa);

@@ -1,0 +1,372 @@
+//! `ztk::canvas`: the tools of an editor on a canvas (ztk#1277, ticket F7
+//! of docs/dev/canvas-scene.md): a selection, handles that scale it, and
+//! a marquee.
+//!
+//! `select PATH ?options?` turns the tool on. The bind tag
+//! `ZtkCanvasSelect` goes after the canvas in its bind tags, so the
+//! bindings of a script on the canvas and on its items still run. Its
+//! bindings call `ztk::canvas event`, which this file handles:
+//!
+//! - A press picks the top item at the point (`events.hits`, the hit test
+//!   of the bindings). An item that is not in the selection becomes the
+//!   selection; with Shift, a press adds or takes away the item. A drag
+//!   then moves the selection with `move`.
+//! - A press on a handle drags it: `scale` scales the selection about the
+//!   opposite handle, on one axis for a handle on an edge.
+//! - A press on no item, with the marquee on, draws a dashed rectangle;
+//!   at the release the items in it (enclosed or overlapping) become the
+//!   selection, or join it with Shift.
+//!
+//! The selection is the items with the tag of `-tag` (`selected` by
+//! default), so `find withtag`, `move`, and the other subcommands work on
+//! it. The handles are eight squares and a dashed box around the `bbox`
+//! of the selection, with the tag `ztk::handle`, of a size in window
+//! pixels at each zoom. The handles, the marquee, and the tag of the
+//! selection change the canvas with `Data.quiet` set: the history and
+//! `<<CanvasChanged>>` do not see them, as a selection is no change of
+//! the drawing. An undo and a redo draw the handles again. A move or a scale is a change of the items as any other; at the
+//! release, with the history on, it closes a step ("Move" or "Scale").
+//! `-command` runs with the path after each change of the selection.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const App = @import("../app.zig").App;
+const Widget = @import("../widget.zig").Widget;
+const canvas = @import("canvas.zig");
+const events = @import("events.zig");
+const view = @import("view.zig");
+const Value = ztcl.Value;
+
+pub const Marquee = enum { enclosed, overlapping, none };
+
+pub const Editor = struct {
+    tag: []u8,
+    handles: bool = true,
+    marquee: Marquee = .enclosed,
+    command: []u8 = &.{},
+    drag: enum { none, move, scale, marquee } = .none,
+    /// The handle of a scale: 0 to 7 from the top left, clockwise.
+    handle: u8 = 0,
+    start: [2]f64 = .{ 0, 0 },
+    last: [2]f64 = .{ 0, 0 },
+    /// The box of the selection at the press.
+    box: [4]f64 = .{ 0, 0, 0, 0 },
+    /// The scale that the drag of a handle gave so far.
+    applied: [2]f64 = .{ 1, 1 },
+    add: bool = false,
+    changed: bool = false,
+
+    pub fn destroy(e: *Editor, gpa: std.mem.Allocator) void {
+        gpa.free(e.tag);
+        gpa.free(e.command);
+        gpa.destroy(e);
+    }
+};
+
+const handle_tag = "ztk::handle";
+const marquee_tag = "ztk::marquee";
+const handle_px = 7.0;
+
+fn run(it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
+    return it.evalWords(words);
+}
+
+fn s(x: []const u8) Value {
+    return .{ .str = x };
+}
+
+fn num(it: *ztcl.Interp, x: f64) ztcl.Error!Value {
+    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{x}) };
+}
+
+/// Runs a change of the editor's own items: no history, no record.
+fn quiet(w: *Widget, it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
+    const d = canvas.dataOf(w);
+    const was = d.quiet;
+    d.quiet = true;
+    defer d.quiet = was;
+    return run(it, words);
+}
+
+/// The box of the selection, or null with no selected item.
+fn selBox(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!?[4]f64 {
+    const b = try it.list(try run(it, &.{ s(w.path), s("bbox"), s(e.tag) }));
+    if (b.len != 4) return null;
+    var out: [4]f64 = undefined;
+    for (b, &out) |v, *o| o.* = try it.real(v);
+    return out;
+}
+
+fn handlePoint(b: [4]f64, k: u8) [2]f64 {
+    const mx = (b[0] + b[2]) / 2;
+    const my = (b[1] + b[3]) / 2;
+    return switch (k) {
+        0 => .{ b[0], b[1] },
+        1 => .{ mx, b[1] },
+        2 => .{ b[2], b[1] },
+        3 => .{ b[2], my },
+        4 => .{ b[2], b[3] },
+        5 => .{ mx, b[3] },
+        6 => .{ b[0], b[3] },
+        else => .{ b[0], my },
+    };
+}
+
+/// Draws the handles again around the selection, or takes them away.
+pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
+    _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(handle_tag) });
+    if (!e.handles) return;
+    const b = (try selBox(w, it, e)) orelse return;
+    const h = handle_px / view.zoom(w) / 2;
+    const a = it.alloc();
+    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), try num(it, b[0]), try num(it, b[1]), try num(it, b[2]), try num(it, b[3]), s("-outline"), s("#2a7fff"), s("-dash"), s("4 2"), s("-tags"), s(handle_tag) });
+    for (0..8) |k| {
+        const p = handlePoint(b, @intCast(k));
+        const tags = try std.fmt.allocPrint(a, "{s} {s}{d}", .{ handle_tag, handle_tag, k });
+        _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), try num(it, p[0] - h), try num(it, p[1] - h), try num(it, p[0] + h), try num(it, p[1] + h), s("-fill"), s("white"), s("-outline"), s("#2a7fff"), s("-tags"), s(tags) });
+    }
+}
+
+fn notify(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
+    try refresh(w, it, e);
+    if (e.command.len == 0) return;
+    const parts = try it.list(s(e.command));
+    const words = try it.alloc().alloc(Value, parts.len + 1);
+    @memcpy(words[0..parts.len], parts);
+    words[parts.len] = s(w.path);
+    _ = try run(it, words);
+}
+
+fn tagsOf(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error![]const Value {
+    return it.list(try run(it, &.{ s(w.path), s("gettags"), .{ .int = id } }));
+}
+
+fn hasTag(it: *ztcl.Interp, tags: []const Value, t: []const u8) ztcl.Error!bool {
+    for (tags) |v| if (std.mem.eql(u8, try it.str(v), t)) return true;
+    return false;
+}
+
+fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.Error!void {
+    e.start = p;
+    e.last = p;
+    e.add = shift;
+    e.changed = false;
+    e.applied = .{ 1, 1 };
+    e.drag = .none;
+    var list: std.ArrayListUnmanaged(*canvas.ItemT) = .empty;
+    defer list.deinit(w.app.gpa);
+    _ = events.hits(w, p[0], p[1], events.closeEnough(w), .{}, w.app.gpa, &list) catch return error.OutOfMemory;
+    var hit: ?u32 = null;
+    for (list.items) |item| {
+        const tags = try tagsOf(w, it, item.id);
+        if (try hasTag(it, tags, marquee_tag)) continue;
+        if (try hasTag(it, tags, handle_tag)) {
+            for (tags) |v| {
+                const t = try it.str(v);
+                if (t.len == handle_tag.len + 1 and std.mem.startsWith(u8, t, handle_tag)) {
+                    e.drag = .scale;
+                    e.handle = t[handle_tag.len] - '0';
+                    e.box = (try selBox(w, it, e)) orelse return;
+                    return;
+                }
+            }
+            continue;
+        }
+        hit = item.id;
+        break;
+    }
+    if (hit) |id| {
+        const selected = try hasTag(it, try tagsOf(w, it, id), e.tag);
+        if (shift and selected) {
+            // Shift on a selected item takes it away, with no drag.
+            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), .{ .int = id }, s(e.tag) });
+            try notify(w, it, e);
+            return;
+        }
+        if (!selected) {
+            if (!shift) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
+            _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), .{ .int = id } });
+            try notify(w, it, e);
+        }
+        e.drag = .move;
+        return;
+    }
+    if (!shift) {
+        const had = (try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s(e.tag) }))).len > 0;
+        _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
+        if (had) try notify(w, it, e);
+    }
+    if (e.marquee == .none) return;
+    e.drag = .marquee;
+    const v = try num(it, p[0]);
+    const u = try num(it, p[1]);
+    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), v, u, v, u, s("-outline"), s("#2a7fff"), s("-dash"), s("2 2"), s("-tags"), s(marquee_tag) });
+}
+
+fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void {
+    switch (e.drag) {
+        .none => {},
+        .move => {
+            const dx = p[0] - e.last[0];
+            const dy = p[1] - e.last[1];
+            if (dx == 0 and dy == 0) return;
+            _ = try run(it, &.{ s(w.path), s("move"), s(e.tag), try num(it, dx), try num(it, dy) });
+            e.changed = true;
+            e.last = p;
+            try refresh(w, it, e);
+        },
+        .scale => {
+            const b = e.box;
+            const h = handlePoint(b, e.handle);
+            const o = handlePoint(b, (e.handle + 4) % 8);
+            var want: [2]f64 = .{ 1, 1 };
+            for (0..2) |k| {
+                const span = h[k] - o[k];
+                if (span == 0) continue;
+                const f = (h[k] + p[k] - e.start[k] - o[k]) / span;
+                want[k] = if (@abs(f) < 0.01) std.math.copysign(@as(f64, 0.01), f) else f;
+            }
+            const fx = want[0] / e.applied[0];
+            const fy = want[1] / e.applied[1];
+            if (fx == 1 and fy == 1) return;
+            _ = try run(it, &.{ s(w.path), s("scale"), s(e.tag), try num(it, o[0]), try num(it, o[1]), try num(it, fx), try num(it, fy) });
+            e.applied = want;
+            e.changed = true;
+            try refresh(w, it, e);
+        },
+        .marquee => {
+            _ = try quiet(w, it, &.{ s(w.path), s("coords"), s(marquee_tag), try num(it, e.start[0]), try num(it, e.start[1]), try num(it, p[0]), try num(it, p[1]) });
+        },
+    }
+}
+
+fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void {
+    const drag = e.drag;
+    e.drag = .none;
+    switch (drag) {
+        .none => {},
+        .move, .scale => if (e.changed) {
+            const on = try it.int(try run(it, &.{ s(w.path), s("history") }));
+            if (on == 1) _ = try run(it, &.{ s(w.path), s("history"), s("mark"), s(if (drag == .move) "Move" else "Scale") });
+            try notify(w, it, e);
+        },
+        .marquee => {
+            _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(marquee_tag) });
+            const x0 = @min(e.start[0], p[0]);
+            const y0 = @min(e.start[1], p[1]);
+            const x1 = @max(e.start[0], p[0]);
+            const y1 = @max(e.start[1], p[1]);
+            if (x1 - x0 < 1 and y1 - y0 < 1) return;
+            const found = try it.list(try run(it, &.{ s(w.path), s("find"), s(@tagName(e.marquee)), try num(it, x0), try num(it, y0), try num(it, x1), try num(it, y1) }));
+            for (found) |id| {
+                const tags = try tagsOf(w, it, @intCast(try it.int(id)));
+                if (try hasTag(it, tags, handle_tag) or try hasTag(it, tags, marquee_tag)) continue;
+                const st = try it.str(try run(it, &.{ s(w.path), s("itemcget"), id, s("-state") }));
+                if (std.mem.eql(u8, st, "disabled") or std.mem.eql(u8, st, "hidden")) continue;
+                _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), id });
+            }
+            try notify(w, it, e);
+        },
+    }
+}
+
+fn canvasArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
+    const path = try it.str(v);
+    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (!canvas.isCanvas(w)) return it.fail("\"{s}\" is not a canvas", .{path});
+    return w;
+}
+
+const bind_script =
+    \\if {"ZtkCanvasSelect" ni [bindtags %W]} {bindtags %W [linsert [bindtags %W] 1 ZtkCanvasSelect]}
+    \\bind ZtkCanvasSelect <ButtonPress-1> {ztk::canvas event %%W press %%x %%y 0}
+    \\bind ZtkCanvasSelect <Shift-ButtonPress-1> {ztk::canvas event %%W press %%x %%y 1}
+    \\bind ZtkCanvasSelect <B1-Motion> {ztk::canvas event %%W motion %%x %%y 0}
+    \\bind ZtkCanvasSelect <ButtonRelease-1> {ztk::canvas event %%W release %%x %%y 0}
+;
+
+const usage = "wrong # args: should be \"ztk::canvas select|selection pathName ?arg ...?\"";
+
+pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len < 3) return it.fail(usage, .{});
+    const app = App.of(it);
+    const sub = try it.str(argv[1]);
+    const w = try canvasArg(it, app, argv[2]);
+    const d = canvas.dataOf(w);
+    const gpa = app.gpa;
+    const args = argv[3..];
+    const eql = std.mem.eql;
+    if (eql(u8, sub, "select")) {
+        if (args.len == 1 and eql(u8, try it.str(args[0]), "off")) {
+            if (d.editor) |e| {
+                _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(handle_tag), s(marquee_tag) });
+                e.destroy(gpa);
+                d.editor = null;
+            }
+            _ = try run(it, &.{ s("bindtags"), s(w.path), try run(it, &.{ s("lsearch"), s("-all"), s("-inline"), s("-not"), try run(it, &.{ s("bindtags"), s(w.path) }), s("ZtkCanvasSelect") }) });
+            return Value.empty;
+        }
+        if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command?\"", .{});
+        const e = d.editor orelse blk: {
+            const n = try gpa.create(Editor);
+            n.* = .{ .tag = try gpa.dupe(u8, "selected") };
+            d.editor = n;
+            break :blk n;
+        };
+        var k: usize = 0;
+        while (k < args.len) : (k += 2) {
+            const opt = try it.str(args[k]);
+            const v = args[k + 1];
+            if (eql(u8, opt, "-tag")) {
+                const t = try it.str(v);
+                if (t.len == 0) return it.fail("the tag must not be empty", .{});
+                const c = try gpa.dupe(u8, t);
+                gpa.free(e.tag);
+                e.tag = c;
+            } else if (eql(u8, opt, "-handles")) {
+                const t = try it.str(v);
+                e.handles = @import("../options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            } else if (eql(u8, opt, "-marquee")) {
+                const t = try it.str(v);
+                e.marquee = std.meta.stringToEnum(Marquee, t) orelse return it.fail("bad marquee \"{s}\": must be enclosed, overlapping, or none", .{t});
+            } else if (eql(u8, opt, "-command")) {
+                const c = try gpa.dupe(u8, try it.str(v));
+                gpa.free(e.command);
+                e.command = c;
+            } else return it.fail("bad option \"{s}\": must be -command, -handles, -marquee, or -tag", .{opt});
+        }
+        const script = try std.mem.replaceOwned(u8, it.alloc(), bind_script, "%W", w.path);
+        const fixed = try std.mem.replaceOwned(u8, it.alloc(), script, "%%", "%");
+        _ = try it.eval(fixed);
+        try refresh(w, it, e);
+        return Value.empty;
+    }
+    if (eql(u8, sub, "selection")) {
+        const tag = if (d.editor) |e| e.tag else "selected";
+        if (args.len == 0) return run(it, &.{ s(w.path), s("find"), s("withtag"), s(tag) });
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "clear") and args.len == 1) {
+            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(tag), s(tag) });
+        } else if ((eql(u8, op, "set") or eql(u8, op, "add") or eql(u8, op, "remove")) and args.len == 2) {
+            if (eql(u8, op, "set")) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(tag), s(tag) });
+            for (try it.list(args[1])) |id| {
+                if (eql(u8, op, "remove")) {
+                    _ = try quiet(w, it, &.{ s(w.path), s("dtag"), id, s(tag) });
+                } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(tag), s("withtag"), id });
+            }
+        } else return it.fail("wrong # args: should be \"ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?\"", .{});
+        if (d.editor) |e| try notify(w, it, e);
+        return Value.empty;
+    }
+    if (eql(u8, sub, "event")) {
+        const e = d.editor orelse return Value.empty;
+        if (args.len != 4) return it.fail("wrong # args: should be \"ztk::canvas event pathName press|motion|release x y shift\"", .{});
+        const p = view.toCanvas(w, try it.real(args[1]), try it.real(args[2]));
+        const what = try it.str(args[0]);
+        if (eql(u8, what, "press")) try press(w, it, e, p, (try it.int(args[3])) != 0) else if (eql(u8, what, "motion")) try motion(w, it, e, p) else if (eql(u8, what, "release")) try release(w, it, e, p);
+        return Value.empty;
+    }
+    return it.fail("bad option \"{s}\": must be select or selection", .{sub});
+}

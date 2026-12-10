@@ -213,6 +213,11 @@ fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
         return;
     };
     const opts = try it.list(.{ .str = st.opts });
+    // The selection of the editor is no part of the drawing: an item
+    // keeps its place in it.
+    const sel_tag: ?[]const u8 = if (d.editor) |e| e.tag else null;
+    const was_sel = if (sel_tag) |t| here and d.store.get(id).?.hasTag(t) else false;
+    defer if (sel_tag) |t| keepSelection(w, it, id, t, was_sel);
     if (!here) {
         var words: std.ArrayListUnmanaged(Value) = .empty;
         const a = it.alloc();
@@ -239,6 +244,21 @@ fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
     } else if (d.store.get(st.below)) |b| if (!b.deleted) {
         _ = try eval(it, &.{ p, .{ .str = "raise" }, idv, .{ .int = st.below } });
     };
+}
+
+/// Puts the item ID back in the selection of the editor, or out of it,
+/// as it was before an undo or a redo. The tags of a snapshot hold the
+/// selection of its time.
+fn keepSelection(w: *Widget, it: *ztcl.Interp, id: u32, tag: []const u8, selected: bool) void {
+    const d = canvas.dataOf(w);
+    const item = d.store.get(id) orelse return;
+    if (item.deleted or item.hasTag(tag) == selected) return;
+    const p: Value = .{ .str = w.path };
+    const idv: Value = .{ .int = id };
+    const t: Value = .{ .str = tag };
+    d.quiet = true;
+    defer d.quiet = false;
+    _ = (if (selected) eval(it, &.{ p, .{ .str = "addtag" }, t, .{ .str = "withtag" }, idv }) else eval(it, &.{ p, .{ .str = "dtag" }, idv, t })) catch {};
 }
 
 /// The records of a step as a list for `history get`.
@@ -321,6 +341,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             for (step.recs) |r| try apply(w, it, r.id, r.after);
             h.done += 1;
         }
+        if (canvas.dataOf(w).editor) |e| try @import("editor.zig").refresh(w, it, e);
         return .{ .int = 1 };
     }
     if (eql(u8, op, "steps")) {
