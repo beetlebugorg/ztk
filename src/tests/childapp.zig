@@ -136,7 +136,10 @@ test "child: safe::loadTk gives a safe child Tk with the commands of the Safe Ba
     try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
     _ = try h.eval("safe::interpCreate kid; safe::loadTk kid");
     try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
-    try t.expectEqualStrings("bell clipboard exit grab load menu selection toplevel unload wm", try h.eval("lsort [lmap c [interp hidden kid] {if {$c eq {send}} continue; set c}]"));
+    // The native dialogs of macOS (tk_chooseColor and the others) are
+    // hidden too, as in Tk on aqua; on X11 they are procs. So the list
+    // leaves out tk_*.
+    try t.expectEqualStrings("bell clipboard exit grab load menu selection toplevel unload wm", try h.eval("lsort [lmap c [interp hidden kid] {if {$c eq {send} || [string match tk_* $c]} continue; set c}]"));
     try t.expectEqualStrings("1", try h.eval("kid eval {button .b; winfo exists .b}"));
     try t.expectEqualStrings("1", try h.eval("catch {kid eval {toplevel .t}}"));
     try t.expectEqualStrings("appname not accessible in a safe interpreter", try h.eval("catch {kid eval {tk appname}} m; set m"));
