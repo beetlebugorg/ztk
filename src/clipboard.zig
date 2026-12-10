@@ -17,8 +17,12 @@ pub const Store = struct {
     /// True after `clear` or `append`. An append to a clipboard that the
     /// App does not own clears it first, as in Tk.
     owned: bool = false,
+    /// False after a window took the selection CLIPBOARD or a script
+    /// cleared it: the data stays, but `clipboard get` has none until
+    /// the next `append` or `clear`.
+    active: bool = true,
 
-    pub const Item = struct { type: []u8, data: std.ArrayListUnmanaged(u8) = .empty };
+    pub const Item = struct { type: []u8, format: []u8, data: std.ArrayListUnmanaged(u8) = .empty };
 
     pub fn deinit(s: *Store, gpa: std.mem.Allocator) void {
         s.clear(gpa);
@@ -26,27 +30,60 @@ pub const Store = struct {
     }
 
     pub fn clear(s: *Store, gpa: std.mem.Allocator) void {
+        s.drop(gpa);
+        s.owned = true;
+        s.active = true;
+    }
+
+    /// Frees the data of each type.
+    fn drop(s: *Store, gpa: std.mem.Allocator) void {
         for (s.items.items) |*i| {
             gpa.free(i.type);
+            gpa.free(i.format);
             i.data.deinit(gpa);
         }
         s.items.clearRetainingCapacity();
-        s.owned = true;
     }
 
-    pub fn append(s: *Store, gpa: std.mem.Allocator, typ: []const u8, data: []const u8) !void {
+    /// Another owner took the selection CLIPBOARD, or a script cleared
+    /// it. The data stays for the next `append`, as in Tk.
+    pub fn lose(s: *Store) void {
+        s.active = false;
+    }
+
+    pub const Error = error{ OutOfMemory, FormatMismatch };
+
+    /// Appends data of a type. A type keeps the format of its first
+    /// append: another format gives error.FormatMismatch.
+    pub fn append(s: *Store, gpa: std.mem.Allocator, typ: []const u8, data: []const u8) Error!void {
+        return s.appendFormat(gpa, typ, "STRING", data);
+    }
+
+    pub fn appendFormat(s: *Store, gpa: std.mem.Allocator, typ: []const u8, format: []const u8, data: []const u8) Error!void {
         if (!s.owned) s.clear(gpa);
-        for (s.items.items) |*i| if (std.mem.eql(u8, i.type, typ)) return i.data.appendSlice(gpa, data);
+        s.active = true;
+        for (s.items.items) |*i| if (std.mem.eql(u8, i.type, typ)) {
+            if (!std.mem.eql(u8, i.format, format)) return error.FormatMismatch;
+            return i.data.appendSlice(gpa, data);
+        };
         const t = try gpa.dupe(u8, typ);
         errdefer gpa.free(t);
-        var item: Item = .{ .type = t };
+        const f = try gpa.dupe(u8, format);
+        errdefer gpa.free(f);
+        var item: Item = .{ .type = t, .format = f };
         try item.data.appendSlice(gpa, data);
         errdefer item.data.deinit(gpa);
         try s.items.append(gpa, item);
     }
 
     pub fn get(s: *const Store, typ: []const u8) ?[]const u8 {
+        if (!s.active) return null;
         for (s.items.items) |i| if (std.mem.eql(u8, i.type, typ)) return i.data.items;
+        return null;
+    }
+
+    pub fn formatOf(s: *const Store, typ: []const u8) ?[]const u8 {
+        for (s.items.items) |i| if (std.mem.eql(u8, i.type, typ)) return i.format;
         return null;
     }
 };
@@ -66,9 +103,43 @@ pub fn setText(app: *App, text: []const u8) !void {
     publish(app);
 }
 
+/// The targets that the clipboard of Tk gives for each type: the list of
+/// types, the name of the app, the window of the clipboard, and the time.
+const fixed_targets = [_][]const u8{ "MULTIPLE", "TARGETS", "TIMESTAMP", "TK_APPLICATION", "TK_WINDOW" };
+
+/// The data of a target of the clipboard that Tk gives for each type, or
+/// null for another target. Only a clipboard that the app owns has them.
+fn special(app: *App, a: std.mem.Allocator, typ: []const u8) !?[]const u8 {
+    if (!app.clipboard.owned) return null;
+    if (eq(typ, "TARGETS")) {
+        var out: std.ArrayListUnmanaged(u8) = .empty;
+        for (fixed_targets, 0..) |t, k| {
+            if (k > 0) try out.append(a, ' ');
+            try out.appendSlice(a, t);
+        }
+        if (app.clipboard.active) for (app.clipboard.items.items) |i| {
+            const fixed = for (fixed_targets) |f| {
+                if (eq(f, i.type)) break true;
+            } else false;
+            if (!fixed) {
+                try out.append(a, ' ');
+                try out.appendSlice(a, i.type);
+            }
+        };
+        return out.items;
+    }
+    if (eq(typ, "TK_APPLICATION")) {
+        const v = app.it.eval("set ::ztk::priv::tkstate(appname)") catch return try a.dupe(u8, app.app_name);
+        return try a.dupe(u8, app.it.str(v) catch app.app_name);
+    }
+    if (eq(typ, "TK_WINDOW")) return try a.dupe(u8, ".");
+    return null;
+}
+
 /// The data of a type, in memory of `a`: the text of the clipboard of the
 /// system when another program put it there last, and else the store.
 pub fn read(app: *App, a: std.mem.Allocator, typ: []const u8) !?[]const u8 {
+    if (app.clipboard.get(typ) == null) if (try special(app, a, typ)) |d| return d;
     if (!app.sandboxed and (eq(typ, "STRING") or eq(typ, "UTF8_STRING"))) {
         if (app.platform.clipboardGet(app.gpa, "STRING")) |sys| {
             defer app.gpa.free(sys);
@@ -105,6 +176,17 @@ fn checkWindow(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
 /// does not exist. The `selection` command of src/library/tk.tcl keeps
 /// it with an owner and a handler: a widget of the same path made after
 /// the destroy of the first gets neither, as in Tk.
+/// `::ztk::priv::sel::clipboardLost`: a window took the selection
+/// CLIPBOARD, or a script cleared it, so the clipboard loses its data
+/// (src/library/tk.tcl).
+pub fn cmdLost(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 1) return it.wrongArgs("::ztk::priv::sel::clipboardLost");
+    const app = App.of(it);
+    app.clipboard.lose();
+    publish(app);
+    return Value.empty;
+}
+
 pub fn cmdSerial(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len != 2) return it.wrongArgs("::ztk::priv::sel::serial window");
     const w = App.of(it).find(try it.str(argv[1])) orelse return .{ .int = -1 };
@@ -148,6 +230,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     switch (which) {
         0 => {
             var typ: []const u8 = "STRING";
+            var format: []const u8 = "STRING";
             var i: usize = 2;
             while (i + 1 < argv.len) : (i += 1) {
                 const s = try it.str(argv[i]);
@@ -162,13 +245,15 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 const v = try it.str(argv[i]);
                 switch (o) {
                     0 => try checkWindow(app, it, v),
-                    2 => typ = v,
-                    else => {},
+                    1 => format = v,
+                    else => typ = v,
                 }
             }
             if (argv.len - i != 1) return it.wrongArgs("clipboard append ?-option value ...? data");
             takeClipboard(app);
-            app.clipboard.append(gpa, typ, try it.str(argv[i])) catch return error.OutOfMemory;
+            if (app.clipboard.owned) if (app.clipboard.formatOf(typ)) |f| if (!eq(f, format))
+                return it.fail("format \"{s}\" does not match current format \"{s}\" for {s}", .{ format, f, typ });
+            app.clipboard.appendFormat(gpa, typ, format, try it.str(argv[i])) catch return error.OutOfMemory;
             publish(app);
             return Value.empty;
         },
@@ -188,6 +273,11 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             var i: usize = 2;
             while (i < argv.len) : (i += 1) {
                 const s = try it.str(argv[i]);
+                // A last word with no dash is the type, as in Tk.
+                if (i + 1 == argv.len and (s.len == 0 or s[0] != '-')) {
+                    typ = s;
+                    break;
+                }
                 const o = try option(it, s, &.{ "-displayof", "-type" }, "-displayof or -type");
                 i += 1;
                 if (i >= argv.len) return it.fail("value for \"{s}\" missing", .{s});
