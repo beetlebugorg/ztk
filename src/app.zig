@@ -164,6 +164,10 @@ pub const App = struct {
     window: ?*platform_mod.Window = null,
     loop: loop.Loop,
     err_output: ?ztcl.Output,
+    /// A handler of a background error gave `break`: the other background
+    /// errors of the same pass of the event loop are dropped, as Tcl drops
+    /// the errors of its queue.
+    bg_drop: bool = false,
     styles: style_mod.StyleSet,
     /// The themes and the settings of `ttk::style`.
     ttk: @import("ttk/style.zig").Data = .{},
@@ -2180,6 +2184,7 @@ pub const App = struct {
             if (try ztcl.thread.serve(app.it, 64)) ran = true;
         }
         if (!ran) ran = try app.loop.runIdle();
+        app.bg_drop = false;
         // An event or a timer can move the focus or change the text: the
         // input method of the backend hears of it now, also with no `update`.
         if (ran) @import("textinput.zig").sync(app);
@@ -2376,6 +2381,7 @@ pub const App = struct {
     /// or the trace on the error output.
     fn reportBackground(app: *App) void {
         const it = app.it;
+        if (app.bg_drop) return;
         if (it.bg_handler) |handler| {
             const a = it.alloc();
             // The order of `Caught.options` of ztcl.
@@ -2403,7 +2409,9 @@ pub const App = struct {
                 it.ns = saved_ns;
             }
             if (it.callWords(words.items)) |_| return else |err| {
-                // A `break` of the handler drops the error.
+                // A `break` of the handler drops the error and the others
+                // of this pass.
+                if (err == error.TclBreak) app.bg_drop = true;
                 if (err != error.TclError) return;
                 it.finishError() catch return;
                 const text = it.str(it.result) catch return;
@@ -2414,9 +2422,13 @@ pub const App = struct {
         }
         const msg = it.result;
         // The default `bgerror` of ztk writes the trace, as the lines
-        // below do, so only a command of the script gets a call.
-        if (it.findCommand("bgerror")) |c| if (!(c.impl == .native and c.impl.native == &cmdBgerror)) {
-            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return else |_| {}
+        // below do, so only a command of the script, or the `tkerror` of
+        // the script that the default calls, gets a call.
+        if (it.findCommand("bgerror")) |c| if (!(c.impl == .native and c.impl.native == &cmdBgerror) or it.findCommand("tkerror") != null) {
+            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return else |err| {
+                if (err == error.TclBreak) app.bg_drop = true;
+                if (err != error.TclError) return;
+            }
             it.finishError() catch return;
         };
         const info = it.getVarPlain("::errorInfo") catch it.result;
@@ -2429,9 +2441,13 @@ pub const App = struct {
     /// event handler. Tk shows a dialog. ztk writes the trace of the
     /// error to the error output when `errorInfo` is the trace of this
     /// message, and the message alone when a script calls the command
-    /// with its own text. A script replaces it with `proc bgerror`.
+    /// with its own text. A script replaces it with `proc bgerror`, or
+    /// defines `tkerror`, which this command calls as Tk does.
     pub fn cmdBgerror(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
         if (argv.len != 2) return it.wrongArgs("bgerror message");
+        // A script of old Tk defines `tkerror`: it gets the error, and its
+        // code is the code of bgerror, so a break drops the other errors.
+        if (it.findCommand("tkerror") != null) return it.callWords(&.{ .{ .str = "tkerror" }, argv[1] });
         const app = App.of(it);
         const msg = try it.str(argv[1]);
         const info = it.str(it.getVarPlain("::errorInfo") catch ztcl.Value.empty) catch "";
