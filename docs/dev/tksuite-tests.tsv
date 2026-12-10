@@ -1,11 +1,11 @@
 file	kind	name	detail
 bell.test	pass	bell-1.1	
 bell.test	pass	bell-1.2	
-bell.test	fail	bell-1.3	code 0/1:  | want: bad window path name "gorp"
-bell.test	fail	bell-1.4	code 0/1:  | want: wrong # args: should be "bell ?-displayof window? ?-nice?"
+bell.test	pass	bell-1.3	
+bell.test	pass	bell-1.4	
 bell.test	pass	bell-1.5	
 bell.test	pass	bell-1.6	
-bell.test	fail	bell-1.7	code 1/1: bad option ".": must be -displayof or -nice | want: wrong # args: should be "bell ?-displayof window? ?-nice?"
+bell.test	pass	bell-1.7	
 bell.test	pass	bell-1.8	
 bgerror.test	pass	bgerror-1.1	
 bgerror.test	pass	bgerror-1.2	
@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x2a1000
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x294000
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,7 +167,7 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x2a1000
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x294000
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x3a9000" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x39a800" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x2a1000
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x294000
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x2a1000
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x294000
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -575,49 +575,49 @@ border.test	pass	border-4.4
 border.test	pass	border-4.5	
 border.test	pass	border-4.6	
 border.test	pass	border-4.7	
-busy.test	fail	busy-1.1	code 1/1: unknown or ambiguous subcommand "": must be cget, configure, current, forget, hold, or status | want: wrong # args: should be "tk busy options ?arg arg ...?"
-busy.test	fail	busy-2.1	code 0/1:  | want: wrong # args: should be "tk busy hold window ?option value ...?"
+busy.test	pass	busy-1.1	
+busy.test	pass	busy-2.1	
 busy.test	pass	busy-2.2	
 busy.test	pass	busy-2.3	
 busy.test	pass	busy-2.4	
 busy.test	pass	busy-2.5	
 busy.test	pass	busy-2.6	
 busy.test	pass	busy-2.7	
-busy.test	fail	busy-2.8	code 0/1:  | want: bad window path name ".f"
-busy.test	fail	busy-2.9	code 1/1: unknown or ambiguous subcommand ".f": must be cget, configure, current, forget, hold, or status | want: bad window path name ".f"
+busy.test	pass	busy-2.8	
+busy.test	pass	busy-2.9	
 busy.test	pass	busy-2.10	
 busy.test	pass	busy-2.11	
-busy.test	fail	busy-2.12	code 0/1:  | want: bad cursor spec "nonExistingCursor"
-busy.test	fail	busy-2.13	code 0/1:  | want: bad cursor spec "nonExistingCursor"
-busy.test	fail	busy-2.14	code 0/1:  | want: unknown option "-invalidOption"
-busy.test	fail	busy-2.15	code 0/1:  | want: unknown option "-invalidOption"
-busy.test	fail	busy-3.1	code 0/1:  | want: wrong # args: should be "tk busy cget window option"
-busy.test	fail	busy-3.2	code 0/1:  | want: wrong # args: should be "tk busy cget window option"
-busy.test	fail	busy-3.3	code 0/1:  | want: bad window path name ".f"
-busy.test	fail	busy-3.4	code 0/1:  | want: can't find busy window ".f"
-busy.test	fail	busy-3.5	code 0/1:  | want: unknown option "-invalidOption"
-busy.test	fail	busy-3.6unix	code 0/0,2:  | want: watch
+busy.test	pass	busy-2.12	
+busy.test	pass	busy-2.13	
+busy.test	pass	busy-2.14	
+busy.test	pass	busy-2.15	
+busy.test	pass	busy-3.1	
+busy.test	pass	busy-3.2	
+busy.test	pass	busy-3.3	
+busy.test	pass	busy-3.4	
+busy.test	pass	busy-3.5	
+busy.test	pass	busy-3.6unix	
 busy.test	skip	busy-3.6win	win
-busy.test	fail	busy-3.7	code 0/0,2:  | want: hand1
-busy.test	fail	busy-4.1	code 0/1:  | want: wrong # args: should be "tk busy configure window ?option? ?value ...?"
-busy.test	fail	busy-4.2	code 0/1:  | want: bad window path name ".f"
-busy.test	fail	busy-4.3	code 0/1:  | want: can't find busy window ".f"
-busy.test	fail	busy-4.4	code 0/0,2:  | want: {-cursor cursor Cursor watch watch}
+busy.test	pass	busy-3.7	
+busy.test	pass	busy-4.1	
+busy.test	pass	busy-4.2	
+busy.test	pass	busy-4.3	
+busy.test	pass	busy-4.4	
 busy.test	skip	busy-4.4-win	win
-busy.test	fail	busy-4.5	code 0/0,2:  | want: {-cursor cursor Cursor watch hand2}
+busy.test	pass	busy-4.5	
 busy.test	skip	busy-4.5-win	win
-busy.test	fail	busy-4.6	code 0/1:  | want: unknown option "-invalidOption"
-busy.test	fail	busy-4.7	code 0/0,2:  | want: -cursor cursor Cursor watch watch
+busy.test	pass	busy-4.6	
+busy.test	pass	busy-4.7	
 busy.test	skip	busy-4.7-win	win
-busy.test	fail	busy-4.8	code 0/0,2:  | want: -cursor cursor Cursor watch circle
+busy.test	pass	busy-4.8	
 busy.test	skip	busy-4.8-win	win
-busy.test	fail	busy-4.9	code 0/0,2:  | want: pencil
-busy.test	fail	busy-4.10	code 0/1:  | want: bad cursor spec "nonExistingCursor"
-busy.test	fail	busy-5.1	code 0/1:  | want: wrong # args: should be "tk busy forget window"
-busy.test	fail	busy-5.2	code 0/1:  | want: bad window path name ".f"
-busy.test	fail	busy-5.3	code 0/1:  | want: can't find busy window ".f"
+busy.test	pass	busy-4.9	
+busy.test	pass	busy-4.10	
+busy.test	pass	busy-5.1	
+busy.test	pass	busy-5.2	
+busy.test	pass	busy-5.3	
 busy.test	pass	busy-5.4	
-busy.test	fail	busy-6.1	code 0/1: 0 | want: wrong # args: should be "tk busy status window"
+busy.test	pass	busy-6.1	
 busy.test	pass	busy-6.2	
 busy.test	pass	busy-6.3	
 busy.test	pass	busy-6.4	
@@ -1461,7 +1461,7 @@ clipboard.test	fail	clipboard-4.5	code 0/1: Test2 | want: CLIPBOARD selection do
 clipboard.test	fail	clipboard-5.1	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: {MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW}
 clipboard.test	fail	clipboard-5.2	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TEST TIMEST
 clipboard.test	pass	clipboard-6.1	
-clipboard.test	fail	clipboard-6.2	code 1/0,2: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk" | want: 0x10 
+clipboard.test	fail	clipboard-6.2	code 1/0,2: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk" | want: 0x10 
 clipboard.test	fail	clipboard-6.3	code 0/1:  | want: format "STRING" does not match current format "INTEGER" for TEST
 clipboard.test	pass	clipboard-7.1	
 clipboard.test	pass	clipboard-7.2	
@@ -1876,11 +1876,11 @@ dialog.test	fail	dialog-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::
 dialog.test	fail	dialog-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: -1
 embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
-embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0x512000" | want: windows cannot have both the -use and the -container option set
+embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0x722000" | want: windows cannot have both the -use and the -container option set
 embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
-embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0x415800" | want: window ".container" doesn't have -container option set
-embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0x415800" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0x625800" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0x625800" | want: window ".container" doesn't have -container option set
 entry.test	pass	entry-1.1	
 entry.test	pass	entry-1.2	
 entry.test	pass	entry-1.3	
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2225188
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1257306
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2225188493
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1257306022
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2225188
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.1257306
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,11 +2298,11 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2225188493
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.1257306022
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
-focus.test	blocked	*	58: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
+focus.test	blocked	*	58: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 focusTcl.test	pass	focusTcl-1.1	
 focusTcl.test	pass	focusTcl-1.2	
 focusTcl.test	pass	focusTcl-1.3	
@@ -2638,12 +2638,12 @@ font.test	fail	font-47.1	code 1/0,2: ztk has no Tk in a child interpreter yet | 
 font.test	fail	font-47.2	code 0/0,2: {1 2} {1 2} {1 2} {1 2} | want: {1 2} called-.t.c {1 2} called-.t.c {1 2} called-.t.c {1 2}
 font.test	fail	font-47.3	code 0/0,2: {1 1} {{43 20} {43 20}} {{15 20} {15 20}} {{22 20} {22 20}} | want: {1 1} {1 1} {1 1} {1 1}
 fontchooser.test	pass	fontchooser-1.1	
-fontchooser.test	fail	fontchooser-1.2	code 1/1: can't read "fontchooser(-z)": no such element in array | want: bad option "-z":*
-fontchooser.test	fail	fontchooser-1.3	code 0/1:  | want: value for "-font" missing
-fontchooser.test	fail	fontchooser-1.4	code 0/1:  | want: value for "-title" missing
-fontchooser.test	fail	fontchooser-1.5	code 0/1:  | want: value for "-command" missing
-fontchooser.test	fail	fontchooser-1.6	code 0/1:  | want: value for "-parent" missing
-fontchooser.test	fail	fontchooser-1.7	code 0/1:  | want: bad window path name "abc"
+fontchooser.test	pass	fontchooser-1.2	
+fontchooser.test	pass	fontchooser-1.3	
+fontchooser.test	pass	fontchooser-1.4	
+fontchooser.test	pass	fontchooser-1.5	
+fontchooser.test	pass	fontchooser-1.6	
+fontchooser.test	pass	fontchooser-1.7	
 fontchooser.test	pass	fontchooser-1.8	
 fontchooser.test	pass	fontchooser-1.9	
 fontchooser.test	skip	fontchooser-2.0	scriptImpl
@@ -2712,7 +2712,7 @@ frame.test	pass	frame-2.14
 frame.test	skip	frame-2.15	haveDISPLAY
 frame.test	skip	frame-2.16	haveDISPLAY
 frame.test	fail	frame-2.17	code 0/1: .t | want: couldn't connect to display "bogus"
-frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0xf05800" | want: windows cannot have both the -use and the -container option set
+frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0x95800" | want: windows cannot have both the -use and the -container option set
 frame.test	pass	frame-2.19	
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
@@ -2745,7 +2745,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0xf09800" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x97800" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -2992,7 +2992,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: j | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: Ø | want: foo
 grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -6032,7 +6032,7 @@ select.test	pass	select-3.3
 select.test	pass	select-3.4	
 select.test	pass	select-3.5	
 select.test	pass	select-3.6	
-select.test	fail	select-3.7	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
+select.test	fail	select-3.7	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 select.test	pass	select-3.8	
 select.test	pass	select-3.9	
 select.test	skip	select-3.10	altDisplay
@@ -6099,12 +6099,12 @@ select.test	pass	select-6.38
 select.test	pass	select-6.39	
 select.test	skip	select-7.1	nonPortable
 select.test	fail	select-8.1	setup: invalid command name "cleanup"
-select.test	fail	select-9.1	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
+select.test	fail	select-9.1	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 select.test	fail	select-9.2	setup: invalid command name "cleanup"
 select.test	fail	select-9.3	setup: invalid command name "cleanup"
 select.test	fail	select-9.4	setup: invalid command name "cleanup"
 select.test	fail	select-9.5	setup: invalid command name "cleanup"
-select.test	blocked	*	15: exit 1
+select.test	blocked	*	15: timeout
 send.test	skip	send-1.1	testsend
 send.test	skip	send-1.2	testsend
 send.test	skip	send-1.3	testsend
@@ -6130,7 +6130,7 @@ send.test	skip	send-7.1	testsend
 send.test	skip	send-7.2	testsend
 send.test	skip	send-7.3	testsend
 send.test	skip	send-7.4	testsend
-send.test	fail	send-8.1	code 1/0,2: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk" | want: 66 77
+send.test	fail	send-8.1	code 1/0,2: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk" | want: 66 77
 send.test	skip	send-8.2	altDisplay
 send.test	pass	send-8.3	
 send.test	pass	send-8.4	
@@ -8322,7 +8322,7 @@ unixButton.test	pass	unixbutton-1.9
 unixButton.test	pass	unixbutton-1.10	
 unixButton.test	pass	unixbutton-1.11	
 unixButton.test	pass	unixbutton-2.1	
-unixEmbed.test	blocked	*	56: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
+unixEmbed.test	blocked	*	56: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
 unixFont.test	pass	unixfont-2.1	
@@ -8494,24 +8494,24 @@ unixMenu.test	pass	unixMenu-25.18
 unixMenu.test	pass	unixMenu-25.19	
 unixMenu.test	pass	unixMenu-25.20	
 unixMenu.test	pass	unixMenu-26.1	
-unixSelect.test	fail	unixSelect-1.1	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.2	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.3	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.4	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.5	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.6	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.7	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.8	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.9	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.10	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.11	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.12	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.13	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.14	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.15	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.16	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.17	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
-unixSelect.test	fail	unixSelect-1.18	setup: unexpected EOF from "/home/user/ztk-raise/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.1	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.2	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.3	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.4	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.5	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.6	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.7	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.8	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.9	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.10	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.11	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.12	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.13	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.14	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.15	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.16	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.17	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
+unixSelect.test	fail	unixSelect-1.18	setup: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 unixSelect.test	pass	unixSelect-1.19	
 unixWm.test	fail	unixWm-1.1	code 0/0,2: 200x200+20+80 | want: 200x150+20+80
 unixWm.test	fail	unixWm-1.2	code 0/0,2: 200x200+80+0 | want: 200x150+80+0
@@ -8606,7 +8606,7 @@ unixWm.test	pass	unixWm-16.3
 unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
 unixWm.test	pass	unixWm-17.2	
 unixWm.test	pass	unixWm-17.3	
-unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xb6a800 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xa5a800 | want: 1 {wrong # args: should be "wm frame window"}
 unixWm.test	skip	unixWm-18.2	nonPortable
 unixWm.test	skip	unixWm-18.3	nonPortable
 unixWm.test	pass	unixWm-19.1	
@@ -8704,7 +8704,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x690000" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x6c3800" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8742,7 +8742,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . .t2 .t2 .t2 {} | want: {} {} .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xaff800" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0x6c6800" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: .t .t.f . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: .t .t.f . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: .t2 .t2 | want: .t2 .t
@@ -8828,14 +8828,14 @@ visual.test	skip	visual-2.14	nonPortable
 visual.test	skip	visual-2.15	nonPortable
 visual.test	skip	visual-2.16	nonPortable
 visual.test	skip	visual-2.17	nonPortable
-visual.test	fail	visual-3.1	code 1/0,2: unknown or ambiguous visual name "truecolor24": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, | want: truecolor 24
+visual.test	pass	visual-3.1	
 visual.test	pass	visual-3.2	
 visual.test	pass	visual-3.3	
 visual.test	pass	visual-3.4	
 visual.test	pass	visual-3.5	
 visual.test	skip	visual-4.1	haveOtherVisual
-visual.test	fail	visual-4.2	code 1/1: unknown or ambiguous visual name "12xyz": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, stati | want: bad X identifier for visual: "12xyz"
-visual.test	fail	visual-4.3	code 0/1: .t1 | want: couldn't find an appropriate visual
+visual.test	pass	visual-4.2	
+visual.test	pass	visual-4.3	
 visual.test	pass	visual-5.1	
 visual.test	skip	visual-6.1	havePseudocolorVisual
 visual.test	skip	visual-7.1	defaultPseudocolor8
@@ -9293,10 +9293,10 @@ winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
 winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0xb13000" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xb13000" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xb13000" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xb13000" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0xc3b000" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xc3b000" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xc3b000" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xc3b000" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9364,7 +9364,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x134000" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xc16800" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9374,7 +9374,7 @@ wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or pas
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0x131800 | want: wrong # args: should be "wm frame window"
+wm.test	fail	wm-frame-1.2	code 0/1: 0xd11800 | want: wrong # args: should be "wm frame window"
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
@@ -9408,7 +9408,7 @@ wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-red
 wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x134000" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xc16800" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
@@ -9515,7 +9515,7 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xc52800" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xd16000" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
