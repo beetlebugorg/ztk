@@ -1,0 +1,1 @@
+- **Font settings of the Wayland desktop** (ztk#2170): ztk follows `font-antialiasing`, `font-hinting`, and `font-rgba-order` of GNOME from the Settings portal, also while the app runs. Subpixel glyphs are gray in a Wayland window.

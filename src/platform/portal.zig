@@ -12,6 +12,9 @@
 //! less-motion keys of GNOME and KDE, the keys `color-scheme`,
 //! `accent-color`, and `contrast` of `org.freedesktop.appearance`, and the
 //! `text-scaling-factor` of GNOME become values of the backend. A `SettingChanged` signal gives the new value of one key.
+//! The font keys of GNOME (`font-antialiasing`, `font-hinting`, and
+//! `font-rgba-order` of `org.gnome.desktop.interface`) give the font render
+//! settings (ztk#2170).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -19,6 +22,7 @@ const std = @import("std");
 const dbus = @import("dbus.zig");
 const plat = @import("platform.zig");
 const geom = @import("../base/geom.zig");
+const fr = @import("../text/fontrender.zig");
 
 const dest = "org.freedesktop.portal.Desktop";
 const obj = "/org/freedesktop/portal/desktop";
@@ -344,6 +348,11 @@ pub fn appearance(gpa: std.mem.Allocator, conn: *dbus.Conn) ?Look {
         var r = a.reader();
         look.contrast = contrastValue(&r) catch null;
     }
+    for (font_keys) |key| if (readSetting(gpa, conn, text_scale_ns, key)) |a| {
+        defer a.deinit(gpa);
+        var r = a.reader();
+        if (fontValue(key, &r)) |f| look.font = f.over(look.font);
+    };
     if (readSetting(gpa, conn, text_scale_ns, text_scale_key)) |a| {
         defer a.deinit(gpa);
         var r = a.reader();
@@ -354,10 +363,67 @@ pub fn appearance(gpa: std.mem.Allocator, conn: *dbus.Conn) ?Look {
 
 /// The appearance of the desktop: the scheme, the accent color, the
 /// contrast, and the size of text. Null: the portal has no such key.
-pub const Look = struct { dark: bool = false, accent: ?geom.Color = null, contrast: ?bool = null, text_scale: ?f64 = null };
+pub const Look = struct { dark: bool = false, accent: ?geom.Color = null, contrast: ?bool = null, text_scale: ?f64 = null, font: FontLook = .{} };
 
-/// A change of the appearance in a `SettingChanged` signal.
-pub const LookChange = union(enum) { dark: bool, accent: ?geom.Color, contrast: bool, text_scale: f64 };
+/// A change of the appearance in a `SettingChanged` signal. A change of
+/// a font key has only the field of that key.
+pub const LookChange = union(enum) { dark: bool, accent: ?geom.Color, contrast: bool, text_scale: f64, font: FontLook };
+
+/// The font keys of GNOME, in `text_scale_ns`.
+pub const font_keys = [_][]const u8{ "font-antialiasing", "font-hinting", "font-rgba-order" };
+
+/// The font keys of GNOME. Null: the portal has no such key.
+pub const FontLook = struct {
+    antialiasing: ?enum { none, grayscale, rgba } = null,
+    hinting: ?fr.HintStyle = null,
+    order: ?fr.Rgba = null,
+
+    /// `f`, with each key that `f` does not have from `under`.
+    pub fn over(f: FontLook, under: FontLook) FontLook {
+        return .{
+            .antialiasing = f.antialiasing orelse under.antialiasing,
+            .hinting = f.hinting orelse under.hinting,
+            .order = f.order orelse under.order,
+        };
+    }
+
+    /// The font render settings: `grayscale` gives gray glyphs, `rgba`
+    /// subpixel glyphs in the order of `font-rgba-order` (`rgb` when it
+    /// is not set), and `none` no anti-aliasing.
+    pub fn settings(f: FontLook) fr.Settings {
+        var s: fr.Settings = .{};
+        if (f.antialiasing) |a| switch (a) {
+            .none => s.antialias = false,
+            .grayscale => {
+                s.antialias = true;
+                s.rgba = .none;
+            },
+            .rgba => {
+                s.antialias = true;
+                s.rgba = f.order orelse .rgb;
+            },
+        };
+        if (f.hinting) |h| {
+            s.hinting = h != .none;
+            s.hintstyle = h;
+        }
+        return s;
+    }
+};
+
+/// The value of a font key of GNOME, or null for a bad value.
+pub fn fontValue(key: []const u8, r: *dbus.Reader) ?FontLook {
+    const sig = settingSig(r) catch return null;
+    if (!std.mem.eql(u8, sig, "s")) return null;
+    const v = r.string() catch return null;
+    if (std.mem.eql(u8, key, "font-antialiasing")) {
+        const a = std.meta.stringToEnum(@typeInfo(@FieldType(FontLook, "antialiasing")).optional.child, v) orelse return null;
+        return .{ .antialiasing = a };
+    }
+    if (std.mem.eql(u8, key, "font-hinting")) return .{ .hinting = std.meta.stringToEnum(fr.HintStyle, v) orelse return null };
+    if (std.mem.eql(u8, key, "font-rgba-order")) return .{ .order = std.meta.stringToEnum(fr.Rgba, v) orelse return null };
+    return null;
+}
 
 /// The appearance change of a `SettingChanged` signal, or null for another
 /// setting.
@@ -365,6 +431,9 @@ pub fn appearanceChange(body: []const u8) ?LookChange {
     var r: dbus.Reader = .{ .data = body };
     const ns = r.string() catch return null;
     const key = r.string() catch return null;
+    if (std.mem.eql(u8, ns, text_scale_ns)) for (font_keys) |k| if (std.mem.eql(u8, key, k)) {
+        return .{ .font = fontValue(key, &r) orelse return null };
+    };
     if (std.mem.eql(u8, ns, text_scale_ns) and std.mem.eql(u8, key, text_scale_key)) {
         const v = (scaleValue(&r) catch null) orelse return null;
         return .{ .text_scale = v };
@@ -488,6 +557,39 @@ test "portal: SettingChanged of the contrast and of the size of text" {
     w4.alignTo(8);
     w4.raw(&@as([8]u8, @bitCast(@as(f64, 0))));
     try t.expect(appearanceChange(try w4.bytes()) == null);
+}
+
+test "portal: the font keys of GNOME" {
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(text_scale_ns);
+    w.string("font-hinting");
+    w.variant("s");
+    w.string("slight");
+    try t.expectEqual(LookChange{ .font = .{ .hinting = .slight } }, appearanceChange(try w.bytes()).?);
+    var w2: dbus.Writer = .{ .gpa = t.allocator };
+    defer w2.deinit();
+    w2.string(text_scale_ns);
+    w2.string("font-antialiasing");
+    w2.variant("v");
+    w2.variant("s");
+    w2.string("rgba");
+    const c = appearanceChange(try w2.bytes()).?;
+    try t.expectEqual(LookChange{ .font = .{ .antialiasing = .rgba } }, c);
+    // rgba with no order is rgb; with the order bgr it is bgr.
+    try t.expectEqual(fr.Rgba.rgb, c.font.settings().rgba.?);
+    const f = (FontLook{ .order = .bgr }).over(c.font);
+    try t.expectEqual(fr.Rgba.bgr, f.settings().rgba.?);
+    try t.expectEqual(@as(?bool, false), (FontLook{ .hinting = .none }).settings().hinting);
+    try t.expectEqual(@as(?bool, false), (FontLook{ .antialiasing = .none }).settings().antialias);
+    try t.expectEqual(fr.Settings{}, (FontLook{}).settings());
+    var w3: dbus.Writer = .{ .gpa = t.allocator };
+    defer w3.deinit();
+    w3.string(text_scale_ns);
+    w3.string("font-rgba-order");
+    w3.variant("s");
+    w3.string("diagonal");
+    try t.expect(appearanceChange(try w3.bytes()) == null);
 }
 
 test "portal: the request path of a unique name" {
