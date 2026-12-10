@@ -106,7 +106,17 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     if (tc.lines.len == 0) return 0;
     const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
     const lx = x - e[0] - lineShift(item, tc, li);
-    const at = tc.runs[li].indexAt(tc.lines[li], @intFromFloat(std.math.clamp(lx, -1e6, 1e6)));
+    // The character under the point: the last character that starts at or
+    // left of it, and the end of the line past its last character.
+    const run = &tc.runs[li];
+    const line = tc.lines[li];
+    const px: i32 = @intFromFloat(std.math.clamp(lx, -1e6, 1e6));
+    var at: usize = 0;
+    if (px >= run.caretX(line, line.len)) {
+        at = line.len;
+    } else for (run.glyphs) |g| {
+        if (g.cluster > at and run.caretX(line, g.cluster) <= px) at = g.cluster;
+    }
     return charLen(item.style.attr.text[0 .. tc.starts[li] + at]);
 }
 

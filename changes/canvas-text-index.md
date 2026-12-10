@@ -1,0 +1,1 @@
+- **Canvas text index at a point:** `index ITEM @x,y` gives the character under the point, and the end of the line past its last character.
