@@ -662,27 +662,156 @@ proc ::ztk::priv::tk_caret {args} {
 # give. ztk does not block the input of a busy window.
 proc ::ztk::priv::tk_busy {args} {
     variable busy
+    if {![llength $args]} {
+        return -code error {wrong # args: should be "tk busy options ?arg arg ...?"}
+    }
+    BusyPrune
     set sub [lindex $args 0]
-    if {[winfo exists $sub]} {set args [linsert $args 0 hold]; set sub hold}
-    set w [lindex $args 1]
+    # `tk busy WINDOW ?option value ...?` is `tk busy hold`.
+    if {[string index $sub 0] eq "."} {
+        set args [linsert $args 0 hold]
+        set sub hold
+    }
+    set subs {cget configure current forget hold status}
+    set m [lsearch -all -inline -glob $subs $sub*]
+    if {$sub in $subs} {set m [list $sub]}
+    if {[llength $m] != 1} {
+        return -code error "bad option \"$sub\": must be cget, configure, current, forget, hold, or status"
+    }
+    set sub [lindex $m 0]
+    set rest [lrange $args 1 end]
+    set w [lindex $rest 0]
     switch -- $sub {
         hold {
-            if {$w ni $busy} {lappend busy $w}
+            if {![llength $rest]} {
+                return -code error {wrong # args: should be "tk busy hold window ?option value ...?"}
+            }
+            BusyWindow $w
+            if {![dict exists $busy $w]} {
+                dict set busy $w [BusyDefault]
+                BusyCover $w
+            }
+            BusyConfigure $w [lrange $rest 1 end]
+            return
+        }
+        cget {
+            if {[llength $rest] != 2} {
+                return -code error {wrong # args: should be "tk busy cget window option"}
+            }
+            BusyFind $w
+            set opt [lindex $rest 1]
+            if {$opt ne "-cursor"} {return -code error "unknown option \"$opt\""}
+            return [dict get $busy $w]
+        }
+        configure {
+            if {![llength $rest]} {
+                return -code error {wrong # args: should be "tk busy configure window ?option? ?value ...?"}
+            }
+            BusyFind $w
+            set opts [lrange $rest 1 end]
+            if {[llength $opts] == 0} {
+                return [list [list -cursor cursor Cursor [BusyDefault] [dict get $busy $w]]]
+            }
+            if {[llength $opts] == 1} {
+                set opt [lindex $opts 0]
+                if {$opt ne "-cursor"} {return -code error "unknown option \"$opt\""}
+                return [list -cursor cursor Cursor [BusyDefault] [dict get $busy $w]]
+            }
+            BusyConfigure $w $opts
             return
         }
         forget {
-            set i [lsearch -exact $busy $w]
-            if {$i >= 0} {set busy [lreplace $busy $i $i]}
+            if {[llength $rest] != 1} {
+                return -code error {wrong # args: should be "tk busy forget window"}
+            }
+            BusyFind $w
+            dict unset busy $w
+            catch {destroy [BusyName $w]}
             return
         }
-        status {return [expr {$w in $busy}]}
-        current {
-            set pat [expr {[llength $args] > 1 ? [lindex $args 1] : "*"}]
-            return [lsearch -all -inline -glob $busy $pat]
+        status {
+            if {[llength $rest] != 1} {
+                return -code error {wrong # args: should be "tk busy status window"}
+            }
+            return [dict exists $busy $w]
         }
-        configure - cget {return}
-        default {
-            return -code error "unknown or ambiguous subcommand \"$sub\": must be cget, configure, current, forget, hold, or status"
+        current {
+            if {[llength $rest] > 1} {
+                return -code error {wrong # args: should be "tk busy current ?pattern?"}
+            }
+            set pat [expr {[llength $rest] ? [lindex $rest 0] : "*"}]
+            return [lsearch -all -inline -glob [dict keys $busy] $pat]
+        }
+    }
+}
+
+# The cursor of a busy window with no -cursor: watch, or wait on Windows.
+proc ::ztk::priv::BusyDefault {} {
+    return [expr {$::tcl_platform(platform) eq "windows" ? "wait" : "watch"}]
+}
+
+proc ::ztk::priv::BusyWindow {w} {
+    if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
+}
+
+proc ::ztk::priv::BusyFind {w} {
+    variable busy
+    BusyWindow $w
+    if {![dict exists $busy $w]} {return -code error "can't find busy window \"$w\""}
+}
+
+# The cover of a busy window, as Tk names it: a toplevel gets the child
+# _Busy, and another window a sibling with _Busy after its name.
+proc ::ztk::priv::BusyName {w} {
+    if {[winfo toplevel $w] eq $w} {
+        return [expr {$w eq "." ? "._Busy" : "$w._Busy"}]
+    }
+    return ${w}_Busy
+}
+
+# Makes the cover: a frame of the class Busy with no background over
+# the window, so a click on the window goes to the cover.
+proc ::ztk::priv::BusyCover {w} {
+    set c [BusyName $w]
+    catch {destroy $c}
+    frame $c -class Busy -background {} -borderwidth 0 -highlightthickness 0
+    if {[winfo toplevel $w] eq $w} {
+        place $c -x 0 -y 0 -relwidth 1 -relheight 1
+    } else {
+        place $c -in $w -x 0 -y 0 -relwidth 1 -relheight 1
+    }
+    raise $c
+}
+
+# Sets the options of a busy window. Only -cursor exists. A bad cursor
+# leaves the window busy, as in Tk.
+proc ::ztk::priv::BusyConfigure {w opts} {
+    variable busy
+    foreach {k v} $opts {
+        if {$k ne "-cursor"} {return -code error "unknown option \"$k\""}
+    }
+    if {[llength $opts] % 2} {return -code error "value for \"[lindex $opts end]\" missing"}
+    set c [BusyName $w]
+    foreach {k v} $opts {
+        if {[winfo exists $c]} {
+            $c configure -cursor $v
+        } else {
+            set old [$w cget -cursor]
+            $w configure -cursor $v
+            $w configure -cursor $old
+        }
+        dict set busy $w $v
+    }
+    if {[winfo exists $c]} {$c configure -cursor [dict get $busy $w]}
+}
+
+# Drops each busy window that no longer exists, with its cover.
+proc ::ztk::priv::BusyPrune {} {
+    variable busy
+    dict for {w c} $busy {
+        if {![winfo exists $w]} {
+            dict unset busy $w
+            catch {destroy [BusyName $w]}
         }
     }
 }
