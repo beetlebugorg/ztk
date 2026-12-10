@@ -1725,8 +1725,9 @@ pub const App = struct {
             return;
         }
         // A toplevel with no content and a `-width` and `-height` above 1
-        // gets that size, as in Tk.
-        const own = !layout.hasContent(top) and top.req.w > 1 and top.req.h > 1;
+        // gets that size, as in Tk, and so does one whose content does not
+        // propagate, when it has a `-width` or a `-height` of its own.
+        const own = top.req.w > 1 and top.req.h > 1 and (!layout.hasContent(top) or ownSize(top));
         if (!layout.propagates(top) and !own) {
             if (app.winOf(top) == null or top.geom.w <= 0) return;
             const bar = @import("titlebar.zig").height(top);
@@ -1742,6 +1743,15 @@ pub const App = struct {
         wms.last_req = want;
         app.setTopSize(top, want);
         _ = layout.run(top);
+    }
+
+    /// True when a toplevel has a `-width` or a `-height` above 0.
+    fn ownSize(top: *const widget.Widget) bool {
+        inline for (.{ "-width", "-height" }) |name| {
+            const v = @import("options.zig").get(top, name).value;
+            if (v == .pixels and v.pixels > 0) return true;
+        }
+        return false;
     }
 
     /// The least size of a toplevel: the size of `wm minsize`, or, with no

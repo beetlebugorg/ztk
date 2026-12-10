@@ -2971,7 +2971,7 @@ grid.test	pass	grid-2.6
 grid.test	pass	grid-2.7	
 grid.test	pass	grid-2.8	
 grid.test	pass	grid-2.9	
-grid.test	fail	grid-2.10	code 2/0,2: {165 165 0 0} {0 0 0 0} {165 165 0 0} | want: {0 0 165 165} {0 0 0 0} {165 165 0 0}
+grid.test	pass	grid-2.10	
 grid.test	pass	grid-3.1	
 grid.test	pass	grid-3.2	
 grid.test	pass	grid-3.3	
@@ -2998,10 +2998,10 @@ grid.test	pass	grid-6.2
 grid.test	pass	grid-6.3	
 grid.test	pass	grid-6.4	
 grid.test	pass	grid-6.5	
-grid.test	fail	grid-6.6	code 2/0,2: {-10->-1 0} {0->0 0} {200->1 0} | want: {-10->-1 0} {0->0 0} {201->1 0}
-grid.test	fail	grid-6.7	code 2/0,2: {-10->0 -1} {0->0 0} {100->0 1} | want: {-10->0 -1} {0->0 0} {101->0 1}
-grid.test	fail	grid-6.8	code 2/0,2: {-10->-1 -1} {0->0 0} {15->0 1} {200->1 1} | want: {-10->-1 -1} {0->0 0} {16->0 1} {201->1 1}
-grid.test	fail	grid-6.9	code 2/0,2: {0 0} {1 1} {2 2} | want: {0 0} {1 1} {1 1}
+grid.test	pass	grid-6.6	
+grid.test	pass	grid-6.7	
+grid.test	pass	grid-6.8	
+grid.test	pass	grid-6.9	
 grid.test	pass	grid-7.1	
 grid.test	pass	grid-7.2	
 grid.test	pass	grid-7.3	
@@ -3020,7 +3020,7 @@ grid.test	pass	grid-9.2
 grid.test	pass	grid-9.3	
 grid.test	pass	grid-9.4	
 grid.test	pass	grid-9.5	
-grid.test	fail	grid-9.6	code 0/1:  | want: -3 is an invalid value: should NOT be < 0
+grid.test	pass	grid-9.6	
 grid.test	pass	grid-9.7	
 grid.test	pass	grid-9.8	
 grid.test	pass	grid-9.9	
@@ -3045,23 +3045,23 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2:     | want: foo
+grid.test	pass	grid-10.20	
 grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
 grid.test	pass	grid-10.24	
 grid.test	pass	grid-10.25	
 grid.test	pass	grid-10.26	
-grid.test	fail	grid-10.27	code 0/1:  | want: no column indices specified
-grid.test	fail	grid-10.28	code 0/1:  | want: no row indices specified
+grid.test	pass	grid-10.27	
+grid.test	pass	grid-10.28	
 grid.test	pass	grid-10.29	
 grid.test	pass	grid-10.30	
 grid.test	pass	grid-10.31	
 grid.test	pass	grid-10.32	
-grid.test	fail	grid-10.33	code 1/1: must specify a single element on retrieval | want: expected integer but got "all" (when retrieving options only integer indices are allowed)
-grid.test	fail	grid-10.34	code 1/0,2: "100000" is out of range | want: -minsize 0 -pad 0 -uniform {} -weight 0
-grid.test	fail	grid-10.35	code 2/0,2: 0 {} 0 {} 0 {} 0 {} 0 {} 0 {} | want: 1 {column out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {row out of bounds}
-grid.test	fail	grid-10.36	code 2/0,2: 0 {} 0 {} 0 {} 0 {} | want: 1 {row out of bounds} 1 {row out of bounds} 1 {column out of bounds} 1 {column out of bounds}
+grid.test	pass	grid-10.33	
+grid.test	pass	grid-10.34	
+grid.test	pass	grid-10.35	
+grid.test	pass	grid-10.36	
 grid.test	pass	grid-11.1	
 grid.test	pass	grid-11.2	
 grid.test	pass	grid-11.3	
@@ -3073,7 +3073,7 @@ grid.test	pass	grid-11.8
 grid.test	pass	grid-11.9	
 grid.test	pass	grid-11.10	
 grid.test	pass	grid-11.11	
-grid.test	fail	grid-11.12	code 2/0,2: {0,0  75,50} {75,0  75,100} {150,0  75,50} {0,50  75,50} {0,0  75,50} {75,0  75,75} {150,0  75,50} {75,50  75,50} | want: {0,0  75,50} {75,0  75,100} {150,0  75,50} {0,50  75,50} {0,0  75,50} {75,0  75,100} {150,0  75,100} {75,50  75,50}
+grid.test	pass	grid-11.12	
 grid.test	pass	grid-11.13	
 grid.test	pass	grid-11.14	
 grid.test	pass	grid-11.15	
@@ -3081,13 +3081,13 @@ grid.test	pass	grid-11.16
 grid.test	pass	grid-11.17	
 grid.test	pass	grid-11.18	
 grid.test	pass	grid-11.19	
-grid.test	fail	grid-12.1	code 2/0,2: () 0 25 100 100 (n) 0 0 100 100 (s) 0 50 100 100 (e) 0 25 100 100 (w) 0 25 100 100 (ns) 0 0 100 150 (ew) 0 25 100 100 (nw) 0 0 100 100 (ne)  | want: () 25 25 200 100 (n) 25 0 200 100 (s) 25 50 200 100 (e) 50 25 200 100 (w) 0 25 200 100 (ns) 25 0 200 150 (ew) 0 25 250 100 (nw) 0 0 200 100
+grid.test	pass	grid-12.1	
 grid.test	pass	grid-12.2	
 grid.test	pass	grid-12.3	
 grid.test	pass	grid-13.1	
 grid.test	pass	grid-13.2	
 grid.test	pass	grid-13.3	
-grid.test	fail	grid-13.4	code 0/1:  | want: can't put .f inside .top
+grid.test	pass	grid-13.4	
 grid.test	pass	grid-13.5	
 grid.test	pass	grid-13.6	
 grid.test	pass	grid-13.7	
@@ -3109,23 +3109,23 @@ grid.test	pass	grid-14.2
 grid.test	skip	grid-14.3	nonPortable
 grid.test	pass	grid-15.1	
 grid.test	pass	grid-15.2	
-grid.test	fail	grid-16.1	code 0/0,2: 7 -5 225 150 | want: 37 50 225 150
-grid.test	fail	grid-16.2	code 2/0,2: 77-49 80-46 83-45 | want: 120-75 167-100 213-125
-grid.test	fail	grid-16.3	code 2/0,2: 90-61 80-47 70-32 | want: 84-63 66-50 50-37
-grid.test	fail	grid-16.4	code 2/0,2: 90-50 80-45 70-45 | want: 70-60 65-45 65-45
+grid.test	pass	grid-16.1	
+grid.test	pass	grid-16.2	
+grid.test	pass	grid-16.3	
+grid.test	pass	grid-16.4	
 grid.test	pass	grid-16.5	
-grid.test	fail	grid-16.6	code 2/0,2: 90-52 80-52 70-52 | want: 69-52 69-52 69-52
+grid.test	pass	grid-16.6	
 grid.test	pass	grid-16.7	
 grid.test	pass	grid-16.8	
 grid.test	pass	grid-16.9	
 grid.test	pass	grid-16.10	
-grid.test	fail	grid-16.11	code 0/0,2: {0 0 100 95} {100 0 100 95} {0 0 100 95} {100 0 100 95} | want: {0 0 100 95} {100 0 100 95} {0 0 50 95} {50 0 100 95}
-grid.test	fail	grid-16.12	code 0/0,2: {0 0 50 95} {50 0 50 95} {100 0 100 95} {200 0 70 95} {0 0 50 95} {50 0 50 95} {100 0 100 95} {200 0 70 95} | want: {0 0 50 95} {50 0 50 95} {100 0 100 95} {200 0 70 95} {0 0 70 95} {70 0 50 95} {120 0 140 95} {260 0 90 95}
+grid.test	pass	grid-16.11	
+grid.test	pass	grid-16.12	
 grid.test	fail	grid-16.13	code 2/0,2: {0 112 0 38 0} {0 0 112 38 0} {14 42 56 38 0} {18 38 18 76 0} {8 8 8 126 0} | want: {0 112 0 38 0} {0 0 112 38 0} {14 42 56 38 0} {18 38 18 76 0} {7 8 9 126 0}
 grid.test	pass	grid-16.14	
 grid.test	fail	grid-16.15	code 2/0,2: {0 112 0 38 0} {0 0 112 38 0} {12 0 112 38 0} {8 37 37 76 0} {24 0 0 150 0} | want: {0 112 0 38 0} {0 0 112 38 0} {0 0 112 38 0} {0 37 37 76 0} {0 12 12 126 0}
 grid.test	fail	grid-16.16	code 2/0,2: {30 34 40 46 0} {30 34 48 38 0} {22 42 48 38 0} {25 39 28 58 0} {30 34 20 66 0} | want: {30 34 43 43 0} {30 34 48 38 0} {22 42 48 38 0} {25 39 29 57 0} {30 34 22 64 0}
-grid.test	fail	grid-16.17	code 2/0,2: 1-1-0 1-1-0 100-75-1 100-75-1 1-1-0 1-1-0 100-75-1 100-75-1 | want: 25-25-1 25-25-1 100-75-1 100-75-1 25-25-0 25-25-0 100-75-1 100-75-1
+grid.test	pass	grid-16.17	
 grid.test	fail	grid-16.18	code 2/0,2: {166 0 10} {30 136 10} {98 68 10} | want: {137 29 10} {30 136 10} {98 68 10}
 grid.test	skip	grid-16.19	knownBug
 grid.test	pass	grid-17.1	
@@ -3139,12 +3139,12 @@ grid.test	pass	grid-21.2
 grid.test	pass	grid-21.3	
 grid.test	pass	grid-21.4	
 grid.test	pass	grid-21.5	
-grid.test	fail	grid-21.6	code 2/0,2: {187 0 225 150} {375 0 225 150} {375 -65 225 150} {375 -130 225 150} {187 -130 225 150} {0 -130 225 150} {0 -65 225 150} {0 0 225 150} {187  | want: {37 0 225 150} {75 0 225 150} {75 50 225 150} {75 100 225 150} {37 100 225 150} {0 100 225 150} {0 50 225 150} {0 0 225 150} {37 50 225 150
+grid.test	pass	grid-21.6	
 grid.test	fail	grid-21.7	code 2/0,2: {187 26 225 150} {369 26 225 150} {369 -54 225 150} {369 -134 225 150} {187 -134 225 150} {6 -134 225 150} {6 -54 225 150} {6 26 225 150} {1 | want: {37 20 225 150} {75 20 225 150} {75 60 225 150} {75 100 225 150} {37 100 225 150} {0 100 225 150} {0 60 225 150} {0 20 225 150} {37 60 225 
 grid.test	pass	grid-22.1	
 grid.test	pass	grid-22.2	
 grid.test	pass	grid-22.3	
-grid.test	fail	grid-22.3.1	code 0/0,2: -in . -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
+grid.test	pass	grid-22.3.1	
 grid.test	pass	grid-22.4	
 grid.test	pass	grid-22.5	
 grid.test	pass	grid-23	
@@ -4951,8 +4951,8 @@ pack.test	pass	pack-6.8
 pack.test	pass	pack-6.9	
 pack.test	pass	pack-6.10	
 pack.test	pass	pack-6.11	
-pack.test	fail	pack-6.12	code 0/0,2: 38x42+14+79 38x42+80+79 38x42+147+79 | want: 38x42+47+179 38x42+180+179 38x42+314+179
-pack.test	fail	pack-6.13	code 0/0,2: 38x42+81+12 38x42+81+78 38x42+81+145 | want: 38x42+181+45 38x42+181+178 38x42+181+312
+pack.test	pass	pack-6.12	
+pack.test	pass	pack-6.13	
 pack.test	pass	pack-7.1	
 pack.test	pass	pack-7.2	
 pack.test	pass	pack-7.3	

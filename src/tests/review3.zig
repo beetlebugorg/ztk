@@ -78,12 +78,15 @@ test "r3 grid: bbox with the largest integer" {
     _ = try h.eval("grid bbox . 0 9223372036854775807; grid bbox . 0 0 9223372036854775807 9223372036854775807");
 }
 
-test "r3 grid: 70000 span words stop at the largest span" {
+test "r3 grid: 70000 span words are out of bounds, as in Tk" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("frame .f -width 10 -height 10; grid .f {*}[lrepeat 70000 -]");
-    try t.expectEqualStrings("10000", try h.eval("dict get [grid info .f] -columnspan"));
+    _ = try h.eval("frame .f -width 10 -height 10");
+    try t.expectEqualStrings("column out of bounds", try h.evalError("grid .f {*}[lrepeat 70000 -]"));
+    try t.expectEqualStrings("", try h.eval("grid info .f"));
+    _ = try h.eval("grid .f {*}[lrepeat 9997 -]");
+    try t.expectEqualStrings("9998", try h.eval("dict get [grid info .f] -columnspan"));
 }
 
 test "r3 owner: a user trace that starts like a ztk trace stops the compact" {
