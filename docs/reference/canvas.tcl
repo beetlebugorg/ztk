@@ -19,7 +19,7 @@ command canvas {
         The parent of PATHNAME must exist, and PATHNAME must not. A canvas is a `Canvas` in CSS and for the option database.
     }
     returns {PATHNAME.}
-    difference {`postscript` writes ztk's own prolog and drawing: the page has the same place, size, and box as in Tk, but other PostScript procedures. A text uses Helvetica, Times, or Courier, chosen from the family, unless `-fontmap` names a font. A window item, a stipple, and the underline of a text are absent from the page, and an outline with a stipple prints solid.}
+    difference {`postscript` in the themes of ztk, or with `-dialect ztk`, writes ztk's own prolog and drawing: the page has the same place, size, and box as in Tk, but other PostScript procedures. In the themes of Tk it writes the form of Tk, except that a window item is absent, the straight edges of the outline of a pieslice or a chord are strokes, an image is a `colorimage`, and a stipple prints solid. `-dialect` is an addition of ztk. A text uses Helvetica, Times, or Courier, chosen from the family, unless `-fontmap` names a font.}
     difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
@@ -1318,6 +1318,8 @@ command canvas {
             `-colormode` is `color`, `gray`, or `monochrome`. `-colormap` names an array: an element with the name of a color, as an item option gives it, holds the PostScript that sets the color. `-fontmap` names an array: an element with the name of a font, as `-font` gives it, holds a PostScript font name and a size in points. The arrays are read in the frame of the caller.
 
             With `-file`, the page goes to a new file; with `-channel`, to an open channel. A bad distance on the page gives the message as the result, as in Tk 8.6.16.
+
+            `-dialect` gives the form of the page. With `tk`, the default in the themes of Tk, the page has the prolog of the canvas of Tk and, for each item, the procedures, the words, and the digits that wish writes, such as `/Courier-Oblique findfont 12 scalefont ISOEncode setfont` and `DrawText` for a text. With `ztk`, the default in the other themes, the page has ztk's own prolog and drawing.
         }
         returns {The PostScript, or an empty string with `-file` or `-channel`.}
         see {{canvas create} {tk scaling}}
@@ -1331,6 +1333,13 @@ command canvas {
             regexp {%%Orientation: (\S+)} [.ps2 postscript -width 10 -height 10 -rotate 1] -> orientation
             set orientation
         } Landscape
+        example {
+            canvas .ps4
+            .ps4 create text 10 10 -text Hi -font {Courier 12}
+            regexp {/\S+ findfont \d+ scalefont ISOEncode setfont} [.ps4 postscript -width 50 -height 20 -dialect tk] line
+            set line
+        } {/Courier findfont 12 scalefont ISOEncode setfont} -note {The form of Tk names the PostScript font and its size in points.}
+        error {canvas .ps5; .ps5 postscript -dialect pdf} {bad dialect "pdf": must be tk or ztk} {NONE}
         error {canvas .ps3; .ps3 postscript -bogus 1} {unknown option "-bogus"} {NONE}
     }
 

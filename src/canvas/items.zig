@@ -873,6 +873,7 @@ pub fn anchorOrigin(an: options.Anchor, x: f64, y: f64, w: f64, h: f64) [2]f64 {
 }
 
 pub const ArrowPoly = struct { poly: [6]Pt, neck: Pt };
+pub const ArrowPoly64 = struct { poly: [6][2]f64, neck: [2]f64 };
 
 /// The arrowhead at the end (px, py) of a line that comes from (qx, qy),
 /// and the new end of the line inside it. `shape` is `-arrowshape`, as
@@ -882,6 +883,16 @@ pub const ArrowPoly = struct { poly: [6]Pt, neck: Pt };
 /// points. The points of `.c postscript` of wish 8.6 fit this shape with
 /// 0.001 more on each distance, so the polygon has that too.
 pub fn arrowPoly(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64) ArrowPoly {
+    const r64 = arrowPoly64(px, py, qx, qy, shape, width);
+    var r: ArrowPoly = undefined;
+    for (r64.poly, 0..) |q, i| r.poly[i] = .{ .x = @floatCast(q[0]), .y = @floatCast(q[1]) };
+    r.neck = .{ .x = @floatCast(r64.neck[0]), .y = @floatCast(r64.neck[1]) };
+    return r;
+}
+
+/// `arrowPoly` in f64, for the PostScript of Tk, which prints the points
+/// with 15 digits.
+pub fn arrowPoly64(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64) ArrowPoly64 {
     const neck = shape[0] + 0.001;
     const wing = shape[1] + 0.001;
     const out = shape[2] + 0.001;
@@ -893,8 +904,8 @@ pub fn arrowPoly(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64) 
     const u: [2]f64 = if (len == 0) .{ 0, 0 } else .{ dx / len, dy / len };
     const side: [2]f64 = .{ -u[1], u[0] };
     const At = struct {
-        fn f(tip: [2]f64, dir: [2]f64, nrm: [2]f64, back: f64, off: f64) Pt {
-            return .{ .x = @floatCast(tip[0] - back * dir[0] + off * nrm[0]), .y = @floatCast(tip[1] - back * dir[1] + off * nrm[1]) };
+        fn f(tip: [2]f64, dir: [2]f64, nrm: [2]f64, back: f64, off: f64) [2]f64 {
+            return .{ tip[0] - back * dir[0] + off * nrm[0], tip[1] - back * dir[1] + off * nrm[1] };
         }
     };
     const tip: [2]f64 = .{ px, py };
@@ -904,8 +915,8 @@ pub fn arrowPoly(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64) 
     // A front edge runs from the tip to a wing point, and crosses the edge
     // of the line here. The line ends halfway between the two crossings.
     const front_cross = wing * half / (half + out);
-    var r: ArrowPoly = undefined;
-    r.poly[0] = .{ .x = @floatCast(px), .y = @floatCast(py) };
+    var r: ArrowPoly64 = undefined;
+    r.poly[0] = .{ px, py };
     r.poly[1] = At.f(tip, u, side, wing, -(half + out));
     r.poly[2] = At.f(tip, u, side, back_cross, -half);
     r.poly[3] = At.f(tip, u, side, back_cross, half);

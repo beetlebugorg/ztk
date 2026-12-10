@@ -2,9 +2,11 @@
 //! text of the canvas, with the comments of the Document Structuring
 //! Conventions 3.0. The options and the place of the area on the page
 //! follow the manual page of canvas; the rounding of the box and the
-//! messages come from runs of wish 8.6.16. The prolog and the drawing
-//! are ztk's own: each item becomes paths, strokes, fills, and the text
-//! of a standard PostScript font.
+//! messages come from runs of wish 8.6.16. In the themes of Tk, or with
+//! `-dialect tk`, the page has the form of Tk (`tkps.zig`). Else, with
+//! `-dialect ztk`, the prolog and the drawing are ztk's own: each item
+//! becomes paths, strokes, fills, and the text of a standard PostScript
+//! font.
 
 const std = @import("std");
 const ztcl = @import("ztcl");
@@ -21,7 +23,7 @@ const ItemT = canvas.ItemT;
 
 const Mode = enum { color, gray, mono };
 
-const Opts = struct {
+pub const Opts = struct {
     channel: ?[]const u8 = null,
     file: ?[]const u8 = null,
     colormap: ?[]const u8 = null,
@@ -37,9 +39,12 @@ const Opts = struct {
     pagewidth: ?f64 = null,
     pageheight: ?f64 = null,
     rotate: bool = false,
+    /// The form of the page: that of Tk, or that of ztk. Null: the form
+    /// of Tk in the themes of Tk.
+    dialect: ?enum { tk, ztk } = null,
 };
 
-const names = [_][]const u8{ "-channel", "-colormap", "-colormode", "-file", "-fontmap", "-height", "-pageanchor", "-pageheight", "-pagewidth", "-pagex", "-pagey", "-rotate", "-width", "-x", "-y" };
+const names = [_][]const u8{ "-channel", "-colormap", "-colormode", "-dialect", "-file", "-fontmap", "-height", "-pageanchor", "-pageheight", "-pagewidth", "-pagex", "-pagey", "-rotate", "-width", "-x", "-y" };
 
 /// The full name of an option, or of the one option that starts with
 /// `text`; `error.Ambiguous` for a start of two or more.
@@ -92,6 +97,8 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
             o.file = v;
         } else if (std.mem.eql(u8, name, "-colormap")) {
             o.colormap = v;
+        } else if (std.mem.eql(u8, name, "-dialect")) {
+            if (std.mem.eql(u8, v, "tk")) o.dialect = .tk else if (std.mem.eql(u8, v, "ztk")) o.dialect = .ztk else return it.fail("bad dialect \"{s}\": must be tk or ztk", .{v});
         } else if (std.mem.eql(u8, name, "-fontmap")) {
             o.fontmap = v;
         } else if (std.mem.eql(u8, name, "-colormode")) {
@@ -126,7 +133,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
 /// The place of the printed area on the page, in points: the corner
 /// nearest the origin of the page, the scale, and the box of the
 /// comments.
-const Page = struct {
+pub const Page = struct {
     x0: f64,
     y0: f64,
     w: f64,
@@ -292,6 +299,14 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     };
     const gpa = w.app.gpa;
     const page = Page.of(o, canvas.viewOrigin(w), .{ @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) }, w.app.scaling);
+    const tk_form = if (o.dialect) |d| d == .tk else w.app.tk_look != null;
+    if (tk_form) {
+        const text = @import("tkps.zig").write(w, it, o, page) catch |e| {
+            inline for (.{ error.OutOfMemory, error.TclError, error.TclBreak, error.TclContinue, error.TclReturn, error.TclCustom }) |k| if (e == k) return k;
+            return it.fail("cannot write the PostScript: {s}", .{@errorName(e)});
+        };
+        return emit(it, o, text);
+    }
     var body: Out = .{ .gpa = gpa };
     defer body.deinit();
     drawPage(w, it, o, page, &body) catch |e| {
@@ -304,7 +319,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     try doc.put("%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: ztk canvas\n");
     try doc.print("%%Title: Window {s}\n", .{w.path});
     const now = it.evalWords(&.{ .{ .str = "clock" }, .{ .str = "seconds" } }) catch Value{ .int = 0 };
-    try creationDate(&doc, std.fmt.parseInt(i64, try it.str(now), 10) catch 0);
+    try dateLine(&doc, std.fmt.parseInt(i64, try it.str(now), 10) catch 0);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
@@ -314,23 +329,35 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     try doc.put("%%Page: 1 1\nsave\nztkDict begin\n");
     try doc.put(body.buf.items);
     try doc.put("end\nrestore showpage\n%%Trailer\n%%EOF\n");
+    return emit(it, o, doc.buf.items);
+}
 
+/// Writes the text to `-channel` or `-file`, or gives it as the result.
+fn emit(it: *ztcl.Interp, o: Opts, text: []const u8) ztcl.Error!Value {
     if (o.channel) |ch| {
-        _ = try it.evalWords(&.{ .{ .str = "puts" }, .{ .str = "-nonewline" }, .{ .str = ch }, .{ .str = doc.buf.items } });
+        _ = try it.evalWords(&.{ .{ .str = "puts" }, .{ .str = "-nonewline" }, .{ .str = ch }, .{ .str = text } });
         return Value.empty;
     }
     if (o.file) |f| {
         const chan = try it.evalWords(&.{ .{ .str = "open" }, .{ .str = f }, .{ .str = "w" } });
         const name = try it.alloc().dupe(u8, try it.str(chan));
-        const wrote = it.evalWords(&.{ .{ .str = "puts" }, .{ .str = "-nonewline" }, .{ .str = name }, .{ .str = doc.buf.items } });
+        const wrote = it.evalWords(&.{ .{ .str = "puts" }, .{ .str = "-nonewline" }, .{ .str = name }, .{ .str = text } });
         _ = try it.evalWords(&.{ .{ .str = "close" }, .{ .str = name } });
         _ = try wrote;
         return Value.empty;
     }
-    return .{ .str = try it.alloc().dupe(u8, doc.buf.items) };
+    return .{ .str = try it.alloc().dupe(u8, text) };
 }
 
-fn creationDate(doc: *Out, now: i64) !void {
+/// The line `%%CreationDate:` for the time `now`, added to `list`.
+pub fn creationDate(gpa: std.mem.Allocator, list: *std.ArrayListUnmanaged(u8), now: i64) !void {
+    var o: Out = .{ .gpa = gpa };
+    defer o.deinit();
+    try dateLine(&o, now);
+    try list.appendSlice(gpa, o.buf.items);
+}
+
+fn dateLine(doc: *Out, now: i64) !void {
     const secs: u64 = @intCast(@max(now, 0));
     const es: std.time.epoch.EpochSeconds = .{ .secs = secs };
     const day = es.getEpochDay();
@@ -684,7 +711,7 @@ const Pen = struct {
 /// A standard PostScript font for a font of ztk: Courier for a fixed
 /// family, Times for a serif family, else Helvetica, with the weight and
 /// the slant.
-fn guessFont(fd: @import("../text/font.zig").FontDesc) []const u8 {
+pub fn guessFont(fd: @import("../text/font.zig").FontDesc) []const u8 {
     var low: [64]u8 = undefined;
     const fam = std.ascii.lowerString(low[0..@min(fd.family.len, low.len)], fd.family[0..@min(fd.family.len, low.len)]);
     const bold = fd.weight >= 600;

@@ -1,0 +1,1 @@
+In the themes of Tk, `canvas postscript` now writes the form of Tk: the prolog of wish, `ISOEncode` and `DrawText` for a text, and the paths, the graphics state, and the digits of wish for each item. The option `-dialect tk` or `-dialect ztk` chooses the form in any theme.

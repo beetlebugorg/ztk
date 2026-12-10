@@ -86,6 +86,7 @@ For some fixes of the Tk suite, the authors read functions of the C source of Tk
 |---|---|---|
 | `generic/tkGrid.c`: `ResolveConstraints`, `AdjustOffsets` | The least and most end of each line, the share of space by weight a part at a time, and the shrink in rounds | `src/grid.zig` |
 | `library/ttk/combobox.tcl`: `Post`, `Unpost`, `PopdownWindow`, `ConfigureListbox`, `PlacePopdown`, `LBSelected` and the other procs, the bindings of `ComboboxListbox` and `ComboboxPopdown` | The popdown window of a `ttk::combobox` in the themes of Tk | `src/library/combobox.tcl` |
+| The prolog of `.c postscript` in wish 8.6.16 (`DrawText`, `ISOEncode`, `AdjustColor`, `StippleFill`, `TkPhotoColor`, and the others), copied from its output | The prolog of the page in the form of Tk | `src/canvas/tkps-prolog.ps` |
 | `generic/ttk/ttkLayout.c`: `Ttk_ParseLayoutTemplate`, `Ttk_NodeSize`, `Ttk_NodeListSize` | The options and errors of a layout, and the sums of the sizes of its nodes by side | `src/ttk/layoutsize.zig` (#2045) |
 | `macosx/tkMacOSXDialog.c`: `FontchooserConfigureCmd` | The order of the options of `tk fontchooser configure` and its errors | `src/library/tk.tcl` (#2050) |
 | `generic/ttk/ttkFrame.c`: `LabelframePlaceContent`, `RaiseLabelWidget`, `LabelframeConfigure`; `generic/ttk/ttkManager.c`: `Ttk_Maintainable` | The label widget of a labelframe as managed content, its place in the stacking order, and the check of `-labelwidget` | `src/widgets/labelframe.zig`, `src/options.zig` |
