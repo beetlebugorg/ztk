@@ -429,7 +429,8 @@ Menu {
   color: var(--fg);
   background-color: var(--bg);
   border: 1px outset var(--bg);
-  padding: 1px;
+  /* Tk puts the first entry at the border: no padding. */
+  padding: 0;
 }
 
 Menu::item {
