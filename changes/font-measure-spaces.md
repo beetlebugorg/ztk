@@ -1,0 +1,1 @@
+- **`font measure`:** counts each space of the text, also a trailing one, as Tk does: `font measure TkDefaultFont {    }` was 0. A named font that `font delete` removes while a widget uses it keeps its attributes for that widget.
