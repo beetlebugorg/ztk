@@ -233,7 +233,7 @@ pub const focus = @import("focus.zig");
 pub const testing = @import("testing.zig");
 pub const App = app.App;
 
-// The tests come in 4 parts (`zig build test -Dtest-group=N`, build.zig);
+// The tests come in 5 parts (`zig build test -Dtest-group=N`, build.zig);
 // part 0, the default, is each part.
 const test_group = @import("build_options").test_group;
 
@@ -543,6 +543,11 @@ test {
         _ = @import("tests/stress.zig");
         _ = @import("tests/review3.zig");
         _ = @import("tests/review4.zig");
+    }
+    // The tests of the C ABI compile src/abi.zig and the generated code
+    // of bindings/c/abi, about 0.5 GB more than a part with no C ABI.
+    if (comptime test_group == 0 or test_group == 5) {
+        _ = @import("tests/api2.zig");
     }
 }
 
