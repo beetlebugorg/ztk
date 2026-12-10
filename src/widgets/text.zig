@@ -86,7 +86,7 @@ pub const specs = [_]Spec{
     .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "1" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
-    .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0" },
+    .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .allow_empty = true },
     .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000" },
     .{ .name = "-setgrid", .db_name = "setGrid", .db_class = "SetGrid", .type = .boolean, .default = "0" },
     .{ .name = "-spacing1", .db_name = "spacing1", .db_class = "Spacing", .type = .pixels, .default = "0" },
@@ -94,7 +94,7 @@ pub const specs = [_]Spec{
     .{ .name = "-spacing3", .db_name = "spacing3", .db_class = "Spacing", .type = .pixels, .default = "0" },
     .{ .name = "-startline", .type = .int, .allow_empty = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
-    .{ .name = "-tabs", .db_name = "tabs", .db_class = "Tabs", .type = .string, .allow_empty = true, .check = @import("texttag.zig").checkTabs },
+    .{ .name = "-tabs", .db_name = "tabs", .db_class = "Tabs", .type = .string, .allow_empty = true, .check = @import("texttag.zig").checkWidgetTabs },
     .{ .name = "-tabstyle", .db_name = "tabStyle", .db_class = "TabStyle", .type = .word, .default = "tabular", .words = &tabstyle_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
     .{ .name = "-undo", .db_name = "undo", .db_class = "Undo", .type = .boolean, .default = "0" },
@@ -132,6 +132,9 @@ pub const Shared = struct {
     /// The `-undo` of the peer that set it last: Tk records the edits of
     /// each peer by it, and `cget` gives the option of each peer.
     undo_on: bool = false,
+    /// `edit canundo` and `edit canredo` (bit 1) when `<<UndoStack>>` was
+    /// last sent.
+    undo_state: u2 = 0,
     embeds: std.ArrayListUnmanaged(*textembed.Embed) = .empty,
     /// The peers, in the order of their creation, and the one whose
     /// marks and `sel` are in the buffer.
@@ -176,6 +179,10 @@ pub const Data = struct {
     create_idle: ?u64 = null,
     /// The state of `sync` and `pendingsync`.
     sync: textsync.State = .{},
+    /// The counts of `<<Modified>>` and `<<UndoStack>>` that the idle call
+    /// `events_idle` sends.
+    idle_events: [2]u8 = .{ 0, 0 },
+    events_idle: ?u64 = null,
     /// The script gave a line to `-startline` and to `-endline`, and the
     /// lines of the view when the options last showed them.
     lines_set: [2]bool = .{ false, false },
@@ -397,6 +404,9 @@ fn syncSel(w: *Widget) !void {
     if (sel.text[@backingInt(T.relief)].len == 0) try texttag.showOnly(w, sel, .relief, "raised");
 }
 
+/// The options that the peers of a text share.
+const shared_opts = [_][]const u8{ "-undo", "-autoseparators", "-maxundo" };
+
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     @import("../wm.zig").gridConfigured(w);
     // The state gives `:disabled` to the styles and to the accessible node.
@@ -405,6 +415,25 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) {
         const v = options.get(w, "-undo").value;
         rawData(w).sh.undo_on = v == .boolean and v.boolean;
+    }
+    // The undo options are of the shared text, as in Tk: a change goes to
+    // each peer.
+    inline for (shared_opts) |name| {
+        const i = options.index(w, name);
+        if (std.mem.indexOfScalar(usize, changed_opts, i) != null) {
+            const s = options.get(w, name);
+            for (peers(w)) |p| if (p != w) options.store(p, i, s.text, s.value) catch return error.OutOfMemory;
+        }
+    }
+    if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) undoStackChanged(w);
+    // A negative space of `-spacing1`, `-spacing2`, or `-spacing3` is 0,
+    // as in Tk.
+    inline for (.{ "-spacing1", "-spacing2", "-spacing3" }) |name| {
+        const i = options.index(w, name);
+        if (std.mem.indexOfScalar(usize, changed_opts, i) != null) {
+            const v = options.get(w, name).value;
+            if (v == .pixels and v.pixels < 0) options.store(w, i, "0", .{ .pixels = 0 }) catch return error.OutOfMemory;
+        }
     }
     // `-exportselection 1` with a selection makes the text the owner of
     // PRIMARY (text.test 14.15).
@@ -438,6 +467,8 @@ fn deinit(w: *Widget) void {
     spell_mod.set(w, &d.spell, false);
     textembed.deinit(w, sh.peers.items.len == 1);
     textsync.deinit(w);
+    if (d.events_idle) |id| _ = w.app.loop.cancel(id);
+    d.events_idle = null;
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
     if (std.mem.indexOfScalar(*buffer.Parked, sh.buf.parked.items, &d.parked)) |i| _ = sh.buf.parked.swapRemove(i);
     d.parked.sel.deinit(gpa);
@@ -696,6 +727,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         defer out.deinit(w.app.gpa);
         textembed.getText(w, a, z, &out, w.app.gpa) catch {};
         d.undo.record(w.app.gpa, .delete, a, out.items, autoSep(w), maxUndo(w)) catch {};
+        undoStackChanged(w);
     }
     textembed.deleteIn(w, a, z);
     d.buf.delete(a, z);
@@ -708,7 +740,10 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
 /// and the flag of `edit modified`, and gives the end of the new text.
 pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
-    if (recording(w)) d.undo.record(w.app.gpa, .insert, p, s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
+    if (recording(w)) {
+        d.undo.record(w.app.gpa, .insert, p, s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
+        undoStackChanged(w);
+    }
     return insertRaw(w, p, s);
 }
 
@@ -758,9 +793,42 @@ pub fn setModified(w: *Widget, on: bool) void {
     const d = data(w);
     if (d.sh.modified == on) return;
     d.sh.modified = on;
-    const script = std.fmt.allocPrint(w.app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<Modified>>}}", .{ w.path, w.path }) catch return;
-    defer w.app.gpa.free(script);
-    _ = w.app.loop.addIdle(script) catch {};
+    idleEvent(w, .modified);
+}
+
+const IdleEvent = enum { modified, undo_stack };
+
+/// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w` from an
+/// idle call of the peer, which its destroy cancels.
+fn idleEvent(w: *Widget, ev: IdleEvent) void {
+    for (peers(w)) |p| {
+        const d = rawData(p);
+        d.idle_events[@intFromEnum(ev)] +|= 1;
+        if (d.events_idle == null) d.events_idle = w.app.loop.addNativeIdle(sendIdleEvents, p) catch null;
+    }
+}
+
+fn sendIdleEvents(ctx: ?*anyopaque) void {
+    const w: *Widget = @ptrCast(@alignCast(ctx.?));
+    const d = rawData(w);
+    d.events_idle = null;
+    const counts = d.idle_events;
+    d.idle_events = .{ 0, 0 };
+    const names = [_][]const u8{ "Modified", "UndoStack" };
+    for (counts, names) |c, name| for (0..c) |_| {
+        if (!w.alive()) return;
+        w.app.virtualEvent(w, name);
+    };
+}
+
+/// Sends `<<UndoStack>>` when `edit canundo` or `edit canredo` changes.
+pub fn undoStackChanged(w: *Widget) void {
+    const d = data(w);
+    const on = recordingOn(w);
+    const now: u2 = @as(u2, @intFromBool(on and d.undo.canUndo())) | (@as(u2, @intFromBool(on and d.undo.canRedo())) << 1);
+    if (now == d.sh.undo_state) return;
+    d.sh.undo_state = now;
+    idleEvent(w, .undo_stack);
 }
 
 /// Applies the last compound action of the undo stack (`redo` false) or
@@ -822,6 +890,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     d.buf.setMark("insert", at, null) catch {};
     changed(w);
     textview.see(w, at);
+    undoStackChanged(w);
     return true;
 }
 
@@ -938,8 +1007,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
             const t = try it.str(argv[3]);
             const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
-            // A set sends `<<Modified>>` also when the flag keeps its value.
-            d.sh.modified = !b;
+            // A set sends `<<Modified>>` only when the flag changes.
             setModified(w, b);
             return Value.empty;
         },
@@ -950,6 +1018,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         },
         4 => {
             d.undo.reset(gpa);
+            undoStackChanged(w);
             return Value.empty;
         },
         else => {
@@ -1209,14 +1278,27 @@ fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     }
     if (argv.len < 4) return it.fail("wrong # args: should be \"{s} peer create pathName ?-option value ...?\"", .{w.path});
     // `text pathName ?-option value ...?`, with the shared state of `w`.
-    const args = try it.alloc().alloc(Value, argv.len - 2);
+    // The undo options are of the shared text: the new peer starts with
+    // the values of `w`, before the options of the script.
+    const args = try it.alloc().alloc(Value, argv.len - 2 + 2 * shared_opts.len);
     args[0] = .{ .str = "text" };
-    @memcpy(args[1..], argv[3..]);
+    args[1] = argv[3];
+    var n: usize = 2;
+    inline for (shared_opts) |name| {
+        const s = options.get(w, name);
+        if (s.set) {
+            args[n] = .{ .str = name };
+            args[n + 1] = .{ .str = s.text };
+            n += 2;
+        }
+    }
+    @memcpy(args[n..][0 .. argv.len - 4], argv[4..]);
+    const words = args[0 .. n + argv.len - 4];
     peer_of = sh;
     peer_from = w;
     defer peer_of = null;
     defer peer_from = null;
-    return try widget.classCommand(&class)(it, args, null);
+    return try widget.classCommand(&class)(it, words, null);
 }
 
 pub fn register(app: *App) !void {

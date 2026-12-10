@@ -85,7 +85,9 @@ pub fn checkTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!v
             prev_pixels = true;
             continue;
         }
-        if (!prev_pixels) return options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{word});
+        // After a distance, a word that starts with a letter is an
+        // alignment, and any other word is a bad distance.
+        if (!prev_pixels or word.len == 0 or !std.ascii.isAlphabetic(word[0])) return options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{word});
         var ok = false;
         for (tab_words) |tw| if (word.len > 0 and std.mem.startsWith(u8, tw, word)) {
             ok = true;
@@ -93,6 +95,15 @@ pub fn checkTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!v
         if (!ok) return options.failCode(it, "TCL LOOKUP INDEX {tab alignment}", word, "bad tab alignment \"{s}\": must be left, right, center, or numeric", .{word});
         prev_pixels = false;
     }
+}
+
+/// `checkTabs` for the option `-tabs` of the widget: an error adds the
+/// line of Tk to `errorInfo`.
+pub fn checkWidgetTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!void {
+    checkTabs(w, it, s) catch |e| {
+        it.startContext("\n    (while processing -tabs option)", .{});
+        return e;
+    };
 }
 
 /// Sets one option of a tag from its text.
