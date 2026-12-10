@@ -1,0 +1,4 @@
+- text: `any chars` in an index skips the embedded windows and images, and plain `chars` counts them, as in Tk. `get` leaves out a range that does not go forward, and `get -displaychars` leaves out the elided characters.
+- text: a delete to `end` removes the tags of the last newline, and a delete keeps the text at the top of each view.
+- text: `<<Clear>>`, `<<Cut>>`, and `<<SelectNone>>` end the undo step, and the moves of Tk's virtual events (`<<SelectNextChar>>` and the others) and `<<PasteSelection>>` have bindings. A text inserted inside the selection sends `<<Selection>>`.
+- text: an undo runs its edits through a command that an app put in place of the widget command, and a drag above the window selects to the left edge of the top line. The fails of `text.test` go from 30 to 12.

@@ -325,7 +325,12 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             var out: std.ArrayList(u8) = .empty;
             try d.buf.get(r[0], r[1], &out, a);
             clipboard.setText(app, out.items) catch return error.OutOfMemory;
-            if (act == .cut and normal(w)) _ = deleteSel(w);
+            // A cut is one undo step of its own.
+            if (act == .cut and normal(w)) {
+                separator(w);
+                _ = deleteSel(w);
+                separator(w);
+            }
         },
         .paste => if (normal(w)) {
             const s = (clipboard.read(app, a, "STRING") catch return error.OutOfMemory) orelse return Value.empty;
@@ -336,13 +341,17 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             separator(w);
         },
         .clear => if (normal(w)) {
+            separator(w);
             _ = deleteSel(w);
+            separator(w);
         },
         .selectall => {
             setSel(w, d.buf.start(), d.buf.end());
         },
         .selectnone => {
             setSel(w, .{}, .{});
+            // The next typed text does not join the edit before.
+            separator(w);
         },
         .undo, .redo => if (normal(w)) {
             const v = options.get(w, "-undo").value;
@@ -457,6 +466,23 @@ const bindings =
     \\bind Text <Control-Key-e> {::ztk::priv::text move %W end 0}
     \\bind Text <Control-Key-slash> {event generate %W <<SelectAll>>}
     \\bind Text <Control-Key-backslash> {event generate %W <<SelectNone>>}
+    \\bind Text <<PrevChar>> {::ztk::priv::text move %W left 0}
+    \\bind Text <<NextChar>> {::ztk::priv::text move %W right 0}
+    \\bind Text <<SelectPrevChar>> {::ztk::priv::text move %W left 1}
+    \\bind Text <<SelectNextChar>> {::ztk::priv::text move %W right 1}
+    \\bind Text <<PrevWord>> {::ztk::priv::text move %W wordleft 0}
+    \\bind Text <<NextWord>> {::ztk::priv::text move %W wordright 0}
+    \\bind Text <<SelectPrevWord>> {::ztk::priv::text move %W wordleft 1}
+    \\bind Text <<SelectNextWord>> {::ztk::priv::text move %W wordright 1}
+    \\bind Text <<PrevLine>> {::ztk::priv::text move %W up 0}
+    \\bind Text <<NextLine>> {::ztk::priv::text move %W down 0}
+    \\bind Text <<SelectPrevLine>> {::ztk::priv::text move %W up 1}
+    \\bind Text <<SelectNextLine>> {::ztk::priv::text move %W down 1}
+    \\bind Text <<LineStart>> {::ztk::priv::text move %W home 0}
+    \\bind Text <<LineEnd>> {::ztk::priv::text move %W end 0}
+    \\bind Text <<SelectLineStart>> {::ztk::priv::text move %W home 1}
+    \\bind Text <<SelectLineEnd>> {::ztk::priv::text move %W end 1}
+    \\bind Text <<PasteSelection>> {::tk::TextPasteSelection %W %x %y}
     \\bind Text <<Cut>> {::ztk::priv::text cut %W}
     \\bind Text <<Copy>> {::ztk::priv::text copy %W}
     \\bind Text <<Paste>> {::ztk::priv::text paste %W}
