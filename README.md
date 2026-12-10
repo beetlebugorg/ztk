@@ -117,7 +117,7 @@ The world changed. Tk looks like a toolkit for people to learn. ztk is for AI. I
 
 ztk is experimental, and it is not yet a drop-in Tk. [Differences from Tk](https://beetlebug.org/ztk/differences/) lists what is missing, such as text peers and the selections of the system. AI coding agents wrote the code and the docs, under human direction. Review the code before you depend on it. The [plan](docs/dev/plan.md#11-stages) has the roadmap, and the [issues](https://github.com/beetlebugorg/ztk/issues) take bug reports and requests.
 
-On the test suite of Tk 8.6.16, 8,816 of the 8,975 tests that apply pass (98.2 %), on the run of 2026-12-10. [Compatibility](https://beetlebug.org/ztk/compatibility/) has each area and each file.
+On the test suite of Tk 8.6.16, 8,840 of the 8,975 tests that apply pass (98.5 %), on the run of 2026-12-10. [Compatibility](https://beetlebug.org/ztk/compatibility/) has each area and each file.
 
 ## Contributing
 

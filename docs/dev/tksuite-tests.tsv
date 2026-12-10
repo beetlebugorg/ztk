@@ -1283,7 +1283,7 @@ canvText.test	pass	canvText-15.1
 canvText.test	pass	canvText-16.1	
 canvText.test	fail	canvText-17.1	code 0/0,2: findfont dup length dict begin   { 1 index /FID ne { def } { pop pop } ifelse } forall   /Encoding ISOLatin1Encoding def currentdict end   / | want: ok
 canvText.test	pass	canvText-18.1	
-canvText.test	fail	canvText-19.1	code 0/0,2: {Yeah } Yeah- 1 1 | want: {Yeah } Yeah- 4 4
+canvText.test	pass	canvText-19.1	
 canvText.test	pass	canvText-20.1	
 canvText.test	pass	canvText-20.2	
 canvWind.test	pass	canvWind-1.1	
@@ -2411,7 +2411,7 @@ font.test	skip	font-17.1	testfont
 font.test	pass	font-17.2	
 font.test	pass	font-17.3	
 font.test	pass	font-17.4	
-font.test	fail	font-17.5	code 0/0,2: 0 0 | want: 0 1
+font.test	pass	font-17.5	
 font.test	pass	font-17.6	
 font.test	skip	font-18.1	testfont
 font.test	pass	font-19.1	
@@ -3042,12 +3042,12 @@ grid.test	pass	grid-16.9
 grid.test	pass	grid-16.10	
 grid.test	pass	grid-16.11	
 grid.test	pass	grid-16.12	
-grid.test	fail	grid-16.13	code 2/0,2: {0 112 0 38 0} {0 0 112 38 0} {14 42 56 38 0} {18 38 18 76 0} {8 8 8 126 0} | want: {0 112 0 38 0} {0 0 112 38 0} {14 42 56 38 0} {18 38 18 76 0} {7 8 9 126 0}
+grid.test	pass	grid-16.13	
 grid.test	pass	grid-16.14	
-grid.test	fail	grid-16.15	code 2/0,2: {0 112 0 38 0} {0 0 112 38 0} {12 0 112 38 0} {8 37 37 76 0} {24 0 0 150 0} | want: {0 112 0 38 0} {0 0 112 38 0} {0 0 112 38 0} {0 37 37 76 0} {0 12 12 126 0}
-grid.test	fail	grid-16.16	code 2/0,2: {30 34 40 46 0} {30 34 48 38 0} {22 42 48 38 0} {25 39 28 58 0} {30 34 20 66 0} | want: {30 34 43 43 0} {30 34 48 38 0} {22 42 48 38 0} {25 39 29 57 0} {30 34 22 64 0}
+grid.test	pass	grid-16.15	
+grid.test	pass	grid-16.16	
 grid.test	pass	grid-16.17	
-grid.test	fail	grid-16.18	code 2/0,2: {166 0 10} {30 136 10} {98 68 10} | want: {137 29 10} {30 136 10} {98 68 10}
+grid.test	pass	grid-16.18	
 grid.test	skip	grid-16.19	knownBug
 grid.test	pass	grid-17.1	
 grid.test	pass	grid-18.1	
@@ -3113,12 +3113,12 @@ image.test	pass	image-10.1
 image.test	pass	image-10.2	
 image.test	pass	image-11.1	
 image.test	pass	image-11.2	
-image.test	skip	image-12.1	testImageType
-image.test	skip	image-12.2	testImageType
-image.test	skip	image-12.3	testImageType
-image.test	skip	image-12.4	testImageType
-image.test	skip	image-12.5	testImageType
-image.test	skip	image-12.6	testImageType
+image.test	skip	image-12.1	nonPortable
+image.test	skip	image-12.2	nonPortable
+image.test	skip	image-12.3	nonPortable
+image.test	skip	image-12.4	nonPortable
+image.test	skip	image-12.5	nonPortable
+image.test	skip	image-12.6	nonPortable
 image.test	pass	image-13.1	
 image.test	pass	image-13.2	
 image.test	pass	image-13.3	
@@ -3774,7 +3774,7 @@ menu.test	pass	menu-1.13
 menu.test	pass	menu-1.14	
 menu.test	pass	menu-2.1	
 menu.test	pass	menu-2.2	
-menu.test	fail	menu-2.3	code 0/0,2: 1 | want: 1.3
+menu.test	pass	menu-2.3	
 menu.test	pass	menu-2.4	
 menu.test	pass	menu-2.5	
 menu.test	pass	menu-2.6	
@@ -3782,7 +3782,7 @@ menu.test	pass	menu-2.7
 menu.test	pass	menu-2.8	
 menu.test	pass	menu-2.9	
 menu.test	pass	menu-2.10	
-menu.test	fail	menu-2.11	code 0/0,2: 1 | want: 1.3
+menu.test	pass	menu-2.11	
 menu.test	pass	menu-2.12	
 menu.test	pass	menu-2.13	
 menu.test	pass	menu-2.14	
@@ -4066,7 +4066,7 @@ menu.test	pass	menu-3.62
 menu.test	pass	menu-3.63	
 menu.test	pass	menu-3.64	
 menu.test	pass	menu-3.65	
-menu.test	fail	menu-3.66a	code 0/0,2: 2 | want: 0
+menu.test	pass	menu-3.66a	
 menu.test	fail	menu-3.66b	code 0/0,2: 2 | want: 1
 menu.test	skip	menu-3.66c	aqua
 menu.test	pass	menu-3.67	
@@ -4237,14 +4237,14 @@ menu.test	pass	menu-21.1
 menu.test	pass	menu-21.2	
 menu.test	pass	menu-22.1	
 menu.test	pass	menu-22.2	
-menu.test	fail	menu-22.3	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
-menu.test	fail	menu-22.4	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
-menu.test	fail	menu-22.5	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
+menu.test	pass	menu-22.3	
+menu.test	pass	menu-22.4	
+menu.test	pass	menu-22.5	
 menu.test	pass	menu-22.6	
 menu.test	pass	menu-22.7	
 menu.test	pass	menu-22.8	
 menu.test	pass	menu-22.9	
-menu.test	fail	menu-22.10	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 
+menu.test	pass	menu-22.10	
 menu.test	pass	menu-23.1	
 menu.test	pass	menu-23.2	
 menu.test	pass	menu-24.1	
@@ -4287,9 +4287,9 @@ menu.test	pass	menu-32.8
 menu.test	fail	menu-32.9	code 1/0,2: invalid command name ".#menubar.#menubar#test" | want: .menubar.cascade .#menubar.#menubar#test.#menubar#cascade .menubar.cascade .#menubar.#menubar#test.#menubar#cascade
 menu.test	pass	menu-33.1	
 menu.test	skip	menu-34.1	altDisplay
-menu.test	fail	menu-35.1	code 1/0,2: invalid command name "tk::TraverseToMenu" | want: 
+menu.test	pass	menu-35.1	
 menu.test	pass	menu-37.1	
-menu.test	fail	menu-38.1	code 0/0,2: 1 | want: 0
+menu.test	pass	menu-38.1	
 menu.test	pass	menu-39.1	
 menu.test	pass	menu-39.2	
 menu.test	skip	menu-40.1	pressbutton
@@ -4460,8 +4460,8 @@ menubut.test	skip	menubutton-7.10	fonts
 menubut.test	skip	menubutton-7.11	fonts
 menubut.test	skip	menubutton-7.12	fonts
 menubut.test	skip	menubutton-7.13	nonPortable
-menubut.test	skip	menubutton-7.14	testImageType
-menubut.test	skip	menubutton-7.15	testImageType
+menubut.test	skip	menubutton-7.14	nonPortable
+menubut.test	skip	menubutton-7.15	win
 menubut.test	pass	menubutton-8.1	
 menubut.test	pass	menubutton-9.1	
 menubut.test	pass	menubutton-9.2	
@@ -5388,7 +5388,7 @@ panedwindow.test	pass	panedwindow-23.27
 panedwindow.test	pass	panedwindow-23.28	
 panedwindow.test	pass	panedwindow-23.29	
 panedwindow.test	fail	panedwindow-23.30	code 0/0,2: 1 1 1 0 40 40 40 1 130 1 0 1 1 40 40 40 42 130 | want: 1 1 1 0 39 40 40 1 130 1 0 1 1 40 40 40 42 130
-panedwindow.test	fail	panedwindow-23.30a	code 0/0,2: {1 1 1 1 1} {1 1 0 1 1} {1 0 1 0 0} {1 1 0 1 1} | want: {1 1 1 1 1} {1 1 0 1 1} {1 0 0 0 0} {1 1 0 1 1}
+panedwindow.test	pass	panedwindow-23.30a	
 panedwindow.test	pass	panedwindow-23.31	
 panedwindow.test	pass	panedwindow-23.32	
 panedwindow.test	pass	panedwindow-23.33	
@@ -7383,7 +7383,7 @@ textDisp.test	pass	textDisp-6.2
 textDisp.test	pass	textDisp-6.3	
 textDisp.test	fail	textDisp-6.4	code 0/0,2: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20} | want: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20 6.0}
 textDisp.test	fail	textDisp-6.5	code 0/0,2: {1.0 9.0 10.0} {1.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 9.0 10.0}
-textDisp.test	fail	textDisp-6.6	code 0/0,2: {1.0 9.0 10.0} {1.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0}
+textDisp.test	fail	textDisp-6.6	code 0/0,2: {1.0 9.0 10.0} {1.0 6.0 7.0 8.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0}
 textDisp.test	pass	textDisp-6.7	
 textDisp.test	pass	textDisp-6.8	
 textDisp.test	pass	textDisp-6.9	
@@ -7407,7 +7407,7 @@ textDisp.test	pass	textDisp-8.8
 textDisp.test	pass	textDisp-8.9	
 textDisp.test	pass	textDisp-8.10	
 textDisp.test	pass	textDisp-8.11	
-textDisp.test	fail	textDisp-8.12	code 0/0,2: {5.0 9.0} {5.0 12.0} {5.0 12.0} {3.0 5.0} 3.0 | want: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} {3.0 4.0}
+textDisp.test	fail	textDisp-8.12	code 0/0,2: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} 3.0 | want: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} {3.0 4.0}
 textDisp.test	pass	textDisp-8.13	
 textDisp.test	pass	textDisp-9.1	
 textDisp.test	pass	textDisp-9.2	
@@ -7437,7 +7437,7 @@ textDisp.test	pass	textDisp-11.9
 textDisp.test	pass	textDisp-11.10	
 textDisp.test	pass	textDisp-11.11	
 textDisp.test	pass	textDisp-11.12	
-textDisp.test	fail	textDisp-11.13	code 0/0,2: 1.0 {} | want: 1.0 5.0
+textDisp.test	pass	textDisp-11.13	
 textDisp.test	pass	textDisp-11.14	
 textDisp.test	pass	textDisp-11.15	
 textDisp.test	pass	textDisp-11.16	
@@ -7458,9 +7458,9 @@ textDisp.test	pass	textDisp-13.3
 textDisp.test	pass	textDisp-13.4	
 textDisp.test	pass	textDisp-13.5	
 textDisp.test	pass	textDisp-13.6	
-textDisp.test	fail	textDisp-13.7	code 0/0,2: {141 88 2 17} {64 88 7 17} {57 88 7 17} {3 88 7 17} | want: {73 88 7 17} {3 88 7 17} {3 88 7 17} {73 88 7 17}
-textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{} {141 80 2 17} {141 80 2 17} {141 80 2 17}} - expected: {{73 80 7 17} {136 80 7 17} {136 80 7 17} {73 80 7 17}} | want: 1
-textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{} {143 82 2 17} {143 82 2 17} {143 82 2 17}} - expected: {{74 82 7 17} {138 82 7 17} {138 82 7 17} {74 82 7 17}} | want: 1
+textDisp.test	pass	textDisp-13.7	
+textDisp.test	pass	textDisp-13.8	
+textDisp.test	pass	textDisp-13.9	
 textDisp.test	pass	textDisp-13.10	
 textDisp.test	pass	textDisp-13.11	
 textDisp.test	pass	textDisp-14.1	
@@ -7681,14 +7681,14 @@ textDisp.test	pass	textDisp-27.9
 textDisp.test	pass	textDisp-27.10	
 textDisp.test	pass	textDisp-27.11	
 textDisp.test	pass	textDisp-28.1	
-textDisp.test	fail	textDisp-29.1	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.0 0.4666666666666667} 300x50+5+22 {12 72 7 17}} | want: 1
-textDisp.test	fail	textDisp-29.2	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
+textDisp.test	pass	textDisp-29.1	
+textDisp.test	fail	textDisp-29.2	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+22 {5 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
 textDisp.test	pass	textDisp-29.2.1	
-textDisp.test	fail	textDisp-29.2.2	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.04666666666666667 0.5133333333333333} 300x50+-9+22 {}} | want: 1
-textDisp.test	fail	textDisp-29.2.3	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
-textDisp.test	fail	textDisp-29.2.4	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.056666666666666664 0.5233333333333333} 300x50+-12+22 {}} | want: 1
+textDisp.test	fail	textDisp-29.2.2	code 0/0,2: result: {{0.04666666666666667 0.5133333333333333} 300x50+-8+22 {}} - expected: {{0.04666666666666667 0.5133333333333333} 300x50+-9+22 {}} | want: 1
+textDisp.test	fail	textDisp-29.2.3	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+22 {5 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
+textDisp.test	fail	textDisp-29.2.4	code 0/0,2: result: {{0.056666666666666664 0.5233333333333333} 300x50+-11+22 {}} - expected: {{0.056666666666666664 0.5233333333333333} 300x50+-12+22 {} | want: 1
 textDisp.test	pass	textDisp-29.2.5	
-textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.5333333333333333 1.0} 300x50+-155+22 {}} | want: 1
+textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.5333333333333333 1.0} 300x50+-141+22 {}} - expected: {{0.5333333333333333 1.0} 300x50+-155+22 {}} | want: 1
 textDisp.test	pass	textDisp-30.1	
 textDisp.test	pass	textDisp-30.2	
 textDisp.test	pass	textDisp-31.1	
@@ -7700,13 +7700,13 @@ textDisp.test	pass	textDisp-31.6
 textDisp.test	pass	textDisp-31.7	
 textDisp.test	pass	textDisp-32.0	
 textDisp.test	pass	textDisp-32.1	
-textDisp.test	fail	textDisp-32.2	code 0/0,2: {1.0 20 20} {1.0 20 20} {1.0 0 0} {1.0 {} {}} {1.0 20 20} {1.0 20 20} {1.0 20 20} | want: {1.0 20 20} {1.29 0 0} {1.0 0 0} {1.29 0 20} {1.0 20 20} {1.29 0 20} {1.0 20 20}
+textDisp.test	pass	textDisp-32.2	
 textDisp.test	pass	textDisp-32.3	
 textDisp.test	pass	textDisp-32.4	
 textDisp.test	pass	textDisp-33.0	
 textDisp.test	pass	textDisp-33.1	
-textDisp.test	fail	textDisp-33.2	code 0/0,2: Timed out | want: 1.0
-textDisp.test	fail	textDisp-33.3	code 0/0,2: 0 | want: 1
+textDisp.test	pass	textDisp-33.2	
+textDisp.test	pass	textDisp-33.3	
 textDisp.test	pass	textDisp-33.4	
 textDisp.test	skip	textDisp-33.5	win
 textDisp.test	pass	textDisp-34.1	
@@ -8262,7 +8262,7 @@ textWind.test	pass	textWind-18.1
 textWind.test	pass	textWind-18.2	
 textWind.test	pass	textWind-18.3	
 tk.test	pass	tk-1.1	
-tk.test	fail	tk-1.2	code 1/1: unknown or ambiguous subcommand "xyz": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscree | want: unknown or ambiguous subcommand "xyz": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
+tk.test	fail	tk-1.2	code 1/1: unknown or ambiguous subcommand "xyz": must be accessible, appdata, appname, busy, caret, documents, fontchooser, inactive, insets, scaling, | want: unknown or ambiguous subcommand "xyz": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
 tk.test	pass	tk-2.1	
 tk.test	pass	tk-2.2	
 tk.test	pass	tk-2.3	
@@ -8890,7 +8890,7 @@ visual.test	skip	visual-7.6	defaultPseudocolor8
 visual.test	pass	visual-8.1	
 visual.test	skip	visual-8.2	haveOtherVisual
 visual_bb.test	skip	1.1	userInteraction
-winButton.test	skip	winbutton-1.1	testImageType
+winButton.test	skip	winbutton-1.1	win
 winButton.test	skip	winbutton-1.2	win
 winButton.test	skip	winbutton-1.3	win
 winButton.test	skip	winbutton-1.4	win
@@ -9020,7 +9020,7 @@ winMenu.test	skip	winMenu-4.1	win
 winMenu.test	skip	winMenu-4.2	win
 winMenu.test	skip	winMenu-5.1	win
 winMenu.test	skip	winMenu-6.1	win
-winMenu.test	skip	winMenu-6.2	testImageType
+winMenu.test	skip	winMenu-6.2	win
 winMenu.test	skip	winMenu-6.3	win
 winMenu.test	skip	winMenu-6.4	win
 winMenu.test	skip	winMenu-6.5	win
@@ -9127,7 +9127,7 @@ winMenu.test	skip	winMenu-29.19	win
 winMenu.test	skip	winMenu-29.20	win
 winMenu.test	skip	winMenu-29.21	win
 winMenu.test	skip	winMenu-29.22	win
-winMenu.test	skip	winMenu-30.1	testImageType
+winMenu.test	skip	winMenu-30.1	win
 winMenu.test	skip	winMenu-30.2	win
 winMenu.test	skip	winMenu-30.3	win
 winMenu.test	skip	winMenu-30.4	win
@@ -9146,7 +9146,7 @@ winMenu.test	skip	winMenu-32.10	win
 winMenu.test	skip	winMenu-32.11	win
 winMenu.test	skip	winMenu-32.12	win
 winMenu.test	skip	winMenu-32.13	win
-winMenu.test	skip	winMenu-32.14	testImageType
+winMenu.test	skip	winMenu-32.14	win
 winMenu.test	pass	winMenu-32.15	
 winMenu.test	skip	winMenu-32.16	win
 winMenu.test	skip	winMenu-32.17	win
