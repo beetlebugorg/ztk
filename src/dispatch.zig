@@ -581,7 +581,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
     const a = it.alloc();
     const list = &app.virtual_events;
     if (std.mem.eql(u8, sub, "info")) {
-        if (args.len > 1) return it.wrongArgs("event info ?<<virtual>>?");
+        if (args.len > 1) return it.wrongArgs("event info ?virtual?");
         var out: std.ArrayListUnmanaged(Value) = .empty;
         if (args.len == 0) {
             for (list.items) |d| {
@@ -597,7 +597,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
         }
         return ztcl.value.wrapList(a, out.items);
     }
-    if (args.len < 1) return it.fail("wrong # args: should be \"event {s} virtual ?sequence ...?\"", .{sub});
+    if (args.len < 1) return it.fail("wrong # args: should be \"event {s} virtual {s}?sequence ...?\"", .{ sub, if (std.mem.eql(u8, sub, "add")) "sequence " else "" });
     const name = try virtualName(it, try it.str(args[0]));
     if (std.mem.eql(u8, sub, "delete")) {
         var k: usize = 0;
@@ -619,7 +619,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
         }
         return Value.empty;
     }
-    if (args.len < 2) return it.wrongArgs("event add <<virtual>> sequence ?sequence ...?");
+    if (args.len < 2) return it.wrongArgs("event add virtual sequence ?sequence ...?");
     for (args[1..]) |v| {
         // `event info` gives each sequence in the form of `bind`, as in wish: <1> is <Button-1>.
         const pat = try bind.parsePattern(it, try it.str(v));
@@ -654,7 +654,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const app = App.of(it);
     app.enter();
     defer app.leave();
-    if (argv.len < 2) return it.wrongArgs("event option ?arg1 arg2 ...?");
+    if (argv.len < 2) return it.wrongArgs("event option ?arg?");
     const word = try it.str(argv[1]);
     // A start of a subcommand names it, as in Tk: each one starts with
     // another letter.
@@ -668,7 +668,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // The window {} is the screen: Tk moves the pointer with -warp and
     // gives the event to no window.
     if (path.len == 0) return warpScreen(app, it, argv[3..]);
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = try nameToWindow(app, it, path);
     // `wish` delivers no event to a widget that is being deleted.
     if (!w.alive()) return Value.empty;
     const ptext = try it.str(argv[3]);
@@ -680,6 +680,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
     var state_bits: ?u16 = null;
     var warp = false;
+    var when: []const u8 = "now";
     var i: usize = 4;
     while (i < argv.len) : (i += 1) {
         const name = try it.str(argv[i]);
@@ -687,31 +688,34 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
         i += 1;
         const val = try it.str(argv[i]);
+        if (!accepts(opt, pat.type)) return it.fail("<{s}> event doesn't accept \"{s}\" option", .{ if (pat.type == .virtual) pat.virtual else bind.typeName(pat.type), opt });
         if (std.mem.eql(u8, opt, "-x")) {
-            ev.x = num.px(try it.int(argv[i]));
+            ev.x = try distance(app, it, val);
         } else if (std.mem.eql(u8, opt, "-y")) {
-            ev.y = num.px(try it.int(argv[i]));
+            ev.y = try distance(app, it, val);
         } else if (std.mem.eql(u8, opt, "-rootx")) {
-            ev.root_x = num.px(try it.int(argv[i]) - @import("wm.zig").rootOffset(app, w).x);
+            ev.root_x = try distance(app, it, val) -| num.px(@import("wm.zig").rootOffset(app, w).x);
         } else if (std.mem.eql(u8, opt, "-rooty")) {
-            ev.root_y = num.px(try it.int(argv[i]) - @import("wm.zig").rootOffset(app, w).y);
+            ev.root_y = try distance(app, it, val) -| num.px(@import("wm.zig").rootOffset(app, w).y);
         } else if (std.mem.eql(u8, opt, "-button")) {
             ev.button = @intCast(std.math.clamp(try it.int(argv[i]), 0, 255));
         } else if (std.mem.eql(u8, opt, "-keycode")) {
             ev.keycode = @intCast(std.math.clamp(try it.int(argv[i]), 0, 1 << 30));
         } else if (std.mem.eql(u8, opt, "-keysym")) {
             ev.keysym = keysym.fromName(val) orelse blk: {
-                if (val.len > 0) {
-                    const view = std.unicode.Utf8View.init(val) catch break :blk 0;
-                    var cps = view.iterator();
-                    if (cps.nextCodepoint()) |cp| break :blk keysym.fromCodepoint(cp);
-                }
-                break :blk 0;
-            };
+                const view = std.unicode.Utf8View.init(val) catch break :blk null;
+                var cps = view.iterator();
+                const cp = cps.nextCodepoint() orelse break :blk null;
+                if (cps.nextCodepoint() != null) break :blk null;
+                break :blk keysym.fromCodepoint(cp);
+            } orelse return it.fail("unknown keysym \"{s}\"", .{val});
         } else if (std.mem.eql(u8, opt, "-state")) {
-            state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
+            if (pat.type == .visibility) {
+                const names = [_][]const u8{ "VisibilityUnobscured", "VisibilityPartiallyObscured", "VisibilityFullyObscured" };
+                ev.state_name = try oneOf(it, &names, val) orelse return it.fail("bad -state value \"{s}\": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured", .{val});
+            } else state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
         } else if (std.mem.eql(u8, opt, "-time")) {
-            ev.time_ms = @intCast(std.math.clamp(try it.int(argv[i]), 0, std.math.maxInt(u32)));
+            ev.time_ms = if (std.mem.eql(u8, val, "current")) @truncate(@as(u64, @intCast(@max(app.loop.clock.now(app.loop.clock.ctx), 0))) / 1000) else @intCast(std.math.clamp(try it.int(argv[i]), 0, std.math.maxInt(u32)));
         } else if (std.mem.eql(u8, opt, "-data")) {
             ev.data = try it.alloc().dupe(u8, val);
         } else if (std.mem.eql(u8, opt, "-delta")) {
@@ -719,21 +723,50 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             // The packed deltas of <TouchpadScroll>.
             ev.touch = @truncate(std.math.clamp(@as(i64, @intFromFloat(@trunc(ev.delta))), std.math.minInt(i32), std.math.maxInt(i32)));
         } else if (std.mem.eql(u8, opt, "-width")) {
-            ev.width = num.px(try it.int(argv[i]));
+            ev.width = try distance(app, it, val);
         } else if (std.mem.eql(u8, opt, "-height")) {
-            ev.height = num.px(try it.int(argv[i]));
+            ev.height = try distance(app, it, val);
+        } else if (std.mem.eql(u8, opt, "-borderwidth")) {
+            ev.border = try distance(app, it, val);
+        } else if (std.mem.eql(u8, opt, "-count")) {
+            ev.expose_count = @intCast(std.math.clamp(try it.int(argv[i]), std.math.minInt(i32), std.math.maxInt(i32)));
+        } else if (std.mem.eql(u8, opt, "-serial")) {
+            ev.serial = @truncate(@as(u64, @bitCast(try it.int(argv[i]))));
+        } else if (std.mem.eql(u8, opt, "-sendevent")) {
+            ev.send_event = try boolValue(it, argv[i]);
+        } else if (std.mem.eql(u8, opt, "-focus")) {
+            ev.focus = try boolValue(it, argv[i]);
+        } else if (std.mem.eql(u8, opt, "-override")) {
+            ev.override = try boolValue(it, argv[i]);
+        } else if (std.mem.eql(u8, opt, "-detail")) {
+            const names = [_][]const u8{ "NotifyAncestor", "NotifyVirtual", "NotifyInferior", "NotifyNonlinear", "NotifyNonlinearVirtual", "NotifyPointer", "NotifyPointerRoot", "NotifyDetailNone" };
+            ev.detail = try oneOf(it, &names, val) orelse return it.fail("bad -detail value \"{s}\": must be NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, NotifyNonlinearVirtual, NotifyPointer, NotifyPointerRoot, or NotifyDetailNone", .{val});
+        } else if (std.mem.eql(u8, opt, "-mode")) {
+            const names = [_][]const u8{ "NotifyNormal", "NotifyGrab", "NotifyUngrab", "NotifyWhileGrabbed" };
+            ev.mode = try oneOf(it, &names, val) orelse return it.fail("bad -mode value \"{s}\": must be NotifyNormal, NotifyGrab, NotifyUngrab, or NotifyWhileGrabbed", .{val});
+        } else if (std.mem.eql(u8, opt, "-place")) {
+            const names = [_][]const u8{ "PlaceOnTop", "PlaceOnBottom" };
+            ev.place = try oneOf(it, &names, val) orelse return it.fail("bad -place value \"{s}\": must be PlaceOnTop, or PlaceOnBottom", .{val});
+        } else if (std.mem.eql(u8, opt, "-above")) {
+            ev.above = try windowId(it, try nameToWindow(app, it, val));
+        } else if (std.mem.eql(u8, opt, "-root")) {
+            ev.root_id = try windowId(it, try nameToWindow(app, it, val));
+        } else if (std.mem.eql(u8, opt, "-subwindow")) {
+            ev.sub_id = try windowId(it, try nameToWindow(app, it, val));
+        } else if (std.mem.eql(u8, opt, "-window")) {
+            _ = try nameToWindow(app, it, val);
         } else if (std.mem.eql(u8, opt, "-when")) {
-            if (!std.mem.eql(u8, val, "now")) {
-                if (std.mem.eql(u8, val, "head") or std.mem.eql(u8, val, "mark") or std.mem.eql(u8, val, "tail")) {
-                    return it.fail("event generate option \"-when {s}\" is not supported in this stage", .{val});
-                }
-                return it.fail("bad -when value \"{s}\": must be now, head, mark, or tail", .{val});
-            }
+            const names = [_][]const u8{ "now", "head", "mark", "tail" };
+            when = try oneOf(it, &names, val) orelse return it.fail("bad -when value \"{s}\": must be now, head, mark, or tail", .{val});
         } else if (std.mem.eql(u8, opt, "-warp")) {
             warp = try boolValue(it, argv[i]);
-        } else {
-            return it.fail("event generate option \"{s}\" is not supported in this stage", .{opt});
         }
+    }
+    // -when head, mark, or tail: the next pass of the loop gives the
+    // event (App.runQueued), as the queue of Tcl does in Tk.
+    if (!std.mem.eql(u8, when, "now")) {
+        try queueGenerate(app, argv, when);
+        return Value.empty;
     }
     if (state_bits) |s| {
         const given: event.Mods = @bitCast(s);
@@ -772,6 +805,102 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         }
     }
     return Value.empty;
+}
+
+/// The options of `event generate` that each event type accepts, as in Tk:
+/// "doesn't accept" for another type. A virtual event accepts the options
+/// of a key or a button.
+fn accepts(opt: []const u8, t: bind.EventType) bool {
+    const pointer = switch (t) {
+        .key_press, .key_release, .button_press, .button_release, .motion, .enter, .leave, .virtual, .mouse_wheel, .touchpad_scroll => true,
+        else => false,
+    };
+    const crossing = t == .enter or t == .leave or t == .focus_in or t == .focus_out;
+    const eq = std.mem.eql;
+    if (eq(u8, opt, "-above")) return t == .configure;
+    if (eq(u8, opt, "-borderwidth")) return t == .configure or t == .create;
+    if (eq(u8, opt, "-button")) return t == .button_press or t == .button_release;
+    if (eq(u8, opt, "-count")) return t == .expose;
+    if (eq(u8, opt, "-detail") or eq(u8, opt, "-mode")) return crossing;
+    if (eq(u8, opt, "-focus")) return t == .enter or t == .leave;
+    if (eq(u8, opt, "-width") or eq(u8, opt, "-height")) return t == .configure or t == .expose or t == .create;
+    if (eq(u8, opt, "-keycode") or eq(u8, opt, "-keysym")) return t == .key_press or t == .key_release;
+    if (eq(u8, opt, "-override")) return t == .map or t == .reparent or t == .configure or t == .create;
+    if (eq(u8, opt, "-place")) return t == .circulate;
+    if (eq(u8, opt, "-root") or eq(u8, opt, "-rootx") or eq(u8, opt, "-rooty") or eq(u8, opt, "-subwindow")) return pointer;
+    if (eq(u8, opt, "-state")) return pointer or t == .visibility;
+    if (eq(u8, opt, "-time")) return pointer or t == .property;
+    if (eq(u8, opt, "-window")) return switch (t) {
+        .unmap, .map, .reparent, .configure, .gravity, .circulate, .destroy, .create => true,
+        else => false,
+    };
+    if (eq(u8, opt, "-x") or eq(u8, opt, "-y")) return pointer or switch (t) {
+        .expose, .configure, .gravity, .reparent, .create => true,
+        else => false,
+    };
+    return true;
+}
+
+/// A screen distance such as `2i`, in pixels.
+fn distance(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!i32 {
+    const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+    return num.px(v);
+}
+
+/// TEXT when it is one of NAMES, in memory of the interpreter.
+fn oneOf(it: *ztcl.Interp, names: []const []const u8, text: []const u8) ztcl.Error!?[]const u8 {
+    for (names) |n| if (std.mem.eql(u8, n, text)) return try it.alloc().dupe(u8, n);
+    return null;
+}
+
+/// The id of `winfo id`.
+fn windowId(it: *ztcl.Interp, w: *Widget) ztcl.Error![]const u8 {
+    return std.fmt.allocPrint(it.alloc(), "0x{x}", .{@intFromPtr(w) & 0xffffff});
+}
+
+/// A window from a path name, or from an id of `winfo id`, as Tk: "bad
+/// window path name" for a name that starts with ".", else "bad window
+/// name/identifier".
+fn nameToWindow(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!*Widget {
+    if (text.len > 0 and text[0] == '.') return app.lookup(text) orelse it.fail("bad window path name \"{s}\"", .{text});
+    const id = std.fmt.parseInt(u64, text, 0) catch return it.fail("bad window name/identifier \"{s}\"", .{text});
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |w| if (!w.*.sealed and (@intFromPtr(w.*) & 0xffffff) == id) return w.*;
+    return it.fail("bad window name/identifier \"{s}\"", .{text});
+}
+
+/// Puts the call of `event generate` with no `-when` words on the queue
+/// of the app: at the front for head, after the last mark for mark, and
+/// at the end for tail.
+fn queueGenerate(app: *App, argv: []const Value, when: []const u8) ztcl.Error!void {
+    const gpa = app.gpa;
+    var words: std.ArrayListUnmanaged([]u8) = .empty;
+    errdefer {
+        for (words.items) |x| gpa.free(x);
+        words.deinit(gpa);
+    }
+    var i: usize = 0;
+    while (i < argv.len) : (i += 1) {
+        const t = try app.it.str(argv[i]);
+        if (i >= 4 and i + 1 < argv.len and (i - 4) % 2 == 0) if (genOption(t)) |o| if (std.mem.eql(u8, o, "-when")) {
+            i += 1;
+            continue;
+        };
+        try words.append(gpa, try gpa.dupe(u8, t));
+    }
+    const owned = try words.toOwnedSlice(gpa);
+    errdefer App.freeWords(gpa, owned);
+    const q = &app.gen_queue;
+    if (std.mem.eql(u8, when, "tail")) {
+        try q.append(gpa, owned);
+    } else if (std.mem.eql(u8, when, "head")) {
+        try q.insert(gpa, 0, owned);
+        if (app.gen_mark) |m| app.gen_mark = m + 1;
+    } else {
+        const at = if (app.gen_mark) |m| m + 1 else 0;
+        try q.insert(gpa, at, owned);
+        app.gen_mark = at;
+    }
 }
 
 fn boolValue(it: *ztcl.Interp, v: Value) ztcl.Error!bool {

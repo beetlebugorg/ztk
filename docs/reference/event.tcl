@@ -16,12 +16,7 @@ command event {
     difference {The errors of `event` have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
     difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `i` for `info`.}
     difference {ztk defines no standard virtual events, such as `<<Copy>>` or `<<SelectAll>>`, so `event info` lists only the virtual events of the script. Tk 8.6.16 defines more than 30 of them.}
-    difference {Some messages of a wrong count of arguments differ: `event option ?arg1 arg2 ...?`, `event add <<virtual>> sequence ?sequence ...?`, and `event info ?<<virtual>>?`. Tk 8.6.16 gives `event option ?arg?`, `event add virtual sequence ?sequence ...?`, and `event info ?virtual?`.}
-    difference {`event generate` does not have the options `-above`, `-borderwidth`, `-count`, `-detail`, `-focus`, `-mode`, `-override`, `-place`, `-root`, `-sendevent`, `-serial`, `-subwindow`, `-warp`, and `-window`. Each one gives the error `event generate option "OPTION" is not supported in this stage`.}
-    difference {`event generate -when` has only `now`. Tk 8.6.16 also puts the event in the queue with `head`, `mark`, or `tail`.}
-    difference {`-x`, `-y`, `-rootx`, `-rooty`, `-width`, and `-height` of `event generate` need an integer. Tk 8.6.16 accepts a screen distance, such as `1c`.}
     difference {`-delta` of `event generate` accepts a fraction. Tk 8.6.16 needs an integer.}
-    difference {`-keysym` of `event generate` gives no error for an unknown key name. Tk 8.6.16 gives `unknown keysym "NAME"`.}
     example {
         frame .f -width 20 -height 20
         pack .f
@@ -32,7 +27,7 @@ command event {
         event generate .f <Key-F5>
         set go
     } 1 -note {The key F5 is a sequence of `<<Go>>`, so the binding of `<<Go>>` runs.}
-    error {event} {wrong # args: should be "event option ?arg1 arg2 ...?"} {TCL WRONGARGS}
+    error {event} {wrong # args: should be "event option ?arg?"} {TCL WRONGARGS}
     error {event bogus} {bad option "bogus": must be add, delete, generate, or info} NONE
 
     subcommand add {
@@ -48,7 +43,7 @@ command event {
             event add <<Copy2>> <1>
             event info <<Copy2>>
         } {<Control-Key-c> <Key-F5> <Button-1>}
-        error {event add <<A>>} {wrong # args: should be "event add <<virtual>> sequence ?sequence ...?"} {TCL WRONGARGS}
+        error {event add <<A>>} {wrong # args: should be "event add virtual sequence ?sequence ...?"} {TCL WRONGARGS}
         error {event add A <1>} {virtual event "A" is badly formed} NONE
         error {event add <<A>> <<B>>} {virtual event not allowed in definition of another virtual event} NONE
         error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} NONE
@@ -88,7 +83,7 @@ command event {
         } 1
         example {event info <<Nope>>} {}
         error {event info x} {virtual event "x" is badly formed} NONE
-        error {event info a b} {wrong # args: should be "event info ?<<virtual>>?"} {TCL WRONGARGS}
+        error {event info a b} {wrong # args: should be "event info ?virtual?"} {TCL WRONGARGS}
     }
 
     subcommand generate {
@@ -112,7 +107,34 @@ command event {
         error {event generate .gf <1><2>} {only one event specification allowed} NONE
         error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} NONE
         error {event generate .gf <1> -x} {value for "-x" missing} NONE
-        error {event generate .gf <1> -count 1} {event generate option "-count" is not supported in this stage} NONE -note {Each option of Tk that ztk does not have gives this error.}
+        error {event generate .gf <Key> -button 1} {<Key> event doesn't accept "-button" option} NONE -note {Each option is for the event types of Tk, such as `-button` for a button event.}
+        error {event generate zzz <1>} {bad window name/identifier "zzz"} NONE -note {WINDOW is a path name or an id of `winfo id`.}
+        option -above {
+            value WINDOW
+            type window
+            default {}
+            summary {The window above, of a `Configure` event, for `%a`.}
+            description {A path name or an id of `winfo id`. `%a` gives its id.}
+            example {
+                bind .gf <Configure> {set ::above %a}
+                event generate .gf <Configure> -above .gf
+                expr {$above eq [winfo id .gf]}
+            } 1
+            error {event generate .gf <Configure> -above .nope} {bad window path name ".nope"} NONE
+        }
+        option -borderwidth {
+            value N
+            type {screen distance}
+            default {}
+            summary {The border width of a `Configure` event, for `%B`.}
+            description {Sets the field of the event. The widget keeps its border.}
+            example {
+                bind .gf <Configure> {set ::bw %B}
+                event generate .gf <Configure> -borderwidth 3
+                set bw
+            } 3
+            error {event generate .gf <Configure> -borderwidth x} {bad screen distance "x"} NONE
+        }
         option -button {
             value N
             type integer
@@ -127,6 +149,19 @@ command event {
                 set btn
             } 3
             error {event generate .gf <1> -button x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        }
+        option -count {
+            value N
+            type integer
+            default {}
+            summary {The count of an `Expose` event, for `%c`.}
+            description {Sets the field of the event.}
+            example {
+                bind .gf <Expose> {set ::cnt %c}
+                event generate .gf <Expose> -count 2
+                set cnt
+            } 2
+            error {event generate .gf <Expose> -count x} {expected integer but got "x"} {TCL VALUE NUMBER}
         }
         option -data {
             value TEXT
@@ -158,18 +193,44 @@ command event {
             } 120
             error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} NONE
         }
+        option -detail {
+            value DETAIL
+            type string
+            default {}
+            summary {The detail of an `Enter`, `Leave`, `FocusIn`, or `FocusOut` event, for `%d`.}
+            description {One of `NotifyAncestor`, `NotifyVirtual`, `NotifyInferior`, `NotifyNonlinear`, `NotifyNonlinearVirtual`, `NotifyPointer`, `NotifyPointerRoot`, and `NotifyDetailNone`.}
+            example {
+                bind .gf <Enter> {set ::det %d}
+                event generate .gf <Enter> -detail NotifyInferior
+                set det
+            } NotifyInferior
+            error {event generate .gf <Enter> -detail x} {bad -detail value "x": must be NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, NotifyNonlinearVirtual, NotifyPointer, NotifyPointerRoot, or NotifyDetailNone} NONE
+        }
+        option -focus {
+            value BOOLEAN
+            type boolean
+            default 0
+            summary {The focus flag of an `Enter` or `Leave` event, for `%f`.}
+            description {Sets the field of the event.}
+            example {
+                bind .gf <Leave> {set ::foc %f}
+                event generate .gf <Leave> -focus 1
+                set foc
+            } 1
+            error {event generate .gf <Enter> -focus maybe} {expected boolean value but got "maybe"} NONE
+        }
         option -height {
             value N
-            type integer
+            type {screen distance}
             default 0
-            summary {The height of a `Configure` event, for `%h`.}
+            summary {The height of a `Configure` or `Expose` event, for `%h`.}
             description {Sets the field of the event. The widget keeps its size.}
             example {
                 bind .gf <Configure> {set ::cf %wx%h}
                 event generate .gf <Configure> -width 77 -height 5
                 set cf
             } 77x5
-            error {event generate .gf <Configure> -height x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <Configure> -height x} {bad screen distance "x"} NONE
         }
         option -keycode {
             value N
@@ -191,19 +252,71 @@ command event {
             default {the key of EVENT}
             summary {The key name of a key event, for `%K`.}
             description {
-                A key name such as `Return` or `a`. A name that ztk does not know uses the first character of NAME, or no key for an empty NAME.
+                A key name such as `Return` or `a`, or one character.
             }
-            noerrors {ztk gives no error for a key name that it does not know.}
             example {
                 bind .gf <KeyPress> {set ::key %K}
                 focus .gf
                 event generate .gf <KeyPress> -keysym Return
                 set key
             } Return
+            error {event generate .gf <KeyPress> -keysym nokey} {unknown keysym "nokey"} NONE
+        }
+        option -mode {
+            value MODE
+            type string
+            default {}
+            summary {The mode of an `Enter`, `Leave`, `FocusIn`, or `FocusOut` event, for `%m`.}
+            description {One of `NotifyNormal`, `NotifyGrab`, `NotifyUngrab`, and `NotifyWhileGrabbed`.}
+            example {
+                bind .gf <FocusIn> {set ::mode %m}
+                event generate .gf <FocusIn> -mode NotifyGrab
+                set mode
+            } NotifyGrab
+            error {event generate .gf <Enter> -mode x} {bad -mode value "x": must be NotifyNormal, NotifyGrab, NotifyUngrab, or NotifyWhileGrabbed} NONE
+        }
+        option -override {
+            value BOOLEAN
+            type boolean
+            default {}
+            summary {The override-redirect flag of a `Map`, `Reparent`, or `Configure` event, for `%o`.}
+            description {Sets the field of the event.}
+            example {
+                bind .gf <Map> {set ::ovr %o}
+                event generate .gf <Map> -override 1
+                set ovr
+            } 1
+            error {event generate .gf <Map> -override maybe} {expected boolean value but got "maybe"} NONE
+        }
+        option -place {
+            value PLACE
+            type string
+            default {}
+            summary {The place of a `Circulate` event, for `%p`.}
+            description {`PlaceOnTop` or `PlaceOnBottom`.}
+            example {
+                bind .gf <Circulate> {set ::pl %p}
+                event generate .gf <Circulate> -place PlaceOnBottom
+                set pl
+            } PlaceOnBottom
+            error {event generate .gf <Circulate> -place x} {bad -place value "x": must be PlaceOnTop, or PlaceOnBottom} NONE
+        }
+        option -root {
+            value WINDOW
+            type window
+            default {}
+            summary {The root window of a key, button, motion, or crossing event, for `%R`.}
+            description {A path name or an id of `winfo id`. `%R` gives its id.}
+            example {
+                bind .gf <Motion> {set ::rt %R}
+                event generate .gf <Motion> -root .
+                expr {$rt eq [winfo id .]}
+            } 1
+            error {event generate .gf <Motion> -root zzz} {bad window name/identifier "zzz"} NONE
         }
         option -rootx {
             value N
-            type integer
+            type {screen distance}
             default 0
             summary {The x position on the screen, for `%X`.}
             description {Sets the field of the event, with no effect on `%x`.}
@@ -212,11 +325,11 @@ command event {
                 event generate .gf <ButtonRelease-1> -rootx 5 -rooty 6
                 set root
             } 5,6
-            error {event generate .gf <1> -rootx x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -rootx x} {bad screen distance "x"} NONE
         }
         option -rooty {
             value N
-            type integer
+            type {screen distance}
             default 0
             summary {The y position on the screen, for `%Y`.}
             description {Sets the field of the event, with no effect on `%y`.}
@@ -225,7 +338,33 @@ command event {
                 event generate .gf <ButtonRelease-2> -rooty 9
                 set ry
             } 9
-            error {event generate .gf <1> -rooty x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -rooty x} {bad screen distance "x"} NONE
+        }
+        option -sendevent {
+            value BOOLEAN
+            type boolean
+            default 0
+            summary {The send_event flag of the event, for `%E`.}
+            description {Sets the field of the event, for each event type.}
+            example {
+                bind .gf <Motion> {set ::se %E}
+                event generate .gf <Motion> -sendevent 1
+                set se
+            } 1
+            error {event generate .gf <Motion> -sendevent maybe} {expected boolean value but got "maybe"} NONE
+        }
+        option -serial {
+            value N
+            type integer
+            default {the next serial number}
+            summary {The serial number of the event, for `%#`.}
+            description {Sets the field of the event, for each event type.}
+            example {
+                bind .gf <Motion> {set ::ser %#}
+                event generate .gf <Motion> -serial 42
+                set ser
+            } 42
+            error {event generate .gf <Motion> -serial x} {expected integer but got "x"} {TCL VALUE NUMBER}
         }
         option -state {
             value N
@@ -233,7 +372,7 @@ command event {
             default {the modifiers of EVENT}
             summary {The state of the modifiers and the buttons, for `%s`.}
             description {
-                The bits of X11: 1 is Shift, 4 is Control, 8 is Mod1, and 256 is button 1. A binding with a modifier, such as `<B1-Motion>`, matches an event with that bit.
+                The bits of X11: 1 is Shift, 4 is Control, 8 is Mod1, and 256 is button 1. A binding with a modifier, such as `<B1-Motion>`, matches an event with that bit. For a `Visibility` event, the state is `VisibilityUnobscured`, `VisibilityPartiallyObscured`, or `VisibilityFullyObscured`.
             }
             example {
                 bind .gf <B1-Motion> {set ::drag %s}
@@ -242,12 +381,25 @@ command event {
             } 256
             error {event generate .gf <1> -state x} {expected integer but got "x"} {TCL VALUE NUMBER}
         }
+        option -subwindow {
+            value WINDOW
+            type window
+            default {}
+            summary {The subwindow of a key, button, motion, or crossing event, for `%S`.}
+            description {A path name or an id of `winfo id`. `%S` gives its id.}
+            example {
+                bind .gf <Motion> {set ::sw %S}
+                event generate .gf <Motion> -subwindow .gf
+                expr {$sw eq [winfo id .gf]}
+            } 1
+            error {event generate .gf <Motion> -subwindow .nope} {bad window path name ".nope"} NONE
+        }
         option -time {
             value MS
             type integer
             default 0
             summary {The time of the event in milliseconds, for `%t`.}
-            description {Sets the field of the event.}
+            description {Sets the field of the event. `current` is the time of now.}
             example {
                 bind .gf <ButtonRelease-3> {set ::t %t}
                 event generate .gf <ButtonRelease-3> -time 99
@@ -276,53 +428,71 @@ command event {
             default now
             summary {When the event goes to the widget.}
             description {
-                ztk has only `now`, which runs the bindings before `event generate` returns. `head`, `mark`, and `tail` of Tk give an error.
+                `now` runs the bindings before `event generate` returns. `tail` puts the event at the end of the queue of the app, `head` at the front, and `mark` at the front but after the other events of `mark`. The next `update` or idle time gives the events of the queue, as the queue of Tcl does in Tk.
             }
-            values {now}
+            values {now head mark tail}
             example {
-                event generate .gf <1> -when now
-            } {}
-            error {event generate .gf <1> -when tail} {event generate option "-when tail" is not supported in this stage} NONE
+                set ::order {}
+                bind .gf <Button-2> {lappend ::order %#}
+                event generate .gf <Button-2> -when tail -serial 1
+                event generate .gf <Button-2> -when head -serial 2
+                lappend ::order now
+                update
+                set ::order
+            } {now 2 1}
             error {event generate .gf <1> -when soon} {bad -when value "soon": must be now, head, mark, or tail} NONE
         }
         option -width {
             value N
-            type integer
+            type {screen distance}
             default 0
-            summary {The width of a `Configure` event, for `%w`.}
+            summary {The width of a `Configure` or `Expose` event, for `%w`.}
             description {Sets the field of the event. The widget keeps its size.}
             example {
                 bind .gf <Configure> {set ::cw %w}
                 event generate .gf <Configure> -width 40
                 list $cw [winfo width .gf]
             } {40 20}
-            error {event generate .gf <Configure> -width x} {expected integer but got "x"} {TCL VALUE NUMBER}
+            error {event generate .gf <Configure> -width x} {bad screen distance "x"} NONE
+        }
+        option -window {
+            value WINDOW
+            type window
+            default WINDOW
+            summary {The window of a `Map`, `Unmap`, `Configure`, `Reparent`, `Gravity`, `Circulate`, `Create`, or `Destroy` event.}
+            description {A path name or an id of `winfo id`. ztk checks that the window exists. `%W` is the window that gets the event.}
+            example {
+                bind .gf <Unmap> {set ::uw %W}
+                event generate .gf <Unmap> -window .gf
+                set uw
+            } .gf
+            error {event generate .gf <Unmap> -window .nope} {bad window path name ".nope"} NONE
         }
         option -x {
             value N
-            type integer
+            type {screen distance}
             default 0
             summary {The x position of the pointer in the widget, for `%x`.}
-            description {An integer count of pixels from the left edge of WINDOW.}
+            description {A screen distance from the left edge of WINDOW, such as `7` or `1c`.}
             example {
                 bind .gf <Motion> {set ::mx %x}
                 event generate .gf <Motion> -x 7
                 set mx
             } 7
-            error {event generate .gf <1> -x a} {expected integer but got "a"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -x a} {bad screen distance "a"} NONE
         }
         option -y {
             value N
-            type integer
+            type {screen distance}
             default 0
             summary {The y position of the pointer in the widget, for `%y`.}
-            description {An integer count of pixels from the top edge of WINDOW.}
+            description {A screen distance from the top edge of WINDOW, such as `8` or `1c`.}
             example {
                 bind .gf <Motion> {set ::my %y}
                 event generate .gf <Motion> -y 8
                 set my
             } 8
-            error {event generate .gf <1> -y a} {expected integer but got "a"} {TCL VALUE NUMBER}
+            error {event generate .gf <1> -y a} {bad screen distance "a"} NONE
         }
     }
 }

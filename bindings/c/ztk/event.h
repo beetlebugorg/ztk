@@ -38,6 +38,25 @@ typedef struct {
     const char *when;
     bool set_warp;
     bool warp;
+    const char *above;
+    bool set_borderwidth;
+    int64_t borderwidth;
+    bool set_count;
+    int64_t count;
+    const char *detail;
+    bool set_focus;
+    bool focus;
+    const char *mode;
+    bool set_override;
+    bool override;
+    const char *place;
+    const char *root;
+    bool set_sendevent;
+    bool sendevent;
+    bool set_serial;
+    int64_t serial;
+    const char *subwindow;
+    const char *window;
 } ztk_event_generate_options;
 
 /* Calls command on each event of sequence in the widget, such as <Button-1>

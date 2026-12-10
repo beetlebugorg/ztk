@@ -252,6 +252,11 @@ pub const App = struct {
     /// Above 0 while `event generate` or `ztk::inject` gives an event:
     /// a sealed widget drops it (capask.zig).
     synthetic: u32 = 0,
+    /// The calls of `event generate` with `-when head`, `mark`, or `tail`,
+    /// without the `-when` words, owned: the next pass runs them in this
+    /// order. `gen_mark` is the last one of `-when mark`.
+    gen_queue: std.ArrayListUnmanaged([][]u8) = .empty,
+    gen_mark: ?usize = null,
     /// The count of frames that were drawn.
     frames: u64 = 0,
     /// `run` returns after this count of frames.
@@ -807,6 +812,8 @@ pub const App = struct {
         app.wm.deinit(app.gpa);
         if (app.style_root) |r| app.gpa.free(r);
         app.events.deinit(app.gpa);
+        for (app.gen_queue.items) |words| freeWords(app.gpa, words);
+        app.gen_queue.deinit(app.gpa);
         app.tops.deinit(app.gpa);
         @import("grab.zig").deinit(app);
         app.gpa.free(app.root_class);
@@ -2185,6 +2192,23 @@ pub const App = struct {
         if (app.root) |r| if (r.alive()) app.closeTop(r);
     }
 
+    /// Runs the first call of `gen_queue`. An error, such as a window that
+    /// is gone, drops the event.
+    fn runQueued(app: *App) void {
+        const words = app.gen_queue.orderedRemove(0);
+        defer freeWords(app.gpa, words);
+        if (app.gen_mark) |m| app.gen_mark = if (m == 0) null else m - 1;
+        const a = app.it.alloc();
+        const vals = a.alloc(ztcl.Value, words.len) catch return;
+        for (words, vals) |w, *v| v.* = .{ .str = w };
+        _ = dispatch.cmdEvent(app.it, vals, null) catch {};
+    }
+
+    pub fn freeWords(gpa: std.mem.Allocator, words: [][]u8) void {
+        for (words) |w| gpa.free(w);
+        gpa.free(words);
+    }
+
     fn pass(app: *App) ztcl.Error!bool {
         if (app.flush_output) |f| f();
         app.enter();
@@ -2203,9 +2227,15 @@ pub const App = struct {
         }
         app.events.clearRetainingCapacity();
         app.event_head = 0;
+        // The events of `event generate -when`, as Tk puts them on the
+        // queue of Tcl. An event that one of them queues waits for the
+        // next pass.
+        var queued = app.gen_queue.items.len;
+        const had_queued = queued > 0;
+        while (queued > 0 and app.gen_queue.items.len > 0) : (queued -= 1) app.runQueued();
         app.stats.end(.events, app.wall());
         const timers = try app.loop.runTimers();
-        var ran = had_events or timers;
+        var ran = had_events or timers or had_queued;
         if (app.inbox_pending.swap(false, .acquire)) {
             if (app.inbox_drain) |f| if (f(app)) {
                 ran = true;
