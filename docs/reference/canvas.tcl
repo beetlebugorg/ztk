@@ -1130,6 +1130,28 @@ command canvas {
         error {canvas .mt2; .mt2 moveto} {wrong # args: should be ".mt2 moveto tagOrId x y"} {NONE}
     }
 
+    subcommand pdf {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME pdf ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
+        summary {Gives the items as a PDF file of one page of vectors.}
+        description {
+            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
+
+            The shapes are vectors with their fills and outlines. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, is left out (ztcl#2131). An image is its photo. A hidden item, a window item, and a bitmap item are left out.
+
+            With `-file`, the command writes the file FILE through `open`, so the rules of the interpreter for files apply, and gives an empty result.
+        }
+        returns {The bytes of the PDF file, or an empty result with `-file`.}
+        see {{canvas svg} {canvas postscript} {ztk::draw pdf}}
+        example {
+            canvas .pf
+            .pf create rectangle 10 10 30 20 -fill red
+            string range [.pf pdf] 0 4
+        } {%PDF-}
+        error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
+        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {NONE}
+    }
+
     subcommand postscript {
         since 1.0.0-beta.10
         synopsis {PATHNAME postscript ?OPTION VALUE ...?}

@@ -391,6 +391,43 @@ pub fn center(from: P, a: Arc) ?Center {
     return .{ .c = .{ cx, cy }, .rx = rx, .ry = ry, .phi = phi, .t1 = t1, .dt = dt };
 }
 
+/// The cubic curves of an arc from `from`: one for each quarter turn or
+/// less, with the control points at 4/3 tan(t/4) of the radius along the
+/// tangents. Gives the count in `out`; 0 with a line to `a.to` when the
+/// arc has no radius.
+pub fn arcCubics(from: P, a: Arc, out: *[4][3]P) usize {
+    const ce = center(from, a) orelse return 0;
+    const n: usize = @intFromFloat(std.math.clamp(@ceil(@abs(ce.dt) / (std.math.pi / 2.0) - 1e-9), 1, 4));
+    const step = ce.dt / @as(f64, @floatFromInt(n));
+    const k = 4.0 / 3.0 * @tan(step / 4);
+    const cs = @cos(ce.phi);
+    const sn = @sin(ce.phi);
+    const at = struct {
+        fn f(c: Center, cs_: f64, sn_: f64, x: f64, y: f64) P {
+            return .{ cs_ * x - sn_ * y + c.c[0], sn_ * x + cs_ * y + c.c[1] };
+        }
+    }.f;
+    var t = ce.t1;
+    for (0..n) |i| {
+        const t2 = t + step;
+        const c1 = at(ce, cs, sn, ce.rx * (@cos(t) - k * @sin(t)), ce.ry * (@sin(t) + k * @cos(t)));
+        const c2 = at(ce, cs, sn, ce.rx * (@cos(t2) + k * @sin(t2)), ce.ry * (@sin(t2) - k * @cos(t2)));
+        const end = if (i + 1 == n) a.to else at(ce, cs, sn, ce.rx * @cos(t2), ce.ry * @sin(t2));
+        out[i] = .{ c1, c2, end };
+        t = t2;
+    }
+    return n;
+}
+
+test "pathdata: a half circle is two cubics that end on the arc" {
+    var out: [4][3]P = undefined;
+    const n = arcCubics(.{ 10, 0 }, .{ .rx = 10, .ry = 10, .rot = 0, .large = false, .sweep = true, .to = .{ -10, 0 } }, &out);
+    try std.testing.expectEqual(@as(usize, 2), n);
+    try std.testing.expectApproxEqAbs(@as(f64, 0), out[0][2][0], 1e-9);
+    try std.testing.expectApproxEqAbs(@as(f64, 10), out[0][2][1], 1e-9);
+    try std.testing.expectEqual(@as(f64, -10), out[1][2][0]);
+}
+
 fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(P), from: P, a: Arc, tol: f64) !void {
     const ce = center(from, a) orelse {
         try out.append(gpa, a.to);

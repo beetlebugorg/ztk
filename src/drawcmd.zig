@@ -16,6 +16,7 @@ const App = @import("app.zig").App;
 const draw = @import("draw/draw.zig");
 const pathdata = @import("draw/pathdata.zig");
 const svg = @import("draw/svg.zig");
+const pdf = @import("draw/pdf.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const shape = @import("text/shape.zig");
@@ -46,8 +47,8 @@ fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
     return app.picture(name);
 }
 
-const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|names|info ?arg ...?";
-const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, names, or info";
+const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|names|info ?arg ...?";
+const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, pdf, names, or info";
 
 pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -61,7 +62,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (app.pictures.keys(), out) |k, *o| o.* = .{ .str = try al.dupe(u8, k) };
         return ztcl.value.newList(al, out);
     }
-    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "svg", "info" };
+    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "svg", "pdf", "info" };
     for (subs) |x| {
         if (std.mem.eql(u8, sub, x)) break;
     } else return it.fail(bad_sub, .{sub});
@@ -103,6 +104,14 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return ztcl.value.newList(al, &items);
     }
     if (std.mem.eql(u8, sub, "render")) return cmdRender(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "pdf")) {
+        if (argv.len != 5) return it.wrongArgs("ztk::draw pdf NAME WIDTH HEIGHT");
+        const wd = try it.real(argv[3]);
+        const ht = try it.real(argv[4]);
+        if (!(wd > 0 and ht > 0 and wd <= 200000 and ht <= 200000)) return it.fail("the size must be more than 0 and at most 200000", .{});
+        const bytes = try pdfBytes(app, it, pic, wd, ht);
+        return ztcl.value.newBytes(it.alloc(), bytes);
+    }
     if (std.mem.eql(u8, sub, "svg")) {
         if (argv.len != 5) return it.wrongArgs("ztk::draw svg NAME WIDTH HEIGHT");
         const wd = try it.real(argv[3]);
@@ -304,6 +313,30 @@ pub fn svgResolve(app: *App) svg.Resolve {
         }
     };
     return .{ .ctx = app, .picture = R.picture, .png = R.png, .font = R.font };
+}
+
+/// The look-ups of `draw/pdf.zig` in the app: the pictures, the photos
+/// as PNG, and the TrueType file and the size of a font of Tk.
+pub fn pdfResolve(app: *App) pdf.Resolve {
+    const R = struct {
+        fn font(ctx: *anyopaque, desc: []const u8) ?pdf.FontFile {
+            const a: *App = @ptrCast(@alignCast(ctx));
+            const fc = @import("fontcmd.zig");
+            const d = fc.parse(a, desc, fc.baseDesc(a)) orelse fc.baseDesc(a);
+            const f = a.fonts.get(d, 1) catch return null;
+            return .{ .bytes = f.face.data, .size = d.size };
+        }
+    };
+    const sv = svgResolve(app);
+    return .{ .ctx = app, .picture = sv.picture, .png = sv.png, .font = R.font };
+}
+
+/// The PDF file of `pic` on one page of `w` by `h` units, from the
+/// memory of `it`.
+pub fn pdfBytes(app: *App, it: *ztcl.Interp, pic: *const draw.Picture, w: f64, h: f64) ztcl.Error![]u8 {
+    const bytes = pdf.write(app.gpa, pic, w, h, pdfResolve(app)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the PDF could not be written: {s}", .{@errorName(e)});
+    defer app.gpa.free(bytes);
+    return it.alloc().dupe(u8, bytes);
 }
 
 /// The SVG document of `pic`, `w` by `h` units, from `a`.

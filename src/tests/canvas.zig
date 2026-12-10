@@ -2194,6 +2194,19 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
     });
 }
 
+test "canvas: pdf writes a page of vectors in the area" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create rectangle 10 10 30 20 -fill red -outline blue -width 2; .c create arc 40 0 60 20 -start 0 -extent 90");
+    const out = try h.eval(".c pdf -x 0 -y 0 -width 80 -height 40");
+    try t.expect(std.mem.startsWith(u8, out, "%PDF-"));
+    // The page is 0.75 point for each unit.
+    try t.expect(std.mem.indexOf(u8, out, "/MediaBox [0 0 60 30]") != null);
+    try t.expectEqualStrings("bad option \"-dpi\": must be -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
+    try t.expectEqualStrings("the area is empty", try h.evalError("canvas .e; .e pdf"));
+}
+
 test "canvas: svg writes the items as vectors in the area" {
     var h: Harness = undefined;
     try h.init();
