@@ -347,9 +347,9 @@ fn init(w: *Widget) anyerror!void {
     if (sh.active == null) {
         sh.active = w;
     } else {
-        sh.buf.seq += 2;
-        d.parked.insert.seq = sh.buf.seq - 1;
-        d.parked.current.seq = sh.buf.seq;
+        sh.buf.seq -= 2;
+        d.parked.insert.seq = sh.buf.seq;
+        d.parked.current.seq = sh.buf.seq + 1;
         // A peer shows the lines of the text that made it, until its own
         // `-startline` and `-endline` (text.test 31.5).
         if (peer_from) |o| {

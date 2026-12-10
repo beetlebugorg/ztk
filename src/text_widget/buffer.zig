@@ -20,8 +20,10 @@
 //! A mark is a position with a gravity. An insert at a mark moves the
 //! mark to the end of the new text when its gravity is right. A delete
 //! moves each mark in the range to the start of the range. Each mark has
-//! a sequence number, and marks at one position are in the order of
-//! their numbers. An edit also moves the ranges of the tags of
+//! a key, and marks at one position are in the order of their keys, as
+//! the segments of Tk are: a mark that is set comes before the other
+//! marks at its position, and the marks that a delete moves come after
+//! the marks at the start of the range, in their order. An edit also moves the ranges of the tags of
 //! `tags.zig`.
 //!
 //! The peers of a text (`peer create`) share one buffer, and each peer
@@ -129,7 +131,8 @@ pub const Gravity = enum { left, right };
 pub const Mark = struct {
     pos: Pos,
     gravity: Gravity = .right,
-    seq: u64 = 0,
+    /// The order at one position: the smaller key first.
+    seq: i64 = 0,
 };
 
 /// The count of characters in UTF-8 text. A byte that does not start a
@@ -183,7 +186,11 @@ pub const Buffer = struct {
     /// The marks in the order of their names: `insert` and `current`
     /// first, then the order of creation.
     marks: std.StringArrayHashMapUnmanaged(Mark) = .empty,
-    seq: u64 = 0,
+    /// The keys of the order of the marks: `mark set` gives a mark a key below
+    /// each other key, so the mark comes first at its position, and a
+    /// delete gives the marks that it moves keys above each other key.
+    seq: i64 = 0,
+    seq_hi: i64 = 0,
     tags: @import("tags.zig").TagSet = .{},
     /// The lines of the active peer: from line `first` to the line before
     /// `stop`, or to the last line with no `stop`. A position stays a
@@ -199,6 +206,9 @@ pub const Buffer = struct {
         try b.lines.insertSlice(gpa, 0, &.{.{}});
         try b.setMark("insert", .{}, null);
         try b.setMark("current", .{}, null);
+        // `insert` comes before `current`, as in Tk.
+        b.seq -= 1;
+        b.marks.getPtr("insert").?.seq = b.seq;
         return b;
     }
 
@@ -463,6 +473,7 @@ pub const Buffer = struct {
             for (a.line + 1..z.line + 1) |i| b.lines.at(i).bytes.deinit(gpa);
             b.lines.remove(a.line + 1, z.line - a.line);
         }
+        b.orderMoved(a, z);
         for (b.marks.values()) |*m| m.pos = shiftDelete(m.pos, a, z);
         b.tags.onDelete(a, z);
         for (b.parked.items) |k| {
@@ -472,6 +483,22 @@ pub const Buffer = struct {
             moveLinesDelete(&k.first, &k.stop, a, z);
         }
         moveLinesDelete(&b.first, &b.stop, a, z);
+    }
+
+    /// Gives the marks in `(a, z]`, which a delete of `a` to `z` moves to
+    /// `a`, keys after the marks at `a`, in their order.
+    fn orderMoved(b: *Buffer, a: Pos, z: Pos) void {
+        const base = b.seq_hi;
+        while (true) {
+            var best: ?*Mark = null;
+            for (b.marks.values()) |*m| {
+                if (!a.lt(m.pos) or z.lt(m.pos) or m.seq > base) continue;
+                if (best == null or markLess(m.*, best.?.*)) best = m;
+            }
+            const m = best orelse return;
+            b.seq_hi += 1;
+            m.seq = b.seq_hi;
+        }
     }
 
     pub fn getMark(b: *const Buffer, name: []const u8) ?Mark {
@@ -489,7 +516,7 @@ pub const Buffer = struct {
             };
             gop.value_ptr.* = .{ .pos = p };
         }
-        b.seq += 1;
+        b.seq -= 1;
         gop.value_ptr.pos = p;
         gop.value_ptr.seq = b.seq;
         if (gravity) |g| gop.value_ptr.gravity = g;
@@ -505,7 +532,7 @@ pub const Buffer = struct {
     }
 
     /// The name of the first mark after the mark `after` (by position and
-    /// sequence), or the first mark at or after the position `at`.
+    /// key), or the first mark at or after the position `at`.
     pub fn nextMark(b: *const Buffer, at: Pos, after: ?Mark) ?[]const u8 {
         var best: ?usize = null;
         for (b.marks.values(), 0..) |m, i| {
