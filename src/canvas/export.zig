@@ -17,6 +17,10 @@
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
 //! - The `-transform` of an item is a push around its commands.
+//! - `-fills` and `-strokes` give a fill or a stroke for each layer. A
+//!   gradient of `CANVAS paint` is a gradient of the picture
+//!   (`Picture.addGradient`) in the space of its paint. A pattern is the
+//!   color of the item. A path keeps its `-fillrule`.
 //!
 //! A hidden item is left out. The colors of the theme are not used: an
 //! item with the default color is black, as `itemcget` gives it.
@@ -38,6 +42,7 @@ const effState = @import("search.zig").effState;
 const colorsOf = @import("painter.zig").colorsOf;
 const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
+const paintlist = @import("paintlist.zig");
 
 fn rgba(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
@@ -68,29 +73,39 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
             defer p.deinit(gpa);
             try p.segs.appendSlice(gpa, segs);
             const is_line = item.type == .line or (item.type == .arc and a.arc_style == .arc);
-            if (!is_line) if (col.fill) |c| try pic.fill(gpa, &p, .{ .color = rgba(c) });
+            const rule: draw.Rule = if (item.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd;
+            // The box of the item for a paint with `-units item`.
+            var box: [4]f64 = .{ 0, 0, 1, 1 };
+            if (a.fills.len > 0 or a.strokes.len > 0) {
+                var f = @import("../draw/pathdata.zig").flatten(gpa, segs, pathitem.tolerance) catch return error.OutOfMemory;
+                defer f.deinit(gpa);
+                box = pathitem.bounds(f) orelse box;
+            }
+            var arena = std.heap.ArenaAllocator.init(gpa);
+            defer arena.deinit();
+            var msg: []const u8 = "";
+            var buf: [256]u8 = undefined;
+            const scaling = w.app.scaling;
+            const base_fill: ?geom.Color = if (item.type == .line) null else col.fill;
+            if (!is_line) {
+                if (a.fills.len > 0) {
+                    const fo: f32 = @floatCast(a.opacity * a.fill_opacity);
+                    const layers = paintlist.parse(arena.allocator(), a.fills, false, scaling, &msg, &buf) catch &.{};
+                    for (layers) |l| if (try layerPaint(w, gpa, pic, l.paint, base_fill, @as(f32, @floatCast(l.opacity)) * fo, box)) |pt| try pic.fillRule(gpa, &p, pt, rule);
+                } else if (col.fill) |c| try pic.fillRule(gpa, &p, .{ .color = rgba(c) }, rule);
+            }
             const stroke_color = if (item.type == .line) col.fill else col.outline;
-            if (stroke_color) |c| if (col.width > 0) {
-                var dash: [16]f32 = undefined;
-                const n = col.dash.n;
-                for (col.dash.v[0..n], dash[0..n]) |v, *o| o.* = if (col.dash.chars) v * @as(f32, @floatCast(col.width)) else v;
-                const st: draw.Stroke = .{
-                    .width_px = @floatCast(col.width),
-                    .dash_width_px = 1,
-                    .cap = switch (a.cap) {
-                        .butt => .butt,
-                        .round => .round,
-                        .projecting => .square,
-                    },
-                    .join = switch (a.join) {
-                        .miter => .miter,
-                        .round => .round,
-                        .bevel => .bevel,
-                    },
-                    .miter_limit = @floatCast(a.miter_limit),
-                    .dasharray = dash[0..n],
-                };
-                try pic.stroke(gpa, &p, st, .{ .color = rgba(c) });
+            if (a.strokes.len > 0) {
+                const so: f32 = @floatCast(a.opacity * a.stroke_opacity);
+                const layers = paintlist.parse(arena.allocator(), a.strokes, true, scaling, &msg, &buf) catch &.{};
+                for (layers) |l| {
+                    const wd = l.width orelse col.width;
+                    if (!(wd > 0)) continue;
+                    const pt = (try layerPaint(w, gpa, pic, l.paint, stroke_color, @as(f32, @floatCast(l.opacity)) * so, box)) orelse continue;
+                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse a.join, l.miterlimit orelse a.miter_limit, pt);
+                }
+            } else if (stroke_color) |c| if (col.width > 0) {
+                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, a.join, a.miter_limit, .{ .color = rgba(c) });
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
@@ -109,6 +124,68 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
         },
         .window, .bitmap => {},
     }
+}
+
+fn strokeWith(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, width: f64, dash_in: items.Dash, cap: items.Cap, join: items.Join, miter: f64, pt: draw.Paint) !void {
+    var dash: [16]f32 = undefined;
+    const n = dash_in.n;
+    for (dash_in.v[0..n], dash[0..n]) |v, *o| o.* = if (dash_in.chars) v * @as(f32, @floatCast(width)) else v;
+    const st: draw.Stroke = .{
+        .width_px = @floatCast(width),
+        .dash_width_px = 1,
+        .cap = switch (cap) {
+            .butt => .butt,
+            .round => .round,
+            .projecting => .square,
+        },
+        .join = switch (join) {
+            .miter => .miter,
+            .round => .round,
+            .bevel => .bevel,
+        },
+        .miter_limit = @floatCast(miter),
+        .dasharray = dash[0..n],
+    };
+    try pic.stroke(gpa, p, st, pt);
+}
+
+/// The paint of one layer of `-fills` or `-strokes`: a gradient of
+/// `CANVAS paint`, a color, or with no paint the color of the item. A
+/// gradient keeps its own space: the box of the item with `-units item`,
+/// then the `-transform` of the paint. A pattern is the color of the
+/// item. Null for no paint.
+fn layerPaint(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, name: []const u8, item_color: ?geom.Color, opacity: f32, box: [4]f64) !?draw.Paint {
+    if (name.len > 0) if (dataOf(w).paints.get(name)) |pt| if (pt.kind != .pattern and pt.stops.len > 0) {
+        var m: draw.Mat = .{};
+        if (pt.units == .item) m = .{ .a = @max(box[2] - box[0], 1e-9), .d = @max(box[3] - box[1], 1e-9), .e = box[0], .f = box[1] };
+        if (pt.transform) |t| m = m.mul(.{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] });
+        const stops = try gpa.alloc(draw.Stop, pt.stops.len);
+        defer gpa.free(stops);
+        for (pt.stops, stops) |a, *b| b.* = .{ .offset = a.offset, .color = a.color };
+        const g = try pic.addGradient(gpa, .{
+            .kind = switch (pt.kind) {
+                .linear => .linear,
+                .radial => .radial,
+                else => .conic,
+            },
+            .from = pt.from,
+            .to = pt.to,
+            .center = pt.center,
+            .radius = pt.radius,
+            .focus = pt.focus,
+            .angle = pt.angle,
+            .stops = stops,
+            .spread = switch (pt.spread) {
+                .pad => .pad,
+                .repeat => .repeat,
+                .reflect => .reflect,
+            },
+            .m = m,
+        });
+        return .{ .color = pt.stops[0].color, .opacity = opacity, .gradient = g };
+    };
+    const c = (if (name.len > 0) geom.Color.parseTkAlpha(name) else null) orelse item_color orelse return null;
+    return .{ .color = rgba(c), .opacity = opacity };
 }
 
 fn arrows(gpa: std.mem.Allocator, pic: *draw.Picture, c: []const f64, a: *const items.Attr, width: f64, color: geom.Color) !void {

@@ -104,7 +104,36 @@ pub const Mat = struct {
 pub const Paint = struct {
     color: [4]f32 = .{ 0, 0, 0, 1 },
     opacity: f32 = 1,
+    /// A gradient of the picture (`Picture.addGradient`) in place of the
+    /// color, for the writers of files. The renderers of a picture fill
+    /// with `color`, so a caller sets it to a color of the gradient.
+    gradient: ?u32 = null,
 };
+
+/// A color stop: an offset from 0 to 1 along the gradient.
+pub const Stop = struct { offset: f64, color: [4]f32 };
+
+/// A linear, radial, or conic gradient. Its points are in the space of
+/// the gradient, which `m` maps to the units of the picture.
+pub const Gradient = struct {
+    kind: enum { linear, radial, conic } = .linear,
+    /// The line of a linear gradient.
+    from: [2]f64 = .{ 0, 0 },
+    to: [2]f64 = .{ 1, 0 },
+    /// The circle of a radial gradient, and the center of a conic one.
+    center: [2]f64 = .{ 0, 0 },
+    radius: f64 = 1,
+    /// The point of the offset 0 of a radial gradient: the center when null.
+    focus: ?[2]f64 = null,
+    /// The start of a conic gradient, in degrees.
+    angle: f64 = 0,
+    stops: []const Stop = &.{},
+    spread: enum { pad, repeat, reflect } = .pad,
+    m: Mat = .{},
+};
+
+/// The rule of a fill: which points of a path with crossings are inside.
+pub const Rule = enum { evenodd, nonzero };
 
 /// Vertices and the indices of their triangles, three for each triangle.
 pub const Mesh = struct {
@@ -266,6 +295,8 @@ pub const Picture = struct {
     /// Each command in the order of the calls. A fill or a stroke is the
     /// number of its entry in `cmds`.
     ops: std.ArrayList(Op) = .empty,
+    /// The gradients of the paints, with copies of their stops.
+    gradients: std.ArrayList(Gradient) = .empty,
 
     pub const Op = union(enum) {
         shape: u32,
@@ -290,6 +321,9 @@ pub const Picture = struct {
         /// A copy of the path of the call.
         path: Path,
         op: enum { fill, stroke },
+        /// The rule of a fill for the writers of files. The meshes of a
+        /// picture fill with the even-odd rule.
+        rule: Rule = .evenodd,
         /// The dashes are a copy of the dashes of the call.
         stroke: Stroke = .{ .width_px = 1 },
         paint: Paint,
@@ -302,6 +336,7 @@ pub const Picture = struct {
         pic.clear(gpa);
         pic.cmds.deinit(gpa);
         pic.ops.deinit(gpa);
+        pic.gradients.deinit(gpa);
     }
 
     pub fn clear(pic: *Picture, gpa: Allocator) void {
@@ -309,6 +344,17 @@ pub const Picture = struct {
         pic.cmds.clearRetainingCapacity();
         for (pic.ops.items) |op| freeOp(gpa, op);
         pic.ops.clearRetainingCapacity();
+        for (pic.gradients.items) |g| gpa.free(g.stops);
+        pic.gradients.clearRetainingCapacity();
+    }
+
+    /// Keeps a gradient, with a copy of its stops, for `Paint.gradient`.
+    pub fn addGradient(pic: *Picture, gpa: Allocator, g: Gradient) !u32 {
+        var c = g;
+        c.stops = try gpa.dupe(Stop, g.stops);
+        errdefer gpa.free(c.stops);
+        try pic.gradients.append(gpa, c);
+        return @intCast(pic.gradients.items.len - 1);
     }
 
     fn freeOp(gpa: Allocator, op: Op) void {
@@ -386,9 +432,14 @@ pub const Picture = struct {
     }
 
     pub fn fill(pic: *Picture, gpa: Allocator, path: *const Path, paint: Paint) !void {
+        return pic.fillRule(gpa, path, paint, .evenodd);
+    }
+
+    /// A fill with the rule of the writers of files (`Cmd.rule`).
+    pub fn fillRule(pic: *Picture, gpa: Allocator, path: *const Path, paint: Paint, rule: Rule) !void {
         var p = try copyPath(gpa, path);
         errdefer p.deinit(gpa);
-        try pic.addShape(gpa, .{ .path = p, .op = .fill, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
+        try pic.addShape(gpa, .{ .path = p, .op = .fill, .rule = rule, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
     }
 
     pub fn stroke(pic: *Picture, gpa: Allocator, path: *const Path, st: Stroke, paint: Paint) !void {

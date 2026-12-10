@@ -14,6 +14,10 @@
 //! - A text is a `<text>` with the family, the size, the weight, and the
 //!   slant that the caller gives for its font.
 //! - An image is an `<image>` with the PNG of the photo as a data URI.
+//! - A paint with a linear or radial gradient refers to a
+//!   `linearGradient` or a `radialGradient` before its path, in the units
+//!   of the picture with the matrix of the gradient. A conic gradient has
+//!   no SVG form and is the color of the paint. A fill keeps its rule.
 //! - A push is a `<g>` with its transform, its opacity, and its clip (a
 //!   `<clipPath>` in `<defs>`), and its pop ends the `<g>`.
 //! - A picture inside the picture is a `<g>` with its transform, written
@@ -77,13 +81,15 @@ const State = struct {
     res: Resolve,
     /// The count of clip paths, for their ids.
     clips: u32 = 0,
+    /// The count of gradients, for their ids.
+    grads: u32 = 0,
 
     fn picture(s: *State, pic: *const draw.Picture, depth: u32) Error!void {
         // The count of `<g>` of each open push: 2 with a clip.
         var open: std.ArrayListUnmanaged(u8) = .empty;
         defer open.deinit(s.gpa);
         for (pic.ops.items) |op| switch (op) {
-            .shape => |i| try s.shape(&pic.cmds.items[i]),
+            .shape => |i| try s.shape(pic, &pic.cmds.items[i]),
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
             .image => |im| try s.image(im.name, im.r, im.style),
@@ -146,20 +152,66 @@ const State = struct {
         return if (clip != null) 2 else 1;
     }
 
-    fn shape(s: *State, c: *const draw.Picture.Cmd) Error!void {
+    /// Writes the gradient of a paint as a `linearGradient` or a
+    /// `radialGradient` in the space of the units, and gives its id. A
+    /// conic gradient has no SVG form: null, and the color of the paint.
+    fn gradient(s: *State, g: draw.Gradient) Error!?u32 {
+        if (g.kind == .conic or g.stops.len == 0) return null;
+        const w = s.w;
+        const id = s.grads;
+        s.grads += 1;
+        const tag = if (g.kind == .linear) "linearGradient" else "radialGradient";
+        try w.print("<{s} id=\"g{d}\" gradientUnits=\"userSpaceOnUse\"", .{ tag, id });
+        const ends: []const [2]f64 = if (g.kind == .linear) &.{ g.from, g.to } else &.{ g.center, g.focus orelse g.center };
+        const names: []const [2][]const u8 = if (g.kind == .linear) &.{ .{ "x1", "y1" }, .{ "x2", "y2" } } else &.{ .{ "cx", "cy" }, .{ "fx", "fy" } };
+        for (ends, names) |q, n| {
+            try w.print(" {s}=\"", .{n[0]});
+            try num(w, q[0]);
+            try w.print("\" {s}=\"", .{n[1]});
+            try num(w, q[1]);
+            try w.writeByte('"');
+        }
+        if (g.kind == .radial) {
+            try w.writeAll(" r=\"");
+            try num(w, g.radius);
+            try w.writeByte('"');
+        }
+        if (g.spread != .pad) try w.print(" spreadMethod=\"{s}\"", .{@tagName(g.spread)});
+        if (!isIdentity(g.m)) {
+            try w.writeAll(" gradientTransform=\"matrix(");
+            for ([_]f64{ g.m.a, g.m.b, g.m.c, g.m.d, g.m.e, g.m.f }, 0..) |v, i| {
+                if (i > 0) try w.writeByte(' ');
+                try num(w, v);
+            }
+            try w.writeAll(")\"");
+        }
+        try w.writeAll(">");
+        for (g.stops) |st| {
+            try w.writeAll("<stop offset=\"");
+            try num(w, std.math.clamp(st.offset, 0, 1));
+            try w.writeByte('"');
+            try paint(w, "stop-color", st.color, 1);
+            try w.writeAll("/>");
+        }
+        try w.print("</{s}>\n", .{tag});
+        return id;
+    }
+
+    fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
+        const grad: ?u32 = if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.gradient(pic.gradients.items[gi]) else null) else null;
         const w = s.w;
         try w.writeAll("<path d=\"");
         try pathData(w, c.path.segs.items);
         try w.writeByte('"');
         switch (c.op) {
             .fill => {
-                try paint(w, "fill", c.paint.color, c.paint.opacity);
-                try w.writeAll(" fill-rule=\"evenodd\"");
+                if (grad) |id| try urlPaint(w, "fill", id, c.paint.opacity) else try paint(w, "fill", c.paint.color, c.paint.opacity);
+                if (c.rule == .evenodd) try w.writeAll(" fill-rule=\"evenodd\"");
             },
             .stroke => {
                 const st = c.stroke;
                 try w.writeAll(" fill=\"none\"");
-                try paint(w, "stroke", c.paint.color, c.paint.opacity);
+                if (grad) |id| try urlPaint(w, "stroke", id, c.paint.opacity) else try paint(w, "stroke", c.paint.color, c.paint.opacity);
                 try w.writeAll(" stroke-width=\"");
                 try num(w, st.width_px);
                 try w.writeAll("\" vector-effect=\"non-scaling-stroke\"");
@@ -279,6 +331,16 @@ const State = struct {
 
 fn isIdentity(m: draw.Mat) bool {
     return m.a == 1 and m.b == 0 and m.c == 0 and m.d == 1 and m.e == 0 and m.f == 0;
+}
+
+/// ` NAME="url(#gID)"`, and ` NAME-opacity` below 1.
+fn urlPaint(w: *Writer, name: []const u8, id: u32, opacity: f32) Writer.Error!void {
+    try w.print(" {s}=\"url(#g{d})\"", .{ name, id });
+    if (opacity < 1) {
+        try w.print(" {s}-opacity=\"", .{name});
+        try num(w, opacity);
+        try w.writeByte('"');
+    }
 }
 
 /// ` NAME="#rrggbb"`, and ` NAME-opacity` when the color is not opaque.

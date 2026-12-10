@@ -1,0 +1,1 @@
+- **The paints in `CANVAS svg` and `CANVAS pdf`:** the export writes each layer of `-fills` and `-strokes`, the linear and radial paints of `CANVAS paint` as SVG gradients and PDF shadings, and the `-fillrule` of a path. The draw API gets gradients (`Picture.addGradient`) and the rule of a fill (#1279).
