@@ -1,0 +1,3 @@
+- `text debug on` sets the variables `tk_textRelayout` and `tk_textRedraw` at each redisplay, as in Tk: the display lines that the change lays out again and the display lines that it draws again.
+- `tag add` and `tag remove` of a text redisplay only the characters that get or lose the tag.
+- The text area of a text is 1 pixel wide and high at least, as in Tk, when the window is too small for its borders.

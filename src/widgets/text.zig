@@ -43,6 +43,7 @@ const textbind = @import("textbind.zig");
 const textsearch = @import("textsearch.zig");
 const textembed = @import("textembed.zig");
 const textsync = @import("textsync.zig");
+const textdebug = @import("textdebug.zig");
 const undo_mod = @import("../text_widget/undo.zig");
 const scroll = @import("../scroll.zig");
 const bind = @import("../bind.zig");
@@ -177,6 +178,7 @@ pub const Data = struct {
     compound: bool = false,
     /// The flag of `debug`, and the point and the offsets of `scan mark`.
     debug: bool = false,
+    trace: textdebug.Trace = .{},
     scan_xy: [2]i64 = .{ 0, 0 },
     scan_pos: [2]f64 = .{ 0, 0 },
     /// The embedded windows and images, and the idle call of `-create`.
@@ -454,6 +456,7 @@ const shared_opts = [_][]const u8{ "-undo", "-autoseparators", "-maxundo" };
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     @import("../wm.zig").gridConfigured(w);
+    textdebug.relayoutAll(w);
     // The state gives `:disabled` to the styles and to the accessible node.
     w.state.disabled = disabled(w);
     const undo_i = options.index(w, "-undo");
@@ -510,6 +513,7 @@ fn deinit(w: *Widget) void {
     const sh = d.sh;
     const gpa = w.app.gpa;
     spell_mod.set(w, &d.spell, false);
+    d.trace.deinit(w);
     textembed.deinit(w, sh.peers.items.len == 1);
     textsync.deinit(w);
     if (d.events_idle) |id| _ = w.app.loop.cancel(id);
@@ -564,12 +568,15 @@ fn repaintOne(w: *Widget) void {
 
 // ---- Geometry ----
 
+/// The rectangle of the text inside the borders and the padding. As in
+/// Tk, it is 1 pixel wide and high at least, so a window too small for
+/// its borders still shows a part of the first character.
 pub fn content(w: *Widget) geom.Rect {
     const ins = paint.insets(&w.style);
     // The style has a -padx or a -pady of the script in its padding.
     const px = if (options.get(w, "-padx").set) 0 else int(w, "-padx");
     const py = if (options.get(w, "-pady").set) 0 else int(w, "-pady");
-    return .{ .x = ins.left + px, .y = ins.top + py, .w = @max(w.geom.w - ins.horizontal() - 2 * px, 0), .h = @max(w.geom.h - ins.vertical() - 2 * py, 0) };
+    return .{ .x = ins.left + px, .y = ins.top + py, .w = @max(w.geom.w - ins.horizontal() - 2 * px, 1), .h = @max(w.geom.h - ins.vertical() - 2 * py, 1) };
 }
 
 pub fn lineH(w: *Widget) i32 {
@@ -606,6 +613,7 @@ pub fn tagsChanged(w: *Widget) void {
 /// lines in the window stay where they are.
 pub fn tagLinesChanged(w: *Widget, tag: *const tags_mod.Tag, first: u32, last: u32) void {
     if (tag.affectsLayout() and last >= first) textview.noteEdit(w, first, last - first + 1, last - first + 1);
+    if (!tag.affectsLayout() and last >= first) textdebug.redrawRange(w, .{ .line = first, .ch = 0 }, .{ .line = last + 1, .ch = 0 });
     repaint(w);
     texttag.queuePick(w);
 }
@@ -614,7 +622,9 @@ pub fn tagLinesChanged(w: *Widget, tag: *const tags_mod.Tag, first: u32, last: u
 /// estimates also for a tag of no option of the layout, for a change of
 /// such an option.
 pub fn tagRangesChanged(w: *Widget, tag: *const tags_mod.Tag, force: bool) void {
-    if (force or tag.affectsLayout()) for (tag.ranges.items) |r| textview.noteEdit(w, r.a.line, r.z.line - r.a.line + 1, r.z.line - r.a.line + 1);
+    if (force or tag.affectsLayout()) {
+        for (tag.ranges.items) |r| textview.noteEdit(w, r.a.line, r.z.line - r.a.line + 1, r.z.line - r.a.line + 1);
+    } else for (tag.ranges.items) |r| textdebug.redrawRange(w, r.a, r.z);
     repaint(w);
     texttag.queuePick(w);
 }
@@ -1321,6 +1331,7 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             var p = try getIndex(w, it, argv[4]);
             // The mark `insert` stays before the last newline.
             if (std.mem.eql(u8, name, "insert") and p.line >= d.buf.lineCount()) p = d.buf.last();
+            if (std.mem.eql(u8, name, "insert")) if (d.buf.getMark("insert")) |m| textdebug.insertMoved(w, m.pos, p);
             d.buf.setMark(name, p, null) catch return it.fail("out of memory", .{});
             if (std.mem.eql(u8, name, "insert")) repaint(w);
             return Value.empty;
