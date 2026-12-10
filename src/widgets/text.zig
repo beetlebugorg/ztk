@@ -460,6 +460,9 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     textdebug.relayoutAll(w);
     // The state gives `:disabled` to the styles and to the accessible node.
     w.state.disabled = disabled(w);
+    // A new scroll command gets the view at the next redisplay, as in Tk.
+    if (std.mem.indexOfScalar(usize, changed_opts, options.index(w, "-yscrollcommand")) != null) data(w).vy.reported = .{ -1, -1 };
+    if (std.mem.indexOfScalar(usize, changed_opts, options.index(w, "-xscrollcommand")) != null) data(w).vx.reported = .{ -1, -1 };
     const undo_i = options.index(w, "-undo");
     if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) {
         const v = options.get(w, "-undo").value;

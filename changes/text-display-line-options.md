@@ -1,0 +1,5 @@
+- **Each display line of a text has its own justification, margin, and spacing**: as in Tk, `-justify`, `-lmargin2`, and `-spacing2` of a tag come from the first character of each display line that is not elided, and half of `-spacing2` goes above a display line and half below it. A tab of a display line that is not justified left has no width.
+- **`dlineinfo` of a text follows Tk at the right edge**: the width of a display line that wraps ends at the right edge of the text.
+- **A text gives a new scroll command the view**: after a change of `-xscrollcommand` or `-yscrollcommand`, the command gets the view at the next redisplay.
+- **A point left of a text is its left edge**: `@x,y` with x left of the content gives the first character that shows on the line.
+- textDisp.test passes 335 of its tests (322 before).

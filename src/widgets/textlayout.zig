@@ -30,9 +30,11 @@
 //! after a tentative tab width, as in Tk, and a tab that reaches the end
 //! of the line ends it.
 //!
-//! The paragraph options (the margins, the spacing, `-justify`, `-wrap`,
-//! and `-tabs`) come from the tags of the first character of the line,
-//! and else from the widget. `-spacing1` goes above the first display
+//! The paragraph options (the margins, the spacing, `-wrap`, and
+//! `-tabs`) come from the tags of the first character of the line, and
+//! else from the widget. `-lmargin2`, `-spacing2`, and `-justify` come
+//! from the first character of each display line that is not elided. A
+//! tab of a display line that is not justified left has no width. `-spacing1` goes above the first display
 //! line, `-spacing2` between display lines, and `-spacing3` below the
 //! last one.
 //! Copyright (c) 2026 Jeremy Collins
@@ -85,12 +87,9 @@ pub const Wrap = enum(u8) { char = 0, none = 1, word = 2 };
 
 const ParaOpts = struct {
     lm1: i32 = 0,
-    lm2: i32 = 0,
     rm: i32 = 0,
     sp1: i32 = 0,
-    sp2: i32 = 0,
     sp3: i32 = 0,
-    justify: u8 = 0,
     wrap: Wrap = .char,
     tabs: []const u8 = "",
     /// `-tabstyle wordprocessor`: a tab goes to the next stop after the
@@ -107,7 +106,6 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
     const d = text.data(w);
     var o: ParaOpts = .{
         .sp1 = text.int(w, "-spacing1"),
-        .sp2 = text.int(w, "-spacing2"),
         .sp3 = text.int(w, "-spacing3"),
     };
     const wv = options.get(w, "-wrap").value;
@@ -120,18 +118,41 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
     for (d.buf.tags.order.items) |tag| {
         if (!tag.has(start)) continue;
         if (pixelsOf(tag.get(T.lmargin1))) |v| o.lm1 = v;
-        if (pixelsOf(tag.get(T.lmargin2))) |v| o.lm2 = v;
         if (pixelsOf(tag.get(T.rmargin))) |v| o.rm = v;
         if (pixelsOf(tag.get(T.spacing1))) |v| o.sp1 = v;
-        if (pixelsOf(tag.get(T.spacing2))) |v| o.sp2 = v;
         if (pixelsOf(tag.get(T.spacing3))) |v| o.sp3 = v;
-        if (tag.get(T.justify) == .word) o.justify = tag.get(T.justify).word;
         // The words of the tag option `-wrap` are char, none, word, and "".
         if (tag.get(T.wrap) == .word and tag.get(T.wrap).word < 3) o.wrap = @fromBackingInt(@intCast(tag.get(T.wrap).word));
         if (tag.isSet(T.tabs)) o.tabs = tag.text[@backingInt(T.tabs)];
         // The words of the tag option `-tabstyle` are tabular,
         // wordprocessor, and "".
         if (tag.get(T.tabstyle) == .word and tag.get(T.tabstyle).word < 2) o.wordprocessor = tag.get(T.tabstyle).word == 1;
+    }
+    return o;
+}
+
+/// The options of a display line that come from its first character
+/// that is not elided, as in Tk: `-lmargin2`, `-spacing2`, and `-justify` (left, center,
+/// right as 0, 1, 2).
+const DLineOpts = struct { lm2: i32 = 0, sp2: i32, justify: u8 = 0 };
+
+/// The first character in `c0..c1` that is not elided, or `c0`.
+fn firstShown(runs: []const Run, chars: []const Char, c0: u32, c1: u32) u32 {
+    var c = c0;
+    while (c < c1 and c < chars.len) : (c += 1) {
+        if (!runs[chars[c].run].attrs.elide) return c;
+    }
+    return c0;
+}
+
+fn dlineOpts(w: *Widget, line: u32, ch: u32) DLineOpts {
+    const at: Pos = .{ .line = line, .ch = ch };
+    var o: DLineOpts = .{ .sp2 = text.int(w, "-spacing2") };
+    for (text.data(w).buf.tags.order.items) |tag| {
+        if (!tag.has(at)) continue;
+        if (pixelsOf(tag.get(T.lmargin2))) |v| o.lm2 = v;
+        if (pixelsOf(tag.get(T.spacing2))) |v| o.sp2 = v;
+        if (tag.get(T.justify) == .word) o.justify = tag.get(T.justify).word;
     }
     return o;
 }
@@ -408,7 +429,8 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     var d0: u32 = 0;
     var first = true;
     while (true) {
-        const margin: f32 = @floatFromInt(if (first) o.lm1 else o.lm2);
+        const lo = dlineOpts(w, line, firstShown(runs, chars, d0, n));
+        const margin: f32 = @floatFromInt(if (first) o.lm1 else lo.lm2);
         var x = margin;
         var i = d0;
         var brk: ?u32 = null;
@@ -416,7 +438,11 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         var tab_fit: ?u32 = null;
         while (i < n) : (i += 1) {
             const forced = tab_fit == i;
-            if (chars[i].tab) {
+            // A tab of a display line that is not justified left has no
+            // width, as in Tk.
+            if (chars[i].tab and lo.justify != 0) {
+                chars[i].adv = 0;
+            } else if (chars[i].tab) {
                 const t = tabAdvance(w, o, s, runs, chars, byte_of, i, tab_k, x, limit);
                 chars[i].adv = t.adv;
                 tab_fit = t.fit;
@@ -453,15 +479,20 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         first = false;
     }
     // The vertical places and the justification of the display lines.
+    // Half of the `-spacing2` of a display line goes above it and half
+    // below it, as in Tk.
     var y: i32 = o.sp1;
     var width: i32 = 0;
+    var below: i32 = 0;
     for (lines.items, 0..) |*dl, k| {
-        if (k > 0) y += o.sp2;
+        const lo = dlineOpts(w, line, firstShown(runs, chars, dl.c0, dl.c1));
+        if (k > 0) y += below + @divTrunc(lo.sp2 + 1, 2);
+        below = @divTrunc(lo.sp2, 2);
         dl.y = y;
         y += dl.h;
         const room = @as(i32, @intFromFloat(limit)) - (dl.x + dl.w);
         // The values of `options.Justify`: left, center, right.
-        const shift: i32 = switch (o.justify) {
+        const shift: i32 = switch (lo.justify) {
             1 => @max(@divTrunc(room, 2), 0),
             2 => @max(room, 0),
             else => 0,

@@ -963,11 +963,6 @@ text.test	skip	text-15.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
-textDisp.test	fail	textDisp-2.16	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.17	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.20	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.23	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.26	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-3.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-4.20	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-4.21	1	bug	a difference from wish with no rule
@@ -993,14 +988,11 @@ textDisp.test	fail	textDisp-11.19	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.7	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.8	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.9	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-14.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-14.14	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-16.41	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-16.42	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-16.43	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-16.44	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-17.10	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.10.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.13	1	bug	a difference from wish with no rule
@@ -1017,13 +1009,8 @@ textDisp.test	fail	textDisp-19.11.23	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.17	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.18	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.19	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.4	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-21.3	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-22.10	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-22.11	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-24.24	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule

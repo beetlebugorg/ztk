@@ -334,7 +334,8 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
     // A point above the content gives the left edge of the top display line,
     // as in Tk: a drag above the window selects to the start (text.test
     // 38.1).
-    const px = if (y < c.y) xoff else x - c.x + xoff;
+    // A point left of the content counts as the left edge of the content.
+    const px = if (y < c.y) xoff else @max(x, c.x) - c.x + xoff;
     return .{ .line = line, .ch = tl.charAtX(w, para.lines[k], line, px, a) };
 }
 
@@ -603,7 +604,12 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
     // shows, as in Tk.
     const bottom: i64 = c.y + c.h;
     if (line) {
-        return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, pl.dl.w, @min(pl.dl.h, bottom - top), pl.dl.ascent });
+        // A wrapped display line ends at the right edge: the space at its
+        // wrap that goes past the edge does not count, as in Tk.
+        const wv = options.get(w, "-wrap").value;
+        const wraps = !(wv == .word and wv.word == 1);
+        const lw: i64 = if (wraps) @min(pl.dl.w, c.x + c.w - (c.x + pl.dl.x - xoff)) else pl.dl.w;
+        return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, @max(lw, 0), @min(pl.dl.h, bottom - top), pl.dl.ascent });
     }
     // An embed gives the box of its window or image.
     // As a character, an embed at the end of a wrapped display line
