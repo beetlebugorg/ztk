@@ -217,7 +217,55 @@ pub const WidgetEvent = struct {
     /// in the high 16 bits and the pixels down in the low 16 bits, each
     /// positive toward the start of the view (`tk::PreciseScrollDeltas`).
     touch: i32 = 0,
+    /// The fields of `event generate` that no event of a backend has:
+    /// `%a`, `%B`, `%c` of Expose, `%d` and `%m` of Enter, Leave, FocusIn,
+    /// and FocusOut, `%f`, `%o`, `%p`, `%R`, `%S`, `%E`, and the `%s` of
+    /// Visibility. Empty or null: the substitution as before.
+    above: []const u8 = "",
+    border: ?i32 = null,
+    expose_count: ?i32 = null,
+    detail: []const u8 = "",
+    mode: []const u8 = "",
+    focus: ?bool = null,
+    override: ?bool = null,
+    place: []const u8 = "",
+    root_id: []const u8 = "",
+    sub_id: []const u8 = "",
+    send_event: bool = false,
+    state_name: []const u8 = "",
 };
+
+/// The name of an event type in a pattern, such as `Key` or `Button`.
+pub fn typeName(t: EventType) []const u8 {
+    return switch (t) {
+        .key_press => "Key",
+        .key_release => "KeyRelease",
+        .button_press => "Button",
+        .button_release => "ButtonRelease",
+        .motion => "Motion",
+        .enter => "Enter",
+        .leave => "Leave",
+        .focus_in => "FocusIn",
+        .focus_out => "FocusOut",
+        .destroy => "Destroy",
+        .unmap => "Unmap",
+        .map => "Map",
+        .configure => "Configure",
+        .mouse_wheel => "MouseWheel",
+        .virtual => "",
+        .visibility => "Visibility",
+        .expose => "Expose",
+        .create => "Create",
+        .reparent => "Reparent",
+        .gravity => "Gravity",
+        .circulate => "Circulate",
+        .property => "Property",
+        .colormap => "Colormap",
+        .activate => "Activate",
+        .touchpad_scroll => "TouchpadScroll",
+        .deactivate => "Deactivate",
+    };
+}
 
 /// The `%D` of `<TouchpadScroll>` for deltas in pixels.
 pub fn packTouch(dx: i32, dy: i32) i32 {
@@ -538,35 +586,7 @@ fn writePattern(w: *std.Io.Writer, p: Pattern) !void {
         4 => try w.writeAll("Quadruple-"),
         else => {},
     }
-    const type_text: []const u8 = switch (p.type) {
-        .key_press => "Key",
-        .key_release => "KeyRelease",
-        .button_press => "Button",
-        .button_release => "ButtonRelease",
-        .motion => "Motion",
-        .enter => "Enter",
-        .leave => "Leave",
-        .focus_in => "FocusIn",
-        .focus_out => "FocusOut",
-        .destroy => "Destroy",
-        .unmap => "Unmap",
-        .map => "Map",
-        .configure => "Configure",
-        .mouse_wheel => "MouseWheel",
-        .virtual => "",
-        .visibility => "Visibility",
-        .expose => "Expose",
-        .create => "Create",
-        .reparent => "Reparent",
-        .gravity => "Gravity",
-        .circulate => "Circulate",
-        .property => "Property",
-        .colormap => "Colormap",
-        .activate => "Activate",
-        .touchpad_scroll => "TouchpadScroll",
-        .deactivate => "Deactivate",
-    };
-    try w.writeAll(type_text);
+    try w.writeAll(typeName(p.type));
     if (p.detail != 0) {
         if (isButtonType(p.type)) {
             try w.print("-{d}", .{p.detail});
@@ -755,8 +775,10 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
         const is_key = isKeyType(ev.type);
         const is_button = isButtonType(ev.type);
         const wheel = ev.type == .mouse_wheel or ev.type == .touchpad_scroll;
-        const has_xy = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .configure or ev.type == .virtual;
-        const has_state = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave;
+        const has_xy = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .configure or ev.type == .virtual or ev.type == .expose or ev.type == .gravity or ev.type == .reparent or ev.type == .create;
+        const has_state = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .virtual;
+        const has_size = ev.type == .configure or ev.type == .expose or ev.type == .create;
+        const crossing = ev.type == .enter or ev.type == .leave or ev.type == .focus_in or ev.type == .focus_out;
         switch (f) {
             '%' => try out.append(gpa, '%'),
             'W' => try appendQuoted(gpa, &out, ev.widget.path),
@@ -767,28 +789,37 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
             'Y' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_y +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).y}) else try out.appendSlice(gpa, "??"),
             'b' => if (is_button) try out.print(gpa, "{d}", .{ev.button}) else try out.appendSlice(gpa, "??"),
             'k' => if (is_key) try out.print(gpa, "{d}", .{ev.keycode}) else try out.appendSlice(gpa, "??"),
-            'K' => if (is_key) {
+            // A key with no key symbol, such as one of `-keycode -1`, is "??".
+            'K' => if (is_key and ev.keysym == 0) try out.appendSlice(gpa, "??") else if (is_key) {
                 if (keysym.toName(ev.keysym)) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
             'A' => if (is_key) try appendQuoted(gpa, &out, ev.text) else try out.appendSlice(gpa, "??"),
-            's' => if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
-            't' => if (has_state) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
+            's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
+            't' => if (has_state or ev.type == .property) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
             'T' => try out.print(gpa, "{d}", .{@backingInt(ev.type)}),
-            'h' => if (ev.type == .configure) try out.print(gpa, "{d}", .{ev.height}) else try out.appendSlice(gpa, "??"),
-            'w' => if (ev.type == .configure) try out.print(gpa, "{d}", .{ev.width}) else try out.appendSlice(gpa, "??"),
+            'h' => if (has_size) try out.print(gpa, "{d}", .{ev.height}) else try out.appendSlice(gpa, "??"),
+            'w' => if (has_size) try out.print(gpa, "{d}", .{ev.width}) else try out.appendSlice(gpa, "??"),
             '#' => try out.print(gpa, "{d}", .{ev.serial}),
             // The send_event field of bind.n: 0, as ztk sends no events
             // of other clients.
-            'E' => try out.append(gpa, '0'),
+            'E' => try out.append(gpa, if (ev.send_event) '1' else '0'),
             // The focus field of an Enter or Leave event.
-            'f' => if (ev.type == .enter or ev.type == .leave) try out.append(gpa, '0') else try out.appendSlice(gpa, "??"),
+            'f' => if (ev.type == .enter or ev.type == .leave) try out.append(gpa, if (ev.focus orelse false) '1' else '0') else try out.appendSlice(gpa, "??"),
+            'a' => if (ev.above.len > 0) try out.appendSlice(gpa, ev.above) else try out.append(gpa, f),
+            'B' => if (ev.border) |b| try out.print(gpa, "{d}", .{b}) else try out.append(gpa, f),
+            'c' => if (ev.expose_count) |c2| try out.print(gpa, "{d}", .{c2}) else try out.append(gpa, f),
+            'm' => if (ev.mode.len > 0) try out.appendSlice(gpa, ev.mode) else try out.append(gpa, f),
+            'o' => if (ev.override) |o| try out.append(gpa, if (o) '1' else '0') else try out.append(gpa, f),
+            'p' => if (ev.place.len > 0) try out.appendSlice(gpa, ev.place) else try out.append(gpa, f),
+            'R' => if (ev.root_id.len > 0) try out.appendSlice(gpa, ev.root_id) else if (has_state) try out.append(gpa, f) else try out.appendSlice(gpa, "??"),
+            'S' => if (ev.sub_id.len > 0) try out.appendSlice(gpa, ev.sub_id) else if (has_state) try out.append(gpa, f) else try out.appendSlice(gpa, "??"),
             'N' => if (is_key) try out.print(gpa, "{d}", .{ev.keysym}) else try out.appendSlice(gpa, "??"),
             'D' => if (ev.type == .touchpad_scroll) {
                 try out.print(gpa, "{d}", .{ev.touch});
             } else if (wheel) {
                 if (ev.delta == @trunc(ev.delta)) try out.print(gpa, "{d}", .{@as(i64, @intFromFloat(ev.delta))}) else try out.print(gpa, "{d}", .{ev.delta});
             } else if (ev.type == .virtual) try appendQuoted(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
-            'd' => if (ev.type == .virtual) try appendQuoted(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
+            'd' => if (crossing and ev.detail.len > 0) try out.appendSlice(gpa, ev.detail) else if (ev.type == .virtual) try appendQuoted(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
             else => try out.append(gpa, f),
         }
     }

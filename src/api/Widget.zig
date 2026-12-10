@@ -204,6 +204,19 @@ pub fn eventGenerate(w: Widget, opts: types.EventGenerate) Error!void {
         .data = opts.data,
         .when = opts.when,
         .warp = opts.warp,
+        .above = opts.above,
+        .borderwidth = opts.borderwidth,
+        .count = opts.count,
+        .detail = opts.detail,
+        .focus = opts.focus,
+        .mode = opts.mode,
+        .override = opts.override,
+        .place = opts.place,
+        .root = opts.root,
+        .sendevent = opts.sendevent,
+        .serial = opts.serial,
+        .subwindow = opts.subwindow,
+        .window = opts.window,
     }, buf[4..]);
     _ = try w.ui.call(buf[0 .. 4 + ps.len]);
 }

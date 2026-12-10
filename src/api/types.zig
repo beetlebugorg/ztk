@@ -120,6 +120,32 @@ pub const EventGenerate = struct {
     when: ?[]const u8 = null,
     /// Moves the pointer to x and y.
     warp: ?bool = null,
+    /// The window id of the sibling below the window (%a).
+    above: ?[]const u8 = null,
+    /// The border width of the window (%B).
+    borderwidth: ?i32 = null,
+    /// The count of Expose events that follow (%c).
+    count: ?i32 = null,
+    /// The detail of a crossing or focus event, such as "NotifyAncestor" (%d).
+    detail: ?[]const u8 = null,
+    /// Whether the window has the focus (%f).
+    focus: ?bool = null,
+    /// The mode of a crossing or focus event, such as "NotifyNormal" (%m).
+    mode: ?[]const u8 = null,
+    /// The override-redirect flag (%o).
+    override: ?bool = null,
+    /// "PlaceOnTop" or "PlaceOnBottom" (%p).
+    place: ?[]const u8 = null,
+    /// The root window, a path or an id (%R).
+    root: ?[]const u8 = null,
+    /// The send_event flag (%E).
+    sendevent: ?bool = null,
+    /// The serial number of the event (%#).
+    serial: ?i32 = null,
+    /// The subwindow, a path or an id (%S).
+    subwindow: ?[]const u8 = null,
+    /// The window of a Configure, Map, or other structure event (%W).
+    window: ?[]const u8 = null,
 };
 
 /// The text of `clipboard append`.

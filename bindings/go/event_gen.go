@@ -20,19 +20,32 @@ import "unsafe"
 // "<Button-1>" or "<<Changed>>".
 // A nil field keeps its value.
 type EventGenerate struct {
-	X      *int
-	Y      *int
-	Rootx  *int
-	Rooty  *int
-	Button *int
-	Keysym *string
-	Delta  *int
-	State  *int
-	Width  *int
-	Height *int
-	Data   *string
-	When   *string
-	Warp   *bool
+	X           *int
+	Y           *int
+	Rootx       *int
+	Rooty       *int
+	Button      *int
+	Keysym      *string
+	Delta       *int
+	State       *int
+	Width       *int
+	Height      *int
+	Data        *string
+	When        *string
+	Warp        *bool
+	Above       *string
+	Borderwidth *int
+	Count       *int
+	Detail      *string
+	Focus       *bool
+	Mode        *string
+	Override    *bool
+	Place       *string
+	Root        *string
+	Sendevent   *bool
+	Serial      *int
+	Subwindow   *string
+	Window      *string
 }
 
 func (o EventGenerate) c(u *App) (*C.ztk_event_generate_options, error) {
@@ -86,6 +99,51 @@ func (o EventGenerate) c(u *App) (*C.ztk_event_generate_options, error) {
 	if o.Warp != nil {
 		c.set_warp = true
 		c.warp = C.bool(*o.Warp)
+	}
+	if o.Above != nil {
+		c.above = ps.str(*o.Above)
+	}
+	if o.Borderwidth != nil {
+		c.set_borderwidth = true
+		c.borderwidth = C.int64_t(*o.Borderwidth)
+	}
+	if o.Count != nil {
+		c.set_count = true
+		c.count = C.int64_t(*o.Count)
+	}
+	if o.Detail != nil {
+		c.detail = ps.str(*o.Detail)
+	}
+	if o.Focus != nil {
+		c.set_focus = true
+		c.focus = C.bool(*o.Focus)
+	}
+	if o.Mode != nil {
+		c.mode = ps.str(*o.Mode)
+	}
+	if o.Override != nil {
+		c.set_override = true
+		c.override = C.bool(*o.Override)
+	}
+	if o.Place != nil {
+		c.place = ps.str(*o.Place)
+	}
+	if o.Root != nil {
+		c.root = ps.str(*o.Root)
+	}
+	if o.Sendevent != nil {
+		c.set_sendevent = true
+		c.sendevent = C.bool(*o.Sendevent)
+	}
+	if o.Serial != nil {
+		c.set_serial = true
+		c.serial = C.int64_t(*o.Serial)
+	}
+	if o.Subwindow != nil {
+		c.subwindow = ps.str(*o.Subwindow)
+	}
+	if o.Window != nil {
+		c.window = ps.str(*o.Window)
 	}
 	return c, nil
 }

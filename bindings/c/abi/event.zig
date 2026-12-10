@@ -38,6 +38,25 @@ pub const ztk_event_generate_options = extern struct {
     when: ?[*:0]const u8 = null,
     set_warp: bool = false,
     warp: bool = false,
+    above: ?[*:0]const u8 = null,
+    set_borderwidth: bool = false,
+    borderwidth: i64 = 0,
+    set_count: bool = false,
+    count: i64 = 0,
+    detail: ?[*:0]const u8 = null,
+    set_focus: bool = false,
+    focus: bool = false,
+    mode: ?[*:0]const u8 = null,
+    set_override: bool = false,
+    override: bool = false,
+    place: ?[*:0]const u8 = null,
+    root: ?[*:0]const u8 = null,
+    set_sendevent: bool = false,
+    sendevent: bool = false,
+    set_serial: bool = false,
+    serial: i64 = 0,
+    subwindow: ?[*:0]const u8 = null,
+    window: ?[*:0]const u8 = null,
 };
 
 pub fn event_generatePairs(ui: *Ui, o: *const ztk_event_generate_options, ws: *Words) ztk.abi.Error!void {
@@ -54,6 +73,19 @@ pub fn event_generatePairs(ui: *Ui, o: *const ztk_event_generate_options, ws: *W
     if (o.data) |s| try ws.pair("-data", try words.own(ui, s));
     if (o.when) |s| try ws.pair("-when", try words.own(ui, s));
     if (o.set_warp) try ws.pair("-warp", .{ .int = @intFromBool(o.warp) });
+    if (o.above) |s| try ws.pair("-above", try words.own(ui, s));
+    if (o.set_borderwidth) try ws.pair("-borderwidth", .{ .int = o.borderwidth });
+    if (o.set_count) try ws.pair("-count", .{ .int = o.count });
+    if (o.detail) |s| try ws.pair("-detail", try words.own(ui, s));
+    if (o.set_focus) try ws.pair("-focus", .{ .int = @intFromBool(o.focus) });
+    if (o.mode) |s| try ws.pair("-mode", try words.own(ui, s));
+    if (o.set_override) try ws.pair("-override", .{ .int = @intFromBool(o.override) });
+    if (o.place) |s| try ws.pair("-place", try words.own(ui, s));
+    if (o.root) |s| try ws.pair("-root", try words.own(ui, s));
+    if (o.set_sendevent) try ws.pair("-sendevent", .{ .int = @intFromBool(o.sendevent) });
+    if (o.set_serial) try ws.pair("-serial", .{ .int = o.serial });
+    if (o.subwindow) |s| try ws.pair("-subwindow", try words.own(ui, s));
+    if (o.window) |s| try ws.pair("-window", try words.own(ui, s));
 }
 
 export fn ztk_bind(ui: *Ui, w: u64, sequence: [*:0]const u8, command: Ui.EventCallback, command_data: ?*anyopaque) c_int {

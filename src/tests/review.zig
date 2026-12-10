@@ -183,7 +183,9 @@ test "review B6: event generate with a huge coordinate" {
     defer h.deinit();
     _ = try h.eval("bind . <1> {set got %x}; event generate . <1> -x 99999999999");
     try t.expectEqualStrings("16777216", try h.eval("set got"));
-    _ = try h.eval("event generate . <1> -y -99999999999 -width 99999999999 -height 99999999999 -rootx 99999999999 -rooty 99999999999");
+    _ = try h.eval("event generate . <1> -y -99999999999 -rootx 99999999999 -rooty 99999999999");
+    // A Button event accepts no -width, as in Tk: a Configure event does.
+    _ = try h.eval("event generate . <Configure> -width 99999999999 -height 99999999999");
 }
 
 test "review B6: a CSS min-width of 1e30px" {

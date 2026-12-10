@@ -1,0 +1,3 @@
+- `event generate` has the options -above, -borderwidth, -count, -detail, -focus, -mode, -override, -place, -root, -sendevent, -serial, -subwindow, and -window, and the bindings get them in %a, %B, %c, %d, %f, %m, %o, %p, %R, %S, %E, %#, and %W, as in Tk.
+- `event generate` checks each option against the type of the event, and gives the messages of Tk for a bad window, a bad screen distance, a bad keysym, and a bad value of -detail, -mode, -place, -state, and -when. `-when head`, `mark`, and `tail` queue the event, and `-time current` gives the current time.
+- The window of `event generate` can be an id of `winfo id`.
