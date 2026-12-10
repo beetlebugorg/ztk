@@ -2295,6 +2295,21 @@ test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, an
     try t.expect(std.mem.startsWith(u8, pdf, "%PDF-"));
 }
 
+test "canvas: snap to corners, crossings, base lines, and a moving box" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create rectangle 10 10 50 50; .c create line 0 30 100 30; .c create text 100 100 -text Hello -anchor nw; .c create polygon 150 10 190 10 170 50");
+    try t.expectEqualStrings("50.0 10.0 corner", try h.eval("set d [.c snap 49 12]; list [dict get $d x] [dict get $d y] [dict get $d kind]"));
+    try t.expectEqualStrings("10.0 30.0 crossing", try h.eval("set d [.c snap 11 32 -targets crossing]; list [dict get $d x] [dict get $d y] [dict get $d kind]"));
+    try t.expectEqualStrings("170.0 10.0 4", try h.eval("set d [.c snap 170 11 -targets midpoint]; list [dict get $d x] [dict get $d y] [dict get $d item]"));
+    try t.expectEqualStrings("baseline 3", try h.eval("set d [.c snap 120 115 -targets baseline]; list [dict get $d kind] [dict get $d item]"));
+    try t.expectEqualStrings("2.0 2.0", try h.eval("set d [.c snap 0 0 -box {48 48 58 58} -exclude 4]; list [dict get $d dx] [dict get $d dy]"));
+    try t.expectEqualStrings("", try h.eval(".c snap 250 150"));
+    // The radius is in window pixels: a zoom of 2 halves it in canvas units.
+    try t.expectEqualStrings("{} corner", try h.eval(".c configure -zoom 2; list [.c snap 46 12 -targets corner] [dict get [.c snap 48 12 -targets corner] kind]"));
+}
+
 test "ztk::canvas: selection, move, scale by a handle, marquee, and the history" {
     var h: Harness = undefined;
     try h.init();

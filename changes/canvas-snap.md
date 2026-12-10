@@ -1,0 +1,1 @@
+- **`canvas snap`:** `CANVAS snap X Y ?options?` gives the best snap of a point to the items near it: the points, the middles, the corners, the edge centers, the centers, the crossings, the nearest point of an outline, and the base lines of texts. `-box` snaps a moving box and gives `dx` and `dy`. The geometry is in the draw API (`src/draw/snap.zig`) (#1272).
