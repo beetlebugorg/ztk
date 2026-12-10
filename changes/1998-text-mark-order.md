@@ -1,0 +1,1 @@
+- The marks of a text widget at one index are in the order of Tk 8.6: a mark that `mark set` places comes before the other marks there, `insert` comes before `current`, and the marks that a delete moves keep their order after the marks at the start of the range. `mark next`, `mark previous`, and `dump` use this order. `dump` to `end` gives the tag ends and the marks at `end`.

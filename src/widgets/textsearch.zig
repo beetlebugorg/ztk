@@ -415,6 +415,23 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             }
         }
     }
+    // A range to `end` gives the tag ends and the marks at `end` too.
+    const end = d.buf.end();
+    if (!p2.lt(end) and p1.lt(end)) {
+        var b: [32]u8 = undefined;
+        const at = try a.dupe(u8, index.format(&b, d.buf, end));
+        if (want_tag) for (d.buf.tags.order.items) |tag| for (tag.ranges.items) |r| if (!r.z.lt(end)) {
+            try out.appendSlice(a, &.{ .{ .str = "tagoff" }, .{ .str = tag.name }, .{ .str = at } });
+        };
+        if (want_mark) {
+            var after: ?buffer.Mark = null;
+            while (d.buf.nextMark(end, after)) |name| {
+                const m = d.buf.getMark(name).?;
+                try out.appendSlice(a, &.{ .{ .str = "mark" }, .{ .str = try a.dupe(u8, name) }, .{ .str = at } });
+                after = m;
+            }
+        }
+    }
     if (command) |cmd| {
         var k: usize = 0;
         while (k + 3 <= out.items.len) : (k += 3) {
