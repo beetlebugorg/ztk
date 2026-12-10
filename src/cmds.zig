@@ -223,6 +223,13 @@ fn cmdExit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     if (argv.len > 2) return it.wrongArgs("exit ?returnCode?");
     const code: i64 = if (argv.len == 2) try it.int(argv[1]) else 0;
     const f = app.on_exit orelse return it.fail("exit is not available here", .{});
+    // As the exit handler of Tk, the first exit destroys the windows, so
+    // their Destroy bindings run. An exit in one of them ends the process
+    // with its own code (window.test 2.9 and 2.11).
+    if (!app.exiting) if (app.root) |root| if (root.alive()) {
+        app.exiting = true;
+        widget.destroy(root);
+    };
     f(@intCast(std.math.clamp(code, 0, 255)));
 }
 
