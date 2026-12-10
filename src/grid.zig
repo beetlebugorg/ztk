@@ -798,13 +798,13 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
 /// the words. `first_window` is the first window of `words`. The typed
 /// path of the C ABI calls it too (src/abi_fast.zig).
 pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *Widget, o: Opts) ztcl.Error!Value {
-    const container = o.in orelse (first_window.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.path}));
+    const container = o.in orelse rememberedIn(first_window) orelse (first_window.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.path}));
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] != '.') continue;
         const w = app.find(s).?;
         if (w == container) return it.fail("window can't be managed in itself", .{});
-        if (!isDescendant(container, w.parent.?)) return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
+        if (!isDescendant(container, w.parent.?) or container.toplevel() != w.toplevel()) return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
         // A management loop: the container is placed by this widget.
         var up: ?*Widget = container;
         while (up) |x| {
@@ -825,6 +825,8 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
     const gpa = app.gpa;
     var col: i64 = 0;
     const row_default: i64 = o.row orelse nextRow(cont);
+    // A word after a window goes on its row, after its columns.
+    var row_cur: i64 = row_default;
     var prev: ?*Widget = null;
     var i: usize = 0;
     while (i < words.len) : (i += 1) {
@@ -835,11 +837,12 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 const p = prev orelse return it.fail("can't use '-' as the first argument", .{});
                 const cell = cellOf(p).?;
                 if (cell.columnspan < 10000) cell.columnspan += 1;
+                try checkBounds(it, cell);
                 col += 1;
             },
             '^' => {
                 // Extend the widget in the row above.
-                const r = row_default;
+                const r = row_cur;
                 var above: ?*Widget = null;
                 for (cont.slaves.items) |sl| {
                     const cell = cellOf(sl).?;
@@ -849,6 +852,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 const a = above orelse return it.fail("can't find slave to extend with \"^\"", .{});
                 const cell = cellOf(a).?;
                 cell.rowspan = @intCast(@min(r - cell.row + 1, 10000));
+                try checkBounds(it, cell);
                 col += 1;
                 container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             },
@@ -892,6 +896,15 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 if (o.ipadx) |v| cell.ipadx = v;
                 if (o.ipady) |v| cell.ipady = v;
                 if (o.sticky) |v| cell.sticky = v;
+                // The "-" words that follow count in the bounds.
+                const full = cell.*;
+                cell.columnspan = @intCast(@min(@as(usize, cell.columnspan) + extend, 10000));
+                checkBounds(it, cell) catch |e| {
+                    cell.* = full;
+                    if (fresh and !cell.managed) dropCell(w);
+                    return e;
+                };
+                cell.columnspan = full.columnspan;
                 cell.in = container;
                 if (!cell.managed) {
                     cell.managed = true;
@@ -902,7 +915,8 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 w.forgotten = false;
                 // The widget follows the container, so its map state follows.
                 w.dirty.layout = true;
-                col += cell.columnspan;
+                col = @as(i64, cell.column) + cell.columnspan;
+                row_cur = cell.row;
                 prev = w;
                 // The "-" words that follow add to the span.
                 if (extend > 0) {
@@ -916,6 +930,27 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         }
     }
     return Value.empty;
+}
+
+/// The highest end of a span of rows or columns, as in Tk.
+fn checkBounds(it: *ztcl.Interp, cell: *const Cell) ztcl.Error!void {
+    if (@as(i64, cell.column) + cell.columnspan >= max_index) return it.fail("column out of bounds", .{});
+    if (@as(i64, cell.row) + cell.rowspan >= max_index) return it.fail("row out of bounds", .{});
+}
+
+/// The container of a widget that grid manages or that `grid remove`
+/// took out, while it is alive: a new `grid` keeps it with no -in.
+fn rememberedIn(w: *Widget) ?*Widget {
+    const cell = cellOf(w) orelse return null;
+    return if (holds(w.toplevel(), cell.in)) cell.in else null;
+}
+
+/// True when `x` is `top` or a widget under it. Compares the pointers
+/// only, so a container that was deleted is never read.
+fn holds(top: *const Widget, x: *const Widget) bool {
+    if (top == x) return true;
+    for (top.children.items) |k| if (holds(k, x)) return true;
+    return false;
 }
 
 fn forgetCmd(it: *ztcl.Interp, app: *App, args: []const Value, free_cell: bool) ztcl.Error!Value {
@@ -988,6 +1023,8 @@ fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const 
         } else if (std.mem.eql(u8, name, "-column")) {
             want_col = try it.int(args[i + 1]);
         } else return it.fail("bad option \"{s}\": must be -column or -row", .{name});
+        const v = (if (name[1] == 'r') want_row else want_col).?;
+        if (v < 0) return it.fail("{d} is an invalid value: should NOT be < 0", .{v});
     }
     const a = it.alloc();
     var list: std.ArrayListUnmanaged(Value) = .empty;
@@ -1072,6 +1109,7 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     const zero: Value = .{ .str = "0 0 0 0" };
     const c = containerOf(w) orelse return zero;
     if (c.slaves.items.len == 0) return zero;
+    measurePending(c);
     var l = computeLayout(w, c, true) catch return error.OutOfMemory;
     defer l.deinit();
     var xa: i32 = 0;
@@ -1079,9 +1117,10 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     var ya: i32 = 0;
     var yb: i32 = l.row_off[l.nrows];
     if (c1) |ci| {
-        const ca = clampIdx(ci, l.ncols);
+        // The two corners can come in any order.
+        const ca = clampIdx(@min(c2.?, ci), l.ncols);
         const cb = clampIdx(@max(c2.?, ci) +| 1, l.ncols);
-        const ra = clampIdx(r1.?, l.nrows);
+        const ra = clampIdx(@min(r2.?, r1.?), l.nrows);
         const rb = clampIdx(@max(r2.?, r1.?) +| 1, l.nrows);
         xa = l.col_off[ca];
         xb = l.col_off[cb];
@@ -1097,6 +1136,7 @@ fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Valu
     const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[1])});
     const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[2])});
     const c = containerOf(w) orelse return .{ .str = "-1 -1" };
+    measurePending(c);
     var l = computeLayout(w, c, true) catch return error.OutOfMemory;
     defer l.deinit();
     const cx = locate(l.col_off, x - l.x0);
@@ -1104,22 +1144,34 @@ fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Valu
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d} {d}", .{ cx, ry }) };
 }
 
+/// The line at `v`: the pixel at the end of a line is still in it, as
+/// in Tk.
 fn locate(off: []const i32, v: i32) i64 {
     if (v < 0) return -1;
     var i: usize = 0;
-    while (i + 1 < off.len) : (i += 1) if (v < off[i + 1]) return @intCast(i);
+    while (i + 1 < off.len) : (i += 1) if (v <= off[i + 1]) return @intCast(i);
     return @intCast(off.len - 1);
 }
+
+/// Measures the content gridded since the last update, so `bbox` and
+/// `location` count it, as Tk does.
+fn measurePending(c: *const Container) void {
+    for (c.slaves.items) |s| if (s.dirty.measure) {
+        s.app.ensureStyle(s);
+        layout.measureNow(s);
+    };
+}
+
+const max_index: i64 = 10000;
 
 const line_names = [_][]const u8{ "-minsize", "-pad", "-uniform", "-weight" };
 const line_list = "-minsize, -pad, -uniform, or -weight";
 
 fn lineValue(it: *ztcl.Interp, l: Line, which: usize) ztcl.Error!Value {
-    _ = it;
     return switch (which) {
         0 => .{ .int = l.minsize },
         1 => .{ .int = l.pad },
-        2 => .{ .str = l.uniform },
+        2 => .{ .str = try it.alloc().dupe(u8, l.uniform) },
         else => .{ .int = l.weight },
     };
 }
@@ -1133,8 +1185,13 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
     const a = it.alloc();
     var indexes: std.ArrayListUnmanaged(usize) = .empty;
     const c0 = containerOf(w);
+    // A retrieval takes only integer indices, as in Tk.
+    const retrieve = args.len <= 3;
+    if (idx_items.len == 0) return it.fail("no {s} indices specified", .{if (axis == .x) "column" else "row"});
     for (idx_items) |iv| {
         const text = try strOf(it, iv);
+        if (retrieve and (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch null) == null)
+            return it.fail("expected integer but got \"{s}\" (when retrieving options only integer indices are allowed)", .{text});
         if (std.mem.eql(u8, text, "all")) {
             if (c0) |c| for (c.slaves.items) |s| {
                 const cell = cellOf(s).?;
@@ -1154,8 +1211,9 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
                 if (args.len <= 3) return it.fail("expected integer but got \"{s}\" (when retrieving options only integer indices are allowed)", .{text});
                 return it.fail("illegal index \"{s}\"", .{text});
             };
-            if (v < 0 or v > 10000) return it.fail("\"{s}\" is out of range", .{text});
-            try addUnique(&indexes, a, @intCast(v));
+            // A retrieval of a line past the last one gives its defaults.
+            if (v < 0 or (v > max_index and !retrieve)) return it.fail("\"{s}\" is out of range", .{text});
+            try addUnique(&indexes, a, @intCast(@min(v, max_index + 1)));
         }
     }
     const opt_args = args[2..];

@@ -322,7 +322,7 @@ command grid {
         synopsis {grid remove WINDOW ?WINDOW ...?}
         summary {Takes widgets out of the grid and off the screen, and keeps their options.}
         description {
-            Each WINDOW leaves the grid and is not shown, as with `grid forget`. The widget keeps its grid options, so a new `grid` call with no options puts it back in the same cell.
+            Each WINDOW leaves the grid and is not shown, as with `grid forget`. The widget keeps its grid options, so a new `grid` call with no options puts it back in the same cell, in the same container of `-in` while that container exists.
         }
         returns {An empty string.}
         see {{grid forget} grid}
@@ -442,7 +442,7 @@ command grid {
         synopsis {grid location CONTAINER X Y}
         summary {Gives the column and the row of the cell at a point of a container.}
         description {
-            X and Y are distances from the top left corner of CONTAINER. A point left of the grid gives the column -1, and a point above the grid gives the row -1.
+            X and Y are distances from the top left corner of CONTAINER. A point left of the grid gives the column -1, and a point above the grid gives the row -1. As in Tk, the pixel at the right or the bottom edge of a cell is still in that cell, and widgets gridded since the last update count.
         }
         returns {A list of two integers: the column and the row.}
         see {{grid bbox}}

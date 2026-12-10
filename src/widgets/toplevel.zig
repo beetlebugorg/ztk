@@ -54,7 +54,7 @@ pub const class: widget.Class = .{ .command = "toplevel", .tk_class = "Toplevel"
 
 /// The class of ".". Its `data` is the platform window.
 /// It has the options of `toplevel`, so `. configure -menu` works.
-pub const root_class: widget.Class = .{ .command = "toplevel", .tk_class = "Toplevel", .role = "window", .is_toplevel = true, .specs = &specs, .configured = configured, .deinit = deinitRoot, .paint = paintBox, .extra_insets = barInsets };
+pub const root_class: widget.Class = .{ .command = "toplevel", .tk_class = "Toplevel", .role = "window", .is_toplevel = true, .specs = &specs, .configured = configured, .deinit = deinitRoot, .measure = measure, .paint = paintBox, .extra_insets = barInsets };
 
 /// The row of a drawn menu bar goes above the content.
 fn barInsets(w: *widget.Widget) geom.Insets {
