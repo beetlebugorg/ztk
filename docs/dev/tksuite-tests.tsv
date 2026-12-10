@@ -5876,22 +5876,22 @@ scrollbar.test	pass	scrollbar-3.22
 scrollbar.test	pass	scrollbar-3.23	
 scrollbar.test	pass	scrollbar-3.24	
 scrollbar.test	pass	scrollbar-3.25	
-scrollbar.test	fail	scrollbar-3.26	code 0/0,2: 0.104167 | want: 0.11976
-scrollbar.test	fail	scrollbar-3.27	code 0/0,2: -0.104167 | want: -0.11976
-scrollbar.test	fail	scrollbar-3.28	code 0/0,2: 0 0.873096 | want: 0 1
+scrollbar.test	pass	scrollbar-3.26	
+scrollbar.test	pass	scrollbar-3.27	
+scrollbar.test	pass	scrollbar-3.28	
 scrollbar.test	pass	scrollbar-3.29	
 scrollbar.test	pass	scrollbar-3.30	
 scrollbar.test	pass	scrollbar-3.31	
 scrollbar.test	pass	scrollbar-3.32	
 scrollbar.test	pass	scrollbar-3.33	
 scrollbar.test	pass	scrollbar-3.34	
-scrollbar.test	fail	scrollbar-3.35	code 0/0,2: 0.0885417 | want: 0.0299401
-scrollbar.test	fail	scrollbar-3.36	code 0/0,2: 0.911458 | want: 0.976048
+scrollbar.test	pass	scrollbar-3.35	
+scrollbar.test	pass	scrollbar-3.36	
 scrollbar.test	skip	scrollbar-3.37	testmetrics
-scrollbar.test	fail	scrollbar-3.38	code 0/0,2: 0.90625 | want: 0.97006
+scrollbar.test	pass	scrollbar-3.38	
 scrollbar.test	skip	scrollbar-3.39	testmetrics
 scrollbar.test	pass	scrollbar-3.41	
-scrollbar.test	fail	scrollbar-3.42	code 0/0,2: 1 | want: 0
+scrollbar.test	pass	scrollbar-3.42	
 scrollbar.test	pass	scrollbar-3.43	
 scrollbar.test	pass	scrollbar-3.44	
 scrollbar.test	pass	scrollbar-3.45	
@@ -5899,12 +5899,12 @@ scrollbar.test	pass	scrollbar-3.46
 scrollbar.test	pass	scrollbar-3.47	
 scrollbar.test	pass	scrollbar-3.48	
 scrollbar.test	pass	scrollbar-3.49	
-scrollbar.test	fail	scrollbar-3.50.1	code 0/0,2: trough1 | want: arrow1
+scrollbar.test	pass	scrollbar-3.50.1	
 scrollbar.test	skip	scrollbar-3.50.2	aqua
 scrollbar.test	pass	scrollbar-3.51	
 scrollbar.test	pass	scrollbar-3.52	
 scrollbar.test	pass	scrollbar-3.53	
-scrollbar.test	fail	scrollbar-3.54.1	code 0/0,2: trough2 | want: arrow2
+scrollbar.test	pass	scrollbar-3.54.1	
 scrollbar.test	skip	scrollbar-3.54.2	aqua
 scrollbar.test	pass	scrollbar-3.56	
 scrollbar.test	pass	scrollbar-3.57	
@@ -5935,9 +5935,9 @@ scrollbar.test	pass	scrollbar-6.7
 scrollbar.test	pass	scrollbar-6.8	
 scrollbar.test	pass	scrollbar-6.9	
 scrollbar.test	pass	scrollbar-6.10	
-scrollbar.test	fail	scrollbar-6.11.1	code 0/0,2: trough1 | want: arrow1
+scrollbar.test	pass	scrollbar-6.11.1	
 scrollbar.test	skip	scrollbar-6.11.2	aqua
-scrollbar.test	fail	scrollbar-6.12.1	code 0/0,2: trough1 | want: arrow1
+scrollbar.test	pass	scrollbar-6.12.1	
 scrollbar.test	skip	scrollbar-6.12.2	aqua
 scrollbar.test	skip	scrollbar-6.14	win
 scrollbar.test	skip	scrollbar-6.15	testmetrics
@@ -5953,9 +5953,9 @@ scrollbar.test	pass	scrollbar-6.24
 scrollbar.test	pass	scrollbar-6.25	
 scrollbar.test	skip	scrollbar-6.27	testmetrics
 scrollbar.test	skip	scrollbar-6.28	testmetrics
-scrollbar.test	fail	scrollbar-6.29.1	code 0/0,2: trough2 | want: arrow2
+scrollbar.test	pass	scrollbar-6.29.1	
 scrollbar.test	skip	scrollbar-6.29.2	aqua
-scrollbar.test	fail	scrollbar-6.30.1	code 0/0,2: trough2 | want: arrow2
+scrollbar.test	pass	scrollbar-6.30.1	
 scrollbar.test	skip	scrollbar-6.30.2	aqua
 scrollbar.test	skip	scrollbar-6.32	testmetrics
 scrollbar.test	skip	scrollbar-6.33	win
@@ -5963,17 +5963,17 @@ scrollbar.test	pass	scrollbar-6.34
 scrollbar.test	pass	scrollbar-6.35	
 scrollbar.test	skip	scrollbar-6.37	win
 scrollbar.test	skip	scrollbar-6.38	win
-scrollbar.test	fail	scrollbar-6.39.1	code 0/0,2: trough1 | want: arrow1
+scrollbar.test	pass	scrollbar-6.39.1	
 scrollbar.test	skip	scrollbar-6.39.2	aqua
 scrollbar.test	skip	scrollbar-6.40	win
-scrollbar.test	fail	scrollbar-6.41.1	code 0/0,2: trough2 | want: slider
+scrollbar.test	pass	scrollbar-6.41.1	
 scrollbar.test	skip	scrollbar-6.41.2	aqua
 scrollbar.test	skip	scrollbar-6.43	testmetrics
 scrollbar.test	pass	scrollbar-6.44	
 scrollbar.test	skip	scrollbar-6.46	win
 scrollbar.test	pass	scrollbar-7.1	
-scrollbar.test	fail	scrollbar-8.1	code 0/0,2: 1 1 1 | want: 1 0 0
-scrollbar.test	fail	scrollbar-8.2	code 0/0,2: 1 1 1 | want: 1 0 1
+scrollbar.test	pass	scrollbar-8.1	
+scrollbar.test	pass	scrollbar-8.2	
 scrollbar.test	pass	scrollbar-9.1	
 scrollbar.test	pass	scrollbar-10.1.1	
 scrollbar.test	skip	scrollbar-10.1.2	aqua

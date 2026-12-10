@@ -1126,22 +1126,11 @@ scrollbar.test	skip	scrollbar-3.12	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.12.1	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.14	1	tcl	tcltest skips it in wish too
 scrollbar.test	skip	scrollbar-3.14.1	1	tcl	tcltest skips it in wish too
-scrollbar.test	fail	scrollbar-3.26	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.27	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.28	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.35	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.36	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.37	1	internals	a C test command of the Tk test binary
-scrollbar.test	fail	scrollbar-3.38	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.39	1	internals	a C test command of the Tk test binary
-scrollbar.test	fail	scrollbar-3.42	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.50.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.50.2	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-3.54.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.54.2	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-6.11.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.11.2	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-6.12.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.12.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.14	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.15	1	internals	a C test command of the Tk test binary
@@ -1153,23 +1142,17 @@ scrollbar.test	skip	scrollbar-6.22	1	internals	a C test command of the Tk test b
 scrollbar.test	skip	scrollbar-6.23	1	internals	a C test command of the Tk test binary
 scrollbar.test	skip	scrollbar-6.27	1	internals	a C test command of the Tk test binary
 scrollbar.test	skip	scrollbar-6.28	1	internals	a C test command of the Tk test binary
-scrollbar.test	fail	scrollbar-6.29.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.29.2	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-6.30.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.30.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.32	1	internals	a C test command of the Tk test binary
 scrollbar.test	skip	scrollbar-6.33	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.37	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.38	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-6.39.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.39.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.40	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-6.41.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.41.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-6.43	1	internals	a C test command of the Tk test binary
 scrollbar.test	skip	scrollbar-6.46	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-8.1	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-8.2	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-10.1.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	skip	scrollbar-10.2.2	1	platform	a constraint of Windows or Aqua
 select.test	skip	select-1.4.2	1	platform	a constraint of Windows or Aqua
