@@ -445,10 +445,19 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         const r = textembed.box(w, e, pl.dl, pc);
         return try intsValue(it.alloc(), &.{ c.x + r.x - xoff, top + r.y, r.w, r.h });
     };
-    const next = tl.xOf(w, pl.dl, p.line, p.ch + 1, a);
-    const cw: i64 = if (p.ch >= d.buf.lineChars(p.line)) @max(c.w - (pl.x - xoff), 0) else @max(next - pl.x, 0);
-    const x = c.x + pl.x - xoff;
-    if (x >= c.x + c.w or x + cw <= c.x) return Value.empty;
+    // The last character of a display line reaches the right edge of the
+    // window, and one past that edge gets the edge and no width, as in Tk.
+    const right: i64 = c.x + c.w;
+    const n = d.buf.lineChars(p.line);
+    const last = p.ch >= n or (p.ch + 1 >= pl.dl.c1 and pl.dl.c1 < n);
+    var x: i64 = c.x + pl.x - xoff;
+    var cw: i64 = if (last) @max(right - x, 0) else @max(tl.xOf(w, pl.dl, p.line, p.ch + 1, a) - pl.x, 0);
+    if (x >= right) {
+        if (!last) return Value.empty;
+        x = right;
+        cw = 0;
+    }
+    if (x + cw <= c.x and !(cw == 0 and x == right)) return Value.empty;
     return try intsValue(it.alloc(), &.{ x, top, cw, pl.dl.h });
 }
 

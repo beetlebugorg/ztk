@@ -1,0 +1,2 @@
+- With `-wrap char`, a text breaks a line at a space as at any other character, so the space starts the next display line, as in Tk.
+- The `bbox` of the last character of a display line of a text reaches the right edge of the window, and a character past that edge gets the edge and a width of 0, as in Tk.
