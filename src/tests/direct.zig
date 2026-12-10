@@ -98,8 +98,9 @@ test "direct: a change of the message writes few rows, and an idle window writes
     var w: World = undefined;
     try w.init();
     defer w.deinit();
-    const first = w.be.last_rows;
-    try t.expectEqual(@as(u32, 800), first);
+    // The first frame writes the whole panel. A later frame with no
+    // change writes none, so the count is the sum of the frames.
+    try t.expectEqual(@as(u64, 800), w.be.rows_sum);
     _ = try w.eval("set msg {Hello, Ada!}; update");
     try t.expect(w.be.last_rows > 0);
     try t.expect(w.be.last_rows * 10 < 800);
