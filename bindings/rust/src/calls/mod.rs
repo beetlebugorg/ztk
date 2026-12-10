@@ -75,6 +75,7 @@ pub use scene::*;
 pub use draw::*;
 pub use app::*;
 pub use panes::*;
+pub use text_widget::*;
 pub use menu_entries::*;
 pub use tk_more::*;
 pub use commands_more::*;

@@ -1,0 +1,1 @@
+- The text widget has typed calls for its tags: `text_set_tag` sets the options of a tag (`TextTag`), `text_insert_tagged` inserts text with a list of tags, and `text_tag_bind` binds an event of the tagged text to a callback. The text example of the text page has a program in C, Zig, Go, and Rust (ztk#1794).

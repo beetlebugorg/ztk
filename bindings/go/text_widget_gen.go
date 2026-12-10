@@ -30,6 +30,90 @@ import "C"
 
 import "unsafe"
 
+// A tag of a text widget and its options (`tag configure`). A null field
+// keeps its value.
+// A nil field keeps its value.
+type TextTag struct {
+	Background *string
+	Foreground *string
+	Font       *string
+	Underline  *bool
+	Overstrike *bool
+	Justify    Justify
+	Lmargin1   *int
+	Lmargin2   *int
+	Rmargin    *int
+	Spacing1   *int
+	Spacing2   *int
+	Spacing3   *int
+	Offset     *int
+	Elide      *bool
+	Wrap       Wrap
+}
+
+func (o TextTag) c(u *App) (*C.ztk_text_tag_options, error) {
+	c := (*C.ztk_text_tag_options)(u.sc.alloc(C.sizeof_ztk_text_tag_options))
+	ps := &u.sc
+	if o.Background != nil {
+		c.background = ps.str(*o.Background)
+	}
+	if o.Foreground != nil {
+		c.foreground = ps.str(*o.Foreground)
+	}
+	if o.Font != nil {
+		c.font = ps.str(*o.Font)
+	}
+	if o.Underline != nil {
+		c.set_underline = true
+		c.underline = C.bool(*o.Underline)
+	}
+	if o.Overstrike != nil {
+		c.set_overstrike = true
+		c.overstrike = C.bool(*o.Overstrike)
+	}
+	if i, ok := o.Justify.index(); ok {
+		c.set_justify = true
+		c.justify = C.int(i)
+	}
+	if o.Lmargin1 != nil {
+		c.set_lmargin1 = true
+		c.lmargin1 = C.int64_t(*o.Lmargin1)
+	}
+	if o.Lmargin2 != nil {
+		c.set_lmargin2 = true
+		c.lmargin2 = C.int64_t(*o.Lmargin2)
+	}
+	if o.Rmargin != nil {
+		c.set_rmargin = true
+		c.rmargin = C.int64_t(*o.Rmargin)
+	}
+	if o.Spacing1 != nil {
+		c.set_spacing1 = true
+		c.spacing1 = C.int64_t(*o.Spacing1)
+	}
+	if o.Spacing2 != nil {
+		c.set_spacing2 = true
+		c.spacing2 = C.int64_t(*o.Spacing2)
+	}
+	if o.Spacing3 != nil {
+		c.set_spacing3 = true
+		c.spacing3 = C.int64_t(*o.Spacing3)
+	}
+	if o.Offset != nil {
+		c.set_offset = true
+		c.offset = C.int64_t(*o.Offset)
+	}
+	if o.Elide != nil {
+		c.set_elide = true
+		c.elide = C.bool(*o.Elide)
+	}
+	if i, ok := o.Wrap.index(); ok {
+		c.set_wrap = true
+		c.wrap = C.int(i)
+	}
+	return c, nil
+}
+
 // TextBbox the box of the character or the line at the index, as a list x y width height (bbox).
 func (w Widget) TextBbox(index string) (string, error) {
 	u := w.ui
@@ -482,6 +566,62 @@ func (w Widget) TextTagAdd(tagname string, first string, last string) error {
 		return u.queue(op_text_tag_add, uint64(h), uint64(uintptr(unsafe.Pointer(tagnameC))), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
 	}
 	err = u.check(C.ztk_text_tag_add(u.abi(), h, tagnameC, firstC, lastC))
+	return err
+}
+
+// TextSetTag sets the options of a tag of a text widget, such as the font and the color of its text (tag configure).
+func (w Widget) TextSetTag(tagname string, o TextTag) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	tagnameC := u.sc.str(tagname)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_text_set_tag, uint64(h), uint64(uintptr(unsafe.Pointer(tagnameC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_text_set_tag(u.abi(), h, tagnameC, c))
+	return err
+}
+
+// TextInsertTagged inserts text at the index with the tags, a Tcl list (insert).
+func (w Widget) TextInsertTagged(index string, text string, tags string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	indexC := u.sc.str(index)
+	textC := u.sc.str(text)
+	tagsC := u.sc.str(tags)
+	if u.bat != nil {
+		return u.queue(op_text_insert_tagged, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))), uint64(uintptr(unsafe.Pointer(textC))), uint64(uintptr(unsafe.Pointer(tagsC))))
+	}
+	err = u.check(C.ztk_text_insert_tagged(u.abi(), h, indexC, textC, tagsC))
+	return err
+}
+
+// TextTagBind calls command on each event of the sequence on the text of the tag (tag bind).
+func (w Widget) TextTagBind(tagname string, sequence string, command func(w Widget, e Event)) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	tagnameC := u.sc.str(tagname)
+	sequenceC := u.sc.str(sequence)
+	commandC, commandData := u.eventCallback(command)
+	err = u.check(C.ztk_text_tag_bind(u.abi(), h, tagnameC, sequenceC, commandC, commandData))
 	return err
 }
 

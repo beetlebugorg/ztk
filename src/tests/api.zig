@@ -1390,3 +1390,21 @@ test "api: the options of a pane of a panedwindow" {
     const weight = try std.fmt.bufPrint(&buf, "{s} pane 0 -weight", .{tp.path});
     try t.expectEqualStrings("2", try ui.it.str(try ui.it.eval(weight)));
 }
+
+fn noEvent(_: ?*anyopaque, _: api.Event) void {}
+
+test "api: the tags of a text widget: options, tagged text, and bindings" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var buf: [160]u8 = undefined;
+    const x = (try api.Text.create(&ui, ui.root(), .{})).widget;
+    try x.textSetTag(.{ .tagname = "title", .font = "TkDefaultFont 14 bold", .spacing3 = 6, .underline = true, .justify = .center });
+    try x.textInsertTagged("end", "ztk 1.2", "title");
+    try x.textInsertTagged("end", "\nplain", "");
+    const cget = try std.fmt.bufPrint(&buf, "list [{s} tag cget title -spacing3] [{s} tag cget title -justify] [{s} tag names 1.0] [{s} tag names 2.0]", .{ x.path, x.path, x.path, x.path });
+    try t.expectEqualStrings("6 center title {}", try ui.it.str(try ui.it.eval(cget)));
+    try x.textTagBind("title", "<Enter>", .{ .f = noEvent, .ctx = null });
+    const bound = try std.fmt.bufPrint(&buf, "{s} tag bind title", .{x.path});
+    try t.expectEqualStrings("<Enter>", try ui.it.str(try ui.it.eval(bound)));
+}

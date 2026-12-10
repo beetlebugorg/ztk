@@ -13,6 +13,54 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
+pub const ztk_text_tag_options = extern struct {
+    background: ?[*:0]const u8 = null,
+    foreground: ?[*:0]const u8 = null,
+    font: ?[*:0]const u8 = null,
+    set_underline: bool = false,
+    underline: bool = false,
+    set_overstrike: bool = false,
+    overstrike: bool = false,
+    set_justify: bool = false,
+    justify: c_int = 0,
+    set_lmargin1: bool = false,
+    lmargin1: i64 = 0,
+    set_lmargin2: bool = false,
+    lmargin2: i64 = 0,
+    set_rmargin: bool = false,
+    rmargin: i64 = 0,
+    set_spacing1: bool = false,
+    spacing1: i64 = 0,
+    set_spacing2: bool = false,
+    spacing2: i64 = 0,
+    set_spacing3: bool = false,
+    spacing3: i64 = 0,
+    set_offset: bool = false,
+    offset: i64 = 0,
+    set_elide: bool = false,
+    elide: bool = false,
+    set_wrap: bool = false,
+    wrap: c_int = 0,
+};
+
+pub fn text_tagPairs(ui: *Ui, o: *const ztk_text_tag_options, ws: *Words) ztk.abi.Error!void {
+    if (o.background) |s| try ws.pair("-background", try words.own(ui, s));
+    if (o.foreground) |s| try ws.pair("-foreground", try words.own(ui, s));
+    if (o.font) |s| try ws.pair("-font", try words.own(ui, s));
+    if (o.set_underline) try ws.pair("-underline", .{ .int = @intFromBool(o.underline) });
+    if (o.set_overstrike) try ws.pair("-overstrike", .{ .int = @intFromBool(o.overstrike) });
+    if (o.set_justify) try ws.pair("-justify", .{ .str = try tag(ztk.Justify, o.justify) });
+    if (o.set_lmargin1) try ws.pair("-lmargin1", .{ .int = o.lmargin1 });
+    if (o.set_lmargin2) try ws.pair("-lmargin2", .{ .int = o.lmargin2 });
+    if (o.set_rmargin) try ws.pair("-rmargin", .{ .int = o.rmargin });
+    if (o.set_spacing1) try ws.pair("-spacing1", .{ .int = o.spacing1 });
+    if (o.set_spacing2) try ws.pair("-spacing2", .{ .int = o.spacing2 });
+    if (o.set_spacing3) try ws.pair("-spacing3", .{ .int = o.spacing3 });
+    if (o.set_offset) try ws.pair("-offset", .{ .int = o.offset });
+    if (o.set_elide) try ws.pair("-elide", .{ .int = @intFromBool(o.elide) });
+    if (o.set_wrap) try ws.pair("-wrap", .{ .str = try tag(ztk.Wrap, o.wrap) });
+}
+
 export fn ztk_text_bbox(ui: *Ui, w: u64, index: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
     const r = text_bboxRun(ui, w, index) catch |e| return ui.fail(e);
     out.* = r.ptr;
@@ -375,6 +423,52 @@ fn text_tag_addRun(ui: *Ui, w: u64, tagname: [*:0]const u8, first: [*:0]const u8
     try out.add(try words.own(ui, tagname));
     try out.add(try words.own(ui, first));
     try out.add(try words.own(ui, last));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_text_set_tag(ui: *Ui, w: u64, tagname: [*:0]const u8, o: *const ztk_text_tag_options) c_int {
+    text_set_tagRun(ui, w, tagname, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn text_set_tagRun(ui: *Ui, w: u64, tagname: [*:0]const u8, o: *const ztk_text_tag_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "tag" });
+    try out.add(.{ .str = "configure" });
+    try out.add(try words.own(ui, tagname));
+    try text_tagPairs(ui, o, &out);
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_text_insert_tagged(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8, tags: [*:0]const u8) c_int {
+    text_insert_taggedRun(ui, w, index, text, tags) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn text_insert_taggedRun(ui: *Ui, w: u64, index: [*:0]const u8, text: [*:0]const u8, tags: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "insert" });
+    try out.add(try words.own(ui, index));
+    try out.add(try words.own(ui, text));
+    try out.add(try words.own(ui, tags));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_text_tag_bind(ui: *Ui, w: u64, tagname: [*:0]const u8, sequence: [*:0]const u8, command: Ui.EventCallback, command_data: ?*anyopaque) c_int {
+    text_tag_bindRun(ui, w, tagname, sequence, command, command_data) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn text_tag_bindRun(ui: *Ui, w: u64, tagname: [*:0]const u8, sequence: [*:0]const u8, command: Ui.EventCallback, command_data: ?*anyopaque) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "tag" });
+    try out.add(.{ .str = "bind" });
+    try out.add(try words.own(ui, tagname));
+    try out.add(try words.own(ui, sequence));
+    try out.add(try ui.callbackOf(ztk.Event, command, command_data, w));
     try ui.runWidget(w, out.items());
 }
 

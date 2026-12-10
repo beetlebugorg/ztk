@@ -14,6 +14,7 @@ const examples = .{
     .{ "radiobutton", @import("radiobutton.zig") },
     .{ "scale", @import("scale.zig") },
     .{ "spinbox", @import("spinbox.zig") },
+    .{ "text", @import("text.zig") },
     .{ "tooltip", @import("tooltip.zig") },
 };
 
