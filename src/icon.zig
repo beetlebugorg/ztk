@@ -135,10 +135,10 @@ pub fn paint(b: *scene.Builder, p: *const image.Photo, x: i32, y: i32, color: ge
 }
 
 /// The command of one icon image: cget and configure.
-pub fn cmd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmd(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const name = try it.str(argv[0]);
-    const p = app.images.find(name) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    const p = image.commandPhoto(it, argv, site) orelse return it.fail("invalid command name \"{s}\"", .{name});
     if (argv.len < 2) return it.fail("wrong # args: should be \"{s} option ?arg ...?\"", .{name});
     const sub = try it.str(argv[1]);
     const a = it.alloc();

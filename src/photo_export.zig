@@ -20,6 +20,9 @@ const Opts = struct {
     from: [4]i64 = .{ 0, 0, 0, 0 },
     from_n: usize = 0,
     gray: bool = false,
+    /// The file name of `write`: the first word with no '-', before or
+    /// after the options, as ParseSubcommandOptions of Tk takes it.
+    name: ?Value = null,
 };
 
 const opt_names = [_][]const u8{ "-background", "-format", "-from", "-grayscale" };
@@ -37,12 +40,16 @@ fn optName(text: []const u8) ?[]const u8 {
     return hit;
 }
 
-fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8) ztcl.Error!Opts {
+fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8, want_name: bool) ztcl.Error!Opts {
     var o: Opts = .{};
     var k: usize = 0;
     while (k < args.len) : (k += 1) {
         const given = try it.str(args[k]);
-        if (given.len == 0 or given[0] != '-') return it.fail("wrong # args: should be \"{s}\"", .{usage});
+        if (given.len == 0 or given[0] != '-') {
+            if (!want_name or o.name != null) return it.fail("wrong # args: should be \"{s}\"", .{usage});
+            o.name = args[k];
+            continue;
+        }
         const name = optName(given) orelse {
             // wish 8.6 gives the usage for an unknown option with no value.
             if (k + 1 >= args.len) return it.fail("wrong # args: should be \"{s}\"", .{usage});
@@ -160,7 +167,15 @@ const Format = enum { ppm, png, gif };
 /// The format whose name starts `-format`, with any case: wish 8.6
 /// accepts `gif89a`, `ppmx`, and `png -alpha 1`, and ignores the rest of the
 /// text, as these formats have no options for output.
+/// The text after the last '.' of the last part of a path, or "".
+fn extension(path: []const u8) []const u8 {
+    const base = path[if (std.mem.lastIndexOfScalar(u8, path, '/')) |i| i + 1 else 0..];
+    const dot = std.mem.lastIndexOfScalar(u8, base, '.') orelse return "";
+    return base[dot + 1 ..];
+}
+
 fn formatOf(text: []const u8) ?Format {
+    if (text.len == 0) return null;
     inline for (.{ .{ "ppm", Format.ppm }, .{ "png", Format.png }, .{ "gif", Format.gif } }) |f| {
         if (std.ascii.startsWithIgnoreCase(text, f[0])) return f[1];
     }
@@ -250,7 +265,7 @@ fn encodeGif(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, pl: Plan) zt
 /// `PHOTO data ?-option value ...?`.
 pub fn data(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const Value) ztcl.Error!Value {
     const usage = try std.fmt.allocPrint(it.alloc(), "{s} data ?-option value ...?", .{name});
-    const o = try parse(it, args, usage);
+    const o = try parse(it, args, usage, false);
     const fmt: ?Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image string format \"{s}\" is unknown", .{t})) else null;
     const r = try region(it, p, o);
     if (fmt) |f| return ztcl.value.newBytes(it.alloc(), try encode(it, p, o, r, f));
@@ -272,16 +287,18 @@ pub fn data(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const V
     return ztcl.value.newList(a, rows);
 }
 
-/// `PHOTO write fileName ?-option value ...?`: PPM unless `-format`
-/// names another format. The file opens through `open`, so the file
+/// `PHOTO write fileName ?-option value ...?`: the format of `-format`,
+/// else of the extension of the file name, as GetExtension of
+/// tkImgPhoto.c guesses it, else PPM. The file opens through `open`, so the file
 /// capability of the interpreter applies.
 pub fn write(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const Value) ztcl.Error!Value {
     const usage = try std.fmt.allocPrint(it.alloc(), "{s} write fileName ?-option value ...?", .{name});
     if (args.len < 1) return it.fail("wrong # args: should be \"{s}\"", .{usage});
-    const o = try parse(it, args[1..], usage);
-    const f: Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image file format \"{s}\" is unknown", .{t})) else .ppm;
+    const o = try parse(it, args, usage, true);
+    const file = o.name orelse return it.fail("wrong # args: should be \"{s}\"", .{usage});
+    const f: Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image file format \"{s}\" is unknown", .{t})) else formatOf(extension(try it.str(file))) orelse .ppm;
     const r = try region(it, p, o);
     const bytes = try encode(it, p, o, r, f);
-    _ = try it.evalWords(&.{ .{ .str = "::ztk::priv::writebinary" }, args[0], try ztcl.value.newBytes(it.alloc(), bytes) });
+    _ = try it.evalWords(&.{ .{ .str = "::ztk::priv::writebinary" }, file, try ztcl.value.newBytes(it.alloc(), bytes) });
     return Value.empty;
 }

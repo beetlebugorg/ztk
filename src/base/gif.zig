@@ -1,8 +1,16 @@
 //! GIF and PPM decode to 8-bit RGBA, for the photo images of Tk. The GIF
-//! decoder reads the first image of the file: the global or the local
-//! color table, the LZW data, the interlace, and the transparent index of
-//! a graphic control block. The PPM decoder reads the binary forms P5
-//! (gray) and P6 (color) with a maximum value up to 255. The GIF encoder
+//! decoder reads one frame of the file, as FileReadGIF of tkImgGIF.c
+//! (Tk 8.6.16) does: the frames before it are read and dropped, and the
+//! image has the size of the logical screen with the frame at its place.
+//! It reads the global or the local color table, the LZW data, the
+//! interlace, and the transparent index of a graphic control block, and
+//! gives an error for each message of Tk. The PPM decoder reads the binary forms P5
+//! (gray) and P6 (color) with a maximum value up to 65535, two bytes for
+//! each sample above 255. It reads the header as ReadPPMFileHeader of
+//! tkImgPPM.c (Tk 8.6.16) does: four fields apart by white space, with
+//! comments from `#` to the end of a line before each one, then one
+//! white space; the first field is `P5` or `P6`, and the others start
+//! with a number, as `sscanf("%d %d %d")` reads them. The GIF encoder
 //! writes one image with a global color table, from the GIF89a
 //! specification.
 //! Copyright (c) 2026 Jeremy Collins
@@ -16,8 +24,60 @@ pub fn isGif(bytes: []const u8) bool {
 }
 
 pub fn isPpm(bytes: []const u8) bool {
-    return bytes.len >= 2 and bytes[0] == 'P' and (bytes[1] == '5' or bytes[1] == '6');
+    return ppmHeader(bytes) != null;
 }
+
+/// The header of a PPM or PGM file. The size and the maximum value are as
+/// the file gives them, so that a caller can tell a bad one.
+pub const PpmHeader = struct {
+    color: bool,
+    width: i64,
+    height: i64,
+    max: i64,
+    /// The first byte of the samples.
+    start: usize,
+};
+
+/// The header, or null for bytes that are not PPM.
+pub fn ppmHeader(b: []const u8) ?PpmHeader {
+    var fields: [4][]const u8 = undefined;
+    var n: usize = 0;
+    var pos: usize = 0;
+    fields: while (n < 4) {
+        while (true) {
+            if (pos >= b.len) break :fields;
+            if (std.ascii.isWhitespace(b[pos])) {
+                pos += 1;
+            } else if (b[pos] == '#') {
+                while (pos < b.len and b[pos] != '\n') pos += 1;
+            } else break;
+        }
+        const start = pos;
+        while (pos < b.len and !std.ascii.isWhitespace(b[pos])) pos += 1;
+        fields[n] = b[start..pos];
+        n += 1;
+        if (pos >= b.len) break;
+        pos += 1;
+    }
+    if (n < 4) return null;
+    const color = std.mem.eql(u8, fields[0], "P6");
+    if (!color and !std.mem.eql(u8, fields[0], "P5")) return null;
+    var v: [3]i64 = undefined;
+    for (fields[1..], &v, 0..) |f, *o, k| {
+        // A number at the start; the next field is read only after a
+        // whole one.
+        var e: usize = 0;
+        if (e < f.len and (f[e] == '-' or f[e] == '+')) e += 1;
+        const digits = e;
+        while (e < f.len and std.ascii.isDigit(f[e])) e += 1;
+        if (e == digits) return null;
+        if (k < 2 and e != f.len) return null;
+        o.* = std.fmt.parseInt(i64, f[0..@min(e, 18)], 10) catch return null;
+    }
+    return .{ .color = color, .width = v[0], .height = v[1], .max = v[2], .start = pos };
+}
+
+pub const PpmError = error{ PpmSize, PpmMax, PpmShort, PpmLarge, NotPpm, OutOfMemory };
 
 const Reader = struct {
     b: []const u8,
@@ -54,33 +114,90 @@ const Reader = struct {
 /// The caller frees `pixels` with `gpa`.
 pub fn decodeGif(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     if (!isGif(bytes)) return error.NotGif;
+    return decodeGifFrame(gpa, bytes, 0) catch |e| switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => error.BadGif,
+    };
+}
+
+/// The errors of FileReadGIF of tkImgGIF.c, one for each message of Tk.
+pub const GifError = error{ Header, Size, Truncated, ColorMap, Premature, NoData, ExtCode, Ext, Dims, Malformed, TooLarge, OutOfMemory };
+
+/// The frame `index` of a GIF, as FileReadGIF of Tk reads it: the image
+/// has the size of the logical screen, and the frame lies at its place
+/// on it, with clear pixels around it. The frames before it are read
+/// and dropped. The caller frees `pixels` with `gpa`.
+pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) GifError!Image {
+    if (bytes.len < 10 or !isGif(bytes)) return error.Header;
     var r: Reader = .{ .b = bytes, .pos = 6 };
-    const sw = try r.u16le();
-    const sh = try r.u16le();
-    _ = sw;
-    _ = sh;
-    const flags = try r.byte();
-    _ = try r.byte(); // background index
-    _ = try r.byte(); // aspect
+    const sw = r.u16le() catch unreachable;
+    const sh = r.u16le() catch unreachable;
+    if (sw == 0 or sh == 0) return error.Size;
+    const head = r.take(3) catch return error.Truncated;
     var global: []const u8 = &.{};
-    if (flags & 0x80 != 0) global = try r.take(3 * (@as(usize, 2) << @intCast(flags & 7)));
+    if (head[0] & 0x80 != 0) global = r.take(3 * (@as(usize, 2) << @intCast(head[0] & 7))) catch return error.ColorMap;
     var transparent: ?u8 = null;
+    var left = index;
     while (true) {
-        const tag = try r.byte();
+        const tag = r.byte() catch return error.Premature;
         switch (tag) {
+            0x3b => return error.NoData,
             0x21 => {
-                const label = try r.byte();
-                if (label == 0xf9) {
-                    const n = try r.byte();
-                    const blk = try r.take(n);
-                    if (n >= 4 and blk[0] & 1 != 0) transparent = blk[3];
-                }
-                try r.skipBlocks();
+                const label = r.byte() catch return error.ExtCode;
+                extension(&r, label, &transparent) catch return error.Ext;
             },
-            0x2c => return decodeImage(gpa, &r, global, transparent),
-            else => return error.BadGif,
+            0x2c => {
+                if (r.pos + 9 > r.b.len) return error.Dims;
+                const d = r.b[r.pos..][0..9];
+                const fx: usize = std.mem.readInt(u16, d[0..2], .little);
+                const fy: usize = std.mem.readInt(u16, d[2..4], .little);
+                const local: usize = if (d[8] & 0x80 != 0) 3 * (@as(usize, 2) << @intCast(d[8] & 7)) else 0;
+                if (r.pos + 9 + local > r.b.len) return error.ColorMap;
+                if (left > 0) {
+                    // A frame before the index: its data is read and dropped.
+                    left -= 1;
+                    r.pos += 9 + local;
+                    _ = r.byte() catch return error.Malformed;
+                    while (r.pos < r.b.len) {
+                        const n = r.byte() catch break;
+                        if (n == 0) break;
+                        r.pos = @min(r.pos + n, r.b.len);
+                    }
+                    transparent = null;
+                    continue;
+                }
+                // The limit of Tk: a photo of more than 4 GB has no memory.
+                if (@as(u64, sw) * sh * 4 > 1 << 32) return error.TooLarge;
+                const frame = decodeImage(gpa, &r, global, transparent) catch |e| return switch (e) {
+                    error.OutOfMemory => error.OutOfMemory,
+                    else => error.Malformed,
+                };
+                defer gpa.free(frame.pixels);
+                const out = try gpa.alloc(u8, @as(usize, sw) * sh * 4);
+                @memset(out, 0);
+                var y: usize = 0;
+                while (y < frame.height and fy + y < sh) : (y += 1) {
+                    const n = @min(@as(usize, frame.width), @as(usize, sw) -| fx);
+                    if (n == 0) break;
+                    const src = frame.pixels[y * frame.width * 4 ..][0 .. n * 4];
+                    @memcpy(out[((fy + y) * sw + fx) * 4 ..][0 .. n * 4], src);
+                }
+                return .{ .width = sw, .height = sh, .pixels = out };
+            },
+            // Tk passes over a byte that starts no block.
+            else => {},
         }
     }
+}
+
+/// An extension block: the transparent index of a graphic control block.
+fn extension(r: *Reader, label: u8, transparent: *?u8) !void {
+    if (label == 0xf9) {
+        const n = try r.byte();
+        const blk = try r.take(n);
+        if (n >= 4 and blk[0] & 1 != 0) transparent.* = blk[3];
+    }
+    try r.skipBlocks();
 }
 
 fn decodeImage(gpa: std.mem.Allocator, r: *Reader, global: []const u8, transparent: ?u8) !Image {
@@ -234,38 +351,33 @@ fn lzw(gpa: std.mem.Allocator, r: *Reader, out: []u8) !void {
 }
 
 /// The caller frees `pixels` with `gpa`.
-pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) !Image {
-    if (!isPpm(bytes)) return error.NotPpm;
-    const color = bytes[1] == '6';
-    var pos: usize = 2;
-    var nums: [3]u32 = undefined;
-    for (&nums) |*n| {
-        // Skip white space and comments.
-        while (pos < bytes.len) {
-            if (std.ascii.isWhitespace(bytes[pos])) {
-                pos += 1;
-            } else if (bytes[pos] == '#') {
-                while (pos < bytes.len and bytes[pos] != '\n') pos += 1;
-            } else break;
-        }
-        const start = pos;
-        while (pos < bytes.len and std.ascii.isDigit(bytes[pos])) pos += 1;
-        n.* = std.fmt.parseInt(u32, bytes[start..pos], 10) catch return error.BadPpm;
-    }
-    pos += 1;
-    const w = nums[0];
-    const h = nums[1];
-    const max = nums[2];
-    if (w == 0 or h == 0 or w > 16384 or h > 16384 or max == 0 or max > 255) return error.BadPpm;
-    const chans: usize = if (color) 3 else 1;
+/// The pixels of a PPM or PGM file: `PpmSize` for a size below 1,
+/// `PpmMax` for a maximum value out of 1 to 65535, `PpmShort` for too few
+/// samples, and `PpmLarge` past 16384 pixels on a side.
+pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) PpmError!Image {
+    const hd = ppmHeader(bytes) orelse return error.NotPpm;
+    if (hd.width <= 0 or hd.height <= 0) return error.PpmSize;
+    if (hd.max <= 0 or hd.max > 0xffff) return error.PpmMax;
+    const max: u32 = @intCast(hd.max);
+    const per: usize = if (max > 255) 2 else 1;
+    const chans: usize = if (hd.color) 3 else 1;
+    const pos = hd.start;
+    const avail = bytes.len - pos;
+    // The size of the samples, checked before the limit, as Tk reads the
+    // file before it fails for memory.
+    const need = std.math.mul(usize, @intCast(hd.width), @intCast(hd.height)) catch std.math.maxInt(usize);
+    if (need > avail / (chans * per)) return error.PpmShort;
+    if (hd.width > 16384 or hd.height > 16384) return error.PpmLarge;
+    const w: u32 = @intCast(hd.width);
+    const h: u32 = @intCast(hd.height);
     const count = @as(usize, w) * h;
-    if (pos + count * chans > bytes.len) return error.Truncated;
     const pixels = try gpa.alloc(u8, count * 4);
     for (0..count) |i| {
-        const src = bytes[pos + i * chans ..];
+        const src = bytes[pos + i * chans * per ..];
         for (0..3) |c| {
-            const v: u32 = src[if (color) c else 0];
-            pixels[i * 4 + c] = @intCast(@min(255, v * 255 / max));
+            const k = (if (hd.color) c else 0) * per;
+            const v: u32 = if (per == 2) @as(u32, src[k]) << 8 | src[k + 1] else src[k];
+            pixels[i * 4 + c] = if (max == 255) @intCast(v) else @intCast(@min(255, v * 255 / max));
         }
         pixels[i * 4 + 3] = 255;
     }
@@ -447,6 +559,32 @@ test "a 2 by 2 GIF with a transparent index" {
     try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, img.pixels[12..16]);
 }
 
+test "the frames of a GIF and the errors of Tk" {
+    const gpa = std.testing.allocator;
+    var codes: u32 = 0;
+    var n: u5 = 0;
+    for ([_]u32{ 4, 0, 1, 1, 0, 5 }, [_]u5{ 3, 3, 3, 3, 4, 4 }) |c, bits| {
+        codes |= c << n;
+        n += bits;
+    }
+    const lzw_bytes = [_]u8{ @truncate(codes), @truncate(codes >> 8), @truncate(codes >> 16) };
+    // A screen of 3 by 2, and two frames of 2 by 2: the second at x 1.
+    const head = [_]u8{ 'G', 'I', 'F', '8', '9', 'a', 3, 0, 2, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255 };
+    const f0 = [_]u8{ 0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0, 2, 3 } ++ lzw_bytes ++ [_]u8{0};
+    const f1 = [_]u8{ 0x2c, 1, 0, 0, 0, 2, 0, 2, 0, 0, 2, 3 } ++ lzw_bytes ++ [_]u8{0};
+    const file = head ++ f0 ++ f1 ++ [_]u8{0x3b};
+    const img = try decodeGifFrame(gpa, &file, 1);
+    defer gpa.free(img.pixels);
+    try std.testing.expectEqual(@as(u32, 3), img.width);
+    // The first column is clear, and the frame starts at x 1.
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, img.pixels[0..4]);
+    try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, img.pixels[4..8]);
+    try std.testing.expectError(error.NoData, decodeGifFrame(gpa, &file, 2));
+    try std.testing.expectError(error.Premature, decodeGifFrame(gpa, file[0 .. file.len - 1], 2));
+    try std.testing.expectError(error.ColorMap, decodeGifFrame(gpa, head[0..15], 0));
+    try std.testing.expectError(error.Size, decodeGifFrame(gpa, &([_]u8{ 'G', 'I', 'F', '8', '7', 'a', 0, 0, 2, 0, 0, 0, 0 }), 0));
+}
+
 test "a GIF wider than 32,768 pixels is refused" {
     const file = [_]u8{ 'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0, 0, 0 } ++
         [_]u8{ 0x2c, 0, 0, 0, 0, 0xff, 0xff, 1, 0, 0, 2, 2, 0x4c, 0x01, 0, 0x3b };
@@ -459,4 +597,31 @@ test "a binary PPM" {
     const img = try decodePpm(gpa, file);
     defer gpa.free(img.pixels);
     try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 255, 4, 5, 6, 255 }, img.pixels);
+}
+
+test "the header of PPM as Tk reads it, and its errors" {
+    const t = std.testing;
+    const gpa = t.allocator;
+    // Comments before P6, and white space of any kind between the fields.
+    const hd = ppmHeader("#   \n#\nP6\n#\n5\n 4  \t 255\nabc").?;
+    try t.expectEqual(@as(i64, 5), hd.width);
+    try t.expectEqual(@as(i64, 255), hd.max);
+    try t.expectEqual(@as(u8, 'a'), "#   \n#\nP6\n#\n5\n 4  \t 255\nabc"[hd.start]);
+    // Not PPM: P3, a bad first field, a field that is not a number, too
+    // few fields.
+    for ([_][]const u8{ "P3\n5 4\n255\nx", "P6x\n5 4\n255\nx", "P6\nxy5 4\n255\nx", "P6\n5\n255\n!0123", "P6\n5 4\nzz255\nx", "     ", "P6\n566", "P6\n566\n#asdf" }) |b| {
+        try t.expect(ppmHeader(b) == null);
+    }
+    // A size below 1, a bad maximum, and too few samples.
+    try t.expectError(error.PpmSize, decodePpm(gpa, "P6\n-2 256\n255\nabcdef"));
+    try t.expectError(error.PpmMax, decodePpm(gpa, "P6\n10 20\n100000\nabcdef"));
+    try t.expectError(error.PpmMax, decodePpm(gpa, "P6\n10 20\n0\nabcdef"));
+    try t.expectError(error.PpmShort, decodePpm(gpa, "P5\n1103 997\n255\n"));
+    // Two bytes for each sample above 255, and a scale below it.
+    const img = try decodePpm(gpa, "P5\n2 1\n65535\n" ++ [_]u8{ 0xff, 0xff, 0x80, 0x00 });
+    defer gpa.free(img.pixels);
+    try t.expectEqualSlices(u8, &.{ 255, 255, 255, 255, 127, 127, 127, 255 }, img.pixels);
+    const small = try decodePpm(gpa, "P5\n1 1\n150\n" ++ [_]u8{75});
+    defer gpa.free(small.pixels);
+    try t.expectEqual(@as(u8, 127), small.pixels[0]);
 }

@@ -104,6 +104,7 @@ test "button: the checks of -cursor, -bitmap, -overrelief, and -font" {
         .{ "button .f8 -font {-size 12 -family}", "1 {value for \"-family\" option missing} {TK FONT NO_ATTRIBUTE}" },
         .{ "button .f9 -font {-family Arial -underline x}", "1 {expected boolean value but got \"x\"} {TCL VALUE NUMBER}" },
         .{ "button .f10 -font {Arial 12 {bold weird}}", "1 {unknown font style \"weird\"} {TK LOOKUP FONT_STYLE weird}" },
+        .{ "button .f12 -bitmap @x.xbm", "1 {error reading bitmap file \"x.xbm\"} NONE" },
         .{ "button .f11 -font {\"Arial}", "1 {font \"\"Arial\" doesn't exist} {TK LOOKUP FONT {\"Arial}}" },
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try codeOf(&h, c[0]));
@@ -111,7 +112,7 @@ test "button: the checks of -cursor, -bitmap, -overrelief, and -font" {
     _ = try h.eval(
         \\button .g1 -cursor watch; button .g2 -cursor {watch red blue}; button .g3 -cursor Watch
         \\button .g4 -cursor size_we; button .g5 -cursor {}; button .g6 -cursor @C:/x.cur
-        \\button .g7 -bitmap error; button .g8 -bitmap {}; button .g9 -bitmap @x.xbm
+        \\button .g7 -bitmap error; button .g8 -bitmap {}
         \\button .g10 -overrelief {}; button .g11 -overrelief sunken
         \\button .g12 -font {Arial -12}; button .g13 -font {Arial 12 {bold italic}}; button .g14 -font {{} 12}
         \\button .g15 -font {Arial 12 bold roman normal italic}; button .g16 -font {-*-helvetica-medium-r-normal--12-*}

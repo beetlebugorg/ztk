@@ -14,12 +14,17 @@ const ztcl = @import("ztcl");
 const png = @import("base/png.zig");
 const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
+const options = @import("options.zig");
 const App = @import("app.zig").App;
 const icon_mod = @import("icon.zig");
 const Value = ztcl.Value;
 
 pub const Photo = struct {
     name: []u8,
+    /// The command of the image, which `rename` can move: its `ctx` is
+    /// the photo, and its delete deletes the image, as the command token
+    /// of an image of Tk.
+    command: ?*ztcl.interp.Command = null,
     width: u32 = 0,
     height: u32 = 0,
     /// RGBA, rows from the top. Owned.
@@ -29,6 +34,12 @@ pub const Photo = struct {
     set_h: u32 = 0,
     file: []u8 = &.{},
     data: []u8 = &.{},
+    /// The options -format and -palette, owned, and -gamma, which Tk keeps
+    /// for the dither of a display with few colors: ztk keeps them for
+    /// `cget` alone.
+    format: []u8 = &.{},
+    palette: []u8 = &.{},
+    gamma: f64 = 1.0,
     /// Counts up at each change of the pixels.
     version: u32 = 0,
     /// A number of this photo alone, so the image page of the atlas never
@@ -65,6 +76,7 @@ pub const Photo = struct {
     fn deinit(p: *Photo, gpa: std.mem.Allocator, pix: std.mem.Allocator) void {
         if (p.bitmap) |b| {
             for (&b.opts) |o| gpa.free(o);
+            if (b.bad) |m| gpa.free(m);
             gpa.destroy(b);
         }
         if (p.icon) |ic| {
@@ -75,6 +87,8 @@ pub const Photo = struct {
         pix.free(p.pixels);
         gpa.free(p.file);
         gpa.free(p.data);
+        gpa.free(p.format);
+        gpa.free(p.palette);
     }
 
     /// Changes the size and keeps the pixels that fit. New pixels are clear.
@@ -96,42 +110,147 @@ pub const Photo = struct {
 /// The options of a bitmap image, in the order of `bitmap_opts`.
 pub const Bitmap = struct {
     opts: [6][]u8 = .{ &.{}, &.{}, &.{}, &.{}, &.{}, &.{} },
+    /// A widget or an item shows the image: Tk has an instance of it.
+    used: bool = false,
+    /// The message of a color that is not valid, owned: the image shows
+    /// nothing, and each instance gives the error in the background, as
+    /// ImgBmapConfigureInstance of tkImgBmap.c does.
+    bad: ?[]u8 = null,
 };
 
+/// A widget or an item starts to show the image `p`: for a bitmap with a
+/// color that is not valid, the background error of its instance.
+pub fn instance(app: *App, p: *Photo) void {
+    const b = p.bitmap orelse return;
+    b.used = true;
+    if (b.bad != null) queueBad(app, p);
+}
+
+fn queueBad(app: *App, p: *Photo) void {
+    const words = [_]Value{ .{ .str = "::ztk::priv::imageerror" }, .{ .str = p.name } };
+    const script = ztcl.value.newList(app.it.alloc(), &words) catch return;
+    const text = app.it.str(script) catch return;
+    _ = app.loop.addIdle(text) catch {};
+}
+
+/// `::ztk::priv::imageerror name`: the background error of a bitmap image
+/// with a color that is not valid, with the line of Tk in errorInfo.
+pub fn cmdImageError(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return Value.empty;
+    const app = App.of(it);
+    const name = try it.str(argv[1]);
+    const p = app.images.find(name) orelse return Value.empty;
+    const b = p.bitmap orelse return Value.empty;
+    const msg = b.bad orelse return Value.empty;
+    const info: Value = .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}\n    (while configuring image \"{s}\")", .{ msg, name }) };
+    const saved = try it.alloc().dupe(u8, msg);
+    try it.setVar("::errorInfo", info);
+    try it.setVar("::errorCode", .{ .str = "NONE" });
+    _ = it.fail("{s}", .{saved}) catch {};
+    it.last_info = info;
+    it.error_code = .{ .str = "NONE" };
+    app.reportBackgroundError();
+    return Value.empty;
+}
+
 const bitmap_opts = [_][]const u8{ "-background", "-data", "-file", "-foreground", "-maskdata", "-maskfile" };
+
+/// The defaults of `bitmap_opts`, as configSpecs of tkImgBmap.c.
+const bitmap_defaults = [_][]const u8{ "", "", "", "#000000", "", "" };
+
+fn bitmapRow(a: std.mem.Allocator, b: *const Bitmap, i: usize) ztcl.Error!Value {
+    const row = [_]Value{ .{ .str = bitmap_opts[i] }, .{ .str = "" }, .{ .str = "" }, .{ .str = bitmap_defaults[i] }, .{ .str = try a.dupe(u8, b.opts[i]) } };
+    return ztcl.value.newList(a, &row);
+}
 
 /// The bits of an XBM text: width, height, and one bit for each pixel,
 /// rows from the top, the low bit first in each byte.
 pub const Xbm = struct { w: u32, h: u32, bits: []const u8 };
 
 pub fn parseXbm(a: std.mem.Allocator, text: []const u8) ?Xbm {
-    var w: ?u32 = null;
-    var h: ?u32 = null;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        if (!std.mem.startsWith(u8, std.mem.trim(u8, line, " \t"), "#define")) continue;
-        var words = std.mem.tokenizeAny(u8, line, " \t\r");
-        _ = words.next();
-        const name = words.next() orelse continue;
-        const num = std.fmt.parseInt(u32, words.next() orelse continue, 0) catch continue;
-        if (std.mem.endsWith(u8, name, "_width")) w = num;
-        if (std.mem.endsWith(u8, name, "_height")) h = num;
+    return readXbm(a, text) catch null;
+}
+
+/// `X10` for a bitmap of shorts, as Tk tells it apart.
+pub const XbmError = error{ Format, X10 };
+
+/// The words of XBM text, as NextBitmapWord of tkImgBmap.c gives them:
+/// apart by white space and commas, up to 100 bytes each.
+const XbmWords = struct {
+    t: []const u8,
+    pos: usize = 0,
+
+    fn next(w: *XbmWords) XbmError![]const u8 {
+        while (w.pos < w.t.len and (std.ascii.isWhitespace(w.t[w.pos]) or w.t[w.pos] == ',')) w.pos += 1;
+        const start = w.pos;
+        while (w.pos < w.t.len and !std.ascii.isWhitespace(w.t[w.pos]) and w.t[w.pos] != ',' and w.t[w.pos] != 0) w.pos += 1;
+        const word = w.t[start..w.pos];
+        if (word.len == 0 or word.len > 100) return error.Format;
+        return word;
     }
-    const wd = w orelse return null;
-    const ht = h orelse return null;
-    if (wd == 0 or ht == 0 or wd > 4096 or ht > 4096) return null;
-    const brace = std.mem.indexOfScalar(u8, text, '{') orelse return null;
-    const n = (wd + 7) / 8 * ht;
-    const bits = a.alloc(u8, n) catch return null;
+};
+
+/// The number at the start of a word as `strtol(word, &end, 0)` reads
+/// it, and the count of its bytes: 0 when there is none.
+fn strtol(word: []const u8) struct { v: i64, len: usize } {
     var k: usize = 0;
-    var toks = std.mem.tokenizeAny(u8, text[brace + 1 ..], " \t\r\n,};");
-    while (toks.next()) |t| {
-        if (k == n) break;
-        bits[k] = @truncate(std.fmt.parseInt(u16, t, 0) catch return null);
+    var neg = false;
+    if (k < word.len and (word[k] == '-' or word[k] == '+')) {
+        neg = word[k] == '-';
         k += 1;
     }
-    if (k != n) return null;
-    return .{ .w = wd, .h = ht, .bits = bits };
+    var base: u8 = 10;
+    if (k + 1 < word.len and word[k] == '0' and (word[k + 1] == 'x' or word[k + 1] == 'X') and k + 2 < word.len and std.ascii.isHex(word[k + 2])) {
+        base = 16;
+        k += 2;
+    } else if (k < word.len and word[k] == '0') base = 8;
+    const digits = k;
+    var v: i64 = 0;
+    while (k < word.len) : (k += 1) {
+        const d = std.fmt.charToDigit(word[k], base) catch break;
+        v = v *| base +| d;
+    }
+    if (k == digits) return .{ .v = 0, .len = 0 };
+    return .{ .v = if (neg) -v else v, .len = k };
+}
+
+/// The bits of XBM text, as TkGetBitmapData of tkImgBmap.c reads them:
+/// the words that end in `_width` and `_height` give the size, `char`
+/// then `{` starts the data, and a `{` before `char` is an X10 bitmap.
+pub fn readXbm(a: std.mem.Allocator, text: []const u8) XbmError!Xbm {
+    var ws: XbmWords = .{ .t = text };
+    var wd: i64 = 0;
+    var ht: i64 = 0;
+    while (true) {
+        const word = try ws.next();
+        if (std.mem.endsWith(u8, word, "_width") or std.mem.endsWith(u8, word, "_height") or std.mem.endsWith(u8, word, "_x_hot") or std.mem.endsWith(u8, word, "_y_hot")) {
+            const n = try ws.next();
+            const r = strtol(n);
+            if (r.len == 0 or r.len != n.len) return error.Format;
+            if (std.mem.endsWith(u8, word, "_width")) wd = r.v else if (std.mem.endsWith(u8, word, "_height")) ht = r.v;
+        } else if (std.mem.eql(u8, word, "char")) {
+            // The array starts at `{`. A first value written next to it,
+            // as in `{0x05,`, is read as the first value.
+            while (true) {
+                const b = try ws.next();
+                if (b[0] != '{') continue;
+                if (b.len > 1) ws.pos -= b.len - 1;
+                break;
+            }
+            break;
+        } else if (std.mem.eql(u8, word, "{")) return error.X10;
+    }
+    if (wd <= 0 or ht <= 0 or wd > 4096 or ht > 4096) return error.Format;
+    const w: u32 = @intCast(wd);
+    const h: u32 = @intCast(ht);
+    const n = (w + 7) / 8 * h;
+    const bits = a.alloc(u8, n) catch return error.Format;
+    for (bits) |*b| {
+        const r = strtol(try ws.next());
+        if (r.len == 0) return error.Format;
+        b.* = @truncate(@as(u64, @bitCast(r.v)));
+    }
+    return .{ .w = w, .h = h, .bits = bits };
 }
 
 fn xbmBit(x: Xbm, col: usize, row: usize) bool {
@@ -146,22 +265,44 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
     const b = p.bitmap.?;
     const a = it.alloc();
     const src = try bitmapText(it, b.opts[1], b.opts[2]);
-    const mask_src = try bitmapText(it, b.opts[4], b.opts[5]);
     var xbm: Xbm = .{ .w = 0, .h = 0, .bits = &.{} };
-    if (src.len > 0) xbm = parseXbm(a, src) orelse return it.fail("format error in bitmap data", .{});
+    const xbmFail = struct {
+        fn of(i: *ztcl.Interp, e: XbmError) ztcl.Error {
+            return switch (e) {
+                error.Format => i.fail("format error in bitmap data", .{}),
+                error.X10 => i.fail("format error in bitmap data; looks like it's an obsolete X10 bitmap file", .{}),
+            };
+        }
+    }.of;
+    if (src.len > 0) xbm = readXbm(a, src) catch |e| return xbmFail(it, e);
     var mask: ?Xbm = null;
+    // ImgBmapConfigureModel of tkImgBmap.c: the check comes before the
+    // read of the mask.
+    if ((b.opts[4].len > 0 or b.opts[5].len > 0) and src.len == 0) return it.fail("can't have mask without bitmap", .{});
+    const mask_src = try bitmapText(it, b.opts[4], b.opts[5]);
     if (mask_src.len > 0) {
-        mask = parseXbm(a, mask_src) orelse return it.fail("format error in bitmap data", .{});
+        mask = readXbm(a, mask_src) catch |e| return xbmFail(it, e);
         if (mask.?.w != xbm.w or mask.?.h != xbm.h) return it.fail("bitmap and mask have different sizes", .{});
     }
-    const fg = if (b.opts[3].len > 0) (geom.Color.parseTk(b.opts[3]) orelse return @import("options.zig").colorError(it, b.opts[3])) else geom.Color{ .r = 0, .g = 0, .b = 0 };
-    const bg: ?geom.Color = if (b.opts[0].len > 0) (geom.Color.parseTk(b.opts[0]) orelse return @import("options.zig").colorError(it, b.opts[0])) else null;
+    // A bad color is no error of the configure: each instance gives it
+    // in the background, and shows nothing (ImgBmapConfigureInstance).
+    if (b.bad) |m| app.gpa.free(m);
+    b.bad = null;
+    if (b.opts[3].len > 0 and geom.Color.parseTk(b.opts[3]) == null) {
+        var buf: [256]u8 = undefined;
+        b.bad = try app.gpa.dupe(u8, @import("options.zig").colorMessage(&buf, b.opts[3]));
+    } else if (b.opts[0].len > 0 and geom.Color.parseTk(b.opts[0]) == null) {
+        var buf: [256]u8 = undefined;
+        b.bad = try app.gpa.dupe(u8, @import("options.zig").colorMessage(&buf, b.opts[0]));
+    }
+    const fg = if (b.opts[3].len > 0) (geom.Color.parseTk(b.opts[3]) orelse geom.Color{ .r = 0, .g = 0, .b = 0 }) else geom.Color{ .r = 0, .g = 0, .b = 0 };
+    const bg: ?geom.Color = if (b.opts[0].len > 0) geom.Color.parseTk(b.opts[0]) else null;
     const px = try pixelGpa(app).alloc(u8, @as(usize, xbm.w) * xbm.h * 4);
     for (0..xbm.h) |row| for (0..xbm.w) |col| {
         const o = (row * xbm.w + col) * 4;
         const on = xbmBit(xbm, col, row);
         const shown = if (mask) |m| xbmBit(m, col, row) else true;
-        const c: ?geom.Color = if (!shown) null else if (on) fg else bg;
+        const c: ?geom.Color = if (!shown or b.bad != null) null else if (on) fg else bg;
         if (c) |cc| {
             px[o] = cc.r;
             px[o + 1] = cc.g;
@@ -174,6 +315,7 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
     p.width = xbm.w;
     p.height = xbm.h;
     changed(app, p);
+    if (b.used and b.bad != null) queueBad(app, p);
 }
 
 /// The XBM text of -data, or of the file of -file when -data is empty.
@@ -181,7 +323,15 @@ pub fn bitmapText(it: *ztcl.Interp, data: []const u8, file: []const u8) ztcl.Err
     if (data.len > 0) return data;
     if (file.len == 0) return "";
     const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = file } };
-    return binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words))));
+    const v = it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words))) catch |e| {
+        if (e != error.TclError) return e;
+        // The message of TkGetBitmapData of tkImgBmap.c: the reason of
+        // `open` after the name of the file.
+        const msg = it.str(it.result) catch "";
+        const why = if (std.mem.lastIndexOf(u8, msg, "\": ")) |k| msg[k + 3 ..] else msg;
+        return it.fail("couldn't read bitmap file \"{s}\": {s}", .{ file, why });
+    };
+    return binaryBytes(it, v);
 }
 
 fn configureBitmap(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) ztcl.Error!void {
@@ -201,14 +351,16 @@ fn configureBitmap(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) 
 }
 
 /// The command of one bitmap image: cget and configure.
-fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const name = try it.str(argv[0]);
-    const p = app.images.find(name) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{name});
     if (argv.len < 2) return it.fail("wrong # args: should be \"{s} option ?arg ...?\"", .{name});
-    const sub = try it.str(argv[1]);
+    const given = try it.str(argv[1]);
     const a = it.alloc();
     const b = p.bitmap.?;
+    // A unique prefix, as Tcl_GetIndexFromObj of ImgBmapCmd takes it.
+    const sub = try pick(it, given, &.{ "cget", "configure" }, "option");
     if (std.mem.eql(u8, sub, "cget")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} cget option\"", .{name});
         const o = try it.str(argv[2]);
@@ -218,16 +370,18 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (std.mem.eql(u8, sub, "configure")) {
         if (argv.len == 2) {
             const items = try a.alloc(Value, bitmap_opts.len);
-            for (bitmap_opts, items, 0..) |n, *slot, i| {
-                const row = [_]Value{ .{ .str = n }, .{ .str = "" }, .{ .str = "" }, .{ .str = "" }, .{ .str = try a.dupe(u8, b.opts[i]) } };
-                slot.* = try ztcl.value.newList(a, &row);
-            }
+            for (items, 0..) |*slot, i| slot.* = try bitmapRow(a, b, i);
             return ztcl.value.wrapList(a, items);
+        }
+        if (argv.len == 3) {
+            const o = try it.str(argv[2]);
+            for (bitmap_opts, 0..) |n, i| if (std.mem.eql(u8, n, o)) return bitmapRow(a, b, i);
+            return it.fail("unknown option \"{s}\"", .{o});
         }
         try configureBitmap(app, it, p, argv[2..]);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be cget or configure", .{sub});
+    unreachable;
 }
 
 /// The allocator of the pixels of the photos and of the image decoders:
@@ -334,6 +488,85 @@ fn key(name: []const u8) []const u8 {
     return std.mem.trimStart(u8, name, ":");
 }
 
+/// The word of `words` that `given` names in full or by a unique prefix,
+/// with the messages of Tcl_GetIndexFromObj: "bad WHAT" or "ambiguous
+/// WHAT", and the list of the words.
+fn pick(it: *ztcl.Interp, given: []const u8, words: []const []const u8, what: []const u8) ztcl.Error![]const u8 {
+    var found: ?[]const u8 = null;
+    var n: usize = 0;
+    for (words) |wd| {
+        if (std.mem.eql(u8, wd, given)) return wd;
+        if (std.mem.startsWith(u8, wd, given)) {
+            n += 1;
+            found = wd;
+        }
+    }
+    if (n == 1 and given.len > 0) return found.?;
+    var list: std.ArrayList(u8) = .empty;
+    const a = it.alloc();
+    for (words, 0..) |wd, i| {
+        if (i > 0) try list.appendSlice(a, if (i + 1 == words.len) (if (words.len > 2) ", or " else " or ") else ", ");
+        try list.appendSlice(a, wd);
+    }
+    return it.fail("{s} {s} \"{s}\": must be {s}", .{ if (n >= 2) "ambiguous" else "bad", what, given, list.items });
+}
+
+/// The photo of the command that runs, by its `ctx`, so that a command
+/// that `rename` moved still finds its image.
+pub fn commandPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ?*Photo {
+    const name = it.str(argv[0]) catch return null;
+    const c: ?*ztcl.interp.Command = it.findCommand(name) orelse if (cmd) |site| site.resolved else null;
+    if (c) |x| if (x.on_delete) |f| if (f == commandGone) if (x.ctx) |ctx| return @ptrCast(@alignCast(ctx));
+    return App.of(it).images.find(name);
+}
+
+/// Registers the command of `p` at its name.
+fn addCommand(it: *ztcl.Interp, p: *Photo, f: ztcl.interp.NativeFn) !void {
+    const k = try it.alloc().dupe(u8, key(p.name));
+    try it.register(k, f);
+    const c = it.findCommand(k).?;
+    c.ctx = p;
+    c.on_delete = commandGone;
+    p.command = c;
+}
+
+/// Deletes the command of `p`, at the name that `rename` gave it.
+fn dropCommand(it: *ztcl.Interp, p: *Photo) void {
+    const c = p.command orelse return;
+    p.command = null;
+    c.on_delete = null;
+    c.ctx = null;
+    if (it.commands.get(c.name)) |x| if (x == c) {
+        _ = it.commands.remove(c.name);
+        it.epoch += 1;
+        return;
+    };
+    // `interp hide` moved the command to the table of hidden commands.
+    var iter = it.hidden.iterator();
+    while (iter.next()) |e| if (e.value_ptr.* == c) {
+        _ = it.hidden.remove(e.key_ptr.*);
+        break;
+    };
+    it.epoch += 1;
+}
+
+/// A script deleted the command of an image (`rename i {}`): the image
+/// goes too, as ImgBmapCmdDeletedProc of Tk does.
+fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
+    const p: *Photo = @ptrCast(@alignCast(c.ctx orelse return));
+    p.command = null;
+    const app = App.of(it);
+    const reg = &app.images;
+    for (reg.list.items, 0..) |q, i| if (q == p) {
+        _ = reg.list.orderedRemove(i);
+        p.deinit(app.gpa, pixelGpa(app));
+        app.gpa.destroy(p);
+        reg.generation +%= 1;
+        app.requestFrame();
+        return;
+    };
+}
+
 pub fn changed(app: *App, p: *Photo) void {
     p.version +%= 1;
     app.images.generation +%= 1;
@@ -345,11 +578,24 @@ pub fn changed(app: *App, p: *Photo) void {
     app.requestFrame();
 }
 
-const photo_opts = "-data, -density, -file, -format, -gamma, -height, -palette, or -width";
 
 /// The options of `-format {svg -scale S ...}`, as Tk 9 has them. Another
 /// format name gives the default options: the decoder finds the format
 /// from the data.
+/// An error for a -format that names no format of ztk, with the
+/// messages of MatchFileFormat and MatchStringFormat of tkImgPhoto.c.
+/// As there, a format matches when the text starts with its name.
+fn checkFormat(it: *ztcl.Interp, format: []const u8, src: Source) ztcl.Error!void {
+    if (format.len == 0) return;
+    for ([_][]const u8{ "png", "gif", "ppm", "jpeg", "webp", "svg", "heif", "avif" }) |n| {
+        if (std.ascii.startsWithIgnoreCase(format, n)) return;
+    }
+    return switch (src) {
+        .file => it.fail("image file format \"{s}\" is not supported", .{format}),
+        .data => it.fail("image format \"{s}\" is not supported", .{format}),
+    };
+}
+
 fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Options {
     var o: imagefile.svg.Options = .{};
     const words = try it.list(.{ .str = format });
@@ -374,11 +620,81 @@ fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Opt
     return o;
 }
 
-fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8, svg_opts: imagefile.svg.Options) ztcl.Error!void {
-    const img = imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| {
-        if (e == error.OutOfMemory) return error.OutOfMemory;
-        return it.fail("couldn't recognize image data", .{});
+/// Where the bytes of an image come from, for the messages of Tk: a file
+/// by its name, or data.
+const Source = union(enum) { file: []const u8, data };
+
+/// The frame of `-format {gif -index N}`, with the messages of the option
+/// parse of FileReadGIF in tkImgGIF.c.
+fn gifIndex(it: *ztcl.Interp, format: []const u8) ztcl.Error!u32 {
+    const words = try it.list(.{ .str = format });
+    if (words.len == 0 or !std.ascii.startsWithIgnoreCase(try it.str(words[0]), "gif")) return 0;
+    var index: i64 = 0;
+    var k: usize = 1;
+    while (k < words.len) : (k += 1) {
+        _ = try pick(it, try it.str(words[k]), &.{"-index"}, "option name");
+        if (k + 1 >= words.len) return it.fail("no value given for \"{s}\" option", .{try it.str(words[k])});
+        k += 1;
+        index = try it.int(words[k]);
+    }
+    return if (index < 0) std.math.maxInt(u32) else @intCast(@min(index, std.math.maxInt(u32)));
+}
+
+/// The image of bytes, with the messages of Tk 8.6: those of
+/// tkImgPPM.c for a PPM file, of tkImgGIF.c for a GIF, and else those
+/// of MatchFileFormat and MatchStringFormat of tkImgPhoto.c.
+fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u8, src: Source) ztcl.Error!@import("render/renderer.zig").Image {
+    const gif = imagefile.gif;
+    const svg_opts = try svgOptions(it, format);
+    if (bytes.len >= 10 and gif.isGif(bytes)) {
+        const index = try gifIndex(it, format);
+        // FileReadGIF names data "inline data".
+        const name = switch (src) {
+            .file => |n| n,
+            .data => "inline data",
+        };
+        return gif.decodeGifFrame(pixelGpa(app), bytes, index) catch |e| switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.Header => it.fail("couldn't read GIF header from file \"{s}\"", .{name}),
+            error.Size => it.fail("GIF image file \"{s}\" has dimension(s) <= 0", .{name}),
+            error.Truncated => it.fail("GIF file truncated", .{}),
+            error.ColorMap => it.fail("error reading color map", .{}),
+            error.Premature => it.fail("premature end of image data for this index", .{}),
+            error.NoData => it.fail("no image data for this index", .{}),
+            error.ExtCode => it.fail("error reading extension function code in GIF image", .{}),
+            error.Ext => it.fail("error reading extension in GIF image", .{}),
+            error.Dims => it.fail("couldn't read left/top/width/height in GIF image", .{}),
+            error.Malformed => it.fail("malformed image", .{}),
+            error.TooLarge => it.fail("not enough free memory for image buffer", .{}),
+        };
+    }
+    if (gif.ppmHeader(bytes)) |hd| return gif.decodePpm(pixelGpa(app), bytes) catch |e| switch (src) {
+        .file => |name| switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.PpmSize => it.fail("PPM image file \"{s}\" has dimension(s) <= 0", .{name}),
+            error.PpmMax => it.fail("PPM image file \"{s}\" has bad maximum intensity value {d}", .{ name, hd.max }),
+            error.PpmShort => it.fail("error reading PPM image file \"{s}\": not enough data", .{name}),
+            error.PpmLarge, error.NotPpm => it.fail("PPM image file \"{s}\" is too large", .{name}),
+        },
+        .data => switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.PpmSize => it.fail("PPM image data has dimension(s) <= 0", .{}),
+            error.PpmMax => it.fail("PPM image data has bad maximum intensity value {d}", .{hd.max}),
+            error.PpmShort => it.fail("truncated PPM data", .{}),
+            error.PpmLarge, error.NotPpm => it.fail("PPM image data is too large", .{}),
+        },
     };
+    return imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| {
+        if (e == error.OutOfMemory) return error.OutOfMemory;
+        return switch (src) {
+            .file => |name| it.fail("couldn't recognize data in image file \"{s}\"", .{name}),
+            .data => it.fail("couldn't recognize image data", .{}),
+        };
+    };
+}
+
+fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8, format: []const u8, src: Source) ztcl.Error!void {
+    const img = try decodeImage(app, it, bytes, format, src);
     pixelGpa(app).free(p.pixels);
     p.pixels = img.pixels;
     p.width = img.width;
@@ -427,9 +743,22 @@ fn colorRows(it: *ztcl.Interp, rows: []const Value) bool {
 /// Decodes image data: base64 text or the bytes of a file, in PNG, GIF,
 /// PPM, JPEG, or WebP (`imagefile.zig`). The caller frees `pixels`
 /// with the gpa of the App.
-fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, svg_opts: imagefile.svg.Options) ztcl.Error!?@import("render/renderer.zig").Image {
-    const bytes = (try base64Lenient(it.alloc(), text)) orelse try binaryBytes(it, .{ .str = text });
-    return imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| if (e == error.OutOfMemory) error.OutOfMemory else null;
+/// `P5` or `P6`, then white space: the start of a PPM file.
+fn looksPpm(t: []const u8) bool {
+    return t.len >= 3 and t[0] == 'P' and (t[1] == '5' or t[1] == '6') and std.ascii.isWhitespace(t[2]);
+}
+
+fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
+    return decodeImage(app, it, try dataBytes(it, text), format, .data);
+}
+
+/// The bytes of -data or of `put`: the text itself when it is PPM, as
+/// StringMatchPPM of Tk reads the bytes of the string, else base64 text
+/// or the bytes of a file as a binary string.
+fn dataBytes(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
+    const raw = try binaryBytes(it, .{ .str = text });
+    if (imagefile.gif.ppmHeader(raw) != null) return raw;
+    return (try base64Lenient(it.alloc(), text)) orelse raw;
 }
 
 /// The bytes of a binary string of Tcl: each character below 256 is one
@@ -453,7 +782,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     var load: enum { none, file, data } = .none;
     var format: []const u8 = "";
     while (k < args.len) : (k += 2) {
-        const name = try it.str(args[k]);
+        const name = try photoOption(it, try it.str(args[k]));
         if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
         const v = try it.str(args[k + 1]);
         if (std.mem.eql(u8, name, "-file")) {
@@ -476,11 +805,18 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             // The decoder finds the format from the data; the options of
             // svg set the size of an SVG image.
             format = v;
-        } else if (std.mem.eql(u8, name, "-gamma") or std.mem.eql(u8, name, "-palette")) {
-            // Accepted and ignored.
-        } else return it.fail("bad option \"{s}\": must be {s}", .{ name, photo_opts });
+            gpa.free(p.format);
+            p.format = try gpa.dupe(u8, v);
+        } else if (std.mem.eql(u8, name, "-gamma")) {
+            p.gamma = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
+        } else if (std.mem.eql(u8, name, "-palette")) {
+            gpa.free(p.palette);
+            p.palette = try gpa.dupe(u8, v);
+        } else unreachable;
     }
-    const svg_opts = try svgOptions(it, format);
+    // The options of an svg format are checked also with no data.
+    _ = try svgOptions(it, format);
+    if (load != .none) try checkFormat(it, format, if (load == .file) .{ .file = p.file } else .data);
     switch (load) {
         .none => {},
         .file => {
@@ -488,13 +824,12 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             // --root of the program apply, as for any file of the script.
             const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = p.file } };
             const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-            try loadPng(app, it, p, try binaryBytes(it, v), svg_opts);
+            try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = p.file });
         },
         .data => {
             // -data is base64 text, or the bytes of the file as a binary
             // string, as in Tk 8.6.
-            const bytes = (try base64Lenient(it.alloc(), p.data)) orelse try binaryBytes(it, .{ .str = p.data });
-            try loadPng(app, it, p, bytes, svg_opts);
+            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data);
         },
     }
     var w = if (p.set_w > 0) p.set_w else p.width;
@@ -510,31 +845,82 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     changed(app, p);
 }
 
-fn photoCget(it: *ztcl.Interp, p: *Photo, name: []const u8) ztcl.Error!Value {
+/// The options of a photo in the order of `configure`: -data and -format
+/// first, then the table of ImgPhotoConfigureModel of tkImgPhoto.c, then -density of ztk.
+const photo_names = [_][]const u8{ "-data", "-format", "-file", "-gamma", "-height", "-palette", "-width", "-density" };
+
+/// The full name of a photo option from a unique prefix, as
+/// Tk_ConfigureWidget takes it, with Tk's message for a name it does not
+/// know. -data and -format win a prefix, as the first scan of
+/// ImgPhotoConfigureModel gives them.
+fn photoOption(it: *ztcl.Interp, given: []const u8) ztcl.Error![]const u8 {
+    for (photo_names) |n| if (std.mem.eql(u8, n, given)) return n;
+    if (given.len > 1) for (photo_names) |n| if (std.mem.startsWith(u8, n, given)) return n;
+    return it.fail("unknown option \"{s}\"", .{given});
+}
+
+/// The line of `configure` for one option: the name, two empty names of
+/// the database, the default, and the value.
+fn photoInfo(it: *ztcl.Interp, p: *Photo, name: []const u8) ztcl.Error!Value {
     const a = it.alloc();
+    const def: []const u8 = if (std.mem.eql(u8, name, "-gamma")) "1" else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) "0" else if (std.mem.eql(u8, name, "-density")) "1" else "";
+    return ztcl.value.newList(a, &.{ .{ .str = name }, Value.empty, Value.empty, .{ .str = def }, try photoCget(it, p, name) });
+}
+
+fn photoCget(it: *ztcl.Interp, p: *Photo, given: []const u8) ztcl.Error!Value {
+    const a = it.alloc();
+    const name = try photoOption(it, given);
     if (std.mem.eql(u8, name, "-file")) return .{ .str = try a.dupe(u8, p.file) };
     if (std.mem.eql(u8, name, "-data")) return .{ .str = try a.dupe(u8, p.data) };
     if (std.mem.eql(u8, name, "-width")) return .{ .int = p.set_w };
     if (std.mem.eql(u8, name, "-height")) return .{ .int = p.set_h };
     if (std.mem.eql(u8, name, "-density")) return .{ .int = p.density };
-    if (std.mem.eql(u8, name, "-format") or std.mem.eql(u8, name, "-palette")) return Value.empty;
-    if (std.mem.eql(u8, name, "-gamma")) return .{ .str = "1.0" };
-    return it.fail("unknown option \"{s}\"", .{name});
+    if (std.mem.eql(u8, name, "-format")) return .{ .str = try a.dupe(u8, p.format) };
+    if (std.mem.eql(u8, name, "-palette")) return .{ .str = try a.dupe(u8, p.palette) };
+    if (std.mem.eql(u8, name, "-gamma")) {
+        // Tcl_PrintDouble: a whole number keeps its ".0".
+        if (p.gamma == @trunc(p.gamma) and @abs(p.gamma) < 1e15) return .{ .str = try std.fmt.allocPrint(a, "{d}.0", .{p.gamma}) };
+        return .{ .double = p.gamma };
+    }
+    unreachable;
 }
 
 /// The command of one photo image.
-fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const name = try it.str(argv[0]);
-    const p = app.images.find(name) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{name});
     if (argv.len < 2) return it.fail("wrong # args: should be \"{s} option ?arg ...?\"", .{name});
-    const sub = try it.str(argv[1]);
+    const sub = try pick(it, try it.str(argv[1]), &.{ "blank", "cget", "configure", "copy", "data", "get", "put", "read", "redither", "transparency", "write" }, "option");
     const a = it.alloc();
+    if (std.mem.eql(u8, sub, "redither")) {
+        // ztk draws in full color: there is no dither to make again.
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} redither\"", .{name});
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "transparency")) {
+        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} transparency option ?arg ...?\"", .{name});
+        const op = try pick(it, try it.str(argv[2]), &.{ "get", "set" }, "option");
+        const set = op[0] == 's';
+        if (argv.len != @as(usize, if (set) 6 else 5)) return it.fail("wrong # args: should be \"{s} transparency {s}\"", .{ name, if (set) "set x y boolean" else "get x y" });
+        const x = try it.int(argv[3]);
+        const y = try it.int(argv[4]);
+        const on = if (set) (options.parseBool(try it.str(argv[5])) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(argv[5])})) else false;
+        if (x < 0 or y < 0 or x >= p.width or y >= p.height) return it.fail("{s} transparency {s}: coordinates out of range", .{ name, op });
+        const o = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4;
+        if (!set) return .{ .int = @intFromBool(p.pixels[o + 3] == 0) };
+        p.pixels[o + 3] = if (on) 0 else 255;
+        changed(app, p);
+        return Value.empty;
+    }
     if (std.mem.eql(u8, sub, "read")) {
-        // `read file ?-format f? ?-to x y? ?-shrink?`: the image of the file
-        // goes at -to, and the photo grows to hold it.
+        // `read file ?-format f? ?-from x1 y1 ?x2 y2?? ?-to x y? ?-shrink?`:
+        // the region of the file goes at -to, and the photo grows to hold
+        // it, or takes its size with -shrink (PHOTO_READ of tkImgPhoto.c).
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} read fileName ?-option value ...?\"", .{name});
         var to: [2]i64 = .{ 0, 0 };
+        var from: [4]i64 = .{ 0, 0, -1, -1 };
+        var shrink = false;
         var format: []const u8 = "";
         var k: usize = 3;
         while (k < argv.len) : (k += 1) {
@@ -546,25 +932,54 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 if (k + 2 >= argv.len) return it.fail("the \"-to\" option requires two values", .{});
                 to = .{ try it.int(argv[k + 1]), try it.int(argv[k + 2]) };
                 k += 2;
-            } else if (std.mem.eql(u8, o, "-shrink")) {} else return it.fail("bad option \"{s}\": must be -format, -from, -shrink, or -to", .{o});
+            } else if (std.mem.eql(u8, o, "-from")) {
+                if (k + 2 >= argv.len) return it.fail("the \"-from\" option requires two or four values", .{});
+                from[0] = try it.int(argv[k + 1]);
+                from[1] = try it.int(argv[k + 2]);
+                k += 2;
+                if (k + 2 < argv.len) if (argv[k + 1].asInt()) |x2| if (argv[k + 2].asInt()) |y2| {
+                    from[2] = x2;
+                    from[3] = y2;
+                    k += 2;
+                };
+            } else if (std.mem.eql(u8, o, "-shrink")) {
+                shrink = true;
+            } else return it.fail("unrecognized option \"{s}\": must be -format, -from, -shrink, or -to", .{o});
         }
+        try checkFormat(it, format, .{ .file = try it.str(argv[2]) });
         const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
-        const img = imagefile.decodeWith(pixelGpa(app), bytes, try svgOptions(it, format)) catch |e| {
-            if (e == error.OutOfMemory) return error.OutOfMemory;
-            return it.fail("couldn't recognize data in image file \"{s}\"", .{try it.str(argv[2])});
-        };
+        const img = try decodeImage(app, it, bytes, format, .{ .file = try it.str(argv[2]) });
         defer pixelGpa(app).free(img.pixels);
-        try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
-        for (0..img.height) |yy| for (0..img.width) |xx| {
-            const o = (yy * img.width + xx) * 4;
-            const px = img.pixels[o..][0..4];
-            setPx(p, to[0] +| @as(i64, @intCast(xx)), to[1] +| @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
-        };
+        const iw: i64 = img.width;
+        const ih: i64 = img.height;
+        if (from[0] < 0 or from[1] < 0 or from[0] > iw or from[1] > ih or from[2] > iw or from[3] > ih) return it.fail("coordinates for -from option extend outside source image", .{});
+        if (from[2] < 0) {
+            from[2] = iw;
+            from[3] = ih;
+        }
+        const rw = @max(from[2] - from[0], 0);
+        const rh = @max(from[3] - from[1], 0);
+        try growTo(app, p, to[0] +| rw, to[1] +| rh);
+        if (shrink) {
+            const w: u32 = if (p.set_w > 0) p.set_w else @intCast(std.math.clamp(to[0] +| rw, 0, 8192));
+            const h: u32 = if (p.set_h > 0) p.set_h else @intCast(std.math.clamp(to[1] +| rh, 0, 8192));
+            try p.resize(pixelGpa(app), w, h);
+        }
+        var yy: i64 = 0;
+        while (yy < rh) : (yy += 1) {
+            var xx: i64 = 0;
+            while (xx < rw) : (xx += 1) {
+                const o: usize = @intCast(((from[1] + yy) * iw + from[0] + xx) * 4);
+                const px = img.pixels[o..][0..4];
+                setPx(p, to[0] +| xx, to[1] +| yy, .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
+            }
+        }
         changed(app, p);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "blank")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} blank\"", .{name});
         @memset(p.pixels, 0);
         changed(app, p);
         return Value.empty;
@@ -574,10 +989,13 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         return photoCget(it, p, try it.str(argv[2]));
     }
     if (std.mem.eql(u8, sub, "configure")) {
-        if (argv.len == 3) {
-            const o = try it.str(argv[2]);
-            return ztcl.value.newList(a, &.{ .{ .str = try a.dupe(u8, o) }, Value.empty, Value.empty, Value.empty, try photoCget(it, p, o) });
+        if (argv.len == 2) {
+            // The 7 options of Tk; -density of ztk answers alone.
+            var out: [7]Value = undefined;
+            for (&out, photo_names[0..7]) |*o, n| o.* = try photoInfo(it, p, n);
+            return ztcl.value.newList(a, &out);
         }
+        if (argv.len == 3) return photoInfo(it, p, try photoOption(it, try it.str(argv[2])));
         try configurePhoto(app, it, p, argv[2..]);
         return Value.empty;
     }
@@ -596,15 +1014,29 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} put data ?-option value ...?\"", .{name});
         var to: [4]i64 = .{ 0, 0, -1, -1 };
         var format: ?[]const u8 = null;
-        var k: usize = 3;
+        // ParseSubcommandOptions of tkImgPhoto.c: the data is the first
+        // word that is no option, before or after the options, and a
+        // second such word is an error of the count.
+        var data: ?Value = null;
+        const wrong = "wrong # args: should be \"{s} put data ?-option value ...?\"";
+        var k: usize = 2;
         while (k < argv.len) : (k += 1) {
-            if (std.mem.eql(u8, try it.str(argv[k]), "-format")) {
-                if (k + 1 >= argv.len) return it.fail("value for \"-format\" missing", .{});
+            const word = try it.str(argv[k]);
+            const opt: ?[]const u8 = if (word.len > 1 and word[0] == '-') (if (std.mem.startsWith(u8, "-format", word)) "-format" else if (std.mem.startsWith(u8, "-to", word)) "-to" else null) else null;
+            if (opt == null) {
+                if (data != null) {
+                    if (word.len > 0 and word[0] == '-') return it.fail("unrecognized option \"{s}\": must be -format, or -to", .{word});
+                    return it.fail(wrong, .{name});
+                }
+                data = argv[k];
+                continue;
+            }
+            if (opt.?[1] == 'f') {
+                if (k + 1 >= argv.len) return it.fail("the \"-format\" option requires a value", .{});
                 format = try it.str(argv[k + 1]);
                 k += 1;
                 continue;
             }
-            if (!std.mem.eql(u8, try it.str(argv[k]), "-to")) return it.fail("bad option \"{s}\": must be -format or -to", .{try it.str(argv[k])});
             var n: usize = 0;
             while (k + 1 < argv.len and n < 4) : (n += 1) {
                 const v = std.fmt.parseInt(i64, try it.str(argv[k + 1]), 10) catch break;
@@ -612,12 +1044,22 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 k += 1;
             }
         }
+        const src = data orelse return it.fail(wrong, .{name});
         // Image data (PNG, GIF, or PPM, as base64 or bytes) goes at -to x y.
         // Data that is not a list of colors is image data, as in Tk.
-        const as_list = it.list(argv[2]) catch null;
+        const as_list = it.list(src) catch null;
         const is_colors = format == null and as_list != null and colorRows(it, as_list.?);
-        if (!is_colors) {
-            const img = (try decodeData(app, it, try it.str(argv[2]), try svgOptions(it, format orelse ""))) orelse return it.fail("couldn't recognize image data", .{});
+        // Data that no format reads is a list of colors, as ImgPhotoCmd
+        // of Tk tries it last: `put {{blahgle}}` gives the error of the
+        // color.
+        const decoded = if (is_colors) null else decodeData(app, it, try it.str(src), format orelse "") catch |e| blk: {
+            if (e != error.TclError or format != null or as_list == null or as_list.?.len == 0) return e;
+            // Text that starts as a PPM header is PPM data, and keeps the
+            // error of the PPM reader (imgPPM.test, 4.1 and 5.x).
+            if (looksPpm(try it.str(src))) return e;
+            break :blk null;
+        };
+        if (decoded) |img| {
             defer pixelGpa(app).free(img.pixels);
             try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
             for (0..img.height) |yy| for (0..img.width) |xx| {
@@ -649,6 +1091,9 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 while (x < xe) : (x += 1) setPx(p, x, y, c);
             }
         } else {
+            // ImgPhotoCmd of tkImgPhoto.c: each row has the same length.
+            const n0 = (try it.list(rows[0])).len;
+            for (rows) |row| if ((try it.list(row)).len != n0) return it.fail("all elements of color list must have the same number of elements", .{});
             for (rows, 0..) |row, ry| {
                 const cols = try it.list(row);
                 try growTo(app, p, to[0] +| @as(i64, @intCast(cols.len)), to[1] +| @as(i64, @intCast(ry)) +| 1);
@@ -663,7 +1108,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "copy")) return copyPhoto(app, it, p, argv);
-    return it.fail("bad option \"{s}\": must be blank, cget, configure, copy, data, get, put, read, redither, transparency, or write", .{sub});
+    unreachable;
 }
 
 /// A block of pixels of the C photo API (`Tk_PhotoPutBlock` of
@@ -807,6 +1252,10 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
             r[3] = from[3];
         }
     }
+    // PHOTO_COPY of tkImgPhoto.c: a corner past the source is an error,
+    // also with two values.
+    if (nfrom > 0 and (r[0] > src.width or r[1] > src.height))
+        return it.fail("coordinates for -from option extend outside source image", .{});
     if (nfrom > 2) {
         if (r[0] > r[2]) std.mem.swap(i64, &r[0], &r[2]);
         if (r[1] > r[3]) std.mem.swap(i64, &r[1], &r[3]);
@@ -947,12 +1396,11 @@ pub fn addPhoto(app: *App, name: []u8, w: u32, h: u32, px: []u8) !void {
     const it = app.it;
     const reg = &app.images;
     try reg.list.ensureUnusedCapacity(gpa, 1);
-    const cmd_name = try it.alloc().dupe(u8, key(name));
     const p = try gpa.create(Photo);
     reg.serials +%= 1;
     p.* = .{ .name = name, .serial = reg.serials, .width = w, .height = h, .pixels = px };
     reg.list.appendAssumeCapacity(p);
-    it.register(cmd_name, cmdPhoto) catch |e| {
+    addCommand(it, p, cmdPhoto) catch |e| {
         _ = reg.list.pop();
         gpa.destroy(p);
         return e;
@@ -965,7 +1413,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     app.enter();
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("image option ?args?");
-    const sub = try it.str(argv[1]);
+    // A unique prefix, as Tcl_GetIndexFromObj of Tk_ImageObjCmd takes it.
+    const sub = try pick(it, try it.str(argv[1]), &.{ "create", "delete", "height", "inuse", "names", "type", "types", "width" }, "option");
     const a = it.alloc();
     const reg = &app.images;
     if (std.mem.eql(u8, sub, "create")) {
@@ -993,8 +1442,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             // The command map keys the command by the name of the old
             // photo, so the command goes before that name is freed.
             const i = reg.index(name).?;
-            _ = it.commands.remove(key(old.name));
-            it.epoch += 1;
+            dropCommand(it, old);
             old.deinit(gpa, pixelGpa(app));
             gpa.destroy(old);
             _ = reg.list.orderedRemove(i);
@@ -1003,7 +1451,10 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         reg.serials +%= 1;
         p.* = .{ .name = try gpa.dupe(u8, name), .serial = reg.serials };
         if (is_bitmap) p.bitmap = try gpa.create(Bitmap);
-        if (is_bitmap) p.bitmap.?.* = .{};
+        if (is_bitmap) {
+            p.bitmap.?.* = .{};
+            p.bitmap.?.opts[3] = try gpa.dupe(u8, bitmap_defaults[3]);
+        }
         if (is_icon) {
             p.icon = try gpa.create(icon_mod.Icon);
             p.icon.?.* = .{};
@@ -1016,7 +1467,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         try reg.list.append(gpa, p);
         // The name is in the memory of the interpreter, as for a widget
         // (`widget.zig`): `image delete` frees `p.name`.
-        try it.register(try it.alloc().dupe(u8, key(p.name)), if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
+        try addCommand(it, p, if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
         return .{ .str = try a.dupe(u8, name) };
     }
     if (std.mem.eql(u8, sub, "delete")) {
@@ -1025,8 +1476,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             @import("tkicons.zig").ensure(app, n);
             const i = reg.index(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
             const p = reg.list.items[i];
-            _ = it.commands.remove(key(p.name));
-            it.epoch += 1;
+            dropCommand(it, p);
             _ = reg.list.orderedRemove(i);
             p.deinit(app.gpa, pixelGpa(app));
             app.gpa.destroy(p);
@@ -1059,5 +1509,5 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (o[0] == 't') return .{ .str = if (p.bitmap != null) "bitmap" else if (p.icon != null) "icon" else "photo" };
         return .{ .int = 0 };
     };
-    return it.fail("bad option \"{s}\": must be create, delete, height, inuse, names, type, types, or width", .{sub});
+    unreachable;
 }
