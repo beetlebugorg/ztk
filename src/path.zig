@@ -88,9 +88,13 @@ pub fn mesh(gpa: std.mem.Allocator, s: *const Shape, out: *draw.Mesh) !void {
         if (end - start >= 3) try rings.append(gpa, pts.items[start..end]);
         start = end;
     }
-    if (s.rule == .@"union") {
-        for (rings.items) |r| try draw.fillRings(gpa, &.{r}, out);
-    } else try draw.fillRings(gpa, rings.items, out);
+    switch (s.rule) {
+        .@"union" => for (rings.items) |r| try draw.fillRings(gpa, &.{r}, out),
+        // Nonzero: the rings can overlap and wind the same way, so the
+        // sweep counts the winding (draw/sweep.zig).
+        .nonzero => try @import("draw/sweep.zig").fill(gpa, rings.items, .nonzero, &out.verts, &out.indices),
+        .evenodd => try draw.fillRings(gpa, rings.items, out),
+    }
 }
 
 /// True when a point is inside the shape: inside one of its contours

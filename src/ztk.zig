@@ -522,6 +522,7 @@ test {
         _ = @import("draw/pdf.zig");
         _ = @import("draw/glyphs.zig");
         _ = @import("draw/svgread.zig");
+        _ = @import("draw/sweep.zig");
         _ = @import("draw/draw.zig");
         _ = @import("render/meshgpu.zig");
         _ = @import("canvas/paints.zig");

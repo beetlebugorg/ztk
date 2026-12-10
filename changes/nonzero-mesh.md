@@ -1,0 +1,1 @@
+- **Nonzero fills of the canvas:** a path with `-fillrule nonzero` whose subpaths overlap or wind the same way now fills as the rule says. The mesh of a nonzero fill comes from a new sweep of the draw API (`src/draw/sweep.zig`) in place of the even-odd triangulation.
