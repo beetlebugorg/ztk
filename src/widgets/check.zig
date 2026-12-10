@@ -47,7 +47,7 @@ fn specList(comptime radio: bool) []const Spec {
         .{ .name = "-command", .db_name = "command", .db_class = "Command", .type = .script, .allow_empty = true },
         .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .default = "none", .words = &compound_words },
         .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
-        .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3" },
+        .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3", .allow_empty = true },
         .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
         .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "TkDefaultFont" },
         .{ .name = "-foreground", .db_name = "foreground", .db_class = "Foreground", .type = .color, .default = "#000000", .from_style = true },
@@ -368,6 +368,13 @@ fn gap(w: *const Widget) i32 {
 fn measure(w: *Widget) geom.Size {
     var size = label.measure(w);
     if (!indicatorOn(w)) return size;
+    // A classic button with only an image or a bitmap: the indicator
+    // takes 27 pixels beside it, as in Tk on X11 (unixButton.test).
+    const cs = label.contentSize(w, &w.style);
+    if (cs.show_image and !cs.show_text and label.imageOnlySize(w, cs.img) != null) {
+        size.w = num.add(size.w, 27);
+        return size;
+    }
     const ind = indicatorSize(w);
     const has_text = label.text(w).len > 0;
     // An image that shows takes the place of the text, so it gets the gap too.

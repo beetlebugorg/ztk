@@ -1,0 +1,1 @@
+- **Classic buttons with a bitmap:** `-bitmap` now shows in a label, a button, a checkbutton, and a radiobutton, and their size follows Tk on X11. An empty `-disabledforeground` is valid, as in Tk. `unixButton.test` passes in full (#1851).
