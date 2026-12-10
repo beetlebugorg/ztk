@@ -63,8 +63,11 @@ fn arrange(c: *Widget) void {
 
 /// The container is deleted: the toplevel is no longer embedded.
 fn release(c: *Widget) void {
-    if (topIn(c)) |top| top.app.wmOf(top).embed = null;
+    const top = topIn(c);
+    if (top) |t| t.app.wmOf(t).embed = null;
     layout.dropData(c, &manager);
+    // As in Tk, the toplevel goes away with its container (winfo-13.3).
+    if (top) |t| if (c.life != .alive and !c.app.closing) widget.destroy(t);
 }
 
 /// Embeds `top` in the container `c`.

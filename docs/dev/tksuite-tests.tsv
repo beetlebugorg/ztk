@@ -687,13 +687,13 @@ button.test	pass	button-1.53
 button.test	pass	button-1.54	
 button.test	pass	button-1.55	
 button.test	pass	button-1.56	
-button.test	fail	button-1.57	code 0/0,2: 1 | want: 1.3
+button.test	pass	button-1.57	
 button.test	pass	button-1.58	
-button.test	fail	button-1.59	code 0/0,2: 1 | want: 1.3
+button.test	pass	button-1.59	
 button.test	pass	button-1.60	
-button.test	fail	button-1.61	code 0/0,2: 1 | want: 1.3
+button.test	pass	button-1.61	
 button.test	pass	button-1.62	
-button.test	fail	button-1.63	code 0/0,2: 1 | want: 1.3
+button.test	pass	button-1.63	
 button.test	pass	button-1.64	
 button.test	pass	button-1.65	
 button.test	pass	button-1.66	
@@ -773,13 +773,13 @@ button.test	pass	button-1.139
 button.test	pass	button-1.140	
 button.test	pass	button-1.141	
 button.test	pass	button-1.142	
-button.test	fail	button-1.143	code 0/0,2: 23 | want: 6m
+button.test	pass	button-1.143	
 button.test	pass	button-1.144	
-button.test	fail	button-1.145	code 0/0,2: 23 | want: 6m
+button.test	pass	button-1.145	
 button.test	pass	button-1.146	
-button.test	fail	button-1.147	code 0/0,2: 23 | want: 6m
+button.test	pass	button-1.147	
 button.test	pass	button-1.148	
-button.test	fail	button-1.149	code 0/0,2: 23 | want: 6m
+button.test	pass	button-1.149	
 button.test	pass	button-1.150	
 button.test	skip	button-1.151	testImageType
 button.test	pass	button-1.152	
@@ -813,21 +813,21 @@ button.test	pass	button-1.179
 button.test	pass	button-1.180	
 button.test	pass	button-1.181	
 button.test	pass	button-1.182	
-button.test	fail	button-1.183	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.183	
 button.test	pass	button-1.184	
-button.test	fail	button-1.185	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.185	
 button.test	pass	button-1.186	
-button.test	fail	button-1.187	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.187	
 button.test	pass	button-1.188	
-button.test	fail	button-1.189	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.189	
 button.test	pass	button-1.190	
-button.test	fail	button-1.191	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.191	
 button.test	pass	button-1.192	
-button.test	fail	button-1.193	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.193	
 button.test	pass	button-1.194	
-button.test	fail	button-1.195	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.195	
 button.test	pass	button-1.196	
-button.test	fail	button-1.197	code 0/0,2: 45 | want: 12m
+button.test	pass	button-1.197	
 button.test	pass	button-1.198	
 button.test	pass	button-1.199	
 button.test	pass	button-1.200	
@@ -900,7 +900,7 @@ button.test	pass	button-1.266
 button.test	pass	button-1.267	
 button.test	pass	button-1.268	
 button.test	pass	button-1.269	
-button.test	fail	button-1.270	code 1/0,2: unknown color name "" | want: 
+button.test	pass	button-1.270	
 button.test	pass	button-2.1	
 button.test	pass	button-2.2	
 button.test	pass	button-2.3	
@@ -908,8 +908,8 @@ button.test	pass	button-2.4
 button.test	pass	button-2.5	
 button.test	pass	button-2.6	
 button.test	pass	button-2.7	
-button.test	fail	button-2.8	code 0/1: .funny | want: unknown color name "bogus"
-button.test	fail	button-2.9	code 2/0,2: bad window path name "foo"     while executing "button foo"     ("uplevel" body line 2)     invoked from within "uplevel 1 $script" | want: unknown color name "bogus"     (database entry for "-background" in widget ".funny")     invoked from within "button .funny"
+button.test	pass	button-2.8	
+button.test	pass	button-2.9	
 button.test	pass	button-2.10	
 button.test	pass	button-2.11	
 button.test	pass	button-2.12	
@@ -983,14 +983,14 @@ button.test	pass	button-5.10
 button.test	pass	button-5.11	
 button.test	pass	button-5.12	
 button.test	pass	button-5.13	
-button.test	fail	button-5.14	code 1/1: can't set "::x": trace aborted | want: can*t set "x": trace aborted
+button.test	pass	button-5.14	
 button.test	pass	button-5.15	
 button.test	pass	button-5.16	
-button.test	fail	button-5.17	code 2/0,2: expected integer but got "1i"     while executing ".b configure -width 1i" | want: expected integer but got "1i"     (processing -width option)     invoked from within ".b configure -width 1i"
+button.test	pass	button-5.17	
 button.test	pass	button-5.18	
-button.test	fail	button-5.19	code 2/0,2: expected integer but got "0.5c"     while executing ".b configure -height 0.5c" | want: expected integer but got "0.5c"     (processing -height option)     invoked from within ".b configure -height 0.5c"
-button.test	fail	button-5.20	code 1/1: expected integer but got "abc" | want: bad screen distance "abc"
-button.test	fail	button-5.21	code 2/0,2: expected integer but got "abc"     while executing ".b configure -width abc" | want: bad screen distance "abc"     (processing -width option)     invoked from within ".b configure -width abc"
+button.test	pass	button-5.19	
+button.test	pass	button-5.20	
+button.test	pass	button-5.21	
 button.test	skip	button-5.22	testImageType
 button.test	skip	button-5.23	testImageType
 button.test	skip	button-5.24	fonts
@@ -1009,7 +1009,7 @@ button.test	pass	button-8.8
 button.test	pass	button-8.9	
 button.test	pass	button-8.10	
 button.test	pass	button-8.11	
-button.test	fail	button-9.1	code 0/0,2: 0 0 0 | want: 0 1 1
+button.test	pass	button-9.1	
 button.test	pass	button-9.2	
 button.test	pass	button-9.3	
 button.test	pass	button-9.4	
@@ -1017,7 +1017,7 @@ button.test	pass	button-9.5
 button.test	pass	button-9.6	
 button.test	pass	button-9.7	
 button.test	pass	button-9.8	
-button.test	fail	button-10.1	code 1/0,2: can't read "x": no such variable | want: Label Label New
+button.test	pass	button-10.1	
 button.test	pass	button-10.2	
 button.test	skip	button-11.1	testImageType
 button.test	pass	button-12.1	
@@ -1025,10 +1025,10 @@ button.test	pass	button-13.1
 button.test	pass	button-13.2	
 button.test	pass	button-13.3	
 button.test	pass	button-13.4	
-button.test	fail	button-13.5	code 0/0,2: 0 1 1 | want: 1 1 1
-button.test	fail	button-13.6	code 0/0,2: 0 1 1 | want: 1 1 1
-button.test	fail	button-13.7	code 0/0,2: 0 1 1 | want: 1 1 1
-button.test	fail	button-13.8	code 0/0,2: 0 1 1 | want: 1 1 1
+button.test	pass	button-13.5	
+button.test	pass	button-13.6	
+button.test	pass	button-13.7	
+button.test	pass	button-13.8	
 button.test	pass	button-14.1	
 button.test	pass	button-15.1	
 button.test	pass	button-15.2	
@@ -1451,18 +1451,18 @@ clipboard.test	pass	clipboard-1.6
 clipboard.test	pass	clipboard-1.7	
 clipboard.test	pass	clipboard-1.8	
 clipboard.test	pass	clipboard-1.9	
-clipboard.test	fail	clipboard-2.1	code 1/0,2: CLIPBOARD selection doesn't exist or form "TK_APPLICATION" not defined | want: UnexpectedName
-clipboard.test	fail	clipboard-3.1	code 1/0,2: CLIPBOARD selection doesn't exist or form "TK_WINDOW" not defined | want: .
-clipboard.test	fail	clipboard-4.1	code 0/1: Test | want: CLIPBOARD selection doesn't exist or form "STRING" not defined
-clipboard.test	fail	clipboard-4.2	code 0/1: Test | want: CLIPBOARD selection doesn't exist or form "STRING" not defined
-clipboard.test	fail	clipboard-4.3	code 0/1: Test2 | want: CLIPBOARD selection doesn't exist or form "TEST" not defined
-clipboard.test	fail	clipboard-4.4	code 0/1: TestTest3 | want: CLIPBOARD selection doesn't exist or form "STRING" not defined
-clipboard.test	fail	clipboard-4.5	code 0/1: Test2 | want: CLIPBOARD selection doesn't exist or form "TEST" not defined
-clipboard.test	fail	clipboard-5.1	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: {MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW}
-clipboard.test	fail	clipboard-5.2	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TEST TIMEST
+clipboard.test	pass	clipboard-2.1	
+clipboard.test	pass	clipboard-3.1	
+clipboard.test	pass	clipboard-4.1	
+clipboard.test	pass	clipboard-4.2	
+clipboard.test	pass	clipboard-4.3	
+clipboard.test	pass	clipboard-4.4	
+clipboard.test	pass	clipboard-4.5	
+clipboard.test	pass	clipboard-5.1	
+clipboard.test	pass	clipboard-5.2	
 clipboard.test	pass	clipboard-6.1	
 clipboard.test	fail	clipboard-6.2	code 2/0,2: bad option "TEST": must be -displayof or -type | want: 0x10 
-clipboard.test	fail	clipboard-6.3	code 0/1:  | want: format "STRING" does not match current format "INTEGER" for TEST
+clipboard.test	pass	clipboard-6.3	
 clipboard.test	pass	clipboard-7.1	
 clipboard.test	pass	clipboard-7.2	
 clipboard.test	pass	clipboard-7.3	
@@ -1772,7 +1772,7 @@ cursor.test	skip	cursor-1.1	testcursor
 cursor.test	skip	cursor-1.2	testcursor
 cursor.test	skip	cursor-1.3	testcursor
 cursor.test	pass	cursor-2.1	
-cursor.test	fail	cursor-2.2	code 0/1: .b | want: bad cursor spec "@xyzzy"
+cursor.test	pass	cursor-2.2	
 cursor.test	skip	cursor-2.3	win
 cursor.test	skip	cursor-2.4	win
 cursor.test	skip	cursor-3.1	testcursor
@@ -3268,7 +3268,7 @@ imgPNG.test	pass	imgPNG-1.1
 imgPNG.test	pass	imgPNG-1.2	
 imgPNG.test	pass	imgPNG-1.3	
 imgPNG.test	pass	imgPNG-1.4	
-imgPNG.test	fail	imgPNG-2.1	code 0/1: image1 | want: unfinalized data stream in PNG data
+imgPNG.test	pass	imgPNG-2.1	
 imgPNG.test	pass	imgPNG-2.2	
 imgPNG.test	pass	imgPNG-3.1	
 imgPPM.test	pass	imgPPM-1.1	
@@ -3654,7 +3654,7 @@ listbox.test	skip	listbox-4.1	fonts
 listbox.test	pass	listbox-4.2	
 listbox.test	fail	listbox-4.3	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: el3 el4 el5
 listbox.test	pass	listbox-4.4	
-listbox.test	fail	listbox-4.5	code 0/0,2: 1 {PRIMARY selection doesn't exist or form "STRING" not defined} 1 1 {PRIMARY selection doesn't exist or form "STRING" not defined} 1 1 {PRI | want: 0 el1 1 1 {PRIMARY selection doesn't exist or form "STRING" not defined} 1 1 {PRIMARY selection doesn't exist or form "STRING" not defined}
+listbox.test	pass	listbox-4.5	
 listbox.test	skip	listbox-4.6	fonts
 listbox.test	pass	listbox-4.7	
 listbox.test	fail	listbox-4.8	code 0/0,2:  | want: {y 0 1} {x 0 1}
@@ -3690,7 +3690,7 @@ listbox.test	skip	listbox-6.12	fonts
 listbox.test	pass	listbox-6.13	
 listbox.test	pass	listbox-6.14	
 listbox.test	fail	listbox-6.15	code 1/0,2: can't set "::test::foo": parent namespace doesn't exist | want: {a b c e f} ::test::foo {can't read "::test::foo": no such variable}
-listbox.test	fail	listbox-7.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 10 {b c d e f g}
+listbox.test	pass	listbox-7.1	
 listbox.test	pass	listbox-7.2	
 listbox.test	pass	listbox-7.3	
 listbox.test	pass	listbox-7.4	
@@ -3753,7 +3753,7 @@ listbox.test	skip	listbox-14.2	fonts
 listbox.test	skip	listbox-14.3	fonts
 listbox.test	skip	listbox-14.4	fonts
 listbox.test	pass	listbox-15.1	
-listbox.test	fail	listbox-15.2	code 0/0,2: .e .e {This is} | want: .e .l d
+listbox.test	pass	listbox-15.2	
 listbox.test	pass	listbox-15.3	
 listbox.test	pass	listbox-15.4	
 listbox.test	pass	listbox-15.5	
@@ -3762,10 +3762,10 @@ listbox.test	pass	listbox-15.7
 listbox.test	pass	listbox-15.8	
 listbox.test	pass	listbox-15.9	
 listbox.test	pass	listbox-15.10	
-listbox.test	fail	listbox-16.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: c two words e \ l m
-listbox.test	fail	listbox-16.2	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: two words
-listbox.test	fail	listbox-16.3	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 0
-listbox.test	fail	listbox-17.1	code 0/0,2: 0 1 2 3 4 | want: 
+listbox.test	pass	listbox-16.1	
+listbox.test	pass	listbox-16.2	
+listbox.test	pass	listbox-16.3	
+listbox.test	pass	listbox-17.1	
 listbox.test	pass	listbox-17.2	
 listbox.test	fail	listbox-18.1	code 0/0,2: {y 0 0.625} {y 0 1} | want: {y 0 1} {y 0 0.625} {y 0 1}
 listbox.test	fail	listbox-18.2	code 0/0,2: {y 0.2 0.522807} | want: {y 0.2 0.466667}
@@ -3930,11 +3930,11 @@ menu.test	pass	menu-2.76
 menu.test	pass	menu-2.77	
 menu.test	pass	menu-2.78	
 menu.test	pass	menu-2.79	
-menu.test	fail	menu-2.80	code 0/1:  | want: bitmap "badValue" not defined
-menu.test	fail	menu-2.81	code 0/1:  | want: bitmap "badValue" not defined
+menu.test	pass	menu-2.80	
+menu.test	pass	menu-2.81	
 menu.test	pass	menu-2.82	
-menu.test	fail	menu-2.83	code 0/1:  | want: bitmap "badValue" not defined
-menu.test	fail	menu-2.84	code 0/1:  | want: bitmap "badValue" not defined
+menu.test	pass	menu-2.83	
+menu.test	pass	menu-2.84	
 menu.test	pass	menu-2.85	
 menu.test	pass	menu-2.86	
 menu.test	pass	menu-2.87	
@@ -4152,7 +4152,7 @@ menu.test	pass	menu-3.67
 menu.test	pass	menu-3.68	
 menu.test	pass	menu-3.69	
 menu.test	pass	menu-3.70	
-menu.test	fail	menu-4.1	code 1/0,2: can't read "foo": no such variable | want: 0 off
+menu.test	pass	menu-4.1	
 menu.test	pass	menu-4.2	
 menu.test	pass	menu-4.3	
 menu.test	pass	menu-4.4	
@@ -4181,10 +4181,10 @@ menu.test	pass	menu-6.1
 menu.test	pass	menu-6.2	
 menu.test	pass	menu-6.3	
 menu.test	pass	menu-6.4	
-menu.test	fail	menu-6.5	code 0/0,2: 1 | want: 0
+menu.test	pass	menu-6.5	
 menu.test	pass	menu-6.6	
 menu.test	pass	menu-6.7	
-menu.test	fail	menu-6.8	code 0/0,2: 1 1 | want: 0 0
+menu.test	pass	menu-6.8	
 menu.test	pass	menu-6.9	
 menu.test	pass	menu-6.10	
 menu.test	pass	menu-6.11	
@@ -4216,11 +4216,11 @@ menu.test	pass	menu-9.3
 menu.test	pass	menu-9.4	
 menu.test	pass	menu-9.5	
 menu.test	pass	menu-9.6	
-menu.test	fail	menu-9.7	code 0/0,2: {} #000000 | want: {} red
-menu.test	fail	menu-9.8	code 0/0,2: {} #000000 | want: {} red
+menu.test	pass	menu-9.7	
+menu.test	pass	menu-9.8	
 menu.test	pass	menu-9.9	
 menu.test	pass	menu-10.1	
-menu.test	fail	menu-10.2	code 1/0,2: can't read "foo(1)": no such variable | want: off
+menu.test	pass	menu-10.2	
 menu.test	pass	menu-11.1	
 menu.test	pass	menu-11.2	
 menu.test	pass	menu-11.3	
@@ -4275,8 +4275,8 @@ menu.test	pass	menu-16.8
 menu.test	pass	menu-16.9	
 menu.test	pass	menu-16.10	
 menu.test	pass	menu-16.11	
-menu.test	fail	menu-16.12	code 1/0,2: unknown option "-label" | want: {} test test
-menu.test	fail	menu-16.13	code 1/0,2: unknown option "-label" | want: {} test test
+menu.test	pass	menu-16.12	
+menu.test	pass	menu-16.13	
 menu.test	pass	menu-16.14	
 menu.test	pass	menu-16.15	
 menu.test	pass	menu-16.16	
@@ -4294,7 +4294,7 @@ menu.test	pass	menu-18.1
 menu.test	pass	menu-18.2	
 menu.test	pass	menu-18.3	
 menu.test	pass	menu-18.4	
-menu.test	fail	menu-19.1	code 0/0,2: {} {} menu-19.1 | want: menu-19.1 {} menu-19.1
+menu.test	pass	menu-19.1	
 menu.test	pass	menu-19.2	
 menu.test	pass	menu-20.1	
 menu.test	pass	menu-20.2	
@@ -4307,22 +4307,22 @@ menu.test	pass	menu-20.8
 menu.test	pass	menu-20.9	
 menu.test	pass	menu-20.10	
 menu.test	pass	menu-20.11	
-menu.test	fail	menu-20.12	code 2/0,2:  | want: <<Test>>
-menu.test	fail	menu-20.13	code 2/0,2:  | want: <<Test>>
-menu.test	fail	menu-20.14	code 2/0,2:  | want: <<Test>>
-menu.test	fail	menu-20.15	code 2/0,2:  | want: <<Test>>
-menu.test	fail	menu-20.16	code 0/0,2: .m2 Menu . all | want: .m2 .m1 .m1.sub1 Menu all
+menu.test	pass	menu-20.12	
+menu.test	pass	menu-20.13	
+menu.test	pass	menu-20.14	
+menu.test	pass	menu-20.15	
+menu.test	pass	menu-20.16	
 menu.test	pass	menu-21.1	
 menu.test	pass	menu-21.2	
 menu.test	pass	menu-22.1	
-menu.test	fail	menu-22.2	code 1/0,2: bad menu entry index "@5,5" | want: 0
+menu.test	pass	menu-22.2	
 menu.test	fail	menu-22.3	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
 menu.test	fail	menu-22.4	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
 menu.test	fail	menu-22.5	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 0
 menu.test	pass	menu-22.6	
 menu.test	pass	menu-22.7	
 menu.test	pass	menu-22.8	
-menu.test	fail	menu-22.9	code 1/0,2: bad menu entry index "@42nd*" | want: 1
+menu.test	pass	menu-22.9	
 menu.test	fail	menu-22.10	code 1/0,2: can't wait for visibility ".m1": would wait forever | want: 
 menu.test	pass	menu-23.1	
 menu.test	pass	menu-23.2	
@@ -4367,7 +4367,7 @@ menu.test	fail	menu-32.9	code 1/0,2: invalid command name ".#menubar.#menubar#te
 menu.test	pass	menu-33.1	
 menu.test	skip	menu-34.1	altDisplay
 menu.test	fail	menu-35.1	code 1/0,2: invalid command name "tk::TraverseToMenu" | want: 
-menu.test	fail	menu-37.1	code 0/0,2: 0 {} | want: 1 {a menubar menu cannot be posted}
+menu.test	pass	menu-37.1	
 menu.test	fail	menu-38.1	code 0/0,2: 1 | want: 0
 menu.test	pass	menu-39.1	
 menu.test	pass	menu-39.2	
@@ -4427,7 +4427,7 @@ menuDraw.test	skip	menuDraw-14.2	testImageType
 menuDraw.test	pass	menuDraw-15.1	
 menuDraw.test	pass	menuDraw-15.2	
 menuDraw.test	pass	menuDraw-15.3	
-menuDraw.test	fail	menuDraw-15.4	code 0/0,2: 1 {invalid command name ".m1"} 0 | want: 0 {} 0
+menuDraw.test	pass	menuDraw-15.4	
 menuDraw.test	pass	menuDraw-15.5	
 menuDraw.test	pass	menuDraw-15.6	
 menuDraw.test	pass	menuDraw-16.1	
@@ -4514,11 +4514,11 @@ menubut.test	pass	menubutton-3.9
 menubut.test	pass	menubutton-3.10	
 menubut.test	pass	menubutton-3.11	
 menubut.test	pass	menubutton-4.1	
-menubut.test	fail	menubutton-4.2	code 2/0,2: expected integer but got "1i"     while executing ".mb1 configure -width 1i" | want: expected integer but got "1i"     (processing -width option)     invoked from within ".mb1 configure -width 1i"
+menubut.test	pass	menubutton-4.2	
 menubut.test	pass	menubutton-4.3	
-menubut.test	fail	menubutton-4.4	code 2/0,2: expected integer but got "0.5c"     while executing ".mb1 configure -height 0.5c" | want: expected integer but got "0.5c"     (processing -height option)     invoked from within ".mb1 configure -height 0.5c"
-menubut.test	fail	menubutton-4.5	code 1/1: expected integer but got "abc" | want: bad screen distance "abc"
-menubut.test	fail	menubutton-4.6	code 2/0,2: expected integer but got "abc"     while executing ".mb1 configure -width abc" | want: bad screen distance "abc"     (processing -width option)     invoked from within ".mb1 configure -width abc"
+menubut.test	pass	menubutton-4.4	
+menubut.test	pass	menubutton-4.5	
+menubut.test	pass	menubutton-4.6	
 menubut.test	skip	menubutton-4.7	testImageType
 menubut.test	skip	menubutton-4.8	testImageType
 menubut.test	skip	menubutton-4.9	nonPortable
@@ -5618,23 +5618,23 @@ safe.test	pass	safe-7.1
 safePrimarySelection.test	pass	safePrimarySelection-1.1	
 safePrimarySelection.test	pass	safePrimarySelection-1.2	
 safePrimarySelection.test	pass	safePrimarySelection-1.3	
-safePrimarySelection.test	fail	safePrimarySelection-1.4	code 0/0,2:  | want: PAYLOAD
+safePrimarySelection.test	pass	safePrimarySelection-1.4	
 safePrimarySelection.test	pass	safePrimarySelection-1.5	
 safePrimarySelection.test	pass	safePrimarySelection-1.6	
 safePrimarySelection.test	pass	safePrimarySelection-1.7	
 safePrimarySelection.test	pass	safePrimarySelection-1.8	
-safePrimarySelection.test	fail	safePrimarySelection-1.9	code 1/0,2: invalid command name "::ttk::spinbox::Spin" | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-1.10	code 1/0,2: invalid command name "::ttk::spinbox::Spin" | want: 3
-safePrimarySelection.test	fail	safePrimarySelection-2.1	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.2	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.3	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.4	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.5	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.6	code 1/0,2: can't find package Tk | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-2.7	code 1/0,2: can't find package Tk | want: 3
-safePrimarySelection.test	fail	safePrimarySelection-2.8	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-2.9	code 1/0,2: can't find package Tk | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-2.10	code 1/0,2: can't find package Tk | want: 3
+safePrimarySelection.test	pass	safePrimarySelection-1.9	
+safePrimarySelection.test	pass	safePrimarySelection-1.10	
+safePrimarySelection.test	pass	safePrimarySelection-2.1	
+safePrimarySelection.test	pass	safePrimarySelection-2.2	
+safePrimarySelection.test	pass	safePrimarySelection-2.3	
+safePrimarySelection.test	pass	safePrimarySelection-2.4	
+safePrimarySelection.test	pass	safePrimarySelection-2.5	
+safePrimarySelection.test	pass	safePrimarySelection-2.6	
+safePrimarySelection.test	pass	safePrimarySelection-2.7	
+safePrimarySelection.test	pass	safePrimarySelection-2.8	
+safePrimarySelection.test	pass	safePrimarySelection-2.9	
+safePrimarySelection.test	pass	safePrimarySelection-2.10	
 safePrimarySelection.test	pass	safePrimarySelection-3.1	
 safePrimarySelection.test	pass	safePrimarySelection-3.2	
 safePrimarySelection.test	pass	safePrimarySelection-3.3	
@@ -5643,28 +5643,28 @@ safePrimarySelection.test	pass	safePrimarySelection-3.5
 safePrimarySelection.test	pass	safePrimarySelection-3.6	
 safePrimarySelection.test	pass	safePrimarySelection-3.7	
 safePrimarySelection.test	pass	safePrimarySelection-3.8	
-safePrimarySelection.test	fail	safePrimarySelection-3.9	cleanup: can't unset "res1": no such variable
-safePrimarySelection.test	fail	safePrimarySelection-3.10	cleanup: can't unset "res1": no such variable
+safePrimarySelection.test	pass	safePrimarySelection-3.9	
+safePrimarySelection.test	pass	safePrimarySelection-3.10	
 safePrimarySelection.test	pass	safePrimarySelection-4.1	
 safePrimarySelection.test	pass	safePrimarySelection-4.2	
 safePrimarySelection.test	pass	safePrimarySelection-4.3	
-safePrimarySelection.test	fail	safePrimarySelection-4.4	code 0/0,2: OLD_VALUE | want: PAYLOAD
+safePrimarySelection.test	pass	safePrimarySelection-4.4	
 safePrimarySelection.test	pass	safePrimarySelection-4.5	
 safePrimarySelection.test	pass	safePrimarySelection-4.6	
 safePrimarySelection.test	pass	safePrimarySelection-4.7	
 safePrimarySelection.test	pass	safePrimarySelection-4.8	
-safePrimarySelection.test	fail	safePrimarySelection-4.9	code 1/0,2: invalid command name "::ttk::spinbox::Spin" | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-4.10	code 1/0,2: invalid command name "::ttk::spinbox::Spin" | want: 3
-safePrimarySelection.test	fail	safePrimarySelection-5.1	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.2	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.3	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.4	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.5	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.6	code 1/0,2: can't find package Tk | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-5.7	code 1/0,2: can't find package Tk | want: 3
-safePrimarySelection.test	fail	safePrimarySelection-5.8	code 1/0,2: can't find package Tk | want: PAYLOAD
-safePrimarySelection.test	fail	safePrimarySelection-5.9	code 1/0,2: can't find package Tk | want: 2
-safePrimarySelection.test	fail	safePrimarySelection-5.10	code 1/0,2: can't find package Tk | want: 3
+safePrimarySelection.test	pass	safePrimarySelection-4.9	
+safePrimarySelection.test	pass	safePrimarySelection-4.10	
+safePrimarySelection.test	pass	safePrimarySelection-5.1	
+safePrimarySelection.test	pass	safePrimarySelection-5.2	
+safePrimarySelection.test	pass	safePrimarySelection-5.3	
+safePrimarySelection.test	pass	safePrimarySelection-5.4	
+safePrimarySelection.test	pass	safePrimarySelection-5.5	
+safePrimarySelection.test	pass	safePrimarySelection-5.6	
+safePrimarySelection.test	pass	safePrimarySelection-5.7	
+safePrimarySelection.test	pass	safePrimarySelection-5.8	
+safePrimarySelection.test	pass	safePrimarySelection-5.9	
+safePrimarySelection.test	pass	safePrimarySelection-5.10	
 safePrimarySelection.test	pass	safePrimarySelection-6.1	
 safePrimarySelection.test	pass	safePrimarySelection-6.2	
 safePrimarySelection.test	pass	safePrimarySelection-6.3	
@@ -5673,8 +5673,8 @@ safePrimarySelection.test	pass	safePrimarySelection-6.5
 safePrimarySelection.test	pass	safePrimarySelection-6.6	
 safePrimarySelection.test	pass	safePrimarySelection-6.7	
 safePrimarySelection.test	pass	safePrimarySelection-6.8	
-safePrimarySelection.test	fail	safePrimarySelection-6.9	cleanup: can't unset "res1": no such variable
-safePrimarySelection.test	fail	safePrimarySelection-6.10	cleanup: can't unset "res1": no such variable
+safePrimarySelection.test	pass	safePrimarySelection-6.9	
+safePrimarySelection.test	pass	safePrimarySelection-6.10	
 scale.test	pass	scale-1.1	
 scale.test	pass	scale-1.2	
 scale.test	pass	scale-1.3	
@@ -9417,7 +9417,7 @@ winfo.test	pass	winfo-12.1
 winfo.test	pass	winfo-12.2	
 winfo.test	pass	winfo-13.1	
 winfo.test	pass	winfo-13.2	
-winfo.test	fail	winfo-13.3	code 0/0,2: child 1 parent 1 | want: child 0 parent 0
+winfo.test	pass	winfo-13.3	
 winfo.test	pass	winfo-13.4	
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
@@ -9720,7 +9720,7 @@ ttk/checkbutton.test	pass	checkbutton-1.1
 ttk/checkbutton.test	pass	checkbutton-1.2	
 ttk/checkbutton.test	pass	checkbutton-1.3	
 ttk/checkbutton.test	pass	checkbutton-1.4	
-ttk/checkbutton.test	fail	checkbutton-1.5	code 0/0,2: 0 0 0 1 | want: 1 0 0 1
+ttk/checkbutton.test	pass	checkbutton-1.5	
 ttk/checkbutton.test	pass	checkbutton-1.6	
 ttk/checkbutton.test	pass	checkbutton-1.7	
 ttk/checkbutton.test	pass	checkbutton-1.8	
@@ -9776,7 +9776,7 @@ ttk/entry.test	pass	entry-8.2a
 ttk/entry.test	pass	entry-9.1	
 ttk/entry.test	pass	entry-11.1	
 ttk/entry.test	pass	entry-11.2	
-ttk/image.test	fail	image-1.1	code 0/1:  | want: image "badimage" doesn't exist
+ttk/image.test	pass	image-1.1	
 ttk/image.test	pass	image-1.2	
 ttk/image.test	pass	image-2.0	
 ttk/image.test	pass	image-2.1	
@@ -9918,7 +9918,7 @@ ttk/radiobutton.test	pass	radiobutton-1.3
 ttk/radiobutton.test	pass	radiobutton-1.4	
 ttk/radiobutton.test	pass	radiobutton-1.5	
 ttk/radiobutton.test	pass	radiobutton-1.6	
-ttk/radiobutton.test	fail	radiobutton-1.7	code 0/0,2: 0 0 0 | want: 0 1 1
+ttk/radiobutton.test	pass	radiobutton-1.7	
 ttk/radiobutton.test	pass	radiobutton-1.8	
 ttk/scrollbar.test	skip	scrollbar-swapout-1	coreScrollbar
 ttk/scrollbar.test	skip	scrollbar-swapout-2	coreScrollbar
@@ -9927,7 +9927,7 @@ ttk/scrollbar.test	pass	scrollbar-1.0
 ttk/scrollbar.test	pass	scrollbar-1.1	
 ttk/scrollbar.test	pass	scrollbar-1.2	
 ttk/scrollbar.test	pass	scrollbar-1.3	
-ttk/scrollbar.test	fail	scale-1.0	code 0/1:  | want: *
+ttk/scrollbar.test	pass	scale-1.0	
 ttk/scrollbar.test	pass	scale-2.1	
 ttk/spinbox.test	pass	spinbox-1.0	
 ttk/spinbox.test	pass	spinbox-1.1	

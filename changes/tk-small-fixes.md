@@ -1,0 +1,1 @@
+- **Small fixes from the Tk suite.** A `-cursor` of the form `@file` reports "bad cursor spec" when the file cannot be read. `ttk::style element create NAME image SPEC` fails with `image "X" doesn't exist` for an unknown image. A PNG with data after its end reports "unfinalized data stream in PNG data". An embedded toplevel goes away with its container.
