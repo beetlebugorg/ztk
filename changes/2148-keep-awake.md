@@ -1,0 +1,1 @@
+- **ztk::ios::app and ztk::android::app have the option -keepawake** (#2148): with `configure -keepawake 1`, the screen does not dim or lock while the app shows. iOS turns off the idle timer, and Android sets `FLAG_KEEP_SCREEN_ON`. `cget` gives the value.

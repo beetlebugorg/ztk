@@ -122,6 +122,9 @@ pub const Views = struct {
     /// its appearance.
     tk_appeared: bool = false,
     pending_root: ?Id = null,
+    /// The idle timer of the app is off: the screen does not dim or lock
+    /// (`ztk::ios::app configure -keepawake 1`).
+    keep_awake: bool = false,
     /// Answers the questions of the lists (`Platform.nativeQuery`).
     query: ?NativeQuery = null,
 
@@ -199,6 +202,17 @@ pub const Views = struct {
         if (eql(op, "snapshot")) {
             if (args.len != 1) return error.Usage;
             return snapshot.take(gpa, window, tk_controller, out);
+        }
+        if (eql(op, "keepawake")) {
+            if (args.len == 1) {
+                try out.appendSlice(gpa, if (v.keep_awake) "1" else "0");
+                return true;
+            }
+            if (args.len != 2) return error.Usage;
+            v.keep_awake = eql(args[1], "1");
+            const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIApplication").?, "sharedApplication", .{});
+            objc.call(fn (Id, Sel, bool) callconv(.c) void, app, "setIdleTimerDisabled:", .{v.keep_awake});
+            return true;
         }
         if (eql(op, "root")) {
             if (args.len == 1) {
