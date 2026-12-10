@@ -100,7 +100,7 @@ pub fn varType(comptime FT: type, comptime go: bool) []const u8 {
 }
 
 /// The enums of the options, in the order of the output.
-pub const enums = .{ api.Side, api.Fill, api.BorderMode, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.DrawCap, api.DrawJoin, api.SelectMode, api.Wrap, api.ViewAction, api.ScrollUnit };
+pub const enums = .{ api.Side, api.Fill, api.BorderMode, api.Anchor, api.Relief, api.State, api.EntryState, api.Justify, api.Orient, api.EditState, api.DrawCap, api.DrawJoin, api.SelectMode, api.Wrap, api.ViewAction, api.ScrollUnit, api.Stretch };
 
 /// "api.ui.Side" → "Side".
 pub fn shortName(comptime T: type) []const u8 {

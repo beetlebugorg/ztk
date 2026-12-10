@@ -1,0 +1,1 @@
+- `panedwindow_add` has the options of the pane: `stretch`, `minsize`, `sticky`, `after`, `before`, and the others of a panedwindow, and `weight` of a ttk::panedwindow. The new enum `Stretch` has the values of `-stretch`. The panedwindow example of the panes page has a program in C, Zig, Go, and Rust. The call has one more argument in each language (ztk#1794).

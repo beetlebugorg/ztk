@@ -378,7 +378,7 @@ pub const progressbar_stop = Call(.{ .name = "progressbar_stop", .head = &.{ "$w
 pub const progressbar_step = Call(.{ .name = "progressbar_step", .head = &.{ "$w", "step" }, .Options = t.Amount, .positional = 1, .doc = "Adds amount to the value of a progressbar (step)." });
 
 // panedwindow
-pub const panedwindow_add = Call(.{ .name = "panedwindow_add", .old = &.{"pane_add"}, .head = &.{ "$w", "add" }, .on = &.{ "panedwindow", "ttk::panedwindow" }, .Options = t.Child, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow (add)." });
+pub const panedwindow_add = Call(.{ .name = "panedwindow_add", .old = &.{"pane_add"}, .head = &.{ "$w", "add" }, .on = &.{ "panedwindow", "ttk::panedwindow" }, .Options = t.PaneAdd, .positional = 1, .doc = "Adds a child widget as a pane of a panedwindow, with the options of the pane: -stretch and the others on a panedwindow, -weight on a ttk::panedwindow (add)." });
 
 // draw
 pub const draw_create = Call(.{ .name = "draw_create", .head = &.{ "ztk::draw", "create" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "Makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create)." });

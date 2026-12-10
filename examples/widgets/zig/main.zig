@@ -10,6 +10,7 @@ const examples = .{
     .{ "button", @import("button.zig") },
     .{ "entry", @import("entry.zig") },
     .{ "labelframe", @import("labelframe.zig") },
+    .{ "panedwindow", @import("panedwindow.zig") },
     .{ "radiobutton", @import("radiobutton.zig") },
     .{ "scale", @import("scale.zig") },
     .{ "spinbox", @import("spinbox.zig") },

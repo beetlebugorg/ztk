@@ -631,7 +631,7 @@ test "api: the methods of the widgets of calls.zig" {
     try pb.progressbarStop();
 
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
-    try pw.panedwindowAdd((try api.Frame.create(&ui, pw, .{})).widget);
+    try pw.panedwindowAdd(.{ .child = (try api.Frame.create(&ui, pw, .{})).widget });
 }
 
 test "api: the C ABI runs a widget command from the handle, as Tcl would" {
@@ -1165,7 +1165,7 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
 
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
     const f1 = (try api.TtkFrame.create(&ui, pw, .{})).widget;
-    try pw.panedwindowAdd(f1);
+    try pw.panedwindowAdd(.{ .child = f1 });
     try eq(f1.path, try pw.panedwindowPanes());
     try pw.panedwindowForget("0");
     try eq("", try pw.panedwindowPanes());
@@ -1368,4 +1368,25 @@ test "api: the calls of a photo image (IMAGENAME SUB)" {
     try ui.imageBlank(q);
     try t.expectEqualStrings("0 0 0", try ui.imageGetPixel(q, 0, 0));
     try t.expectError(error.Refused, ui.imageGetPixel(p, 9, 9));
+}
+
+test "api: the options of a pane of a panedwindow" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var buf: [160]u8 = undefined;
+    const p = (try api.Panedwindow.create(&ui, ui.root(), .{})).widget;
+    const a = (try api.Frame.create(&ui, p, .{})).widget;
+    const b = (try api.Frame.create(&ui, p, .{})).widget;
+    try p.panedwindowAdd(.{ .child = b, .stretch = .never, .minsize = 40 });
+    try p.panedwindowAdd(.{ .child = a, .before = b, .sticky = "ns" });
+    const order = try std.fmt.bufPrint(&buf, "{s} {s}", .{ a.path, b.path });
+    try t.expectEqualStrings(order, try p.panedwindowPanes());
+    const stretch = try std.fmt.bufPrint(&buf, "{s} panecget {s} -stretch", .{ p.path, b.path });
+    try t.expectEqualStrings("never", try ui.it.str(try ui.it.eval(stretch)));
+    const tp = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
+    const c = (try api.TtkFrame.create(&ui, tp, .{})).widget;
+    try tp.panedwindowAdd(.{ .child = c, .weight = 2 });
+    const weight = try std.fmt.bufPrint(&buf, "{s} pane 0 -weight", .{tp.path});
+    try t.expectEqualStrings("2", try ui.it.str(try ui.it.eval(weight)));
 }

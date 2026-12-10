@@ -7,19 +7,95 @@ use crate::abi_gen::*;
 use crate::*;
 use std::ffi::{c_char, c_int};
 
+/// A child widget and its options as a pane (`panedwindow add`). A
+/// panedwindow has each option but `weight`; a ttk::panedwindow has only
+/// `weight`.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct PaneAdd {
+    pub after: Option<Widget>,
+    pub before: Option<Widget>,
+    pub height: Option<i32>,
+    pub hide: Option<bool>,
+    pub minsize: Option<i32>,
+    pub padx: Option<i32>,
+    pub pady: Option<i32>,
+    pub sticky: Option<String>,
+    pub stretch: Option<Stretch>,
+    pub width: Option<i32>,
+    pub weight: Option<i32>,
+}
+
+#[repr(C)]
+pub(crate) struct CPaneAdd {
+    after: u64,
+    before: u64,
+    set_height: bool,
+    height: i64,
+    set_hide: bool,
+    hide: bool,
+    set_minsize: bool,
+    minsize: i64,
+    set_padx: bool,
+    padx: i64,
+    set_pady: bool,
+    pady: i64,
+    sticky: *const c_char,
+    set_stretch: bool,
+    stretch: c_int,
+    set_width: bool,
+    width: i64,
+    set_weight: bool,
+    weight: i64,
+}
+
+impl PaneAdd {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CPaneAdd> {
+        Ok(CPaneAdd {
+            after: match &self.after {
+                Some(w) => handle(u, w)?,
+                None => 0,
+            },
+            before: match &self.before {
+                Some(w) => handle(u, w)?,
+                None => 0,
+            },
+            set_height: self.height.is_some(),
+            height: self.height.map_or(0, i64::from),
+            set_hide: self.hide.is_some(),
+            hide: self.hide.unwrap_or(false),
+            set_minsize: self.minsize.is_some(),
+            minsize: self.minsize.map_or(0, i64::from),
+            set_padx: self.padx.is_some(),
+            padx: self.padx.map_or(0, i64::from),
+            set_pady: self.pady.is_some(),
+            pady: self.pady.map_or(0, i64::from),
+            sticky: keep.opt(&self.sticky),
+            set_stretch: self.stretch.is_some(),
+            stretch: self.stretch.map_or(0, |v| v.c()),
+            set_width: self.width.is_some(),
+            width: self.width.map_or(0, i64::from),
+            set_weight: self.weight.is_some(),
+            weight: self.weight.map_or(0, i64::from),
+        })
+    }
+}
+
 impl Widget {
-    /// Adds a child widget as a pane of a panedwindow (add).
-    pub fn panedwindow_add(&self, child: &Widget) -> Result<()> {
+    /// Adds a child widget as a pane of a panedwindow, with the options of the pane: -stretch and the others on a panedwindow, -weight on a ttk::panedwindow (add).
+    pub fn panedwindow_add(&self, child: &Widget, o: PaneAdd) -> Result<()> {
         let u = ui(self);
         let h = handle(u, self)?;
+        let mut keep = Keep::new();
         let child = handle(u, child)?;
-        check(u, unsafe { ztk_panedwindow_add(u, h, child) })
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_panedwindow_add(u, h, child, &c) })
     }
 
     /// The old name of `panedwindow_add`, for one release.
     #[deprecated(note = "use panedwindow_add")]
-    pub fn pane_add(&self, child: &Widget) -> Result<()> {
-        self.panedwindow_add(child)
+    pub fn pane_add(&self, child: &Widget, o: PaneAdd) -> Result<()> {
+        self.panedwindow_add(child, o)
     }
 
     /// The index of the value of a combobox in its values, or -1 (current).
@@ -69,7 +145,7 @@ impl Widget {
 }
 
 extern "C" {
-    fn ztk_panedwindow_add(ui: *mut ZtkUi, w: u64, child: u64) -> c_int;
+    fn ztk_panedwindow_add(ui: *mut ZtkUi, w: u64, child: u64, o: *const CPaneAdd) -> c_int;
     fn ztk_combobox_get_current(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_combobox_set_current(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
     fn ztk_progressbar_start(ui: *mut ZtkUi, w: u64, interval: i64) -> c_int;

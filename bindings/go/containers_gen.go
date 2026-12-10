@@ -15,29 +15,108 @@ import "C"
 
 import "unsafe"
 
-// PanedwindowAdd adds a child widget as a pane of a panedwindow (add).
-func (w Widget) PanedwindowAdd(child Widget) error {
+// A child widget and its options as a pane (`panedwindow add`). A
+// panedwindow has each option but `weight`; a ttk::panedwindow has only
+// `weight`.
+// A nil field keeps its value.
+type PaneAdd struct {
+	After   *Widget
+	Before  *Widget
+	Height  *int
+	Hide    *bool
+	Minsize *int
+	Padx    *int
+	Pady    *int
+	Sticky  *string
+	Stretch Stretch
+	Width   *int
+	Weight  *int
+}
+
+func (o PaneAdd) c(u *App) (*C.ztk_pane_add_options, error) {
+	c := (*C.ztk_pane_add_options)(u.sc.alloc(C.sizeof_ztk_pane_add_options))
+	ps := &u.sc
+	if o.After != nil {
+		h, err := u.handle(*o.After)
+		if err != nil {
+			return c, err
+		}
+		c.after = h
+	}
+	if o.Before != nil {
+		h, err := u.handle(*o.Before)
+		if err != nil {
+			return c, err
+		}
+		c.before = h
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.int64_t(*o.Height)
+	}
+	if o.Hide != nil {
+		c.set_hide = true
+		c.hide = C.bool(*o.Hide)
+	}
+	if o.Minsize != nil {
+		c.set_minsize = true
+		c.minsize = C.int64_t(*o.Minsize)
+	}
+	if o.Padx != nil {
+		c.set_padx = true
+		c.padx = C.int64_t(*o.Padx)
+	}
+	if o.Pady != nil {
+		c.set_pady = true
+		c.pady = C.int64_t(*o.Pady)
+	}
+	if o.Sticky != nil {
+		c.sticky = ps.str(*o.Sticky)
+	}
+	if i, ok := o.Stretch.index(); ok {
+		c.set_stretch = true
+		c.stretch = C.int(i)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.int64_t(*o.Width)
+	}
+	if o.Weight != nil {
+		c.set_weight = true
+		c.weight = C.int64_t(*o.Weight)
+	}
+	return c, nil
+}
+
+// PanedwindowAdd adds a child widget as a pane of a panedwindow, with the options of the pane: -stretch and the others on a panedwindow, -weight on a ttk::panedwindow (add).
+func (w Widget) PanedwindowAdd(child Widget, o PaneAdd) error {
 	u := w.ui
 	h, err := u.handle(w)
 	if err != nil {
 		return err
 	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
 	childH, err := u.handle(child)
 	if err != nil {
 		return err
 	}
-	if u.bat != nil {
-		return u.queue(op_panedwindow_add, uint64(h), uint64(childH))
+	c, err := o.c(u)
+	if err != nil {
+		return err
 	}
-	err = u.check(C.ztk_panedwindow_add(u.abi(), h, childH))
+	if u.bat != nil {
+		return u.queue(op_panedwindow_add, uint64(h), uint64(childH), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_panedwindow_add(u.abi(), h, childH, c))
 	return err
 }
 
 // PaneAdd is the old name of PanedwindowAdd, for one release.
 //
 // Deprecated: use PanedwindowAdd.
-func (w Widget) PaneAdd(child Widget) error {
-	return w.PanedwindowAdd(child)
+func (w Widget) PaneAdd(child Widget, o PaneAdd) error {
+	return w.PanedwindowAdd(child, o)
 }
 
 // ComboboxGetCurrent the index of the value of a combobox in its values, or -1 (current).

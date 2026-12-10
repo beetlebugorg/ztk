@@ -11,10 +11,37 @@
 extern "C" {
 #endif
 
-/* Adds a child widget as a pane of a panedwindow (add). */
-int ztk_panedwindow_add(ztk_ui *ui, ztk_widget w, ztk_widget child);
+/* A child widget and its options as a pane (`panedwindow add`). A
+ * panedwindow has each option but `weight`; a ttk::panedwindow has only
+ * `weight`. */
+typedef struct {
+    ztk_widget after;
+    ztk_widget before;
+    bool set_height;
+    int64_t height;
+    bool set_hide;
+    bool hide;
+    bool set_minsize;
+    int64_t minsize;
+    bool set_padx;
+    int64_t padx;
+    bool set_pady;
+    int64_t pady;
+    const char *sticky;
+    bool set_stretch;
+    int stretch;
+    bool set_width;
+    int64_t width;
+    bool set_weight;
+    int64_t weight;
+} ztk_pane_add_options;
+
+/* Adds a child widget as a pane of a panedwindow, with the options of the
+ * pane: -stretch and the others on a panedwindow, -weight on a
+ * ttk::panedwindow (add). */
+int ztk_panedwindow_add(ztk_ui *ui, ztk_widget w, ztk_widget child, const ztk_pane_add_options *opts);
 /* The old name of ztk_panedwindow_add, for one release. */
-ZTK_DEPRECATED("use ztk_panedwindow_add") int ztk_pane_add(ztk_ui *ui, ztk_widget w, ztk_widget child);
+ZTK_DEPRECATED("use ztk_panedwindow_add") int ztk_pane_add(ztk_ui *ui, ztk_widget w, ztk_widget child, const ztk_pane_add_options *opts);
 
 /* The index of the value of a combobox in its values, or -1 (current). */
 int ztk_combobox_get_current(ztk_ui *ui, ztk_widget w, int64_t *out);

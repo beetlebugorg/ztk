@@ -575,3 +575,37 @@ impl ScrollUnit {
         }
     }
 }
+
+/// A value of the option of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stretch {
+    Always,
+    First,
+    Last,
+    Middle,
+    Never,
+}
+
+impl Stretch {
+    /// The Tk word of the value.
+    pub fn word(self) -> &'static str {
+        match self {
+            Stretch::Always => "always",
+            Stretch::First => "first",
+            Stretch::Last => "last",
+            Stretch::Middle => "middle",
+            Stretch::Never => "never",
+        }
+    }
+
+    /// The number of the value in the C ABI.
+    pub(crate) fn c(self) -> c_int {
+        match self {
+            Stretch::Always => 0,
+            Stretch::First => 1,
+            Stretch::Last => 2,
+            Stretch::Middle => 3,
+            Stretch::Never => 4,
+        }
+    }
+}

@@ -799,7 +799,7 @@ pub(crate) fn shape_of(op: u64) -> Option<(crate::batch::Res, usize)> {
         84 => (Res::None, 4),
         85 => (Res::None, 2),
         86 => (Res::None, 2),
-        87 => (Res::None, 2),
+        87 => (Res::None, 3),
         88 => (Res::None, 2),
         89 => (Res::None, 2),
         90 => (Res::None, 1),
