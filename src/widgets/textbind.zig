@@ -252,6 +252,21 @@ fn insertTyped(w: *Widget, s: []const u8) ztcl.Error!void {
     textview.see(w, insertPos(w));
 }
 
+/// The mode of a drag after a press: a double click selects by words,
+/// and a triple click by lines, from the first word or line.
+var drag: struct {
+    widget: ?*Widget = null,
+    mode: enum { char, word, line } = .char,
+    first: Pos = .{},
+    last: Pos = .{},
+} = .{};
+
+/// The start of the line after `line`: the end of a selection of a line
+/// with its newline.
+fn lineEnd(d: anytype, line: u32) Pos {
+    return d.buf.forward(.{ .line = line, .ch = d.buf.lineChars(line) }, 1);
+}
+
 fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
@@ -268,6 +283,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     } else .{ 0, 0 };
     switch (act) {
         .press => {
+            drag = .{};
             const p = text.nearestChar(w, xy[0], xy[1]);
             separator(w);
             if (selTag(w).ranges.items.len > 0) setSel(w, p, p);
@@ -277,6 +293,23 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         },
         .drag, .shift => {
             const p = text.nearestChar(w, xy[0], xy[1]);
+            if (act == .drag and drag.widget == w and drag.mode != .char) {
+                // After a double or a triple click, a drag selects whole
+                // words or lines from the first ones, as TextSelectTo of
+                // Tk: the insert cursor follows the pointer.
+                var first = drag.first;
+                var last = drag.last;
+                if (p.lt(first)) {
+                    first = if (drag.mode == .word) d.buf.wordSegment(p)[0] else .{ .line = p.line, .ch = 0 };
+                } else if (last.lt(p)) {
+                    last = if (drag.mode == .word) d.buf.wordSegment(d.buf.backward(p, 1))[1] else lineEnd(d, p.line);
+                }
+                if (drag.mode == .word and last.line >= d.buf.lineCount()) last = d.buf.last();
+                setSel(w, first, last);
+                setInsert(w, p);
+                textview.see(w, p);
+                return Value.empty;
+            }
             setSel(w, anchorPos(w), p);
             setInsert(w, p);
             textview.see(w, p);
@@ -289,15 +322,18 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             if (e.line >= d.buf.lineCount()) e = d.buf.last();
             setAnchor(w, s);
             setSel(w, s, e);
-            setInsert(w, e);
+            // The insert cursor goes to the start of the word, as in Tk.
+            setInsert(w, s);
+            drag = .{ .widget = w, .mode = .word, .first = s, .last = e };
         },
         .triple => {
             const p = text.nearestChar(w, xy[0], xy[1]);
             const s: Pos = .{ .line = p.line, .ch = 0 };
-            const e = d.buf.forward(.{ .line = p.line, .ch = d.buf.lineChars(p.line) }, 1);
+            const e = lineEnd(d, p.line);
             setAnchor(w, s);
             setSel(w, s, e);
-            setInsert(w, if (e.line >= d.buf.lineCount()) d.buf.last() else e);
+            setInsert(w, s);
+            drag = .{ .widget = w, .mode = .line, .first = s, .last = e };
         },
         .move => {
             if (argv.len != 5) return it.wrongArgs("::ztk::priv::text move window how select");
@@ -419,6 +455,7 @@ pub fn restartCaret(w: *Widget) void {
 
 pub fn teardown(w: *Widget) void {
     cancelTimer(w);
+    if (drag.widget == w) drag = .{};
     if (goal_widget == w) goal_widget = null;
 }
 
