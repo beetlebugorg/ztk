@@ -12,6 +12,38 @@
 extern "C" {
 #endif
 
+/* A tag of a text widget and its options (`tag configure`). A null field
+ * keeps its value. */
+typedef struct {
+    const char *background;
+    const char *foreground;
+    const char *font;
+    bool set_underline;
+    bool underline;
+    bool set_overstrike;
+    bool overstrike;
+    bool set_justify;
+    int justify;
+    bool set_lmargin1;
+    int64_t lmargin1;
+    bool set_lmargin2;
+    int64_t lmargin2;
+    bool set_rmargin;
+    int64_t rmargin;
+    bool set_spacing1;
+    int64_t spacing1;
+    bool set_spacing2;
+    int64_t spacing2;
+    bool set_spacing3;
+    int64_t spacing3;
+    bool set_offset;
+    int64_t offset;
+    bool set_elide;
+    bool elide;
+    bool set_wrap;
+    int wrap;
+} ztk_text_tag_options;
+
 /* The box of the character or the line at the index, as a list x y width
  * height (bbox). */
 int ztk_text_bbox(ztk_ui *ui, ztk_widget w, const char *index, const char **out, size_t *out_len);
@@ -93,6 +125,17 @@ int ztk_text_sync(ztk_ui *ui, ztk_widget w);
 
 /* Adds a tag to the characters from first to last (tag add). */
 int ztk_text_tag_add(ztk_ui *ui, ztk_widget w, const char *tagname, const char *first, const char *last);
+
+/* Sets the options of a tag of a text widget, such as the font and the
+ * color of its text (tag configure). */
+int ztk_text_set_tag(ztk_ui *ui, ztk_widget w, const char *tagname, const ztk_text_tag_options *opts);
+
+/* Inserts text at the index with the tags, a Tcl list (insert). */
+int ztk_text_insert_tagged(ztk_ui *ui, ztk_widget w, const char *index, const char *text, const char *tags);
+
+/* Calls command on each event of the sequence on the text of the tag (tag
+ * bind). */
+int ztk_text_tag_bind(ztk_ui *ui, ztk_widget w, const char *tagname, const char *sequence, ztk_event_callback command, void *command_data);
 
 /* The value of an option of the embedded window at the index (window cget). */
 int ztk_text_get_window(ztk_ui *ui, ztk_widget w, const char *index, const char *option, const char **out, size_t *out_len);

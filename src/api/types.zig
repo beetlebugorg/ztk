@@ -928,6 +928,34 @@ pub const Replace = struct { first: []const u8, last: []const u8, text: []const 
 pub const Search = struct { pattern: []const u8, index: []const u8 };
 /// A tag and the characters from first to last.
 pub const TagRange = struct { tagname: []const u8, first: []const u8, last: []const u8 };
+/// A tag of a text widget and its options (`tag configure`). A null field
+/// keeps its value.
+pub const TextTag = struct {
+    tagname: []const u8,
+    background: ?[]const u8 = null,
+    foreground: ?[]const u8 = null,
+    font: ?[]const u8 = null,
+    underline: ?bool = null,
+    overstrike: ?bool = null,
+    justify: ?Justify = null,
+    /// The left margin of the first line of a paragraph, and of the
+    /// other lines, in pixels.
+    lmargin1: ?i32 = null,
+    lmargin2: ?i32 = null,
+    rmargin: ?i32 = null,
+    /// The space above a paragraph, between its lines, and below it.
+    spacing1: ?i32 = null,
+    spacing2: ?i32 = null,
+    spacing3: ?i32 = null,
+    /// The shift of the baseline: up for a positive number.
+    offset: ?i32 = null,
+    elide: ?bool = null,
+    wrap: ?Wrap = null,
+};
+/// Text to put at an index with tags, as a Tcl list (`insert`).
+pub const TaggedText = struct { index: []const u8, text: []const u8, tags: []const u8 };
+/// A tag, a sequence, and the command of a binding of the tag (`tag bind`).
+pub const TagBind = struct { tagname: []const u8, sequence: []const u8, command: Callback(Event) };
 /// A path of a new widget.
 pub const PathArg = struct { newpath: []const u8 };
 /// The y of a point of a widget, in pixels.

@@ -5,7 +5,95 @@
 
 use crate::abi_gen::*;
 use crate::*;
-use std::ffi::{c_char, c_int};
+use std::ffi::{c_char, c_int, c_void};
+
+/// A tag of a text widget and its options (`tag configure`). A null field
+/// keeps its value.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct TextTag {
+    pub background: Option<String>,
+    pub foreground: Option<String>,
+    pub font: Option<String>,
+    pub underline: Option<bool>,
+    pub overstrike: Option<bool>,
+    pub justify: Option<Justify>,
+    pub lmargin1: Option<i32>,
+    pub lmargin2: Option<i32>,
+    pub rmargin: Option<i32>,
+    pub spacing1: Option<i32>,
+    pub spacing2: Option<i32>,
+    pub spacing3: Option<i32>,
+    pub offset: Option<i32>,
+    pub elide: Option<bool>,
+    pub wrap: Option<Wrap>,
+}
+
+#[repr(C)]
+pub(crate) struct CTextTag {
+    background: *const c_char,
+    foreground: *const c_char,
+    font: *const c_char,
+    set_underline: bool,
+    underline: bool,
+    set_overstrike: bool,
+    overstrike: bool,
+    set_justify: bool,
+    justify: c_int,
+    set_lmargin1: bool,
+    lmargin1: i64,
+    set_lmargin2: bool,
+    lmargin2: i64,
+    set_rmargin: bool,
+    rmargin: i64,
+    set_spacing1: bool,
+    spacing1: i64,
+    set_spacing2: bool,
+    spacing2: i64,
+    set_spacing3: bool,
+    spacing3: i64,
+    set_offset: bool,
+    offset: i64,
+    set_elide: bool,
+    elide: bool,
+    set_wrap: bool,
+    wrap: c_int,
+}
+
+impl TextTag {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CTextTag> {
+        let _ = u;
+        Ok(CTextTag {
+            background: keep.opt(&self.background),
+            foreground: keep.opt(&self.foreground),
+            font: keep.opt(&self.font),
+            set_underline: self.underline.is_some(),
+            underline: self.underline.unwrap_or(false),
+            set_overstrike: self.overstrike.is_some(),
+            overstrike: self.overstrike.unwrap_or(false),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
+            set_lmargin1: self.lmargin1.is_some(),
+            lmargin1: self.lmargin1.map_or(0, i64::from),
+            set_lmargin2: self.lmargin2.is_some(),
+            lmargin2: self.lmargin2.map_or(0, i64::from),
+            set_rmargin: self.rmargin.is_some(),
+            rmargin: self.rmargin.map_or(0, i64::from),
+            set_spacing1: self.spacing1.is_some(),
+            spacing1: self.spacing1.map_or(0, i64::from),
+            set_spacing2: self.spacing2.is_some(),
+            spacing2: self.spacing2.map_or(0, i64::from),
+            set_spacing3: self.spacing3.is_some(),
+            spacing3: self.spacing3.map_or(0, i64::from),
+            set_offset: self.offset.is_some(),
+            offset: self.offset.map_or(0, i64::from),
+            set_elide: self.elide.is_some(),
+            elide: self.elide.unwrap_or(false),
+            set_wrap: self.wrap.is_some(),
+            wrap: self.wrap.map_or(0, |v| v.c()),
+        })
+    }
+}
 
 impl Widget {
     /// The box of the character or the line at the index, as a list x y width height (bbox).
@@ -274,6 +362,38 @@ impl Widget {
         check(u, unsafe { ztk_text_tag_add(u, h, tagname, first, last) })
     }
 
+    /// Sets the options of a tag of a text widget, such as the font and the color of its text (tag configure).
+    pub fn text_set_tag(&self, tagname: &str, o: TextTag) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let tagname = keep.arg(tagname);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_text_set_tag(u, h, tagname, &c) })
+    }
+
+    /// Inserts text at the index with the tags, a Tcl list (insert).
+    pub fn text_insert_tagged(&self, index: &str, text: &str, tags: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let index = keep.arg(index);
+        let text = keep.arg(text);
+        let tags = keep.arg(tags);
+        check(u, unsafe { ztk_text_insert_tagged(u, h, index, text, tags) })
+    }
+
+    /// Calls command on each event of the sequence on the text of the tag (tag bind).
+    pub fn text_tag_bind(&self, tagname: &str, sequence: &str, command: EventCommand) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let tagname = keep.arg(tagname);
+        let sequence = keep.arg(sequence);
+        let (command, command_data) = event_callback(self.interp, command);
+        check(u, unsafe { ztk_text_tag_bind(u, h, tagname, sequence, command, command_data) })
+    }
+
     /// The value of an option of the embedded window at the index (window cget).
     pub fn text_get_window(&self, index: &str, option: &str) -> Result<String> {
         let u = ui(self);
@@ -368,6 +488,9 @@ extern "C" {
     fn ztk_text_see(ui: *mut ZtkUi, w: u64, index: *const c_char) -> c_int;
     fn ztk_text_sync(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_text_tag_add(ui: *mut ZtkUi, w: u64, tagname: *const c_char, first: *const c_char, last: *const c_char) -> c_int;
+    fn ztk_text_set_tag(ui: *mut ZtkUi, w: u64, tagname: *const c_char, o: *const CTextTag) -> c_int;
+    fn ztk_text_insert_tagged(ui: *mut ZtkUi, w: u64, index: *const c_char, text: *const c_char, tags: *const c_char) -> c_int;
+    fn ztk_text_tag_bind(ui: *mut ZtkUi, w: u64, tagname: *const c_char, sequence: *const c_char, command: CEventCallback, command_data: *mut c_void) -> c_int;
     fn ztk_text_get_window(ui: *mut ZtkUi, w: u64, index: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_xview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_yview(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;

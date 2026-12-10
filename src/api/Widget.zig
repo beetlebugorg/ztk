@@ -1478,6 +1478,21 @@ pub fn textTagAdd(w: Widget, tagname: []const u8, first: []const u8, last: []con
     return w.run(calls.text_tag_add, types.TagRange{ .tagname = tagname, .first = first, .last = last });
 }
 
+/// Sets the options of a tag of a text widget (tag configure).
+pub fn textSetTag(w: Widget, tag: types.TextTag) Error!void {
+    return w.run(calls.text_set_tag, tag);
+}
+
+/// Inserts text at the index with the tags, a Tcl list (insert).
+pub fn textInsertTagged(w: Widget, index: []const u8, text: []const u8, tags: []const u8) Error!void {
+    return w.run(calls.text_insert_tagged, types.TaggedText{ .index = index, .text = text, .tags = tags });
+}
+
+/// Calls cmd on each event of the sequence on the text of the tag (tag bind).
+pub fn textTagBind(w: Widget, tagname: []const u8, sequence: []const u8, cmd: types.Callback(types.Event)) Error!void {
+    return w.run(calls.text_tag_bind, types.TagBind{ .tagname = tagname, .sequence = sequence, .command = cmd });
+}
+
 /// The value of an option of the embedded window at the index (window cget).
 pub fn textGetWindow(w: Widget, index: []const u8, option: []const u8) Error![]const u8 {
     return w.run(calls.text_get_window, types.IndexOption{ .index = index, .option = option });
