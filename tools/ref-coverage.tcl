@@ -24,8 +24,15 @@ foreach line $lines {
         lappend problems "$widget: $err"
         continue
     }
+    # `configure -all` of a classic widget lists the options of ztk that
+    # Tk lacks too; a bare `configure` lists those of Tk alone. A widget
+    # with no -all gives an error or the entry of one option.
+    set specs [.ref configure]
+    if {![catch {.ref configure -all} all] && [llength [lindex $all 0]] > 1} {
+        set specs $all
+    }
     set real {}
-    foreach spec [.ref configure] {
+    foreach spec $specs {
         # A short name has two items: the name and the full name.
         if {[llength $spec] > 2} { lappend real [lindex $spec 0] }
     }
