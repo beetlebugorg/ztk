@@ -1,0 +1,1 @@
+A display line of a `text` goes on over an elided newline, as in Tk: the next line joins it. `count -displaylines`, `bbox`, `index @x,y`, the display index forms, and the moves of the caret by display lines count the joined lines as one, and `yview scroll` measures the lines on its way first.

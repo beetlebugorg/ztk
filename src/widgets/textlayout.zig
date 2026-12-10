@@ -77,11 +77,60 @@ pub const Piece = struct { c0: u32, c1: u32, b0: usize, b1: usize, x: i32, w: i3
 
 /// A display line: its characters, its top `y` from the top of the line
 /// of the text, its height, its baseline, and its pieces.
-pub const DLine = struct { c0: u32, c1: u32, y: i32, h: i32, ascent: i32, x: i32, w: i32, pieces: []Piece };
+/// `s` is the text of the paragraph and `n` its count of characters.
+pub const DLine = struct { c0: u32, c1: u32, y: i32, h: i32, ascent: i32, x: i32, w: i32, pieces: []Piece, s: []const u8 = "", n: u32 = 0 };
 
-/// A line of the text: its height with the spacing, its width, and its
-/// display lines.
-pub const Para = struct { h: i32, w: i32, lines: []DLine };
+/// A paragraph of the text: its height with the spacing, its width, and
+/// its display lines. A paragraph is a line of the text and the lines
+/// after it that an elided newline joins to it, as a display line of Tk
+/// goes on over an elided newline. `head` is its first line, and
+/// `starts` has the first character of each of its lines in the
+/// characters of the paragraph, where each joined newline is a character.
+/// A line inside a paragraph lays out as no display line.
+pub const Para = struct { h: i32, w: i32, lines: []DLine, head: u32 = 0, starts: []const u32 = &.{0} };
+
+/// True when the newline at the end of `line` is elided and a line comes
+/// after it: the next line goes on in the same paragraph.
+pub fn joinsNext(w: *Widget, line: u32) bool {
+    const d = text.data(w);
+    if (!d.buf.tags.anyElide() or line + 1 >= d.buf.lineCount()) return false;
+    return d.buf.tags.elided(.{ .line = line, .ch = d.buf.lineChars(line) });
+}
+
+/// The first line of the paragraph of `line`.
+pub fn headOf(w: *Widget, line: u32) u32 {
+    var l = line;
+    while (l > 0 and joinsNext(w, l - 1)) l -= 1;
+    return l;
+}
+
+/// The first character of each line of the paragraph that starts at
+/// `head`, in the characters of the paragraph.
+pub fn startsOf(w: *Widget, head: u32, a: std.mem.Allocator) ![]u32 {
+    const d = text.data(w);
+    var out: std.ArrayList(u32) = .empty;
+    var c: u32 = 0;
+    var l = head;
+    while (true) : (l += 1) {
+        try out.append(a, c);
+        if (!joinsNext(w, l)) break;
+        c += d.buf.lineChars(l) + 1;
+    }
+    return out.items;
+}
+
+/// The position of character `c` of a paragraph.
+pub fn posAt(head: u32, starts: []const u32, c: u32) Pos {
+    var i: usize = starts.len - 1;
+    while (i > 0 and starts[i] > c) i -= 1;
+    return .{ .line = head + @as(u32, @intCast(i)), .ch = c - starts[i] };
+}
+
+/// The character of a paragraph at position `p` of one of its lines.
+pub fn charOf(head: u32, starts: []const u32, p: Pos) u32 {
+    const i = @min(p.line -| head, @as(u32, @intCast(starts.len - 1)));
+    return starts[i] + p.ch;
+}
 
 pub const Wrap = enum(u8) { char = 0, none = 1, word = 2 };
 
@@ -145,8 +194,7 @@ fn firstShown(runs: []const Run, chars: []const Char, c0: u32, c1: u32) u32 {
     return c0;
 }
 
-fn dlineOpts(w: *Widget, line: u32, ch: u32) DLineOpts {
-    const at: Pos = .{ .line = line, .ch = ch };
+fn dlineOpts(w: *Widget, at: Pos) DLineOpts {
     var o: DLineOpts = .{ .sp2 = text.int(w, "-spacing2") };
     for (text.data(w).buf.tags.order.items) |tag| {
         if (!tag.has(at)) continue;
@@ -223,12 +271,39 @@ fn runsOf(w: *Widget, line: u32, a: std.mem.Allocator) ![]Run {
         if (e <= prev) continue;
         const c0 = prev;
         prev = e;
-        var at: Attrs = .{ .font = w.style.font };
-        for (order) |tag| if (tag.has(.{ .line = line, .ch = c0 })) applyTag(w, &at, tag, sel_colors);
+        const at = attrsAt(w, .{ .line = line, .ch = c0 }, sel_colors);
         const b1 = if (e >= n) s.len else b0 + buffer.byteOf(s[b0..], e - c0);
         try runs.append(a, .{ .c0 = c0, .c1 = e, .b0 = b0, .b1 = b1, .attrs = at });
         b0 = b1;
     }
+    return runs.items;
+}
+
+fn attrsAt(w: *Widget, p: Pos, sel_colors: [2]?geom.Color) Attrs {
+    var at: Attrs = .{ .font = w.style.font };
+    for (text.data(w).buf.tags.order.items) |tag| if (tag.has(p)) applyTag(w, &at, tag, sel_colors);
+    return at;
+}
+
+/// The runs and the text of a paragraph of several lines: the runs of
+/// each line, and a run of one character for each joined newline.
+fn joinedRuns(w: *Widget, head: u32, starts: []const u32, s_out: *[]const u8, a: std.mem.Allocator) ![]Run {
+    const d = text.data(w);
+    var s: std.ArrayList(u8) = .empty;
+    var runs: std.ArrayList(Run) = .empty;
+    const sel_colors = selColors(w);
+    for (starts, 0..) |c, i| {
+        const line = head + @as(u32, @intCast(i));
+        const b = s.items.len;
+        for (try runsOf(w, line, a)) |r| try runs.append(a, .{ .c0 = r.c0 + c, .c1 = r.c1 + c, .b0 = r.b0 + b, .b1 = r.b1 + b, .attrs = r.attrs });
+        try s.appendSlice(a, d.buf.lineText(line));
+        if (i + 1 < starts.len) {
+            const nl = d.buf.lineChars(line);
+            try runs.append(a, .{ .c0 = c + nl, .c1 = c + nl + 1, .b0 = s.items.len, .b1 = s.items.len + 1, .attrs = attrsAt(w, .{ .line = line, .ch = nl }, sel_colors) });
+            try s.append(a, '\n');
+        }
+    }
+    s_out.* = s.items;
     return runs.items;
 }
 
@@ -368,10 +443,13 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     const app = w.app;
     app.ensureStyle(w);
     const d = text.data(w);
+    const head = headOf(w, line);
+    if (head != line) return .{ .h = 0, .w = 0, .lines = &.{}, .head = head, .starts = try startsOf(w, head, a) };
+    const starts = try startsOf(w, line, a);
     const o = paraOpts(w, line);
-    const runs = try runsOf(w, line, a);
-    const s = d.buf.lineText(line);
-    const n = d.buf.lineChars(line);
+    var s: []const u8 = d.buf.lineText(line);
+    const runs = if (starts.len == 1) try runsOf(w, line, a) else try joinedRuns(w, line, starts, &s, a);
+    const n: u32 = if (starts.len == 1) d.buf.lineChars(line) else starts[starts.len - 1] + d.buf.lineChars(line + @as(u32, @intCast(starts.len - 1)));
     // The advance of each character, from one shape of each span of
     // runs in one font: a tag that changes only the colors, such as
     // `sel`, keeps the kerning across its edges, so the glyphs do not
@@ -418,8 +496,8 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         }
     }
     // The character of an embed has the width of its box.
-    for (d.embeds.items) |e| if (e.pos.line == line and e.pos.ch < n) {
-        const c = &chars[e.pos.ch];
+    for (d.embeds.items) |e| if (e.pos.line >= line and e.pos.line - line < starts.len and e.pos.ch < d.buf.lineChars(e.pos.line)) {
+        const c = &chars[charOf(line, starts, e.pos)];
         c.emb = e;
         c.space = false;
         if (!runs[c.run].attrs.elide) c.adv = @floatFromInt(textembed.contentSize(w, e).w + 2 * e.padx);
@@ -429,7 +507,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     var d0: u32 = 0;
     var first = true;
     while (true) {
-        const lo = dlineOpts(w, line, firstShown(runs, chars, d0, n));
+        const lo = dlineOpts(w, posAt(line, starts, firstShown(runs, chars, d0, n)));
         const margin: f32 = @floatFromInt(if (first) o.lm1 else lo.lm2);
         var x = margin;
         var i = d0;
@@ -485,7 +563,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     var width: i32 = 0;
     var below: i32 = 0;
     for (lines.items, 0..) |*dl, k| {
-        const lo = dlineOpts(w, line, firstShown(runs, chars, dl.c0, dl.c1));
+        const lo = dlineOpts(w, posAt(line, starts, firstShown(runs, chars, dl.c0, dl.c1)));
         if (k > 0) y += below + @divTrunc(lo.sp2 + 1, 2);
         below = @divTrunc(lo.sp2, 2);
         dl.y = y;
@@ -504,11 +582,10 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         width = @max(width, dl.x + dl.w);
     }
     y += o.sp3;
-    return .{ .h = @max(y, 1), .w = width, .lines = lines.items };
+    return .{ .h = @max(y, 1), .w = width, .lines = lines.items, .head = line, .starts = starts };
 }
 
 fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, byte_of: []const usize, o: ParaOpts, d0: u32, d1: u32, margin: f32, line: u32, a: std.mem.Allocator) !DLine {
-    _ = s;
     _ = o;
     const app = w.app;
     var pieces: std.ArrayList(Piece) = .empty;
@@ -567,19 +644,20 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
         },
     };
     const mx: i32 = @intFromFloat(@round(margin));
-    return .{ .c0 = d0, .c1 = d1, .y = 0, .h = @max(asc + desc, 1), .ascent = asc, .x = mx, .w = @as(i32, @intFromFloat(@round(x))) - mx, .pieces = pieces.items };
+    return .{ .c0 = d0, .c1 = d1, .y = 0, .h = @max(asc + desc, 1), .ascent = asc, .x = mx, .w = @as(i32, @intFromFloat(@round(x))) - mx, .pieces = pieces.items, .s = s, .n = @intCast(chars.len) };
 }
 
 /// The display line of a paragraph that has character `ch`. The last
 /// display line has the end of the line.
 pub fn lineOf(p: Para, ch: u32) usize {
+    if (p.lines.len == 0) return 0;
     for (p.lines, 0..) |dl, k| if (ch < dl.c1) return k;
     return p.lines.len - 1;
 }
 
 /// The x of character `ch` in a display line, from the left of the content.
-pub fn xOf(w: *Widget, dl: DLine, line: u32, ch: u32, a: std.mem.Allocator) i32 {
-    const s = text.data(w).buf.lineText(line);
+pub fn xOf(w: *Widget, dl: DLine, ch: u32, a: std.mem.Allocator) i32 {
+    const s = dl.s;
     for (dl.pieces) |p| {
         if (ch >= p.c1) continue;
         if (ch <= p.c0 or p.attrs.elide or p.tab or p.emb != null) return p.x;
@@ -591,8 +669,8 @@ pub fn xOf(w: *Widget, dl: DLine, line: u32, ch: u32, a: std.mem.Allocator) i32 
 
 /// The character of a display line that covers the x offset `x`, or the
 /// end of the display line.
-pub fn charAtX(w: *Widget, dl: DLine, line: u32, x: i64, a: std.mem.Allocator) u32 {
-    const s = text.data(w).buf.lineText(line);
+pub fn charAtX(w: *Widget, dl: DLine, x: i64, a: std.mem.Allocator) u32 {
+    const s = dl.s;
     for (dl.pieces) |p| {
         if (p.attrs.elide) continue;
         if (x >= p.x + p.w) continue;
@@ -606,7 +684,6 @@ pub fn charAtX(w: *Widget, dl: DLine, line: u32, x: i64, a: std.mem.Allocator) u
     }
     // Past the end: the last character of a wrapped display line, or the
     // end of the line.
-    const last = text.data(w).buf.lineChars(line);
-    if (dl.c1 < last and dl.c1 > dl.c0) return dl.c1 - 1;
+    if (dl.c1 < dl.n and dl.c1 > dl.c0) return dl.c1 - 1;
     return dl.c1;
 }
