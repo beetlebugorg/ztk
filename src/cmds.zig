@@ -295,9 +295,22 @@ pub fn screenSize(app: *App) geom.Size {
 
 /// The words after `-displayof window`, for the subcommands of winfo
 /// that take that option.
+/// The words after `-displayof WINDOW`, or a unique prefix of it such as
+/// `-d`, as Tk reads them. WINDOW must be a widget.
 fn afterDisplayof(it: *ztcl.Interp, words: []const Value) ztcl.Error![]const Value {
-    if (words.len >= 2 and std.mem.eql(u8, try it.str(words[0]), "-displayof")) return words[2..];
-    return words;
+    if (words.len < 2) return words;
+    const w0 = try it.str(words[0]);
+    if (w0.len < 2 or !std.mem.startsWith(u8, "-displayof", w0)) return words;
+    const p = try it.str(words[1]);
+    if (App.of(it).find(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+    return words[2..];
+}
+
+/// A number of Tcl: decimal, or hexadecimal with 0x.
+fn parseId(text: []const u8) ?i64 {
+    const t = std.mem.trim(u8, text, " \t");
+    if (std.mem.startsWith(u8, t, "0x") or std.mem.startsWith(u8, t, "0X")) return std.fmt.parseInt(i64, t[2..], 16) catch null;
+    return std.fmt.parseInt(i64, t, 10) catch null;
 }
 
 fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -348,8 +361,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .atom => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 1) return it.wrongArgs("winfo atom ?-displayof window? name");
-            // A stable number for each name, as an X server gives.
-            return .{ .int = 1000 + @as(i64, std.hash.Crc32.hash(try it.str(rest[0])) % 100000) };
+            // The predefined atoms of X11 have their numbers, and each
+            // other name gets the next number.
+            return .{ .int = app.atoms.intern(app.gpa, try it.str(rest[0])) catch return it.memError() };
         },
         .atomname, .pathname => {
             const rest = try afterDisplayof(it, argv[2..]);
@@ -361,14 +375,24 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                     const mine = try std.fmt.allocPrint(a0, "0x{x}", .{@intFromPtr(w.*) & 0xffffff});
                     if (std.mem.eql(u8, mine, id)) return .{ .str = try a0.dupe(u8, w.*.path) };
                 }
+                // An id is a number, as a window id of X11.
+                if (parseId(id) == null) return it.fail("expected integer but got \"{s}\"", .{id});
                 return it.fail("window id \"{s}\" doesn't exist in this application", .{id});
             }
-            return it.fail("no atom exists with id \"{s}\"", .{id});
+            const n = parseId(id) orelse return it.fail("expected integer but got \"{s}\"", .{id});
+            const nm = app.atoms.name(n) orelse return it.fail("no atom exists with id \"{s}\"", .{id});
+            return .{ .str = try a0.dupe(u8, nm) };
         },
         .visualsavailable => {
             if (argv.len != 3 and argv.len != 4) return it.wrongArgs("winfo visualsavailable window ?includeids?");
             const p = try it.str(argv[2]);
             if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            // With includeids, each visual has its id, the id of `winfo visualid`.
+            if (argv.len == 4) {
+                const word = try it.str(argv[3]);
+                if (!std.mem.eql(u8, word, "includeids")) return it.fail("bad argument \"{s}\": must be includeids", .{word});
+                return try ztcl.value.newList(a0, &.{.{ .str = "truecolor 24 0x21" }});
+            }
             return try ztcl.value.newList(a0, &.{.{ .str = "truecolor 24" }});
         },
         else => {},
@@ -457,6 +481,8 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         // window); a menu that is not posted is not.
         .ismapped => {
             if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
+            // A new toplevel maps when the event loop is idle, as in Tk.
+            if (w.isToplevel() and !app.wmOf(w).map_seen) return .{ .int = 0 };
             return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm.iconicNow(app, w)))) };
         },
         .viewable => {

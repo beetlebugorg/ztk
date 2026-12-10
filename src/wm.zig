@@ -67,6 +67,8 @@ pub const State = struct {
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
+    /// An idle update found the toplevel on the screen.
+    map_seen: bool = false,
     /// The toplevel got its first Map event.
     mapped_once: bool = false,
     /// The place on the screen of the last Configure event.

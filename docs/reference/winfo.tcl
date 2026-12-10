@@ -15,10 +15,7 @@ command winfo {
     see {{winfo children} {winfo exists} {winfo geometry} wm pack grid place destroy}
     difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
     difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
-    difference {`winfo atomname` gives the error `no atom exists with id` for each number of `winfo atom`. In Tk 8.6.16, `winfo atomname [winfo atom NAME]` gives NAME.}
-    difference {`-displayof` of `winfo atom` and `winfo containing` accepts a name that is not a widget. Tk 8.6.16 gives the error `bad window path name`.}
-    difference {`winfo visualsavailable` gives one visual and no identifiers with `includeids`, and accepts any word in place of `includeids`. Tk 8.6.16 lists each visual of the X server.}
-    difference {`winfo pathname` with an ID that is not a number gives `window id "ID" doesn't exist in this application`. Tk 8.6.16 gives `expected integer but got "ID"`.}
+    difference {`winfo visualsavailable` gives one visual. Tk 8.6.16 lists each visual of the X server.}
     difference {`winfo server` gives `ztk`, and `winfo pointerx` and `winfo pointery` give the position of the last pointer event of the application.}
     example {
         frame .f -width 40 -height 30
@@ -33,7 +30,7 @@ command winfo {
     subcommand atom {
         synopsis {winfo atom ?-displayof WINDOW? NAME}
         summary {Gives the number of an atom name.}
-        description {An atom is a number for a name, as in X11. The same NAME gives the same number in the application. ztk accepts `-displayof` with any WINDOW.}
+        description {An atom is a number for a name, as in X11. The same NAME gives the same number in the application. The predefined atoms of X11 have their numbers, such as 1 for `PRIMARY`, and each other name gets the next number. WINDOW of `-displayof` must be a widget.}
         returns {An integer.}
         example {expr {[winfo atom foo] == [winfo atom foo]}} {1}
         error {winfo atom a b c} {wrong # args: should be "winfo atom ?-displayof window? name"} {TCL WRONGARGS}
@@ -42,9 +39,9 @@ command winfo {
     subcommand atomname {
         synopsis {winfo atomname ?-displayof WINDOW? ID}
         summary {Gives the name of an atom number.}
-        description {ztk keeps no table of the numbers of `winfo atom`, so each ID gives an error.}
+        description {Gives the name of a number of `winfo atom`, or of a predefined atom of X11. An ID with no atom gives an error.}
         returns {An atom name.}
-        example {catch {winfo atomname [winfo atom foo]}} {1} -note {The number of `winfo atom` gives an error in ztk.}
+        example {list [winfo atomname [winfo atom foo]] [winfo atomname 2]} {foo SECONDARY}
         error {winfo atomname 99999} {no atom exists with id "99999"} NONE
     }
 
@@ -546,9 +543,11 @@ command winfo {
     subcommand visualsavailable {
         synopsis {winfo visualsavailable WINDOW ?includeids?}
         summary {Gives the visuals of the screen of a widget.}
-        description {Each element is the class of a visual and its depth. ztk has one visual, `truecolor` with the depth 24. ztk gives no identifiers for `includeids`, and accepts any word in its place.}
+        description {Each element is the class of a visual and its depth. ztk has one visual, `truecolor` with the depth 24. With `includeids`, each element also has the identifier of the visual, as `winfo visualid` gives it.}
         returns {A list of visuals.}
         example {winfo visualsavailable .} {{truecolor 24}}
+        example {winfo visualsavailable . includeids} {{truecolor 24 0x21}}
+        error {winfo visualsavailable . other} {bad argument "other": must be includeids} NONE
         error {winfo visualsavailable} {wrong # args: should be "winfo visualsavailable window ?includeids?"} {TCL WRONGARGS}
     }
 

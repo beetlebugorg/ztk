@@ -240,6 +240,8 @@ pub const App = struct {
     /// The count of the scripts that ran before for the event of the
     /// binding that runs now: `%M`.
     bind_matched: u32 = 0,
+    /// The atoms of `winfo atom` (base/atoms.zig).
+    atoms: @import("base/atoms.zig").Table = .{},
     bindings: bind.Table,
     /// The last events, for the sequences of `bind`.
     history: bind.History = .{},
@@ -790,6 +792,7 @@ pub const App = struct {
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
+        app.atoms.deinit(app.gpa);
         app.record_scratch.deinit(app.gpa);
         if (app.splash) |*sp| sp.deinit(app.gpa);
         app.splash = null;
@@ -1643,6 +1646,9 @@ pub const App = struct {
         // Only the first map of a toplevel waits: a window that comes back
         // from an icon maps in `update idletasks`.
         const hold = held or (app.hold_maps and w.isToplevel() and mapped and !w.cfg_mapped and !app.wmOf(w).mapped_once);
+        // The toplevel is on the screen after this idle update, also while
+        // its Map event waits (`winfo ismapped`).
+        if (w.isToplevel() and mapped) app.wmOf(w).map_seen = true;
         if (w.isToplevel() and mapped and !hold) app.wmOf(w).mapped_once = true;
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
