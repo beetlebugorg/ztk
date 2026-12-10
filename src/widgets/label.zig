@@ -39,7 +39,7 @@ pub const specs = [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .default = "none", .words = &compound_words },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
-    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3" },
+    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3", .allow_empty = true },
     .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
     .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "TkDefaultFont" },
     .{ .name = "-foreground", .db_name = "foreground", .db_class = "Foreground", .type = .color, .default = "#000000", .from_style = true },
@@ -242,6 +242,41 @@ fn photoOf(w: *const Widget) ?*const image_mod.Photo {
     return photoNamed(w, "-image");
 }
 
+const bitmaps = @import("../canvas/bitmaps.zig");
+
+/// The bitmap of `-bitmap`, when the widget has no `-image`: a built-in
+/// bitmap of Tk, or an `@file` bitmap that the application read.
+pub fn bitmapOf(w: *const Widget) ?*const bitmaps.Bitmap {
+    if (photoOf(w) != null) return null;
+    const slot = options.maybe(w, "-bitmap") orelse return null;
+    if (!slot.set or slot.text.len == 0) return null;
+    return @import("../canvas/create.zig").findBitmap(w.app, slot.text);
+}
+
+/// Draws the 1 bits of a bitmap in `color`, one box for each run of a row.
+/// The 0 bits stay the background of the widget, as in Tk.
+pub fn drawBitmap(b: *scene.Builder, bm: *const bitmaps.Bitmap, x: i32, y: i32, color: geom.Color, opacity: f32) !void {
+    const stride = (bm.w + 7) / 8;
+    var row: u32 = 0;
+    while (row < bm.h) : (row += 1) {
+        var col: u32 = 0;
+        while (col < bm.w) {
+            if (!bitOn(bm, stride, row, col)) {
+                col += 1;
+                continue;
+            }
+            var end = col + 1;
+            while (end < bm.w and bitOn(bm, stride, row, end)) end += 1;
+            try b.box(.{ .x = x + @as(i32, @intCast(col)), .y = y + @as(i32, @intCast(row)), .w = @intCast(end - col), .h = 1 }, .{ .fill = color, .opacity = opacity });
+            col = end;
+        }
+    }
+}
+
+fn bitOn(bm: *const bitmaps.Bitmap, stride: u32, row: u32, col: u32) bool {
+    return (bm.bits[row * stride + col / 8] >> @intCast(col % 8)) & 1 == 1;
+}
+
 const Compound = enum { none, text, image, center, top, bottom, left, right };
 
 fn compoundOf(w: *const Widget) Compound {
@@ -266,8 +301,12 @@ pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Si
     // A negative `-width` of a `ttk` widget is a minimum.
     if (w.class.ttk and wd == .int and wd.int < 0) txt.w = @max(txt.w, num.px(@min(-wd.int, 10000) * paint.zeroWidth(app, st.font)));
     if (ht == .int and ht.int > 0) txt.h = num.px(@min(ht.int, 10000) * paint.lineHeight(app, st.font));
-    const ph = photoOf(w) orelse return .{ .all = txt, .img = .{}, .txt = txt, .show_text = true, .show_image = false };
-    const img: geom.Size = .{ .w = @intCast(@min(ph.logicalWidth(), 10000)), .h = @intCast(@min(ph.logicalHeight(), 10000)) };
+    const img: geom.Size = if (photoOf(w)) |ph|
+        .{ .w = @intCast(@min(ph.logicalWidth(), 10000)), .h = @intCast(@min(ph.logicalHeight(), 10000)) }
+    else if (bitmapOf(w)) |bm|
+        .{ .w = @intCast(bm.w), .h = @intCast(bm.h) }
+    else
+        return .{ .all = txt, .img = .{}, .txt = txt, .show_text = true, .show_image = false };
     const c = compoundOf(w);
     return switch (c) {
         .none, .image => .{ .all = img, .img = img, .txt = txt, .show_text = false, .show_image = true },
@@ -278,11 +317,50 @@ pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Si
     };
 }
 
+/// The value of an option as `cget` gives it, with the value of the
+/// theme for an option that the script did not set.
+fn shownOpt(w: *Widget, name: []const u8) []const u8 {
+    for (w.class.specs, 0..) |sp, i| {
+        if (std.mem.eql(u8, sp.name, name)) return options.textOf(w, w.app.it, i) catch "";
+    }
+    return "";
+}
+
+/// The value in pixels of a pixel option as `cget` gives it, or 0.
+fn pixelOpt(w: *Widget, name: []const u8) i32 {
+    return @max(options.parsePixels(shownOpt(w, name), 1) orelse 0, 0);
+}
+
+/// The size of a classic label, button, checkbutton, or radiobutton that
+/// shows only an image or a bitmap, by the rules of Tk on X11 that
+/// unixButton.test checks: `-padx` and `-pady` do not count, and the
+/// border and the highlight count with each relief. A button has one
+/// more pixel on each side, and 5 more when `-default` is not `disabled`.
+/// The indicator of a check or radio button comes in `check.measure`.
+pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
+    if (w.class.ttk) return null;
+    const cmd = w.class.command;
+    const eql = std.mem.eql;
+    const is_button = eql(u8, cmd, "button");
+    if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label")) return null;
+    var side = pixelOpt(w, "-borderwidth") + pixelOpt(w, "-highlightthickness");
+    if (is_button) {
+        side += 1;
+        const d = shownOpt(w, "-default");
+        if (d.len > 0 and !eql(u8, d, "disabled")) side += 5;
+    }
+    return .{ .w = num.add(img.w, 2 * side), .h = num.add(img.h, 2 * side) };
+}
+
 pub fn measure(w: *Widget) geom.Size {
     const app = w.app;
     app.ensureStyle(w);
     const st = &w.style;
-    const size = contentSize(w, st).all;
+    const cs = contentSize(w, st);
+    if (cs.show_image and !cs.show_text) {
+        if (imageOnlySize(w, cs.img)) |sz| return sz;
+    }
+    const size = cs.all;
     const ins = paint.insets(st);
     return .{
         .w = @max(num.add(size.w, ins.horizontal()), st.min_width),
@@ -330,7 +408,9 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
         },
         else => {},
     }
-    if (photo) |ph| try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
+    if (photo) |ph| {
+        try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
+    } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
     if (cs.show_text) try paint.label(w, b, txt_at, shown_text.text, st, .center, justify);
 }
 
