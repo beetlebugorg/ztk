@@ -48,6 +48,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
     try it.register("ztk::scene", @import("scenecmd.zig").cmdScene);
+    if (comptime features.on("canvas")) try it.register("ztk::canvas", @import("canvas/editor.zig").cmdCanvas);
     try it.register("ztk::draw", @import("drawcmd.zig").cmdDraw);
     try it.register("ztk::priv::gameview", @import("game/game.zig").cmdView);
     try it.register("ztk::tray", @import("tray.zig").cmdTray);
