@@ -1680,6 +1680,31 @@ proc ::tk_bisque {} {
         troughColor #cdb79e
 }
 
+# ::tk::TraverseToMenu posts the cascade of the menu bar of the
+# toplevel of W whose underlined letter is CHAR, as Alt and a letter do.
+# An underline outside the label matches no letter. The result is empty.
+proc ::tk::TraverseToMenu {w char} {
+    if {$char eq "" || ![winfo exists $w]} { return }
+    set top [winfo toplevel $w]
+    if {[catch {$top cget -menu} bar] || $bar eq "" || ![winfo exists $bar]} { return }
+    set last [$bar index end]
+    if {$last eq "none" || $last eq ""} { return }
+    set char [string tolower $char]
+    for {set i 0} {$i <= $last} {incr i} {
+        if {[$bar type $i] ne "cascade"} { continue }
+        if {[$bar entrycget $i -state] eq "disabled"} { continue }
+        set u [$bar entrycget $i -underline]
+        set label [$bar entrycget $i -label]
+        if {$u < 0 || $u >= [string length $label]} { continue }
+        if {[string tolower [string index $label $u]] eq $char} {
+            $bar activate $i
+            $bar postcascade $i
+            return
+        }
+    }
+    return
+}
+
 # ::tk::MbPost posts the menu of a menubutton, as a press on it does,
 # and ::tk::MenuUnpost unposts a posted menu. Scripts and the tests of
 # Tk call them; each gives an empty result.

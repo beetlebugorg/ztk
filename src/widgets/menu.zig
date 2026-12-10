@@ -41,12 +41,12 @@ const type_words = [_][]const u8{ "normal", "tearoff", "menubar" };
 /// The options of `wish` 8.6.16 for `menu`, in its order.
 pub const specs = [_]Spec{
     .{ .name = "-activebackground", .db_name = "activeBackground", .db_class = "Foreground", .type = .color, .default = "#ececec" },
-    .{ .name = "-activeborderwidth", .db_name = "activeBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1" },
+    .{ .name = "-activeborderwidth", .db_name = "activeBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .keep_text = true },
     .{ .name = "-activeforeground", .db_name = "activeForeground", .db_class = "Background", .type = .color, .default = "#000000" },
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
-    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .from_style = true, .style_prop = .border_width },
+    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .from_style = true, .style_prop = .border_width, .keep_text = true },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .default = "arrow", .allow_empty = true },
     .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3", .allow_empty = true },
     .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
@@ -970,8 +970,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "yposition")) {
         if (argv.len != 3) return wrong(it, w, "yposition index");
-        const i = try parseIndex(w, it, try it.str(argv[2]));
-        return .{ .int = yOf(w, @max(i, 0)) };
+        // An index past the end is the last entry, and a menu with no
+        // entry has 0, as in MenuDoYPosition of Tk.
+        const i = @min(try parseIndex(w, it, try it.str(argv[2])), @as(i64, @intCast(data(w).entries.items.len)) - 1);
+        if (i < 0) return .{ .int = 0 };
+        return .{ .int = yOf(w, i) };
     }
     if (eq(u8, sub, "clone")) {
         if (argv.len < 3 or argv.len > 4) return wrong(it, w, "clone newMenuName ?menuType?");

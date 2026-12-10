@@ -13,6 +13,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const menu_w = @import("widgets/menu.zig");
 const host = @import("sys/host.zig");
 const ztcl = @import("ztcl");
 const app_mod = @import("app.zig");
@@ -541,6 +542,12 @@ fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             var shown = true;
             var x: ?*@import("widget.zig").Widget = w;
             while (x) |p| : (x = p.parent) {
+                // A menu is a toplevel of its own in Tk: it shows while it
+                // is posted, also when its master is withdrawn.
+                if (p.class == &menu_w.class) {
+                    if (!menu_w.data(p).posted) shown = false;
+                    break;
+                }
                 if (!p.mapped) shown = false;
                 if (p.isToplevel()) {
                     if (app.wmOf(p).withdrawn) shown = false;
