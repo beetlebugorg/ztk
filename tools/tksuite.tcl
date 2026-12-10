@@ -97,10 +97,21 @@ proc runFile {f} {
     set dir [file join $work run $n]
     file mkdir $dir
     exec cp -r $src/tests/. $dir/
+    # The tests of a second app (setupbg of constraints.tcl) start the
+    # program `bg` of the run: ztk with the same flags on the same
+    # headless display, a folder of ZTK_HEADLESS_DISPLAY.
+    set flags [list --headless --windowingsystem x11 --tcl 8.6 --allow package,clock,event,env,interp,exec]
+    set disp [file join $work disp $n]
+    file mkdir $disp
+    set bg [file join $work disp $n.sh]
+    set fd [open $bg w]
+    puts $fd "#!/bin/sh\nexec '[join [list $ztk {*}$flags] {' '}]' \"\$@\""
+    close $fd
+    file attributes $bg -permissions 0755
     set old [pwd]
     cd $dir
-    set ch [open |[list env HOME=$dir timeout -k 5 600 $ztk --headless --windowingsystem x11 --tcl 8.6 \
-        --allow package,clock,event,env,interp,exec [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
+    set ch [open |[list env HOME=$dir ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
+        [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0
     set out [open [file join $work out $n.txt] wb]

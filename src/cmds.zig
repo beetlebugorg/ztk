@@ -127,6 +127,7 @@ pub fn register(app: *App) !void {
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
+    try it.register("ztk::priv::display", @import("clipboard.zig").cmdDisplay);
     if (comptime features.on("canvas")) {
         try @import("canvas/canvas.zig").register(app);
     } else try it.register("image", @import("image.zig").cmdImage);
@@ -312,6 +313,8 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .interps => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 0) return it.wrongArgs("winfo interps ?-displayof window?");
+            // On a shared display, the names of each app on it.
+            if (app.shared_display != null) return it.eval("::ztk::priv::display names");
             // The name of `tk appname`, which a script can change.
             const name: ztcl.Value = it.eval("set ::ztk::priv::tkstate(appname)") catch .{ .str = try a0.dupe(u8, app.app_name) };
             return try ztcl.value.newList(a0, &.{name});

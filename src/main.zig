@@ -30,6 +30,7 @@ const ztk = @import("ztk");
 const usage =
     \\usage: ztk [flags] script.tcl [arguments]
     \\       ztk [flags]                                         on a terminal: an empty window and the shell of ztcl, with Tk
+    \\       ztk [flags] < commands                              with no terminal: the commands come on stdin, as in wish
     \\       ztk [flags] app.wasm                                a WebAssembly app with the interface tk
     \\       ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
     \\       ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
@@ -44,7 +45,8 @@ const usage =
     \\       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
     \\       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
     \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
-    \\  --headless               use the headless backend and the CPU renderer
+    \\  --headless               use the headless backend and the CPU renderer; on Linux, the apps with the same
+    \\                           folder in ZTK_HEADLESS_DISPLAY share one display: selections, send, and winfo interps
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
     \\  --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
     \\  --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
@@ -83,6 +85,8 @@ const usage =
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
     \\  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
     \\  --help, -h               print this text
+    \\  -name NAME               the name of the app (tk appname) and of the class of ".", as in wish
+    \\  -geometry GEOMETRY       the geometry of ".", as in wish
     \\  -help                    print the options of Tk's command line and stop, as wish does
     \\
 ;
@@ -205,7 +209,7 @@ fn write(ctx: ?*anyopaque, bytes: []const u8) void {
     const w: *Io.Writer = @ptrCast(@alignCast(ctx.?));
     w.writeAll(bytes) catch {};
     // In the shell, the output of `puts` shows at once.
-    if (shell_mode) w.flush() catch {};
+    if (shell_mode or stdin_mode) w.flush() catch {};
 }
 
 /// `puts stderr`: the standard error of the process, after the text of
@@ -255,6 +259,63 @@ fn runShell(app: *ztk.App, it: *ztcl.Interp, io: Io, env: *const std.process.Env
         if (!try sh.feed(buf[0..n], n == 0)) break;
     }
     if (app.root == null) sh.term.write("\r\nztk: the window closed\r\n");
+}
+
+/// True when ztk reads its commands on stdin: no script, and no terminal.
+var stdin_mode = false;
+
+/// The commands on stdin, as wish reads them with no script: each
+/// complete command runs at the global level, an error goes to stderr,
+/// and the event loop runs between the reads. Ends at the end of the
+/// input or when `.` is gone.
+fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
+    const linux = std.os.linux;
+    var cmd: std.ArrayList(u8) = .empty;
+    defer cmd.deinit(app.gpa);
+    var buf: [4096]u8 = undefined;
+    while (app.root != null) {
+        var n_events: usize = 0;
+        while (n_events < 64 and try app.doOneEvent(false)) n_events += 1;
+        if (app.root == null) break;
+        var pfd = [1]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
+        const ms: i32 = if (app.shared_display != null) 5 else 16;
+        const rc = linux.poll(&pfd, 1, ms);
+        if (@as(isize, @bitCast(rc)) <= 0 or pfd[0].revents == 0) continue;
+        const n = linux.read(0, &buf, buf.len);
+        if (@as(isize, @bitCast(n)) < 0) {
+            if (linux.errno(n) == .INTR) continue;
+            return error.ReadFailed;
+        }
+        if (n == 0) break;
+        try cmd.appendSlice(app.gpa, buf[0..n]);
+        // Each line that ends a complete command runs it.
+        var start: usize = 0;
+        var i: usize = 0;
+        while (i < cmd.items.len) : (i += 1) {
+            if (cmd.items[i] != '\n') continue;
+            const part = cmd.items[start .. i + 1];
+            const q = try ztcl.value.newList(it.alloc(), &.{ .{ .str = "info" }, .{ .str = "complete" }, .{ .str = part } });
+            const done = it.eval(try it.str(q)) catch continue;
+            if (!std.mem.eql(u8, try it.str(done), "1")) continue;
+            start = i + 1;
+            app.runScript(part) catch |e| {
+                const msg = if (e == error.TclError) it.str(it.result) catch "error" else @errorName(e);
+                err.print("{s}\n", .{msg}) catch {};
+                err.flush() catch {};
+            };
+            if (app.root == null) return;
+        }
+        std.mem.copyForwards(u8, cmd.items, cmd.items[start..]);
+        cmd.shrinkRetainingCapacity(cmd.items.len - start);
+    }
+}
+
+/// The class of "." for the name of -name: the name with a capital
+/// first letter, as in Tk.
+fn className(a: std.mem.Allocator, name: []const u8) ![]const u8 {
+    const c = try a.dupe(u8, name);
+    if (c.len > 0) c[0] = std.ascii.toUpper(c[0]);
+    return c;
 }
 
 fn fail(err: *Io.Writer, comptime fmt: []const u8, args: anytype) noreturn {
@@ -504,6 +565,9 @@ test "main: appDataDir gives the data folder of each system" {
     try std.testing.expect((try appDataDir(a, .windows, .{ .home = "/h/u" }, "notes")) == null);
 }
 
+/// The shared display of the app, which `exit` closes.
+var exit_display: ?*ztk.hdisplay.Display = null;
+
 fn exitNow(code: u8) noreturn {
     ztk.observe.stop();
     // The end of mainHost prints the frames line and writes the picture
@@ -517,8 +581,10 @@ fn exitNow(code: u8) noreturn {
     }
     if (exit_out) |o| o.flush() catch {};
     if (exit_err) |e| e.flush() catch {};
-    // `exit` skips the defers of main, so the console goes back here.
+    // `exit` skips the defers of main, so the console goes back here,
+    // and the app leaves the shared display.
     ztk.console.restoreNow();
+    if (exit_display) |d| d.close();
     std.process.exit(code);
 }
 
@@ -656,6 +722,9 @@ fn mainHost(init: std.process.Init) !void {
     var observe_flag: ?[]const u8 = null;
     var dark = false;
     var theme: ?[]const u8 = null;
+    // The options of the command line of wish: -name and -geometry.
+    var tk_name: ?[]const u8 = null;
+    var tk_geometry: ?[]const u8 = null;
     var windowing: ?[]const u8 = null;
     // The file commands and the file channels (open, read, puts to a file)
     // are on by default (decision of the user,
@@ -886,6 +955,10 @@ fn mainHost(init: std.process.Init) !void {
             ztcl.limitflags.parse(&thread_limits, a, args[i]) catch fail(err, "ztk: {s} needs a number: \"{s}\"\n", .{ a, args[i] });
         } else if (std.mem.eql(u8, a, "--dark")) {
             dark = true;
+        } else if (script == null and (std.mem.eql(u8, a, "-name") or std.mem.eql(u8, a, "-geometry"))) {
+            i += 1;
+            if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
+            if (a[1] == 'n') tk_name = args[i] else tk_geometry = args[i];
         } else if (std.mem.eql(u8, a, "--theme")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
@@ -1101,7 +1174,10 @@ fn mainHost(init: std.process.Init) !void {
     // No script on a terminal: an empty window and the shell.
     if (script == null and !mcp and !harness and own_app == null and in_bundle == null and
         ztcl.shell_term.interactive(io, init.environ_map.get("TERM"))) shell_mode = true;
-    const path = script orelse if (shell_mode or mcp_window) "" else {
+    // No script and no terminal: the commands come on stdin, as in wish.
+    if (script == null and !shell_mode and !mcp and !mcp_window and !harness and !top_mode and own_app == null and in_bundle == null and
+        run_payload == null and !(Io.File.stdin().isTty(io) catch false)) stdin_mode = true;
+    const path = script orelse if (shell_mode or mcp_window or stdin_mode) "" else {
         try err.writeAll(usage);
         err.flush() catch {};
         std.process.exit(2);
@@ -1131,7 +1207,7 @@ fn mainHost(init: std.process.Init) !void {
     // lines of the stack.
     if (@import("builtin").mode != .debug) ztk.crash.install(ztk.version, path);
     // The script of an app comes from its mount through `source`.
-    const text = if (shell_mode or (mcp_window and script == null))
+    const text = if (shell_mode or stdin_mode or (mcp_window and script == null))
         ""
     else if (harness)
         claude_script
@@ -1248,7 +1324,7 @@ fn mainHost(init: std.process.Init) !void {
         // A thread works in real time, as the program of the harness of
         // `ztk code claude` does, so the timers follow the real clock.
         // --clock real gives a run that waits, as a sound device needs.
-        if (real_clock or thread_on or shell_mode or mcp_window) head.?.real_clock = true;
+        if (real_clock or thread_on or shell_mode or stdin_mode or mcp_window) head.?.real_clock = true;
         head.?.touch_screen = touch;
         head.?.fake_native = fake_native;
         head.?.native_look = look;
@@ -1335,8 +1411,27 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = if (run_prep) |p| p.name else ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = tk_name orelse if (run_prep) |p| p.name else ztk.app.nameOf(path), .root_class = if (tk_name) |n| try className(arena, n) else "Ztk", .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
+    // ZTK_HEADLESS_DISPLAY: a folder that headless apps share as one
+    // display, for the selections, `send`, and `winfo interps`.
+    var shared: ?*ztk.hdisplay.Display = null;
+    if (headless and ztk.hdisplay.supported) if (init.environ_map.get("ZTK_HEADLESS_DISPLAY")) |dir| {
+        shared = ztk.hdisplay.Display.open(gpa, dir, app.sharedHost()) catch |e|
+            fail(err, "ztk: ZTK_HEADLESS_DISPLAY {s}: {s}\n", .{ dir, @errorName(e) });
+        app.shared_display = shared.?.shared();
+        exit_display = shared;
+        _ = it.eval("tk appname [tk appname]") catch {};
+    };
+    defer if (shared) |d| {
+        app.shared_display = null;
+        exit_display = null;
+        d.close();
+    };
+    if (tk_geometry) |g| {
+        const cmd = try ztcl.value.newList(arena, &.{ .{ .str = "wm" }, .{ .str = "geometry" }, .{ .str = "." }, .{ .str = g } });
+        _ = it.eval(try it.str(cmd)) catch fail(err, "ztk: bad -geometry \"{s}\"\n", .{g});
+    }
     if (theme) |name| {
         var tbuf: [32]u8 = undefined;
         _ = it.eval(try std.fmt.bufPrint(&tbuf, "ztk::style theme {s}", .{name})) catch {};
@@ -1511,7 +1606,12 @@ fn mainHost(init: std.process.Init) !void {
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
             if (app.max_frames) |m| app.max_frames = m + app.frames;
         };
-        if (shell_mode) {
+        if (stdin_mode) {
+            runStdin(app, &it, err) catch |e| {
+                err.print("ztk: stdin: {s}\n", .{@errorName(e)}) catch {};
+                status = 1;
+            };
+        } else if (shell_mode) {
             runShell(app, &it, io, init.environ_map, out) catch |e| {
                 err.print("ztk: the shell: {s}\n", .{@errorName(e)}) catch {};
                 status = 1;
@@ -1556,7 +1656,7 @@ fn mainHost(init: std.process.Init) !void {
     // the image of the window. The screenshot reads that image, so the
     // draws stop first: a copy during a draw has a part of the old image.
     if (screenshot != null) app.stopRenders();
-    if (own_app == null and !shell_mode and !mcp_window) try err.print("frames: {d}\n", .{app.frames});
+    if (own_app == null and !shell_mode and !stdin_mode and !mcp_window) try err.print("frames: {d}\n", .{app.frames});
     if (want_stats) {
         app.stats.report(err) catch {};
         const rt = app.render;

@@ -371,6 +371,9 @@ pub const App = struct {
     native_ns: []const u8 = "",
     /// The progress and the badge of `ztk::taskbar`.
     taskbar: @import("platform/platform.zig").Taskbar = .{},
+    /// The display that this app shares with other apps, or null
+    /// (platform.Shared). main.zig sets it.
+    shared_display: ?platform_mod.Shared = null,
     /// The shortcuts of `ztk::hotkey`.
     hotkeys: @import("hotkey.zig").State = .{},
     /// The drop targets of `tkdnd::drop_target`.
@@ -2151,6 +2154,8 @@ pub const App = struct {
         defer app.leave();
         app.platform.poll(app.gpa, &app.events) catch return error.OutOfMemory;
         dispatch.collapse(&app.events, app.event_head);
+        // The requests of the other apps of a shared display.
+        if (app.shared_display) |sh| sh.vt.serve(sh.ctx);
         const had_events = app.event_head < app.events.items.len;
         app.stats.begin(.events, app.wall());
         while (app.event_head < app.events.items.len) {
@@ -2203,6 +2208,8 @@ pub const App = struct {
         // A channel with a handler can become ready at any time: the wait
         // ends after 5 ms to look at it again.
         if (ztcl.event.hasWatches(app.it)) timeout = @min(timeout orelse 5000, 5000);
+        // Another app of a shared display can ask at any time.
+        if (app.shared_display != null) timeout = @min(timeout orelse 5000, 5000);
         // A host thread cannot wake the wait to give a reading of
         // ztcl::device, so the wait ends after poll_us to look again.
         if (ztcl.device.active(app.it)) timeout = @min(timeout orelse ztcl.device.poll_us, ztcl.device.poll_us);
@@ -2240,6 +2247,11 @@ pub const App = struct {
         if (app.hook_worker == null) return;
         _ = ztcl.thread.setMessageHook(app.it, null, null);
         app.hook_worker = null;
+    }
+
+    /// The callbacks of the app for the other apps of a shared display.
+    pub fn sharedHost(app: *App) platform_mod.SharedHost {
+        return @import("clipboard.zig").sharedHost(app);
     }
 
     /// Marks the inbox and ends the wait of the main thread. Safe from
