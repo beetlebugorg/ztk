@@ -27,6 +27,21 @@ const std = @import("std");
 const plat = @import("platform.zig");
 const event = @import("../base/event.zig");
 
+/// Runs the request `keepawake ?0|1?` on the state `on`: with a value it
+/// sets the state, and with no value it gives the state.
+pub fn keepAwake(on: *bool, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) !bool {
+    if (args.len == 2) {
+        on.* = std.mem.eql(u8, args[1], "1");
+        return true;
+    }
+    if (args.len != 1) {
+        try out.appendSlice(gpa, "wrong # args: should be \"keepawake ?0|1?\"");
+        return false;
+    }
+    try out.appendSlice(gpa, if (on.*) "1" else "0");
+    return true;
+}
+
 pub const Fake = struct {
     gpa: std.mem.Allocator,
     /// `ios` or `android`.
@@ -37,6 +52,9 @@ pub const Fake = struct {
     query: ?plat.NativeQuery = null,
     /// The events that `send` and `pop` make, for the queue of the backend.
     events: std.ArrayListUnmanaged(event.Event) = .empty,
+    /// The state of `keepawake`: the idle timer of iOS, the flag
+    /// FLAG_KEEP_SCREEN_ON of Android.
+    keep_awake: bool = false,
 
     const View = struct {
         kind: []const u8,
@@ -167,6 +185,7 @@ pub const Fake = struct {
             return true;
         }
         if (eql(u8, op, "root")) return true;
+        if (eql(u8, op, "keepawake")) return keepAwake(&f.keep_awake, gpa, args, out);
         if (args.len < 2) return fail(gpa, out, "no handle", .{});
         const v = f.view(args[1]) orelse return fail(gpa, out, "no view \"{s}\"", .{args[1]});
         const h = std.fmt.parseInt(u32, args[1], 10) catch unreachable;

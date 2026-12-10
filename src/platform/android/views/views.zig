@@ -223,6 +223,10 @@ pub const Views = struct {
     density: f32 = 1,
     /// The views show in place of the Tk surface.
     native_root: bool = false,
+    /// The screen stays on: FLAG_KEEP_SCREEN_ON on the window of the
+    /// activity and on the window of the views
+    /// (`ztk::android::app configure -keepawake 1`).
+    keep_awake: bool = false,
     /// The window of the views (a `Dialog`), its root, and the back
     /// callback of that root.
     dialog: Obj = null,
@@ -308,6 +312,17 @@ pub const Views = struct {
             // With the Tk surface as the root, ztk::snapshot draws the scene.
             if (!v.native_root or v.dialog == null) return true;
             return @import("snapshot.zig").take(j, gpa, v.dialog, out);
+        }
+        if (eql(op, "keepawake")) {
+            if (args.len == 1) {
+                try out.appendSlice(gpa, if (v.keep_awake) "1" else "0");
+                return true;
+            }
+            if (args.len != 2) return error.Usage;
+            v.keep_awake = eql(args[1], "1");
+            v.applyKeepAwake(j, v.activity);
+            v.applyKeepAwake(j, v.dialog);
+            return true;
         }
         if (eql(op, "root")) {
             if (args.len == 1) return v.tkRoot(j);
@@ -1617,6 +1632,7 @@ pub const Views = struct {
             j.call(win, "setLayout", "(II)V", &.{ .{ .i = -1 }, .{ .i = -1 } });
             j.call(win, "clearFlags", "(I)V", &.{.{ .i = 2 }});
             j.call(win, "setSoftInputMode", "(I)V", &.{.{ .i = 16 }});
+            if (v.keep_awake) v.applyKeepAwake(j, v.dialog);
             // Back as a key, before the back callback of Android 13 takes it.
             j.call(v.dialog, "setOnKeyListener", "(Landroid/content/DialogInterface$OnKeyListener;)V", &.{.{ .l = listenerFor(j, 0) }});
         }
@@ -1677,6 +1693,16 @@ pub const Views = struct {
     }
 
     /// Shows the Tk surface again: the window of the views goes.
+    /// Sets or clears FLAG_KEEP_SCREEN_ON (128) on the window of `owner`,
+    /// an activity or a dialog, from `keep_awake`.
+    fn applyKeepAwake(v: *Views, j: J, owner: Obj) void {
+        if (owner == null) return;
+        const win = j.object(owner, "getWindow", "()Landroid/view/Window;", &.{});
+        defer j.drop(win);
+        if (win == null) return;
+        j.call(win, if (v.keep_awake) "addFlags" else "clearFlags", "(I)V", &.{.{ .i = 128 }});
+    }
+
     fn tkRoot(v: *Views, j: J) bool {
         if (v.dialog == null) return true;
         v.setRootBack(j, 0);

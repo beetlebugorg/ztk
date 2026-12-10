@@ -96,6 +96,19 @@ update
 check closed {set ::closed} 1
 check popped {llength [$nav screens]} 1
 
+# Keep the screen awake (ztk#2148): off at the start, as Tk options.
+check keepawake-default {ztk::${ns}::app cget -keepawake} 0
+ztk::${ns}::app configure -keepawake yes
+check keepawake-on {ztk::${ns}::app cget -keepawake} 1
+check keepawake-prefix {ztk::${ns}::app cget -keep} 1
+check keepawake-spec {ztk::${ns}::app configure -keepawake} {-keepawake keepAwake KeepAwake 0 1}
+check keepawake-all {llength [ztk::${ns}::app configure]} 1
+ztk::${ns}::app configure -keepawake 0
+check keepawake-off {ztk::${ns}::app cget -keepawake} 0
+check keepawake-bad {catch {ztk::${ns}::app configure -keepawake maybe} m; set m} {expected boolean value but got "maybe"}
+check keepawake-option {catch {ztk::${ns}::app cget -bright} m; set m} {unknown option "-bright"}
+check app-sub {catch {ztk::${ns}::app hide} m; set m} {unknown or ambiguous subcommand "hide": must be cget, configure, or root}
+
 # An error of the view comes back as a Tcl error.
 check bad-kind {catch {$form add dial}} 1
 puts "done $failures failures"
