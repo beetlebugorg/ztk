@@ -686,6 +686,7 @@ fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u
     };
     return imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| {
         if (e == error.OutOfMemory) return error.OutOfMemory;
+        if (e == error.Unfinalized) return it.fail("unfinalized data stream in PNG data", .{});
         return switch (src) {
             .file => |name| it.fail("couldn't recognize data in image file \"{s}\"", .{name}),
             .data => it.fail("couldn't recognize image data", .{}),

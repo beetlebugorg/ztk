@@ -906,6 +906,17 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
             if (elementKnown(d, name)) return it.fail("Duplicate element {s}", .{name});
+            // The first image of the spec must exist, as in ttkImage.c of Tk.
+            if (std.mem.eql(u8, ty, "image") and argv.len > 5) check: {
+                const spec = try it.list(argv[5]);
+                if (spec.len == 0) break :check;
+                const first = try it.str(spec[0]);
+                const ex = [_]Value{ .{ .str = "image" }, .{ .str = "type" }, spec[0] };
+                if (it.callWords(&ex)) |_| {} else |e| {
+                    if (e != error.TclError) return e;
+                    return it.fail("image \"{s}\" doesn't exist", .{first});
+                }
+            }
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
             try d.elements.append(app.gpa, owned);

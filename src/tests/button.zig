@@ -111,7 +111,7 @@ test "button: the checks of -cursor, -bitmap, -overrelief, and -font" {
     // The values that Tk 8.6.15 on Windows takes.
     _ = try h.eval(
         \\button .g1 -cursor watch; button .g2 -cursor {watch red blue}; button .g3 -cursor Watch
-        \\button .g4 -cursor size_we; button .g5 -cursor {}; button .g6 -cursor @C:/x.cur
+        \\button .g4 -cursor size_we; button .g5 -cursor {}
         \\button .g7 -bitmap error; button .g8 -bitmap {}
         \\button .g10 -overrelief {}; button .g11 -overrelief sunken
         \\button .g12 -font {Arial -12}; button .g13 -font {Arial 12 {bold italic}}; button .g14 -font {{} 12}
@@ -119,6 +119,8 @@ test "button: the checks of -cursor, -bitmap, -overrelief, and -font" {
         \\button .g17 -font {Arial 0x10}; button .g18 -font {Arial { 12 }}; button .g19 -font TkDefaultFont
         \\button .g20 -font {TkDefaultFont 12}; button .g21 -font nosuchnamedfont; button .g22 -font {-size -12 -weight bold}
     );
+    // Tk reads the file of an @ cursor, so a missing file is an error (cursor-2.2).
+    try t.expectEqualStrings("1 {bad cursor spec \"@C:/x.cur\"} {TK VALUE CURSOR}", try codeOf(&h, "button .g6 -cursor @C:/x.cur"));
 }
 
 test "button: the pointer paths" {

@@ -138,6 +138,9 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     defer gpa.free(wbuf);
     var dec = flate.Decompress.init(&in, .zlib, wbuf);
     dec.reader.readSliceAll(raw) catch return error.BadData;
+    // The stream ends with its last block, as Tk wants: a stream that the
+    // data ends in the middle of is "unfinalized" (imgPNG-2.1).
+    if (dec.reader.takeByte()) |_| {} else |e| if (e != error.EndOfStream) return error.Unfinalized;
     const rows = try gpa.alloc(u8, stride * height);
     defer gpa.free(rows);
     var y: usize = 0;

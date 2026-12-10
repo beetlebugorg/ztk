@@ -543,7 +543,13 @@ fn checkCursor(it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
     };
     if (words.len > 0) {
         const name = try it.str(words[0]);
-        if (std.mem.startsWith(u8, name, "@")) return;
+        if (std.mem.startsWith(u8, name, "@")) {
+            // The file must be there, as Tk reads it (cursor-2.2).
+            const words2 = [_]ztcl.Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = name[1..] } };
+            const script = try it.str(try ztcl.value.newList(it.alloc(), &words2));
+            if (it.eval(script)) |_| return else |e| if (e != error.TclError) return e;
+            return failCode(it, "TK VALUE CURSOR", null, "bad cursor spec \"{s}\"", .{text});
+        }
         for (cursor_names) |n| if (std.ascii.eqlIgnoreCase(n, name)) return;
     }
     return failCode(it, "TK VALUE CURSOR", null, "bad cursor spec \"{s}\"", .{text});
