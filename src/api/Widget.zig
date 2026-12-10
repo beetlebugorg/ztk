@@ -729,6 +729,26 @@ pub fn canvasDelete(w: Widget, item: []const u8) Error!void {
 pub fn canvasRaise(w: Widget, item: []const u8) Error!void {
     return w.run(calls.canvas_raise, types.Item{ .item = item });
 }
+/// Turns on the selection mode of a canvas (`ztk::canvas select`): a
+/// click selects an item, a drag of the marquee selects items, and the
+/// handles move and scale them.
+pub fn canvasEditorSelect(w: Widget, opts: types.CanvasSelect) Error!void {
+    return w.run(calls.canvas_editor_select, opts);
+}
+/// Turns off the selection mode of a canvas (`ztk::canvas select off`).
+pub fn canvasEditorOff(w: Widget) Error!void {
+    return w.run(calls.canvas_editor_off, .{});
+}
+/// The IDs of the selected items of a canvas, as a Tcl list
+/// (`ztk::canvas selection`).
+pub fn canvasEditorSelection(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_editor_selection, .{});
+}
+/// Makes the items of a list of IDs or tags the selection of a canvas;
+/// an empty list clears it (`ztk::canvas selection set`).
+pub fn canvasEditorSelectionSet(w: Widget, ids: []const u8) Error!void {
+    return w.run(calls.canvas_editor_selection_set, types.Ids{ .ids = ids });
+}
 
 /// Makes an item of a treeview under parent (empty for the top) at index, such as end, and gives its id (insert).
 pub fn treeviewInsert(w: Widget, o: types.TreeItem) Error![]const u8 {

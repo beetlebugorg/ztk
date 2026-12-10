@@ -1,0 +1,1 @@
+- **`ztk::canvas` in Zig, C, Go, and Rust:** `canvasEditorSelect`, `canvasEditorOff`, `canvasEditorSelection`, and `canvasEditorSelectionSet` turn the selection mode of a canvas on and off and read and set its selection.

@@ -17,6 +17,7 @@ static ztk_go_f64 ztk_go_canvas_canvasy(ztk_ui *ui, ztk_widget w, int64_t y) { z
 static ztk_go_str ztk_go_canvas_get_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_get_focus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_gettags(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_gettags(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_canvas_index(ztk_ui *ui, ztk_widget w, const char *item, const char *index) { ztk_go_i64 r; r.rc = ztk_canvas_index(ui, w, item, index, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_editor_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_editor_selection(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_type(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_type(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_path_data(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_path_data(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_paint_create(ztk_ui *ui, ztk_widget w, const char *name) { ztk_go_str r; r.rc = ztk_canvas_paint_create(ui, w, name, &r.p, &r.n); return r; }
@@ -29,6 +30,32 @@ static ztk_go_str ztk_go_canvas_yview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; 
 import "C"
 
 import "unsafe"
+
+// The selection mode of `ztk::canvas select`: the tag of the selection,
+// whether the handles show, and the rule of the marquee (enclosed,
+// overlapping, or none).
+// A nil field keeps its value.
+type CanvasSelect struct {
+	Tag     *string
+	Handles *bool
+	Marquee *string
+}
+
+func (o CanvasSelect) c(u *App) (*C.ztk_canvas_select_options, error) {
+	c := (*C.ztk_canvas_select_options)(u.sc.alloc(C.sizeof_ztk_canvas_select_options))
+	ps := &u.sc
+	if o.Tag != nil {
+		c.tag = ps.str(*o.Tag)
+	}
+	if o.Handles != nil {
+		c.set_handles = true
+		c.handles = C.bool(*o.Handles)
+	}
+	if o.Marquee != nil {
+		c.marquee = ps.str(*o.Marquee)
+	}
+	return c, nil
+}
 
 // CanvasAddtag adds a tag to the items of a search: withtag, above, or below an item (addtag).
 func (w Widget) CanvasAddtag(tagname string, search string, item string) error {
@@ -454,6 +481,74 @@ func (w Widget) CanvasClearSelection() error {
 // Deprecated: use CanvasClearSelection.
 func (w Widget) CanvasSelectClear() error {
 	return w.CanvasClearSelection()
+}
+
+// CanvasEditorSelect turns on the selection mode of a canvas: a click selects an item, a drag of the marquee selects items, and the handles move and scale them (ztk::canvas select).
+func (w Widget) CanvasEditorSelect(o CanvasSelect) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_editor_select, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_canvas_editor_select(u.abi(), h, c))
+	return err
+}
+
+// CanvasEditorOff turns off the selection mode of a canvas (ztk::canvas select off).
+func (w Widget) CanvasEditorOff() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_editor_off, uint64(h))
+	}
+	err = u.check(C.ztk_canvas_editor_off(u.abi(), h))
+	return err
+}
+
+// CanvasEditorSelection the IDs of the selected items of a canvas, as a Tcl list in the order of the display list (ztk::canvas selection).
+func (w Widget) CanvasEditorSelection() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_editor_selection_result, 2, uint64(h))
+	}
+	r := C.ztk_go_canvas_editor_selection(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasEditorSelectionSet makes the items of a list of IDs or tags the selection of a canvas; an empty list clears it (ztk::canvas selection set).
+func (w Widget) CanvasEditorSelectionSet(ids string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	idsC := u.sc.str(ids)
+	if u.bat != nil {
+		return u.queue(op_canvas_editor_selection_set, uint64(h), uint64(uintptr(unsafe.Pointer(idsC))))
+	}
+	err = u.check(C.ztk_canvas_editor_selection_set(u.abi(), h, idsC))
+	return err
 }
 
 // CanvasType the kind of the first item, such as rectangle (type).
