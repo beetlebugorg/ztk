@@ -38,6 +38,11 @@ pub const Entry = struct {
     managed: bool = false,
 };
 
+pub fn containerWidget(w: *const Widget) ?*Widget {
+    const e = entryOf(w) orelse return null;
+    return if (e.managed) e.in else null;
+}
+
 fn entryOf(w: *const Widget) ?*Entry {
     return @ptrCast(@alignCast(w.place_data orelse return null));
 }
@@ -193,10 +198,11 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         const w = try findWidget(it, app, first);
         return configure(it, app, w, argv[2..]);
     }
+    // Tk looks up the window before it checks the option name.
+    const w = try findWidget(it, app, try it.str(argv[2]));
     const found = grid.findPrefix(void, &subcommands, first) orelse
         return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
     if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
-    const w = try findWidget(it, app, try it.str(argv[2]));
     const rest = argv[3..];
     switch (found.idx) {
         0 => {
@@ -208,7 +214,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return configure(it, app, w, rest);
         },
         1, 4 => {
-            if (rest.len != 0) return it.wrongArgs("place slaves pathName");
+            if (rest.len != 0) return if (found.idx == 1) it.wrongArgs("place content pathName") else it.wrongArgs("place slaves pathName");
             const a = it.alloc();
             const items = try a.alloc(Value, w.placed.items.len);
             for (w.placed.items, items) |s, *v| v.* = .{ .str = try a.dupe(u8, s.path) };
@@ -278,8 +284,8 @@ fn describe(it: *ztcl.Interp, e: *const Entry, one: ?[]const u8) ztcl.Error!Valu
             3 => .{ .str = try a.dupe(u8, e.in.path) },
             4 => try optF(a, e.relheight),
             5 => try optF(a, e.relwidth),
-            6 => try fmtF(a, e.relx),
-            7 => try fmtF(a, e.rely),
+            6 => .{ .double = e.relx },
+            7 => .{ .double = e.rely },
             8 => optI(e.width),
             9 => .{ .int = e.x },
             10 => .{ .int = e.y },
@@ -328,8 +334,10 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             },
             3 => {
                 const c = try findWidget(it, app, text);
-                if (c == w) return it.fail("can't place {s} relative to itself", .{w.path});
-                if (!grid.isDescendant(c, w.parent.?)) return it.fail("can't place {s} relative to {s}", .{ w.path, c.path });
+                if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
+                if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
+                // A management loop: the container is placed by this widget.
+                if (layout.wouldLoop(w, c)) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't put {s} inside {s}, would cause management loop", .{ w.path, c.path });
                 e.in = c;
             },
             4, 5 => {

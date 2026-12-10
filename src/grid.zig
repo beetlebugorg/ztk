@@ -806,11 +806,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         if (w == container) return it.fail("window can't be managed in itself", .{});
         if (!isDescendant(container, w.parent.?) or container.toplevel() != w.toplevel()) return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
         // A management loop: the container is placed by this widget.
-        var up: ?*Widget = container;
-        while (up) |x| {
-            if (x == w) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
-            up = if (x.manager == &manager and x.manager_data != null) cellOf(x).?.in else null;
-        }
+        if (layout.wouldLoop(w, container)) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
     }
 
     // The old manager of each window lets go first, so a container that it leaves empty can change its manager.

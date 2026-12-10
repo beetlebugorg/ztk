@@ -255,6 +255,21 @@ fn side(w: *const Widget) u8 {
 
 /// The title sits on the border, so the border width counts in its band.
 fn extraInsets(w: *Widget) geom.Insets {
+    // The widget of -labelwidget takes its own size on its side and
+    // shares the room of the border (place.test 13.1).
+    if (labelWidget(w)) |lw| {
+        const bs = w.style.border_width;
+        const own = lw.req;
+        return switch (side(w)) {
+            's' => .{ .bottom = @max(own.h - @as(i32, @intFromFloat(@ceil(bs[2]))), 0) },
+            'w' => .{ .left = @max(own.w - @as(i32, @intFromFloat(@ceil(bs[3]))), 0) },
+            'e' => .{ .right = @max(own.w - @as(i32, @intFromFloat(@ceil(bs[1]))), 0) },
+            else => .{ .top = @max(own.h - @as(i32, @intFromFloat(@ceil(bs[0]))), 0) },
+        };
+    }
+    // A text label keeps its whole box on its side: the ztk look puts the
+    // text box beside the border. Tk (ComputeFrameGeometry in tkFrame.c)
+    // takes the border from the label size for text too; the look differs.
     const ts = titleSize(w);
     w.app.ensureStyle(w);
     const bw = w.style.border_width;

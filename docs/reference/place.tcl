@@ -366,6 +366,6 @@ command place {
             place .ct.a -x 0
             place content .ct
         } .ct.a
-        error {place content .ct x} {wrong # args: should be "place slaves pathName"} {TCL WRONGARGS}
+        error {place content .ct x} {wrong # args: should be "place content pathName"} {TCL WRONGARGS}
     }
 }

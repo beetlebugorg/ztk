@@ -386,3 +386,40 @@ test "pack: with no propagation only -width and -height set the toplevel size" {
     _ = try h.eval(".t configure -width 250 -height 120; update");
     try t.expectEqualStrings("250 120", try h.eval("list [winfo width .t] [winfo height .t]"));
 }
+
+test "place: the loop check follows the containers, as TkGetContainer does" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // The texts are from Tk 8.6.16.
+    _ = try h.eval("frame .c; frame .c.d; frame .a; frame .b");
+    try t.expectEqualStrings("can't put .c inside .c.d, would cause management loop", try h.evalError("place .c -in .c.d"));
+    try t.expectEqualStrings("TK GEOMETRY LOOP", try h.eval("catch {place .c -in .c.d} m o; lrange [dict get $o -errorcode] 0 2"));
+    _ = try h.eval("pack .a .b; pack .b -in .a");
+    try t.expectEqualStrings("can't put .a inside .b, would cause management loop", try h.evalError("place .a -in .b"));
+    try t.expectEqualStrings("can't put .a inside .b, would cause management loop", try h.evalError("pack .a -in .b"));
+    try t.expectEqualStrings("can't put .a inside .b, would cause management loop", try h.evalError("grid .a -in .b"));
+    try t.expectEqualStrings("can't place .a relative to itself", try h.evalError("place .a -in .a"));
+    try t.expectEqualStrings("TK GEOMETRY LOOP", try h.eval("catch {place .a -in .a} m o; lrange [dict get $o -errorcode] 0 2"));
+    try t.expectEqualStrings("TK GEOMETRY HIERARCHY", try h.eval("catch {place .c.d -in .a} m o; lrange [dict get $o -errorcode] 0 2"));
+}
+
+test "place: configure shows a double as Tcl does" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .d; place .d -relx 1e20 -rely 1e-7");
+    try t.expectEqualStrings("1e+20", try h.eval("lindex [place configure .d -relx] 4"));
+    try t.expectEqualStrings("1e-7", try h.eval("lindex [place configure .d -rely] 4"));
+    _ = try h.eval("place .d -relx 1");
+    try t.expectEqualStrings("1.0", try h.eval("lindex [place configure .d -relx] 4"));
+}
+
+test "labelframe: the widget of -labelwidget gives its own height" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .lw -width 20 -height 30; labelframe .lf -labelwidget .lw; pack .lf -fill both -expand 1; frame .lf.f; place .lf.f -x 0 -y 0 -relwidth 1.0 -relheight 1.0; wm geometry . 200x200; update");
+    // The content starts below the label widget, which has its own height.
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo y .lf.f] >= 30}"));
+}

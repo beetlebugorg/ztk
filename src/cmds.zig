@@ -485,7 +485,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
             // A new toplevel maps when the event loop is idle, as in Tk.
             if (w.isToplevel() and !app.wmOf(w).map_seen) return .{ .int = 0 };
-            return .{ .int = @intFromBool(w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm.iconicNow(app, w)))) };
+            // A widget in a withdrawn or iconic toplevel is not mapped (place.test 8.1).
+            const top = w.toplevel();
+            return .{ .int = @intFromBool(w.mapped and !(app.wmOf(top).withdrawn or wm.iconicNow(app, top))) };
         },
         .viewable => {
             if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
