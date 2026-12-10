@@ -239,6 +239,8 @@ Text {
   color: var(--fg);
   background-color: var(--field-bg);
   border: 1px inset var(--bg);
+  /* The space of the default -highlightthickness, 1 in Tk. */
+  padding: 1px;
   caret-color: var(--fg);
   cursor: text;
 }

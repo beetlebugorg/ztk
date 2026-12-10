@@ -233,6 +233,20 @@ const winfo_options = "cells, children, class, colormapfull, depth, geometry, he
 
 const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
 
+/// The subcommand of `winfo` that a word names: the name, or a start of
+/// one name only, as in Tk.
+fn winfoSub(word: []const u8) error{ Ambiguous, Bad }!Winfo {
+    if (std.meta.stringToEnum(Winfo, word)) |w| return w;
+    var found: ?Winfo = null;
+    inline for (@typeInfo(Winfo).@"enum".field_names) |name| {
+        if (word.len > 0 and std.mem.startsWith(u8, name, word)) {
+            if (found != null) return error.Ambiguous;
+            found = @field(Winfo, name);
+        }
+    }
+    return found orelse if (word.len == 0) error.Ambiguous else error.Bad;
+}
+
 /// The size of the screen that `winfo` gives: the size of `--size`,
 /// or the screen of the backend (ztk#1482), or else the size of a
 /// common monitor, or the root window when it is larger.
@@ -260,8 +274,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("winfo option ?arg?");
     const sub = try it.str(argv[1]);
-    const which = std.meta.stringToEnum(Winfo, sub) orelse
-        return it.fail("bad option \"{s}\": must be " ++ winfo_options, .{sub});
+    const which = winfoSub(sub) catch |e| return it.fail("{s} option \"{s}\": must be " ++ winfo_options, .{ if (e == error.Ambiguous) "ambiguous" else "bad", sub });
     if (which == .rgb) {
         // `winfo rgb window color`: the color as three 16-bit values.
         if (argv.len != 4) return it.fail("wrong # args: should be \"winfo rgb window colorName\"", .{});

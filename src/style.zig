@@ -1033,6 +1033,11 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             fg_set = true;
         }
     }
+    // The classic theme has the space of the default
+    // -highlightthickness of Tk in its padding. A -highlightthickness of
+    // the script changes that space, as in Tk, where the ring is outside
+    // the border.
+    if (w.app.classic_look) highlightSpace(w, st);
     // A frame, a labelframe, or a toplevel with an empty -background
     // draws no background and no border, as its manual page says.
     if (options.maybe(w, "-background")) |slot| if (slot.set and slot.text.len == 0) {
@@ -1041,6 +1046,35 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
         st.border_width = .{ 0, 0, 0, 0 };
     };
     readableText(w, st, bg_set, fg_set);
+}
+
+fn highlightSpace(w: *const Widget, st: *Style) void {
+    var hl: ?i32 = null;
+    var def: i32 = 0;
+    var padx = false;
+    var pady = false;
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-highlightthickness")) {
+            def = @max(options.parsePixels(sp.default, 1) orelse 0, 0);
+            if (slot.set and slot.value == .pixels) hl = @max(slot.value.pixels, 0);
+        } else if (std.mem.eql(u8, sp.name, "-padx")) {
+            padx = slot.set and slot.value == .pixels;
+        } else if (std.mem.eql(u8, sp.name, "-pady")) {
+            pady = slot.set and slot.value == .pixels;
+        }
+    }
+    // A side with the padding of the stylesheet has the default space
+    // already. A -padx or -pady of the script replaces that padding, so
+    // its side gets the whole space.
+    const h = hl orelse def;
+    const dx: i32 = h - (if (padx) 0 else def);
+    const dy: i32 = h - (if (pady) 0 else def);
+    st.padding = .{
+        .top = @max(st.padding.top + dy, 0),
+        .right = @max(st.padding.right + dx, 0),
+        .bottom = @max(st.padding.bottom + dy, 0),
+        .left = @max(st.padding.left + dx, 0),
+    };
 }
 
 /// Changes each field of a value, for the check of a declaration: a

@@ -1,0 +1,2 @@
+- In the classic theme, the widget keeps the space of a `-highlightthickness` that the script sets, as in Tk on X11. A text has the space of the default highlight, and its `-padx` and `-pady` count once.
+- `winfo` and the `moveto` and `scroll` subcommands of a view take a start of the subcommand, as `winfo geom` and `.t xview m 0.5`.
