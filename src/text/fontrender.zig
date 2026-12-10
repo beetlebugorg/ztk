@@ -14,6 +14,9 @@
 //!     pixels; `hintmedium` and `hintfull` also move the vertical edges
 //!     and the origin of the glyph (`text/hint.zig`). `hinting` true with
 //!     no style is `hintslight`.
+//!   - rgba: the order of the subpixels, for subpixel glyphs
+//!     (`text/lcd.zig`) with the filter `lcdfilter` (`default` when not
+//!     set). No anti-aliasing turns them off.
 //!
 //! So with no setting the options are the defaults, and the glyphs are
 //! the same as before the settings.
@@ -63,7 +66,13 @@ pub const Settings = struct {
             .slight
         else
             .none;
-        return .{ .antialias = s.antialias orelse true, .hint = hint };
+        const aa = s.antialias orelse true;
+        return .{
+            .antialias = aa,
+            .hint = hint,
+            .rgba = if (aa) s.rgba orelse .none else .none,
+            .lcdfilter = s.lcdfilter orelse .default,
+        };
     }
 };
 
@@ -72,6 +81,9 @@ pub const Settings = struct {
 pub const Glyphs = struct {
     antialias: bool = true,
     hint: HintStyle = .none,
+    /// The order of the subpixels; `none` for gray glyphs.
+    rgba: Rgba = .none,
+    lcdfilter: LcdFilter = .default,
 };
 
 test "fontrender: no setting gives the default glyphs" {
@@ -83,6 +95,12 @@ test "fontrender: the hint style and the switch of hinting" {
     try std.testing.expectEqual(HintStyle.full, (Settings{ .hintstyle = .full }).glyphs().hint);
     try std.testing.expectEqual(HintStyle.none, (Settings{ .hinting = false, .hintstyle = .full }).glyphs().hint);
     try std.testing.expect(!(Settings{ .antialias = false }).glyphs().antialias);
+}
+
+test "fontrender: subpixel glyphs need anti-aliasing" {
+    try std.testing.expectEqual(Rgba.bgr, (Settings{ .rgba = .bgr }).glyphs().rgba);
+    try std.testing.expectEqual(Rgba.none, (Settings{ .rgba = .bgr, .antialias = false }).glyphs().rgba);
+    try std.testing.expectEqual(LcdFilter.light, (Settings{ .lcdfilter = .light }).glyphs().lcdfilter);
 }
 
 test "fontrender: a field of the first record comes before the second" {

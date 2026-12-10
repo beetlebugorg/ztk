@@ -460,6 +460,7 @@ test {
         _ = @import("platform/linux/xcursor.zig");
         _ = @import("text/fontrender.zig");
         _ = @import("text/hint.zig");
+        _ = @import("text/lcd.zig");
         _ = @import("platform/linux/xft.zig");
     }
 }

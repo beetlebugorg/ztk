@@ -986,7 +986,10 @@ pub const App = struct {
     /// each window paints again with the new glyphs.
     pub fn followFontRender(app: *App) void {
         const s = app.platform.fontRender() orelse return;
-        if (!app.atlas.setGlyphs(s.glyphs())) return;
+        var g = s.glyphs();
+        // Gray glyphs on a target that cannot draw subpixel glyphs.
+        if (!app.platform.vtable.lcd_text) g.rgba = .none;
+        if (!app.atlas.setGlyphs(g)) return;
         const dirty: widget.Dirty = .{ .style = false, .measure = false, .layout = false, .paint = true };
         if (app.root) |r| r.invalidate(dirty);
         for (app.tops.items) |t| t.invalidate(dirty);

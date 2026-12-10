@@ -26,6 +26,9 @@ pub const Bitmap = struct {
     /// negative above the baseline.
     top: i32,
     pixels: []u8,
+    /// Three bytes for each pixel (red, green, blue coverage), and
+    /// `width` counts the bytes of a row (`lcd.zig`).
+    lcd: bool = false,
 
     pub fn deinit(b: Bitmap, gpa: std.mem.Allocator) void {
         gpa.free(b.pixels);
