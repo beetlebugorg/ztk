@@ -132,11 +132,17 @@ fn cmdButton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (w.class.init != label.init) return Value.empty;
     const d = label.dataOf(w);
     switch (act) {
-        // A button that was armed by a press and left by the pointer arms again when the pointer comes back.
-        .enter => if (w.state.pressed and !w.state.disabled) {
-            d.armed = true;
+        // The binding of <Enter> puts the pointer in the button (`inside`).
+        // A button that was armed by a press and left by the pointer arms
+        // again when the pointer comes back.
+        .enter => {
+            d.inside = true;
+            if (w.state.pressed and !w.state.disabled) d.armed = true;
         },
-        .leave => d.armed = false,
+        .leave => {
+            d.inside = false;
+            d.armed = false;
+        },
         .down => {
             if (w.state.disabled) {
                 // The trace shows the command that a click on a disabled button does not run.
@@ -149,7 +155,7 @@ fn cmdButton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         .up => {
             const was = d.armed;
             d.armed = false;
-            if (was and w.state.hover and !w.state.disabled) _ = try invoke(w, it);
+            if (was and (w.state.hover or d.inside) and !w.state.disabled) _ = try invoke(w, it);
         },
         .key => _ = try invoke(w, it),
     }

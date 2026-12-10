@@ -437,6 +437,14 @@ pub const App = struct {
     virtual_file: ?*const fn (name: []const u8) ?[]const u8 = null,
     /// The toplevels other than ".", oldest first.
     tops: std.ArrayListUnmanaged(*Widget) = .empty,
+    /// The highest place of a toplevel in the stacking order so far: a
+    /// new toplevel goes above it (`wm.State.stack`).
+    stack_top: i64 = 0,
+    /// True in `update idletasks`: the Map events of a toplevel that maps
+    /// wait for the event loop (`reportGeometry`).
+    hold_maps: bool = false,
+    /// A Map event waits for the event loop.
+    maps_held: bool = false,
     /// The images of `image create photo`.
     images: @import("image.zig").Registry = .{},
     /// The pictures of `ztk::draw`, by name (src/drawcmd.zig).
@@ -1556,8 +1564,19 @@ pub const App = struct {
     /// Delivers Map, Unmap, and Configure events for each widget whose
     /// mapped flag or geometry changed since the last report.
     pub fn reportGeometry(app: *App, w: *widget.Widget) void {
+        app.reportGeometryIn(w, false);
+    }
+
+    /// `hold`: the toplevel of `w` maps in `update idletasks`. The window
+    /// system reports the map of a toplevel as an event, so its Map and
+    /// Visibility events, and those of its widgets, wait for the event
+    /// loop (`hold_maps`).
+    fn reportGeometryIn(app: *App, w: *widget.Widget, held: bool) void {
         if (!w.alive()) return;
-        if (w.mapped != w.cfg_mapped) {
+        const hold = held or (app.hold_maps and w.isToplevel() and w.mapped and !w.cfg_mapped);
+        if (hold and w.mapped and !w.cfg_mapped) {
+            app.maps_held = true;
+        } else if (w.mapped != w.cfg_mapped) {
             w.cfg_mapped = w.mapped;
             var ev: bind.WidgetEvent = .{ .type = if (w.mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
@@ -1576,7 +1595,7 @@ pub const App = struct {
             bind.deliver(app, &ev);
         }
         var i: usize = 0;
-        while (i < w.children.items.len) : (i += 1) app.reportGeometry(w.children.items[i]);
+        while (i < w.children.items.len) : (i += 1) app.reportGeometryIn(w.children.items[i], hold);
     }
 
     fn colorF(c: geom.Color) [4]f32 {
@@ -1685,6 +1704,10 @@ pub const App = struct {
             app.styles.generation +%= 1;
         }
         if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) return false;
+        if (wms.bar_pending) {
+            wms.bar_pending = false;
+            try @import("widgets/menu.zig").setBar(top, @import("options.zig").get(top, "-menu").text);
+        }
         const wall = &app.wall;
         const wall0 = wall.*();
         app.stats.begin(.style, wall0);
@@ -1720,6 +1743,10 @@ pub const App = struct {
         }
         // A Configure or Map binding can delete the toplevel.
         if (!top.alive()) return false;
+        // A window placed from the right or the bottom of the screen stays
+        // there when its frame changes size.
+        if (wms.corner[0] or wms.corner[1]) wm_mod.placeWindow(app, top);
+        wms.geom_asked = false;
         if (wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
@@ -1911,7 +1938,7 @@ pub const App = struct {
 
     /// Runs `frame` for the main window and for each toplevel. It returns
     /// true when one of them drew.
-    fn frameAll(app: *App) bool {
+    pub fn frameAll(app: *App) bool {
         const root = app.root orelse return false;
         var drew = app.frame(root) catch |e| blk: {
             app.frameError(e);
@@ -1980,6 +2007,9 @@ pub const App = struct {
                 // A backend can report any size.
                 top.geom.w = std.math.clamp(r.size.w, 1, max_window);
                 top.geom.h = std.math.clamp(r.size.h, 1, max_window);
+                const wms = app.wmOf(top);
+                wms.bar_resized = r.by_bar;
+                if (r.by_bar and wms.geom_asked) wm_mod.refitAfterBar(top, wms);
                 app.no_slide = true;
                 top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
                 // The backend sends a resize when the drawn frame changes.

@@ -393,6 +393,8 @@ pub const WindowState = struct {
     topmost: bool = false,
     /// The window is maximized: it covers the work area of its monitor.
     zoomed: bool = false,
+    /// The window has no frame of the system (`wm overrideredirect`).
+    override: bool = false,
 };
 /// The frame of a window that the core draws: a title bar and the edges
 /// for a resize (`titlebar.zig`). A backend gives it for a window with no
@@ -827,6 +829,12 @@ pub const Platform = struct {
         /// logical pixels from the top left of the main screen, for
         /// `wm geometry +X+Y`. Null: the system places each window.
         moveWindow: ?*const fn (ptr: *anyopaque, w: *Window, frame: geom.Point) void = null,
+        /// Puts the frame of a window `off` from the right edge of the
+        /// screen for `corner[0]`, and from the bottom edge for
+        /// `corner[1]` (from the left or the top edge for false), in
+        /// logical pixels, for `wm geometry -X-Y`. Null: the core places
+        /// the frame with `windowOrigin` and `moveWindow`.
+        placeCorner: ?*const fn (ptr: *anyopaque, w: *Window, off: geom.Point, corner: [2]bool) void = null,
         /// Adds the misspelled words of `text` to `out`, as UTF-8 byte
         /// ranges, for `-spellcheck` (ztk#1080). `lang` is a language
         /// tag such as `en-US`; empty is the language of the user. Null:

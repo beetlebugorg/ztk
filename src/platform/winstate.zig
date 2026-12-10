@@ -98,6 +98,76 @@ pub fn setFullscreen(hwnd: w32.HWND, on: bool, saved: *?Saved) void {
     }
 }
 
+const WS_EX_TOOLWINDOW: usize = 0x80;
+
+/// `wm overrideredirect`: a window with no frame of the system and no
+/// button on the taskbar, as in Tk. The client area keeps its place and
+/// its size.
+pub fn setOverride(hwnd: w32.HWND, on: bool) void {
+    const style: usize = @bitCast(w32.GetWindowLongPtrW(hwnd, GWL_STYLE));
+    const framed = style & WS_CAPTION != 0;
+    if (framed != on) return;
+    var c: w32.RECT = .{};
+    if (w32.GetClientRect(hwnd, &c) == 0) return;
+    var at: w32.POINT = .{};
+    if (w32.ClientToScreen(hwnd, &at) == 0) return;
+    const new_style: usize = if (on) (style & ~@as(usize, frame_styles)) | w32.WS_POPUP else (style & ~@as(usize, w32.WS_POPUP)) | w32.WS_OVERLAPPEDWINDOW;
+    const ex: usize = @bitCast(w32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+    const new_ex: usize = if (on) ex | WS_EX_TOOLWINDOW else ex & ~WS_EX_TOOLWINDOW;
+    _ = w32.SetWindowLongPtrW(hwnd, GWL_STYLE, @bitCast(new_style));
+    _ = w32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, @bitCast(new_ex));
+    var r: w32.RECT = .{ .left = at.x, .top = at.y, .right = at.x + c.right, .bottom = at.y + c.bottom };
+    _ = w32.AdjustWindowRectExForDpi(&r, @truncate(new_style), @intFromBool(w32.GetMenu(hwnd) != null), @truncate(new_ex), w32.GetDpiForWindow(hwnd));
+    _ = w32.SetWindowPos(hwnd, null, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_NOZORDER);
+}
+
+const WINDOWPLACEMENT = extern struct {
+    length: u32 = @sizeOf(WINDOWPLACEMENT),
+    flags: u32 = 0,
+    showCmd: u32 = 0,
+    min: w32.POINT = .{},
+    max: w32.POINT = .{},
+    normal: w32.RECT = .{},
+};
+extern "user32" fn GetWindowPlacement(h: w32.HWND, p: *WINDOWPLACEMENT) callconv(.winapi) i32;
+extern "user32" fn SetWindowPlacement(h: w32.HWND, p: *const WINDOWPLACEMENT) callconv(.winapi) i32;
+
+/// The offset of the coordinates of the work area of the monitor of a
+/// window from those of the screen: a placement is in the coordinates of
+/// the work area, unless the window is a tool window.
+fn workOffset(hwnd: w32.HWND) w32.POINT {
+    const ex: usize = @bitCast(w32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+    if (ex & WS_EX_TOOLWINDOW != 0) return .{};
+    const m = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) orelse return .{};
+    var info: MONITORINFO = .{};
+    if (GetMonitorInfoW(m, &info) == 0) return .{};
+    return .{ .x = info.rcWork.left - info.rcMonitor.left, .y = info.rcWork.top - info.rcMonitor.top };
+}
+
+/// The frame of a minimized window when it comes back, in the
+/// coordinates of the screen, or null when the window is not minimized.
+/// Tk gives this place for `wm geometry` of an iconic window.
+pub fn restoredRect(hwnd: w32.HWND) ?w32.RECT {
+    if (IsIconic(hwnd) == 0) return null;
+    var p: WINDOWPLACEMENT = .{};
+    if (GetWindowPlacement(hwnd, &p) == 0) return null;
+    const o = workOffset(hwnd);
+    const r = p.normal;
+    return .{ .left = r.left + o.x, .top = r.top + o.y, .right = r.right + o.x, .bottom = r.bottom + o.y };
+}
+
+/// Sets the frame that a minimized window gets when it comes back, in the
+/// coordinates of the screen. False when the window is not minimized: the
+/// caller moves the window itself.
+pub fn setRestoredRect(hwnd: w32.HWND, r: w32.RECT) bool {
+    if (IsIconic(hwnd) == 0) return false;
+    var p: WINDOWPLACEMENT = .{};
+    if (GetWindowPlacement(hwnd, &p) == 0) return false;
+    const o = workOffset(hwnd);
+    p.normal = .{ .left = r.left - o.x, .top = r.top - o.y, .right = r.right - o.x, .bottom = r.bottom - o.y };
+    return SetWindowPlacement(hwnd, &p) != 0;
+}
+
 extern "user32" fn IsZoomed(hwnd: w32.HWND) callconv(.winapi) i32;
 extern "user32" fn IsWindowVisible(hwnd: w32.HWND) callconv(.winapi) i32;
 const SW_MAXIMIZE: c_int = 3;

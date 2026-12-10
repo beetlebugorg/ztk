@@ -114,7 +114,10 @@ pub const Event = union(enum) {
         time_ms: u32,
     },
     focus: struct { window: *Window, focused: bool },
-    resize: struct { window: *Window, size: geom.Size },
+    /// `by_bar`: the system changed the client area for its menu bar,
+    /// which wrapped to more or fewer rows. The next `wm geometry` gives
+    /// the window its requested size again, as in Tk.
+    resize: struct { window: *Window, size: geom.Size, by_bar: bool = false },
     scale: struct { window: *Window, scale: f32 },
     close: struct { window: *Window },
     frame: struct { window: *Window, time_us: i64 },

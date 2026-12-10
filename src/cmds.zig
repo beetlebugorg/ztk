@@ -256,7 +256,7 @@ fn winfoSub(word: []const u8) error{ Ambiguous, Bad }!Winfo {
 /// The size of the screen that `winfo` gives: the size of `--size`,
 /// or the screen of the backend (ztk#1482), or else the size of a
 /// common monitor, or the root window when it is larger.
-fn screenSize(app: *App) geom.Size {
+pub fn screenSize(app: *App) geom.Size {
     if (app.screen_size) |s| return s;
     if (app.platform.screenSize()) |s| if (s.w > 0 and s.h > 0) return s;
     var s: geom.Size = .{ .w = 1920, .h = 1080 };
@@ -388,8 +388,14 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .name => return .{ .str = try a.dupe(u8, if (w.parent == null) app.app_name else w.name()) },
         // A child whose parent was deleted first has no toplevel, as in `wish`.
         .toplevel => return if (w.parent == null and !w.isToplevel()) Value.empty else .{ .str = try a.dupe(u8, w.toplevel().path) },
-        .x => return .{ .int = w.geom.x },
-        .y => return .{ .int = w.geom.y },
+        // On win32 a toplevel is at the place of its frame on the screen.
+        .x, .y => {
+            if (w.isToplevel() and std.mem.eql(u8, wm.windowingOf(app), "win32")) {
+                const o = wm.screenOrigin(app, w, false);
+                return .{ .int = if (which == .x) o.x else o.y };
+            }
+            return .{ .int = if (which == .x) w.geom.x else w.geom.y };
+        },
         .width => return .{ .int = w.geom.w },
         .height => return .{ .int = w.geom.h },
         .reqwidth, .reqheight => {
@@ -461,7 +467,12 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
         const rp = try it.str(argv[2]);
         ref = app.find(rp) orelse return it.fail("bad window path name \"{s}\"", .{rp});
     }
-    if (w.isToplevel()) return Value.empty;
+    // A toplevel moves in the stacking order of the toplevels, above or
+    // below the toplevel of the reference.
+    if (w.isToplevel()) {
+        try wm.restackTop(app, w, if (ref) |r| r.toplevel() else null, up);
+        return Value.empty;
+    }
     const parent = w.parent orelse return Value.empty;
     var sib: ?*widget.Widget = null;
     if (ref) |r| {

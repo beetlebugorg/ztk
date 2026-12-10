@@ -8635,8 +8635,8 @@ unixWm.test	fail	unixWm-22.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be
 unixWm.test	skip	unixWm-22.2	testwrapper
 unixWm.test	fail	unixWm-22.3	code 0/0,2: 0 {} | want: 1 {bitmap "bad-bitmap" not defined}
 unixWm.test	pass	unixWm-23.1	
-unixWm.test	fail	unixWm-23.2	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": override-redirect flag is set}
-unixWm.test	fail	unixWm-23.3	code 0/0,2: 0 {} | want: 1 {can't iconify ".t2": it is a transient}
+unixWm.test	pass	unixWm-23.2	
+unixWm.test	pass	unixWm-23.3	
 unixWm.test	fail	unixWm-23.4	code 0/0,2: 0 {} | want: 1 {can't iconify .t2: it is an icon for .t}
 unixWm.test	pass	unixWm-23.5	
 unixWm.test	pass	unixWm-23.6	
@@ -8686,8 +8686,8 @@ unixWm.test	skip	unixWm-34.2	testwrapper
 unixWm.test	fail	unixWm-34.3	code 0/0,2: 0 {} | want: 1 {bad argument "none": must be program or user}
 unixWm.test	fail	unixWm-35.1	code 0/0,2: 1 {bad argument "1": must be normal, iconic, withdrawn, or zoomed} | want: 1 {bad argument "1": must be normal, iconic, or withdrawn}
 unixWm.test	fail	unixWm-35.2	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm state window ?state?"}
-unixWm.test	fail	unixWm-35.3	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
-unixWm.test	fail	unixWm-35.4	code 0/0,2: normal normal withdrawn withdrawn normal | want: normal normal withdrawn iconic normal
+unixWm.test	pass	unixWm-35.3	
+unixWm.test	pass	unixWm-35.4	
 unixWm.test	pass	unixWm-36.1	
 unixWm.test	skip	unixWm-36.2	testwrapper
 unixWm.test	skip	unixWm-37.3	testwrapper
@@ -8782,12 +8782,12 @@ unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	fail	unixWm-59.1	code 0/0,2: 1 {ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session.} | want: 0 {}
 unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session.} | want: 0 {}
 unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session.} | want: 0 {}
-unixWm.test	fail	unixWm-60.1	code 0/0,2: -alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {} -orientation any -zoom 1.0 | want: -alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}
+unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
 unixWm.test	pass	unixWm-60.4	
 unixWm.test	pass	unixWm-60.5	
-unixWm.test	fail	unixWm-61.1	code 0/0,2: 0 {} | want: 1 {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"}
+unixWm.test	pass	unixWm-61.1	
 unixWm.test	pass	unixWm-61.2	
 unixWm.test	pass	unixWm-62.0	
 unixWm.test	pass	unixWm-62.1	
@@ -9323,7 +9323,7 @@ wm.test	pass	wm-attributes-1.1
 wm.test	skip	wm-attributes-1.2.1	win
 wm.test	skip	wm-attributes-1.2.2	win
 wm.test	skip	wm-attributes-1.2.3	win
-wm.test	fail	wm-attributes-1.2.4	code 1/1: bad attribute "_": must be -alpha, -topmost, -zoomed, -fullscreen, -type, -orientation, or -zoom | want: bad attribute "_": must be -alpha, -topmost, -zoomed, -fullscreen, or -type
+wm.test	pass	wm-attributes-1.2.4	
 wm.test	skip	wm-attributes-1.2.5	aqua
 wm.test	pass	wm-client-1.1	
 wm.test	fail	wm-client-1.2	code 1/1: wrong # args: should be "wm client window ?value?" | want: wrong # args: should be "wm client window ?name?"
@@ -9404,8 +9404,8 @@ wm.test	fail	wm-iconbitmap-1.4	code 0/1:  | want: bitmap "bad-bitmap" not define
 wm.test	fail	wm-iconbitmap-2.1	code 0/0,2: bad-bitmap hourglass {{}} | want: {} hourglass {}
 wm.test	pass	wm-iconify-1.1	
 wm.test	pass	wm-iconify-1.2	
-wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-redirect flag is set
-wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
+wm.test	pass	wm-iconify-2.1	
+wm.test	pass	wm-iconify-2.2	
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
 wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xc16800" | want: can't iconify .t2: it is an embedded window
@@ -9418,7 +9418,7 @@ wm.test	pass	wm-iconname-1.1
 wm.test	fail	wm-iconname-1.2	code 1/1: wrong # args: should be "wm iconname window ?value?" | want: wrong # args: should be "wm iconname window ?newName?"
 wm.test	pass	wm-iconname-2.1	
 wm.test	pass	wm-iconphoto-1.1	
-wm.test	fail	wm-iconphoto-1.2	code 0/1:  | want: wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"
+wm.test	pass	wm-iconphoto-1.2	
 wm.test	pass	wm-iconphoto-1.3	
 wm.test	pass	wm-iconphoto-1.4	
 wm.test	skip	wm-iconphoto-1.5.1	aquaOrWin32
@@ -9482,20 +9482,20 @@ wm.test	fail	wm-sizefrom-1.2	code 1/1: wrong # args: should be "wm sizefrom wind
 wm.test	fail	wm-sizefrom-1.4	code 0/1:  | want: bad argument "bad": must be program or user
 wm.test	fail	wm-sizefrom-2.1	code 0/0,2: bad user program {} | want: {} user program {}
 wm.test	pass	wm-stackorder-1.1	
-wm.test	fail	wm-stackorder-1.2	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
-wm.test	fail	wm-stackorder-1.3	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
+wm.test	pass	wm-stackorder-1.2	
+wm.test	pass	wm-stackorder-1.3	
 wm.test	fail	wm-stackorder-1.4	code 1/1: wm stackorder with a comparison is not supported | want: ambiguous argument "is": must be isabove or isbelow
 wm.test	pass	wm-stackorder-1.5	
-wm.test	fail	wm-stackorder-1.6	code 1/1: wm stackorder with a comparison is not supported | want: bad window path name "_"
+wm.test	pass	wm-stackorder-1.6	
 wm.test	pass	wm-stackorder-1.7	
-wm.test	fail	wm-stackorder-1.8	code 1/1: wm stackorder with a comparison is not supported | want: window ".t.b" isn't a top-level window
-wm.test	fail	wm-stackorder-1.9	code 1/1: wm stackorder with a comparison is not supported | want: window ".t.b" isn't a top-level window
-wm.test	fail	wm-stackorder-1.10	code 1/1: wm stackorder with a comparison is not supported | want: window ".t" isn't mapped
-wm.test	fail	wm-stackorder-1.11	code 1/1: wm stackorder with a comparison is not supported | want: window ".t" isn't mapped
+wm.test	pass	wm-stackorder-1.8	
+wm.test	pass	wm-stackorder-1.9	
+wm.test	pass	wm-stackorder-1.10	
+wm.test	pass	wm-stackorder-1.11	
 wm.test	pass	wm-stackorder-2.1	
-wm.test	fail	wm-stackorder-2.2	code 0/0,2: . .t | want: .t .
-wm.test	fail	wm-stackorder-2.3	code 0/0,2: {. .t .t2} {. .t .t2} {. .t .t2} | want: {. .t .t2} {.t .t2 .} {.t . .t2}
-wm.test	fail	wm-stackorder-2.4	code 0/0,2: . .t .t2 | want: .t2 .t .
+wm.test	pass	wm-stackorder-2.2	
+wm.test	pass	wm-stackorder-2.3	
+wm.test	pass	wm-stackorder-2.4	
 wm.test	fail	wm-stackorder-2.5	code 0/0,2: . .parent .parent.child1 .parent.child2 .extra | want: .parent.child2 .parent.child1 .parent
 wm.test	pass	wm-stackorder-2.6	
 wm.test	pass	wm-stackorder-2.7	
@@ -9507,14 +9507,14 @@ wm.test	fail	wm-stackorder-3.5	code 0/0,2: . .t1.t2 | want: .t1.t2
 wm.test	fail	wm-stackorder-3.6	code 0/0,2: . .t1 .t1.t2.t3 | want: .t1 .t1.t2.t3
 wm.test	fail	wm-stackorder-3.7	code 0/0,2: . .t1.t2 | want: .t1.t2
 wm.test	fail	wm-stackorder-3.8	code 0/0,2: . .t1 | want: .
-wm.test	fail	wm-stackorder-4.1	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
-wm.test	fail	wm-stackorder-4.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-4.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
+wm.test	pass	wm-stackorder-4.1	
+wm.test	pass	wm-stackorder-4.2	
+wm.test	pass	wm-stackorder-4.3	
 wm.test	fail	wm-stackorder-4.4	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
+wm.test	pass	wm-stackorder-5.1	
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
-wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
+wm.test	pass	wm-stackorder-5.3	
 wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xd16000" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
@@ -9522,7 +9522,7 @@ wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
 wm.test	fail	wm-transient-1.1	code 1/1: bad window path name "1" | want: wrong # args: should be "wm transient window ?master?"
 wm.test	pass	wm-transient-1.2	
 wm.test	pass	wm-transient-1.3	
-wm.test	fail	wm-transient-1.4	code 0/1:  | want: can't iconify ".subject": it is a transient
+wm.test	pass	wm-transient-1.4	
 wm.test	fail	wm-transient-1.5	code 0/1:  | want: can't make ".icon" a transient: it is an icon for .top
 wm.test	fail	wm-transient-1.6	code 0/1:  | want: can't make ".icon" a master: it is an icon for .top
 wm.test	fail	wm-transient-1.7	code 0/1:  | want: setting ".top" as master creates a transient/master cycle

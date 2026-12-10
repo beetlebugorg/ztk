@@ -395,11 +395,20 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // task: so the scripts that a frame queues run in this update too.
         // Four rounds stop a script that changes the view each time.
         var round: u8 = 0;
+        app.hold_maps = true;
+        defer app.hold_maps = false;
         while (round < 4) : (round += 1) {
             var ran = false;
             while (try app.loop.runIdle()) ran = true;
             if (round > 0 and !ran) break;
             if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+        }
+        // The next frame reports the maps that wait.
+        if (app.maps_held) {
+            app.maps_held = false;
+            for (app.tops.items) |t| t.dirty.layout = true;
+            if (app.root) |r| r.dirty.layout = true;
+            app.requestFrame();
         }
         app.flushRender();
         return Value.empty;
@@ -498,7 +507,9 @@ fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const path = try it.str(argv[2]);
         if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
         while (true) {
-            app.flush() catch {};
+            // A frame reports the maps, and the wait ends before the idle
+            // scripts of their bindings run, as at the event of Tk.
+            _ = app.frameAll();
             const w = app.find(path) orelse return it.fail("window \"{s}\" was deleted before its visibility changed", .{path});
             var shown = true;
             var x: ?*@import("widget.zig").Widget = w;

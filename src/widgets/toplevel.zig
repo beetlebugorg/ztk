@@ -76,7 +76,10 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
     for (changed) |i| {
         if (std.mem.eql(u8, w.class.specs[i].name, "-class")) w.tk_class = w.opts[i].text;
         if (std.mem.eql(u8, w.class.specs[i].name, "-menu")) {
-            try @import("menu.zig").setBar(w, w.opts[i].text);
+            // The bar goes to the backend in the next frame, after the
+            // script added the entries of the menu, as Tk builds it at
+            // idle (`App.frame`).
+            w.app.wmOf(w).bar_pending = true;
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         }
     }
@@ -104,6 +107,9 @@ pub fn openWindow(w: *widget.Widget) !void {
     errdefer app.giveRender(r);
     const t = try app.gpa.create(app_mod.Top);
     t.* = .{ .win = win, .render = r };
+    // A new toplevel is above the others.
+    app.stack_top += 1;
+    t.wm.stack = app.stack_top;
     errdefer app.gpa.destroy(t);
     try app.tops.append(app.gpa, w);
     w.data = t;

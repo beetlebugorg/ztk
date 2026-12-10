@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,354 of the tests do not apply to ztk. Of the 8,872 tests that apply, 7,144 pass (80.5 %) and 1,728 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,354 of the tests do not apply to ztk. Of the 8,872 tests that apply, 7,170 pass (80.8 %) and 1,702 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,18 +10,18 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,226 | 100.0 % |
 | Tests that apply | 8,872 | 86.8 % |
-| Pass | 7,144 | 69.9 % |
-| Open | 1,728 | 16.9 % |
+| Pass | 7,170 | 70.1 % |
+| Open | 1,702 | 16.6 % |
 | Do not apply | 1,354 | 13.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 7,144 |
-| Bug | Yes | A bug in ztk. | 1,225 |
-| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 211 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 292 |
+| Pass | Yes | The test passes. | 7,170 |
+| Bug | Yes | A bug in ztk. | 1,215 |
+| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 200 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 287 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 550 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 547 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
@@ -33,8 +33,8 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Window manager | 6 | 536 | 225 | 227 | 14 | 70 | 42.0 % |
 | Dialogs | 8 | 203 | 95 | 98 | 0 | 10 | 46.8 % |
+| Window manager | 6 | 536 | 251 | 217 | 3 | 65 | 46.8 % |
 | Images | 6 | 270 | 139 | 34 | 25 | 72 | 51.5 % |
 | Clipboard and selection | 5 | 216 | 116 | 68 | 26 | 6 | 53.7 % |
 | Events and bindings | 6 | 686 | 387 | 151 | 107 | 41 | 56.4 % |
@@ -65,11 +65,10 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `msgbox.test` | Dialogs | 61 | 16 | 45 | 0 | 0 | 26.2 % |
 | `window.test` | Core, options, and send | 13 | 4 | 9 | 0 | 0 | 30.8 % |
 | `dialog.test` | Dialogs | 6 | 2 | 3 | 0 | 1 | 33.3 % |
-| `unixWm.test` | Window manager | 207 | 82 | 125 | 0 | 0 | 39.6 % |
 | `embed.test` | Window manager | 5 | 2 | 0 | 0 | 3 | 40.0 % |
+| `unixWm.test` | Window manager | 207 | 88 | 119 | 0 | 0 | 42.5 % |
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
-| `wm.test` | Window manager | 247 | 120 | 46 | 14 | 67 | 48.6 % |
 | `imgPhoto.test` | Images | 144 | 71 | 9 | 23 | 41 | 49.3 % |
 | `clrpick.test` | Dialogs | 16 | 8 | 7 | 0 | 1 | 50.0 % |
 | `send.test` | Core, options, and send | 14 | 7 | 7 | 0 | 0 | 50.0 % |
@@ -78,6 +77,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `choosedir.test` | Dialogs | 13 | 7 | 6 | 0 | 0 | 53.8 % |
 | `filebox.test` | Dialogs | 99 | 54 | 37 | 0 | 8 | 54.5 % |
 | `packgrid.test` | Geometry managers | 18 | 10 | 8 | 0 | 0 | 55.6 % |
+| `wm.test` | Window manager | 247 | 140 | 42 | 3 | 62 | 56.7 % |
 | `geometry.test` | Geometry managers | 14 | 8 | 6 | 0 | 0 | 57.1 % |
 | `bind.test` | Events and bindings | 537 | 308 | 86 | 107 | 36 | 57.4 % |
 | `imgBmap.test` | Images | 60 | 37 | 18 | 2 | 3 | 61.7 % |
