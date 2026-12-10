@@ -373,6 +373,15 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     if ((item.type == .rectangle or item.type == .oval) and item.style.attr.transform == null) return rectOvalArea(w, item, r) >= 0;
     const b = itemBox(w, item) orelse return false;
     if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
+    // An area in a polygon overlaps it with no fill too: the polygon is a
+    // shape, and its fill is only its paint.
+    if (item.type == .polygon and item.style.attr.transform == null) {
+        const c = item.coords();
+        var buf: [512][2]f64 = undefined;
+        const m = @min(c.len / 2, buf.len);
+        for (0..m) |k| buf[k] = .{ c[2 * k], c[2 * k + 1] };
+        if (m >= 3 and items.inPolygon(buf[0..m], (r[0] + r[2]) / 2, (r[1] + r[3]) / 2)) return true;
+    }
     // A line or a polygon: a sample grid of the area must be near the shape.
     switch (item.type) {
         .line, .polygon, .arc, .oval, .path => {
