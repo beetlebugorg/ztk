@@ -1,0 +1,1 @@
+On X11, Wayland, the headless backend, and the web build, `tk fontchooser show` shows a font dialog that ztk draws: the families, the styles, the sizes, the effects, and a sample. OK and Apply give the font to `-command`. The 10 tests of `fontchooser.test` that need the dialog pass.

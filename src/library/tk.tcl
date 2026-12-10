@@ -843,8 +843,8 @@ proc ::ztk::priv::BusyPrune {} {
 # a backend (`::ztk::priv::nativefont`), `show` runs the dialog to its
 # end, as the font dialog of Tk on Windows does. A chosen font goes in
 # -font and at the end of the words of -command, and the parent gets
-# <<TkFontchooserFontChanged>>. With no font dialog, the options are
-# only stored.
+# <<TkFontchooserFontChanged>>. With no font dialog, `show` shows the
+# dialog that ztk draws (::ztk::dialog::FontShow of dialogs.tcl).
 proc ::ztk::priv::tk_fontshow {} {
     variable fontchooser
     set f $fontchooser(-font)
@@ -905,6 +905,11 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
         show - hide {
             if {$sub eq "show" && [info commands ::ztk::priv::nativefont] ne ""} {
                 return [::ztk::priv::tk_fontshow]
+            }
+            # The dialog that ztk draws (dialogs.tcl).
+            if {[info commands ::ztk::dialog::FontShow] ne ""} {
+                if {$sub eq "show"} {return [::ztk::dialog::FontShow]}
+                return [::ztk::dialog::FontHide]
             }
             set fontchooser(-visible) [expr {$sub eq "show"}]
             catch {event generate $fontchooser(-parent) <<TkFontchooserVisibility>>}
