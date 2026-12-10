@@ -127,13 +127,13 @@ command place {
         error {
             frame .in2
             place .in2 -in .in2
-        } {can't place .in2 relative to itself} NONE
+        } {can't place .in2 relative to itself} {TK GEOMETRY LOOP}
         error {
             frame .in3
             frame .in4
             frame .in4.a
             place .in4.a -in .in3
-        } {can't place .in4.a relative to .in3} NONE
+        } {can't place .in4.a relative to .in3} {TK GEOMETRY HIERARCHY}
     }
     option -relheight {
         value FRACTION
