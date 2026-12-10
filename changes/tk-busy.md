@@ -1,0 +1,1 @@
+- **tk busy:** `tk busy` holds a window under a cover of the class Busy that takes its pointer events, with the cursor watch (wait on Windows), and checks its arguments, windows, options, and cursors as Tk does.
