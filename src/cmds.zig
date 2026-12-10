@@ -152,6 +152,7 @@ pub fn register(app: *App) !void {
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
     _ = try it.eval(@embedFile("library/tk.tcl"));
+    _ = try it.eval(@import("ttk/combobox.zig").library);
     // `package require tcltest` loads the tcltest of `ztcl test`, the
     // commands that a test file uses (ztk#757).
     // The table gets the script here: `package ifneeded` needs the
