@@ -159,6 +159,8 @@ test "options: the create-only options of frame, labelframe, and toplevel (#644)
         .{ "frame .h -visual {best 24 x}", "expected integer but got \"24 x\"", "TCL VALUE INTEGER" },
         .{ "toplevel .i -use bogus", "expected integer but got \"bogus\"", "TCL VALUE NUMBER" },
         .{ "toplevel .j -use 0x10", "couldn't create child of window \"0x10\"", "TK EMBED NO_TARGET" },
+        .{ "frame .jf; toplevel .j2 -use [winfo id .jf]", "window \".jf\" doesn't have -container option set", "TK EMBED CONTAINER" },
+        .{ "toplevel .jc -container 1; toplevel .j3 -use [winfo id .jc] -container 1", "windows cannot have both the -use and the -container option set", "TK FRAME CONTAINMENT" },
     };
     for (cases) |c| {
         const script = try std.fmt.allocPrint(t.allocator, "list [catch {{{s}}} m o] $m [dict get $o -errorcode]", .{c[0]});

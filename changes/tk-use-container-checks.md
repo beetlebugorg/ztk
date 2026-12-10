@@ -1,0 +1,1 @@
+- **`-use` checks its window as Tk does:** a `-use` with the ID of a window that is not a container gives `window ".f" doesn't have -container option set`, and a window with both `-use` and `-container` gives the error of Tk. Tk's embed.test passes (5 of 5 that apply).
