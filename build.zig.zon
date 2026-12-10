@@ -20,6 +20,13 @@
             .url = "git+https://github.com/webmproject/libwebp?ref=v1.6.0#d7bc35d2a5df1e5dac63c07936acce0f8b20079b",
             .hash = "N-V-__8AACtggACEOTQZ5Ze8v5ugJyges1G0kmBJ5nGtFWCu",
         },
+        // The fonts of the Tk themes: Liberation Mono, Sans, and Serif
+        // 2.1.5 (SIL Open Font License 1.1), with the metrics of Courier,
+        // Helvetica, and Times (docs/references/fonts.md).
+        .liberation_fonts = .{
+            .url = "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+            .hash = "N-V-__8AAJ2zQgCnL9GWt0z_WKOkPket9YFjgQ4On-SZ9Fjs",
+        },
         .libheif = .{
             .url = "git+https://github.com/strukturag/libheif?ref=v1.23.7#12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
             .hash = "N-V-__8AAAaxlQD2k8WSS4nTD-JDee7bv1H2S58zoio_d0YV",

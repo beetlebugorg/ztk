@@ -31,7 +31,7 @@ focus.test	58	25	0	33	0	ok
 focusTcl.test	42	42	0	0	0	ok
 font.test	292	257	2	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
-frame.test	186	172	1	13	0	ok
+frame.test	186	173	0	13	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	28	0	1	0	ok
@@ -43,7 +43,7 @@ imgPPM.test	34	34	0	0	0	ok
 imgPhoto.test	149	145	0	4	0	ok
 listbox.test	376	340	0	36	0	ok
 main.test	7	3	0	4	0	ok
-menu.test	536	529	3	4	0	ok
+menu.test	536	530	2	4	0	ok
 menuDraw.test	65	62	0	3	0	ok
 menubut.test	106	98	0	8	0	ok
 message.test	52	52	0	0	0	ok
@@ -53,7 +53,7 @@ oldpack.test	105	105	0	0	0	ok
 option.test	104	104	0	0	0	ok
 pack.test	193	192	0	1	0	ok
 packgrid.test	18	18	0	0	0	ok
-panedwindow.test	427	424	1	2	0	ok
+panedwindow.test	427	425	0	2	0	ok
 place.test	55	54	0	1	0	ok
 raise.test	34	21	0	13	0	ok
 safe.test	16	16	0	0	0	ok
@@ -69,7 +69,7 @@ textDisp.test	397	379	15	3	0	ok
 textImage.test	26	25	0	1	0	ok
 textIndex.test	190	148	0	42	0	ok
 textMark.test	46	46	0	0	0	ok
-textTag.test	175	174	1	0	0	ok
+textTag.test	175	175	0	0	0	ok
 textWind.test	112	112	0	0	0	ok
 tk.test	37	35	1	1	0	ok
 unixButton.test	12	7	0	5	0	ok

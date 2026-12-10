@@ -418,7 +418,6 @@ frame.test	skip	frame-3.18	1	platform	a property of a real X11 display: a second
 frame.test	skip	frame-3.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.20	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-frame.test	fail	frame-12.3	1	bug	a difference from wish with no rule
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
 grid.test	skip	grid-16.19	1	tcl	tcltest skips it in wish too
@@ -472,7 +471,6 @@ main.test	skip	main-1.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.2	1	feature	a second wish through a pipe
 main.test	skip	main-2.3	1	feature	a second wish through a pipe
-menu.test	fail	menu-3.66b	1	bug	a difference from wish with no rule
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
 menu.test	fail	menu-16.19	1	bug	a difference from wish with no rule
 menu.test	fail	menu-32.9	1	bug	a difference from wish with no rule
@@ -493,7 +491,6 @@ menubut.test	skip	menubutton-7.15	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
 pack.test	skip	pack-18.1.2	1	platform	a constraint of Windows or Aqua
-panedwindow.test	fail	panedwindow-23.30	1	bug	a difference from wish with no rule
 panedwindow.test	skip	panedwindow-29.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 panedwindow.test	skip	panedwindow-29.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 place.test	skip	place-14.1	1	tcl	tcltest skips it in wish too
@@ -733,7 +730,6 @@ textIndex.test	skip	textIndex-13.3	1	internals	a C test command of the Tk test b
 textIndex.test	skip	textIndex-13.4	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.5	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.6	1	internals	a C test command of the Tk test binary
-textTag.test	fail	textTag-16.2	1	bug	a difference from wish with no rule
 tk.test	fail	tk-1.2	1	message	the error message differs from wish
 tk.test	skip	tk-4.7	1	platform	a constraint of Windows or Aqua
 unixButton.test	skip	unixbutton-1.4	1	tcl	tcltest skips it in wish too

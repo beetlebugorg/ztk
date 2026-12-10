@@ -748,6 +748,7 @@ pub const App = struct {
         app.classic_look = classic;
         app.tk_look = tk;
         app.fonts.setWholeAdvances(classic);
+        app.fonts.setTkFaces(classic);
         app.skin = want;
         if (tk) |t| {
             const classic_css = @embedFile("themes/classic.css");

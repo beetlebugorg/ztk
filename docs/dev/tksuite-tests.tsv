@@ -2765,7 +2765,7 @@ frame.test	pass	frame-11.1
 frame.test	pass	frame-11.2	
 frame.test	pass	frame-12.1	
 frame.test	pass	frame-12.2	
-frame.test	fail	frame-12.3	code 0/0,2: 18 | want: 0
+frame.test	pass	frame-12.3	
 frame.test	pass	frame-13.1	
 frame.test	pass	frame-13.2	
 frame.test	pass	frame-13.3	
@@ -4067,7 +4067,7 @@ menu.test	pass	menu-3.63
 menu.test	pass	menu-3.64	
 menu.test	pass	menu-3.65	
 menu.test	pass	menu-3.66a	
-menu.test	fail	menu-3.66b	code 0/0,2: 2 | want: 1
+menu.test	pass	menu-3.66b	
 menu.test	skip	menu-3.66c	aqua
 menu.test	pass	menu-3.67	
 menu.test	pass	menu-3.68	
@@ -5387,7 +5387,7 @@ panedwindow.test	pass	panedwindow-23.26
 panedwindow.test	pass	panedwindow-23.27	
 panedwindow.test	pass	panedwindow-23.28	
 panedwindow.test	pass	panedwindow-23.29	
-panedwindow.test	fail	panedwindow-23.30	code 0/0,2: 1 1 1 0 40 40 40 1 130 1 0 1 1 40 40 40 42 130 | want: 1 1 1 0 39 40 40 1 130 1 0 1 1 40 40 40 42 130
+panedwindow.test	pass	panedwindow-23.30	
 panedwindow.test	pass	panedwindow-23.30a	
 panedwindow.test	pass	panedwindow-23.31	
 panedwindow.test	pass	panedwindow-23.32	
@@ -8141,7 +8141,7 @@ textTag.test	pass	textTag-15.2
 textTag.test	pass	textTag-15.3	
 textTag.test	pass	textTag-15.4	
 textTag.test	pass	textTag-16.1	
-textTag.test	fail	textTag-16.2	code 0/0,2: 3.2 3.2 | want: 3.2 3.1
+textTag.test	pass	textTag-16.2	
 textTag.test	pass	textTag-16.3	
 textTag.test	pass	textTag-16.4	
 textTag.test	pass	textTag-16.5	
