@@ -77,7 +77,7 @@ unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	49	37	12	0	0	ok
 unixMenu.test	122	117	0	5	0	ok
 unixSelect.test	19	18	1	0	0	ok
-unixWm.test	281	207	4	70	0	ok
+unixWm.test	281	208	3	70	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	40	11	0	29	0	ok
 visual_bb.test	1	0	0	1	0	ok

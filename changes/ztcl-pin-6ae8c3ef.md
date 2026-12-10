@@ -1,0 +1,1 @@
+- **ztk uses ztcl at 6ae8c3ef.** A child interpreter has `exit` and `load` of its parent, and a replaced command of a built-in ensemble, such as `::tcl::info::loaded`, is what the ensemble calls.

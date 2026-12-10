@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,394 of the tests do not apply to ztk. Of the 8,828 tests that apply, 8,628 pass (97.7 %) and 200 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,393 of the tests do not apply to ztk. Of the 8,829 tests that apply, 8,629 pass (97.7 %) and 200 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -9,20 +9,20 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
-| Tests that apply | 8,828 | 86.4 % |
-| Pass | 8,628 | 84.4 % |
+| Tests that apply | 8,829 | 86.4 % |
+| Pass | 8,629 | 84.4 % |
 | Open | 200 | 2.0 % |
-| Do not apply | 1,394 | 13.6 % |
+| Do not apply | 1,393 | 13.6 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,628 |
+| Pass | Yes | The test passes. | 8,629 |
 | Bug | Yes | A bug in ztk. | 178 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 17 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 5 |
-| Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
+| Tk internals | No | The test needs a C test command of the Tk test binary. | 593 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 542 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
 | Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 132 |
@@ -42,7 +42,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | ttk widgets | 17 | 488 | 483 | 3 | 2 | 0 | 99.0 % |
 | Clipboard and selection | 5 | 215 | 213 | 2 | 0 | 0 | 99.1 % |
 | Canvas | 7 | 309 | 307 | 2 | 0 | 0 | 99.4 % |
-| Window manager | 6 | 521 | 519 | 2 | 0 | 0 | 99.6 % |
+| Window manager | 6 | 522 | 520 | 2 | 0 | 0 | 99.6 % |
 | Buttons, scales, and other classic widgets | 8 | 1,379 | 1,376 | 3 | 0 | 0 | 99.8 % |
 | Entry and spinbox | 2 | 552 | 552 | 0 | 0 | 0 | 100.0 % |
 | Events and bindings | 6 | 653 | 653 | 0 | 0 | 0 | 100.0 % |
@@ -77,7 +77,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `frame.test` | Buttons, scales, and other classic widgets | 173 | 172 | 1 | 0 | 0 | 99.4 % |
 | `textTag.test` | Text | 175 | 174 | 1 | 0 | 0 | 99.4 % |
 | `pack.test` | Geometry managers | 190 | 189 | 1 | 0 | 0 | 99.5 % |
-| `unixWm.test` | Window manager | 208 | 207 | 1 | 0 | 0 | 99.5 % |
+| `unixWm.test` | Window manager | 209 | 208 | 1 | 0 | 0 | 99.5 % |
 | `panedwindow.test` | Buttons, scales, and other classic widgets | 425 | 423 | 2 | 0 | 0 | 99.5 % |
 | `wm.test` | Window manager | 252 | 251 | 1 | 0 | 0 | 99.6 % |
 | `text.test` | Text | 685 | 684 | 1 | 0 | 0 | 99.9 % |
