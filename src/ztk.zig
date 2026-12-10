@@ -458,6 +458,9 @@ test {
         }
         _ = @import("text/fontdir.zig");
         _ = @import("platform/linux/xcursor.zig");
+        _ = @import("text/fontrender.zig");
+        _ = @import("text/hint.zig");
+        _ = @import("platform/linux/xft.zig");
     }
 }
 test {

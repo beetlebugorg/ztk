@@ -20,6 +20,11 @@
 //! `ext` holds the external images: an image with a texture of its own,
 //! too large for the image page, such as the frame of a web view
 //! (`external.zig`). Their patches go with the patches of the pages.
+//!
+//! `glyphs` has the options of the rasterizer from the font settings of
+//! the desktop (`fontrender.zig`): the anti-aliasing and the hinting. A
+//! change of the options (`setGlyphs`) starts the glyph page again, so
+//! each glyph gets its new image at its next use.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -27,6 +32,8 @@ const std = @import("std");
 const Externals = @import("external.zig").Externals;
 const font_mod = @import("font.zig");
 const raster = @import("raster.zig");
+const fontrender = @import("fontrender.zig");
+const hint = @import("hint.zig");
 const AtlasPatch = @import("../scene.zig").AtlasPatch;
 const Font = font_mod.Font;
 
@@ -77,6 +84,8 @@ pub const Atlas = struct {
     dropped: u32 = 0,
     images: ImagePage = .{},
     ext: Externals = .{},
+    /// The options of the rasterizer for the glyphs of the page.
+    glyphs: fontrender.Glyphs = .{},
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
         return .{ .gpa = gpa };
@@ -129,18 +138,51 @@ pub const Atlas = struct {
     /// the atlas: `sub_x` is the x offset of the origin, 0 to 1. A font of
     /// the system gets its images from the system.
     pub fn glyphBitmap(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32) !raster.Bitmap {
-        if (font.system) |s| return s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x);
-        const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
-        defer o.deinit(gpa);
-        const us = font.unitScale();
-        const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
-        const bm = try raster.rasterizeXf(gpa, o, .{ .a = us, .c = us * shear, .d = -us, .e = sub_x });
-        // A pixel font has no anti-aliasing: a pixel is full when the
-        // outline covers half of it or more.
-        if (font.face.pixel) for (bm.pixels) |*p| {
+        return glyphBitmapWith(gpa, font, glyph, sub_x, .{});
+    }
+
+    /// `glyphBitmap` with the options `g` of the rasterizer.
+    pub fn glyphBitmapWith(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32, g: fontrender.Glyphs) !raster.Bitmap {
+        const bm = if (font.system) |s| try s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x) else bm: {
+            const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
+            defer o.deinit(gpa);
+            const us = font.unitScale();
+            const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
+            const xf: raster.Xf = .{ .a = us, .c = us * shear, .d = -us, .e = sub_x };
+            if (g.hint == .none) break :bm try raster.rasterizeXf(gpa, o, xf);
+            break :bm try hinted(gpa, o, xf, g.hint, font.slant);
+        };
+        // A pixel font, and the glyphs with no anti-aliasing: a pixel is
+        // full when the outline covers half of it or more.
+        if (font.face.pixel or !g.antialias) for (bm.pixels) |*p| {
             p.* = if (p.* >= 128) 255 else 0;
         };
         return bm;
+    }
+
+    /// The image of an outline with its edges on whole pixels
+    /// (`hint.zig`). Each style hints the y axis. `medium` and `full` also
+    /// hint the x axis and put the origin on a whole pixel, except for a
+    /// slanted glyph, which has no vertical edges.
+    fn hinted(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool) !raster.Bitmap {
+        var xf = xf0;
+        const both = style != .slight and !slant;
+        if (both) xf.e = @round(xf.e);
+        const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
+        defer gpa.free(pts);
+        for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
+        try hint.snap(gpa, pts, o.contour_ends, .y);
+        if (both) try hint.snap(gpa, pts, o.contour_ends, .x);
+        return raster.rasterizeXf(gpa, .{ .points = pts, .contour_ends = o.contour_ends }, .{ .a = 1, .d = 1 });
+    }
+
+    /// Sets the options of the rasterizer. A change starts the glyph page
+    /// again and gives true: the caller paints each window again.
+    pub fn setGlyphs(a: *Atlas, g: fontrender.Glyphs) bool {
+        if (std.meta.eql(a.glyphs, g)) return false;
+        a.glyphs = g;
+        a.empty();
+        return true;
     }
 
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
@@ -148,7 +190,7 @@ pub const Atlas = struct {
         const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub };
         if (a.map.get(key)) |g| return g;
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
-        const bm = try glyphBitmap(a.gpa, font, glyph, sub_x);
+        const bm = try glyphBitmapWith(a.gpa, font, glyph, sub_x, a.glyphs);
         defer bm.deinit(a.gpa);
         return a.put(key, bm);
     }
@@ -184,6 +226,10 @@ pub const Atlas = struct {
             .f = @as(f32, @floatFromInt(sub_y)) * 0.25,
         });
         defer bm.deinit(a.gpa);
+        // A turned glyph has no hinting; it follows the anti-aliasing.
+        if (!a.glyphs.antialias) for (bm.pixels) |*p| {
+            p.* = if (p.* >= 128) 255 else 0;
+        };
         return a.put(key, bm);
     }
 

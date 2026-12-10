@@ -783,6 +783,10 @@ pub const Platform = struct {
         /// The dark mode and the accent color of the system. A backend
         /// gives an `appearance` event when they change.
         appearance: ?*const fn (ptr: *anyopaque) Appearance = null,
+        /// The font render settings of the desktop (ztk#2170): the dpi, the
+        /// anti-aliasing, and the hinting. A backend gives an `appearance`
+        /// event when they change.
+        fontRender: ?*const fn (ptr: *anyopaque) @import("../text/fontrender.zig").Settings = null,
         /// Runs a native file dialog to its end, as `tk_getOpenFile`,
         /// `tk_getSaveFile`, and `tk_chooseDirectory` need. Null: the dialog
         /// was canceled, or it could not show.
@@ -1275,6 +1279,13 @@ pub const Platform = struct {
     }
     pub fn appearance(p: Platform) ?Appearance {
         const f = p.vtable.appearance orelse return null;
+        return f(p.ptr);
+    }
+
+    /// The font render settings of the desktop, or null when the backend
+    /// reads none.
+    pub fn fontRender(p: Platform) ?@import("../text/fontrender.zig").Settings {
+        const f = p.vtable.fontRender orelse return null;
         return f(p.ptr);
     }
 

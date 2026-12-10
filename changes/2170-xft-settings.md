@@ -1,0 +1,1 @@
+- **X11 font settings** (ztk#2170): the X11 client follows the dpi, the anti-aliasing, and the hinting of the desktop from XSETTINGS and from the `Xft` lines of the X resources. A change applies at once to each window, with no restart.

@@ -16,9 +16,16 @@
 //! `WM_DELETE_WINDOW` protocol of the ICCCM. A frame comes 16 ms after
 //! the last one, as the server gives no frame callback.
 //!
-//! The scale is `Xft.dpi` of the X resources (the property
-//! `RESOURCE_MANAGER` of the root window) divided by 96, read once at the
-//! connection. The sizes of the window and the positions of the pointer
+//! The font render settings (ztk#2170) come from XSETTINGS (the property
+//! `_XSETTINGS_SETTINGS` of the owner of the selection `_XSETTINGS_S0`)
+//! and then from the `Xft` lines of the X resources (the property
+//! `RESOURCE_MANAGER` of the root window), in `linux/xft.zig`. The scale
+//! is the dpi divided by 96. A `PropertyNotify` of either property, a new
+//! owner of the selection (the `MANAGER` message on the root), and the end
+//! of the owner read the settings again. A new scale gives each window the
+//! same logical size in the new device pixels and a `scale` event. Each
+//! change gives an `appearance` event, and the core takes the anti-aliasing
+//! and the hinting from `fontRender`. The sizes of the window and the positions of the pointer
 //! are in device pixels on the wire and in logical pixels in the events.
 //! The clipboard is the `CLIPBOARD` selection of the ICCCM, with text of
 //! the targets `UTF8_STRING`, `STRING`, and `TEXT`. An unmapped window of
@@ -86,6 +93,9 @@ pub const Options = struct {
     home: ?[]const u8 = null,
 };
 
+const xft = @import("linux/xft.zig");
+const FontSettings = @import("../text/fontrender.zig").Settings;
+
 const Op = struct {
     const create_window = 1;
     const change_window_attributes = 2;
@@ -97,6 +107,7 @@ const Op = struct {
     const change_property = 18;
     const delete_property = 19;
     const get_property = 20;
+    const get_selection_owner = 23;
     const set_selection_owner = 22;
     const convert_selection = 24;
     const send_event = 25;
@@ -118,6 +129,8 @@ const event_mask: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x
 const frame_us: i64 = 16_000;
 /// The event mask PropertyChange.
 const property_change: u32 = 0x400000;
+/// The event mask StructureNotify.
+const structure_notify: u32 = 0x20000;
 /// The size of one part of an `INCR` transfer.
 const incr_part: usize = 64 * 1024;
 /// The wait for each event of an answer to `ConvertSelection`.
@@ -217,20 +230,6 @@ const SpinLock = struct {
     }
 };
 
-/// The scale of the line `Xft.dpi` in the text of the X resources: the
-/// dots per inch divided by 96. Null when the text has no such line.
-fn dpiScale(text: []const u8) ?f32 {
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        const colon = std.mem.indexOfScalar(u8, line, ':') orelse continue;
-        if (!std.mem.eql(u8, std.mem.trim(u8, line[0..colon], " \t"), "Xft.dpi")) continue;
-        const dpi = std.fmt.parseFloat(f32, std.mem.trim(u8, line[colon + 1 ..], " \t\r")) catch return null;
-        if (!(dpi >= 24 and dpi <= 960)) return null;
-        return dpi / 96;
-    }
-    return null;
-}
-
 pub const X11 = struct {
     gpa: std.mem.Allocator,
     fd: i32,
@@ -287,8 +286,16 @@ pub const X11 = struct {
     held: [256]bool = @splat(false),
     px: f32 = 0,
     py: f32 = 0,
-    /// Device pixels for each logical pixel, from `Xft.dpi`.
+    /// Device pixels for each logical pixel, from the dpi of `xft`.
     scale: f32 = 1,
+    /// The font render settings of XSETTINGS over the X resources.
+    xft: FontSettings = .{},
+    /// The owner of the selection `_XSETTINGS_S0`, or 0.
+    xsettings_owner: u32 = 0,
+    /// The atoms `_XSETTINGS_S0`, `_XSETTINGS_SETTINGS`, and `MANAGER`.
+    xsettings_sel: u32 = 0,
+    xsettings_prop: u32 = 0,
+    manager: u32 = 0,
     /// The size of the screen in device pixels, from the connection setup.
     screen_px: geom.Size = .{ .w = 0, .h = 0 },
     /// The cursor of each shape, or 0 before its first use.
@@ -319,7 +326,14 @@ pub const X11 = struct {
         x.net_wm_state_above = try x.atom("_NET_WM_STATE_ABOVE");
         x.net_wm_state_max_vert = try x.atom("_NET_WM_STATE_MAXIMIZED_VERT");
         x.net_wm_state_max_horz = try x.atom("_NET_WM_STATE_MAXIMIZED_HORZ");
-        x.scale = x.resourceScale() orelse 1;
+        x.xsettings_sel = try x.atom("_XSETTINGS_S0");
+        x.xsettings_prop = try x.atom("_XSETTINGS_SETTINGS");
+        x.manager = try x.atom("MANAGER");
+        // The root: PropertyChange for RESOURCE_MANAGER, and
+        // StructureNotify for the MANAGER message of a new owner.
+        _ = try x.send(Op.change_window_attributes, 0, &.{ x.root, 0x800, property_change | structure_notify }, "");
+        x.xft = x.readSettings();
+        x.scale = scaleOf(x.xft);
         x.clipboard = try x.atom("CLIPBOARD");
         x.targets = try x.atom("TARGETS");
         x.text_atom = try x.atom("TEXT");
@@ -374,6 +388,7 @@ pub const X11 = struct {
         .clipboardGet = vClipboardGet,
         .setCursor = vSetCursor,
         .setWindowState = vSetWindowState,
+        .fontRender = vFontRender,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -601,15 +616,64 @@ pub const X11 = struct {
         for (x.keysyms, 0..) |*k, i| k.* = std.mem.readInt(u32, r[32 + i * 4 ..][0..4], .little);
     }
 
-    /// The scale of `Xft.dpi` in the property RESOURCE_MANAGER (23) of the
-    /// root window, of type STRING (31).
-    fn resourceScale(x: *X11) ?f32 {
-        const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
-        const r = x.reply(seq) catch return null;
+    /// The font render settings: XSETTINGS over the `Xft` lines of the
+    /// X resources. It also selects the events of a new owner of the
+    /// selection `_XSETTINGS_S0`.
+    fn readSettings(x: *X11) FontSettings {
+        var res: FontSettings = .{};
+        if (x.resources()) |r| {
+            defer x.gpa.free(r);
+            res = xft.fromResources(r[32..]);
+        }
+        const owner = x.selectionOwner(x.xsettings_sel);
+        if (owner != x.xsettings_owner) {
+            x.xsettings_owner = owner;
+            // PropertyChange for the settings, StructureNotify for its end.
+            if (owner != 0) _ = x.send(Op.change_window_attributes, 0, &.{ owner, 0x800, property_change | structure_notify }, "") catch {};
+        }
+        if (owner == 0) return res;
+        // GetProperty of any type (0).
+        const seq = x.send(Op.get_property, 0, &.{ owner, x.xsettings_prop, 0, 0, 1 << 16 }, "") catch return res;
+        const r = x.reply(seq) catch return res;
         defer x.gpa.free(r);
         const n = std.mem.readInt(u32, r[16..20], .little);
-        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return null;
-        return dpiScale(r[32..][0..n]);
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return res;
+        return xft.fromXsettings(r[32..][0..n]).over(res);
+    }
+
+    /// The owner of a selection, or 0.
+    fn selectionOwner(x: *X11, sel: u32) u32 {
+        const seq = x.send(Op.get_selection_owner, 0, &.{sel}, "") catch return 0;
+        const r = x.reply(seq) catch return 0;
+        defer x.gpa.free(r);
+        return std.mem.readInt(u32, r[8..12], .little);
+    }
+
+    fn scaleOf(s: FontSettings) f32 {
+        return if (s.dpi) |d| d / 96 else 1;
+    }
+
+    /// Reads the settings again after a change of a source. A new scale
+    /// keeps the logical size of each window; each change gives an
+    /// `appearance` event.
+    fn settingsChanged(x: *X11) void {
+        const now = x.readSettings();
+        if (std.meta.eql(now, x.xft)) return;
+        x.xft = now;
+        const scale = scaleOf(now);
+        if (scale != x.scale) {
+            x.scale = scale;
+            for (x.wins.items) |xw| {
+                xw.win.scale = scale;
+                _ = x.send(Op.configure_window, 0, &.{ xw.xid, 0x4 | 0x8, x.device(xw.win.size.w), x.device(xw.win.size.h) }, "") catch {};
+                x.push(.{ .scale = .{ .window = xw.win, .scale = scale } });
+            }
+        }
+        if (x.wins.items.len > 0) x.push(.{ .appearance = .{ .window = x.wins.items[0].win } });
+    }
+
+    fn vFontRender(ptr: *anyopaque) FontSettings {
+        return self(ptr).xft;
     }
 
     /// A logical length in device pixels, at least 1.
@@ -936,6 +1000,16 @@ pub const X11 = struct {
             // KeyPress to LeaveNotify have the time at byte 4.
             2...8 => x.last_time = std.mem.readInt(u32, e[4..8], .little),
             28 => return x.propertyNotify(e),
+            // DestroyNotify: the end of the owner of the XSETTINGS.
+            17 => if (x.xsettings_owner != 0 and rd32(e, 8) == x.xsettings_owner) {
+                x.xsettings_owner = 0;
+                return x.settingsChanged();
+            },
+            // ClientMessage MANAGER on the root: a new owner of the XSETTINGS.
+            33 => if (rd32(e, 4) == x.root and rd32(e, 8) == x.manager) {
+                if (rd32(e, 16) == x.xsettings_sel) x.settingsChanged();
+                return;
+            },
             29 => return x.selectionClear(e),
             30 => return x.selectionRequest(e),
             else => {},
@@ -1104,10 +1178,12 @@ pub const X11 = struct {
     /// The delete of a property of an `INCR` transfer: the next part, and
     /// the end after the empty part.
     fn propertyNotify(x: *X11, e: *const [32]u8) void {
-        // The state 1 is Deleted.
-        if (e[16] != 1) return;
         const win = rd32(e, 4);
         const prop = rd32(e, 8);
+        // A new value or the delete of a source of the font settings.
+        if ((win == x.root and prop == 23) or (win != 0 and win == x.xsettings_owner and prop == x.xsettings_prop)) return x.settingsChanged();
+        // The state 1 is Deleted.
+        if (e[16] != 1) return;
         for (x.transfers.items, 0..) |*tr, i| if (tr.requestor == win and tr.property == prop) {
             const n = nextPart(tr.data.len, tr.sent);
             x.propertyOn(win, prop, tr.typ, 8, 0, tr.data[tr.sent..][0..n]) catch {};
@@ -1504,16 +1580,6 @@ test "x11: the window field of each kind of event" {
     // MappingNotify has no window.
     e[0] = 34;
     try std.testing.expectEqual(@as(?u32, null), eventWindow(&e));
-}
-
-test "x11: the scale of Xft.dpi in the X resources" {
-    try std.testing.expectEqual(@as(?f32, 1.5), dpiScale("Xft.antialias:\t1\nXft.dpi:\t144\nXft.hinting:\t1\n"));
-    try std.testing.expectEqual(@as(?f32, 2), dpiScale("Xft.dpi: 192"));
-    try std.testing.expectEqual(@as(?f32, 1.25), dpiScale("*.foreground: black\nXft.dpi:120.0\r\n"));
-    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpix: 144\n"));
-    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: big\n"));
-    try std.testing.expectEqual(@as(?f32, null), dpiScale("Xft.dpi: 0\n"));
-    try std.testing.expectEqual(@as(?f32, null), dpiScale(""));
 }
 
 test "x11: the ClientMessage of _NET_WM_STATE" {

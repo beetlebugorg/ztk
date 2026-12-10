@@ -526,6 +526,7 @@ pub const App = struct {
         // With no --dark, the scheme follows the system when the backend gives it.
         if (!opts.dark) app.followSystem();
         app.followMotion();
+        app.followFontRender();
         app.style_root = root_dir;
         app.loop = loop.Loop.init(app, app.platform.clock());
         // The callbacks of the backend go through the hub to the app of the window.
@@ -978,6 +979,17 @@ pub const App = struct {
         if (!w.dirty.style) return;
         if (w.parent) |p| app.ensureStyle(p);
         app.computeOne(w);
+    }
+
+    /// Takes the options of the rasterizer from the font render settings
+    /// of the desktop (ztk#2170). A change starts the glyph page again, so
+    /// each window paints again with the new glyphs.
+    pub fn followFontRender(app: *App) void {
+        const s = app.platform.fontRender() orelse return;
+        if (!app.atlas.setGlyphs(s.glyphs())) return;
+        const dirty: widget.Dirty = .{ .style = false, .measure = false, .layout = false, .paint = true };
+        if (app.root) |r| r.invalidate(dirty);
+        for (app.tops.items) |t| t.invalidate(dirty);
     }
 
     /// Reads the dark mode and the accent color of the system, and restyles
@@ -2220,6 +2232,7 @@ pub const App = struct {
             .appearance => {
                 app.followSystem();
                 app.followMotion();
+                app.followFontRender();
             },
             // A browser sends no event of a tray or a global shortcut.
             .tray => |tr| if (comptime !@import("builtin").cpu.arch.isWasm()) @import("tray.zig").handleEvent(app, tr.id, tr.action),
