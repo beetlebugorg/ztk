@@ -81,7 +81,9 @@ pub const Edit = struct {
         try e.buf.insertSlice(e.gpa, e.byteOf(at), utf8);
         e.chars += n;
         if (e.caret >= at) e.caret += n;
-        if (e.anchor >= at) e.anchor += n;
+        // An insert at the anchor leaves it, unless the selection starts
+        // there too, as in Tk (entry.test 7.3, textTag.test 13.3).
+        if (e.anchor > at or (e.hasSelection() and e.sel_first >= at)) e.anchor += n;
         if (e.hasSelection()) {
             if (e.sel_first >= at) e.sel_first += n;
             if (e.sel_last > at) e.sel_last += n;

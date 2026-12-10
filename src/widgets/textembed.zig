@@ -295,8 +295,12 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
     const sub = try it.str(argv[2]);
     const subs = [_][]const u8{ "cget", "configure", "create", "names" };
     const which = text.unique(&subs, sub) orelse {
-        if (kind == .window) return it.fail("bad window option \"{s}\": must be cget, configure, create, or names", .{sub});
-        return it.fail("bad option \"{s}\": must be cget, configure, create, or names", .{sub});
+        // A start of more than one subcommand is ambiguous.
+        var many = false;
+        for (subs) |n| many = many or std.mem.startsWith(u8, n, sub);
+        const bad = if (many) "ambiguous" else "bad";
+        if (kind == .window) return it.fail("{s} window option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
+        return it.fail("{s} option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
     };
     const a = it.alloc();
     switch (which) {

@@ -39,10 +39,10 @@ const tabstyle_words = [_][]const u8{ "tabular", "wordprocessor", "" };
 /// `tags.option_names`. Each one accepts an empty text.
 pub const specs = [_]Spec{
     .{ .name = "-background", .type = .color, .allow_empty = true },
-    .{ .name = "-bgstipple", .type = .string, .allow_empty = true },
+    .{ .name = "-bgstipple", .type = .bitmap, .allow_empty = true },
     .{ .name = "-borderwidth", .type = .pixels, .allow_empty = true },
     .{ .name = "-elide", .type = .boolean, .allow_empty = true },
-    .{ .name = "-fgstipple", .type = .string, .allow_empty = true },
+    .{ .name = "-fgstipple", .type = .bitmap, .allow_empty = true },
     .{ .name = "-font", .type = .font, .allow_empty = true },
     .{ .name = "-foreground", .type = .color, .allow_empty = true },
     .{ .name = "-justify", .type = .justify, .allow_empty = true },
@@ -171,7 +171,10 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
         lo = @min(lo, a.line);
         hi = @max(hi, z.line);
     }
-    if (std.mem.eql(u8, tag.name, "sel")) @import("textbind.zig").selectionChanged(w);
+    if (std.mem.eql(u8, tag.name, "sel")) {
+        const tb = @import("textbind.zig");
+        if (add) tb.selectionChanged(w) else tb.selectionEvent(w);
+    }
     // Only the lines of the ranges can change their heights, and only
     // for a tag with an option of the layout.
     text.tagLinesChanged(w, tag, lo, hi);
@@ -223,6 +226,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
                 try setOption(w, it, tag, i, try it.str(args[k + 1]));
                 if (tags_mod.isLayoutOpt(i)) layout = true;
             }
+            if (std.mem.eql(u8, tag.name, "sel")) try text.selToWidget(w, it);
             text.tagRangesChanged(w, tag, layout);
             return Value.empty;
         },
@@ -252,7 +256,10 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             if (ref == tag) return Value.empty;
             if (which == 5) d.buf.tags.lower(tag, ref) else d.buf.tags.raise(tag, ref);
             // The order of two tags of colors changes only the paint.
-            if (tag.affectsLayout() or (ref != null and ref.?.affectsLayout())) text.tagsChanged(w) else text.repaintView(w);
+            if (tag.affectsLayout() or (ref != null and ref.?.affectsLayout())) text.tagsChanged(w) else {
+                text.repaintView(w);
+                queuePick(w);
+            }
             return Value.empty;
         },
         6 => {
@@ -364,13 +371,21 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = text.data(w);
     const a = w.app.it.alloc();
     const gpa = w.app.gpa;
-    const new: []const []const u8 = if (d.pointer_in) blk: {
+    d.pick_xy = .{ ev.x, ev.y };
+    // Over the border and the padding, no character is current, and its
+    // tags get `<Leave>` (textTag.test 18.1).
+    const inside = text.content(w).contains(.{ .x = ev.x, .y = ev.y });
+    const new: []const []const u8 = if (d.pointer_in and inside) blk: {
         const p = text.nearestChar(w, ev.x, ev.y);
         d.buf.setMark("current", p, null) catch {};
         break :blk tagsAt(w, p, a) catch return;
     } else &.{};
+    // The tags that go get `<Leave>` in the order of their priority now,
+    // the lowest first (textTag.test 16.4).
     var gone: std.ArrayList([]const u8) = .empty;
-    for (d.cur_tags.items) |n| if (!contains(new, n)) gone.append(a, a.dupe(u8, n) catch return) catch return;
+    for (d.buf.tags.order.items) |t| {
+        if (contains(d.cur_tags.items, t.name) and !contains(new, t.name)) gone.append(a, a.dupe(u8, t.name) catch return) catch return;
+    }
     var came: std.ArrayList([]const u8) = .empty;
     for (new) |n| if (!contains(d.cur_tags.items, n)) came.append(a, n) catch return;
     for (d.cur_tags.items) |n| gpa.free(n);
@@ -395,6 +410,26 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     }
 }
 
+/// Picks `current` again at idle in each peer with the pointer: an edit,
+/// a change of the tags or of their order, or a new layout can put
+/// other tags under the pointer, as in Tk (textTag.test 16.3).
+pub fn queuePick(w: *Widget) void {
+    for (text.peers(w)) |p| {
+        const d = text.viewData(p);
+        if (!d.pointer_in or d.pick_buttons or d.pick_idle != null) continue;
+        d.pick_idle = w.app.loop.addNativeIdle(pickIdle, p) catch null;
+    }
+}
+
+fn pickIdle(ctx: ?*anyopaque) void {
+    const w: *Widget = @ptrCast(@alignCast(ctx.?));
+    const d = text.viewData(w);
+    d.pick_idle = null;
+    if (!w.alive() or !d.pointer_in or d.pick_buttons) return;
+    const ev: bind.WidgetEvent = .{ .type = .motion, .widget = w, .x = d.pick_xy[0], .y = d.pick_xy[1] };
+    repick(w, &ev);
+}
+
 fn runCurrent(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = text.data(w);
     const a = w.app.it.alloc();
@@ -411,21 +446,39 @@ pub fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
     switch (ev.type) {
         .enter, .motion => {
             d.pointer_in = true;
-            if (!buttonsDown(ev.mods)) repick(w, ev);
+            d.pick_buttons = buttonsDown(ev.mods);
+            if (!d.pick_buttons) repick(w, ev);
             if (ev.type == .motion and w.alive()) runCurrent(w, ev);
         },
         .leave => {
             d.pointer_in = false;
-            if (!buttonsDown(ev.mods)) repick(w, ev);
+            d.pick_buttons = buttonsDown(ev.mods);
+            if (!d.pick_buttons) repick(w, ev);
+        },
+        .button_press => {
+            d.pick_buttons = true;
+            runCurrent(w, ev);
         },
         .button_release => {
             runCurrent(w, ev);
             if (!w.alive()) return;
+            // `current` stays while another button is down (textTag.test
+            // 16.1).
             var m = ev.*;
+            switch (ev.button) {
+                1 => m.mods.button1 = false,
+                2 => m.mods.button2 = false,
+                3 => m.mods.button3 = false,
+                4 => m.mods.button4 = false,
+                5 => m.mods.button5 = false,
+                else => {},
+            }
+            d.pick_buttons = buttonsDown(m.mods);
+            if (d.pick_buttons) return;
             m.mods = .{};
             repick(w, &m);
         },
-        .button_press, .mouse_wheel, .key_press, .key_release, .virtual => runCurrent(w, ev),
+        .mouse_wheel, .key_press, .key_release, .virtual => runCurrent(w, ev),
         else => {},
     }
 }

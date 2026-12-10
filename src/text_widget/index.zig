@@ -246,6 +246,10 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             if (isSubmodifier(w)) {
                 disp = isDisplay(w);
                 w = word(s, &i);
+            } else if (std.mem.startsWith(u8, w, "display") and w.len > 7) {
+                // `displaylinestart` is `display linestart`.
+                disp = true;
+                w = w[7..];
             }
             if (disp and c.display != null and (prefixOf(w, "linestart", 5) or prefixOf(w, "lineend", 5))) {
                 if (p.line < buf.lineCount()) p = c.display.?(c.ptr, if (prefixOf(w, "linestart", 5)) .linestart else .lineend, p, 0);
@@ -307,18 +311,19 @@ test "textw index: the forms and the modifiers of wish" {
     const c: Ctx = .{ .buf = &b, .ptr = &dummy, .named = noName, .at = origin };
     // The expected texts are from wish 8.6.16.
     const cases = [_][2][]const u8{
-        .{ "end", "4.0" },                    .{ "e", "4.0" },                .{ "0.5", "1.0" },
-        .{ "-3.2", "1.0" },                   .{ "1.100", "1.12" },           .{ "1.end", "1.12" },
-        .{ "9.0", "4.0" },                    .{ "2.3+2c", "2.5" },           .{ "2.3 + 2 chars", "2.5" },
-        .{ "2.3-10c", "1.6" },                .{ "1.0+5l", "4.0" },           .{ "1.2 linee", "1.12" },
-        .{ "1.2 words", "1.0" },              .{ "1.2 worde", "1.5" },        .{ "1.7 wordend", "1.12" },
-        .{ "1.8 wordstart", "1.6" },          .{ "2.0 wordend", "2.5" },      .{ "2.5 wordstart", "2.5" },
-        .{ "1.end wordstart", "1.12" },       .{ "1.12 wordend", "2.0" },     .{ "1.4 - 2 l", "1.4" },
-        .{ "3.0-1l", "2.0" },                 .{ "0x2.0", "2.0" },            .{ "1.0++2c", "1.2" },
-        .{ "1.2 +3 c", "1.5" },               .{ "1.2 + 3 d c", "1.5" },      .{ "1.2 + 3 any lines", "4.0" },
-        .{ "1.0+-3c", "1.0" },                .{ "1.0 + 3 cha", "1.3" },      .{ "1.1+1char", "1.2" },
-        .{ "2.3 +2 displaychars", "2.5" },    .{ "1.-3", "1.0" },             .{ "end lineend", "4.0" },
-        .{ "1.0 lineend wordstart", "1.12" }, .{ "1.0 +2c lineend", "1.12" }, .{ "2.0-1c", "1.12" },
+        .{ "end", "4.0" },                 .{ "e", "4.0" },                      .{ "0.5", "1.0" },
+        .{ "-3.2", "1.0" },                .{ "1.100", "1.12" },                 .{ "1.end", "1.12" },
+        .{ "9.0", "4.0" },                 .{ "2.3+2c", "2.5" },                 .{ "2.3 + 2 chars", "2.5" },
+        .{ "2.3-10c", "1.6" },             .{ "1.0+5l", "4.0" },                 .{ "1.2 linee", "1.12" },
+        .{ "1.2 words", "1.0" },           .{ "1.2 worde", "1.5" },              .{ "1.7 wordend", "1.12" },
+        .{ "1.8 wordstart", "1.6" },       .{ "2.0 wordend", "2.5" },            .{ "2.5 wordstart", "2.5" },
+        .{ "1.end wordstart", "1.12" },    .{ "1.12 wordend", "2.0" },           .{ "1.4 - 2 l", "1.4" },
+        .{ "3.0-1l", "2.0" },              .{ "0x2.0", "2.0" },                  .{ "1.0++2c", "1.2" },
+        .{ "1.2 +3 c", "1.5" },            .{ "1.2 + 3 d c", "1.5" },            .{ "1.2 + 3 any lines", "4.0" },
+        .{ "1.0+-3c", "1.0" },             .{ "1.0 + 3 cha", "1.3" },            .{ "1.1+1char", "1.2" },
+        .{ "2.3 +2 displaychars", "2.5" }, .{ "2.3 displaylinestart", "2.0" },   .{ "1.-3", "1.0" },
+        .{ "end lineend", "4.0" },         .{ "1.0 lineend wordstart", "1.12" }, .{ "1.0 +2c lineend", "1.12" },
+        .{ "2.0-1c", "1.12" },
     };
     var buf: [32]u8 = undefined;
     for (cases) |k| {

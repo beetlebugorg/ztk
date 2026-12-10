@@ -1,0 +1,5 @@
+- text: the widget picks `current` again after an edit or a change of the tags, as Tk does, and sends `<Enter>` and `<Leave>` to the tags that change. `current` stays while a button is down. Over the border or the padding, no tag is current. A tag gets `<Leave>` in the order of the priorities.
+- text: the `-background`, `-foreground`, and `-borderwidth` of the `sel` tag are the same as the `-selectbackground`, `-selectforeground`, and `-selectborderwidth` of the widget. If the tag has `-selectbackground` or `-selectforeground`, those options are the same as the options of the widget.
+- text: `tag remove sel` does not take PRIMARY back, `-bgstipple` and `-fgstipple` check the bitmap name, `image c` and `window c` are ambiguous, and `displaylinestart` and `displaylineend` work as one word.
+- event: a start of a subcommand, as `event gen`, works as in Tk.
+- entry, spinbox: an insert at the selection anchor leaves the anchor, unless the selection starts there.
