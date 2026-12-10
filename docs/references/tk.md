@@ -58,6 +58,10 @@ The section "INDICES" of `doc/text.n` gives the forms of an index and its modifi
 
 The section on line items of `doc/canvas.n` defines `-arrowshape` by three distances. The points of the head, the new end of the line, and the boxes come from the points that `.c postscript` and `.c bbox` of `wish` 8.6 give, which also show 0.001 more on each distance; `src/tests/canvas.zig` keeps those results. The index `@x,y` of a line or a polygon (the section INDICES) is the nearest point, the earlier one on a tie, from runs of `wish` 8.6. A first version of `arrowPoly` and of the `@x,y` index followed the C code of Tk; #983 wrote them again without it.
 
+## The clones of a menu
+
+The section on clones of `doc/menu.n` and the tests of `menu.test` give the sharing of options and entries. The list of instances of a master, the same index for each instance, and the bind tags of a clone follow the C code of Tk at `core-8-6-16`: `tkMenu.c` (`CloneMenu`, `MenuAddOrInsert`, `ConfigureMenu`, `ConfigureMenuEntry`, and `DeleteMenuCloneEntries`). The code here writes the same rules in its own structure, with one list of clones for the first master. It does not copy the code.
+
 ## tk busy, bell, and -visual
 
 The tests of `busy.test`, `bell.test`, and `visual.test` give the messages but not the order of the checks, the name and class of the cover of a busy window, or how a class word of a visual ends. These come from the C code of Tk at `core-8-6-16`: `tkBusy.c` (`Tk_BusyObjCmd`), `tkCmds.c` (`Tk_BellObjCmd`), and `tkVisual.c` (`Tk_GetVisual`). ztk writes the same rules in Tcl and Zig; it does not copy the code.
@@ -92,3 +96,4 @@ The test `scale-1.0` of `ttk/scrollbar.test` shows that `ttk::scale set` fails w
 ## ttk::style element create image
 
 The test `image-1.1` of `ttk/image.test` gives one message. The order of the checks, the messages, and the error codes of the other cases come from the C code of Tk at `core-8-6-16`: `ttkImage.c` (`Ttk_CreateImageElement`, `TtkGetImageSpecEx`), `ttkState.c` (`StateSpecSetFromAny`), and `tkImage.c` (`Tk_GetImage`). ztk writes the same rules in Zig; it does not copy the code.
+A menubar clone in ztk has no tearoff entry, so `.b index end` is one less than in Tk 8.6.16. The shift of the index follows the rule of `tearoffWanted`.
