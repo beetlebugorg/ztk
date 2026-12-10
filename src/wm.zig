@@ -1384,8 +1384,8 @@ fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl
     }
     var list: std.ArrayListUnmanaged(*Widget) = .empty;
     if (app.root) |r| if (inTree(w, r) and onScreen(app, r)) try list.append(a, r);
-    // An embedded toplevel is a window in its container, not a toplevel
-    // of the stacking order.
+    // An embedded toplevel is a window in its container. The stacking
+    // order lists only the toplevels of the screen.
     for (app.tops.items) |t| if (inTree(w, t) and onScreen(app, t) and !embedded(app.wmOf(t))) try list.append(a, t);
     std.mem.sort(*Widget, list.items, app, stackLess);
     const out = try a.alloc(Value, list.items.len);
