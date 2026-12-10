@@ -1,0 +1,1 @@
+- **`ztk::badge`, `ztk::toast`, and `ztk::webview` have a page in the widget reference**: each page is under Widgets with a picture, the options, the examples, and the errors. The old pages `commands/badge/`, `commands/toast/`, and `commands/webview/` go to the new pages.

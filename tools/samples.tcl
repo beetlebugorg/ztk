@@ -149,7 +149,7 @@ proc queue {dir} {
                 puts -nonewline $fh [script $size $dialog $body $file]
                 close $fh
                 set cmd [list --headless {*}$flags {*}[expr {$scheme eq "dark" ? "--dark" : ""}] \
-                    --allow file,channels,event]
+                    --allow file,channels,event,webview]
                 if {!$dialog} { lappend cmd --exit-after-frames 10 --screenshot $file }
                 lappend jobs [list $name $look $scheme $file [list {*}$cmd $script]]
             }

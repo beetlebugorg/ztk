@@ -12,7 +12,6 @@ This command places widgets in a container, beside the geometry managers `pack`,
 
 These commands exist on each backend. The table Platforms of each page gives the parts that work.
 
-- [`ztk::badge`](badge.md): makes a badge: a short label in a pill that states a fact, with a tone of neutral, accent, warning, or danger.
 - [`ztk::has`](has.md): gives 1 when the program has a platform feature on this backend, and 0 when it does not.
 - [`ztk::platform`](platform.md): gives the name of the backend, such as `wayland`, `windows`, `macos`, or `web`.
 - [`ztk::limit`](limit.md): runs one script with a lower compute limit, a lower memory limit, or both.
@@ -24,9 +23,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.
 - [`ztk::tooltip`](tooltip.md): sets, reads, or removes the text that shows below a widget when the pointer rests on it.
 - [`ztk::titlebar`](titlebar.md): puts widgets in the title bar of a toplevel, as the unified toolbar of macOS.
-- [`ztk::toast`](toast.md): shows a short message at the bottom of the main window for a time.
 - [`ztk::terminal`](terminal.md): makes a terminal widget: a screen of cells on libghostty-vt that shows text from a script, the shell of ztcl, or a program on a pseudo terminal.
-- [`ztk::webview`](webview.md): makes a web view widget: a page of the web view of the system, with a bridge of calls and events between Tcl and the JavaScript of the page.
 - [`ztk::dnd`](dnd.md): drags files or text from a widget to a drop target, and reads the bytes of a dropped file.
 - [`tkdnd::drop_target`](tkdnd/drop_target.md): makes a widget a target for drops of files and text, with the names of the `tkdnd` package of Tk.
 - [`ztk::debug`](debug.md): gives the source of an option, the geometry chain of a widget, a trace of events and changes, and visual diffs of a window.

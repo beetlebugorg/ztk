@@ -129,13 +129,10 @@ docs/commands/style.md commands/style/ ztk::style
 docs/commands/class.md commands/class/ ztk::class
 docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
 docs/commands/titlebar.md commands/titlebar/ ztk::titlebar
-docs/commands/toast.md commands/toast/ ztk::toast
-docs/commands/badge.md commands/badge/ ztk::badge
 docs/commands/accessible.md commands/accessible/ ztk::accessible
 docs/commands/draw.md commands/draw/ ztk::draw
 docs/commands/scene.md commands/scene/ ztk::scene
 docs/commands/terminal.md commands/terminal/ ztk::terminal
-docs/commands/webview.md commands/webview/ ztk::webview
 docs/commands/dnd.md commands/dnd/ ztk::dnd
 docs/commands/tkdnd/drop_target.md commands/tkdnd/drop_target/ tkdnd::drop_target
 docs/commands/debug.md commands/debug/ ztk::debug

@@ -249,3 +249,11 @@ and the bindings differ, and prints the rows that differ.
 | `ttk::spinbox` | `-xscrollcommand` | Go | no getter for a callback |
 | `ttk::spinbox` | `-xscrollcommand` | Rust | no getter for a callback |
 | `ttk::spinbox` | `-xscrollcommand` | Zig | no getter for a callback |
+| `ztk::badge` | `-textvariable` | C | no getter for a variable |
+| `ztk::badge` | `-textvariable` | Go | no getter for a variable |
+| `ztk::badge` | `-textvariable` | Rust | no getter for a variable |
+| `ztk::badge` | `-textvariable` | Zig | no getter for a variable |
+| `ztk::webview` | `-navigate` | C | no getter for a callback |
+| `ztk::webview` | `-navigate` | Go | no getter for a callback |
+| `ztk::webview` | `-navigate` | Rust | no getter for a callback |
+| `ztk::webview` | `-navigate` | Zig | no getter for a callback |

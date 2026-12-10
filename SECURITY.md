@@ -115,7 +115,7 @@ A script in the `ztk` program reaches parts of the desktop through the backend o
 | Drag and drop | Get the paths of the files and the text that the user drops on a window of `ztk::dnd`. Start a drag out of a window. | [`ztk::dnd`](docs/commands/dnd.md) |
 | File dialogs | Show the dialog of the system and get the path that the user picks. | They need `file`. On Linux they go through the `FileChooser` portal when the session bus has one. |
 | Global shortcuts | Get a key of the desktop with `ztk::hotkey`. | Only with `--allow hotkey`. |
-| Web pages | Show a page of the web view of the system with `ztk::webview`, and call the commands of `bind` from its JavaScript. | Only with `--allow webview`. [`ztk::webview`](docs/commands/webview.md) |
+| Web pages | Show a page of the web view of the system with `ztk::webview`, and call the commands of `bind` from its JavaScript. | Only with `--allow webview`. [`ztk::webview`](docs/reference/ztk-webview.tcl) |
 | The tray, the taskbar, recent documents, and notifications | `ztk::tray`, `ztk::taskbar`, `ztk::recent`, and `ztk::toast`. | [The ztk:: commands](docs/commands/README.md) |
 
 ## Tools that drive the UI
