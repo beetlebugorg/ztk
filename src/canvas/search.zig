@@ -385,7 +385,7 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     }
     // A line or a polygon: a sample grid of the area must be near the shape.
     switch (item.type) {
-        .line, .polygon, .arc, .oval, .path => {
+        .line, .polygon, .arc, .oval, .path, .text => {
             const cx = std.math.clamp((r[0] + r[2]) / 2, r[0], r[2]);
             const cy = std.math.clamp((r[1] + r[3]) / 2, r[1], r[3]);
             const half = @max(r[2] - r[0], r[3] - r[1]) / 2;
@@ -556,13 +556,9 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
         },
         .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
-        .text => if (a.angle != 0) {
-            _ = itemBox(w, item) orelse return std.math.inf(f64);
+        .text => {
             const q = textFrame(item, x, y);
-            return items.boxDist(item.ex().extent, q[0], q[1]);
-        } else {
-            const b = itemBox(w, item) orelse return std.math.inf(f64);
-            return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);
+            return @import("extent.zig").textDist(w, item, q[0], q[1]);
         },
         else => {
             const b = itemBox(w, item) orelse return std.math.inf(f64);
