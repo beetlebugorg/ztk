@@ -1505,28 +1505,6 @@ ttk/spinbox.test	skip	spinbox-2.1	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	skip	spinbox-2.2	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	skip	spinbox-2.3	1	tcl	tcltest skips it in wish too
 ttk/spinbox.test	skip	spinbox-2.4	1	tcl	tcltest skips it in wish too
-ttk/treeview.test	fail	treeview-1.4	1	message	the error message differs from wish
-ttk/treeview.test	fail	treeview-1.5	1	message	the error message differs from wish
-ttk/treeview.test	fail	treeview-3.11	1	message	wish gives an error and ztk does not
-ttk/treeview.test	fail	treeview-3.14	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-3.14.1	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-5.7	1	message	the error message differs from wish
-ttk/treeview.test	fail	treeview-8.5	1	message	the error message differs from wish
-ttk/treeview.test	fail	treeview-8.8	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-9.0	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-9.1	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-1	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-2	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-3	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-4	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-5	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-6	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-7	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-8	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-identify-9	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-ce470f20fd-2	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-ce470f20fd-3	1	bug	a difference from wish with no rule
-ttk/treeview.test	fail	treeview-ce470f20fd-4	1	bug	a difference from wish with no rule
 ttk/validate.test	skip	validate-1.17	1	tcl	real wish skips it too
 ttk/validate.test	skip	validate-1.18	1	tcl	real wish skips it too
 ttk/validate.test	skip	validate-1.19	1	tcl	real wish skips it too

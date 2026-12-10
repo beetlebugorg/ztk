@@ -9907,8 +9907,8 @@ ttk/treetags.test	pass	treetags-end
 ttk/treeview.test	pass	treeview-1.1	
 ttk/treeview.test	pass	treeview-1.2	
 ttk/treeview.test	pass	treeview-1.3	
-ttk/treeview.test	fail	treeview-1.4	code 1/1: Invalid column index 3 | want: Column index 3 out of bounds
-ttk/treeview.test	fail	treeview-1.5	code 1/1: Invalid column index -2 | want: Column index -2 out of bounds
+ttk/treeview.test	pass	treeview-1.4	
+ttk/treeview.test	pass	treeview-1.5	
 ttk/treeview.test	pass	treeview-2.1	
 ttk/treeview.test	pass	treeview-2.3	
 ttk/treeview.test	pass	treeview-2.4	
@@ -9935,11 +9935,11 @@ ttk/treeview.test	pass	treeview-3.7
 ttk/treeview.test	pass	treeview-3.8	
 ttk/treeview.test	pass	treeview-3.9	
 ttk/treeview.test	pass	treeview-3.10	
-ttk/treeview.test	fail	treeview-3.11	code 0/1:  | want: Cannot detach root item
+ttk/treeview.test	pass	treeview-3.11	
 ttk/treeview.test	pass	treeview-3.12	
 ttk/treeview.test	pass	treeview-3.13	
-ttk/treeview.test	fail	treeview-3.14	code 0/0,2: x1 x2 x3 | want: x3 x1 x2
-ttk/treeview.test	fail	treeview-3.14.1	code 0/0,2: x3 x2 x1 | want: x1 x2 x3
+ttk/treeview.test	pass	treeview-3.14	
+ttk/treeview.test	pass	treeview-3.14.1	
 ttk/treeview.test	pass	treeview-3.15	
 ttk/treeview.test	pass	treeview-3.16	
 ttk/treeview.test	pass	treeview-3.17	
@@ -9953,7 +9953,7 @@ ttk/treeview.test	pass	treeview-5.3
 ttk/treeview.test	pass	treeview-5.4	
 ttk/treeview.test	pass	treeview-5.5	
 ttk/treeview.test	pass	treeview-5.6	
-ttk/treeview.test	fail	treeview-5.7	code 1/1: Invalid column index 3 | want: Column index 3 out of bounds
+ttk/treeview.test	pass	treeview-5.7	
 ttk/treeview.test	pass	treeview-5.8	
 ttk/treeview.test	pass	treeview-5.9	
 ttk/treeview.test	pass	treeview-5.10	
@@ -9978,26 +9978,26 @@ ttk/treeview.test	pass	treeview-8.1
 ttk/treeview.test	pass	treeview-8.2	
 ttk/treeview.test	pass	treeview-8.3	
 ttk/treeview.test	pass	treeview-8.4	
-ttk/treeview.test	fail	treeview-8.5	code 1/1: wrong # args: should be ".tv selection ?add|remove|set|toggle items?" | want: bad selection operation "badop": must be *
+ttk/treeview.test	pass	treeview-8.5	
 ttk/treeview.test	pass	treeview-8.7	
-ttk/treeview.test	fail	treeview-8.8	code 0/0,2: 2 4 5 | want: 2 3 4 5
+ttk/treeview.test	pass	treeview-8.8	
 ttk/treeview.test	pass	treeview-8.9	
 ttk/treeview.test	pass	treeview-8.10	
 ttk/treeview.test	pass	treeview-8.11	
-ttk/treeview.test	fail	treeview-9.0	code 1/0,2: can't read "::scrolldata": no such variable | want: 0.0 1.0
-ttk/treeview.test	fail	treeview-9.1	code 0/0,2:  | want: I006
+ttk/treeview.test	pass	treeview-9.0	
+ttk/treeview.test	pass	treeview-9.1	
 ttk/treeview.test	pass	treeview-9.2	
 ttk/treeview.test	pass	treeview-9.3	
 ttk/treeview.test	pass	treeview-identify-setup	
-ttk/treeview.test	fail	treeview-identify-1	code 1/0,2: expected integer but got "2.5135416666666663m" | want: heading #0
-ttk/treeview.test	fail	treeview-identify-2	code 1/0,2: expected integer but got "2.5135416666666663m" | want: {} A B C
-ttk/treeview.test	fail	treeview-identify-3	code 1/0,2: expected integer but got "2.5135416666666663m" | want: {} B A C
-ttk/treeview.test	fail	treeview-identify-4	code 1/0,2: expected integer but got "2.5135416666666663m" | want: heading #1 heading #2 heading #3 nothing {}
-ttk/treeview.test	fail	treeview-identify-5	code 1/0,2: expected integer but got "5m" | want: tree branch tree item1 tree item3 nothing {} nothing {} nothing {}
-ttk/treeview.test	fail	treeview-identify-6	code 1/0,2: expected integer but got "2.5135416666666663m" | want: heading {} tree branch tree item1 tree item3 nothing {}
-ttk/treeview.test	fail	treeview-identify-7	code 1/0,2: expected integer but got "2.5135416666666663m" | want: heading {} cell branch cell item1 cell item3 nothing {}
-ttk/treeview.test	fail	treeview-identify-8	code 1/0,2: expected integer but got "4m" | want: branch *.indicator branch2 *.indicator branch3 *.indicator
-ttk/treeview.test	fail	treeview-identify-9	code 0/0,2: {heading #0 heading #1} {heading #2 heading #3} {heading #2 heading #3} | want: {heading #0 heading #1} {heading #1 heading #2} {heading #2 heading #3}
+ttk/treeview.test	pass	treeview-identify-1	
+ttk/treeview.test	pass	treeview-identify-2	
+ttk/treeview.test	pass	treeview-identify-3	
+ttk/treeview.test	pass	treeview-identify-4	
+ttk/treeview.test	pass	treeview-identify-5	
+ttk/treeview.test	pass	treeview-identify-6	
+ttk/treeview.test	pass	treeview-identify-7	
+ttk/treeview.test	pass	treeview-identify-8	
+ttk/treeview.test	pass	treeview-identify-9	
 ttk/treeview.test	pass	treeview-identify-cleanup	
 ttk/treeview.test	pass	treeview-1541739	
 ttk/treeview.test	pass	treeview-3006842	
@@ -10005,9 +10005,9 @@ ttk/treeview.test	pass	treeview-3085489-1
 ttk/treeview.test	pass	treeview-3085489-2	
 ttk/treeview.test	pass	treeview-368fa4561e	
 ttk/treeview.test	pass	treeview-ce470f20fd-1	
-ttk/treeview.test	fail	treeview-ce470f20fd-2	code 0/0,2: 50 0 | want: 50 1
-ttk/treeview.test	fail	treeview-ce470f20fd-3	code 0/0,2: 50 0 | want: 50 1
-ttk/treeview.test	fail	treeview-ce470f20fd-4	code 0/0,2: 60 50 60 50 60 50 0 | want: 60 50 60 50 60 50 1
+ttk/treeview.test	pass	treeview-ce470f20fd-2	
+ttk/treeview.test	pass	treeview-ce470f20fd-3	
+ttk/treeview.test	pass	treeview-ce470f20fd-4	
 ttk/treeview.test	pass	treeview-bc602049ab	
 ttk/treeview.test	pass	treeview-6ee162c3d9	
 ttk/ttk.test	pass	ttk-6.1	

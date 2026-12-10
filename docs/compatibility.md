@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `5182ba7d`. 1,394 of the tests do not apply to ztk. Of the 8,828 tests that apply, 8,606 pass (97.5 %) and 222 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,394 of the tests do not apply to ztk. Of the 8,828 tests that apply, 8,628 pass (97.7 %) and 200 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,18 +10,18 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,828 | 86.4 % |
-| Pass | 8,606 | 84.2 % |
-| Open | 222 | 2.2 % |
+| Pass | 8,628 | 84.4 % |
+| Open | 200 | 2.0 % |
 | Do not apply | 1,394 | 13.6 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,606 |
-| Bug | Yes | A bug in ztk. | 195 |
+| Pass | Yes | The test passes. | 8,628 |
+| Bug | Yes | A bug in ztk. | 178 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 17 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 10 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 5 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 542 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
@@ -35,11 +35,11 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 324 | 300 | 14 | 10 | 0 | 92.6 % |
-| ttk widgets | 17 | 488 | 461 | 20 | 2 | 5 | 94.5 % |
 | Text | 8 | 1,723 | 1,668 | 55 | 0 | 0 | 96.8 % |
 | Geometry managers | 6 | 572 | 562 | 6 | 0 | 4 | 98.3 % |
 | Menus | 5 | 792 | 780 | 11 | 1 | 0 | 98.5 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
+| ttk widgets | 17 | 488 | 483 | 3 | 2 | 0 | 99.0 % |
 | Clipboard and selection | 5 | 215 | 213 | 2 | 0 | 0 | 99.1 % |
 | Canvas | 7 | 309 | 307 | 2 | 0 | 0 | 99.4 % |
 | Window manager | 6 | 521 | 519 | 2 | 0 | 0 | 99.6 % |
@@ -59,7 +59,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
-| `ttk/treeview.test` | ttk widgets | 106 | 84 | 17 | 0 | 5 | 79.2 % |
 | `ttk/progressbar.test` | ttk widgets | 14 | 12 | 2 | 0 | 0 | 85.7 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 13 | 0 | 2 | 0 | 86.7 % |
 | `textDisp.test` | Text | 394 | 348 | 46 | 0 | 0 | 88.3 % |
@@ -144,6 +143,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `ttk/scrollbar.test` | ttk widgets | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `ttk/spinbox.test` | ttk widgets | 26 | 26 | 0 | 0 | 0 | 100.0 % |
 | `ttk/treetags.test` | ttk widgets | 23 | 23 | 0 | 0 | 0 | 100.0 % |
+| `ttk/treeview.test` | ttk widgets | 106 | 106 | 0 | 0 | 0 | 100.0 % |
 | `ttk/ttk.test` | ttk widgets | 97 | 97 | 0 | 0 | 0 | 100.0 % |
 | `ttk/validate.test` | ttk widgets | 26 | 26 | 0 | 0 | 0 | 100.0 % |
 | `unixButton.test` | Buttons, scales, and other classic widgets | 6 | 6 | 0 | 0 | 0 | 100.0 % |
