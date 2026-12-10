@@ -1,0 +1,1 @@
+- **Canvas PDF export:** a text in a variable font, such as the built-in Inter, is now in the PDF, with the default instance of the font (ztcl#2131).

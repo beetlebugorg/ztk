@@ -17,9 +17,8 @@
 //! - A rect is a path with its radii, and its border a stroke inside it.
 //! - A text is a run of the embedded subset of its TrueType font. The text
 //!   turns the y axis up again around its point, so the glyphs stand up.
-//!   A text is opaque: its alpha and opacity are not used yet. The writer
-//!   of ztcl takes no variable font yet (ztcl#2131), so a text in such a
-//!   font, such as the built-in Inter, is left out.
+//!   A text is opaque: its alpha and opacity are not used yet. A variable
+//!   font, such as the built-in Inter, embeds its default instance.
 //! - An image is the PNG of the photo, turned to stand up too.
 //! - A push is a saved state with its transform and its clip. Its opacity
 //!   multiplies the opacity of each command inside it, as the renderers

@@ -1204,7 +1204,7 @@ command canvas {
         description {
             Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
 
-            The shapes are vectors with their fills and outlines, and with each layer of `-fills` and `-strokes`. A fill with a linear or radial paint of `canvas paint` is a shading of the PDF; a conic paint, a pattern, and a stroke with a paint use a color. A path keeps its `-fillrule`. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, is left out (ztcl#2131). An image is its photo. A hidden item, a window item, and a bitmap item are left out.
+            The shapes are vectors with their fills and outlines, and with each layer of `-fills` and `-strokes`. A fill with a linear or radial paint of `canvas paint` is a shading of the PDF; a conic paint, a pattern, and a stroke with a paint use a color. A path keeps its `-fillrule`. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, uses the default instance of the font. An image is its photo. A hidden item, a window item, and a bitmap item are left out.
 
             With `-file`, the command writes the file FILE through `open`, so the rules of the interpreter for files apply, and gives an empty result.
         }
