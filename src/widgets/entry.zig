@@ -185,6 +185,8 @@ pub const Data = struct {
     repeat: ?loop_mod.TimerId = null,
     up: paint.PartAnim = .{},
     down: paint.PartAnim = .{},
+    /// The last valid `-values` text, owned: a bad list puts it back.
+    values_ok: []u8 = &.{},
     /// The last valid `-format`.
     format: [24]u8 = undefined,
     format_len: usize = 0,
@@ -232,6 +234,7 @@ pub fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = dataOf(w);
     gpa.free(d.var_name);
+    gpa.free(d.values_ok);
     freeSnaps(gpa, &d.undo);
     freeSnaps(gpa, &d.redo);
     d.undo.deinit(gpa);

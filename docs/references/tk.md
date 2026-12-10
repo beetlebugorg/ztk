@@ -46,6 +46,10 @@ ztcl. https://github.com/beetlebugorg/ztcl
 
 The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the rules for weights, uniform groups, and the minimum size. The rules that the page leaves open (the rounding of space, the order of spans, the pad of an empty line) come from runs of `wish` 8.6.16 and from `tools/oracle-grid.tcl`. The authors did not read `tkGrid.c`.
 
+## The spinbox step and the -values check
+
+The step of a `ttk::spinbox` from a text that its list lacks follows the procs `ttk::spinbox::Spin` and `Adjust` of `library/ttk/spinbox.tcl`: up gives the first item, down the last. The classic spinbox keeps its index and steps it, as `SpinboxInvoke` of `generic/tkEntry.c` does. The check of `-values` before the other options, with the old list put back on an error, follows `SpinboxConfigure` of `generic/ttk/ttkEntry.c`. The cases are in `src/tests/spinbox.zig`.
+
 ## The text widget
 
 The section "INDICES" of `doc/text.n` gives the forms of an index and its modifiers, and the sections on marks and on `delete` give the gravity of a mark and the rule for the last newline. The prefixes that a modifier accepts, the base of the line numbers, and the messages come from runs of `wish` 8.6.16. The cases are in `src/tests/textw.zig` and `src/text_widget/index.zig`. The authors did not read `tkTextIndex.c` or `tkText.c`.

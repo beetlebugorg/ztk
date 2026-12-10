@@ -179,16 +179,32 @@ fn scanDouble(text: []const u8) ?f64 {
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
-    try entry.configured(w, changed);
-    if (w.life == .dead) return;
     const it = w.app.it;
     const d = entry.dataOf(w);
     var range = false;
     var vals = false;
+    // A bad list fails before the entry side effects, and the old list
+    // returns: SpinboxConfigure of tk/generic/ttk/ttkEntry.c checks
+    // `-values` before EntryConfigure, and restores the saved options.
+    for (changed) |i| {
+        if (!std.mem.eql(u8, w.class.specs[i].name, "-values")) continue;
+        vals = true;
+        if (values(w)) |_| {
+            const gpa = w.app.gpa;
+            const keep = try gpa.dupe(u8, w.opts[i].text);
+            gpa.free(d.values_ok);
+            d.values_ok = keep;
+        } else |e| {
+            const old = try it.alloc().dupe(u8, d.values_ok);
+            try options.setOne(w, it, i, old, widget.Dirty.none);
+            return e;
+        }
+    }
+    try entry.configured(w, changed);
+    if (w.life == .dead) return;
     for (changed) |i| {
         const name = w.class.specs[i].name;
         if (std.mem.eql(u8, name, "-from") or std.mem.eql(u8, name, "-to")) range = true;
-        if (std.mem.eql(u8, name, "-values")) vals = true;
         if (std.mem.eql(u8, name, "-format")) {
             const f = w.opts[i].text;
             if (f.len > 0 and !validFormat(f)) {
@@ -251,13 +267,23 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     const list = try values(w);
     if (list.len > 0) {
         const n = list.len;
-        // The index of the shown text when the list has it, else the last index.
-        for (list, 0..) |v, k| if (std.mem.eql(u8, try it.str(v), d.edit.text())) {
+        // The index in use stays when its text is the shown text: a list with
+        // a repeated text then steps through each copy. A ttk::spinbox with a
+        // text that the list lacks follows `ttk::spinbox::Spin` and `Adjust`
+        // of library/ttk/spinbox.tcl: up gives the first item, down the last.
+        // The classic spinbox keeps its index and steps it, as SpinboxInvoke
+        // of tk/generic/tkEntry.c does.
+        const text = d.edit.text();
+        var found = d.e_index < n and std.mem.eql(u8, try it.str(list[d.e_index]), text);
+        if (!found) for (list, 0..) |v, k| if (std.mem.eql(u8, try it.str(v), text)) {
             d.e_index = k;
+            found = true;
             break;
         };
         var i: usize = undefined;
-        if (up) {
+        if (!found and w.class.ttk) {
+            i = if (up or !wrap) 0 else n - 1;
+        } else if (up) {
             i = if (d.e_index + 1 >= n) (if (wrap) 0 else n - 1) else d.e_index + 1;
         } else {
             i = if (d.e_index == 0) (if (wrap) n - 1 else 0) else @min(d.e_index - 1, n - 1);

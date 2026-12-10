@@ -261,3 +261,18 @@ test "spinbox: the hand over the arrows, the text cursor over the text" {
     try h.update();
     try t.expectEqual(Cursor.crosshair, h.head.cursor.?);
 }
+
+test "spinbox: a bad -values list keeps the old list, and a classic step keeps its index" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("spinbox .s -values {a b c}");
+    _ = try h.evalError(".s configure -values \"bad {list\"");
+    try t.expectEqualStrings("a b c", try h.eval(".s cget -values"));
+    // A text that the list lacks: the classic spinbox steps its index.
+    _ = try h.eval(".s set zzz; .s invoke buttonup");
+    try t.expectEqualStrings("b", try h.eval(".s get"));
+    _ = try h.eval("ttk::spinbox .t -values {a b c}");
+    _ = try h.evalError(".t configure -values \"bad {list\"");
+    try t.expectEqualStrings("a b c", try h.eval(".t cget -values"));
+}
