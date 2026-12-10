@@ -911,24 +911,134 @@ namespace eval ::ztk::priv::sel {
     variable owner
     variable lost
     variable handler
+    variable oserial
+    variable hserial
     array set owner {}
     array set lost {}
     array set handler {}
+    array set oserial {}
+    array set hserial {}
 }
 
+# The options of a subcommand: each word that starts with "-" is an
+# option, a unique prefix of one of NAMES, with the next word as its
+# value. The words after the options stay in the variable ARGSVAR.
 proc ::ztk::priv::sel::Opts {argsVar names} {
     upvar 1 $argsVar a
-    set opts [dict create -selection PRIMARY -type STRING -displayof . -format STRING -command {}]
-    while {[llength $a] > 1 && [string match -* [lindex $a 0]]} {
+    set opts [dict create -selection PRIMARY -type {} -displayof . -format STRING -command {}]
+    while {[llength $a] > 0 && [string index [lindex $a 0] 0] eq "-"} {
         set k [lindex $a 0]
-        set full [lsearch -inline -glob $names $k*]
-        if {$full eq ""} {
-            return -code error "bad option \"$k\": must be [join [lrange $names 0 end-1] {, }], or [lindex $names end]"
+        set full [lsearch -all -inline -glob $names [string map {* \\* ? \\? [ \\[ \\ \\\\} $k]*]
+        if {[llength $full] != 1} {
+            if {[llength $names] == 2} {
+                set must [join $names " or "]
+            } else {
+                set must "[join [lrange $names 0 end-1] {, }], or [lindex $names end]"
+            }
+            return -code error -errorcode [list TCL LOOKUP INDEX option $k] "bad option \"$k\": must be $must"
         }
-        dict set opts $full [lindex $a 1]
+        if {[llength $a] < 2} {
+            return -code error -errorcode {TK SELECTION VALUE} "value for \"$k\" missing"
+        }
+        dict set opts [lindex $full 0] [lindex $a 1]
         set a [lrange $a 2 end]
     }
     return $opts
+}
+
+# An error unless W is a window.
+proc ::ztk::priv::sel::Window {w} {
+    if {![winfo exists $w]} {
+        return -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""
+    }
+}
+
+# The owner of the selection S, or "" when it has none.
+proc ::ztk::priv::sel::Owner {s} {
+    variable owner
+    variable oserial
+    if {![info exists owner($s)]} {return ""}
+    set w $owner($s)
+    if {[info exists oserial($s)] && [serial $w] != $oserial($s)} {
+        unset owner($s)
+        return ""
+    }
+    if {![winfo exists $w]} {return ""}
+    return $w
+}
+
+# The command of the handler KEY, or "" when it has none or its window
+# was destroyed.
+proc ::ztk::priv::sel::Handler {key} {
+    variable handler
+    variable hserial
+    if {![info exists handler($key)]} {return ""}
+    if {[serial [lindex $key 0]] != $hserial($key)} {
+        unset handler($key) hserial($key)
+        return ""
+    }
+    return $handler($key)
+}
+
+# The types that the owner W of the selection S gives: the types of its
+# handlers, UTF8_STRING with STRING, and the types of Tk.
+proc ::ztk::priv::sel::Targets {w s} {
+    variable handler
+    set out {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW}
+    foreach key [lsort [array names handler]] {
+        lassign $key hw hs ht
+        if {$hw ne $w || $hs ne $s || [Handler $key] eq ""} continue
+        if {$ht ni $out} {lappend out $ht}
+        if {$ht eq "STRING" && "UTF8_STRING" ni $out} {lappend out UTF8_STRING}
+    }
+    return $out
+}
+
+# The value of the type T of the selection S from its owner W, in parts
+# of 4000 characters at most, as Tk asks the handler. It is an error when
+# the handler fails or destroys the owner.
+proc ::ztk::priv::sel::Fetch {w s t} {
+    variable handler
+    set fail "$s selection doesn't exist or form \"$t\" not defined"
+    set key [list $w $s $t]
+    # A handler of the script comes before the types of Tk.
+    if {[Handler $key] eq ""} {
+        switch -- $t {
+            TARGETS {return [Targets $w $s]}
+            TIMESTAMP {return 0x0}
+            TK_APPLICATION {return [tk appname]}
+            TK_WINDOW {return $w}
+        }
+    }
+    if {[Handler $key] eq "" && $t eq "UTF8_STRING"} {
+        set key [list $w $s STRING]
+    }
+    if {[Handler $key] eq ""} {
+        return -code error $fail
+    }
+    set out ""
+    set offset 0
+    while 1 {
+        set cmd [Handler $key]
+        if {$cmd eq ""} {
+            return -code error $fail
+        }
+        # An error of the handler is a background error too, as in Tk.
+        if {[catch {uplevel #0 $cmd [list $offset 4000]} part]} {
+            after idle [list return -code error $part]
+            return -code error $fail
+        }
+        # The handler can destroy the owner. A clear of the selection
+        # lets the get go on.
+        if {![winfo exists $w]} {
+            return -code error $fail
+        }
+        set part [string range $part 0 3999]
+        append out $part
+        if {[string length $part] < 4000} break
+        incr offset 4000
+    }
+    return $out
 }
 
 # The PRIMARY selection of an entry, a spinbox, or a ttk::entry with
@@ -977,29 +1087,50 @@ proc ::ztk::priv::sel::entryLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }
 
-proc ::selection {sub args} {
+proc ::selection {args} {
     variable ::ztk::priv::sel::owner
     variable ::ztk::priv::sel::lost
     variable ::ztk::priv::sel::handler
-    switch -- $sub {
+    if {[llength $args] == 0} {
+        return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"selection option ?arg ...?\""
+    }
+    set args [lassign $args sub]
+    set full [lsearch -all -inline -glob {clear get handle own} [string map {* \\* ? \\? [ \\[ \\ \\\\} $sub]*]
+    if {$sub eq "" || [llength $full] != 1} {
+        return -code error -errorcode [list TCL LOOKUP INDEX option $sub] "bad option \"$sub\": must be clear, get, handle, or own"
+    }
+    switch -- [lindex $full 0] {
         own {
             set o [::ztk::priv::sel::Opts args {-command -displayof -selection}]
+            ::ztk::priv::sel::Window [dict get $o -displayof]
             set s [dict get $o -selection]
             if {[llength $args] == 0} {
-                return [expr {[info exists owner($s)] && [winfo exists $owner($s)] ? $owner($s) : ""}]
+                return [::ztk::priv::sel::Owner $s]
             }
+            if {[llength $args] > 2} {
+                return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"selection own ?-option value ...? ?window?\""
+            }
+            # The old form `selection own window command`.
+            if {[llength $args] == 2} {dict set o -command [lindex $args 1]}
             set w [lindex $args 0]
+            ::ztk::priv::sel::Window $w
             if {[info exists owner($s)] && $owner($s) ne $w && [info exists lost($s)] && $lost($s) ne ""} {
                 set cmd $lost($s)
                 unset lost($s)
                 uplevel #0 $cmd
             }
             set owner($s) $w
+            set ::ztk::priv::sel::oserial($s) [::ztk::priv::sel::serial $w]
             set lost($s) [dict get $o -command]
             return
         }
         clear {
             set o [::ztk::priv::sel::Opts args {-displayof -selection}]
+            if {[llength $args] > 1} {
+                return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"selection clear ?-option value ...?\""
+            }
+            if {[llength $args] == 1} {dict set o -displayof [lindex $args 0]}
+            ::ztk::priv::sel::Window [dict get $o -displayof]
             set s [dict get $o -selection]
             if {[info exists owner($s)]} {
                 unset owner($s)
@@ -1013,35 +1144,36 @@ proc ::selection {sub args} {
         }
         handle {
             set o [::ztk::priv::sel::Opts args {-format -selection -type}]
-            lassign $args w cmd
-            set key [list $w [dict get $o -selection] [dict get $o -type]]
-            if {$cmd eq ""} {unset -nocomplain handler($key)} else {set handler($key) $cmd}
+            if {[llength $args] < 2 || [llength $args] > 4} {
+                return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"selection handle ?-option value ...? window command\""
+            }
+            lassign $args w cmd t f
+            ::ztk::priv::sel::Window $w
+            if {$t eq ""} {set t [dict get $o -type]}
+            if {$t eq ""} {set t STRING}
+            set key [list $w [dict get $o -selection] $t]
+            if {$cmd eq ""} {
+                unset -nocomplain handler($key) ::ztk::priv::sel::hserial($key)
+            } else {
+                set handler($key) $cmd
+                set ::ztk::priv::sel::hserial($key) [::ztk::priv::sel::serial $w]
+            }
             return
         }
         get {
             set o [::ztk::priv::sel::Opts args {-displayof -selection -type}]
+            if {[llength $args] > 1} {
+                return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"selection get ?-option value ...?\""
+            }
+            ::ztk::priv::sel::Window [dict get $o -displayof]
             set s [dict get $o -selection]
             set t [dict get $o -type]
-            if {[info exists owner($s)] && [winfo exists $owner($s)]} {
-                foreach type [list $t UTF8_STRING STRING] {
-                    set key [list $owner($s) $s $type]
-                    if {![info exists handler($key)]} continue
-                    set out ""
-                    set offset 0
-                    while 1 {
-                        set part [uplevel #0 $handler($key) [list $offset 4000]]
-                        append out $part
-                        if {[string length $part] < 4000} break
-                        incr offset 4000
-                    }
-                    return $out
-                }
-            }
+            if {[llength $args] == 1} {set t [lindex $args 0]}
+            if {$t eq ""} {set t STRING}
+            set w [::ztk::priv::sel::Owner $s]
+            if {$w ne ""} {return [::ztk::priv::sel::Fetch $w $s $t]}
             if {$s eq "CLIPBOARD"} {return [clipboard get -type $t]}
-            return -code error "$s selection doesn't exist or form \"$t\" not defined"
-        }
-        default {
-            return -code error "bad option \"$sub\": must be clear, get, handle, or own"
+            return -code error -errorcode {TK SELECTION NONE} "$s selection doesn't exist or form \"$t\" not defined"
         }
     }
 }

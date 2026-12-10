@@ -125,6 +125,7 @@ pub fn register(app: *App) !void {
     try it.register("option", @import("optiondb.zig").cmdOption);
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
+    try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
     if (comptime features.on("canvas")) {
         try @import("canvas/canvas.zig").register(app);
     } else try it.register("image", @import("image.zig").cmdImage);
