@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit dc283ebb, on Linux x86_64.
+# 2026-12-10 at commit 7b44b5a2, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
@@ -38,10 +38,10 @@ grab.test	29	26	2	1	0	ok
 grid.test	195	186	7	2	0	ok
 image.test	56	20	4	32	0	ok
 imgBmap.test	60	59	1	0	0	ok
-imgPNG.test	7	7	0	0	0	error
+imgPNG.test	7	7	0	0	0	ok
 imgPPM.test	34	34	0	0	0	ok
 imgPhoto.test	149	144	1	4	0	ok
-listbox.test	376	310	30	36	0	ok
+listbox.test	376	339	1	36	0	ok
 main.test	7	3	0	4	0	ok
 menu.test	536	515	12	9	0	ok
 menuDraw.test	65	55	2	8	0	ok
@@ -65,7 +65,7 @@ send.test	74	14	0	60	0	ok
 spinbox.test	318	284	7	27	0	ok
 text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
-textDisp.test	397	335	59	3	0	ok
+textDisp.test	397	322	72	3	0	ok
 textImage.test	26	25	0	1	0	ok
 textIndex.test	190	146	2	42	0	ok
 textMark.test	46	45	1	0	0	ok
@@ -77,7 +77,7 @@ unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	49	41	8	0	0	ok
 unixMenu.test	122	115	2	5	0	ok
 unixSelect.test	19	18	1	0	0	ok
-unixWm.test	281	205	6	70	0	ok
+unixWm.test	281	207	4	70	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	40	11	0	29	0	ok
 visual_bb.test	1	0	0	1	0	ok
@@ -91,7 +91,7 @@ winSend.test	51	0	0	51	0	ok
 winWm.test	30	0	1	29	0	ok
 window.test	18	13	0	5	0	ok
 winfo.test	71	65	0	6	0	ok
-wm.test	285	246	6	33	0	ok
+wm.test	285	251	1	33	0	ok
 xmfbox.test	8	8	0	0	0	ok
 ttk/checkbutton.test	8	8	0	0	0	ok
 ttk/combobox.test	15	13	2	0	0	ok
@@ -100,7 +100,7 @@ ttk/image.test	5	5	0	0	0	ok
 ttk/labelframe.test	19	19	0	0	0	ok
 ttk/layout.test	2	2	0	0	0	ok
 ttk/notebook.test	58	57	1	0	0	ok
-ttk/panedwindow.test	38	32	6	0	0	ok
+ttk/panedwindow.test	38	38	0	0	0	ok
 ttk/progressbar.test	14	12	2	0	0	ok
 ttk/radiobutton.test	8	8	0	0	0	ok
 ttk/scrollbar.test	9	6	0	3	0	ok
