@@ -486,13 +486,6 @@ entry.test	skip	entry-3.8	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-3.10	1	fonts	the metrics of the fonts of an X server
 entry.test	fail	entry-3.15	1	bug	a difference from wish with no rule
 entry.test	skip	entry-3.46	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-3.65	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.67	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.70	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.73	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.74	1	bug	a difference from wish with no rule
-entry.test	fail	entry-3.86	1	bug	a difference from wish with no rule
-entry.test	fail	entry-5.7	1	bug	a difference from wish with no rule
 entry.test	skip	entry-5.8	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-5.9	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-5.10	1	fonts	the metrics of the fonts of an X server
@@ -506,11 +499,7 @@ entry.test	skip	entry-6.9	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-6.10	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-6.11	1	platform	a constraint of Windows or Aqua
 entry.test	skip	entry-6.12	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-7.9	1	bug	a difference from wish with no rule
 entry.test	skip	entry-7.11	1	fonts	the metrics of the fonts of an X server
-entry.test	fail	entry-8.15	1	bug	a difference from wish with no rule
-entry.test	fail	entry-8.16	1	bug	a difference from wish with no rule
-entry.test	fail	entry-8.17	1	bug	a difference from wish with no rule
 entry.test	fail	entry-8.18	1	bug	a difference from wish with no rule
 entry.test	skip	entry-10.1	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-13.11	1	platform	a constraint of Windows or Aqua
@@ -526,8 +515,6 @@ entry.test	skip	entry-13.26	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-16.1	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-16.2	1	fonts	the metrics of the fonts of an X server
 entry.test	skip	entry-16.3	1	platform	a constraint of Windows or Aqua
-entry.test	fail	entry-17.2	1	bug	a difference from wish with no rule
-entry.test	fail	entry-17.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.4	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
 event.test	skip	event-8	1	tcl	tcltest skips it in wish too
@@ -573,7 +560,6 @@ focus.test	skip	focus-4.4	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-5.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.2	1	internals	a C test command of the Tk test binary
-focus.test	blocked	*	58	bug	a difference from wish with no rule
 focusTcl.test	fail	focusTcl-1.9	1	bug	a difference from wish with no rule
 focusTcl.test	fail	focusTcl-1.11	1	bug	a difference from wish with no rule
 focusTcl.test	fail	focusTcl-2.2	1	bug	a difference from wish with no rule
@@ -1409,13 +1395,6 @@ spinbox.test	skip	spinbox-3.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.10	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-3.15	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-3.46	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-3.65	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.67	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.70	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.73	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.74	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-3.81	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-5.7	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-5.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-5.9	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-5.10	1	fonts	the metrics of the fonts of an X server
@@ -1426,11 +1405,7 @@ spinbox.test	skip	spinbox-6.6	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-6.7	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-6.8	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-6.9	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-7.9	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-7.11	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-8.15	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-8.16	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-8.17	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-8.18	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-10.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.11	1	platform	a constraint of Windows or Aqua
@@ -1443,8 +1418,6 @@ spinbox.test	skip	spinbox-13.18	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.19	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
-spinbox.test	fail	spinbox-17.2	1	bug	a difference from wish with no rule
-spinbox.test	fail	spinbox-17.3	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-17.4	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-19.20	1	bug	a difference from wish with no rule
 spinbox.test	fail	spinbox-20.8	1	bug	a difference from wish with no rule
@@ -2333,16 +2306,9 @@ ttk/combobox.test	fail	combobox-1.1	1	message	wish gives an error and ztk does n
 ttk/combobox.test	fail	combobox-2.8	1	message	the error message differs from wish
 ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/entry.test	fail	entry-2.1.1	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-2.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.1	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-3.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.3	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-3.4	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-3.6	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-6.2	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-8.1	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-8.2	1	message	wish gives an error and ztk does not
 ttk/image.test	fail	image-1.1	1	message	wish gives an error and ztk does not
 ttk/notebook.test	fail	notebook-198376af5a	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-1.5	1	bug	a difference from wish with no rule

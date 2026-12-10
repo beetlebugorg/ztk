@@ -2014,23 +2014,23 @@ entry.test	pass	entry-3.63
 entry.test	pass	entry-3.64	
 entry.test	pass	entry-3.64a	
 entry.test	pass	entry-3.64b	
-entry.test	fail	entry-3.65	code 0/0,2: 0.0535988 0.2679939 | want: 0.0537634 0.2688172
+entry.test	pass	entry-3.65	
 entry.test	pass	entry-3.66	
-entry.test	fail	entry-3.67	code 0/0,2: 0.107198 0.321593 | want: 0.107527 0.322581
+entry.test	pass	entry-3.67	
 entry.test	pass	entry-3.68	
 entry.test	pass	entry-3.69	
-entry.test	fail	entry-3.70	code 0/0,2: 0.500000 0.714395 | want: 0.505376 0.720430
+entry.test	pass	entry-3.70	
 entry.test	pass	entry-3.71	
 entry.test	pass	entry-3.72	
-entry.test	fail	entry-3.73	code 0/0,2: 0.203675 0.418070 | want: 0.193548 0.408602
-entry.test	fail	entry-3.74	code 0/0,2: 0.378254 0.592649 | want: 0.397849 0.612903
+entry.test	pass	entry-3.73	
+entry.test	pass	entry-3.74	
 entry.test	pass	entry-3.75	
 entry.test	pass	entry-3.76	
 entry.test	pass	entry-3.77	
 entry.test	pass	entry-3.78	
 entry.test	pass	entry-3.79	
 entry.test	pass	entry-3.80	
-entry.test	fail	entry-3.86	code 0/0,2: 0.100000 0.110000 0.120000 | want: 0.095745 0.106383 0.117021
+entry.test	pass	entry-3.86	
 entry.test	pass	entry-3.82	
 entry.test	pass	entry-4.1	
 entry.test	pass	entry-5.1	
@@ -2040,7 +2040,7 @@ entry.test	pass	entry-5.4
 entry.test	pass	entry-5.5	
 entry.test	pass	entry-5.6	
 entry.test	pass	entry-5.6.1	
-entry.test	fail	entry-5.7	code 0/0,2: 0.556962 1.000000 | want: 0.000000 0.454545
+entry.test	pass	entry-5.7	
 entry.test	skip	entry-5.8	fonts
 entry.test	skip	entry-5.9	fonts
 entry.test	skip	entry-5.10	fonts
@@ -2065,7 +2065,7 @@ entry.test	pass	entry-7.5
 entry.test	pass	entry-7.6	
 entry.test	pass	entry-7.7	
 entry.test	pass	entry-7.8	
-entry.test	fail	entry-7.9	code 0/0,2: 4 | want: 7
+entry.test	pass	entry-7.9	
 entry.test	pass	entry-7.10	
 entry.test	skip	entry-7.11	fonts
 entry.test	pass	entry-8.1	
@@ -2082,9 +2082,9 @@ entry.test	pass	entry-8.11
 entry.test	pass	entry-8.12	
 entry.test	pass	entry-8.13	
 entry.test	pass	entry-8.14	
-entry.test	fail	entry-8.15	code 0/0,2: 13 | want: 1
-entry.test	fail	entry-8.16	code 0/0,2: 12 | want: 1
-entry.test	fail	entry-8.17	code 0/0,2: 14 | want: 4
+entry.test	pass	entry-8.15	
+entry.test	pass	entry-8.16	
+entry.test	pass	entry-8.17	
 entry.test	fail	entry-8.18	code 0/0,2: 0 | want: 1
 entry.test	pass	entry-9.1	
 entry.test	skip	entry-10.1	fonts
@@ -2135,8 +2135,8 @@ entry.test	skip	entry-16.2	fonts
 entry.test	skip	entry-16.3	win
 entry.test	pass	entry-16.4	
 entry.test	pass	entry-17.1	
-entry.test	fail	entry-17.2	code 0/0,2: 0.184211 0.798246 | want: 0.187500 0.812500
-entry.test	fail	entry-17.3	code 0/0,2: 0.311111 0.829630 | want: 0.315789 0.842105
+entry.test	pass	entry-17.2	
+entry.test	pass	entry-17.3	
 entry.test	fail	entry-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
 entry.test	pass	entry-18.1	
 entry.test	pass	entry-19.1	
@@ -2356,7 +2356,6 @@ focus.test	skip	focus-6.1	testwrapper
 focus.test	skip	focus-6.2	testwrapper
 focus.test	pass	focus-7.1	
 focus.test	pass	focus-8.1	
-focus.test	blocked	*	58: unexpected EOF from "/home/user/ztk-busy/zig-out/bin/ztk"
 focusTcl.test	pass	focusTcl-1.1	
 focusTcl.test	pass	focusTcl-1.2	
 focusTcl.test	pass	focusTcl-1.3	
@@ -3046,7 +3045,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: æ | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: pí | want: foo
 grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -6407,23 +6406,23 @@ spinbox.test	pass	spinbox-3.63
 spinbox.test	pass	spinbox-3.64	
 spinbox.test	pass	spinbox-3.64.1	
 spinbox.test	pass	spinbox-3.64.2	
-spinbox.test	fail	spinbox-3.65	code 0/0,2: 0.053599 0.272588 | want: 0.053763 0.268817
+spinbox.test	pass	spinbox-3.65	
 spinbox.test	pass	spinbox-3.66	
-spinbox.test	fail	spinbox-3.67	code 0/0,2: 0.107198 0.326187 | want: 0.107527 0.322581
+spinbox.test	pass	spinbox-3.67	
 spinbox.test	pass	spinbox-3.68	
 spinbox.test	pass	spinbox-3.69	
-spinbox.test	fail	spinbox-3.70	code 0/0,2: 0.500000 0.718989 | want: 0.505376 0.720430
+spinbox.test	pass	spinbox-3.70	
 spinbox.test	pass	spinbox-3.71	
 spinbox.test	pass	spinbox-3.72	
-spinbox.test	fail	spinbox-3.73	code 0/0,2: 0.208270 0.427259 | want: 0.193548 0.408602
-spinbox.test	fail	spinbox-3.74	code 0/0,2: 0.364472 0.583461 | want: 0.397849 0.612903
+spinbox.test	pass	spinbox-3.73	
+spinbox.test	pass	spinbox-3.74	
 spinbox.test	pass	spinbox-3.75	
 spinbox.test	pass	spinbox-3.76	
 spinbox.test	pass	spinbox-3.77	
 spinbox.test	pass	spinbox-3.78	
 spinbox.test	pass	spinbox-3.79	
 spinbox.test	pass	spinbox-3.80	
-spinbox.test	fail	spinbox-3.81	code 0/0,2: 0.100000 0.110000 0.120000 | want: 0.095745 0.106383 0.117021
+spinbox.test	pass	spinbox-3.81	
 spinbox.test	pass	spinbox-3.82	
 spinbox.test	pass	spinbox-5.1	
 spinbox.test	pass	spinbox-5.2	
@@ -6432,7 +6431,7 @@ spinbox.test	pass	spinbox-5.4
 spinbox.test	pass	spinbox-5.5	
 spinbox.test	pass	spinbox-5.6	
 spinbox.test	pass	spinbox-5.6.1	
-spinbox.test	fail	spinbox-5.7	code 0/0,2: 0.518987 1.000000 | want: 0.000000 0.454545
+spinbox.test	pass	spinbox-5.7	
 spinbox.test	skip	spinbox-5.8	fonts
 spinbox.test	skip	spinbox-5.9	fonts
 spinbox.test	skip	spinbox-5.10	fonts
@@ -6454,7 +6453,7 @@ spinbox.test	pass	spinbox-7.5
 spinbox.test	pass	spinbox-7.6	
 spinbox.test	pass	spinbox-7.7	
 spinbox.test	pass	spinbox-7.8	
-spinbox.test	fail	spinbox-7.9	code 0/0,2: 4 | want: 7
+spinbox.test	pass	spinbox-7.9	
 spinbox.test	pass	spinbox-7.10	
 spinbox.test	skip	spinbox-7.11	fonts
 spinbox.test	pass	spinbox-8.1	
@@ -6471,9 +6470,9 @@ spinbox.test	pass	spinbox-8.11
 spinbox.test	pass	spinbox-8.12	
 spinbox.test	pass	spinbox-8.13	
 spinbox.test	pass	spinbox-8.14	
-spinbox.test	fail	spinbox-8.15	code 0/0,2: 13 | want: 1
-spinbox.test	fail	spinbox-8.16	code 0/0,2: 12 | want: 1
-spinbox.test	fail	spinbox-8.17	code 0/0,2: 14 | want: 4
+spinbox.test	pass	spinbox-8.15	
+spinbox.test	pass	spinbox-8.16	
+spinbox.test	pass	spinbox-8.17	
 spinbox.test	fail	spinbox-8.18	code 0/0,2: 0 | want: 1
 spinbox.test	pass	spinbox-9.1	
 spinbox.test	skip	spinbox-10.1	fonts
@@ -6520,8 +6519,8 @@ spinbox.test	pass	spinbox-15.1
 spinbox.test	skip	spinbox-16.1	fonts
 spinbox.test	pass	spinbox-16.2	
 spinbox.test	pass	spinbox-17.1	
-spinbox.test	fail	spinbox-17.2	code 0/0,2: 0.184211 0.815789 | want: 0.187500 0.812500
-spinbox.test	fail	spinbox-17.3	code 0/0,2: 0.000000 0.533333 | want: 0.000000 0.526316
+spinbox.test	pass	spinbox-17.2	
+spinbox.test	pass	spinbox-17.3	
 spinbox.test	fail	spinbox-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
 spinbox.test	pass	spinbox-18.1	
 spinbox.test	pass	spinbox-19.1	
@@ -8428,9 +8427,9 @@ unixEmbed.test	pass	unixEmbed-5.2
 unixEmbed.test	fail	unixEmbed-5.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-5.3	code 0/0,2: {can't read "x": no such variable} {can't read "x": no such variable} | want: {{focus in .t1}} {{focus in .t1} {focus out .t1}}
 unixEmbed.test	fail	unixEmbed-5.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0x72b800" | want: {{configure .t1 300 120}} 300x120+0+0
+unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0x74e000" | want: {{configure .t1 300 120}} 300x120+0+0
 unixEmbed.test	fail	unixEmbed-6.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0x727800" | want: {{configure .t1 200 200}} 200x200+0+0
+unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0x656800" | want: {{configure .t1 200 200}} 200x200+0+0
 unixEmbed.test	fail	unixEmbed-6.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-7.1	code 0/0,2: {} {bad window path name ".t1"} | want: {{key a 1}} {}
 unixEmbed.test	fail	unixEmbed-7.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
@@ -9749,15 +9748,15 @@ ttk/entry.test	pass	entry-1.6
 ttk/entry.test	pass	entry-1.7	
 ttk/entry.test	pass	entry-1.done	
 ttk/entry.test	pass	entry-2.1	
-ttk/entry.test	fail	entry-2.1.1	code 0/0,2: 0 | want: 1
-ttk/entry.test	fail	entry-2.2	code 0/0,2: 0.5138888888888888 1.0 | want: 0.0 0.5
+ttk/entry.test	pass	entry-2.1.1	
+ttk/entry.test	pass	entry-2.2	
 ttk/entry.test	pass	entry-3.0	
 ttk/entry.test	fail	entry-3.1	code 0/0,2: 9 5 0 18 | want: 3 3 0 17
-ttk/entry.test	fail	entry-3.2	code 0/0,2: 0.0 0.5095541401273885 | want: 0.0 0.5
-ttk/entry.test	fail	entry-3.3	code 0/0,2: 5 | want: 7
-ttk/entry.test	fail	entry-3.4	code 0/0,2: 5 | want: 7
+ttk/entry.test	pass	entry-3.2	
+ttk/entry.test	fail	entry-3.3	code 0/0,2: 6 | want: 7
+ttk/entry.test	fail	entry-3.4	code 0/0,2: 6 | want: 7
 ttk/entry.test	pass	entry-3.5	
-ttk/entry.test	fail	entry-3.6	code 0/0,2: 44 | want: 40
+ttk/entry.test	pass	entry-3.6	
 ttk/entry.test	pass	entry-3.last	
 ttk/entry.test	pass	entry-4.0	
 ttk/entry.test	pass	entry-4.1	
@@ -9769,10 +9768,10 @@ ttk/entry.test	pass	entry-4.6
 ttk/entry.test	pass	entry-4.7	
 ttk/entry.test	pass	entry-5.1	
 ttk/entry.test	pass	entry-6.1	
-ttk/entry.test	fail	entry-6.2	code 0/0,2: text text textnewtext textnewtext | want: text {} newtext newtext
+ttk/entry.test	pass	entry-6.2	
 ttk/entry.test	pass	entry-7.1	
-ttk/entry.test	fail	entry-8.1	code 0/0,2: foo barbaz barbaz | want: foo baz baz
-ttk/entry.test	fail	entry-8.2	code 0/1: ::test::foo barbaz barbaz | want: can*t set "::test::foo": parent namespace does*t exist
+ttk/entry.test	pass	entry-8.1	
+ttk/entry.test	pass	entry-8.2	
 ttk/entry.test	pass	entry-8.2a	
 ttk/entry.test	pass	entry-9.1	
 ttk/entry.test	pass	entry-11.1	

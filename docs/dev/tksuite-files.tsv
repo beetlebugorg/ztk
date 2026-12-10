@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit 04e94b75, on Linux x86_64.
+# 2026-12-10 at commit 0edd770a, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	486	51	7	0	ok
@@ -24,10 +24,10 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
-entry.test	294	244	17	33	0	ok
+entry.test	294	257	4	33	0	ok
 event.test	19	18	0	1	0	ok
 filebox.test	104	95	1	8	0	ok
-focus.test	58	0	0	0	58	error
+focus.test	58	25	0	33	0	ok
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	187	72	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
@@ -62,7 +62,7 @@ scale.test	208	180	10	18	0	ok
 scrollbar.test	178	123	22	33	0	ok
 select.test	111	95	0	16	0	ok
 send.test	74	14	0	60	0	ok
-spinbox.test	318	269	22	27	0	ok
+spinbox.test	318	282	9	27	0	ok
 text.test	692	678	7	7	0	ok
 textBTree.test	138	138	0	0	0	ok
 textDisp.test	397	280	114	3	0	ok
@@ -73,7 +73,7 @@ textTag.test	175	174	1	0	0	ok
 textWind.test	112	87	25	0	0	ok
 tk.test	37	33	3	1	0	ok
 unixButton.test	12	6	0	6	0	ok
-unixEmbed.test	56	0	0	0	56	error
+unixEmbed.test	56	7	28	21	0	ok
 unixFont.test	49	37	12	0	0	ok
 unixMenu.test	122	115	2	5	0	ok
 unixSelect.test	19	18	1	0	0	ok
@@ -95,7 +95,7 @@ wm.test	285	243	9	33	0	ok
 xmfbox.test	8	8	0	0	0	ok
 ttk/checkbutton.test	8	7	1	0	0	ok
 ttk/combobox.test	15	11	4	0	0	ok
-ttk/entry.test	37	27	10	0	0	ok
+ttk/entry.test	37	34	3	0	0	ok
 ttk/image.test	5	4	1	0	0	ok
 ttk/labelframe.test	19	19	0	0	0	ok
 ttk/layout.test	2	2	0	0	0	ok
