@@ -509,6 +509,8 @@ pub const KeyArgs = struct { keysym: []const u8, state: ?[]const u8 = null };
 pub const TypedText = struct { text: []const u8, state: ?[]const u8 = null };
 /// A URL that the system opens in the app (`ztk::inject url`).
 pub const UrlArg = struct { url: []const u8 };
+/// The answer of a dialog: a path, a button name, or a color (`ztk::inject dialog`).
+pub const AnswerArg = struct { answer: []const u8 };
 
 /// A rectangle of a photo into another photo (`ztk::photo crop`).
 pub const CropArgs = struct { src: []const u8, dst: []const u8, x1: i64, y1: i64, x2: i64, y2: i64 };

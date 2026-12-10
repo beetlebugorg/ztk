@@ -1,0 +1,1 @@
+`ztk::inject TOP dialog ?VALUE ...?` sets the answer of the next modal dialog on the headless backend: the file dialogs, `tk_messageBox`, `tk_chooseColor`, and `tk_dialog`. With no value, the dialog gives the answer of its cancel.

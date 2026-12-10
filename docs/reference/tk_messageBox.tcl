@@ -12,7 +12,7 @@ command tk_messageBox {
 
         On Windows, macOS, and iOS, the dialog is the message box of the platform. The other backends show a dialog that ztk draws with its widgets: a toplevel of the class `Dialog` with a grab. In the web build, the dialog is a frame of the class `Dialog` over the window of its parent. The texts of the buttons come from the messages of msgcat in the namespace `::tk`, so an app can translate them.
 
-        While the dialog waits, the events of the app run, such as `after` timers. A test can answer the dialog with a timer that sends a key, as the examples do.
+        While the dialog waits, the events of the app run, such as `after` timers. A test can answer the dialog with a timer that sends a key, as the examples do. On the headless backend, `ztk::inject . dialog NAME` gives the next dialog the answer NAME at once, and `ztk::inject . dialog` with no name gives the answer of its cancel.
     }
     returns {The name of the button: `abort`, `retry`, `ignore`, `ok`, `cancel`, `yes`, or `no`.}
     difference {On Linux and the other backends with no message box of the platform, ztk draws the dialog with its own widgets and theme. Tk 8.6.16 on X11 draws a dialog of its own.}

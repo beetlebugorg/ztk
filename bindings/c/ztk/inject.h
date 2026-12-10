@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: BSD-2-Clause */
 
 /* Input as the system gives it: the pointer, the buttons, the wheel, the
- * keys, typed text, and the opening of a URL or a file. A field of an
- * options struct is set when it is a string that is not NULL, a widget that
- * is not 0, or when its flag set_NAME is true. */
+ * keys, typed text, the opening of a URL or a file, and the answer of a
+ * dialog. A field of an options struct is set when it is a string that is
+ * not NULL, a widget that is not 0, or when its flag set_NAME is true. */
 #ifndef ZTK_INJECT_H
 #define ZTK_INJECT_H
 #include "core.h"
@@ -65,6 +65,14 @@ int ztk_inject_url(ztk_ui *ui, ztk_widget w, const char *url);
 /* Opens a file in the app, as the system does for a document (ztk::inject
  * file). */
 int ztk_inject_file(ztk_ui *ui, ztk_widget w, const char *file);
+
+/* Sets the answer of the next modal dialog, such as a path or a button
+ * name; headless backend only (ztk::inject dialog). */
+int ztk_inject_dialog(ztk_ui *ui, ztk_widget w, const char *answer);
+
+/* Makes the next modal dialog give the answer of its cancel; headless
+ * backend only (ztk::inject dialog). */
+int ztk_inject_dialog_cancel(ztk_ui *ui, ztk_widget w);
 
 #ifdef __cplusplus
 }

@@ -165,6 +165,31 @@ test "dialogs: tk_chooseColor gives a native color dialog its options" {
     });
 }
 
+test "dialogs: ztk::inject dialog answers the next dialog" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        // The dialogs that ztk draws.
+        .{ "ztk::inject . dialog yes; tk_messageBox -type yesno -message hi", "yes" },
+        .{ "ztk::inject . dialog; tk_messageBox -type yesno -message hi", "no" },
+        .{ "ztk::inject . dialog; tk_messageBox -type okcancel -message hi", "cancel" },
+        .{ "ztk::inject . dialog #ff0000; tk_chooseColor", "#ff0000" },
+        .{ "ztk::inject . dialog 1; tk_dialog .d T hi {} 0 A B", "1" },
+        .{ "list [info exists ::ztk::priv::dialog_answer] [winfo exists .d] [winfo exists .__tk__messagebox]", "0 0 0" },
+        // The fake file dialog of the backend.
+        .{ "ztk::inject . dialog {/w/a b.txt}; tk_getOpenFile", "/w/a b.txt" },
+        .{ "ztk::inject . dialog {/w/a b.txt} /w/c.txt; tk_getOpenFile -multiple 1", "{/w/a b.txt} /w/c.txt" },
+        .{ "ztk::inject . dialog; tk_getSaveFile", "" },
+        .{ "ztk::inject . dialog /w; tk_chooseDirectory", "/w" },
+        // The file dialog that ztk draws.
+        .{ "set ::ztk::dialog::fakefs {home /h items {/h/x.txt {f 1 0}}}; ztk::inject . dialog /h/x.txt /h/y.txt; ::ztk::dialog::FileDialog open -multiple 1", "/h/x.txt /h/y.txt" },
+        .{ "ztk::inject . dialog; ::ztk::dialog::FileDialog save", "" },
+        .{ "unset ::ztk::dialog::fakefs; info exists ::ztk::priv::dialog_answer", "0" },
+    });
+}
+
 test "dialogs: tk fontchooser show draws a dialog with no font dialog of the backend" {
     var h: Harness = undefined;
     try h.init();
