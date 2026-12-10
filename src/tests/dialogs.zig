@@ -44,11 +44,11 @@ test "dialogs: tk_messageBox, tk_dialog, and the messages of wish" {
         .{ "after 10 {event generate [focus] <Key-Escape>}; tk_messageBox -message hi -type yesno", "no" },
         .{ "after 10 {event generate [focus] <Key-Escape>}; tk_messageBox -message hi", "ok" },
         .{ "after 10 {event generate [focus] <Key-Return>}; tk_messageBox -message hi -type okcancel -default cancel", "cancel" },
-        .{ "after 10 {set f [focus]; .__tk__messagebox.bot.retry invoke}; tk_messageBox -type abortretryignore", "retry" },
-        .{ "set f", ".__tk__messagebox.bot.abort" },
+        .{ "after 10 {set f [focus]; .__tk__messagebox.retry invoke}; tk_messageBox -type abortretryignore", "retry" },
+        .{ "set f", ".__tk__messagebox.abort" },
         .{ "after 10 {set c [winfo class .__tk__messagebox]; set t [wm title .__tk__messagebox]; wm protocol .__tk__messagebox WM_DELETE_WINDOW}; after 20 {.__tk__messagebox.__cancel invoke}; tk_messageBox -type retrycancel -title Hello", "cancel" },
         .{ "list $c $t", "Dialog Hello" },
-        .{ "after 10 {.d.bot.2 invoke}; tk_dialog .d Title Text questhead 1 A B C", "2" },
+        .{ "after 10 {.d.button2 invoke}; tk_dialog .d Title Text questhead 1 A B C", "2" },
         .{ "after 10 {event generate [focus] <Key-Return>}; tk_dialog .d Title Text {} 1 A B C", "1" },
         .{ "after 10 {.d.__cancel invoke}; tk_dialog .d Title Text {} 0 A", "-1" },
     });
@@ -81,7 +81,7 @@ test "dialogs: the texts of a dialog come from the messages of msgcat in ::tk" {
     try h.it.allow(@backingInt(ztcl.interp.Capability.clock));
     try expectEvals(&h, &.{
         .{ "namespace eval ::tk {::msgcat::mcset de Cancel Abbrechen; ::msgcat::mcset de Open \\u00d6ffnen}; ::msgcat::mclocale de; list", "" },
-        .{ "after 10 {set b [list [.__tk__messagebox.bot.ok cget -text] [.__tk__messagebox.bot.cancel cget -text]]; event generate [focus] <Key-Escape>}; tk_messageBox -message hi -type okcancel", "cancel" },
+        .{ "after 10 {set b [list [.__tk__messagebox.ok cget -text] [.__tk__messagebox.cancel cget -text]]; event generate [focus] <Key-Escape>}; tk_messageBox -message hi -type okcancel", "cancel" },
         .{ "set b", "OK Abbrechen" },
         .{ "::ztk::dialog::Mc Open", "\u{d6}ffnen" },
         .{ "::msgcat::mclocale en; ::ztk::dialog::Mc Cancel", "Cancel" },
@@ -96,7 +96,7 @@ test "dialogs: a dialog in the window of its parent, with its keys and the focus
         .{ "set ::ztk::priv::dialogs_in_window 1; button .b; pack .b; update; focus .b; update; set m .__tk__messagebox; list", "" },
         // A frame of the class Dialog over a scrim in ".", with the grab and the focus on the default button.
         .{ "after 10 {set c [list [winfo class $m] [winfo toplevel $m] [winfo manager $m] [winfo manager ${m}__scrim] [grab current] [focus] [$m.__title cget -text]]; event generate [focus] <Key-Tab>; set f2 [focus]; event generate [focus] <Key-Return>}; tk_messageBox -type yesnocancel -default no -title Hello -message hi", "cancel" },
-        .{ "list $c $f2", "{Dialog . place place .__tk__messagebox .__tk__messagebox.bot.no Hello} .__tk__messagebox.bot.cancel" },
+        .{ "list $c $f2", "{Dialog . place place .__tk__messagebox .__tk__messagebox.no Hello} .__tk__messagebox.cancel" },
         // After the answer, the dialog, its scrim, and the grab are gone, and the focus is back.
         .{ "list [winfo exists $m] [winfo exists ${m}__scrim] [grab current] [focus]", "0 0 {} .b" },
         .{ "after 10 {event generate [focus] <Key-Escape>}; tk_messageBox -type yesno -message hi", "no" },

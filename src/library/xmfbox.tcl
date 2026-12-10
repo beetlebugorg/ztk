@@ -36,10 +36,14 @@ proc ::tk::MotifFDialog {type args} {
     set dataName __tk_filedialog
     upvar #0 ::tk::dialog::file::$dataName data
     set w [MotifFDialog_Create $dataName $type $args]
+    # The end of the wait destroys the dialog, and with it its array, so
+    # the type variable and the filters are read before.
+    set typevar $data(-typevariable)
+    set filters $data(filters)
     set r [::ztk::dialog::Wait $w $data(sEnt)]
-    if {$r ne "" && $data(-typevariable) ne "" && [llength $data(filters)]} {
-        upvar #0 $data(-typevariable) tv
-        set tv [lindex [dict keys $data(filters)] 0]
+    if {$r ne "" && $typevar ne "" && [llength $filters]} {
+        upvar #0 $typevar tv
+        set tv [lindex [dict keys $filters] 0]
     }
     return $r
 }
