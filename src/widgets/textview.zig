@@ -710,6 +710,11 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         const lw: i64 = if (wraps) @min(pl.dl.w, c.x + c.w - (c.x + pl.dl.x - xoff)) else pl.dl.w;
         return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, @max(lw, 0), @min(pl.dl.h, bottom - top), pl.dl.ascent });
     }
+    // An elided character before the first character that shows on its
+    // display line has no indent and no width, as in Tk (textDisp-32.2).
+    if (d.buf.tags.elided(p) and tl.xOf(w, pl.dl, pl.ch, a) == tl.xOf(w, pl.dl, pl.dl.c0, a)) {
+        return try intsValue(it.alloc(), &.{ c.x - xoff, top, 0, @min(pl.dl.h, bottom - top) });
+    }
     // An embed gives the box of its window or image.
     // As a character, an embed at the end of a wrapped display line
     // reaches the right edge, and the edges of the window cut it off.

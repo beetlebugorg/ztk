@@ -1,0 +1,1 @@
+In a text, `-lmargin1` comes from the first character of a line that is not elided, `INDEX + 0 displaychars` of an elided character is the next character that shows, and the box of an elided character at the start of a display line has no indent and no width, as in Tk.

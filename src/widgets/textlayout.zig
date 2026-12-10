@@ -32,8 +32,9 @@
 //!
 //! The paragraph options (the margins, the spacing, `-wrap`, and
 //! `-tabs`) come from the tags of the first character of the line, and
-//! else from the widget. `-lmargin2`, `-spacing2`, and `-justify` come
-//! from the first character of each display line that is not elided. A
+//! else from the widget. `-lmargin1`, `-lmargin2`, `-spacing2`, and
+//! `-justify` come from the first character of each display line that is
+//! not elided. A
 //! tab of a display line that is not justified left has no width. `-spacing1` goes above the first display
 //! line, `-spacing2` between display lines, and `-spacing3` below the
 //! last one.
@@ -135,7 +136,6 @@ pub fn charOf(head: u32, starts: []const u32, p: Pos) u32 {
 pub const Wrap = enum(u8) { char = 0, none = 1, word = 2 };
 
 const ParaOpts = struct {
-    lm1: i32 = 0,
     rm: i32 = 0,
     sp1: i32 = 0,
     sp3: i32 = 0,
@@ -166,7 +166,6 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
     const start: Pos = .{ .line = line, .ch = 0 };
     for (d.buf.tags.order.items) |tag| {
         if (!tag.has(start)) continue;
-        if (pixelsOf(tag.get(T.lmargin1))) |v| o.lm1 = v;
         if (pixelsOf(tag.get(T.rmargin))) |v| o.rm = v;
         if (pixelsOf(tag.get(T.spacing1))) |v| o.sp1 = v;
         if (pixelsOf(tag.get(T.spacing3))) |v| o.sp3 = v;
@@ -181,9 +180,10 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
 }
 
 /// The options of a display line that come from its first character
-/// that is not elided, as in Tk: `-lmargin2`, `-spacing2`, and `-justify` (left, center,
+/// that is not elided, as in Tk: `-lmargin1` (of the first display line),
+/// `-lmargin2`, `-spacing2`, and `-justify` (left, center,
 /// right as 0, 1, 2).
-const DLineOpts = struct { lm2: i32 = 0, sp2: i32, justify: u8 = 0 };
+const DLineOpts = struct { lm1: i32 = 0, lm2: i32 = 0, sp2: i32, justify: u8 = 0 };
 
 /// The first character in `c0..c1` that is not elided, or `c0`.
 fn firstShown(runs: []const Run, chars: []const Char, c0: u32, c1: u32) u32 {
@@ -198,6 +198,7 @@ fn dlineOpts(w: *Widget, at: Pos) DLineOpts {
     var o: DLineOpts = .{ .sp2 = text.int(w, "-spacing2") };
     for (text.data(w).buf.tags.order.items) |tag| {
         if (!tag.has(at)) continue;
+        if (pixelsOf(tag.get(T.lmargin1))) |v| o.lm1 = v;
         if (pixelsOf(tag.get(T.lmargin2))) |v| o.lm2 = v;
         if (pixelsOf(tag.get(T.spacing2))) |v| o.sp2 = v;
         if (tag.get(T.justify) == .word) o.justify = tag.get(T.justify).word;
@@ -508,7 +509,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     var first = true;
     while (true) {
         const lo = dlineOpts(w, posAt(line, starts, firstShown(runs, chars, d0, n)));
-        const margin: f32 = @floatFromInt(if (first) o.lm1 else lo.lm2);
+        const margin: f32 = @floatFromInt(if (first) lo.lm1 else lo.lm2);
         var x = margin;
         var i = d0;
         var brk: ?u32 = null;
