@@ -1,0 +1,1 @@
+- **Wrap of long words:** in a canvas text item and in each other wrapped text, a word wider than the wrap width breaks between characters, so no line is wider than the width.
