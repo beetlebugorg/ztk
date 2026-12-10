@@ -48,7 +48,7 @@ test "inject: bad arguments" {
     try h.init();
     defer h.deinit();
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::inject .nope motion 1 1"));
-    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, touch, key, text, url, or file", try h.evalError("ztk::inject . jump"));
+    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, touch, key, text, url, file, or dialog", try h.evalError("ztk::inject . jump"));
     try t.expectEqualStrings("bad keysym \"nosuch\"", try h.evalError("ztk::inject . key nosuch"));
     try t.expectEqualStrings("expected number but got \"a\"", try h.evalError("ztk::inject . motion a 1"));
 }

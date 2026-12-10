@@ -416,6 +416,16 @@ pub fn injectUrl(w: Widget, url: []const u8) Error!void {
 pub fn injectFile(w: Widget, file: []const u8) Error!void {
     return w.run(calls.inject_file, types.FileArg{ .file = file });
 }
+/// Sets the answer of the next modal dialog, on the headless backend
+/// (`ztk::inject dialog`).
+pub fn injectDialog(w: Widget, answer: []const u8) Error!void {
+    return w.run(calls.inject_dialog, types.AnswerArg{ .answer = answer });
+}
+/// Makes the next modal dialog give the answer of its cancel, on the
+/// headless backend (`ztk::inject dialog`).
+pub fn injectDialogCancel(w: Widget) Error!void {
+    return w.run(calls.inject_dialog_cancel, .{});
+}
 /// Moves an option of the widget to a value over a time, and gives the
 /// id of the animation (`ztk::animate`).
 pub fn animate(w: Widget, a: types.AnimateArgs) Error![]const u8 {

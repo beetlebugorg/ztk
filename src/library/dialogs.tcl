@@ -142,7 +142,8 @@ proc ::ztk::dialog::Cycle {from dir} {
 # Shows a dialog: the grab, the focus, and the wait for the answer.
 # Gives the answer, and deletes the dialog. An error of the wait also
 # releases the grab and deletes the dialog, and then goes to the caller.
-proc ::ztk::dialog::Wait {w focus} {
+# $multiple is 1 for an open with -multiple, whose answer is a list.
+proc ::ztk::dialog::Wait {w focus {multiple 0}} {
     variable answer
     variable traps
     set answer "\0"
@@ -189,6 +190,18 @@ proc ::ztk::dialog::Wait {w focus} {
         bind $w <Destroy> +[list ::ztk::dialog::Gone $w %W]
     }
     if {$focus ne "" && [winfo exists $focus]} { focus $focus }
+    # The answer of `ztk::inject TOP dialog` (src/inject.zig) ends the
+    # wait at once. With no value, the dialog gives the answer of its cancel.
+    if {[info exists ::ztk::priv::dialog_answer]} {
+        set v $::ztk::priv::dialog_answer
+        unset ::ztk::priv::dialog_answer
+        if {[llength $v] == 0} {
+            catch {$w.__cancel invoke}
+            if {$answer eq "\0"} { set answer "" }
+        } else {
+            set answer [expr {$multiple ? $v : [lindex $v 0]}]
+        }
+    }
     set code [catch {
         while {$answer eq "\0"} {
             vwait ::ztk::dialog::answer
@@ -894,7 +907,7 @@ proc ::ztk::dialog::FileDialog {kind args} {
         }
     }
     set w [FileBox [dict get $opts -parent] [dict get $opts -title]]
-    set r [Wait $w $w.name.e]
+    set r [Wait $w $w.name.e [expr {$kind eq "open" && [dict get $opts -multiple]}]]
     if {$r ne "" && [dict exists $opts -typevariable] && [dict get $opts -typevariable] ne "" && [llength $filters]} {
         upvar #0 [dict get $opts -typevariable] tv
         set tv [lindex [dict keys $filters] $fd(filter)]

@@ -4,7 +4,7 @@
 
 package ztk
 
-// Input as the system gives it: the pointer, the buttons, the wheel, the keys, typed text, and the opening of a URL or a file.
+// Input as the system gives it: the pointer, the buttons, the wheel, the keys, typed text, the opening of a URL or a file, and the answer of a dialog.
 
 /*
 #include <stdlib.h>
@@ -243,5 +243,36 @@ func (w Widget) InjectFile(file string) error {
 		return u.queue(op_inject_file, uint64(h), uint64(uintptr(unsafe.Pointer(fileC))))
 	}
 	err = u.check(C.ztk_inject_file(u.abi(), h, fileC))
+	return err
+}
+
+// InjectDialog sets the answer of the next modal dialog, such as a path or a button name; headless backend only (ztk::inject dialog).
+func (w Widget) InjectDialog(answer string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	answerC := u.sc.str(answer)
+	if u.bat != nil {
+		return u.queue(op_inject_dialog, uint64(h), uint64(uintptr(unsafe.Pointer(answerC))))
+	}
+	err = u.check(C.ztk_inject_dialog(u.abi(), h, answerC))
+	return err
+}
+
+// InjectDialogCancel makes the next modal dialog give the answer of its cancel; headless backend only (ztk::inject dialog).
+func (w Widget) InjectDialogCancel() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_inject_dialog_cancel, uint64(h))
+	}
+	err = u.check(C.ztk_inject_dialog_cancel(u.abi(), h))
 	return err
 }

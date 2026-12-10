@@ -18,7 +18,7 @@ command tk_getSaveFile {
 
         - On Windows and macOS, and on Linux with Wayland, the dialog is the file dialog of the platform. On Wayland it comes from the file chooser portal of the desktop.
         - The other backends, also iOS, show a dialog that ztk draws with its widgets: a list of the folder, a field for the name, and a combobox of the file types.
-        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel. With `ZTK_FILE_DIALOGS=0` in the environment, it shows the dialog that ztk draws, as the test suite of Tk needs.
+        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel. `ztk::inject . dialog PATH` sets the answer of the next dialog. With `ZTK_FILE_DIALOGS=0` in the environment, it shows the dialog that ztk draws, as the test suite of Tk needs.
         - In the web build, an app that runs from a URL has no file dialogs: the command does not exist.
 
         The dialog that ztk draws has the names of Tk: it is `__tk_filedialog` under the parent, and the array `::tk::dialog::file::__tk_filedialog` has its buttons `okBtn` and `cancelBtn` and its entry `ent`.
@@ -33,6 +33,10 @@ command tk_getSaveFile {
     example {
         tk_getSaveFile -title "Save the script" -filetypes {{Tcl .tcl} {All *}}
     } {} -note {The headless backend answers with a cancel.}
+    example {
+        ztk::inject . dialog /home/ada/report.md
+        tk_getSaveFile -initialfile report.md
+    } /home/ada/report.md -note {The headless backend gives the answer of `ztk::inject`.}
     error {tk_getSaveFile -name a.txt} {bad option "-name": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typevariable} NONE -note {The list of the headless backend, which has the options of a dialog of the platform.}
     error {tk_getSaveFile -title} {value for "-title" missing} NONE
     option -confirmoverwrite {

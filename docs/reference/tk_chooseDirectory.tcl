@@ -17,7 +17,7 @@ command tk_chooseDirectory {
         - On Windows and macOS, and on Linux with Wayland, the dialog is the file dialog of the platform. On Wayland it comes from the file chooser portal of the desktop.
         - On iOS, the dialog is the document picker of iOS for a folder. A folder of the Files app is out of the root folder of the file commands, so the app gets a copy of the folder, with its files and subfolders, in a new folder of `ztk-files` of `tk appdata`, and the command gives the path of the copy. `-initialdir` and `-title` have no effect there.
         - The other backends show a dialog that ztk draws with its widgets: a list of the folder and a field for the name of a folder in it. The field starts with the path of the folder that the dialog shows, and with an empty field OK gives no folder, as in Tk.
-        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel. With `ZTK_FILE_DIALOGS=0` in the environment, it shows the dialog that ztk draws, as the test suite of Tk needs.
+        - The headless backend has a fake dialog of the platform for the tests. With no answer from the test, it gives an empty string at once, as a cancel. `ztk::inject . dialog PATH` sets the answer of the next dialog. With `ZTK_FILE_DIALOGS=0` in the environment, it shows the dialog that ztk draws, as the test suite of Tk needs.
         - In the web build, an app that runs from a URL has no file dialogs: the command does not exist.
 
         The dialog that ztk draws has the names of Tk: it is `__tk_choosedir` under the parent, and the array `::tk::dialog::file::__tk_choosedir` has its buttons `okBtn` and `cancelBtn` and its entry `ent`.

@@ -27,6 +27,7 @@ const ztcl = @import("ztcl");
 const paths = @import("scriptpaths.zig");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
+const answer_var = @import("inject.zig").answer_var;
 const Value = ztcl.Value;
 
 const open_options = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-multiple", "-parent", "-title", "-typevariable" };
@@ -129,6 +130,15 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
     }
     if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0) return it.fail("the file dialogs need the file capability", .{});
     if (opts.parent == null) opts.parent = app.window;
+    // The answer of `ztk::inject TOP dialog` (inject.zig) in place of the dialog.
+    if (try it.getVarOpt(answer_var)) |v| {
+        const items = try it.list(v);
+        const got = a.alloc(Value, items.len) catch return error.OutOfMemory;
+        for (items, got) |x, *g| g.* = .{ .str = try a.dupe(u8, try it.str(x)) };
+        _ = it.unsetVar(answer_var) catch {};
+        if (kind == .open and opts.multiple) return ztcl.value.newList(a, got);
+        return if (got.len == 0) Value.empty else got[0];
+    }
     const result = app.platform.fileDialog(app.gpa, &opts) orelse return Value.empty;
     defer result.deinit(app.gpa);
     if (typevar) |name| if (result.filter) |f| if (f < opts.filters.len) {

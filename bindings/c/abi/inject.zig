@@ -178,3 +178,30 @@ fn inject_fileRun(ui: *Ui, w: u64, file: [*:0]const u8) ztk.abi.Error!void {
     try out.add(try words.own(ui, file));
     try ui.run(out.items());
 }
+
+export fn ztk_inject_dialog(ui: *Ui, w: u64, answer: [*:0]const u8) c_int {
+    inject_dialogRun(ui, w, answer) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn inject_dialogRun(ui: *Ui, w: u64, answer: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::inject" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "dialog" });
+    try out.add(try words.own(ui, answer));
+    try ui.run(out.items());
+}
+
+export fn ztk_inject_dialog_cancel(ui: *Ui, w: u64) c_int {
+    inject_dialog_cancelRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn inject_dialog_cancelRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::inject" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "dialog" });
+    try ui.run(out.items());
+}

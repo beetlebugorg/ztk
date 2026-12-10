@@ -13,6 +13,7 @@ ztk::inject PATHNAME key KEYSYM ?press|release? ?-state MODS?
 ztk::inject PATHNAME text STRING ?-state MODS?
 ztk::inject PATHNAME url URL
 ztk::inject PATHNAME file PATH
+ztk::inject PATHNAME dialog ?VALUE ...?
 ```
 
 ## Arguments
@@ -28,6 +29,7 @@ ztk::inject PATHNAME file PATH
 | `text STRING` | form | | Sends the text as a commit of an input method: a press and a release of the keysym of each character. |
 | `url URL` | form | | Opens the URL in the app, as a link of a URL scheme of the app does: `<<OpenURL>>` on `.` ([Open a link or a file](../platforms/phones.md#open-a-link-or-a-file-in-the-app)). |
 | `file PATH` | form | | Opens the file of the host `PATH` in the app, as the system does: `<<OpenFile>>` on `.`. |
+| `dialog ?VALUE ...?` | form | the cancel | The answer of the next modal dialog, on the headless backend only: `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory`, `tk_messageBox`, `tk_chooseColor`, and `tk_dialog`. The dialog gives the first `VALUE` at once, or the list of the values for `tk_getOpenFile -multiple 1`. With no `VALUE`, it gives the answer of its cancel: an empty string, or the cancel button of a message box. |
 | `-state` | integer | 0 | The modifier bits, as `-state` of `event generate`. It goes at the end of each form. |
 
 The dispatcher does the hit test, the hover state, `<Enter>` and `<Leave>`, the grab, the focus, and the click count, as for a real event. So a press and a release on a button invoke it.
@@ -42,7 +44,8 @@ An empty string.
 |---|---|
 | `bad window path name "W"` | No widget has the name. |
 | `window "W" is not shown` | The toplevel has no window. |
-| `bad form "X": must be motion, press, release, wheel, pan, key, text, url, or file` | An unknown form. |
+| `bad form "X": must be motion, press, release, wheel, pan, touch, key, text, url, file, or dialog` | An unknown form. |
+| `ztk::inject dialog needs the headless backend` | `dialog` on another backend. |
 | `bad keysym "X"` | `key` with an unknown keysym. |
 | `bad key action "X": must be press or release` | `key` with a third word other than `press` or `release`. |
 | `the text is not valid UTF-8` | `text` with bytes that are not UTF-8. |
@@ -61,6 +64,8 @@ An empty string.
 | iOS, Android | Yes |
 | Headless | Yes |
 
+`dialog` works on the headless backend only, for tests and for the examples of the docs.
+
 ## Example
 
 ```tcl
@@ -74,6 +79,13 @@ ztk::inject . motion $x $y
 ztk::inject . press 1 $x $y
 ztk::inject . release 1 $x $y
 set n
+```
+
+The answer of a message box:
+
+```tcl
+ztk::inject . dialog no
+tk_messageBox -type yesno -message "Save the changes?"
 ```
 
 ## See also

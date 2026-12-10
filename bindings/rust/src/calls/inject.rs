@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
-//! Input as the system gives it: the pointer, the buttons, the wheel, the keys, typed text, and the opening of a URL or a file.
+//! Input as the system gives it: the pointer, the buttons, the wheel, the keys, typed text, the opening of a URL or a file, and the answer of a dialog.
 
 use crate::abi_gen::*;
 use crate::*;
@@ -188,6 +188,22 @@ impl Widget {
         let file = keep.arg(file);
         check(u, unsafe { ztk_inject_file(u, h, file) })
     }
+
+    /// Sets the answer of the next modal dialog, such as a path or a button name; headless backend only (ztk::inject dialog).
+    pub fn inject_dialog(&self, answer: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let answer = keep.arg(answer);
+        check(u, unsafe { ztk_inject_dialog(u, h, answer) })
+    }
+
+    /// Makes the next modal dialog give the answer of its cancel; headless backend only (ztk::inject dialog).
+    pub fn inject_dialog_cancel(&self) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_inject_dialog_cancel(u, h) })
+    }
 }
 
 extern "C" {
@@ -199,4 +215,6 @@ extern "C" {
     fn ztk_inject_text(ui: *mut ZtkUi, w: u64, text: *const c_char, o: *const CTypedText) -> c_int;
     fn ztk_inject_url(ui: *mut ZtkUi, w: u64, url: *const c_char) -> c_int;
     fn ztk_inject_file(ui: *mut ZtkUi, w: u64, file: *const c_char) -> c_int;
+    fn ztk_inject_dialog(ui: *mut ZtkUi, w: u64, answer: *const c_char) -> c_int;
+    fn ztk_inject_dialog_cancel(ui: *mut ZtkUi, w: u64) -> c_int;
 }

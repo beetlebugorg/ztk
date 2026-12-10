@@ -23,6 +23,7 @@
 //!     ztk::inject top text string
 //!     ztk::inject top url URL          (the system opens a URL of the app)
 //!     ztk::inject top file PATH        (the system opens a file in the app)
+//!     ztk::inject top dialog ?VALUE ...?   (the answer of the next dialog)
 //!
 //! `-state mods` after the form gives the modifier bits, as for
 //! `event generate`. `key` with no third word gives a press and a
@@ -32,6 +33,14 @@
 //! it: the core makes the pointer of the first finger, a tap, a pan of a
 //! view, and the events `<<TouchBegan>>`, `<<TouchMoved>>`, and
 //! `<<TouchEnded>>` from it.
+//!
+//! `dialog` exists on the headless backend only. It sets the variable
+//! `answer_var` to the list of the values, and the next modal dialog takes
+//! it in place of a user: the file dialogs of the backend (filedialog.zig)
+//! and each dialog that ztk draws (`::ztk::dialog::Wait` of
+//! library/dialogs.tcl). The dialog gives the first value, or the list of
+//! the values for an open with `-multiple`. With no value the dialog gives
+//! the answer of its cancel.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -43,7 +52,10 @@ const keysym = @import("base/keysym.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
 
-const usage = "ztk::inject toplevel motion|press|release|wheel|pan|touch|key|text|url|file ?arg ...? ?-state mods?";
+const usage = "ztk::inject toplevel motion|press|release|wheel|pan|touch|key|text|url|file|dialog ?arg ...? ?-state mods?";
+
+/// The variable with the answer of the next dialog (`dialog`).
+pub const answer_var = "::ztk::priv::dialog_answer";
 
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::inject", cmdInject);
@@ -112,12 +124,15 @@ fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     } else if (eq(u8, form, "url") or eq(u8, form, "file")) {
         if (args.len != 1) return it.fail("wrong # args: should be \"ztk::inject toplevel {s} {s}\"", .{ form, if (eq(u8, form, "url")) "URL" else "PATH" });
         app.handleEvent(.{ .open = .{ .text = try it.str(args[0]), .file = eq(u8, form, "file") } });
+    } else if (eq(u8, form, "dialog")) {
+        if (!eq(u8, app.platform.vtable.name, "headless")) return it.fail("ztk::inject dialog needs the headless backend", .{});
+        try it.setVar(answer_var, try ztcl.value.newList(it.alloc(), args));
     } else if (eq(u8, form, "text")) {
         if (args.len != 1) return it.wrongArgs("ztk::inject toplevel text string");
         const text = try it.str(args[0]);
         if (!std.unicode.utf8ValidateSlice(text)) return it.fail("the text is not valid UTF-8", .{});
         app.handleEvent(.{ .commit = .{ .window = win, .text = text } });
-    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, pan, touch, key, text, url, or file", .{form});
+    } else return it.fail("bad form \"{s}\": must be motion, press, release, wheel, pan, touch, key, text, url, file, or dialog", .{form});
     return Value.empty;
 }
 
