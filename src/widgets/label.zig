@@ -142,7 +142,7 @@ fn traceWords(w: *const Widget, d: *const Data, verb: []const u8) [6]ztcl.Value 
     const script = widget.traceScript(a, trace_command, w.path);
     // A `ttk` widget also sees the unset: it shows empty text then, as
     // VarTraceProc of Ttk_TraceVariable (ttkTrace.c) does with TCL_TRACE_UNSETS.
-    const ops: []const u8 = if (w.class.ttk) "write unset" else "write";
+    const ops: []const u8 = if (w.class.ttk) "write unset" else varlink.ops;
     return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = d.var_name }, .{ .str = ops }, .{ .str = script } };
 }
 
@@ -515,6 +515,15 @@ pub fn cmdTextvar(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.C
     const w = app.find(try it.str(argv[1])) orelse return ztcl.Value.empty;
     if (w.class.traced_var != tracedVar) return ztcl.Value.empty;
     const d = dataOf(w);
+    if (!w.class.ttk and varlink.isUnset(it, argv)) {
+        // Tk makes the variable again, with the text that the label shows.
+        varlink.revive(w, d.var_name, trace_command);
+        if (w.life != .alive or app.closing) return ztcl.Value.empty;
+        const name = it.alloc().dupe(u8, d.var_name) catch return ztcl.Value.empty;
+        const shown = it.alloc().dupe(u8, d.shown) catch return ztcl.Value.empty;
+        varlink.write(w, name, shown) catch {};
+        return ztcl.Value.empty;
+    }
     readVariable(w, d);
     // A `ttk` widget shows empty text for a variable that is unset, and
     // traces it again: Tcl drops the traces of an unset variable, and

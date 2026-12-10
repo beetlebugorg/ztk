@@ -296,6 +296,64 @@ pub fn formatDouble(a: std.mem.Allocator, v: f64) ![]const u8 {
     return std.fmt.allocPrint(a, "{d}", .{v});
 }
 
+/// True for a class with the option table of Tk: a screen distance reads
+/// back as the script gave it (`6m` stays `6m`), and an option error adds
+/// the line `(processing "-x" option)` to `errorInfo`. The scope is Button,
+/// Label, Checkbutton, and Radiobutton on purpose: the classes that
+/// `button.test` covers. The rules are general in Tk (Tk_SetOptions and
+/// Tk_InitOptions, generic/tkConfig.c), so the other classic widgets are a
+/// follow-up.
+pub fn optionTable(w: *const Widget) bool {
+    if (w.class.ttk) return false;
+    for ([_][]const u8{ "Button", "Label", "Checkbutton", "Radiobutton" }) |c| {
+        if (std.mem.eql(u8, c, w.class.tk_class)) return true;
+    }
+    return false;
+}
+
+/// The text of an option once the pending pairs are stored: the last
+/// pending value, else the stored one.
+fn effectiveText(w: *const Widget, pending: []const Pending, name: []const u8) ?[]const u8 {
+    var k = pending.len;
+    while (k > 0) {
+        k -= 1;
+        if (std.mem.eql(u8, w.class.specs[pending[k].index].name, name)) return pending[k].text;
+    }
+    if (maybe(w, name)) |sl| if (sl.set) return sl.text;
+    return null;
+}
+
+/// Checks the size options of a classic button after its pairs are read,
+/// before any is stored. With an image or a bitmap the size is a screen
+/// distance, else an integer, and each configure checks it again. Follows
+/// ConfigureButton in generic/tkButton.c of Tk 8.6.16 (docs/references/tk.md).
+fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.Error!void {
+    var touched = false;
+    for (pending) |p| {
+        const n = w.class.specs[p.index].name;
+        if (std.mem.eql(u8, n, "-width") or std.mem.eql(u8, n, "-height") or std.mem.eql(u8, n, "-image") or std.mem.eql(u8, n, "-bitmap")) touched = true;
+    }
+    if (!touched) return;
+    var pic = false;
+    for ([_][]const u8{ "-image", "-bitmap" }) |n| {
+        if (effectiveText(w, pending, n)) |t| if (t.len > 0) {
+            pic = true;
+        };
+    }
+    for ([_][]const u8{ "-width", "-height" }) |n| {
+        const t = effectiveText(w, pending, n) orelse continue;
+        if (t.len == 0) continue;
+        const ok = if (pic) parsePixels(t, w.app.scaling) != null else if (std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0)) |_| true else |_| false;
+        if (ok) continue;
+        const r = if (pic)
+            failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{t})
+        else
+            failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{t});
+        it.startContext("\n    (processing {s} option)", .{n});
+        return r;
+    }
+}
+
 /// Parses the text of one option. On a bad value it sets the message of
 /// `wish` and returns `error.TclError`. A screen distance returns its
 /// normalized text in `norm`.
@@ -334,6 +392,16 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .synonym => return .none,
         .int => {
+            // The size of a button with a picture is in screen distances.
+            // `checkButtonSize` fails a distance with no picture, once all
+            // pairs of the call are read.
+            if (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0)) |v| return .{ .int = v } else |_| {}
+            if (optionTable(w) and (std.mem.eql(u8, spec.name, "-width") or std.mem.eql(u8, spec.name, "-height"))) {
+                if (parsePixels(text, w.app.scaling)) |px| return .{ .int = @intCast(px) };
+                // A bad text fails in `checkButtonSize`, with the message of
+                // the case: integer, or screen distance.
+                return .{ .int = 0 };
+            }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
                 return failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{text});
             return .{ .int = v };
@@ -345,7 +413,8 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
                 norm.* = "0";
                 return .{ .pixels = 0 };
             }
-            if (!spec.keep_text) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+            // The option table of these classes keeps the text of the script.
+            if (!spec.keep_text and !optionTable(w)) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
             return .{ .pixels = v };
         },
         .color => {
@@ -706,7 +775,11 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
             else => try it.str(pairs[k + 1]),
         };
         var norm: []const u8 = text;
-        const parsed = try parseValue(w, it, specs[i], text, &norm);
+        const parsed = parseValue(w, it, specs[i], text, &norm) catch |e| {
+            // Tk_SetOptions in generic/tkConfig.c adds the word as typed.
+            if (e == error.TclError and optionTable(w) and !w.app.dbg.from_db) it.startContext("\n    (processing \"{s}\" option)", .{name[0..@min(name.len, 40)]});
+            return e;
+        };
         if (w.class.ttk) try checkTtk(w, it, specs[i].name, norm);
         if (pending.items.len == pending.capacity) {
             // Past the buffer, the list moves to the allocator of the call.
@@ -717,6 +790,7 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed });
     }
     if (pending.items.len == 0) return;
+    if (optionTable(w)) try checkButtonSize(w, it, pending.items);
     var changed_buf: [16]usize = undefined;
     const changed = if (pending.items.len <= changed_buf.len) changed_buf[0..pending.items.len] else try a.alloc(usize, pending.items.len);
     const rec = w.app.dbg.sources;

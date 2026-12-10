@@ -477,7 +477,8 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
     const it = app.it;
     const w = try create(app, class, path);
     // The option database gives the values that the script does
-    // not give. A bad value of the database is left out.
+    // not give. A bad value of the database is left out, except in a class
+    // with the option table of Tk.
     if (app.option_db.entries.items.len > 0) {
         const a = it.alloc();
         app.dbg.from_db = true;
@@ -494,6 +495,11 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
                     destroy(w);
                     return e;
                 }
+                // A class with the option table of Tk fails on a bad value.
+                if (e != error.TclError or !options.optionTable(w)) continue;
+                it.startContext("\n    (database entry for \"{s}\" in widget \"{s}\")", .{ sp.name, w.path });
+                destroy(w);
+                return e;
             };
         }
     }

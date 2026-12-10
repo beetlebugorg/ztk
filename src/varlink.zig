@@ -15,7 +15,34 @@ const Value = ztcl.Value;
 fn words(w: *const Widget, name: []const u8, command: []const u8, verb: []const u8) [6]Value {
     const a = w.app.it.alloc();
     const script = widget.traceScript(a, command, w.path);
-    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, .{ .str = script } };
+    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = name }, .{ .str = opsOf(command) }, .{ .str = script } };
+}
+
+/// The operations of a link trace. A label, a checkbutton, or a
+/// radiobutton also watches `unset`: an unset removes the traces of the
+/// variable, so its handler adds the link again (`revive`).
+pub const ops = "write unset";
+
+fn opsOf(command: []const u8) []const u8 {
+    if (std.mem.eql(u8, command, "::ztk::priv::textvar") or std.mem.eql(u8, command, "::ztk::priv::checkvar")) return ops;
+    return "write";
+}
+
+/// True when the arguments of a trace call (`command path name1 name2 op`) are an unset.
+pub fn isUnset(it: *ztcl.Interp, argv: []const Value) bool {
+    if (argv.len < 5) return false;
+    const op = it.str(argv[4]) catch return false;
+    return std.mem.eql(u8, op, "unset");
+}
+
+/// Adds the trace of a link again after an unset of its variable. Tk does
+/// this in ButtonTextVarProc and ButtonVarProc (generic/tkButton.c, Tk
+/// 8.6.16) only when TCL_INTERP_DESTROYED is not set. A closing app or a
+/// widget that is not alive makes no trace and no variable.
+pub fn revive(w: *Widget, name: []const u8, command: []const u8) void {
+    if (w.app.closing or w.life != .alive) return;
+    remove(w, name, command);
+    add(w, name, command) catch {};
 }
 
 /// Adds the write trace of a link.
@@ -42,7 +69,23 @@ pub fn read(w: *Widget, name: []const u8) ?[]const u8 {
     return it.alloc().dupe(u8, s) catch null;
 }
 
+/// The name of the link as the script gave it, or `global` when no
+/// variable option of the widget has it. A `-textvariable ::x` stays
+/// `::x`, and `x` stays `x`.
+fn scriptName(w: *const Widget, global: []const u8) []const u8 {
+    for (w.class.specs, 0..) |s, i| {
+        if (s.type != .variable) continue;
+        const t = w.opts[i].text;
+        if (t.len == 0) continue;
+        const bare = if (std.mem.startsWith(u8, global, "::")) global[2..] else global;
+        if (std.mem.eql(u8, t, global) or std.mem.eql(u8, t, bare)) return t;
+    }
+    return global;
+}
+
 /// Sets the variable. Its traces run, and they can delete the widget.
+/// The write goes through the global frame with the name of the script, so
+/// that an error message shows the name as Tk does.
 pub fn write(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
     const it = w.app.it;
     if (name.len == 0) return;

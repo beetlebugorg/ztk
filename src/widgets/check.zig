@@ -70,7 +70,7 @@ fn specList(comptime radio: bool) []const Spec {
         .{ .name = "-padx", .db_name = "padX", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .padx },
         .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .pady },
         .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
-        .{ .name = "-selectcolor", .db_name = "selectColor", .db_class = "Background", .type = .color, .default = "#ffffff" },
+        .{ .name = "-selectcolor", .db_name = "selectColor", .db_class = "Background", .type = .color, .default = "#ffffff", .allow_empty = true },
         .{ .name = "-selectimage", .db_name = "selectImage", .db_class = "SelectImage", .type = .image, .allow_empty = true },
         .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
         .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
@@ -385,7 +385,11 @@ fn measure(w: *Widget) geom.Size {
     const has_text = label.text(w).len > 0;
     // An image that shows takes the place of the text, so it gets the gap too.
     const shows_image = label.contentSize(w, &w.style).show_image;
-    size.w = num.add(size.w, ind.w + if (has_text or shows_image) gap(w) else 0);
+    // A set `-width` gives the same size for each text, so the gap stays.
+    // In TkpComputeButtonGeometry (unix/tkUnixButton.c, Tk 8.6.16) the
+    // text case gives indicatorSpace = diameter + avgWidth for any text.
+    const fixed = options.get(w, "-width").value == .int and options.get(w, "-width").value.int > 0;
+    size.w = num.add(size.w, ind.w + if (has_text or shows_image or fixed) gap(w) else 0);
     const ins = paint.insets(&w.style);
     size.h = @max(size.h, num.add(ind.h, ins.vertical()));
     return size;
@@ -584,6 +588,8 @@ fn cmdCheckvar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (argv.len < 2) return Value.empty;
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     if (w.class.traced_var2 != selVar) return Value.empty;
+    if (varlink.isUnset(it, argv)) varlink.revive(w, ext(w).var_name, trace_command);
+    if (w.life == .dead) return Value.empty;
     sync(w);
     return Value.empty;
 }
