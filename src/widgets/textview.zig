@@ -49,8 +49,9 @@ pub const Heights = struct {
     dirty: bool = true,
     /// The content width of the heights. A new width clears them.
     width: i32 = -1,
-    /// The widest line that a layout measured.
-    max_w: i32 = 0,
+    /// The generation of the images at the last layout of the lines with
+    /// an embedded image.
+    images: u32 = 0,
 
     pub fn deinit(hs: *Heights, gpa: std.mem.Allocator) void {
         hs.h.deinit(gpa);
@@ -116,12 +117,35 @@ fn ensureSize(w: *Widget) void {
         hs.h.resize(gpa, n) catch return;
         @memset(hs.h.items, -1);
         hs.width = avail;
-        hs.max_w = 0;
         hs.dirty = true;
         textsync.measureLater(w);
         // A width of -1 asks for new heights after a change of the tags.
         if (old_width >= 0 and old_width != avail) textdebug.relayoutAll(w);
     }
+}
+
+/// `count -update`: lays out the lines from `first` to `last` that have
+/// an estimate, and each line of the range with an embedded window or
+/// image, whose size can change with no edit of the text.
+pub fn measureRange(w: *Widget, first: u32, last: u32) void {
+    if (!w.alive()) return;
+    w.app.ensureStyle(w);
+    ensure(w);
+    const d = text.data(w);
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const end = @min(last + 1, @as(u32, @intCast(d.view.h.items.len)));
+    var line = @max(first, d.buf.first);
+    while (line < end) : (line += 1) {
+        if (d.view.h.items[line] >= 0) continue;
+        _ = layoutLine(w, line, arena.allocator()) catch break;
+        if (line % 256 == 0) _ = arena.reset(.retain_capacity);
+    }
+    for (d.embeds.items) |e| {
+        if (e.pos.line < first or e.pos.line > last) continue;
+        _ = layoutLine(w, e.pos.line, arena.allocator()) catch break;
+    }
+    sync(w);
 }
 
 /// Lays out up to `budget` lines that have an estimate, from the first
@@ -226,7 +250,6 @@ pub fn layoutLine(w: *Widget, line: u32, a: std.mem.Allocator) !tl.Para {
             for (hs.ys.items[line + 1 ..]) |*y| y.* += p.h - old;
         }
     }
-    d.view.max_w = @max(d.view.max_w, p.w);
     return p;
 }
 
@@ -234,10 +257,32 @@ pub fn layoutLine(w: *Widget, line: u32, a: std.mem.Allocator) !tl.Para {
 pub fn sync(w: *Widget) void {
     const d = text.data(w);
     const c = text.content(w);
-    d.vy.setSize(@floatFromInt(total(w)), @floatFromInt(c.h));
     const wv = options.get(w, "-wrap").value;
     const none = wv == .word and wv.word == 1;
-    d.vx.setSize(@floatFromInt(if (none) @max(d.view.max_w, c.w) else c.w), @floatFromInt(c.w));
+    const xw = if (none) @max(shownWidth(w), c.w) else c.w;
+    d.vy.setSize(@floatFromInt(total(w)), @floatFromInt(c.h));
+    d.vx.setSize(@floatFromInt(xw), @floatFromInt(c.w));
+}
+
+/// The width of the widest line in the window: the horizontal view of Tk
+/// counts the lines that show, so a long line out of the window does not
+/// count.
+fn shownWidth(w: *Widget) i32 {
+    const d = text.data(w);
+    const c = text.content(w);
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const yoff: i64 = @intFromFloat(@round(d.vy.pos));
+    const n = d.buf.lineCount();
+    var l = lineAt(w, @max(yoff, 0));
+    var widest: i32 = 0;
+    while (l < n and lineY(w, l) < yoff + c.h) : (l += 1) {
+        // The layout alone: the heights keep their values until a paint
+        // or `count -update`.
+        const p = tl.layout(w, l, d.view.width, arena.allocator()) catch break;
+        widest = @max(widest, p.w);
+    }
+    return widest;
 }
 
 fn report(w: *Widget) void {
@@ -504,11 +549,18 @@ pub fn see(w: *Widget, p0: Pos) void {
     const bot = top + pl.dl.h;
     const pos: i64 = @intFromFloat(@round(d.vy.pos));
     const ch: i64 = c.h;
+    // A line near the window gets the least scroll, and a far line goes
+    // to the middle of the window with its padding, as the tests of Tk
+    // show. Near is a third of the window, or three lines in a short
+    // window.
+    const near = @max(@divTrunc(ch, 3), 3 * @as(i64, pl.dl.h));
+    const pad: i64 = text.int(w, "-pady");
+    const middle = top - @divTrunc(ch + 2 * pad - pl.dl.h, 2);
     var to: ?i64 = null;
     if (top < pos) {
-        to = if (pos - top > @divTrunc(ch, 3)) top - @divTrunc(ch - pl.dl.h, 2) else top;
+        to = if (pos - top > near) middle else top;
     } else if (bot > pos + ch) {
-        to = if (bot - (pos + ch) > @divTrunc(ch, 3)) top - @divTrunc(ch - pl.dl.h, 2) else bot - ch;
+        to = if (bot - (pos + ch) > near) middle else bot - ch;
     }
     // A move of more than one view jumps, as in Tk: a glide over far
     // lines lays out each line on the way, and the text showed a wrong
@@ -547,8 +599,11 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
     const xoff: i64 = @intFromFloat(@round(d.vx.pos));
     const top = c.y + pl.line_y + pl.dl.y - yoff;
     if (top + pl.dl.h <= c.y or top >= c.y + c.h) return Value.empty;
+    // A line that the bottom of the window cuts off gives the part that
+    // shows, as in Tk.
+    const bottom: i64 = c.y + c.h;
     if (line) {
-        return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, pl.dl.w, pl.dl.h, pl.dl.ascent });
+        return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, pl.dl.w, @min(pl.dl.h, bottom - top), pl.dl.ascent });
     }
     // An embed gives the box of its window or image.
     if (textembed.at(w, p)) |e| for (pl.dl.pieces) |pc| if (pc.emb == e) {
@@ -568,7 +623,20 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         cw = 0;
     }
     if (x + cw <= c.x and !(cw == 0 and x == right)) return Value.empty;
-    return try intsValue(it.alloc(), &.{ x, top, cw, pl.dl.h });
+    // The right edge of the window cuts a character off, as in Tk.
+    cw = @min(cw, right - x);
+    // A character has the height of its font, from the baseline of the
+    // display line, as in Tk.
+    var y = top;
+    var h: i64 = pl.dl.h;
+    for (pl.dl.pieces) |pc| if (pc.c0 <= p.ch and p.ch < pc.c1 and pc.emb == null) {
+        const m = paint.fontMetrics(w.app, pc.attrs.font);
+        y = top + pl.dl.ascent - pc.attrs.offset - pc.ascent;
+        h = m.line_height;
+        break;
+    };
+    if (y >= bottom) return Value.empty;
+    return try intsValue(it.alloc(), &.{ x, y, cw, @min(h, bottom - y) });
 }
 
 // ---- Paint ----
@@ -584,6 +652,16 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, st);
     const d = text.data(w);
     const c = text.content(w);
+    // A change of an image gives its lines new heights, also out of the
+    // window, as the windows get in the arrange pass.
+    if (d.view.images != app.images.generation) {
+        d.view.images = app.images.generation;
+        var ia = std.heap.ArenaAllocator.init(app.gpa);
+        defer ia.deinit();
+        for (d.embeds.items) |e| if (e.kind == .image) {
+            _ = layoutLine(w, e.pos.line, ia.allocator()) catch break;
+        };
+    }
     sync(w);
     if (c.w <= 0 or c.h <= 0) {
         report(w);

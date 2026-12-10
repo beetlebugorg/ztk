@@ -7338,7 +7338,7 @@ textDisp.test	pass	textDisp-2.14
 textDisp.test	pass	textDisp-2.15	
 textDisp.test	fail	textDisp-2.16	code 0/0,2: {5 5 7 17} {5 22 7 17} {5 39 7 17} {5 56 7 17} | want: {5 5 7 17} {5 22 7 17} {61 39 7 17} {5 56 7 17}
 textDisp.test	fail	textDisp-2.17	code 0/0,2: {5 5 7 17} {5 22 7 17} {5 39 7 17} {5 56 7 17} | want: {5 5 7 17} {15 22 7 17} {5 39 7 17} {5 56 7 17}
-textDisp.test	fail	textDisp-2.18	code 0/0,2: {54 22 7 17} {68 39 7 17} | want: {26 22 7 17} {40 39 7 17}
+textDisp.test	pass	textDisp-2.18	
 textDisp.test	pass	textDisp-2.19	
 textDisp.test	fail	textDisp-2.20	code 0/0,2: {25 5 7 17} {15 22 7 17} {15 39 7 17} {25 56 7 17} | want: {25 5 7 17} {10 22 7 17} {15 39 7 17} {25 56 7 17}
 textDisp.test	pass	textDisp-2.21	
@@ -7356,8 +7356,8 @@ textDisp.test	pass	textDisp-4.1
 textDisp.test	pass	textDisp-4.2	
 textDisp.test	pass	textDisp-4.3	
 textDisp.test	pass	textDisp-4.4	
-textDisp.test	fail	textDisp-4.5	code 0/0,2: {5 22 7 17} {} {5 39 7 17} {1.0 2.0 3.0} | want: {5 22 1 17} {} {5 39 1 17} {1.0 2.0 3.0}
-textDisp.test	fail	textDisp-4.6	code 0/0,2: result: {{5 5 7 17} {} 1.0} - expected: {{5 5 1 1} {} 1.0} | want: 1
+textDisp.test	pass	textDisp-4.5	
+textDisp.test	pass	textDisp-4.6	
 textDisp.test	pass	textDisp-4.7	
 textDisp.test	pass	textDisp-4.8	
 textDisp.test	pass	textDisp-4.9	
@@ -7437,10 +7437,10 @@ textDisp.test	pass	textDisp-11.10
 textDisp.test	pass	textDisp-11.11	
 textDisp.test	pass	textDisp-11.12	
 textDisp.test	fail	textDisp-11.13	code 0/0,2: 1.0 {} | want: 1.0 5.0
-textDisp.test	fail	textDisp-11.14	code 0/0,2: 9.0 | want: 8.0
-textDisp.test	fail	textDisp-11.15	code 0/0,2: 10.0 | want: 9.0
-textDisp.test	fail	textDisp-11.16	code 0/0,2: 4.0 | want: 5.0
-textDisp.test	fail	textDisp-11.17	code 0/0,2: 3.0 | want: 2.0
+textDisp.test	pass	textDisp-11.14	
+textDisp.test	pass	textDisp-11.15	
+textDisp.test	pass	textDisp-11.16	
+textDisp.test	pass	textDisp-11.17	
 textDisp.test	fail	textDisp-11.18	code 0/0,2: 7.60 | want: 4.0
 textDisp.test	fail	textDisp-11.19	code 0/0,2: 0 0 | want: 1 1
 textDisp.test	pass	textDisp-11.20	
@@ -7462,15 +7462,15 @@ textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{141 79 7 17} {141 79 7 17
 textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{143 81 7 17} {143 81 7 17} {143 81 7 17} {143 81 7 17}} - expected: {{74 81 7 17} {138 81 7 17} {138 81 7 17} {74 81 7 17}} | want: 1
 textDisp.test	pass	textDisp-13.10	
 textDisp.test	pass	textDisp-13.11	
-textDisp.test	fail	textDisp-14.1	code 0/0,2: 0.0 1.0 | want: 0.5 0.8571428571428571
+textDisp.test	pass	textDisp-14.1	
 textDisp.test	pass	textDisp-14.2	
 textDisp.test	pass	textDisp-14.3	
 textDisp.test	pass	textDisp-14.4	
 textDisp.test	pass	textDisp-14.5	
 textDisp.test	pass	textDisp-14.6	
-textDisp.test	fail	textDisp-14.7	code 0/0,2: 0.0 1.0 | want: 0.3010204081632653 0.6581632653061225
-textDisp.test	fail	textDisp-14.8	code 0/0,2: 0.0 1.0 | want: 0.0 0.35714285714285715
-textDisp.test	fail	textDisp-14.9	code 0/0,2: 0.0 1.0 | want: 0.6428571428571429 1.0
+textDisp.test	pass	textDisp-14.7	
+textDisp.test	pass	textDisp-14.8	
+textDisp.test	pass	textDisp-14.9	
 textDisp.test	pass	textDisp-14.10	
 textDisp.test	pass	textDisp-14.11	
 textDisp.test	pass	textDisp-14.12	
@@ -7540,14 +7540,14 @@ textDisp.test	pass	textDisp-17.5
 textDisp.test	pass	textDisp-17.6	
 textDisp.test	pass	textDisp-17.7	
 textDisp.test	pass	textDisp-17.8	
-textDisp.test	fail	textDisp-17.9	code 0/0,2: result: 15.70 - expected: 15.50 | want: 1
+textDisp.test	pass	textDisp-17.9	
 textDisp.test	fail	textDisp-17.10	code 0/0,2: result: {9.21 5.0} - expected: {9.21 8.0} | want: 1
-textDisp.test	fail	textDisp-18.1	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 0.36363636363636365
+textDisp.test	pass	textDisp-18.1	
 textDisp.test	pass	textDisp-18.2	
-textDisp.test	fail	textDisp-18.3	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 1.0
-textDisp.test	fail	textDisp-18.4	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 1.0
-textDisp.test	fail	textDisp-18.5	code 0/0,2: 0.22142857142857142 0.36428571428571427 | want: 0.5636363636363636 0.9272727272727272
-textDisp.test	fail	textDisp-18.6	code 0/0,2: {0.22142857142857142 0.36428571428571427} {0.0 1.0} {0.0 1.0} {0.0 0.14285714285714285} | want: {0.5535714285714286 0.9107142857142857} {0.0 1.0} {0.0 1.0} {0.0 0.35714285714285715}
+textDisp.test	pass	textDisp-18.3	
+textDisp.test	pass	textDisp-18.4	
+textDisp.test	pass	textDisp-18.5	
+textDisp.test	pass	textDisp-18.6	
 textDisp.test	pass	textDisp-18.7	
 textDisp.test	fail	textDisp-18.8	code 0/0,2: {0.22142857142857142 0.36428571428571427} {0.0 1.0} {0.0 1.0} {0.0 0.14285714285714285} | want: {scrolling error} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from withi
 textDisp.test	fail	textDisp-19.1	code 0/0,2: unchanged | want: 0.0 1.0
@@ -7606,45 +7606,45 @@ textDisp.test	fail	textDisp-21.3	code 0/0,2: 1.0 1.2 2.6 | want: 1.2 1.2 2.6
 textDisp.test	pass	textDisp-21.4	
 textDisp.test	pass	textDisp-22.1	
 textDisp.test	pass	textDisp-22.2	
-textDisp.test	fail	textDisp-22.3	code 0/0,2: result: {{10 156 7 17} {10 173 7 17}} - expected: {{10 156 7 17} {10 173 7 3}} | want: 1
-textDisp.test	fail	textDisp-22.4	code 0/0,2: result: {{10 156 7 17} {10 173 7 17}} - expected: {{10 156 7 17} {10 173 7 5}} | want: 1
+textDisp.test	pass	textDisp-22.3	
+textDisp.test	pass	textDisp-22.4	
 textDisp.test	pass	textDisp-22.5	
-textDisp.test	fail	textDisp-22.6	code 0/0,2: result: {{10 156 7 17} {10 173 7 30} {17 173 14 30}} - expected: {{10 156 7 17} {} {17 173 14 7}} | want: 1
-textDisp.test	fail	textDisp-22.7	code 0/0,2: {10 37 7 30} {17 37 14 30} | want: {10 48 7 17} {17 37 14 30}
-textDisp.test	fail	textDisp-22.8	code 0/0,2: {24 3 7 17} {31 3 7 17} {24 20 7 17} {31 20 7 17} {} {} | want: {} {3 3 7 17} {} {3 20 7 17} {136 20 7 17} {}
+textDisp.test	pass	textDisp-22.6	
+textDisp.test	pass	textDisp-22.7	
+textDisp.test	pass	textDisp-22.8	
 textDisp.test	pass	textDisp-22.9	
 textDisp.test	fail	textDisp-22.10	code 1/0,2: can't use empty string as operand of "-" | want: 0 0 0 0 0 0 0 0 0 0 0
 textDisp.test	fail	textDisp-22.11	code 1/0,2: can't use empty string as operand of "-" | want: 0 0
 textDisp.test	pass	textDisp-23.1	
 textDisp.test	pass	textDisp-23.2	
 textDisp.test	pass	textDisp-23.3	
-textDisp.test	fail	textDisp-23.4	code 0/0,2: result: {{3 156 49 17 13} {3 173 49 17 13}} - expected: {{3 156 49 17 13} {3 173 49 3 13}} | want: 1
-textDisp.test	fail	textDisp-23.5	code 0/0,2: result: {{3 156 49 17 13} {3 173 49 17 13}} - expected: {{3 156 49 17 13} {3 173 49 5 13}} | want: 1
-textDisp.test	fail	textDisp-23.6	code 0/0,2: {3 3 70 17 13} {3 20 364 17 13} {3 37 35 17 13} | want: {-39 3 70 17 13} {-39 20 364 17 13} {-39 37 35 17 13}
+textDisp.test	pass	textDisp-23.4	
+textDisp.test	pass	textDisp-23.5	
+textDisp.test	pass	textDisp-23.6	
 textDisp.test	pass	textDisp-23.7	
 textDisp.test	pass	textDisp-24.1	
 textDisp.test	pass	textDisp-24.2	
 textDisp.test	pass	textDisp-24.3	
 textDisp.test	pass	textDisp-24.4	
-textDisp.test	fail	textDisp-24.5	code 0/0,2: {3 3 7 17} {7 3 0 17} {3 20 7 17} | want: {3 3 4 17} {7 3 0 17} {3 20 4 17}
+textDisp.test	pass	textDisp-24.5	
 textDisp.test	pass	textDisp-24.6	
 textDisp.test	pass	textDisp-24.7	
 textDisp.test	pass	textDisp-24.8	
-textDisp.test	fail	textDisp-24.9	code 0/0,2: result: {{3 20 7 17} {10 20 7 17}} - expected: {{136 3 5 17} {3 20 7 17}} | want: 1
-textDisp.test	fail	textDisp-24.10	code 0/0,2: result: {{3 20 7 17} {10 20 7 17}} - expected: {{136 3 4 17} {3 20 7 17}} | want: 1
-textDisp.test	fail	textDisp-24.11	code 0/0,2: {10 20 135 17} {3 37 7 17} {10 20 135 17} {3 37 7 17} | want: {145 3 0 17} {3 20 7 17} {145 3 0 17} {3 20 7 17}
+textDisp.test	pass	textDisp-24.9	
+textDisp.test	pass	textDisp-24.10	
+textDisp.test	pass	textDisp-24.11	
 textDisp.test	pass	textDisp-24.12	
 textDisp.test	pass	textDisp-24.13	
-textDisp.test	fail	textDisp-24.14	code 0/0,2: result: {{136 3 7 17} {143 3 7 17}} - expected: {{136 3 7 17} {143 3 5 17}} | want: 1
-textDisp.test	fail	textDisp-24.15	code 0/0,2: result: {{136 3 7 17} {143 3 7 17}} - expected: {{136 3 7 17} {143 3 3 17}} | want: 1
+textDisp.test	pass	textDisp-24.14	
+textDisp.test	pass	textDisp-24.15	
 textDisp.test	pass	textDisp-24.16	
 textDisp.test	pass	textDisp-24.17	
 textDisp.test	pass	textDisp-24.18	
 textDisp.test	pass	textDisp-24.19	
-textDisp.test	fail	textDisp-24.20	code 0/0,2: {10 20 7 17} {3 20 42 17 13} {10 20 7 23} {3 20 42 23 13} {10 20 7 19} {3 20 42 19 15} | want: {10 20 7 17} {3 20 42 17 13} {10 20 7 17} {3 20 42 23 19} {10 22 7 17} {3 20 42 19 13}
-textDisp.test	fail	textDisp-24.21	code 0/0,2: 3 20 7 17 | want: 3 21 7 17
-textDisp.test	fail	textDisp-24.22	code 0/0,2: 53 20 7 17 | want: 33 21 7 17
-textDisp.test	fail	textDisp-24.23	code 0/0,2: 185 28 1 1 | want: 3 37 50 20
+textDisp.test	pass	textDisp-24.20	
+textDisp.test	pass	textDisp-24.21	
+textDisp.test	pass	textDisp-24.22	
+textDisp.test	pass	textDisp-24.23	
 textDisp.test	fail	textDisp-24.24	code 0/0,2: {3 3 7 17} {52 20 7 17} | want: {45 3 7 17} {94 3 7 17}
 textDisp.test	pass	textDisp-24.25	
 textDisp.test	pass	textDisp-25.1	
@@ -7690,12 +7690,12 @@ textDisp.test	pass	textDisp-29.2.5
 textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.5333333333333333 1.0} 300x50+-155+22 {}} | want: 1
 textDisp.test	fail	textDisp-30.1	code 0/0,2: 3 | want: 1
 textDisp.test	fail	textDisp-30.2	code 0/0,2: 3 | want: 2
-textDisp.test	fail	textDisp-31.1	code 0/0,2: 119 119 119 | want: 202 202 119
-textDisp.test	fail	textDisp-31.2	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
+textDisp.test	pass	textDisp-31.1	
+textDisp.test	pass	textDisp-31.2	
 textDisp.test	pass	textDisp-31.3	
-textDisp.test	fail	textDisp-31.4	code 0/0,2: 202 202 202 | want: 202 202 119
-textDisp.test	fail	textDisp-31.5	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
-textDisp.test	fail	textDisp-31.6	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
+textDisp.test	pass	textDisp-31.4	
+textDisp.test	pass	textDisp-31.5	
+textDisp.test	pass	textDisp-31.6	
 textDisp.test	fail	textDisp-31.7	code 0/0,2: 17 51 51 51 17 17 | want: 17 51 51 34 17 17
 textDisp.test	pass	textDisp-32.0	
 textDisp.test	pass	textDisp-32.1	
@@ -8151,7 +8151,7 @@ textTag.test	pass	textTag-18.1
 textWind.test	pass	textWind-1.1	
 textWind.test	pass	textWind-1.2	
 textWind.test	pass	textWind-1.3	
-textWind.test	fail	textWind-1.4	code 0/0,2: 10x20+24+22 {-padx {} {} 0 5} {39 22 7 20} | want: 10x20+24+22 {-padx {} {} 0 5} {39 23 7 17}
+textWind.test	pass	textWind-1.4	
 textWind.test	pass	textWind-1.5	
 textWind.test	pass	textWind-1.6	
 textWind.test	pass	textWind-2.1	
@@ -8184,7 +8184,7 @@ textWind.test	pass	textWind-3.2
 textWind.test	pass	textWind-3.3	
 textWind.test	pass	textWind-3.4	
 textWind.test	pass	textWind-3.5	
-textWind.test	fail	textWind-3.6	code 0/0,2: 0 1.3 1 {36 5 7 20} | want: 0 1.3 1 {36 6 7 17}
+textWind.test	pass	textWind-3.6	
 textWind.test	pass	textWind-3.7	
 textWind.test	pass	textWind-3.8	
 textWind.test	pass	textWind-3.9	
@@ -8201,7 +8201,7 @@ textWind.test	pass	textWind-5.2
 textWind.test	pass	textWind-5.3	
 textWind.test	pass	textWind-5.4	
 textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {19 13 0 0} {19 5 7 17} | want: 0 1.2 {19 8 20 10} {39 5 7 17}
-textWind.test	fail	textWind-6.1	code 0/0,2: {19 13 1 1} {20 5 7 17} {19 13 1 1} {20 5 7 17} | want: {19 5 10 20} {29 6 7 17} {19 5 25 30} {44 11 7 17}
+textWind.test	pass	textWind-6.1	
 textWind.test	fail	textWind-7.1	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
 textWind.test	fail	textWind-7.2	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
 textWind.test	pass	textWind-8.1	
@@ -8218,7 +8218,7 @@ textWind.test	fail	textWind-10.8	code 2/0,2:  | want: {{can't embed .t2 relative
 textWind.test	pass	textWind-10.9	
 textWind.test	fail	textWind-10.10	code 0/0,2: {89 13 1 1} {90 5 7 17} | want: {89 5 126 20} {5 25 7 17}
 textWind.test	pass	textWind-10.11	
-textWind.test	fail	textWind-10.12	code 0/0,2: {5 22 127 20} {132 22 7 20} | want: {5 22 127 20} {132 23 7 17}
+textWind.test	pass	textWind-10.12	
 textWind.test	fail	textWind-10.13	code 0/0,2: {89 5 131 20} {} | want: {89 5 126 20} {}
 textWind.test	fail	textWind-10.14	code 0/0,2: {89 5 131 220} {} | want: {89 5 126 102} {}
 textWind.test	fail	textWind-10.15	code 0/0,2: {5 22 250 220} {} | want: {5 22 210 85} {}
@@ -8242,7 +8242,7 @@ textWind.test	pass	textWind-14.2
 textWind.test	pass	textWind-14.3	
 textWind.test	pass	textWind-14.4	
 textWind.test	pass	textWind-15.1	
-textWind.test	fail	textWind-15.2	code 0/0,2: 1.6 {48 5 7 17} | want: 1.6 {77 6 7 17}
+textWind.test	pass	textWind-15.2	
 textWind.test	fail	textWind-16.1	code 0/0,2: 1 | want: 0
 textWind.test	fail	textWind-16.2	code 0/0,2: 30x20+47+5 {47 5 30 20} 30x20+47+5 {47 5 30 20} | want: 30x20+47+5 {47 5 30 20} 30x20+47+35 {47 5 30 20}
 textWind.test	pass	textWind-16.3	

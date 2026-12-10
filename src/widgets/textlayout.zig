@@ -9,12 +9,14 @@
 //! run and no search.
 //!
 //! The wrap walks the characters with their advances, and it breaks only
-//! between grapheme clusters (UAX #29). A character that
-//! ends past the right margin starts a new display line: at the
-//! character for `-wrap char`, and after the last space of the display
-//! line for `-wrap word` (at the character when the display line has no
-//! space). With `-wrap word`, the spaces after the last word stay on its
-//! display line, past the margin. A display line has at least one character.
+//! between grapheme clusters (UAX #29). A character that ends past the
+//! right margin starts a new display line: at the character for `-wrap
+//! char`, and for `-wrap word` at the start of its word, where a word ends
+//! at a space and at an embedded window or image (at the character when
+//! the display line has one word). With `-wrap word` the spaces at the
+//! end of a display line stay on it, past the margin, and with `-wrap
+//! char` a space that starts before the margin stays, as in Tk. A display
+//! line has at least one character.
 //!
 //! A tab goes to a tab stop: the stops of `-tabs` (of the widget or of the
 //! tag at the start of the line), then stops at the last interval, or a
@@ -412,11 +414,13 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
             }
             const c = chars[i];
             const adv = c.adv;
-            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or forced) and (!c.space or o.wrap == .char or forced)) {
+            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or forced) and (!c.space or forced or (o.wrap == .char and x >= limit - 0.01))) {
                 brk = i;
                 if (o.wrap == .word and !forced) {
                     var k = i;
-                    while (k > d0 and !chars[k - 1].space) k -= 1;
+                    // A word ends at a space, and at an embedded window or
+                    // image, as in Tk.
+                    while (k > d0 and !chars[k - 1].space and chars[k - 1].emb == null and chars[k].emb == null) k -= 1;
                     if (k > d0) brk = k;
                 }
                 // The wrap goes at a cluster boundary: before the cluster,
@@ -495,8 +499,9 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
                 if (e.valign != .baseline) box_align = e.valign;
             }
         } else if (!r.attrs.elide) {
-            asc = @max(asc, m.ascent - r.attrs.offset);
-            desc = @max(desc, m.line_height - m.ascent + r.attrs.offset);
+            // A positive offset raises the text, so it adds to the ascent.
+            asc = @max(asc, m.ascent + r.attrs.offset);
+            desc = @max(desc, m.line_height - m.ascent - r.attrs.offset);
         }
         const px: i32 = @intFromFloat(@round(x));
         const pw: i32 = @as(i32, @intFromFloat(@round(x + wsum))) - px;

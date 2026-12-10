@@ -263,6 +263,12 @@ pub fn contentSize(w: *Widget, e: *const Embed) geom.Size {
     switch (e.kind) {
         .window => {
             const c = winOf(e, w) orelse return .{};
+            // A window out of view has had no layout pass yet: its size
+            // comes from its options now, as `winfo reqheight` gives it.
+            if (c.dirty.measure) {
+                w.app.ensureStyle(c);
+                layout.measureNow(c);
+            }
             return .{ .w = c.req.w, .h = c.req.h };
         },
         .image => {
