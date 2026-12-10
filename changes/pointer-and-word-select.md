@@ -1,0 +1,1 @@
+- **Pointer and selection:** `winfo containing` finds the top toplevel at a point; the window under the pointer gets Enter when a toplevel goes away; `event generate -warp` moves the widget under the pointer; and a double click in a text or an entry selects the word under the pointer, and a drag after it extends by words, as in Tk.

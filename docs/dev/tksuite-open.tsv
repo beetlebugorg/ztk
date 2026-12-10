@@ -234,12 +234,10 @@ bind.test	fail	bind-33.10	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.11	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.13	1	bug	a difference from wish with no rule
 bind.test	fail	bind-33.15	1	bug	a difference from wish with no rule
-bind.test	fail	bind-34.1	1	bug	a difference from wish with no rule
 bind.test	skip	bind-35.0	1	platform	a constraint of Windows or Aqua
 bind.test	skip	bind-35.1	1	platform	a constraint of Windows or Aqua
 bind.test	skip	bind-35.2	1	platform	a constraint of Windows or Aqua
 bind.test	skip	bind-35.3	1	platform	a constraint of Windows or Aqua
-bind.test	fail	bind-36.1	1	bug	a difference from wish with no rule
 bitmap.test	skip	bitmap-1.1	1	internals	a C test command of the Tk test binary
 bitmap.test	skip	bitmap-1.2	1	internals	a C test command of the Tk test binary
 bitmap.test	skip	bitmap-1.3	1	internals	a C test command of the Tk test binary
@@ -767,14 +765,7 @@ entry.test	fail	entry-17.2	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.3	1	bug	a difference from wish with no rule
 entry.test	fail	entry-17.4	1	bug	a difference from wish with no rule
 entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
-event.test	fail	event-4.1(double-click-drag)	1	bug	a difference from wish with no rule
-event.test	fail	event-4.2(double-click-drag)	1	bug	a difference from wish with no rule
-event.test	fail	event-5.1(triple-click-drag)	1	bug	a difference from wish with no rule
-event.test	fail	event-7.1(double-click)	1	bug	a difference from wish with no rule
-event.test	fail	event-7.2(double-click)	1	bug	a difference from wish with no rule
 event.test	skip	event-8	1	tcl	tcltest skips it in wish too
-event.test	fail	event-9.1	1	bug	a difference from wish with no rule
-event.test	fail	event-9.2	1	bug	a difference from wish with no rule
 filebox.test	fail	fileDialog-0.1	1	bug	a difference from wish with no rule
 filebox.test	fail	fileDialog-0.2	1	bug	a difference from wish with no rule
 filebox.test	fail	filebox-1.1.1-0	1	message	the error message differs from wish
@@ -1511,24 +1502,13 @@ place.test	fail	place-9.8	1	bug	a difference from wish with no rule
 place.test	fail	place-9.12	1	message	the error message differs from wish
 place.test	fail	place-13.1	1	bug	a difference from wish with no rule
 place.test	skip	place-14.1	1	tcl	tcltest skips it in wish too
-raise.test	fail	raise-1.1	1	bug	a difference from wish with no rule
 raise.test	skip	raise-1.2	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-1.3	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-1.4	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-1.5	1	internals	a C test command of the Tk test binary
-raise.test	fail	raise-2.1	1	bug	a difference from wish with no rule
-raise.test	fail	raise-2.2	1	bug	a difference from wish with no rule
-raise.test	fail	raise-2.3	1	bug	a difference from wish with no rule
-raise.test	fail	raise-2.4	1	bug	a difference from wish with no rule
-raise.test	fail	raise-2.5	1	bug	a difference from wish with no rule
-raise.test	fail	raise-3.1	1	bug	a difference from wish with no rule
 raise.test	skip	raise-3.2	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-3.3	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-3.4	1	internals	a C test command of the Tk test binary
-raise.test	fail	raise-4.1	1	bug	a difference from wish with no rule
-raise.test	fail	raise-5.1	1	bug	a difference from wish with no rule
-raise.test	fail	raise-5.2	1	bug	a difference from wish with no rule
-raise.test	fail	raise-5.3	1	bug	a difference from wish with no rule
 raise.test	skip	raise-6.1	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.2	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.3	1	tcl	tcltest skips it in wish too
@@ -2002,7 +1982,6 @@ textIndex.test	skip	textIndex-13.6	1	internals	a C test command of the Tk test b
 textIndex.test	fail	textIndex-21.13	1	bug	a difference from wish with no rule
 textMark.test	fail	textMark-6.6	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-16.2	1	bug	a difference from wish with no rule
-textTag.test	fail	textTag-18.1	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-1.4	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-2.19	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-3.6	1	bug	a difference from wish with no rule
@@ -2249,7 +2228,6 @@ unixWm.test	fail	unixWm-50.6	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-50.7	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-50.8	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-50.9	1	tcl	real wish fails it too
-unixWm.test	fail	unixWm-50.10	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-51.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.3	1	tcl	tcltest skips it in wish too
@@ -2702,7 +2680,6 @@ winfo.test	skip	winfo-3.2	1	platform	a property of a real X11 display: a second 
 winfo.test	skip	winfo-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 winfo.test	skip	winfo-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 winfo.test	fail	winfo-4.4	1	message	wish gives an error and ztk does not
-winfo.test	fail	winfo-4.5	1	bug	a difference from wish with no rule
 winfo.test	skip	winfo-4.6	1	tcl	tcltest skips it in wish too
 winfo.test	fail	winfo-4.7	1	bug	a difference from wish with no rule
 winfo.test	fail	winfo-5.3	1	message	wish gives an error and ztk does not
