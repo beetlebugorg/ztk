@@ -4417,9 +4417,9 @@ menuDraw.test	pass	menuDraw.12.5
 menuDraw.test	pass	menuDraw-12.5	
 menuDraw.test	pass	menuDraw.12.7	
 menuDraw.test	pass	menuDraw-12.6	
-menuDraw.test	fail	menuDraw-12.7	code 1/0,2: window ".tearoff1" isn't a top-level window | want: 
+menuDraw.test	pass	menuDraw-12.7	
 menuDraw.test	pass	menuDraw-13.1	
-menuDraw.test	fail	menuDraw-13.2	code 1/0,2: window ".tearoff1" isn't a top-level window | want: {} {}
+menuDraw.test	pass	menuDraw-13.2	
 menuDraw.test	pass	menuDraw-13.4	
 menuDraw.test	pass	menuDraw-13.5	
 menuDraw.test	skip	menuDraw-14.1	testImageType
@@ -8537,7 +8537,7 @@ unixMenu.test	pass	unixMenu-15.1
 unixMenu.test	pass	unixMenu-15.2	
 unixMenu.test	pass	unixMenu-16.1	
 unixMenu.test	pass	unixMenu-17.1	
-unixMenu.test	fail	unixMenu-18.1	code 1/0,2: invalid command name "tk::MbPost" | want: {} {} {}
+unixMenu.test	pass	unixMenu-18.1	
 unixMenu.test	pass	unixMenu-19.1	
 unixMenu.test	pass	unixMenu-19.2	
 unixMenu.test	pass	unixMenu-19.3	
@@ -8599,7 +8599,7 @@ unixMenu.test	pass	unixMenu-25.1
 unixMenu.test	pass	unixMenu-25.2	
 unixMenu.test	pass	unixMenu-25.3	
 unixMenu.test	pass	unixMenu-25.4	
-unixMenu.test	fail	unixMenu-25.5	code 1/0,2: invalid command name "tk::MenuUnpost" | want: {} {} {}
+unixMenu.test	pass	unixMenu-25.5	
 unixMenu.test	pass	unixMenu-25.6	
 unixMenu.test	pass	unixMenu-25.7	
 unixMenu.test	pass	unixMenu-25.8	

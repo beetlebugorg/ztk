@@ -278,8 +278,10 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (eq(names[which], "manage")) return manage(app, it, w);
     if (eq(names[which], "forget")) return forget(app, w);
     // A menu of Tk on X11 is a toplevel with override-redirect.
-    if (w.class == &@import("widgets/menu.zig").class and eq(names[which], "overrideredirect") and argv.len == 3) return .{ .int = 1 };
-    if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
+    const is_menu = w.class == &@import("widgets/menu.zig").class;
+    if (is_menu and eq(names[which], "overrideredirect") and argv.len == 3) return .{ .int = 1 };
+    // A menu is a toplevel of Tk, so `wm` accepts it (menuDraw-12.7, 13.2).
+    if (!w.isToplevel() and !is_menu) return it.fail("window \"{s}\" isn't a top-level window", .{path});
     const name = names[which];
     const args = argv[3..];
     const a = it.alloc();

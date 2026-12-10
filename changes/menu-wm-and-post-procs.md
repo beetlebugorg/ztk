@@ -1,0 +1,2 @@
+- **`wm` works on a menu, as in Tk**: a menu is a toplevel of Tk, so `wm geometry` and the other subcommands accept a menu, such as the tearoff of `tk::TearOffMenu`.
+- **`tk::MbPost` and `tk::MenuUnpost`**: `tk::MbPost` posts the menu of a menubutton, as a press does, and `tk::MenuUnpost` unposts a posted menu. menuDraw.test and unixMenu.test pass all the tests they run.

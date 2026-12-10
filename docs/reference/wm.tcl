@@ -8,7 +8,7 @@ command wm {
     synopsis {wm SUBCOMMAND WINDOW ?ARG ...?}
     summary {Gives or sets the properties of a toplevel window: the title, the size, the state, and the hints for the window manager.}
     description {
-        Each subcommand works on WINDOW: `.`, a widget of `toplevel`, or a frame or labelframe of `wm manage`. Another widget gives the error `window "WINDOW" isn't a top-level window`. A subcommand name can be a unique short form, such as `ti` for `title`.
+        Each subcommand works on WINDOW: `.`, a widget of `toplevel`, a frame or labelframe of `wm manage`, or a `menu`, as in Tk. Another widget gives the error `window "WINDOW" isn't a top-level window`. A subcommand name can be a unique short form, such as `ti` for `title`.
 
         A subcommand with an optional value sets the value when the call gives it, and gives the current value when the call does not. Some subcommands are hints of X11 for the window manager, such as `wm client` or `wm iconposition`: ztk stores their values and gives them back, with no effect on the window. Each subcommand below says which kind it is.
 
