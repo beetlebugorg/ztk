@@ -474,11 +474,22 @@ proc ::tk_textCopy {w} {event generate $w <<Copy>>}
 proc ::tk_textCut {w} {event generate $w <<Cut>>}
 proc ::tk_textPaste {w} {event generate $w <<Paste>>}
 
-# The bell of the display. ztk has no sound, so it does nothing.
+# The bell of the display. ztk has no sound, so it does nothing. The
+# arguments are checked as Tk_BellObjCmd of tkCmds.c does: at most three
+# words, -nice any number of times, and -displayof with a window.
 proc ::bell {args} {
-    foreach {k v} $args {
-        if {$k ni {-displayof -nice}} {
+    set usage {wrong # args: should be "bell ?-displayof window? ?-nice?"}
+    if {[llength $args] > 3} {return -code error $usage}
+    for {set i 0} {$i < [llength $args]} {incr i} {
+        set k [lindex $args $i]
+        set m [lsearch -all -inline -glob {-displayof -nice} $k*]
+        if {$k eq "" || [llength $m] != 1} {
             return -code error "bad option \"$k\": must be -displayof or -nice"
+        }
+        if {[lindex $m 0] eq "-displayof"} {
+            if {[incr i] >= [llength $args]} {return -code error $usage}
+            set w [lindex $args $i]
+            if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
         }
     }
 }
