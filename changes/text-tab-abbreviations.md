@@ -1,0 +1,1 @@
+- **`-tabs` of a text accepts the abbreviations of the alignments**: `r`, `c`, `n`, and the other abbreviations of `left`, `right`, `center`, and `numeric` align the text at a stop as the whole words do, as in Tk. Before, a stop with an abbreviation was a left stop. text.test passes 681 of its tests (680 before).
