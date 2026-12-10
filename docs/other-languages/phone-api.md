@@ -325,7 +325,7 @@ destroy(screen);
 
 `set-id: func(v: view, id: string)`
 
-Gives a view a name, so a check script finds it with ztk::wasm::view.
+Gives a view a name, so a check script finds it with `ztk::wasm::view`.
 
 Core import: `set_id(v: i32, id_ptr: i32, id_len: i32)`.
 

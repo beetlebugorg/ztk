@@ -166,7 +166,7 @@ Each one goes into `zig-out/lib/ztk/runtime/TARGET/`, where `zig-out/bin/ztk` fi
 
 A package is a large part of ztk that the `ztk` program does not hold, such as the Chromium engine of `ztk::webview`. Each package has a repository of its own, with releases of its own versions. `ztk get` downloads a package for your computer, checks it as it checks a runtime, and keeps each version in its own folder of the cache.
 
-| Command | What it does |
+| Command | Description |
 |---|---|
 | `ztk get NAME` | Installs the newest release of the package. `--pre` lets a pre-release count. |
 | `ztk get NAME@VERSION` | Installs one version of the package. |
