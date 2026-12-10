@@ -630,6 +630,22 @@ pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_m
                 first = false;
             } else if (line_end == line_start and !first) line_start = ws;
             line_end = we;
+            // A word wider than the line breaks between characters: each
+            // line takes the most characters that fit, and one at least.
+            while (line_end - line_start > 0 and shape.measure(&app.fonts, font, para[line_start..line_end]) > max_w) {
+                var cut = line_start + (std.unicode.utf8ByteSequenceLength(para[line_start]) catch 1);
+                var k = cut;
+                while (k < line_end) {
+                    const next = k + (std.unicode.utf8ByteSequenceLength(para[k]) catch 1);
+                    if (next > line_end or shape.measure(&app.fonts, font, para[line_start..next]) > max_w) break;
+                    k = next;
+                    cut = k;
+                }
+                if (cut >= line_end) break;
+                try out.append(a, para[line_start..cut]);
+                line_start = cut;
+                first = false;
+            }
         }
         try out.append(a, para[line_start..line_end]);
     }
