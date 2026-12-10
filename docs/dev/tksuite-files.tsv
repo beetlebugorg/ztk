@@ -45,7 +45,7 @@ listbox.test	376	310	30	36	0	ok
 main.test	7	3	0	4	0	ok
 menu.test	536	515	12	9	0	ok
 menuDraw.test	65	55	2	8	0	ok
-menubut.test	106	87	3	16	0	ok
+menubut.test	106	90	0	16	0	ok
 message.test	52	50	2	0	0	ok
 msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok

@@ -354,10 +354,11 @@ fn pixelOpt(w: *Widget, name: []const u8) i32 {
     return @max(options.parsePixels(shownOpt(w, name), 1) orelse 0, 0);
 }
 
-/// The size of a classic label, button, checkbutton, or radiobutton that
-/// shows only an image or a bitmap, by the rules of Tk on X11 that
-/// unixButton.test checks: `-padx` and `-pady` do not count, and the
-/// border and the highlight count with each relief. A button has one
+/// The size of a classic label, button, checkbutton, radiobutton, or
+/// menubutton that shows only an image or a bitmap, by the rules of Tk
+/// on X11 that unixButton.test checks: `-padx` and `-pady` do not count,
+/// a `-width` or a `-height` above 0 is in pixels, and the border and the
+/// highlight count with each relief. A button has one
 /// more pixel on each side, and 5 more when `-default` is not `disabled`.
 /// The indicator of a check or radio button comes in `check.measure`.
 pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
@@ -365,14 +366,20 @@ pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
     const cmd = w.class.command;
     const eql = std.mem.eql;
     const is_button = eql(u8, cmd, "button");
-    if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label")) return null;
+    if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label") and !eql(u8, cmd, "menubutton")) return null;
     var side = pixelOpt(w, "-borderwidth") + pixelOpt(w, "-highlightthickness");
     if (is_button) {
         side += 1;
         const d = shownOpt(w, "-default");
         if (d.len > 0 and !eql(u8, d, "disabled")) side += 5;
     }
-    return .{ .w = num.add(img.w, 2 * side), .h = num.add(img.h, 2 * side) };
+    // With an image or a bitmap, `-width` and `-height` are pixels, as in Tk.
+    var sz = img;
+    const wd = options.get(w, "-width").value;
+    const ht = options.get(w, "-height").value;
+    if (wd == .int and wd.int > 0) sz.w = @intCast(@min(wd.int, 10000));
+    if (ht == .int and ht.int > 0) sz.h = @intCast(@min(ht.int, 10000));
+    return .{ .w = num.add(sz.w, 2 * side), .h = num.add(sz.h, 2 * side) };
 }
 
 pub fn measure(w: *Widget) geom.Size {
