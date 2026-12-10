@@ -1,0 +1,2 @@
+- **Canvas polygons:** an area inside a polygon overlaps it with no fill too, and `dchars` that leaves one point gives a polygon with no coordinates.
+- **Hidden widget commands:** the command of a widget that `interp hide` hid goes away when the widget is destroyed.

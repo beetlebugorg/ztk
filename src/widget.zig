@@ -830,6 +830,12 @@ fn removeCommand(w: *Widget) void {
             if (!other_keys) return;
         }
     }
+    // A command that `interp hide` hid goes away with its widget too.
+    var hi = it.hidden.iterator();
+    while (hi.next()) |e| if (e.value_ptr.*.ctx == @as(?*anyopaque, h)) {
+        _ = it.hidden.remove(e.key_ptr.*);
+        break;
+    };
     app.keys_pending = true;
 }
 

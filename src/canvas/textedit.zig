@@ -176,9 +176,11 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords().len);
         if (l <= f) return;
         const old = item.coords();
-        const new = try it.alloc().alloc(f64, old.len - (l - f));
+        var new = try it.alloc().alloc(f64, old.len - (l - f));
         @memcpy(new[0..f], old[0..f]);
         @memcpy(new[f..], old[l..]);
+        // One point is no polygon: it keeps no coordinates.
+        if (item.type == .polygon and new.len < 4) new = new[0..0];
         try setCoords(w, item, new);
         touch(w, item);
         return;
