@@ -1,0 +1,1 @@
+- **Canvas arc box:** the `bbox` of an arc counts each point of the arc by the pixel that holds it, so the box is no longer one pixel too big when a point rounds up.
