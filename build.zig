@@ -1076,10 +1076,10 @@ fn commitOption(b: *std.Build) []const u8 {
 /// The import name and the file of each face of Liberation 2.1.5 that the
 /// Tk themes use: the regular and the bold face of Mono, Sans, and Serif.
 const tk_font_files = [_][2][]const u8{
-    .{ "tk_mono_regular", "liberation-fonts-ttf-2.1.5/LiberationMono-Regular.ttf" },
-    .{ "tk_mono_bold", "liberation-fonts-ttf-2.1.5/LiberationMono-Bold.ttf" },
-    .{ "tk_sans_regular", "liberation-fonts-ttf-2.1.5/LiberationSans-Regular.ttf" },
-    .{ "tk_sans_bold", "liberation-fonts-ttf-2.1.5/LiberationSans-Bold.ttf" },
-    .{ "tk_serif_regular", "liberation-fonts-ttf-2.1.5/LiberationSerif-Regular.ttf" },
-    .{ "tk_serif_bold", "liberation-fonts-ttf-2.1.5/LiberationSerif-Bold.ttf" },
+    .{ "tk_mono_regular", "LiberationMono-Regular.ttf" },
+    .{ "tk_mono_bold", "LiberationMono-Bold.ttf" },
+    .{ "tk_sans_regular", "LiberationSans-Regular.ttf" },
+    .{ "tk_sans_bold", "LiberationSans-Bold.ttf" },
+    .{ "tk_serif_regular", "LiberationSerif-Regular.ttf" },
+    .{ "tk_serif_bold", "LiberationSerif-Bold.ttf" },
 };
