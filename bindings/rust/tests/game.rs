@@ -5,7 +5,7 @@ use ztk::*;
 /// The ztk:: calls of a game loop, its generator, and a scene.
 #[test]
 fn game_and_scene() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let steps = Rc::new(Cell::new(0));
     let s = steps.clone();
     ztk.game_loop(Box::new(move |_| s.set(s.get() + 1)), LoopOptions { rate: Some(60), ..Default::default() }).unwrap();

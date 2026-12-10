@@ -19,7 +19,7 @@ fn time(name: &str, n: u32, mut f: impl FnMut()) {
 #[test]
 #[ignore]
 fn bench() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let l = ztk.label(&ztk.root(), LabelOptions { text: Some("hi".into()), ..Default::default() }).unwrap();
     let e = ztk.ttk_entry(&ztk.root(), TtkEntryOptions::default()).unwrap();
     e.w.entry_insert("end", "hello").unwrap();

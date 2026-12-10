@@ -2,7 +2,7 @@ use ztk::*;
 
 #[test]
 fn listbox_and_text() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let l = ztk.listbox(&ztk.root(), ListboxOptions { selectmode: Some(SelectMode::Multiple), ..Default::default() }).unwrap();
     l.insert(Index::End, &["red", "green", "blue"]).unwrap();
     l.select(Index::At(1), Index::End).unwrap();

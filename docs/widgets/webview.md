@@ -30,7 +30,6 @@ pack .w -fill both -expand 1
 ```
 
 <!-- tab: Zig -->
-<!-- check: build (ztk#1971) -->
 
 ```zig
 const w = try ztk.Webview.create(&ui, ui.root(), .{ .width = 360, .height = 220 });
@@ -39,7 +38,6 @@ try w.load(.{ .url = "https://example.org/" });
 ```
 
 <!-- tab: Go -->
-<!-- check: build (ztk#1971) -->
 
 ```go
 w, _ := ztk.NewWebview(ztk.Root(), ztk.WebviewOptions{Width: ztk.Ptr(360), Height: ztk.Ptr(220)})
@@ -48,7 +46,6 @@ w.Load(ztk.WebviewPage{Url: ztk.Ptr("https://example.org/")})
 ```
 
 <!-- tab: Rust -->
-<!-- check: build (ztk#1971) -->
 
 ```rust
 let w = ztk.webview(&ztk.root(), WebviewOptions { width: Some(360), height: Some(220), ..Default::default() })?;
@@ -60,7 +57,7 @@ w.load(&WebviewPage { url: Some("https://example.org/".into()), ..Default::defau
 
 ### The grant
 
-A page can reach the network and the files of its origin, so the web view is a capability of the embedder. It is off by default. The `ztk` program turns it on with `--allow webview`. An embedder of the library sets `Options.webview` of the `App`. With no grant, `ztk::webview` gives an error with the code `ZTK WEBVIEW GRANT`.
+A page can reach the network and the files of its origin, so the web view is a capability of the embedder. It is off by default. The `ztk` program turns it on with `--allow webview`. An embedder of the library turns it on with `webview` of the options of the app: `Options.webview` of `App` and of `ztk.Ui` in Zig, `Options.Webview` in Go, `Options { webview: true, .. }` in Rust, and `ztk_allow_webview` in C. With no grant, `ztk::webview` gives an error with the code `ZTK WEBVIEW GRANT`.
 
 The bridge works on each page that the widget shows. A page of another site can call each name of `bind`. Keep the commands of `bind` to the work of the page, and use `-navigate` to keep the view on the sites of the app:
 

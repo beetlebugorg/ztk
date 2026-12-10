@@ -4,7 +4,7 @@ use ztk::*;
 /// rects, texts, images, states, and pictures inside pictures.
 #[test]
 fn draw_calls() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     assert_eq!(ztk.draw_create("dot").unwrap(), "dot");
     ztk.draw_fill("dot", "M 0 0 h 4 v 4 h -4 Z", DrawFill { color: Some("green".into()), ..Default::default() }).unwrap();
     assert_eq!(ztk.draw_create("p").unwrap(), "p");

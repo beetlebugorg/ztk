@@ -19,7 +19,8 @@
 #    the block, for the names that the text of the page declares.
 # 2. A block with a main function is a program: it goes into its own
 #    file and makes its own window. Each other block becomes a function
-#    that makes a window, runs the block, and runs the loop. Zig and Go
+#    that makes a window with the web view on, runs the block, and runs
+#    the loop. Zig and Go
 #    refuse an unused local, so the check adds a discard for each local
 #    that the block declares and does not use again. A Zig block is a
 #    namespace, so that the types that it declares are at the top level.
@@ -214,7 +215,7 @@ proc buildZig {bs} {
                 }
             }
             emit map $file "const $name = struct \{\n$types" $b
-            emit map $file "fn run(init: std.process.Init) !void \{\n    var ui: ztk.Ui = undefined;\n    try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map });\n    defer ui.deinit();\n$rest[discards zig $rest]    try ui.run();\n\}\n\};\n\n" $b
+            emit map $file "fn run(init: std.process.Init) !void \{\n    var ui: ztk.Ui = undefined;\n    try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map, .webview = true });\n    defer ui.deinit();\n$rest[discards zig $rest]    try ui.run();\n\}\n\};\n\n" $b
         }
         lappend names $name
     }
@@ -259,7 +260,7 @@ proc buildGo {bs} {
         lappend names $name
     }
     set cases [join [lmap n $names { string cat "\tcase \"$n\":\n\t\t${n}()\n" }] ""]
-    emit map $file "func main() \{\n\tif err := ztk.Init(ztk.Options{}); err != nil \{\n\t\tpanic(err)\n\t\}\n\tdefer ztk.Close()\n\tswitch os.Args\[1\] \{\n$cases\tdefault:\n\t\tos.Exit(2)\n\t\}\n\tztk.Run()\n\}\n"
+    emit map $file "func main() \{\n\tif err := ztk.Init(ztk.Options{Webview: true}); err != nil \{\n\t\tpanic(err)\n\t\}\n\tdefer ztk.Close()\n\tswitch os.Args\[1\] \{\n$cases\tdefault:\n\t\tos.Exit(2)\n\t\}\n\tztk.Run()\n\}\n"
     writeFile [file join $dir snippets $file] [dict get $map $file:text]
     set ::env(PKG_CONFIG_PATH) [file join $top zig-out lib pkgconfig]
     if {[catch {exec sh -c "cd $dir && go vet ./... 2>&1 && go build -o [file join $tmp go-bin]/ ./... 2>&1"} out]} {
@@ -288,7 +289,7 @@ proc buildRust {bs} {
         lappend names $name
     }
     set cases [join [lmap n $names { string cat "        \"$n\" => ${n}(&ztk)?,\n" }] ""]
-    emit map $file "fn main() -> Result<()> \{\n    let ztk = Ztk::new(Options::default())?;\n    match std::env::args().nth(1).unwrap_or_default().as_str() \{\n$cases        _ => std::process::exit(2),\n    \}\n    ztk.run();\n    Ok(())\n\}\n"
+    emit map $file "fn main() -> Result<()> \{\n    let ztk = Ztk::new(Options { webview: true, ..Default::default() })?;\n    match std::env::args().nth(1).unwrap_or_default().as_str() \{\n$cases        _ => std::process::exit(2),\n    \}\n    ztk.run();\n    Ok(())\n\}\n"
     writeFile [file join $dir src bin $file] [dict get $map $file:text]
     set lib [file join $top zig-out lib]
     set ::env(ZTK_LIB_DIR) $lib

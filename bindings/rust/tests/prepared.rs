@@ -7,7 +7,7 @@ use ztk::*;
 
 #[test]
 fn prepared() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let e = ztk.ttk_entry(&ztk.root(), TtkEntryOptions::default()).unwrap();
     let mut p = ztk.prepare();
     let ins = p.call(ops::ENTRY_INSERT, &[Arg::Widget(&e.w), Arg::Str("end"), Arg::Str("ab")]).unwrap();

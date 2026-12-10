@@ -3,7 +3,7 @@ use ztk::*;
 /// The ztk:: calls of the photos, the animations, and the flex layout.
 #[test]
 fn photo_animate_flex() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     ztk.image_create_photo("dot", Photo { data: Some(png.into()), ..Default::default() }).unwrap();
     ztk.image_create_photo("big", Photo::default()).unwrap();

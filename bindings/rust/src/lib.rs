@@ -114,6 +114,9 @@ pub struct A11y {
 pub struct Options {
     /// An app with no window on the screen, for tests.
     pub headless: bool,
+    /// Turns on the web view (`ztk.webview`), a capability of the
+    /// embedder: a page can reach the network and the files of its origin.
+    pub webview: bool,
 }
 
 /// The app: one interpreter of Tcl with Tk. A program names it `ztk`:
@@ -172,6 +175,9 @@ impl Ztk {
             let m = result(interp);
             unsafe { Tcl_DeleteInterp(interp) };
             return Err(Error::NoDisplay(m));
+        }
+        if o.webview {
+            abi_gen::allow_webview(interp);
         }
         Ok(Ztk { interp })
     }

@@ -2,7 +2,7 @@ use ztk::*;
 
 #[test]
 fn hello() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     ztk.title("Hello").unwrap();
     let f = ztk.frame(&ztk.root(), FrameOptions { width: Some(200), height: Some(100), ..Default::default() }).unwrap();
     f.w.pack(Pack { fill: Some(Fill::Both), expand: Some(true), ..Default::default() }).unwrap();
@@ -27,7 +27,7 @@ fn hello() {
 
 #[test]
 fn command() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     ztk.command("greet", |args| match args {
         [name] => Ok(format!("Hello, {name}")),
         _ => Err("wrong # args: should be \"greet name\"".into()),

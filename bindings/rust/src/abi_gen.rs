@@ -43,6 +43,7 @@ fn code_of(c: c_int) -> Option<Code> {
 extern "C" {
     fn ztk_ui_of(interp: *mut TclInterp) -> *mut ZtkUi;
     fn ztk_set_release(ui: *mut ZtkUi, release: extern "C" fn(*mut c_void));
+    fn ztk_allow_webview(ui: *mut ZtkUi) -> c_int;
     fn ztk_widget_of(ui: *mut ZtkUi, path: *const c_char, out: *mut u64) -> c_int;
     fn ztk_widget_path(ui: *mut ZtkUi, w: u64, out: *mut *const c_char) -> c_int;
     fn ztk_last_error(ui: *mut ZtkUi) -> *const c_char;
@@ -53,6 +54,11 @@ pub(crate) fn ui_of(interp: *mut TclInterp) -> *mut ZtkUi {
     let u = unsafe { ztk_ui_of(interp) };
     unsafe { ztk_set_release(u, ztk_rust_release) };
     u
+}
+
+/// Turns on ztk::webview for the app of an interp.
+pub(crate) fn allow_webview(interp: *mut TclInterp) {
+    unsafe { ztk_allow_webview(ui_of(interp)) };
 }
 
 pub(crate) fn ui(w: &Widget) -> *mut ZtkUi {

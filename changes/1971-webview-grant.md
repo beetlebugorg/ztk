@@ -1,0 +1,1 @@
+- An app of the Zig, Go, Rust, or C API can turn on the web view: `.webview = true` in the options of `ztk.Ui.init`, `Options{Webview: true}` in Go, `Options { webview: true, .. }` in Rust, and `ztk_allow_webview` in C. Before, only the `ztk` program could. A Rust literal of `Options` needs `..Default::default()` now (ztk#1971).

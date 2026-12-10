@@ -4,7 +4,7 @@ use ztk::*;
 
 #[test]
 fn notebook_and_menu() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let nb = ztk.notebook(&ztk.root(), NotebookOptions::default()).unwrap();
     let a = ztk.frame(&nb.w, FrameOptions::default()).unwrap();
     let b = ztk.frame(&nb.w, FrameOptions::default()).unwrap();
