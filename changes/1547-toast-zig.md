@@ -1,0 +1,1 @@
+- **`ztk::toast` in Zig** (ztk#1547): The toast is a native command with native timers, so no `ztk::` command is a Tcl proc now. The error of an unknown option names `-duration`. A toast that the app shows at its end frees its timers.

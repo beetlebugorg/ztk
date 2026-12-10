@@ -1,6 +1,6 @@
 # The dialogs of Tk, drawn by ztk with its own widgets: tk_messageBox,
 # tk_dialog, tk_chooseColor, tk_getOpenFile, tk_getSaveFile, and
-# tk_chooseDirectory, with ztk::toast. src/dialogs.zig evaluates this
+# tk_chooseDirectory. src/dialogs.zig evaluates this
 # file at the start. A backend with native dialogs registers its own
 # commands first, and this file keeps them.
 #
@@ -626,37 +626,3 @@ proc ::ztk::dialog::FileOk {w} {
     set ::ztk::dialog::answer [file normalize $path]
 }
 
-# ---- ztk::toast ----
-
-namespace eval ::ztk::dialog { variable toasts 0 }
-
-# Shows a short message at the bottom of the main window. It slides in,
-# stays for -duration ms, and slides out.
-proc ::ztk::toast {text args} {
-    set opts [::ztk::dialog::Options {-duration 2500} $args]
-    set ms [dict get $opts -duration]
-    if {![string is integer -strict $ms]} { return -code error "expected integer but got \"$ms\"" }
-    set w .__ztk_toast[incr ::ztk::dialog::toasts]
-    label $w -text $text
-    ::ztk::class $w add toast
-    place $w -relx 0.5 -rely 1.0 -anchor n -y 0
-    ::ztk::dialog::Slide $w 0 [expr {-[winfo reqheight $w] - 24}] 0
-    after [expr {$ms + 220}] [list ::ztk::dialog::Slide $w [expr {-[winfo reqheight $w] - 24}] 0 0 1]
-    return $w
-}
-
-# Moves a toast from y0 to y1 in 220 ms with an ease out, one step for
-# each frame. With `remove`, the toast goes away at the end.
-proc ::ztk::dialog::Slide {w y0 y1 step {remove 0}} {
-    if {![winfo exists $w]} { return }
-    set n 13
-    if {[::ztk::animate reduce]} { set step $n }
-    set t [expr {min(1.0, double($step) / $n)}]
-    set e [expr {1 - (1 - $t) ** 3}]
-    place configure $w -y [expr {round($y0 + ($y1 - $y0) * $e)}]
-    if {$step < $n} {
-        after 16 [list ::ztk::dialog::Slide $w $y0 $y1 [expr {$step + 1}] $remove]
-    } elseif {$remove} {
-        destroy $w
-    }
-}

@@ -27,7 +27,7 @@ The path of the label of the message, such as `.__ztk_toast1`.
 |---|---|
 | `expected integer but got "X"` | `-duration` is no integer. |
 | `value for "-duration" missing` | `-duration` with no value. |
-| `bad option "-X"` | An unknown option. `-duration` is the only option. |
+| `bad option "-X": must be -duration` | An unknown option. `-duration` is the only option. |
 | `wrong # args: should be "ztk::toast text ?arg ...?"` | No text. |
 
 ## Platforms

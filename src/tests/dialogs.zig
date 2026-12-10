@@ -66,6 +66,9 @@ test "dialogs: tk_messageBox, tk_dialog, and the messages of wish" {
         .{ "::ztk::dialog::FileDialog save -foo 1", "bad option \"-foo\": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -parent, -title, or -typevariable" },
         .{ "::ztk::dialog::FileDialog open -filetypes {{a}}", "bad file type \"a\", should be \"typeName {extension ?extensions ...?} ?{macType ?macTypes ...?}?\"" },
         .{ "ztk::toast hi -duration x", "expected integer but got \"x\"" },
+        .{ "ztk::toast hi -foo 1", "bad option \"-foo\": must be -duration" },
+        .{ "ztk::toast hi -duration", "value for \"-duration\" missing" },
+        .{ "ztk::toast", "wrong # args: should be \"ztk::toast text ?arg ...?\"" },
     });
 }
 
@@ -219,5 +222,11 @@ test "dialogs: a toast slides in and goes away, and the banner style" {
         .{ "winfo class $w", "Label" },
         .{ "after 700 {set done 1}; vwait done; winfo exists $w", "0" },
         .{ "frame .b; ztk::class .b add banner; ztk::class .b", "banner" },
+        // A toast that the script destroys during its slide ends the slide.
+        .{ "set w [ztk::toast Gone -duration 10]; after 20; update; destroy $w; after 400 {set d2 1}; vwait d2; winfo exists $w", "0" },
+        .{ "set w [ztk::toast Twice -duration 2000]; ztk::class $w", "toast" },
+        // With less motion, the toast is at its place at once.
+        .{ "ztk::animate reduce 1; set w [ztk::toast Now -duration 10]; expr {[dict get [place info $w] -y] == -[winfo reqheight $w] - 24}", "1" },
+        .{ "after 300 {set d3 1}; vwait d3; winfo exists $w", "0" },
     });
 }
