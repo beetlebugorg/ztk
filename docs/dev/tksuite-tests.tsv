@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x3f6100
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xd5000
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,13 +167,13 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x3f6100
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0xd5000
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
 bind.test	fail	bind-16.44	code 0/0,2: R S | want: ?? ??
-bind.test	fail	bind-16.45	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 0 1 2
-bind.test	fail	bind-16.46	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 0 1 2
+bind.test	fail	bind-16.45	code 0/0,2: M M M | want: 0 1 2
+bind.test	fail	bind-16.46	code 0/0,2: M M M | want: 0 1 2
 bind.test	fail	bind-17.1	code 1/1: wrong # args: should be "event option ?arg1 arg2 ...?" | want: wrong # args: should be "event option ?arg?"
 bind.test	pass	bind-17.2	
 bind.test	fail	bind-17.3	code 1/1: wrong # args: should be "event add virtual ?sequence ...?" | want: wrong # args: should be "event add virtual sequence ?sequence ...?"
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x7ec0e0" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0xda800" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x3f6100
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xd5000
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x3f6100
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xd5000
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -1020,7 +1020,7 @@ button.test	pass	button-9.8
 button.test	fail	button-10.1	code 1/0,2: can't read "x": no such variable | want: Label Label New
 button.test	pass	button-10.2	
 button.test	skip	button-11.1	testImageType
-button.test	fail	button-12.1	code 0/0,2: 0 | want: 1
+button.test	pass	button-12.1	
 button.test	pass	button-13.1	
 button.test	pass	button-13.2	
 button.test	pass	button-13.3	
@@ -1135,7 +1135,7 @@ canvPs.test	pass	canvPs-3.1
 canvPs.test	pass	canvPs-3.2	
 canvPs.test	pass	canvPs-4.1	
 canvPs.test	pass	canvPs-5.1	
-canvPs.test	fail	canvPs-5.2	code 1/0: image "::tk::icons::information" doesn't exist | want: *
+canvPs.test	pass	canvPs-5.2	
 canvRect.test	pass	canvRect-1.1	
 canvRect.test	pass	canvRect-1.2	
 canvRect.test	pass	canvRect-1.3	
@@ -1176,15 +1176,15 @@ canvRect.test	pass	canvRect-6.4
 canvRect.test	pass	canvRect-6.5	
 canvRect.test	pass	canvRect-6.6	
 canvRect.test	pass	canvRect-6.7	
-canvRect.test	fail	canvRect-7.1	code 0/0,2: 0 1 1 1 0 | want: 1 1 1 1 1
-canvRect.test	fail	canvRect-7.2	code 0/0,2: 0 1 1 1 0 | want: 1 1 1 1 1
+canvRect.test	pass	canvRect-7.1	
+canvRect.test	pass	canvRect-7.2	
 canvRect.test	pass	canvRect-7.3	
-canvRect.test	fail	canvRect-7.4	code 0/0,2: 0 1 1 1 1 | want: 1 1 1 1 1
+canvRect.test	pass	canvRect-7.4	
 canvRect.test	pass	canvRect-7.5	
 canvRect.test	pass	canvRect-7.6	
-canvRect.test	fail	canvRect-8.1	code 0/0,2: 0 1 1 1 0 1 1 0 | want: 1 1 1 1 1 1 1 1
-canvRect.test	fail	canvRect-8.2	code 0/0,2: 0 1 1 1 0 1 1 0 | want: 1 1 1 1 1 1 1 1
-canvRect.test	fail	canvRect-8.3	code 1/0,2: area specified is invalid | want: 1 1 1 1 1 1 1 1
+canvRect.test	pass	canvRect-8.1	
+canvRect.test	pass	canvRect-8.2	
+canvRect.test	pass	canvRect-8.3	
 canvRect.test	pass	canvRect-9.1	
 canvRect.test	pass	canvRect-10.1	
 canvRect.test	skip	canvRect-11.1	nonPortable
@@ -1194,7 +1194,7 @@ canvText.test	pass	canvText-1.3
 canvText.test	pass	canvasText-1.4	
 canvText.test	pass	canvText-1.5	
 canvText.test	pass	canvText-1.6	
-canvText.test	fail	canvasText-1.7	code 0/1:  | want: font "" doesn't exist
+canvText.test	pass	canvasText-1.7	
 canvText.test	pass	canvText-1.8	
 canvText.test	pass	canvasText-1.9	
 canvText.test	pass	canvText-1.10	
@@ -1222,7 +1222,7 @@ canvText.test	pass	canvText-4.1
 canvText.test	pass	canvText-4.2	
 canvText.test	pass	canvText-4.3	
 canvText.test	pass	canvText-4.4	
-canvText.test	fail	canvText-4.5	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: cdefg 1 cdefg cd cdef cd
+canvText.test	pass	canvText-4.5	
 canvText.test	pass	canvText-4.6	
 canvText.test	pass	canvText-5.1	
 canvText.test	skip	canvText-6.1	fonts
@@ -1235,8 +1235,8 @@ canvText.test	skip	canvText-6.7	fonts
 canvText.test	skip	canvText-6.8	fonts
 canvText.test	skip	canvText-6.9	fonts
 canvText.test	pass	canvText-7.1	
-canvText.test	fail	canvText-7.2	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: abcd efghi jklmnopq
-canvText.test	fail	canvText-7.3	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: abcd efghi jklmnopq
+canvText.test	pass	canvText-7.2	
+canvText.test	pass	canvText-7.3	
 canvText.test	pass	canvText-7.4	
 canvText.test	pass	canvText-7.5	
 canvText.test	pass	canvText-7.6	
@@ -1258,16 +1258,16 @@ canvText.test	pass	canvText-9.3
 canvText.test	pass	canvText-9.4	
 canvText.test	pass	canvText-9.5	
 canvText.test	pass	canvText-9.6	
-canvText.test	fail	canvText-9.7	code 0/0,2: 4 6 | want: 4 5
+canvText.test	pass	canvText-9.7	
 canvText.test	pass	canvText-9.8	
-canvText.test	fail	canvText-9.9	code 1/0,2: selection isn't in item | want: 4 4
-canvText.test	fail	canvText-9.10	code 0/0,2: 1 6 | want: 1 2
-canvText.test	fail	canvText-9.11	code 0/0,2: 1 6 | want: 1 4
+canvText.test	pass	canvText-9.9	
+canvText.test	pass	canvText-9.10	
+canvText.test	pass	canvText-9.11	
 canvText.test	pass	canvText-9.12	
 canvText.test	pass	canvText-9.13	
 canvText.test	pass	canvText-9.14	
 canvText.test	pass	canvText-9.15	
-canvText.test	fail	canvText-10.1	code 0/0,2: 1 | want: 0
+canvText.test	pass	canvText-10.1	
 canvText.test	pass	canvText-11.1	
 canvText.test	pass	canvText-11.2	
 canvText.test	pass	canvText-12.1	
@@ -1280,16 +1280,16 @@ canvText.test	pass	canvText-14.5
 canvText.test	pass	canvText-14.6	
 canvText.test	pass	canvText-14.7	
 canvText.test	pass	canvText-15.1	
-canvText.test	fail	canvText-16.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: fghi
+canvText.test	pass	canvText-16.1	
 canvText.test	fail	canvText-17.1	code 0/0,2: findfont dup length dict begin   { 1 index /FID ne { def } { pop pop } ifelse } forall   /Encoding ISOLatin1Encoding def currentdict end   / | want: ok
 canvText.test	pass	canvText-18.1	
-canvText.test	fail	canvText-19.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: {Yeah } Yeah- 4 4
+canvText.test	pass	canvText-19.1	
 canvText.test	pass	canvText-20.1	
 canvText.test	pass	canvText-20.2	
-canvWind.test	fail	canvWind-1.1	code 0/0,2: {0 420} {0 420} {0 420} {0 420} {0 420} | want: {1 23} {1 -29} {0 -29} {1 225} {0 225}
-canvWind.test	fail	canvWind-1.2	code 0/0,2: {0 400} {0 400} {0 400} {0 400} {0 400} | want: {1 3} {1 -49} {0 -49} {1 205} {0 205}
-canvWind.test	fail	canvWind-1.3	code 0/0,2: {0 320} {0 320} {0 320} {0 320} {0 320} | want: {1 23} {1 -59} {0 -59} {1 275} {0 275}
-canvWind.test	fail	canvWind-1.4	code 0/0,2: {0 300} {0 300} {0 300} {0 300} {0 300} | want: {1 3} {1 -79} {0 -79} {1 255} {0 255}
+canvWind.test	pass	canvWind-1.1	
+canvWind.test	pass	canvWind-1.2	
+canvWind.test	pass	canvWind-1.3	
+canvWind.test	pass	canvWind-1.4	
 canvWind.test	pass	canvWind-2.1	
 canvas.test	pass	canvas-1.1	
 canvas.test	pass	canvas-1.2	
@@ -1349,10 +1349,10 @@ canvas.test	pass	canvas-5.1
 canvas.test	pass	canvas-6.1	
 canvas.test	pass	canvas-6.2	
 canvas.test	pass	canvas-6.3	
-canvas.test	fail	canvas-6.4	code 0/0,2: 195.0 | want: 215.0
-canvas.test	fail	canvas-6.5	code 0/0,2: 45.0 | want: 55.0
-canvas.test	fail	canvas-7.1	code 0/0,2: {} .c | want: {} {}
-canvas.test	fail	canvas-8.1	code 0/0,2: {48 21 100 95} {248 21 300 95} {398 21 500 112} | want: {48 21 100 94} {248 21 300 94} {398 21 500 112}
+canvas.test	pass	canvas-6.4	
+canvas.test	pass	canvas-6.5	
+canvas.test	pass	canvas-7.1	
+canvas.test	pass	canvas-8.1	
 canvas.test	pass	canvas-9.1	
 canvas.test	pass	canvas-10.1	
 canvas.test	pass	canvas-10.2	
@@ -1368,12 +1368,12 @@ canvas.test	pass	canvas-10.11
 canvas.test	pass	canvas-10.12	
 canvas.test	pass	canvas-10.13	
 canvas.test	pass	canvas-11.1	
-canvas.test	fail	canvas-11.2	code 0/0,2: 1 1 {} 1 {} 1 {} {} 1 {} 1 | want: 1 1 {} 1 {} 1 1 {} 1 {} 1
-canvas.test	fail	canvas-11.3	code 0/0,2: 0.0 0.0 | want: 
+canvas.test	pass	canvas-11.2	
+canvas.test	pass	canvas-11.3	
 canvas.test	pass	canvas-11.4	
 canvas.test	pass	canvas-12.1	
 canvas.test	pass	canvas-12.2	
-canvas.test	fail	canvas-13.1	code 2/0,2:  | want: okokokokokokokokokokokokokokokokokokokokokokokokokokokokokok
+canvas.test	pass	canvas-13.1	
 canvas.test	pass	canvas-14.1	
 canvas.test	pass	canvas-14.2	
 canvas.test	pass	canvas-14.3	
@@ -1876,11 +1876,11 @@ dialog.test	fail	dialog-2.2	code 1/0,2: can't wait for variable "::ztk::dialog::
 dialog.test	fail	dialog-2.3	code 1/0,2: can't wait for variable "::ztk::dialog::answer": would wait forever | want: -1
 embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
-embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0x8946d0" | want: windows cannot have both the -use and the -container option set
+embed.test	fail	embed-1.3	code 1/1: couldn't create child of window "0xbd6000" | want: windows cannot have both the -use and the -container option set
 embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
-embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0x87a010" | want: window ".container" doesn't have -container option set
-embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0x87b708" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.4.nonwin	code 1/1: couldn't create child of window "0xae3800" | want: window ".container" doesn't have -container option set
+embed.test	fail	embed-1.5.nonwin	code 1/1: couldn't create child of window "0xae3800" | want: window ".container" doesn't have -container option set
 entry.test	pass	entry-1.1	
 entry.test	pass	entry-1.2	
 entry.test	pass	entry-1.3	
@@ -1949,11 +1949,11 @@ entry.test	pass	entry-3.1
 entry.test	pass	entry-3.2	
 entry.test	pass	entry-3.3	
 entry.test	pass	entry-3.4	
-entry.test	fail	entry-3.5	code 0/0,2: 4 4 0 17 | want: 5 5 0 17
+entry.test	pass	entry-3.5	
 entry.test	skip	entry-3.6	fonts
 entry.test	skip	entry-3.7	fonts
 entry.test	skip	entry-3.8	fonts
-entry.test	fail	entry-3.9	code 0/0,2: 4 4 0 17 | want: 5 5 0 17
+entry.test	pass	entry-3.9	
 entry.test	skip	entry-3.10	fonts
 entry.test	pass	entry-3.11	
 entry.test	pass	entry-3.12	
@@ -2014,22 +2014,22 @@ entry.test	pass	entry-3.63
 entry.test	pass	entry-3.64	
 entry.test	pass	entry-3.64a	
 entry.test	pass	entry-3.64b	
-entry.test	fail	entry-3.65	code 0/0,2: 0.0535714 0.2916667 | want: 0.0537634 0.2688172
+entry.test	fail	entry-3.65	code 0/0,2: 0.0535988 0.2679939 | want: 0.0537634 0.2688172
 entry.test	pass	entry-3.66	
-entry.test	fail	entry-3.67	code 0/0,2: 0.107143 0.345238 | want: 0.107527 0.322581
+entry.test	fail	entry-3.67	code 0/0,2: 0.107198 0.321593 | want: 0.107527 0.322581
 entry.test	pass	entry-3.68	
 entry.test	pass	entry-3.69	
-entry.test	fail	entry-3.70	code 0/0,2: 0.500000 0.738095 | want: 0.505376 0.720430
+entry.test	fail	entry-3.70	code 0/0,2: 0.500000 0.714395 | want: 0.505376 0.720430
 entry.test	pass	entry-3.71	
 entry.test	pass	entry-3.72	
-entry.test	fail	entry-3.73	code 0/0,2: 0.226190 0.464286 | want: 0.193548 0.408602
-entry.test	fail	entry-3.74	code 0/0,2: 0.309524 0.547619 | want: 0.397849 0.612903
+entry.test	fail	entry-3.73	code 0/0,2: 0.203675 0.418070 | want: 0.193548 0.408602
+entry.test	fail	entry-3.74	code 0/0,2: 0.378254 0.592649 | want: 0.397849 0.612903
 entry.test	pass	entry-3.75	
-entry.test	fail	entry-3.76	code 0/0,2: 28 | want: 29
+entry.test	pass	entry-3.76	
 entry.test	pass	entry-3.77	
 entry.test	pass	entry-3.78	
 entry.test	pass	entry-3.79	
-entry.test	fail	entry-3.80	code 0/0,2: 71 | want: 73
+entry.test	pass	entry-3.80	
 entry.test	fail	entry-3.86	code 0/0,2: 0.100000 0.110000 0.120000 | want: 0.095745 0.106383 0.117021
 entry.test	pass	entry-3.82	
 entry.test	pass	entry-4.1	
@@ -2040,7 +2040,7 @@ entry.test	pass	entry-5.4
 entry.test	pass	entry-5.5	
 entry.test	pass	entry-5.6	
 entry.test	pass	entry-5.6.1	
-entry.test	fail	entry-5.7	code 0/0,2: 0.512195 1.000000 | want: 0.000000 0.454545
+entry.test	fail	entry-5.7	code 0/0,2: 0.556962 1.000000 | want: 0.000000 0.454545
 entry.test	skip	entry-5.8	fonts
 entry.test	skip	entry-5.9	fonts
 entry.test	skip	entry-5.10	fonts
@@ -2048,8 +2048,8 @@ entry.test	pass	entry-5.11
 entry.test	skip	entry-6.1	fonts
 entry.test	skip	entry-6.2	fonts
 entry.test	skip	entry-6.3	fonts
-entry.test	fail	entry-6.4	code 0/0,2: 5 | want: 6
-entry.test	fail	entry-6.5	code 0/0,2: 5 | want: 6
+entry.test	pass	entry-6.4	
+entry.test	pass	entry-6.5	
 entry.test	skip	entry-6.6	fonts
 entry.test	skip	entry-6.7	fonts
 entry.test	skip	entry-6.8	fonts
@@ -2065,8 +2065,8 @@ entry.test	pass	entry-7.5
 entry.test	pass	entry-7.6	
 entry.test	pass	entry-7.7	
 entry.test	pass	entry-7.8	
-entry.test	fail	entry-7.9	code 0/0,2: 3 | want: 7
-entry.test	fail	entry-7.10	code 0/0,2: 3 | want: 4
+entry.test	fail	entry-7.9	code 0/0,2: 4 | want: 7
+entry.test	pass	entry-7.10	
 entry.test	skip	entry-7.11	fonts
 entry.test	pass	entry-8.1	
 entry.test	pass	entry-8.2	
@@ -2082,9 +2082,9 @@ entry.test	pass	entry-8.11
 entry.test	pass	entry-8.12	
 entry.test	pass	entry-8.13	
 entry.test	pass	entry-8.14	
-entry.test	fail	entry-8.15	code 0/0,2: 12 | want: 1
-entry.test	fail	entry-8.16	code 0/0,2: 11 | want: 1
-entry.test	fail	entry-8.17	code 0/0,2: 13 | want: 4
+entry.test	fail	entry-8.15	code 0/0,2: 13 | want: 1
+entry.test	fail	entry-8.16	code 0/0,2: 12 | want: 1
+entry.test	fail	entry-8.17	code 0/0,2: 14 | want: 4
 entry.test	fail	entry-8.18	code 0/0,2: 0 | want: 1
 entry.test	pass	entry-9.1	
 entry.test	skip	entry-10.1	fonts
@@ -2092,7 +2092,7 @@ entry.test	pass	entry-10.2
 entry.test	pass	entry-10.3	
 entry.test	pass	entry-10.4	
 entry.test	pass	entry-10.5	
-entry.test	fail	entry-10.6	code 0/0,2: 11 | want: 10
+entry.test	pass	entry-10.6	
 entry.test	pass	entry-10.7	
 entry.test	pass	entry-10.8	
 entry.test	pass	entry-11.1	
@@ -2120,7 +2120,7 @@ entry.test	skip	entry-13.17	fonts
 entry.test	skip	entry-13.18	fonts
 entry.test	skip	entry-13.19	fonts
 entry.test	skip	entry-13.20	fonts
-entry.test	fail	entry-13.21	code 0/0,2: 21 | want: 9
+entry.test	pass	entry-13.21	
 entry.test	pass	entry-13.22	
 entry.test	pass	entry-13.23	
 entry.test	pass	entry-13.24	
@@ -2135,10 +2135,10 @@ entry.test	skip	entry-16.2	fonts
 entry.test	skip	entry-16.3	win
 entry.test	pass	entry-16.4	
 entry.test	pass	entry-17.1	
-entry.test	fail	entry-17.2	code 0/0,2: 0.186441 0.864407 | want: 0.187500 0.812500
-entry.test	fail	entry-17.3	code 0/0,2: 0.309353 0.884892 | want: 0.315789 0.842105
+entry.test	fail	entry-17.2	code 0/0,2: 0.184211 0.798246 | want: 0.187500 0.812500
+entry.test	fail	entry-17.3	code 0/0,2: 0.311111 0.829630 | want: 0.315789 0.842105
 entry.test	fail	entry-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
-entry.test	fail	entry-18.1	code 0/0,2: 0 | want: 1
+entry.test	pass	entry-18.1	
 entry.test	pass	entry-19.1	
 entry.test	pass	entry-19.2	
 entry.test	pass	entry-19.3	
@@ -2183,9 +2183,9 @@ event.test	pass	event-2.3(keypress)
 event.test	pass	event-2.4(keypress)	
 event.test	pass	event-2.5(keypress)	
 event.test	pass	event-2.6(keypress)	
-event.test	fail	event-3.1(click-drag)	code 0/0,2: {A Tcl/Tk selection test!} 1.5 1.18 {} 1.1 {} | want: {A Tcl/Tk selection test!} 1.6 1.18 {Tk selection} 1.2 {Tcl/Tk selection}
+event.test	fail	event-3.1(click-drag)	code 0/0,2: {A Tcl/Tk selection test!} 1.6 1.18 {} 1.2 {} | want: {A Tcl/Tk selection test!} 1.6 1.18 {Tk selection} 1.2 {Tcl/Tk selection}
 event.test	pass	event-3.2(click-drag)	
-event.test	fail	event-4.1(double-click-drag)	code 2/0,2: {} 1.11 1.6 {} 1.4 {} {} 1.1 | want: select 1.5 1.7 select 1.4 { select} {Word select} 1.2
+event.test	fail	event-4.1(double-click-drag)	code 2/0,2: {} 1.11 1.7 {} 1.4 {} {} 1.2 | want: select 1.5 1.7 select 1.4 { select} {Word select} 1.2
 event.test	fail	event-4.2(double-click-drag)	code 2/0,2: select 11 7 se 4 { } {rd } 2 | want: select 11 7 select 4 { select} {Word select} 2
 event.test	fail	event-5.1(triple-click-drag)	code 2/0,2: {} {} {} | want: {LINE THREE } {LINE TWO LINE THREE } {LINE ONE LINE TWO LINE THREE }
 event.test	pass	event-6.1(button-state)	
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2395500
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.368707949
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2395500000
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/r
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2395500
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.368707949
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,7 +2298,7 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2395500000
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {WORK/r
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
@@ -2394,7 +2394,7 @@ font.test	fail	font-9.1	code 1/0: value for "-displayof" missing | want: 1
 font.test	pass	font-9.2	
 font.test	pass	font-9.3	
 font.test	pass	font-9.4	
-font.test	fail	font-9.5	code 0/0,2: 0 | want: 1
+font.test	pass	font-9.5	
 font.test	pass	font-9.6	
 font.test	pass	font-9.7	
 font.test	pass	font-9.8	
@@ -2508,22 +2508,22 @@ font.test	skip	font-21.63	win
 font.test	skip	font-21.64	win
 font.test	skip	font-21.65	win
 font.test	skip	font-21.66	win
-font.test	fail	font-22.1	code 0/0,2: 0 | want: 1
+font.test	pass	font-22.1	
 font.test	pass	font-23.1	
 font.test	pass	font-24.1	
-font.test	fail	font-24.2	code 0/0,2: 0 1 | want: 1 1
-font.test	fail	font-24.3	code 0/0,2: 0 1 | want: 1 1
-font.test	fail	font-24.4	code 0/0,2: 0 1 | want: 1 1
+font.test	pass	font-24.2	
+font.test	pass	font-24.3	
+font.test	pass	font-24.4	
 font.test	fail	font-24.5	code 0/0,2: 0 0 | want: 1 1
 font.test	pass	font-24.6	
-font.test	fail	font-24.7	code 0/0,2: 0 1 | want: 1 1
+font.test	pass	font-24.7	
 font.test	fail	font-24.8	code 0/0,2: 0 1 | want: 1 1
 font.test	fail	font-24.9	code 2/0,2: 0 1 0 1 | want: 1 1 1 1
 font.test	fail	font-24.10	code 2/0,2: 0 1 0 0 | want: 1 1 1 1
 font.test	fail	font-24.11	code 2/0,2: 0 0 0 0 | want: 1 1 1 1
-font.test	fail	font-24.12	code 2/0,2: 0 0 0 1 | want: 1 1 1 1
+font.test	fail	font-24.12	code 2/0,2: 1 0 0 1 | want: 1 1 1 1
 font.test	pass	font-24.13	
-font.test	fail	font-24.14	code 0/0,2: 0 1 0 1 | want: 1 1 1 1
+font.test	pass	font-24.14	
 font.test	pass	font-24.15	
 font.test	pass	font-25.1	
 font.test	pass	font-26.1	
@@ -2542,8 +2542,8 @@ font.test	pass	font-28.4
 font.test	pass	font-28.5	
 font.test	pass	font-28.6	
 font.test	pass	font-28.7	
-font.test	fail	font-28.8	code 0/0,2: 15 | want: 10
-font.test	fail	font-28.9	code 0/0,2: 11 | want: 7
+font.test	fail	font-28.8	code 0/0,2: 14 | want: 10
+font.test	fail	font-28.9	code 0/0,2: 10 | want: 7
 font.test	pass	font-28.10	
 font.test	fail	font-28.11	code 0/0,2: 0 | want: 11
 font.test	pass	font-29.1	
@@ -2555,7 +2555,7 @@ font.test	pass	font-29.6
 font.test	pass	font-30.1	
 font.test	pass	font-30.2	
 font.test	fail	font-30.3	code 2/0,2: 5 | want: 
-font.test	fail	font-30.4	code 2/0,2: 7 | want: 3
+font.test	fail	font-30.4	code 2/0,2: 6 | want: 3
 font.test	fail	font-30.5	code 2/0,2: 5 | want: 
 font.test	fail	font-30.6	code 2/0,2: 7 | want: 
 font.test	fail	font-30.7	code 2/0,2: 0 | want: 
@@ -2712,7 +2712,7 @@ frame.test	pass	frame-2.14
 frame.test	skip	frame-2.15	haveDISPLAY
 frame.test	skip	frame-2.16	haveDISPLAY
 frame.test	fail	frame-2.17	code 0/1: .t | want: couldn't connect to display "bogus"
-frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0xc78d68" | want: windows cannot have both the -use and the -container option set
+frame.test	fail	frame-2.18	code 1/1: couldn't create child of window "0x291000" | want: windows cannot have both the -use and the -container option set
 frame.test	pass	frame-2.19	
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
@@ -2745,7 +2745,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x9f9740" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x327800" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -2786,7 +2786,7 @@ frame.test	pass	frame-8.2
 frame.test	fail	frame-9.1	code 0/0,2: 1 1 | want: 0 1
 frame.test	pass	frame-9.2	
 frame.test	pass	frame-9.3	
-frame.test	fail	frame-10.1	code 0/0,2: {} .t | want: {} {}
+frame.test	pass	frame-10.1	
 frame.test	pass	frame-11.1	
 frame.test	pass	frame-11.2	
 frame.test	pass	frame-12.1	
@@ -2837,14 +2837,14 @@ frame.test	pass	frame-13.42
 frame.test	pass	frame-13.43	
 frame.test	pass	frame-13.44	
 frame.test	fail	frame-14.1	code 0/0,2: {.l .f} 66 61 | want: {.f .l} 54 52
-frame.test	fail	frame-14.2	code 0/0,2: .l 48 .l 16 | want: .l 12 {} 4
-frame.test	fail	frame-14.3	code 0/0,2: .l 48 .l 16 | want: .l 12 {} 4
+frame.test	fail	frame-14.2	code 0/0,2: .l 47 .l 16 | want: .l 12 {} 4
+frame.test	fail	frame-14.3	code 0/0,2: .l 47 .l 16 | want: .l 12 {} 4
 frame.test	fail	frame-14.4	code 0/0,2: {} {} | want: labelframe {}
-frame.test	fail	frame-14.5	code 0/0,2: 48 48 0 48 0 | want: 12 12 1 12 1
+frame.test	fail	frame-14.5	code 0/0,2: 47 47 0 47 0 | want: 12 12 1 12 1
 frame.test	pass	frame-14.6	
 geometry.test	pass	geometry-1.1	
 geometry.test	pass	geometry-1.2	
-geometry.test	fail	geometry-2.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 1 150 300 1x1+0+0 150x300+10+20 100x80+10+20
+geometry.test	pass	geometry-2.1	
 geometry.test	pass	geometry-3.1	
 geometry.test	pass	geometry-4.1	
 geometry.test	fail	geometry-4.2	code 0/0,2: 91 46 51 66 91 66 | want: 101 41 61 61 101 61
@@ -2992,7 +2992,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2:  | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: p� | want: foo
 grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -3719,7 +3719,7 @@ listbox.test	fail	listbox-18.2	code 0/0,2: {y 0.2 0.522807} | want: {y 0.2 0.466
 listbox.test	fail	listbox-18.3	code 0/0,2: .e | want: {{invalid command name "gorp"}} {invalid command name "gorp"     while executing "gorp 0.0 1.0"     (vertical scrolling command executed by 
 listbox.test	skip	listbox-19.1	fonts
 listbox.test	fail	listbox-19.2	code 0/0,2: .e | want: {{invalid command name "bogus"}} {invalid command name "bogus"     while executing "bogus 0.0 1.0"     (horizontal scrolling command execute
-listbox.test	fail	listbox-20.1	code 0/0,2: 0 | want: 1
+listbox.test	pass	listbox-20.1	
 listbox.test	pass	listbox-21.1	
 listbox.test	fail	listbox-21.2	code 1/0,2: can't read "x": no such variable | want: a b c d
 listbox.test	pass	listbox-21.3	
@@ -3728,8 +3728,8 @@ listbox.test	pass	listbox-21.5
 listbox.test	pass	listbox-21.6	
 listbox.test	pass	listbox-21.7	
 listbox.test	pass	listbox-21.8	
-listbox.test	fail	listbox-21.9	code 0/0,2: {x 0 0.567568} | want: {x 0 1} {x 0 0.5}
-listbox.test	fail	listbox-21.10	code 0/0,2: {x 0 0.567568} {x 0 1} | want: {x 0 1} {x 0 0.5} {x 0 1}
+listbox.test	fail	listbox-21.9	code 0/0,2: {x 0 0.513889} | want: {x 0 1} {x 0 0.5}
+listbox.test	fail	listbox-21.10	code 0/0,2: {x 0 0.513889} {x 0 1} | want: {x 0 1} {x 0 0.5} {x 0 1}
 listbox.test	fail	listbox-21.11	code 0/0,2: can't set "x": unmatched open quote in list | want: can't set "x": invalid listvar value
 listbox.test	pass	listbox-21.12	
 listbox.test	pass	listbox-21.12a	
@@ -3737,7 +3737,7 @@ listbox.test	pass	listbox-21.13
 listbox.test	pass	listbox-21.14	
 listbox.test	pass	listbox-21.15	
 listbox.test	pass	listbox-21.16	
-listbox.test	fail	listbox-22.1	code 0/0,2: timeout4 {x 0 0.567568} | want: {x 0 1} {x 0 0.5}
+listbox.test	fail	listbox-22.1	code 0/0,2: timeout4 {x 0 0.513889} | want: {x 0 1} {x 0 0.5}
 listbox.test	pass	listbox-23.1	
 listbox.test	pass	listbox-23.2	
 listbox.test	pass	listbox-23.3	
@@ -4117,13 +4117,13 @@ menu.test	pass	menu-5.3
 menu.test	pass	menu-5.4	
 menu.test	pass	menu-5.5	
 menu.test	pass	menu-5.6	
-menu.test	fail	menu-5.7	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-menu.test	fail	menu-5.8	code 1/0: invalid command name "tk::TearOffMenu" | want: {} {}
-menu.test	fail	menu-5.9	code 1/0: invalid command name "tk::TearOffMenu" | want: 
+menu.test	pass	menu-5.7	
+menu.test	pass	menu-5.8	
+menu.test	pass	menu-5.9	
 menu.test	pass	menu-5.10	
 menu.test	pass	menu-5.11	
 menu.test	pass	menu-5.12	
-menu.test	fail	menu-5.13	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+menu.test	pass	menu-5.13	
 menu.test	pass	menu-6.1	
 menu.test	pass	menu-6.2	
 menu.test	pass	menu-6.3	
@@ -4226,8 +4226,8 @@ menu.test	fail	menu-16.12	code 1/0,2: unknown option "-label" | want: {} test te
 menu.test	fail	menu-16.13	code 1/0,2: unknown option "-label" | want: {} test test
 menu.test	pass	menu-16.14	
 menu.test	pass	menu-16.15	
-menu.test	fail	menu-16.16	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-menu.test	fail	menu-16.17	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+menu.test	pass	menu-16.16	
+menu.test	pass	menu-16.17	
 menu.test	pass	menu-16.18	
 menu.test	fail	menu-16.19	code 0/0,2: 0 {} {} | want: 0 .#menubar.#menubar#test.#menubar#test#cascade {}
 menu.test	pass	menu-17.1	
@@ -4311,7 +4311,7 @@ menu.test	pass	menu-32.6
 menu.test	pass	menu-32.7	
 menu.test	pass	menu-32.8	
 menu.test	fail	menu-32.9	code 1/0,2: invalid command name ".#menubar.#menubar#test" | want: .menubar.cascade .#menubar.#menubar#test.#menubar#cascade .menubar.cascade .#menubar.#menubar#test.#menubar#cascade
-menu.test	fail	menu-33.1	code 0/0,2: 0 | want: 1
+menu.test	pass	menu-33.1	
 menu.test	skip	menu-34.1	altDisplay
 menu.test	fail	menu-35.1	code 1/0,2: invalid command name "tk::TraverseToMenu" | want: 
 menu.test	fail	menu-37.1	code 0/0,2: 0 {} | want: 1 {a menubar menu cannot be posted}
@@ -4344,11 +4344,11 @@ menuDraw.test	pass	menuDraw-6.13
 menuDraw.test	pass	menuDraw-6.14	
 menuDraw.test	pass	menuDraw-6.15	
 menuDraw.test	pass	menuDraw-6.16	
-menuDraw.test	fail	menuDraw-7.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-7.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
+menuDraw.test	pass	menuDraw-7.1	
+menuDraw.test	pass	menuDraw-7.2	
 menuDraw.test	skip	menuDraw-8.1	win
-menuDraw.test	fail	menuDraw-9.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: test {} {}
-menuDraw.test	fail	menuDraw-9.2	code 1/0: invalid command name "tk::TearOffMenu" | want: *
+menuDraw.test	pass	menuDraw-9.1	
+menuDraw.test	pass	menuDraw-9.2	
 menuDraw.test	pass	menuDraw-10.1	
 menuDraw.test	pass	menuDraw-10.2	
 menuDraw.test	pass	menuDraw-10.3	
@@ -4357,31 +4357,31 @@ menuDraw.test	skip	menuDraw-11.1	testImageType
 menuDraw.test	skip	menuDraw-11.2	testImageType
 menuDraw.test	skip	menuDraw-11.3	testImageType
 menuDraw.test	pass	menuDraw-12.1	
-menuDraw.test	fail	menuDraw-12.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-12.3	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-12.4	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw.12.5	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-12.5	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw.12.7	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
+menuDraw.test	pass	menuDraw-12.2	
+menuDraw.test	pass	menuDraw-12.3	
+menuDraw.test	pass	menuDraw-12.4	
+menuDraw.test	pass	menuDraw.12.5	
+menuDraw.test	pass	menuDraw-12.5	
+menuDraw.test	pass	menuDraw.12.7	
 menuDraw.test	pass	menuDraw-12.6	
-menuDraw.test	fail	menuDraw-12.7	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-13.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-menuDraw.test	fail	menuDraw-13.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+menuDraw.test	fail	menuDraw-12.7	code 1/0,2: window ".tearoff1" isn't a top-level window | want: 
+menuDraw.test	pass	menuDraw-13.1	
+menuDraw.test	fail	menuDraw-13.2	code 1/0,2: window ".tearoff1" isn't a top-level window | want: {} {}
 menuDraw.test	pass	menuDraw-13.4	
 menuDraw.test	pass	menuDraw-13.5	
 menuDraw.test	skip	menuDraw-14.1	testImageType
 menuDraw.test	skip	menuDraw-14.2	testImageType
-menuDraw.test	fail	menuDraw-15.1	code 1/0: invalid command name "tk::TearOffMenu" | want: *
-menuDraw.test	fail	menuDraw-15.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: none
-menuDraw.test	fail	menuDraw-15.3	code 1/0,2: can't read "foo": no such variable | want: 0 .m1 {} {}
-menuDraw.test	fail	menuDraw-15.4	code 0/0,2: 1 {invalid command name "tk::TearOffMenu"} 1 | want: 0 {} 0
-menuDraw.test	fail	menuDraw-15.5	code 1/0: invalid command name "tk::TearOffMenu" | want: *
-menuDraw.test	fail	menuDraw-15.6	code 1/0: invalid command name "tk::TearOffMenu" | want: *
-menuDraw.test	fail	menuDraw-16.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-16.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
+menuDraw.test	pass	menuDraw-15.1	
+menuDraw.test	pass	menuDraw-15.2	
+menuDraw.test	pass	menuDraw-15.3	
+menuDraw.test	fail	menuDraw-15.4	code 0/0,2: 1 {invalid command name ".m1"} 0 | want: 0 {} 0
+menuDraw.test	pass	menuDraw-15.5	
+menuDraw.test	pass	menuDraw-15.6	
+menuDraw.test	pass	menuDraw-16.1	
+menuDraw.test	pass	menuDraw-16.2	
 menuDraw.test	pass	menuDraw-16.3	
-menuDraw.test	fail	menuDraw-16.4	code 1/0,2: invalid command name "tk::TearOffMenu" | want: 
-menuDraw.test	fail	menuDraw-16.5	code 1/1: invalid command name "tk::TearOffMenu" | want: invalid command name "glorp"
+menuDraw.test	pass	menuDraw-16.4	
+menuDraw.test	pass	menuDraw-16.5	
 menuDraw.test	skip	menuDraw-16.6	win
 menuDraw.test	pass	menuDraw-17.1	
 menuDraw.test	skip	menuDraw-17.2	win
@@ -4478,9 +4478,9 @@ menubut.test	skip	menubutton-7.2	testImageType
 menubut.test	skip	menubutton-7.3	testImageType
 menubut.test	skip	menubutton-7.4	testImageType
 menubut.test	skip	menubutton-7.5	testImageType
-menubut.test	fail	menubutton-7.6	code 0/0,2: 38 27 | want: 25 35
-menubut.test	fail	menubutton-7.7	code 0/0,2: 398 27 | want: 46 33
-menubut.test	fail	menubutton-7.8	code 0/0,2: 38 762 | want: 23 56
+menubut.test	fail	menubutton-7.6	code 0/0,2: 42 31 | want: 25 35
+menubut.test	fail	menubutton-7.7	code 0/0,2: 360 29 | want: 46 33
+menubut.test	fail	menubutton-7.8	code 0/0,2: 40 764 | want: 23 56
 menubut.test	skip	menubutton-7.9	fonts
 menubut.test	skip	menubutton-7.10	fonts
 menubut.test	skip	menubutton-7.11	fonts
@@ -4488,7 +4488,7 @@ menubut.test	skip	menubutton-7.12	fonts
 menubut.test	skip	menubutton-7.13	nonPortable
 menubut.test	skip	menubutton-7.14	testImageType
 menubut.test	skip	menubutton-7.15	testImageType
-menubut.test	fail	menubutton-8.1	code 0/0,2: 0 | want: 1
+menubut.test	pass	menubutton-8.1	
 menubut.test	pass	menubutton-9.1	
 menubut.test	pass	menubutton-9.2	
 message.test	pass	message-1.1	
@@ -4816,7 +4816,7 @@ option.test	fail	option-15.7	code 0/0,2: \ \ \\\101\n | want:  \ \A
 option.test	pass	option-15.8	
 option.test	pass	option-15.9	
 option.test	fail	option-15.10	code 1/1: missing colon on line | want: missing colon on line 2
-option.test	fail	option-15.11	code 0/0,2: brÃÂ³wn | want: brÃ³wn
+option.test	fail	option-15.11	code 0/0,2: brÃ³wn | want: brówn
 option.test	pass	option-16.1	
 option.test	pass	option-16.2	
 pack.test	pass	pack-1.1	
@@ -5562,7 +5562,7 @@ safe.test	fail	safe-5.2	code 1/0,2: invalid command name "safe::loadTk" | want:
 safe.test	fail	safe-6.1	code 1/0,2: invalid command name "safe::loadTk" | want: 
 safe.test	fail	safe-6.2	code 0/0,2: invalid command name "safe::loadTk" | want: conflicting -display :23.56 and -use 
 safe.test	fail	safe-7.1	code 1/0: invalid command name "safe::loadTk" | want: *
-safePrimarySelection.test	fail	safePrimarySelection-1.1	code 0/0,2:  | want: PAYLOAD
+safePrimarySelection.test	pass	safePrimarySelection-1.1	
 safePrimarySelection.test	pass	safePrimarySelection-1.2	
 safePrimarySelection.test	pass	safePrimarySelection-1.3	
 safePrimarySelection.test	fail	safePrimarySelection-1.4	code 0/0,2:  | want: PAYLOAD
@@ -5592,10 +5592,10 @@ safePrimarySelection.test	fail	safePrimarySelection-3.7	cleanup: can't unset "re
 safePrimarySelection.test	fail	safePrimarySelection-3.8	cleanup: can't unset "res1": no such variable
 safePrimarySelection.test	fail	safePrimarySelection-3.9	cleanup: can't unset "res1": no such variable
 safePrimarySelection.test	fail	safePrimarySelection-3.10	cleanup: can't unset "res1": no such variable
-safePrimarySelection.test	fail	safePrimarySelection-4.1	code 0/0,2:  | want: PAYLOAD
+safePrimarySelection.test	pass	safePrimarySelection-4.1	
 safePrimarySelection.test	pass	safePrimarySelection-4.2	
 safePrimarySelection.test	pass	safePrimarySelection-4.3	
-safePrimarySelection.test	fail	safePrimarySelection-4.4	code 0/0,2:  | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-4.4	code 0/0,2: OLD_VALUE | want: PAYLOAD
 safePrimarySelection.test	pass	safePrimarySelection-4.5	
 safePrimarySelection.test	pass	safePrimarySelection-4.6	
 safePrimarySelection.test	pass	safePrimarySelection-4.7	
@@ -5707,7 +5707,7 @@ scale.test	pass	scale-3.14
 scale.test	pass	scale-3.15	
 scale.test	pass	scale-3.16	
 scale.test	pass	scale-3.17	
-scale.test	fail	scale-3.18	code 0/0,2: 126.5 | want: 119.5
+scale.test	pass	scale-3.18	
 scale.test	pass	scale-3.19	
 scale.test	pass	scale-3.20	
 scale.test	pass	scale-3.21	
@@ -5720,7 +5720,7 @@ scale.test	pass	scale-3.27
 scale.test	pass	scale-3.28	
 scale.test	pass	scale-3.29	
 scale.test	pass	scale-3.30	
-scale.test	fail	scale-3.31	code 0/1: {-activebackground activeBackground Foreground #ececec #ececec} {-background background Background #d9d9d9 #d9d9d9} {-bigincrement bigIncrem | want: ambiguous option "co": must be cget, configure, coords, get, identify, or set
+scale.test	pass	scale-3.31	
 scale.test	pass	scale-3.32	
 scale.test	pass	scale-4.1	
 scale.test	pass	scale-5.1	
@@ -5758,25 +5758,25 @@ scale.test	skip	scale-7.4	fonts
 scale.test	skip	scale-7.5	nonPortable
 scale.test	skip	scale-7.6	fonts
 scale.test	skip	scale-7.7	fonts
-scale.test	fail	scale-7.8	code 0/0,2: 114 31 | want: 114 39
+scale.test	pass	scale-7.8	
 scale.test	skip	scale-8.1	fonts
 scale.test	skip	scale-8.2	fonts
 scale.test	skip	scale-8.3	fonts
-scale.test	fail	scale-8.4	code 0/0,2: {} {} trough1 {} | want: {} trough1 trough1 {}
+scale.test	pass	scale-8.4	
 scale.test	skip	scale-8.5	fonts
 scale.test	skip	scale-8.6	fonts
-scale.test	fail	scale-8.7	code 0/0,2: {} trough1 {} {} | want: {} trough1 trough1 {}
-scale.test	fail	scale-8.8	code 0/0,2: trough1 trough1 trough2 trough2 | want: {} trough1 trough2 {}
-scale.test	fail	scale-8.9	code 0/0,2: trough1 trough1 slider trough2 | want: trough1 slider slider trough2
+scale.test	pass	scale-8.7	
+scale.test	pass	scale-8.8	
+scale.test	pass	scale-8.9	
 scale.test	pass	scale-9.1	
 scale.test	pass	scale-9.2	
-scale.test	fail	scale-9.3	code 0/0,2: 0 | want: 1
+scale.test	pass	scale-9.3	
 scale.test	pass	scale-9.4	
-scale.test	fail	scale-9.5	code 0/0,2: 100 | want: 99
+scale.test	pass	scale-9.5	
 scale.test	pass	scale-9.6	
 scale.test	pass	scale-9.7	
 scale.test	pass	scale-9.8	
-scale.test	fail	scale-9.9	code 0/0,2: 66 | want: 65
+scale.test	pass	scale-9.9	
 scale.test	skip	scale-10.1	fonts
 scale.test	skip	scale-10.2	fonts
 scale.test	fail	scale-11.1	code 2/0,2: initial 1 | want: initial 1 0 {}
@@ -5788,18 +5788,18 @@ scale.test	pass	scale-13.3
 scale.test	pass	scale-13.4	
 scale.test	pass	scale-13.5	
 scale.test	pass	scale-13.6	
-scale.test	fail	scale-14.1	code 0/0,2: 76 | want: 72
+scale.test	pass	scale-14.1	
 scale.test	pass	scale-14.2	
-scale.test	fail	scale-14.3	code 0/0,2: 24 | want: 28
+scale.test	pass	scale-14.3	
 scale.test	pass	scale-14.4	
-scale.test	fail	scale-14.5	code 0/0,2: -24 | want: -28
+scale.test	pass	scale-14.5	
 scale.test	pass	scale-14.6	
-scale.test	fail	scale-14.7	code 0/0,2: -76 | want: -72
+scale.test	pass	scale-14.7	
 scale.test	pass	scale-14.8	
-scale.test	fail	scale-14.9	code 0/0,2: 1.67 | want: 1.64
-scale.test	fail	scale-14.10	code 0/0,2: 1.72 | want: 1.69
-scale.test	fail	scale-14.11	code 0/0,2: 167.01 | want: 164.25
-scale.test	fail	scale-14.12	code 0/0,2: 171.65 | want: 168.75
+scale.test	pass	scale-14.9	
+scale.test	pass	scale-14.10	
+scale.test	pass	scale-14.11	
+scale.test	pass	scale-14.12	
 scale.test	pass	scale-14.13	
 scale.test	pass	scale-14a.1	
 scale.test	pass	scale-14a.2	
@@ -5811,7 +5811,7 @@ scale.test	fail	scale-15.5	code 0/1: x | want: can't set "y": can't assign non-n
 scale.test	pass	scale-15.6	
 scale.test	fail	scale-15.7	code 0/0,2: 1 {can't read "y": no such variable} 6 untouched | want: 0 6 6 untouched
 scale.test	pass	scale-15.8	
-scale.test	fail	scale-16.1	code 0/0,2: 0 | want: 1
+scale.test	pass	scale-16.1	
 scale.test	pass	scale-17.1	
 scale.test	pass	scale-18.1	
 scale.test	pass	scale-18.2	
@@ -6001,7 +6001,7 @@ scrollbar.test	skip	scrollbar-6.46	win
 scrollbar.test	pass	scrollbar-7.1	
 scrollbar.test	fail	scrollbar-8.1	code 0/0,2: 1 1 1 | want: 1 0 0
 scrollbar.test	fail	scrollbar-8.2	code 0/0,2: 1 1 1 | want: 1 0 1
-scrollbar.test	fail	scrollbar-9.1	code 0/0,2: {} .s | want: {} {}
+scrollbar.test	pass	scrollbar-9.1	
 scrollbar.test	pass	scrollbar-10.1.1	
 scrollbar.test	skip	scrollbar-10.1.2	aqua
 scrollbar.test	pass	scrollbar-10.2.1	
@@ -6288,11 +6288,11 @@ spinbox.test	pass	spinbox-3.1
 spinbox.test	pass	spinbox-3.2	
 spinbox.test	pass	spinbox-3.3	
 spinbox.test	pass	spinbox-3.4	
-spinbox.test	fail	spinbox-3.5	code 0/0,2: 4 4 0 17 | want: 5 5 0 17
+spinbox.test	pass	spinbox-3.5	
 spinbox.test	skip	spinbox-3.6	fonts
 spinbox.test	skip	spinbox-3.7	fonts
 spinbox.test	skip	spinbox-3.8	fonts
-spinbox.test	fail	spinbox-3.9	code 0/0,2: 4 4 0 17 | want: 5 5 0 17
+spinbox.test	pass	spinbox-3.9	
 spinbox.test	skip	spinbox-3.10	fonts
 spinbox.test	pass	spinbox-3.11	
 spinbox.test	pass	spinbox-3.12	
@@ -6353,22 +6353,22 @@ spinbox.test	pass	spinbox-3.63
 spinbox.test	pass	spinbox-3.64	
 spinbox.test	pass	spinbox-3.64.1	
 spinbox.test	pass	spinbox-3.64.2	
-spinbox.test	fail	spinbox-3.65	code 0/0,2: 0.053571 0.294643 | want: 0.053763 0.268817
+spinbox.test	fail	spinbox-3.65	code 0/0,2: 0.053599 0.272588 | want: 0.053763 0.268817
 spinbox.test	pass	spinbox-3.66	
-spinbox.test	fail	spinbox-3.67	code 0/0,2: 0.107143 0.348214 | want: 0.107527 0.322581
+spinbox.test	fail	spinbox-3.67	code 0/0,2: 0.107198 0.326187 | want: 0.107527 0.322581
 spinbox.test	pass	spinbox-3.68	
 spinbox.test	pass	spinbox-3.69	
-spinbox.test	fail	spinbox-3.70	code 0/0,2: 0.500000 0.741071 | want: 0.505376 0.720430
+spinbox.test	fail	spinbox-3.70	code 0/0,2: 0.500000 0.718989 | want: 0.505376 0.720430
 spinbox.test	pass	spinbox-3.71	
 spinbox.test	pass	spinbox-3.72	
-spinbox.test	fail	spinbox-3.73	code 0/0,2: 0.229167 0.470238 | want: 0.193548 0.408602
-spinbox.test	fail	spinbox-3.74	code 0/0,2: 0.300595 0.541667 | want: 0.397849 0.612903
+spinbox.test	fail	spinbox-3.73	code 0/0,2: 0.208270 0.427259 | want: 0.193548 0.408602
+spinbox.test	fail	spinbox-3.74	code 0/0,2: 0.364472 0.583461 | want: 0.397849 0.612903
 spinbox.test	pass	spinbox-3.75	
-spinbox.test	fail	spinbox-3.76	code 0/0,2: 28 | want: 29
+spinbox.test	pass	spinbox-3.76	
 spinbox.test	pass	spinbox-3.77	
 spinbox.test	pass	spinbox-3.78	
 spinbox.test	pass	spinbox-3.79	
-spinbox.test	fail	spinbox-3.80	code 0/0,2: 70 | want: 73
+spinbox.test	pass	spinbox-3.80	
 spinbox.test	fail	spinbox-3.81	code 0/0,2: 0.100000 0.110000 0.120000 | want: 0.095745 0.106383 0.117021
 spinbox.test	pass	spinbox-3.82	
 spinbox.test	pass	spinbox-5.1	
@@ -6378,7 +6378,7 @@ spinbox.test	pass	spinbox-5.4
 spinbox.test	pass	spinbox-5.5	
 spinbox.test	pass	spinbox-5.6	
 spinbox.test	pass	spinbox-5.6.1	
-spinbox.test	fail	spinbox-5.7	code 0/0,2: 0.487805 1.000000 | want: 0.000000 0.454545
+spinbox.test	fail	spinbox-5.7	code 0/0,2: 0.518987 1.000000 | want: 0.000000 0.454545
 spinbox.test	skip	spinbox-5.8	fonts
 spinbox.test	skip	spinbox-5.9	fonts
 spinbox.test	skip	spinbox-5.10	fonts
@@ -6386,8 +6386,8 @@ spinbox.test	pass	spinbox-5.11
 spinbox.test	skip	spinbox-6.1	fonts
 spinbox.test	skip	spinbox-6.2	fonts
 spinbox.test	skip	spinbox-6.3	fonts
-spinbox.test	fail	spinbox-6.4	code 0/0,2: 5 | want: 6
-spinbox.test	fail	spinbox-6.5	code 0/0,2: 5 | want: 6
+spinbox.test	pass	spinbox-6.4	
+spinbox.test	pass	spinbox-6.5	
 spinbox.test	skip	spinbox-6.6	fonts
 spinbox.test	skip	spinbox-6.7	fonts
 spinbox.test	skip	spinbox-6.8	fonts
@@ -6400,8 +6400,8 @@ spinbox.test	pass	spinbox-7.5
 spinbox.test	pass	spinbox-7.6	
 spinbox.test	pass	spinbox-7.7	
 spinbox.test	pass	spinbox-7.8	
-spinbox.test	fail	spinbox-7.9	code 0/0,2: 3 | want: 7
-spinbox.test	fail	spinbox-7.10	code 0/0,2: 3 | want: 4
+spinbox.test	fail	spinbox-7.9	code 0/0,2: 4 | want: 7
+spinbox.test	pass	spinbox-7.10	
 spinbox.test	skip	spinbox-7.11	fonts
 spinbox.test	pass	spinbox-8.1	
 spinbox.test	pass	spinbox-8.2	
@@ -6417,9 +6417,9 @@ spinbox.test	pass	spinbox-8.11
 spinbox.test	pass	spinbox-8.12	
 spinbox.test	pass	spinbox-8.13	
 spinbox.test	pass	spinbox-8.14	
-spinbox.test	fail	spinbox-8.15	code 0/0,2: 11 | want: 1
-spinbox.test	fail	spinbox-8.16	code 0/0,2: 10 | want: 1
-spinbox.test	fail	spinbox-8.17	code 0/0,2: 12 | want: 4
+spinbox.test	fail	spinbox-8.15	code 0/0,2: 13 | want: 1
+spinbox.test	fail	spinbox-8.16	code 0/0,2: 12 | want: 1
+spinbox.test	fail	spinbox-8.17	code 0/0,2: 14 | want: 4
 spinbox.test	fail	spinbox-8.18	code 0/0,2: 0 | want: 1
 spinbox.test	pass	spinbox-9.1	
 spinbox.test	skip	spinbox-10.1	fonts
@@ -6455,7 +6455,7 @@ spinbox.test	skip	spinbox-13.17	fonts
 spinbox.test	skip	spinbox-13.18	fonts
 spinbox.test	skip	spinbox-13.19	fonts
 spinbox.test	skip	spinbox-13.20	fonts
-spinbox.test	fail	spinbox-13.21	code 0/0,2: 21 | want: 9
+spinbox.test	pass	spinbox-13.21	
 spinbox.test	pass	spinbox-13.22	
 spinbox.test	pass	spinbox-13.23	
 spinbox.test	pass	spinbox-13.24	
@@ -6466,10 +6466,10 @@ spinbox.test	pass	spinbox-15.1
 spinbox.test	skip	spinbox-16.1	fonts
 spinbox.test	pass	spinbox-16.2	
 spinbox.test	pass	spinbox-17.1	
-spinbox.test	fail	spinbox-17.2	code 0/0,2: 0.186441 0.881356 | want: 0.187500 0.812500
-spinbox.test	fail	spinbox-17.3	code 0/0,2: 0.000000 0.589928 | want: 0.000000 0.526316
+spinbox.test	fail	spinbox-17.2	code 0/0,2: 0.184211 0.815789 | want: 0.187500 0.812500
+spinbox.test	fail	spinbox-17.3	code 0/0,2: 0.000000 0.533333 | want: 0.000000 0.526316
 spinbox.test	fail	spinbox-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
-spinbox.test	fail	spinbox-18.1	code 0/0,2: 0 | want: 1
+spinbox.test	pass	spinbox-18.1	
 spinbox.test	pass	spinbox-19.1	
 spinbox.test	pass	spinbox-19.2	
 spinbox.test	pass	spinbox-19.3	
@@ -6571,15 +6571,15 @@ text.test	pass	text-1.55
 text.test	pass	text-1.56	
 text.test	pass	text-1.57	
 text.test	pass	text-1.58	
-text.test	fail	text-1.59	code 0/0,2: -5 | want: 0
+text.test	pass	text-1.59	
 text.test	pass	text-1.60	
 text.test	pass	text-1.61	
 text.test	pass	text-1.62	
-text.test	fail	text-1.63	code 0/0,2: -1 | want: 0
+text.test	pass	text-1.63	
 text.test	pass	text-1.64	
 text.test	pass	text-1.65	
 text.test	pass	text-1.66	
-text.test	fail	text-1.67	code 0/0,2: -10 | want: 0
+text.test	pass	text-1.67	
 text.test	pass	text-1.68	
 text.test	pass	text-1.69	
 text.test	pass	text-1.70	
@@ -6633,7 +6633,7 @@ text.test	pass	text-6.10
 text.test	pass	text-6.11	
 text.test	pass	text-6.12	
 text.test	pass	text-6.13	
-text.test	fail	text-6.14	code 1/1: unknown option "1.0" | want: ambiguous option "co": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark,
+text.test	pass	text-6.14	
 text.test	pass	text-7.1	
 text.test	pass	text-7.2	
 text.test	pass	text-7.3	
@@ -6659,7 +6659,7 @@ text.test	pass	text-8.18
 text.test	pass	text-8.19	
 text.test	pass	text-8.20	
 text.test	pass	text-8.21	
-text.test	fail	text-8.22	code 2/0,2: {edit undo} | want: {edit undo} {delete 2.1 2.4} {mark set insert 2.1} {see insert} {insert 2.1 ef} {mark set insert 2.3} {see insert}
+text.test	pass	text-8.22	
 text.test	pass	text-8.23	
 text.test	pass	text-8.24	
 text.test	pass	text-8.25	
@@ -6681,22 +6681,22 @@ text.test	pass	text-9.12
 text.test	pass	text-9.13	
 text.test	pass	text-9.14	
 text.test	pass	text-9.15	
-text.test	fail	text-9.16	code 0/0,2: y {} | want: y
+text.test	pass	text-9.16	
 text.test	pass	text-9.17	
 text.test	pass	text-9.18	
 text.test	pass	text-9.19	
 text.test	pass	text-9.20	
 text.test	pass	text-9.21	
-text.test	fail	text-9.22	code 0/0,2: {y } G { 7 } | want: {} G { 7 }
-text.test	fail	text-9.23	code 0/0,2: 5.5 5.5 | want: 5.5 5.7
-text.test	fail	text-9.24	code 0/0,2: 5.5 5.5 | want: 5.5 5.7
-text.test	fail	text-9.25	code 0/0,2: 5.1 5.3 | want: 5.1 5.1
-text.test	fail	text-9.26	code 0/0,2: 5.1 5.3 | want: 5.1 5.1
-text.test	fail	text-9.27	code 0/0,2: 5.5 5.5 | want: 5.5 5.7
-text.test	fail	text-9.28	code 0/0,2: 5.5 5.5 | want: 5.6 5.8
-text.test	fail	text-9.29	code 0/0,2: 5.1 5.3 | want: 5.1 5.1
-text.test	fail	text-9.30	code 0/0,2: 5.2 5.4 | want: 5.1 5.1
-text.test	fail	text-9.31	code 0/0,2: y GIrl | want: Grl
+text.test	pass	text-9.22	
+text.test	pass	text-9.23	
+text.test	pass	text-9.24	
+text.test	pass	text-9.25	
+text.test	pass	text-9.26	
+text.test	pass	text-9.27	
+text.test	pass	text-9.28	
+text.test	pass	text-9.29	
+text.test	pass	text-9.30	
+text.test	pass	text-9.31	
 text.test	pass	text-10.1	
 text.test	pass	text-10.2	
 text.test	pass	text-10.3	
@@ -6709,17 +6709,17 @@ text.test	pass	text-10.9
 text.test	pass	text-10.10	
 text.test	pass	text-10.11	
 text.test	pass	text-10.12	
-text.test	fail	text-10.13	code 0/0,2: 11 | want: 2
-text.test	fail	text-10.14	code 0/0,2: 9 | want: 0
-text.test	fail	text-10.15	code 0/0,2: 19 | want: 5
-text.test	fail	text-10.16	code 0/0,2: 12 | want: 3
-text.test	fail	text-10.17	code 0/0,2: 10 | want: 1
-text.test	fail	text-10.18	code 0/0,2: 9 | want: 0
-text.test	fail	text-10.19	code 0/0,2: 21 | want: 6
-text.test	fail	text-10.20	code 0/0,2: 11 | want: 2
-text.test	fail	text-10.21	code 0/0,2: 10 | want: 1
-text.test	fail	text-10.22	code 0/0,2: 9 | want: 0
-text.test	fail	text-10.23	code 0/0,2: 19 | want: 5
+text.test	pass	text-10.13	
+text.test	pass	text-10.14	
+text.test	pass	text-10.15	
+text.test	pass	text-10.16	
+text.test	pass	text-10.17	
+text.test	pass	text-10.18	
+text.test	pass	text-10.19	
+text.test	pass	text-10.20	
+text.test	pass	text-10.21	
+text.test	pass	text-10.22	
+text.test	pass	text-10.23	
 text.test	pass	text-10.24	
 text.test	pass	text-10.25	
 text.test	pass	text-10.26	
@@ -6734,28 +6734,28 @@ text.test	pass	text-10.34
 text.test	pass	text-10.35	
 text.test	pass	text-10.36	
 text.test	pass	text-10.37	
-text.test	fail	text-10.38	code 0/0,2: 3 903 903 42 | want: 3 903 903 45
+text.test	pass	text-10.38	
 text.test	fail	text-10.39	code 0/0,2: 2 6 2 6 | want: 2 6 1 5
 text.test	fail	text-10.40	code 0/0,2: 1 | want: 0
-text.test	fail	text-10.41	code 0/0,2: 2 3 | want: 1 3
+text.test	fail	text-10.41	code 0/0,2: 2 4 | want: 1 3
 text.test	pass	text-10.42	
 text.test	pass	text-11.1	
 text.test	pass	text-11.2	
-text.test	fail	text-11.3	code 0/0,2: 5 | want: 3
-text.test	fail	text-11.4	code 0/0,2: 5 5 | want: 3 3
+text.test	pass	text-11.3	
+text.test	pass	text-11.4	
 text.test	pass	text-11.5	
-text.test	fail	text-11.6	code 0/0,2: 5 5 | want: 3 3
+text.test	pass	text-11.6	
 text.test	pass	text-11.7	
-text.test	fail	text-11.8	code 0/0,2: 5 4 3 2 5 4 3 2 | want: 0 0 0 0 3 2 1 1
-text.test	fail	text-11.9	code 0/0,2: 3 2 0 2 1 2.0 2.0 2.0 4.0 3.0 3.0 3.0 2.0 2.0 2.0 | want: 1 0 0 1 0 2.0 4.0 4.0 4.0 3.0 3.0 3.0 2.0 1.0 1.0
-text.test	fail	text-11a.1	code 0/0,2: 0 0 | want: 1 {wrong # args: should be ".yt pendingsync"}
-text.test	fail	text-11a.2	code 0/0,2: 1 0 1 | want: 1 1 1
-text.test	fail	text-11a.11	code 0/0,2: 0 {} | want: 1 {wrong # args: should be ".yt sync ?-command command?"}
+text.test	pass	text-11.8	
+text.test	pass	text-11.9	
+text.test	pass	text-11a.1	
+text.test	pass	text-11a.2	
+text.test	pass	text-11a.11	
 text.test	fail	text-11a.12	code 0/0,2: 1 1 1 | want: 1 0 1
-text.test	fail	text-11a.21	code 0/0,2: 0 {} | want: 1 {wrong option "-comx": should be "-command"}
-text.test	fail	text-11a.22	code 1/0,2: can't wait for variable "::x": would wait forever | want: 1 0 0 1 1 2
-text.test	fail	text-11a.31	code 0/0,2: 1 0 1 | want: 1 1 1
-text.test	fail	text-11a.41	code 1/0,2: can't wait for variable "res": would wait forever | want: Sync:0 Pending:1 Sync:1 Pending:0
+text.test	pass	text-11a.21	
+text.test	pass	text-11a.22	
+text.test	pass	text-11a.31	
+text.test	pass	text-11a.41	
 text.test	pass	text-11a.51	
 text.test	pass	text-12.1	
 text.test	pass	text-12.2	
@@ -6773,25 +6773,25 @@ text.test	pass	text-13.8
 text.test	pass	text-13.9	
 text.test	pass	text-13.10	
 text.test	pass	text-14.1	
-text.test	fail	text-14.2	code 0/0,2: -2 1 1 | want: 0 1 1
-text.test	fail	text-14.3	code 0/0,2: 1 -1 1 | want: 1 0 1
-text.test	fail	text-14.4	code 0/0,2: 1 1 -3 | want: 1 1 0
+text.test	pass	text-14.2	
+text.test	pass	text-14.3	
+text.test	pass	text-14.4	
 text.test	pass	text-14.5	
-text.test	fail	text-14.6	code 2/0,2: bad tab alignment "foo": must be left, right, center, or numeric     while executing ".t configure -tabs {30 foo}" | want: bad tab alignment "foo": must be left, right, center, or numeric     (while processing -tabs option)     invoked from within ".t configure -
+text.test	pass	text-14.6	
 text.test	pass	text-14.7	
 text.test	pass	text-14.8	
 text.test	pass	text-14.9	
-text.test	fail	text-14.10	code 1/0,2: bad screen distance "" | want: 
+text.test	pass	text-14.10	
 text.test	pass	text-14.11	
 text.test	pass	text-14.12	
 text.test	pass	text-14.13	
-text.test	fail	text-14.14	code 0/0,2: a | want: 1234
-text.test	fail	text-14.15	code 0/0,2: a | want: 1234
+text.test	pass	text-14.14	
+text.test	pass	text-14.15	
 text.test	pass	text-14.16	
-text.test	fail	text-14.17	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 1234
+text.test	pass	text-14.17	
 text.test	skip	text-14.18	fonts
-text.test	fail	text-14.19	code 0/0,2: 166x176+0+0 | want: 20x10+0+0
-text.test	fail	text-14.20	code 0/0,2: 166x176+0+0 15x8+0+0 15x8+0+0 | want: 20x10+0+0 15x8+0+0 15x8+0+0
+text.test	fail	text-14.19	code 0/0,2: 150x180+0+0 | want: 20x10+0+0
+text.test	fail	text-14.20	code 0/0,2: 150x180+0+0 15x8+0+0 15x8+0+0 | want: 20x10+0+0 15x8+0+0 15x8+0+0
 text.test	skip	text-15.1	fonts
 text.test	pass	text-16.1	
 text.test	pass	text-17.1	
@@ -6799,47 +6799,47 @@ text.test	skip	text-17.2	fonts
 text.test	pass	text-18.1	
 text.test	pass	text-18.2	
 text.test	pass	text-18.3	
-text.test	fail	text-18.4	code 0/0,2: 2.42 | want: 2.56
+text.test	pass	text-18.4	
 text.test	pass	text-18.5	
-text.test	fail	text-18.6	code 0/0,2: 2.0 | want: 1.56
-text.test	fail	text-18.7	code 0/0,2: 2.0 | want: 1.56
+text.test	pass	text-18.6	
+text.test	pass	text-18.7	
 text.test	pass	text-19.1	
 text.test	pass	text-19.2	
 text.test	pass	text-19.3	
 text.test	pass	text-19.4	
 text.test	pass	text-19.5	
 text.test	pass	text-19.6	
-text.test	fail	text-19.7	code 0/0,2: {4.2 5.0} {Line 1 abcde 12345 Li } | want: {} {Line 1 abcde 12345 Li }
-text.test	fail	text-19.8	code 0/0,2: {1.0 4.0} {Line 1 abcde 12345 } | want: {1.0 3.5} {Line 1 abcde 12345 }
+text.test	pass	text-19.7	
+text.test	pass	text-19.8	
 text.test	pass	text-19.9	
 text.test	pass	text-19.10	
 text.test	pass	text-19.11	
-text.test	fail	text-19.12	code 0/0,2: 4.0 q | want: 2.0 y
-text.test	fail	text-19.13	code 0/0,2: 2.0 | want: 1.2
-text.test	fail	text-19.14	code 0/0,2: 2.1 | want: 2.0
-text.test	fail	text-19.15	code 0/0,2: 2.0 | want: 1.1
-text.test	fail	text-19.16	code 0/0,2: 2.3 2.7 | want: 2.3 2.0
-text.test	fail	text-20.1	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: a.1a.2a.3a.4 b.0b.1b.2b.3b.4 c.0c
-text.test	fail	text-20.2	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: a.0a.1a.2a.3a.4 b.0b.1b.2b.3b.4 c.0c
-text.test	fail	text-20.3	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: m
-text.test	fail	text-20.4	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 0a..1b.2b.3b.4 cj.0j.1j.2j.3j.4m
-text.test	fail	text-20.5	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: 1
-text.test	fail	text-21.1	code 0/0,2: 1.2 3.3 | want: 
+text.test	pass	text-19.12	
+text.test	pass	text-19.13	
+text.test	pass	text-19.14	
+text.test	pass	text-19.15	
+text.test	pass	text-19.16	
+text.test	pass	text-20.1	
+text.test	pass	text-20.2	
+text.test	pass	text-20.3	
+text.test	pass	text-20.4	
+text.test	pass	text-20.5	
+text.test	pass	text-21.1	
 text.test	skip	text-21.2	aquaOrWin32
 text.test	pass	text-21.3	
-text.test	fail	text-21.4	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: abc abc
-text.test	fail	text-22.1	code 1/1: wrong # args: should be ".t search ?switches? pattern index ?stopIndex?" | want: ambiguous switch "-": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictli
+text.test	pass	text-21.4	
+text.test	pass	text-22.1	
 text.test	pass	text-22.2	
 text.test	pass	text-22.3	
 text.test	pass	text-22.4	
 text.test	pass	text-22.5	
 text.test	pass	text-22.6	
 text.test	pass	text-22.7	
-text.test	fail	text-22.8	code 1/1: wrong # args: should be ".t search ?switches? pattern index ?stopIndex?" | want: no value given for "-count" option
+text.test	pass	text-22.8	
 text.test	pass	text-22.9	
-text.test	fail	text-22.10	code 1/1: bad switch "-n": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits | want: ambiguous switch "-n": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictl
+text.test	pass	text-22.10	
 text.test	pass	text-22.11	
-text.test	fail	text-22.12	code 0/1: 2.23 | want: the "-nolinestop" option requires the "-regexp" option to be present
+text.test	pass	text-22.12	
 text.test	pass	text-22.13	
 text.test	pass	text-22.14	
 text.test	pass	text-22.15	
@@ -6866,7 +6866,7 @@ text.test	pass	text-22.35
 text.test	pass	text-22.36	
 text.test	pass	text-22.37	
 text.test	pass	text-22.38	
-text.test	fail	text-22.39	code 0/0,2:  | want: 1.0
+text.test	pass	text-22.39	
 text.test	pass	text-22.40	
 text.test	pass	text-22.41	
 text.test	pass	text-22.42	
@@ -6881,8 +6881,8 @@ text.test	pass	text-22.50
 text.test	pass	text-22.51	
 text.test	pass	text-22.52	
 text.test	pass	text-22.53	
-text.test	fail	text-22.54	code 0/0,2: 2.13 {} 2.13 {} | want: 2.13 {} {} {}
-text.test	fail	text-22.55	code 2/0,2: {} {This is line 1, padded to just about 53 characters. This is line 2, padded to just about 53 characters. This is line 3, padded to just a | want: 2.6 10 2.11 2
+text.test	pass	text-22.54	
+text.test	pass	text-22.55	
 text.test	pass	text-22.56	
 text.test	pass	text-22.57	
 text.test	pass	text-22.58	
@@ -6898,7 +6898,7 @@ text.test	pass	text-22.67
 text.test	pass	text-22.68	
 text.test	pass	text-22.69	
 text.test	pass	text-22.70	
-text.test	fail	text-22.71	code 0/0,2: {} 2 | want: 1.3 3
+text.test	pass	text-22.71	
 text.test	pass	text-22.72	
 text.test	pass	text-22.73	
 text.test	pass	text-22.74	
@@ -6908,16 +6908,16 @@ text.test	pass	text-22.77
 text.test	pass	text-22.78	
 text.test	pass	text-22.79	
 text.test	pass	text-22.80	
-text.test	fail	text-22.81	code 1/0,2: can't read "foo": no such variable | want: 1.0 6
-text.test	fail	text-22.82	code 1/0,2: can't read "foo": no such variable | want: {} 1.0 6
+text.test	pass	text-22.81	
+text.test	pass	text-22.82	
 text.test	pass	text-22.83	
 text.test	pass	text-22.84	
-text.test	fail	text-22.85	code 1/0,2: can't read "foo": no such variable | want: 1.0 6
-text.test	fail	text-22.86	code 1/0,2: can't read "foo": no such variable | want: 1.0 6
+text.test	pass	text-22.85	
+text.test	pass	text-22.86	
 text.test	pass	text-22.87	
-text.test	fail	text-22.88	code 0/0,2: 3.0 4 | want: {2.0 3.0 1.0} {6 4 6}
-text.test	fail	text-22.89	code 0/0,2: 3.0 4 | want: {2.0 3.0 1.0} {6 4 6}
-text.test	fail	text-22.90	code 0/0,2: 3.0 4 | want: {2.0 3.0} {6 4}
+text.test	pass	text-22.88	
+text.test	pass	text-22.89	
+text.test	pass	text-22.90	
 text.test	pass	text-22.91	
 text.test	pass	text-22.92	
 text.test	pass	text-22.93	
@@ -6932,13 +6932,13 @@ text.test	pass	text-22.101
 text.test	pass	text-22.102	
 text.test	pass	text-22.103	
 text.test	pass	text-22.104	
-text.test	fail	text-22.105	code 0/0,2: 1.0 10 | want: 2.0 10
+text.test	pass	text-22.105	
 text.test	pass	text-22.106	
 text.test	pass	text-22.107	
 text.test	pass	text-22.108	
 text.test	pass	text-22.109	
-text.test	fail	text-22.110	code 0/0,2: 1.0 10 | want: 2.0 10
-text.test	fail	text-22.111	code 0/0,2: 1.0 9 | want: 2.0 9
+text.test	pass	text-22.110	
+text.test	pass	text-22.111	
 text.test	pass	text-22.112	
 text.test	pass	text-22.113	
 text.test	pass	text-22.114	
@@ -6967,32 +6967,32 @@ text.test	pass	text-22.136
 text.test	pass	text-22.137	
 text.test	pass	text-22.138	
 text.test	pass	text-22.139	
-text.test	fail	text-22.140	code 0/0,2: {1.1 1.7 2.6} {26 20 10} | want: {1.1 2.6} {26 10}
+text.test	pass	text-22.140	
 text.test	pass	text-22.141	
 text.test	pass	text-22.142	
-text.test	fail	text-22.143	code 0/0,2: {1.0 1.1 1.2 1.3 1.4 1.6 1.7 1.8 1.9 1.10} {5 4 3 2 1 5 4 3 2 1} | want: {1.0 1.6} {5 5}
+text.test	pass	text-22.143	
 text.test	pass	text-22.144	
 text.test	pass	text-22.145	
 text.test	pass	text-22.146	
-text.test	fail	text-22.147	code 0/0,2: {1.12 1.8} {4 8} | want: 1.8 8
+text.test	pass	text-22.147	
 text.test	pass	text-22.148	
-text.test	fail	text-22.149	code 0/0,2: {1.12 1.8 1.4} {4 8 12} | want: 1.4 12
+text.test	pass	text-22.149	
 text.test	pass	text-22.150	
 text.test	pass	text-22.151	
-text.test	fail	text-22.152	code 0/0,2: {2.12 2.8 2.4 1.12 1.8} {4 8 12 4 8} | want: {2.4 1.8} {12 8}
+text.test	pass	text-22.152	
 text.test	pass	text-22.153	
-text.test	fail	text-22.154	code 0/0,2: {2.12 2.8 2.4 1.12 1.8 1.4} {4 8 12 4 8 12} | want: {2.4 1.4} {12 12}
+text.test	pass	text-22.154	
 text.test	pass	text-22.155	
 text.test	pass	text-22.156	
-text.test	fail	text-22.157	code 0/0,2: 1.0 | want: 1.6
+text.test	pass	text-22.157	
 text.test	pass	text-22.158	
-text.test	fail	text-22.159	code 0/0,2: 1.0 | want: 1.6
+text.test	pass	text-22.159	
 text.test	pass	text-22.160	
 text.test	pass	text-22.161	
 text.test	pass	text-22.162	
 text.test	pass	text-22.163	
 text.test	pass	text-22.164	
-text.test	fail	text-22.165	code 0/0,2: 1.4 1.0 | want: 1.6 1.2
+text.test	pass	text-22.165	
 text.test	pass	text-22.166	
 text.test	pass	text-22.167	
 text.test	pass	text-22.168	
@@ -7014,7 +7014,7 @@ text.test	pass	text-22.183
 text.test	pass	text-22.184	
 text.test	pass	text-22.185	
 text.test	pass	text-22.186	
-text.test	fail	text-22.187	code 0/0,2: {1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.1} {5 0 5 0 5 0 1 0} | want: {1.0 2.0 3.0 4.0} {5 5 5 1}
+text.test	pass	text-22.187	
 text.test	pass	text-22.188	
 text.test	pass	text-22.189	
 text.test	pass	text-22.190	
@@ -7039,12 +7039,12 @@ text.test	pass	text-22.208
 text.test	pass	text-22.209	
 text.test	pass	text-22.210	
 text.test	pass	text-22.211	
-text.test	fail	text-22.212	code 0/0,2: 1.0 2.0 3.0 1.0 2.0 3.0 1.0 2.0 3.0 | want: 1.0 2.0 3.0 {} 2.0 3.0 1.0 2.0 3.0
-text.test	fail	text-22.213	code 0/0,2: 1.0 2.0 3.0 1.0 2.0 3.0 1.0 2.0 3.0 | want: 1.0 2.0 3.0 {} 2.0 3.0 1.0 2.0 3.0
-text.test	fail	text-22.214	code 0/0,2: 1.0 2.0 3.0 1.0 2.0 3.0 1.0 2.0 3.0 | want: 1.0 2.0 3.0 {} 2.0 3.0 1.0 2.0 3.0
-text.test	fail	text-22.215	code 0/0,2: 1.0 2.0 3.0 1.0 2.0 3.0 1.0 2.0 3.0 | want: 1.0 2.0 3.0 {} 2.0 3.0 1.0 2.0 3.0
-text.test	fail	text-22.216	code 0/0,2: {} {} {} 2.0 {} 3.0 {} 3.0 | want: {} {} 1.0 2.1 2.0 3.1 2.0 3.0
-text.test	fail	text-22.217	code 0/0,2: {} {} {} 2.0 {} 3.0 {} 3.0 | want: {} {} 1.0 2.1 2.0 3.1 2.0 3.0
+text.test	pass	text-22.212	
+text.test	pass	text-22.213	
+text.test	pass	text-22.214	
+text.test	pass	text-22.215	
+text.test	pass	text-22.216	
+text.test	pass	text-22.217	
 text.test	pass	text-22.217.1	
 text.test	pass	text-22.218	
 text.test	pass	text-22.219	
@@ -7056,10 +7056,10 @@ text.test	pass	text-22.224
 text.test	pass	text-22.225	
 text.test	pass	text-22.226	
 text.test	pass	text-22.227	
-text.test	fail	text-22.228	code 0/0,2: 1.0 1.0 {0 0} | want: 1.0 0
-text.test	fail	text-22.229	code 0/0,2: 2.5 0 | want: 2.5 2.6 2.7 {0 0 0}
-text.test	fail	text-22.230	code 0/0,2: 1.0 1.0 {0 0} | want: 1.0 0
-text.test	fail	text-22.231	code 0/0,2: 2.5 0 | want: 2.5 2.6 2.7 {0 0 0}
+text.test	pass	text-22.228	
+text.test	pass	text-22.229	
+text.test	pass	text-22.230	
+text.test	pass	text-22.231	
 text.test	pass	text-22.232	
 text.test	pass	text-22.233	
 text.test	pass	text-22.234	
@@ -7067,11 +7067,11 @@ text.test	pass	text-22.235
 text.test	pass	text-22.236	
 text.test	pass	text-22.237	
 text.test	pass	text-22.238	
-text.test	fail	text-22.239	code 0/0,2: 1.0 0 | want: 2.4 0
+text.test	pass	text-22.239	
 text.test	pass	text-22.240	
-text.test	fail	text-22.241	code 0/0,2: 2.0 0 | want: 2.4 2.3 2.2 2.1 2.0 {0 0 0 0 0}
+text.test	pass	text-22.241	
 text.test	pass	text-22.242	
-text.test	fail	text-22.243	code 0/0,2: 2.0 0 | want: 2.4 2.3 2.2 2.1 2.0 {0 0 0 0 0}
+text.test	pass	text-22.243	
 text.test	pass	text-22.244	
 text.test	pass	text-22.245	
 text.test	pass	text-22.246	
@@ -7082,10 +7082,10 @@ text.test	pass	text-22.250
 text.test	pass	text-23.1	
 text.test	pass	text-23.2	
 text.test	pass	text-23.3	
-text.test	fail	text-23.4	code 0/0,2: 107 200 303 414 | want: 100 200 300 400
+text.test	pass	text-23.4	
 text.test	fail	text-23.5	code 0/0,2: 112 205 308 419 | want: 105 205 305 405
 text.test	pass	text-23.6	
-text.test	fail	text-23.7	code 1/1: bad tab alignment "!44": must be left, right, center, or numeric | want: bad screen distance "!44"
+text.test	pass	text-23.7	
 text.test	pass	text-24.1	
 text.test	pass	text-24.2	
 text.test	pass	text-24.3	
@@ -7101,19 +7101,19 @@ text.test	pass	text-24.12
 text.test	pass	text-24.13	
 text.test	pass	text-24.14	
 text.test	pass	text-24.15	
-text.test	fail	text-24.16	code 0/0,2: tagon y 1.0 tagon x 2.0 tagoff x 2.8 | want: tagon y 1.0 tagon x 2.0 tagoff x 2.8 tagoff y 5.0
+text.test	pass	text-24.16	
 text.test	pass	text-24.17	
 text.test	pass	text-24.18	
 text.test	pass	text-24.19	
-text.test	fail	text-24.20	code 0/0,2: mark insert 1.0 mark current 1.0 mark m 2.4 mark n 4.0 | want: mark current 1.0 mark insert 1.0 mark m 2.4 mark n 4.0 mark END 5.0
+text.test	pass	text-24.20	
 text.test	pass	text-24.21	
 text.test	pass	text-24.22	
-text.test	fail	text-24.23	code 2/0,2: mark 1.0 insert mark 1.0 current text 1.0 {Line One } tagon 2.0 x text 2.0 Line mark 2.4 m text 2.4 { Two} tagoff 2.8 x text 2.8 { } text 3. | want: mark 1.0 current mark 1.0 insert text 1.0 {Line One } tagon 2.0 x text 2.0 Line mark 2.4 m text 2.4 { Two} tagoff 2.8 x text 2.8 { } text 3
-text.test	fail	text-24.24	code 2/0,2: mark 1.0 insert mark 1.0 current mark 2.4 m | want: mark 1.0 current mark 1.0 insert mark 2.4 m
+text.test	pass	text-24.23	
+text.test	pass	text-24.24	
 text.test	pass	text-24.25	
 text.test	pass	text-24.26	
 text.test	pass	text-24.27	
-text.test	fail	text-25.1	code 0/0,2: 0 | want: 1
+text.test	pass	text-25.1	
 text.test	pass	text-26.1	
 text.test	pass	text-27.1	
 text.test	pass	text-27.2	
@@ -7125,31 +7125,31 @@ text.test	pass	text-27.7
 text.test	pass	text-27.8	
 text.test	pass	text-27.9	
 text.test	pass	text-27.10	
-text.test	fail	text-27.11	code 0/0,2: 0 modified 1 modified 1 | want: 0 modified 1 1
+text.test	pass	text-27.11	
 text.test	pass	text-27.12	
 text.test	pass	text-27.13	
 text.test	pass	text-27.14	
-text.test	fail	text-27.14a	code 0/0,2: 2 | want: 4
+text.test	pass	text-27.14a	
 text.test	pass	text-27.15	
 text.test	pass	text-27.15a	
-text.test	fail	text-27.15b	code 0/0,2: no_<<Selection>>_event_fired | want: <<Selection>>_fired
+text.test	pass	text-27.15b	
 text.test	pass	text-27.15c	
 text.test	pass	text-27.15d	
 text.test	pass	text-27.15e	
 text.test	pass	text-27.15f	
 text.test	pass	text-27.15g	
 text.test	pass	text-27.16	
-text.test	fail	text-27.16a	code 0/0,2: 1 0 0 1 100 0 1 1 | want: 1 1 0 0 100 100 1 1
+text.test	pass	text-27.16a	
 text.test	pass	text-27.16b	
 text.test	pass	text-27.17	
 text.test	pass	text-27.18	
 text.test	pass	text-27.19	
-text.test	fail	text-27.20	code 0/0,2: is an | want: HELLO
+text.test	pass	text-27.20	
 text.test	pass	text-27.21	
-text.test	fail	text-27.22	code 0/0,2: This Ais an example text | want: This A an example text
-text.test	fail	text-27.23	code 0/0,2: This Ais an example text | want: This A an example text
+text.test	pass	text-27.22	
+text.test	pass	text-27.23	
 text.test	pass	text-27.24	
-text.test	fail	text-27.25	code 0/0,2: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 | want: 0 0 1 2 3 4 4 5 6 6 7 8 8 9
+text.test	pass	text-27.25	
 text.test	pass	text-27.26	
 text.test	pass	text-28.1	
 text.test	pass	text-29.1	
@@ -7202,7 +7202,7 @@ text.test	pass	text-36.1
 text.test	pass	text-36.2	
 text.test	pass	text-36.3	
 text.test	pass	text-37.1	
-text.test	fail	text-38.1	code 0/0,2: 1.6 | want: 1.0
+text.test	pass	text-38.1	
 textBTree.test	pass	btree-1.1	
 textBTree.test	pass	btree-1.2	
 textBTree.test	pass	btree-1.3	
@@ -7346,129 +7346,129 @@ textDisp.test	pass	textDisp-0.2
 textDisp.test	pass	textDisp-0.3	
 textDisp.test	pass	textDisp-0.4	
 textDisp.test	pass	textDisp-0.5	
-textDisp.test	fail	textDisp-1.1	code 0/0,2: 74 54 54 | want: 75 55 55
-textDisp.test	fail	textDisp-1.2	code 0/0,2: {148 21 7 17} {148 21 7 17} {148 21 7 17} | want: {5 39 8 17} {45 39 8 17} {}
-textDisp.test	fail	textDisp-2.1	code 0/0,2: {141 4 7 17} {148 4 7 17} | want: {157 5 8 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.2	code 0/0,2: {141 4 7 17} {148 4 7 17} | want: {157 5 8 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.3	code 0/0,2: {141 4 7 17} {148 4 7 17} | want: {157 5 8 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.4	code 0/0,2: {141 4 7 17} {4 21 7 17} | want: {157 5 8 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.5	code 0/0,2: {98 4 7 17} {141 4 7 17} {148 4 7 17} {4 21 7 17} | want: {109 5 8 17} {157 5 8 17} {165 5 0 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.6	code 0/0,2: {112 4 7 17} {119 4 7 17} | want: {125 5 38 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.7	code 0/0,2: {18 4 8 17} {40 4 7 17} {83 4 7 17} | want: {21 5 8 17} {45 5 8 17} {93 5 8 17}
-textDisp.test	fail	textDisp-2.8	code 0/0,2: {141 4 7 17} {148 4 7 17} | want: {157 5 9 17} {5 22 8 17}
-textDisp.test	fail	textDisp-2.9	code 0/0,2: {69 4 7 17} {4 21 7 17} {112 21 7 17} | want: {77 5 86 17} {5 22 8 17} {125 22 8 17}
-textDisp.test	fail	textDisp-2.10	code 0/0,2: {69 4 7 17} {4 21 7 17} {112 21 7 17} | want: {77 5 86 17} {5 22 8 17} {125 22 8 17}
-textDisp.test	fail	textDisp-2.11	code 0/0,2: {18 21 146 17} {26 38 138 17} | want: {21 22 142 17} {29 39 134 17}
-textDisp.test	fail	textDisp-2.12	code 0/0,2: {84 4 80 17} {80 21 7 17} {73 55 7 17} {87 55 8 17} | want: {84 5 79 17} {80 22 8 17} {72 56 8 17} {88 56 8 17}
-textDisp.test	fail	textDisp-2.13	code 0/0,2: {} {157 21 7 17} {142 55 7 17} {156 55 8 17} | want: {163 5 0 17} {155 22 8 17} {139 56 8 17} {155 56 8 17}
-textDisp.test	fail	textDisp-2.14	code 0/0,2: {80 21 7 17} {150 38 7 17} {} {4 55 7 17} | want: {80 22 8 17} {147 39 8 17} {163 39 0 17} {5 56 8 17}
-textDisp.test	fail	textDisp-2.15	code 0/0,2: {80 21 7 17} {77 38 7 17} {91 38 73 17} {4 55 7 17} | want: {80 22 8 17} {76 39 8 17} {92 39 71 17} {5 56 8 17}
-textDisp.test	fail	textDisp-2.16	code 0/0,2: {4 4 7 17} {4 21 7 17} {4 38 7 17} {4 55 7 17} | want: {5 5 8 17} {5 22 8 17} {68 39 8 17} {5 56 8 17}
-textDisp.test	fail	textDisp-2.17	code 0/0,2: {4 4 7 17} {4 21 7 17} {126 21 8 17} {4 55 7 17} | want: {5 5 8 17} {16 22 8 17} {5 39 8 17} {5 56 8 17}
-textDisp.test	fail	textDisp-2.18	code 0/0,2: {63 21 7 17} {86 38 7 17} | want: {28 22 8 17} {43 39 8 17}
-textDisp.test	fail	textDisp-2.19	code 0/0,2: result: {{28 4 7 17} {114 4 8 17} {52 21 7 17} {28 72 7 17}} - expected: {{29 5 8 17} {125 5 38 17} {53 22 8 17} {29 90 8 17}} | want: 1
-textDisp.test	fail	textDisp-2.20	code 0/0,2: {24 4 7 17} {118 4 7 17} {86 21 7 17} {24 55 7 17} | want: {25 5 8 17} {10 22 8 17} {15 39 8 17} {25 56 8 17}
-textDisp.test	fail	textDisp-2.21	code 0/0,2: {84 4 7 17} {84 21 7 17} {84 38 7 17} | want: {85 5 78 17} {85 22 78 17} {85 39 78 17}
-textDisp.test	fail	textDisp-2.22	code 0/0,2: 2 7 9 14 | want: 2 7 10 15
-textDisp.test	fail	textDisp-2.23	code 0/0,2: 1 5 9 12 | want: 1 5 13 16
-textDisp.test	fail	textDisp-2.24	code 0/0,2: 74 | want: 75
-textDisp.test	fail	textDisp-2.25	code 0/0,2: result: {41 78 115 152} - expected: {42 79 116 153} | want: 1
-textDisp.test	fail	textDisp-2.26	code 0/0,2: 67 97 127 157 | want: 131 139 147 155
-textDisp.test	fail	textDisp-2.27	code 0/0,2: 34 64 | want: 35 65
-textDisp.test	fail	textDisp-2.28	code 0/0,2: 68 21 7 17 | want: 5 22 8 17
-textDisp.test	fail	textDisp-2.29	code 0/0,2: 132 4 7 17 | want: 133 5 8 17
-textDisp.test	fail	textDisp-2.30	code 0/0,2: 132 4 7 17 | want: 133 5 8 17
-textDisp.test	fail	textDisp-3.1	code 0/0,2: {11 4 7 30} {53 4 13 30} {4 4 161 30 24} {4 68 36 17 13} | want: {13 16 8 17} {58 5 14 30} {5 5 124 30 24} {5 99 40 17 13}
-textDisp.test	fail	textDisp-4.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 {5 5 8 17} {5 22 8 17} {5 39 8 17} 2.0
-textDisp.test	fail	textDisp-4.2	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 2.20 {5 22 8 17} {13 39 8 17} {5 56 8 17} {2.0 2.20}
-textDisp.test	fail	textDisp-4.3	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {5 22 8 17} {5 39 8 17} {5 56 8 17} {2.0 2.20}
-textDisp.test	fail	textDisp-4.4	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {5 22 8 17} {} {5 39 8 17} {1.0 2.0 3.0}
-textDisp.test	fail	textDisp-4.5	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {5 22 1 17} {} {5 39 1 17} {1.0 2.0 3.0}
-textDisp.test	fail	textDisp-4.6	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 1
-textDisp.test	fail	textDisp-4.7	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 8.0 {16.0 17.0 15.0 14.0 13.0 12.0 11.0 10.0 9.0 8.0} {8.0 9.0 10.0 11.0 12.0 13.0 14.0 15.0 16.0 17.0}
-textDisp.test	fail	textDisp-4.8	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 1.0 {5.0 4.0 3.0 2.0 1.0} {1.0 2.0 3.0 4.0 5.0 eof}
-textDisp.test	fail	textDisp-4.9	code 0/0,2: {2 36 7 17} {2 121 7 17} | want: {3 37 8 17} {3 122 8 17}
-textDisp.test	fail	textDisp-4.10	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 5.0 {12.0 7.0 6.40 6.20 6.0 5.0} {5.0 6.0 6.20 6.40 7.0 12.0}
-textDisp.test	fail	textDisp-4.11	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 6.40 {13.0 7.0 6.80 6.60 6.40} {6.40 6.60 6.80 7.0 13.0}
+textDisp.test	pass	textDisp-1.1	
+textDisp.test	pass	textDisp-1.2	
+textDisp.test	pass	textDisp-2.1	
+textDisp.test	pass	textDisp-2.2	
+textDisp.test	pass	textDisp-2.3	
+textDisp.test	pass	textDisp-2.4	
+textDisp.test	pass	textDisp-2.5	
+textDisp.test	pass	textDisp-2.6	
+textDisp.test	pass	textDisp-2.7	
+textDisp.test	pass	textDisp-2.8	
+textDisp.test	pass	textDisp-2.9	
+textDisp.test	pass	textDisp-2.10	
+textDisp.test	pass	textDisp-2.11	
+textDisp.test	pass	textDisp-2.12	
+textDisp.test	pass	textDisp-2.13	
+textDisp.test	pass	textDisp-2.14	
+textDisp.test	pass	textDisp-2.15	
+textDisp.test	fail	textDisp-2.16	code 0/0,2: {5 5 7 17} {5 22 7 17} {5 39 7 17} {5 56 7 17} | want: {5 5 7 17} {5 22 7 17} {61 39 7 17} {5 56 7 17}
+textDisp.test	fail	textDisp-2.17	code 0/0,2: {5 5 7 17} {5 22 7 17} {5 39 7 17} {5 56 7 17} | want: {5 5 7 17} {15 22 7 17} {5 39 7 17} {5 56 7 17}
+textDisp.test	fail	textDisp-2.18	code 0/0,2: {54 22 7 17} {68 39 7 17} | want: {26 22 7 17} {40 39 7 17}
+textDisp.test	pass	textDisp-2.19	
+textDisp.test	fail	textDisp-2.20	code 0/0,2: {25 5 7 17} {15 22 7 17} {15 39 7 17} {25 56 7 17} | want: {25 5 7 17} {10 22 7 17} {15 39 7 17} {25 56 7 17}
+textDisp.test	pass	textDisp-2.21	
+textDisp.test	pass	textDisp-2.22	
+textDisp.test	fail	textDisp-2.23	code 0/0,2: 1 5 11 14 | want: 1 5 13 16
+textDisp.test	pass	textDisp-2.24	
+textDisp.test	pass	textDisp-2.25	
+textDisp.test	fail	textDisp-2.26	code 0/0,2: 48 78 108 138 | want: 117 124 131 138
+textDisp.test	pass	textDisp-2.27	
+textDisp.test	pass	textDisp-2.28	
+textDisp.test	pass	textDisp-2.29	
+textDisp.test	pass	textDisp-2.30	
+textDisp.test	fail	textDisp-3.1	code 0/0,2: {12 5 7 30} {53 5 13 30} {5 5 117 30 24} {5 86 35 17 13} | want: {12 16 7 17} {53 5 13 30} {5 5 117 30 24} {5 99 35 17 13}
+textDisp.test	pass	textDisp-4.1	
+textDisp.test	pass	textDisp-4.2	
+textDisp.test	pass	textDisp-4.3	
+textDisp.test	pass	textDisp-4.4	
+textDisp.test	fail	textDisp-4.5	code 0/0,2: {5 22 7 17} {} {5 39 7 17} {1.0 2.0 3.0} | want: {5 22 1 17} {} {5 39 1 17} {1.0 2.0 3.0}
+textDisp.test	fail	textDisp-4.6	code 0/0,2: result: {{5 5 7 17} {} 1.0} - expected: {{5 5 1 1} {} 1.0} | want: 1
+textDisp.test	pass	textDisp-4.7	
+textDisp.test	pass	textDisp-4.8	
+textDisp.test	pass	textDisp-4.9	
+textDisp.test	pass	textDisp-4.10	
+textDisp.test	pass	textDisp-4.11	
 textDisp.test	pass	textDisp-4.12	
-textDisp.test	fail	textDisp-4.13	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {11.0 12.0 13.0} {4.0 10.0 11.0 12.0 13.0}
-textDisp.test	fail	textDisp-4.14	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {11.0 12.0 13.0} {11.0 12.0 13.0}
-textDisp.test	fail	textDisp-4.15	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 3.0} {2.0 3.0 4.0 11.0}
-textDisp.test	fail	textDisp-4.16	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 3.0} {2.0 3.0}
-textDisp.test	fail	textDisp-4.17	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {1.0 2.0 3.0 4.0} {} {19 20 8 17} {}
-textDisp.test	fail	textDisp-4.18	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {1.0 2.0 3.0 4.0} {9 20 8 17}
-textDisp.test	fail	textDisp-4.19	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {1.0 2.0 3.0 4.0} {43 20 8 17}
-textDisp.test	fail	textDisp-4.20	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 {1.0 2.0 3.0 4.0} {121 20 8 17}
-textDisp.test	fail	textDisp-4.21	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {}
-textDisp.test	fail	textDisp-4.22	code 0/0,2: {2 19 7 17} {117 19 7 17} | want: {3 20 8 17} {11 37 8 17}
-textDisp.test	fail	textDisp-4.23	code 0/0,2: {2 19 7 17} {117 19 7 17} | want: {3 20 8 17} {131 20 8 17}
-textDisp.test	fail	textDisp-5.1	code 0/0,2: 10x4+24+10 10x4+55+16 10x4+9+50 10x4+77+46 | want: 10x4+27+11 10x4+61+17 10x4+11+51 10x4+85+47
+textDisp.test	pass	textDisp-4.13	
+textDisp.test	pass	textDisp-4.14	
+textDisp.test	pass	textDisp-4.15	
+textDisp.test	pass	textDisp-4.16	
+textDisp.test	pass	textDisp-4.17	
+textDisp.test	pass	textDisp-4.18	
+textDisp.test	pass	textDisp-4.19	
+textDisp.test	fail	textDisp-4.20	code 0/0,2: 2.0 2.0 {10 20 7 17} | want: 2.0 {1.0 2.0 3.0 4.0} {108 20 7 17}
+textDisp.test	fail	textDisp-4.21	code 0/0,2: {} {1.0 2.0 3.0 4.0} | want: {} {}
+textDisp.test	pass	textDisp-4.22	
+textDisp.test	pass	textDisp-4.23	
+textDisp.test	pass	textDisp-5.1	
 textDisp.test	pass	textDisp-5.2	
-textDisp.test	fail	textDisp-6.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 10.0} {2.0 10.0}
-textDisp.test	fail	textDisp-6.2	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 3.0} {2.0 3.0}
-textDisp.test	fail	textDisp-6.3	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20 4.0 4.20} {2.0 2.20 4.0 4.20}
-textDisp.test	fail	textDisp-6.4	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20 6.0}
-textDisp.test	fail	textDisp-6.5	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 9.0 10.0} {1.0 4.0 5.0 9.0 10.0}
-textDisp.test	fail	textDisp-6.6	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 9.0 10.0} {1.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0}
+textDisp.test	pass	textDisp-6.1	
+textDisp.test	pass	textDisp-6.2	
+textDisp.test	pass	textDisp-6.3	
+textDisp.test	fail	textDisp-6.4	code 0/0,2: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20} | want: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20 6.0}
+textDisp.test	fail	textDisp-6.5	code 0/0,2: {1.0 9.0 10.0} {1.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 9.0 10.0}
+textDisp.test	fail	textDisp-6.6	code 0/0,2: {1.0 9.0 10.0} {1.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0}
 textDisp.test	pass	textDisp-6.7	
 textDisp.test	pass	textDisp-6.8	
-textDisp.test	fail	textDisp-6.9	code 0/0,2: 0.0 0.40404040404040403 | want: 0.0 0.36363636363636365
+textDisp.test	pass	textDisp-6.9	
 textDisp.test	skip	textDisp-6.10	aqua
-textDisp.test	fail	textDisp-7.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {1.40 2.0 3.0 4.0 5.0 6.0}
-textDisp.test	fail	textDisp-7.2	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {1.0 1.20 1.40 2.0 3.0}
-textDisp.test	fail	textDisp-7.3	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {4.0 5.0 6.0 7.0 8.0}
-textDisp.test	fail	textDisp-7.4	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {borders 1.0 1.20}
-textDisp.test	fail	textDisp-7.5	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {borders 7.0 8.0}
-textDisp.test	fail	textDisp-7.6	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {borders 3.0 4.0 5.0}
-textDisp.test	fail	textDisp-7.7	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {borders 3.0 4.0 5.0}
-textDisp.test	fail	textDisp-7.8	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {} {borders 4.0 5.0 6.0 7.0 eof}
-textDisp.test	fail	textDisp-8.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.18 2.38} {2.0 2.18 2.38} {115 37 8 17}
-textDisp.test	fail	textDisp-8.2	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 1.20 1.40} {1.0 1.20 1.40}
-textDisp.test	fail	textDisp-8.3	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 2.0
-textDisp.test	fail	textDisp-8.4	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 1.20 1.40} {1.0 1.20 1.40}
-textDisp.test	fail	textDisp-8.5	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 1.20 1.40} {1.0 1.20 1.40}
-textDisp.test	fail	textDisp-8.6	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 1.20 1.40} {1.0 1.20 1.40}
-textDisp.test	fail	textDisp-8.7	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 9.0 10.0} {1.0 9.0 10.0}
-textDisp.test	fail	textDisp-8.8	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 2.0
-textDisp.test	fail	textDisp-8.9	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 8.0} {2.0 8.0}
-textDisp.test	fail	textDisp-8.10	code 1/0,2: can't read "tk_textRedraw": no such variable | want: 2.0 2.20 eof
+textDisp.test	fail	textDisp-7.1	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {1.40 2.0 3.0 4.0 5.0 6.0}
+textDisp.test	fail	textDisp-7.2	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {1.0 1.20 1.40 2.0 3.0}
+textDisp.test	fail	textDisp-7.3	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {4.0 5.0 6.0 7.0 8.0}
+textDisp.test	fail	textDisp-7.4	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 1.0 1.20}
+textDisp.test	fail	textDisp-7.5	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 7.0 8.0}
+textDisp.test	fail	textDisp-7.6	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 3.0 4.0 5.0}
+textDisp.test	fail	textDisp-7.7	code 0/0,2: {1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} {borders 1.0 1.20 1.40 2.0 3.0 4.0 5.0 6.0 7.0 8.0} | want: {} {borders 3.0 4.0 5.0}
+textDisp.test	fail	textDisp-7.8	code 0/0,2: {1.0 2.0 3.0 4.0 5.0 6.0 7.0} {1.0 2.0 3.0 4.0 5.0 6.0 7.0 eof} | want: {} {borders 4.0 5.0 6.0 7.0 eof}
+textDisp.test	pass	textDisp-8.1	
+textDisp.test	pass	textDisp-8.2	
+textDisp.test	pass	textDisp-8.3	
+textDisp.test	pass	textDisp-8.4	
+textDisp.test	pass	textDisp-8.5	
+textDisp.test	pass	textDisp-8.6	
+textDisp.test	pass	textDisp-8.7	
+textDisp.test	pass	textDisp-8.8	
+textDisp.test	pass	textDisp-8.9	
+textDisp.test	pass	textDisp-8.10	
 textDisp.test	pass	textDisp-8.11	
-textDisp.test	fail	textDisp-8.12	code 1/0,2: can't read "tk_textRedraw": no such variable | want: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} {3.0 4.0}
+textDisp.test	fail	textDisp-8.12	code 0/0,2: {8.0 9.0} 8.0 6.0 {3.0 6.0} 3.0 | want: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} {3.0 4.0}
 textDisp.test	pass	textDisp-8.13	
-textDisp.test	fail	textDisp-9.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.1[78]} {2.0 2.1[78]}
-textDisp.test	fail	textDisp-9.2	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 2.0 2.1[678]} {1.0 2.0 2.1[678]}
-textDisp.test	fail	textDisp-9.3	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20} {2.0 2.20 eof}
-textDisp.test	fail	textDisp-9.4	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20} {2.0 2.20 eof}
-textDisp.test	fail	textDisp-9.5	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20} {2.0 2.20 eof}
-textDisp.test	fail	textDisp-9.6	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 2.20 3.0 3.20} {2.0 2.20 3.0 3.20 eof}
-textDisp.test	fail	textDisp-9.7	code 1/0,2: can't read "tk_textRedraw": no such variable | want: 2.0 2.20 eof
-textDisp.test	fail	textDisp-9.8	code 1/0,2: can't read "tk_textRedraw": no such variable | want: 2.0 2.1[678]
-textDisp.test	fail	textDisp-9.9	code 1/0,2: can't read "tk_textRedraw": no such variable | want: 2.0 2.1[678]
+textDisp.test	pass	textDisp-9.1	
+textDisp.test	pass	textDisp-9.2	
+textDisp.test	pass	textDisp-9.3	
+textDisp.test	pass	textDisp-9.4	
+textDisp.test	pass	textDisp-9.5	
+textDisp.test	pass	textDisp-9.6	
+textDisp.test	pass	textDisp-9.7	
+textDisp.test	pass	textDisp-9.8	
+textDisp.test	pass	textDisp-9.9	
 textDisp.test	pass	textDisp-9.10	
-textDisp.test	fail	textDisp-9.11	code 0/0,2: none | want: 
-textDisp.test	fail	textDisp-9.12	code 1/0,2: can't read "tk_textRelayout": no such variable | want: 2.0 {2.0 eof}
-textDisp.test	fail	textDisp-9.13	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {2.0 6.0 7.0} {2.0 6.0 7.0}
+textDisp.test	fail	textDisp-9.11	code 0/0,2: borders 1.0 2.0 2.20 3.0 3.20 4.0 eof | want: 
+textDisp.test	fail	textDisp-9.12	code 0/0,2: {3.0 4.0} {3.0 4.0} | want: 2.0 {2.0 eof}
+textDisp.test	pass	textDisp-9.13	
 textDisp.test	pass	textDisp-9.14	
-textDisp.test	fail	textDisp-10.1	code 1/0,2: can't read "tk_textRelayout": no such variable | want: {1.0 2.0 2.20 3.0 3.20 4.0} {borders 1.0 2.0 2.20 3.0 3.20 4.0 eof}
+textDisp.test	pass	textDisp-10.1	
 textDisp.test	pass	textDisp-10.2	
 textDisp.test	pass	textDisp-11.1	
-textDisp.test	fail	textDisp-11.2	code 0/0,2: 32.0 none | want: 32.0 {40.0 41.0}
-textDisp.test	fail	textDisp-11.3	code 0/0,2: 28.0 none | want: 28.0 {28.0 29.0}
-textDisp.test	fail	textDisp-11.4	code 0/0,2: 31.0 none | want: 31.0 40.0
+textDisp.test	pass	textDisp-11.2	
+textDisp.test	pass	textDisp-11.3	
+textDisp.test	fail	textDisp-11.4	code 0/0,2: 31.0 {31.0 40.0} | want: 31.0 40.0
 textDisp.test	pass	textDisp-11.5	
-textDisp.test	fail	textDisp-11.6	code 0/0,2: 28.0 {} | want: 28.0 {28.0 29.0}
-textDisp.test	fail	textDisp-11.7	code 0/0,2: 21.0 {} | want: 21.0 {21.0 22.0 23.0 24.0 25.0 26.0 27.0 28.0 29.0}
-textDisp.test	fail	textDisp-11.8	code 0/0,2: 32.0 {} | want: 32.0 {40.0 41.0}
-textDisp.test	fail	textDisp-11.9	code 0/0,2: 38.0 {} | want: 38.0 {40.0 41.0 42.0 43.0 44.0 45.0 46.0 47.0 48.0}
-textDisp.test	fail	textDisp-11.10	code 0/0,2: 191.0 {} | want: 191.0 {191.0 192.0 193.0 194.0 195.0 196.0 197.0 198.0 199.0 200.0}
-textDisp.test	fail	textDisp-11.11	code 0/0,2: 191.0 {} | want: 191.0 {191.0 192.0 193.0 194.0 195.0 196.0}
-textDisp.test	fail	textDisp-11.12	code 0/0,2: 2.0 {} | want: 2.0 10.20
+textDisp.test	pass	textDisp-11.6	
+textDisp.test	pass	textDisp-11.7	
+textDisp.test	pass	textDisp-11.8	
+textDisp.test	pass	textDisp-11.9	
+textDisp.test	pass	textDisp-11.10	
+textDisp.test	pass	textDisp-11.11	
+textDisp.test	pass	textDisp-11.12	
 textDisp.test	fail	textDisp-11.13	code 0/0,2: 1.0 {} | want: 1.0 5.0
 textDisp.test	fail	textDisp-11.14	code 0/0,2: 9.0 | want: 8.0
 textDisp.test	fail	textDisp-11.15	code 0/0,2: 10.0 | want: 9.0
 textDisp.test	fail	textDisp-11.16	code 0/0,2: 4.0 | want: 5.0
 textDisp.test	fail	textDisp-11.17	code 0/0,2: 3.0 | want: 2.0
-textDisp.test	fail	textDisp-11.18	code 0/0,2: 8.60 | want: 4.0
+textDisp.test	fail	textDisp-11.18	code 0/0,2: 7.60 | want: 4.0
 textDisp.test	fail	textDisp-11.19	code 0/0,2: 0 0 | want: 1 1
 textDisp.test	pass	textDisp-11.20	
 textDisp.test	pass	textDisp-11.21	
@@ -7484,9 +7484,9 @@ textDisp.test	pass	textDisp-13.3
 textDisp.test	pass	textDisp-13.4	
 textDisp.test	pass	textDisp-13.5	
 textDisp.test	pass	textDisp-13.6	
-textDisp.test	fail	textDisp-13.7	code 0/0,2: {160 87 7 17} {81 87 7 17} {74 87 7 17} {2 87 7 17} | want: {83 88 8 17} {3 88 8 17} {3 88 8 17} {83 88 8 17}
-textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{160 78 7 17} {160 78 7 17} {160 78 7 17} {160 78 7 17}} - expected: {{83 78 8 17} {155 78 8 17} {155 78 8 17} {83 78 8 17}} | want: 1
-textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{162 80 7 17} {162 80 7 17} {162 80 7 17} {162 80 7 17}} - expected: {{83 80 8 17} {155 80 8 17} {155 80 8 17} {83 80 8 17}} | want: 1
+textDisp.test	fail	textDisp-13.7	code 0/0,2: {141 88 7 17} {64 88 7 17} {57 88 7 17} {3 88 7 17} | want: {73 88 7 17} {3 88 7 17} {3 88 7 17} {73 88 7 17}
+textDisp.test	fail	textDisp-13.8	code 0/0,2: result: {{141 79 7 17} {141 79 7 17} {141 79 7 17} {141 79 7 17}} - expected: {{73 79 7 17} {136 79 7 17} {136 79 7 17} {73 79 7 17}} | want: 1
+textDisp.test	fail	textDisp-13.9	code 0/0,2: result: {{143 81 7 17} {143 81 7 17} {143 81 7 17} {143 81 7 17}} - expected: {{74 81 7 17} {138 81 7 17} {138 81 7 17} {74 81 7 17}} | want: 1
 textDisp.test	pass	textDisp-13.10	
 textDisp.test	pass	textDisp-13.11	
 textDisp.test	fail	textDisp-14.1	code 0/0,2: 0.0 1.0 | want: 0.5 0.8571428571428571
@@ -7495,29 +7495,29 @@ textDisp.test	pass	textDisp-14.3
 textDisp.test	pass	textDisp-14.4	
 textDisp.test	pass	textDisp-14.5	
 textDisp.test	pass	textDisp-14.6	
-textDisp.test	fail	textDisp-14.7	code 0/0,2: 0.0 1.0 | want: 0.29910714285714285 0.65625
+textDisp.test	fail	textDisp-14.7	code 0/0,2: 0.0 1.0 | want: 0.3010204081632653 0.6581632653061225
 textDisp.test	fail	textDisp-14.8	code 0/0,2: 0.0 1.0 | want: 0.0 0.35714285714285715
-textDisp.test	fail	textDisp-14.9	code 1/0,2: bad option "m": must be moveto or scroll | want: 0.6428571428571429 1.0
+textDisp.test	fail	textDisp-14.9	code 0/0,2: 0.0 1.0 | want: 0.6428571428571429 1.0
 textDisp.test	pass	textDisp-14.10	
 textDisp.test	pass	textDisp-14.11	
 textDisp.test	pass	textDisp-14.12	
 textDisp.test	fail	textDisp-14.13	code 0/0,2: 2.0 2.0 2.0 | want: 2.36 2.18 2.0
-textDisp.test	fail	textDisp-14.14	code 0/0,2: 2.23 2.21 2.96 2.79 | want: 2.21 2.20 2.99 2.84
+textDisp.test	fail	textDisp-14.14	code 0/0,2: 2.20 2.19 2.98 2.83 | want: 2.21 2.20 2.99 2.84
 textDisp.test	pass	textDisp-14.15	
 textDisp.test	pass	textDisp-14.16	
 textDisp.test	pass	textDisp-15.1	
-textDisp.test	fail	textDisp-15.2	code 0/0,2: 50.22 | want: 50.20
+textDisp.test	pass	textDisp-15.2	
 textDisp.test	pass	textDisp-15.3	
-textDisp.test	fail	textDisp-15.4	code 0/0,2: 48.0 | want: 49.0
-textDisp.test	fail	textDisp-15.5	code 0/0,2: 49.0 | want: 50.0
+textDisp.test	pass	textDisp-15.4	
+textDisp.test	pass	textDisp-15.5	
 textDisp.test	pass	textDisp-15.6	
-textDisp.test	fail	textDisp-15.7	code 0/0,2: 50.44 | want: 50.40
+textDisp.test	pass	textDisp-15.7	
 textDisp.test	pass	textDisp-15.8	
 textDisp.test	pass	textDisp-16.1	
-textDisp.test	fail	textDisp-16.2	code 0/0,2: 1 {wrong # args: should be ".t yview -pickplace lineNum|index"} | want: 1 {bad option "2": must be moveto or scroll}
+textDisp.test	pass	textDisp-16.2	
 textDisp.test	pass	textDisp-16.3	
 textDisp.test	pass	textDisp-16.4	
-textDisp.test	fail	textDisp-16.5	code 0/0,2: 1 {wrong # args: should be ".t yview -pickplace lineNum|index"} | want: 1 {bad option "-bogus": must be moveto or scroll}
+textDisp.test	pass	textDisp-16.5	
 textDisp.test	pass	textDisp-16.6	
 textDisp.test	pass	textDisp-16.7	
 textDisp.test	pass	textDisp-16.8	
@@ -7526,17 +7526,17 @@ textDisp.test	pass	textDisp-16.10
 textDisp.test	pass	textDisp-16.11	
 textDisp.test	pass	textDisp-16.12	
 textDisp.test	pass	textDisp-16.13	
-textDisp.test	fail	textDisp-16.14	code 0/0,2: result: 151.89 - expected: 151.0 | want: 1
-textDisp.test	fail	textDisp-16.15	code 0/0,2: result: 151.89 - expected: 151.22 | want: 1
-textDisp.test	fail	textDisp-16.16	code 0/0,2: result: 151.89 - expected: 151.22 | want: 1
-textDisp.test	fail	textDisp-16.17	code 0/0,2: 152.0 | want: 151.80
-textDisp.test	fail	textDisp-16.18	code 0/0,2: 0.3333 0.8333 | want: 0.3333333333333333 0.8333333333333334
+textDisp.test	pass	textDisp-16.14	
+textDisp.test	pass	textDisp-16.15	
+textDisp.test	pass	textDisp-16.16	
+textDisp.test	pass	textDisp-16.17	
+textDisp.test	pass	textDisp-16.18	
 textDisp.test	pass	textDisp-16.19	
 textDisp.test	pass	textDisp-16.20	
-textDisp.test	fail	textDisp-16.21	code 0/0,2: 1 {expected integer but got "badInt"} | want: 1 {bad argument "bogus": must be units, pages, or pixels}
+textDisp.test	pass	textDisp-16.21	
 textDisp.test	pass	textDisp-16.21.2	
 textDisp.test	pass	textDisp-16.22	
-textDisp.test	fail	textDisp-16.22.1	code 0/0,2: 0 {} | want: 1 {ambiguous argument "p": must be units, pages, or pixels}
+textDisp.test	pass	textDisp-16.22.1	
 textDisp.test	pass	textDisp-16.23	
 textDisp.test	pass	textDisp-16.24	
 textDisp.test	pass	textDisp-16.25	
@@ -7545,38 +7545,38 @@ textDisp.test	pass	textDisp-16.27
 textDisp.test	pass	textDisp-16.28	
 textDisp.test	pass	textDisp-16.29	
 textDisp.test	pass	textDisp-16.30	
-textDisp.test	fail	textDisp-16.31	code 0/0,2: 151.45 | want: 151.40
+textDisp.test	pass	textDisp-16.31	
 textDisp.test	pass	textDisp-16.32	
-textDisp.test	fail	textDisp-16.33	code 0/0,2: 1 {wrong # args: should be ".t yview -pickplace lineNum|index"} | want: 1 {bad option "bad_arg": must be moveto or scroll}
+textDisp.test	pass	textDisp-16.33	
 textDisp.test	pass	textDisp-16.34	
 textDisp.test	pass	textDisp-16.35	
 textDisp.test	pass	textDisp-16.36	
 textDisp.test	pass	textDisp-16.37	
-textDisp.test	fail	textDisp-16.38	code 0/0,2: 1 {expected integer but got "1.3blah"} | want: 1 {bad screen distance "1.3blah"}
-textDisp.test	fail	textDisp-16.39	code 0/0,2: 1 {expected integer but got "1.3i"} | want: 0 {}
-textDisp.test	fail	textDisp-16.40	code 1/0,2: bad text index "1.0 displaylineend" | want: 40 -40 0 48 48 48 0
-textDisp.test	fail	textDisp-16.41	code 0/0,2: -108 -108 0 0 0 0 0 0 7 -7 0 | want: 0 0 0 0 0 0 0 0 8 -8 1
+textDisp.test	pass	textDisp-16.38	
+textDisp.test	pass	textDisp-16.39	
+textDisp.test	pass	textDisp-16.40	
+textDisp.test	fail	textDisp-16.41	code 0/0,2: -105 -105 0 0 0 0 0 0 7 -7 0 | want: 0 0 0 0 0 0 0 0 7 -7 1
 textDisp.test	fail	textDisp-16.42	code 0/0,2: 20.15 | want: 5.0
 textDisp.test	fail	textDisp-16.43	code 0/0,2: 20.15 | want: 5.0
 textDisp.test	fail	textDisp-16.44	code 0/0,2: 11.6 | want: 2.0
 textDisp.test	pass	textDisp-17.1	
-textDisp.test	fail	textDisp-17.2	code 0/0,2: 1 {bad scan option "a": must be mark or dragto} | want: 1 {expected integer but got "b"}
-textDisp.test	fail	textDisp-17.3	code 0/0,2: 1 {bad scan option "stupid": must be mark or dragto} | want: 1 {expected integer but got "b"}
-textDisp.test	fail	textDisp-17.4	code 0/0,2: 1 {bad scan option "stupid": must be mark or dragto} | want: 1 {expected integer but got "bogus"}
+textDisp.test	pass	textDisp-17.2	
+textDisp.test	pass	textDisp-17.3	
+textDisp.test	pass	textDisp-17.4	
 textDisp.test	pass	textDisp-17.5	
-textDisp.test	fail	textDisp-17.6	code 0/0,2: result: 3.6 - expected: 4.7 | want: 1
-textDisp.test	fail	textDisp-17.7	code 0/0,2: result: {7.15 2.8} - expected: {7.15 3.8} | want: 1
-textDisp.test	fail	textDisp-17.8	code 0/0,2: result: 1.0 - expected: 4.7 | want: 1
-textDisp.test	fail	textDisp-17.9	code 0/0,2: result: 18.70 - expected: 15.50 | want: 1
-textDisp.test	fail	textDisp-17.10	code 0/0,2: result: {7.0 2.0} - expected: {9.23 8.0} | want: 1
-textDisp.test	fail	textDisp-18.1	code 0/0,2: 0.0 0.15873015873015872 | want: 0.0 0.36363636363636365
+textDisp.test	pass	textDisp-17.6	
+textDisp.test	pass	textDisp-17.7	
+textDisp.test	pass	textDisp-17.8	
+textDisp.test	fail	textDisp-17.9	code 0/0,2: result: 15.70 - expected: 15.50 | want: 1
+textDisp.test	fail	textDisp-17.10	code 0/0,2: result: {9.21 5.0} - expected: {9.21 8.0} | want: 1
+textDisp.test	fail	textDisp-18.1	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 0.36363636363636365
 textDisp.test	pass	textDisp-18.2	
-textDisp.test	fail	textDisp-18.3	code 0/0,2: 0.0 0.15873015873015872 | want: 0.0 1.0
-textDisp.test	fail	textDisp-18.4	code 0/0,2: 0.0 0.15873015873015872 | want: 0.0 1.0
-textDisp.test	fail	textDisp-18.5	code 0/0,2: 0.24603174603174602 0.40476190476190477 | want: 0.5636363636363636 0.9272727272727272
-textDisp.test	fail	textDisp-18.6	code 0/0,2: {0.24603174603174602 0.40476190476190477} {0.0 1.0} {0.0 1.0} {0.0 0.15873015873015872} | want: {0.5535714285714286 0.9107142857142857} {0.0 1.0} {0.0 1.0} {0.0 0.35714285714285715}
+textDisp.test	fail	textDisp-18.3	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 1.0
+textDisp.test	fail	textDisp-18.4	code 0/0,2: 0.0 0.14285714285714285 | want: 0.0 1.0
+textDisp.test	fail	textDisp-18.5	code 0/0,2: 0.22142857142857142 0.36428571428571427 | want: 0.5636363636363636 0.9272727272727272
+textDisp.test	fail	textDisp-18.6	code 0/0,2: {0.22142857142857142 0.36428571428571427} {0.0 1.0} {0.0 1.0} {0.0 0.14285714285714285} | want: {0.5535714285714286 0.9107142857142857} {0.0 1.0} {0.0 1.0} {0.0 0.35714285714285715}
 textDisp.test	pass	textDisp-18.7	
-textDisp.test	fail	textDisp-18.8	code 0/0,2: {0.24603174603174602 0.40476190476190477} {0.0 1.0} {0.0 1.0} {0.0 0.15873015873015872} | want: {scrolling error} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from withi
+textDisp.test	fail	textDisp-18.8	code 0/0,2: {0.22142857142857142 0.36428571428571427} {0.0 1.0} {0.0 1.0} {0.0 0.14285714285714285} | want: {scrolling error} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from withi
 textDisp.test	fail	textDisp-19.1	code 0/0,2: unchanged | want: 0.0 1.0
 textDisp.test	pass	textDisp-19.2	
 textDisp.test	pass	textDisp-19.3	
@@ -7587,142 +7587,142 @@ textDisp.test	pass	textDisp-19.7
 textDisp.test	pass	textDisp-19.8	
 textDisp.test	pass	textDisp-19.9	
 textDisp.test	pass	textDisp-19.10	
-textDisp.test	fail	textDisp-19.10.1	code 0/0,2: 0.47368421052631576 1.0 | want: 0.5 1.0
-textDisp.test	fail	textDisp-19.11	code 0/0,2: 0.47368421052631576 1.0 | want: 0.5 1.0
-textDisp.test	fail	textDisp-19.11.2	code 0/0,2: 19 | want: 20
-textDisp.test	fail	textDisp-19.11.3	code 0/0,2: -19 | want: -20
+textDisp.test	fail	textDisp-19.10.1	code 0/0,2: 0.45 0.95 | want: 0.5 1.0
+textDisp.test	fail	textDisp-19.11	code 0/0,2: 0.45 0.95 | want: 0.5 1.0
+textDisp.test	pass	textDisp-19.11.2	
+textDisp.test	pass	textDisp-19.11.3	
 textDisp.test	pass	textDisp-19.11.4	
 textDisp.test	pass	textDisp-19.11.5	
 textDisp.test	pass	textDisp-19.11.5.1	
 textDisp.test	pass	textDisp-19.11.6	
-textDisp.test	fail	textDisp-19.11.7	code 0/0,2: 1 | want: 2
-textDisp.test	fail	textDisp-19.11.8	code 1/0,2: bad text index "16.0 displaylineend +1c" | want: 3
-textDisp.test	fail	textDisp-19.11.9	code 0/0,2: 3 | want: 4
-textDisp.test	fail	textDisp-19.11.10	code 0/0,2: 3 | want: 4
+textDisp.test	pass	textDisp-19.11.7	
+textDisp.test	pass	textDisp-19.11.8	
+textDisp.test	pass	textDisp-19.11.9	
+textDisp.test	pass	textDisp-19.11.10	
 textDisp.test	pass	textDisp-19.11.11	
 textDisp.test	pass	textDisp-19.11.12	
 textDisp.test	fail	textDisp-19.11.13	code 0/0,2: 3 | want: 4
-textDisp.test	fail	textDisp-19.11.14	code 1/0,2: bad text index "16.0 +1displaylines displaylineend" | want: 4
-textDisp.test	fail	textDisp-19.11.15	code 0/0,2: 2 | want: 3
-textDisp.test	fail	textDisp-19.11.15a	code 0/0,2: 2 | want: 4
+textDisp.test	fail	textDisp-19.11.14	code 0/0,2: 3 | want: 4
+textDisp.test	pass	textDisp-19.11.15	
+textDisp.test	fail	textDisp-19.11.15a	code 0/0,2: 3 | want: 4
 textDisp.test	fail	textDisp-19.11.16	code 0/0,2: 4 | want: 2
 textDisp.test	fail	textDisp-19.11.17	code 0/0,2: 13.7 14.0 13.7 15.0 16.0 16.21 | want: 15.5 16.0 15.0 16.0 16.21 16.39
-textDisp.test	fail	textDisp-19.11.18	code 0/0,2: 13.7 14.0 13.7 13.7 13.7 12.7 | want: 11.5 14.0 11.0 11.0 11.2 11.3
-textDisp.test	fail	textDisp-19.11.19	code 0/0,2: 7 | want: 4
-textDisp.test	fail	textDisp-19.11.20	code 0/0,2: 13.7 14.7 13.7 15.7 16.21 16.44 | want: 16.44 16.57 16.39 16.57 16.74 17.0
-textDisp.test	fail	textDisp-19.11.21	code 0/0,2: 15.7 14.7 14.7 13.7 14.7 14.7 | want: 11.5 11.0 11.0 10.3 11.2 11.0
-textDisp.test	fail	textDisp-19.11.22	code 0/0,2: 17.0 16.21 1.0 5.0 16.79 1.0 | want: 17.0 16.39 1.0 5.0 17.0 1.0
-textDisp.test	fail	textDisp-19.11.23	code 0/0,2: 12.7 13.7 13.7 14.7 13.7 15.7 16.21 16.44 | want: 16.23 16.44 16.39 16.57 16.39 16.60 16.77 16.79
+textDisp.test	fail	textDisp-19.11.18	code 0/0,2: 13.7 14.0 13.7 13.7 13.7 13.7 | want: 11.5 14.0 11.0 11.0 11.2 11.3
+textDisp.test	fail	textDisp-19.11.19	code 0/0,2: 8 | want: 4
+textDisp.test	fail	textDisp-19.11.20	code 0/0,2: 13.7 14.7 13.7 15.7 16.21 16.39 | want: 16.44 16.57 16.39 16.57 16.74 17.0
+textDisp.test	fail	textDisp-19.11.21	code 0/0,2: 15.7 15.7 15.7 14.7 15.7 15.7 | want: 11.5 11.0 11.0 10.3 11.2 11.0
+textDisp.test	fail	textDisp-19.11.22	code 0/0,2: 17.0 16.39 1.0 5.0 16.79 1.0 | want: 17.0 16.39 1.0 5.0 17.0 1.0
+textDisp.test	fail	textDisp-19.11.23	code 0/0,2: 12.7 13.7 13.7 14.7 13.7 15.7 16.21 16.39 | want: 16.23 16.44 16.39 16.57 16.39 16.60 16.77 16.79
 textDisp.test	pass	textDisp-19.11.24	
 textDisp.test	pass	textDisp-19.12	
 textDisp.test	pass	textDisp-19.13	
 textDisp.test	pass	textDisp-19.14	
 textDisp.test	fail	textDisp-19.15	code 0/0,2: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wit | want: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wi
-textDisp.test	fail	textDisp-19.16	code 1/0,2: bad text index "16.0 displaylineend +1c" | want: 340 340 17 34 17 51
+textDisp.test	pass	textDisp-19.16	
 textDisp.test	fail	textDisp-19.17	code 0/0,2: 85 85 51 0 204 34 255 0 340 -340 34 51 340 | want: 68 51 0 0 0 0 0 0 85 -85 34 51 85
 textDisp.test	fail	textDisp-19.18	code 0/0,2: 340 340 | want: 85 85
-textDisp.test	fail	textDisp-19.19	code 0/0,2: 289 289 | want: 17 34
-textDisp.test	fail	textDisp-20.1	code 0/0,2: {} {} {2 19 50 17 13} {} | want: {} {} {3 20 56 17 13} {}
-textDisp.test	fail	textDisp-20.2	code 0/0,2: result: {{2 -7 151 17 13} {2 -7 151 17 13} {2 10 137 17 13}} - expected: {{3 -7 160 17 13} {3 -7 160 17 13} {3 10 152 17 13}} | want: 1
-textDisp.test	fail	textDisp-20.3	code 0/0,2: {2 19 151 17 13} {2 36 137 17 13} {} | want: {3 20 160 17 13} {3 37 152 17 13} {}
-textDisp.test	fail	textDisp-20.4	code 0/0,2: {2 138 151 17 13} {2 155 137 17 13} {} | want: {3 139 160 17 13} {3 156 152 17 13} {}
-textDisp.test	fail	textDisp-20.5	code 0/0,2: {2 36 382 17 13} {2 36 382 17 13} {2 36 382 17 13} | want: {3 37 424 17 13} {3 37 424 17 13} {3 37 424 17 13}
+textDisp.test	fail	textDisp-19.19	code 0/0,2: 119 136 | want: 17 34
+textDisp.test	pass	textDisp-20.1	
+textDisp.test	fail	textDisp-20.2	code 0/0,2: result: {{3 -6 147 17 13} {3 -6 147 17 13} {3 11 133 17 13}} - expected: {{3 -6 140 17 13} {3 -6 140 17 13} {3 11 133 17 13}} | want: 1
+textDisp.test	fail	textDisp-20.3	code 0/0,2: {3 20 147 17 13} {3 37 133 17 13} {} | want: {3 20 140 17 13} {3 37 133 17 13} {}
+textDisp.test	fail	textDisp-20.4	code 0/0,2: {3 139 147 17 13} {3 156 133 17 13} {} | want: {3 139 140 17 13} {3 156 133 17 13} {}
+textDisp.test	pass	textDisp-20.5	
 textDisp.test	pass	textDisp-21.1	
 textDisp.test	pass	textDisp-21.2	
-textDisp.test	fail	textDisp-21.3	code 0/0,2: 1.1 1.3 2.7 | want: 1.2 1.2 2.6
+textDisp.test	fail	textDisp-21.3	code 0/0,2: 1.0 1.2 2.6 | want: 1.2 1.2 2.6
 textDisp.test	pass	textDisp-21.4	
-textDisp.test	fail	textDisp-22.1	code 0/0,2: {} {2 2 7 17} {38 36 7 17} {2 70 7 17} {} | want: {} {3 3 8 17} {43 37 8 17} {3 71 8 17} {}
-textDisp.test	fail	textDisp-22.2	code 0/0,2: {38 36 7 17} {} {2 155 7 17} | want: {43 37 8 17} {} {3 156 8 17}
-textDisp.test	fail	textDisp-22.3	code 0/0,2: result: {{9 155 7 17} {9 172 7 17}} - expected: {{11 156 8 17} {11 173 8 3}} | want: 1
-textDisp.test	fail	textDisp-22.4	code 0/0,2: result: {{9 155 7 17} {9 172 7 17}} - expected: {{11 156 8 17} {11 173 8 5}} | want: 1
-textDisp.test	fail	textDisp-22.5	code 0/0,2: 45 87 7 17 | want: 51 88 8 17
-textDisp.test	fail	textDisp-22.6	code 0/0,2: result: {{9 155 7 17} {9 172 7 30} {16 172 15 30}} - expected: {{11 156 8 17} {} {19 173 15 7}} | want: 1
-textDisp.test	fail	textDisp-22.7	code 0/0,2: {9 36 7 30} {16 36 15 30} | want: {11 48 8 17} {19 37 15 30}
-textDisp.test	fail	textDisp-22.8	code 0/0,2: {24 2 7 17} {31 2 7 17} {24 19 7 17} {31 19 7 17} {} {} | want: {} {3 3 8 17} {} {3 20 8 17} {155 20 8 17} {}
-textDisp.test	fail	textDisp-22.9	code 0/0,2: {24 10 10 4} {55 16 10 4} {9 50 10 4} {77 46 10 4} {9 10 7 17} {70 37 7 17} | want: {27 11 10 4} {61 17 10 4} {11 51 10 4} {85 47 10 4} {11 11 8 17} {77 38 8 17}
+textDisp.test	pass	textDisp-22.1	
+textDisp.test	pass	textDisp-22.2	
+textDisp.test	fail	textDisp-22.3	code 0/0,2: result: {{10 156 7 17} {10 173 7 17}} - expected: {{10 156 7 17} {10 173 7 3}} | want: 1
+textDisp.test	fail	textDisp-22.4	code 0/0,2: result: {{10 156 7 17} {10 173 7 17}} - expected: {{10 156 7 17} {10 173 7 5}} | want: 1
+textDisp.test	pass	textDisp-22.5	
+textDisp.test	fail	textDisp-22.6	code 0/0,2: result: {{10 156 7 17} {10 173 7 30} {17 173 14 30}} - expected: {{10 156 7 17} {} {17 173 14 7}} | want: 1
+textDisp.test	fail	textDisp-22.7	code 0/0,2: {10 37 7 30} {17 37 14 30} | want: {10 48 7 17} {17 37 14 30}
+textDisp.test	fail	textDisp-22.8	code 0/0,2: {24 3 7 17} {31 3 7 17} {24 20 7 17} {31 20 7 17} {} {} | want: {} {3 3 7 17} {} {3 20 7 17} {136 20 7 17} {}
+textDisp.test	pass	textDisp-22.9	
 textDisp.test	fail	textDisp-22.10	code 1/0,2: can't use empty string as operand of "-" | want: 0 0 0 0 0 0 0 0 0 0 0
 textDisp.test	fail	textDisp-22.11	code 1/0,2: can't use empty string as operand of "-" | want: 0 0
-textDisp.test	fail	textDisp-23.1	code 0/0,2: {} {2 2 50 17 13} {2 70 94 17 13} {} | want: {} {3 3 56 17 13} {3 71 104 17 13} {}
-textDisp.test	fail	textDisp-23.2	code 0/0,2: 6 74 94 17 13 | want: 7 75 104 17 13
-textDisp.test	fail	textDisp-23.3	code 0/0,2: {2 36 382 17 13} {2 155 50 17 13} | want: {3 37 424 17 13} {3 156 56 17 13}
-textDisp.test	fail	textDisp-23.4	code 0/0,2: result: {{2 155 50 17 13} {2 172 50 17 13}} - expected: {{3 156 56 17 13} {3 173 56 3 13}} | want: 1
-textDisp.test	fail	textDisp-23.5	code 0/0,2: result: {{2 155 50 17 13} {2 172 50 17 13}} - expected: {{3 156 56 17 13} {3 173 56 5 13}} | want: 1
-textDisp.test	fail	textDisp-23.6	code 0/0,2: {2 2 72 17 13} {2 19 374 17 13} {2 36 36 17 13} | want: {-45 3 80 17 13} {-45 20 416 17 13} {-45 37 40 17 13}
-textDisp.test	fail	textDisp-23.7	code 0/0,2: {46 2 72 17 13} {2 19 158 17 13} {126 70 36 17 13} | want: {42 3 80 17 13} {3 20 136 17 13} {121 71 40 17 13}
-textDisp.test	fail	textDisp-24.1	code 0/0,2: {139 2 7 17} {146 2 7 17} | want: {155 3 8 17} {3 20 8 17}
-textDisp.test	fail	textDisp-24.2	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 13 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.3	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 11 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.4	code 0/0,2: {139 2 7 17} {146 2 16 17} {146 19 7 17} | want: {155 3 8 17} {163 3 0 17} {3 37 8 17}
-textDisp.test	fail	textDisp-24.5	code 0/0,2: {2 2 7 17} {} {2 19 7 17} | want: {3 3 5 17} {8 3 0 17} {3 20 5 17}
-textDisp.test	fail	textDisp-24.6	code 0/0,2: {139 2 7 17} {146 2 7 17} | want: {155 3 8 17} {3 20 8 17}
-textDisp.test	fail	textDisp-24.7	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 13 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.8	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 11 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.9	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 6 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.10	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 5 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.11	code 0/0,2: {153 2 13 17} {2 19 7 17} {153 2 13 17} {2 19 7 17} | want: {165 3 0 17} {3 20 8 17} {165 3 0 17} {3 20 8 17}
-textDisp.test	fail	textDisp-24.12	code 0/0,2: result: {{2 19 64 17} {66 19 7 17}} - expected: {{131 3 30 17} {3 20 8 17}} | want: 1
-textDisp.test	fail	textDisp-24.13	code 0/0,2: {139 2 7 17} {146 2 7 17} | want: {155 3 8 17} {}
-textDisp.test	fail	textDisp-24.14	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 8 17} {163 3 5 17}} | want: 1
-textDisp.test	fail	textDisp-24.15	code 0/0,2: result: {{139 2 7 17} {146 2 7 17}} - expected: {{155 3 8 17} {163 3 3 17}} | want: 1
-textDisp.test	fail	textDisp-24.16	code 0/0,2: {} {} {} | want: {3 3 1 17} {3 20 1 17} {3 37 1 17}
-textDisp.test	fail	textDisp-24.17	code 0/0,2: {139 2 7 17} {2 19 7 17} | want: {155 3 8 17} {3 20 8 17}
-textDisp.test	fail	textDisp-24.18	code 0/0,2: {110 2 7 17} {117 2 7 17} {124 2 8 17} {153 2 7 17} | want: {123 3 8 17} {131 3 30 17} {3 20 8 17} {35 20 8 17}
-textDisp.test	fail	textDisp-24.19	code 0/0,2: {103 2 7 17} {110 2 7 17} {117 2 7 17} | want: {115 3 8 17} {123 3 8 17} {131 3 30 17}
-textDisp.test	fail	textDisp-24.20	code 0/0,2: {9 19 7 17} {2 19 43 17 13} {9 19 7 23} {2 19 43 23 13} {9 19 7 19} {2 19 43 19 15} | want: {11 20 8 17} {3 20 48 17 13} {11 20 8 17} {3 20 48 23 19} {11 22 8 17} {3 20 48 19 13}
-textDisp.test	fail	textDisp-24.21	code 0/0,2: 189 2 7 17 | want: 3 21 8 17
-textDisp.test	fail	textDisp-24.22	code 0/0,2: 53 19 8 17 | want: 33 21 8 17
-textDisp.test	fail	textDisp-24.23	code 0/0,2: 189 27 1 1 | want: 3 37 50 20
-textDisp.test	fail	textDisp-24.24	code 0/0,2: {11 2 7 17} {89 19 7 17} | want: {50 3 8 17} {106 3 8 17}
-textDisp.test	fail	textDisp-24.25	code 0/0,2: result: {{44 4 7 17} {51 21 7 17} {58 38 8 17}} - expected: {{37 5 8 17} {37 22 8 17} {37 39 8 17}} | want: 1
-textDisp.test	fail	textDisp-25.1	code 0/0,2: {24 2 78 17} {109 2 93 17} {202 2 7 17} | want: {25 1 76 17} {109 1 92 17} {201 1 8 17}
-textDisp.test	fail	textDisp-26.1	code 0/0,2: 64 192 256 | want: 64 144 192
+textDisp.test	pass	textDisp-23.1	
+textDisp.test	pass	textDisp-23.2	
+textDisp.test	pass	textDisp-23.3	
+textDisp.test	fail	textDisp-23.4	code 0/0,2: result: {{3 156 49 17 13} {3 173 49 17 13}} - expected: {{3 156 49 17 13} {3 173 49 3 13}} | want: 1
+textDisp.test	fail	textDisp-23.5	code 0/0,2: result: {{3 156 49 17 13} {3 173 49 17 13}} - expected: {{3 156 49 17 13} {3 173 49 5 13}} | want: 1
+textDisp.test	fail	textDisp-23.6	code 0/0,2: {3 3 70 17 13} {3 20 364 17 13} {3 37 35 17 13} | want: {-39 3 70 17 13} {-39 20 364 17 13} {-39 37 35 17 13}
+textDisp.test	pass	textDisp-23.7	
+textDisp.test	pass	textDisp-24.1	
+textDisp.test	pass	textDisp-24.2	
+textDisp.test	pass	textDisp-24.3	
+textDisp.test	pass	textDisp-24.4	
+textDisp.test	fail	textDisp-24.5	code 0/0,2: {3 3 7 17} {7 3 0 17} {3 20 7 17} | want: {3 3 4 17} {7 3 0 17} {3 20 4 17}
+textDisp.test	pass	textDisp-24.6	
+textDisp.test	pass	textDisp-24.7	
+textDisp.test	pass	textDisp-24.8	
+textDisp.test	fail	textDisp-24.9	code 0/0,2: result: {{3 20 7 17} {10 20 7 17}} - expected: {{136 3 5 17} {3 20 7 17}} | want: 1
+textDisp.test	fail	textDisp-24.10	code 0/0,2: result: {{3 20 7 17} {10 20 7 17}} - expected: {{136 3 4 17} {3 20 7 17}} | want: 1
+textDisp.test	fail	textDisp-24.11	code 0/0,2: {10 20 135 17} {3 37 7 17} {10 20 135 17} {3 37 7 17} | want: {145 3 0 17} {3 20 7 17} {145 3 0 17} {3 20 7 17}
+textDisp.test	pass	textDisp-24.12	
+textDisp.test	pass	textDisp-24.13	
+textDisp.test	fail	textDisp-24.14	code 0/0,2: result: {{136 3 7 17} {143 3 7 17}} - expected: {{136 3 7 17} {143 3 5 17}} | want: 1
+textDisp.test	fail	textDisp-24.15	code 0/0,2: result: {{136 3 7 17} {143 3 7 17}} - expected: {{136 3 7 17} {143 3 3 17}} | want: 1
+textDisp.test	pass	textDisp-24.16	
+textDisp.test	pass	textDisp-24.17	
+textDisp.test	pass	textDisp-24.18	
+textDisp.test	pass	textDisp-24.19	
+textDisp.test	fail	textDisp-24.20	code 0/0,2: {10 20 7 17} {3 20 42 17 13} {10 20 7 23} {3 20 42 23 13} {10 20 7 19} {3 20 42 19 15} | want: {10 20 7 17} {3 20 42 17 13} {10 20 7 17} {3 20 42 23 19} {10 22 7 17} {3 20 42 19 13}
+textDisp.test	fail	textDisp-24.21	code 0/0,2: 3 20 7 17 | want: 3 21 7 17
+textDisp.test	fail	textDisp-24.22	code 0/0,2: 53 20 7 17 | want: 33 21 7 17
+textDisp.test	fail	textDisp-24.23	code 0/0,2: 185 28 1 1 | want: 3 37 50 20
+textDisp.test	fail	textDisp-24.24	code 0/0,2: {3 3 7 17} {52 20 7 17} | want: {45 3 7 17} {94 3 7 17}
+textDisp.test	pass	textDisp-24.25	
+textDisp.test	pass	textDisp-25.1	
+textDisp.test	pass	textDisp-26.1	
 textDisp.test	pass	textDisp-26.1.2	
 textDisp.test	pass	textDisp-26.2	
-textDisp.test	fail	textDisp-26.3	code 0/0,2: 40 77 107 137 | want: 40 70 100 130
-textDisp.test	fail	textDisp-26.4	code 0/0,2: 47 80 144 | want: 40 80 130
-textDisp.test	fail	textDisp-26.5	code 0/0,2: 127 | want: 120
-textDisp.test	fail	textDisp-26.6	code 0/0,2: 156 | want: 120
-textDisp.test	fail	textDisp-26.7	code 0/0,2: 185 | want: 120
-textDisp.test	fail	textDisp-26.8	code 0/0,2: 149 | want: 120
-textDisp.test	fail	textDisp-26.9	code 0/0,2: 149 | want: 120
-textDisp.test	fail	textDisp-26.10	code 0/0,2: 127 | want: 120
-textDisp.test	fail	textDisp-26.11	code 0/0,2: 142 | want: 120
-textDisp.test	fail	textDisp-26.12	code 0/0,2: 164 | want: 120
-textDisp.test	fail	textDisp-26.13	code 0/0,2: result: {34 57 137 217} - expected: {32 64 96 137} | want: 1
-textDisp.test	fail	textDisp-26.13.2	code 0/0,2: result: {34 57 137 217} - expected: {32 64 137 217} | want: 1
-textDisp.test	fail	textDisp-26.14	code 0/0,2: 128 192 128 192 | want: 88 256 88 256
-textDisp.test	fail	textDisp-26.14.2	code 0/0,2: 128 192 128 192 | want: 128 64 128 64
-textDisp.test	fail	textDisp-27.1	code 0/0,2: {66 2 7 17} {124 2 7 17} {66 19 7 17} | want: {68 4 8 17} {132 4 8 17} {148 4 8 17}
-textDisp.test	fail	textDisp-27.1.1	code 0/0,2: {66 2 7 17} {124 2 7 17} {66 19 7 17} | want: {68 4 8 17} {132 4 8 17} {4 21 8 17}
-textDisp.test	fail	textDisp-27.2	code 0/0,2: result: {{146 2 7 17} {153 2 8 17}} - expected: {{149 4 11 17} {4 21 8 17}} | want: 1
-textDisp.test	fail	textDisp-27.3	code 0/0,2: result: {{147 2 7 17} {154 2 8 17}} - expected: {{150 4 10 17} {4 21 8 17}} | want: 1
-textDisp.test	fail	textDisp-27.4	code 0/0,2: result: {{147 2 7 17} {154 2 8 17}} - expected: {{150 4 10 17} {4 21 8 17}} | want: 1
-textDisp.test	fail	textDisp-27.5	code 0/0,2: result: {{9 19 7 17} {16 19 8 17}} - expected: {{149 4 11 17} {4 21 8 17}} | want: 1
-textDisp.test	fail	textDisp-27.6	code 0/0,2: {31 36 7 17} {38 36 7 17} | want: {36 21 8 17} {44 21 8 17}
-textDisp.test	fail	textDisp-27.7	code 0/0,2: result: {-3 19 7 17} - expected: {-6 21 8 17} | want: 1
-textDisp.test	fail	textDisp-27.7.1	code 0/0,2: -3 19 7 17 | want: 0 21 8 17
+textDisp.test	pass	textDisp-26.3	
+textDisp.test	pass	textDisp-26.4	
+textDisp.test	pass	textDisp-26.5	
+textDisp.test	pass	textDisp-26.6	
+textDisp.test	pass	textDisp-26.7	
+textDisp.test	pass	textDisp-26.8	
+textDisp.test	pass	textDisp-26.9	
+textDisp.test	pass	textDisp-26.10	
+textDisp.test	pass	textDisp-26.11	
+textDisp.test	pass	textDisp-26.12	
+textDisp.test	pass	textDisp-26.13	
+textDisp.test	pass	textDisp-26.13.2	
+textDisp.test	pass	textDisp-26.14	
+textDisp.test	fail	textDisp-26.14.2	code 0/0,2: 112 168 112 168 | want: 112 56 112 56
+textDisp.test	pass	textDisp-27.1	
+textDisp.test	pass	textDisp-27.1.1	
+textDisp.test	pass	textDisp-27.2	
+textDisp.test	pass	textDisp-27.3	
+textDisp.test	pass	textDisp-27.4	
+textDisp.test	pass	textDisp-27.5	
+textDisp.test	pass	textDisp-27.6	
+textDisp.test	pass	textDisp-27.7	
+textDisp.test	fail	textDisp-27.7.1	code 0/0,2: -1 21 7 17 | want: 0 21 7 17
 textDisp.test	fail	textDisp-27.7.2	code 0/0,2: 2 | want: 0
-textDisp.test	fail	textDisp-27.8	code 0/0,2: {24 19 7 17} {31 19 7 17} | want: {152 4 8 17} {4 21 8 17}
-textDisp.test	fail	textDisp-27.9	code 0/0,2: {146 2 7 17} {153 2 8 17} | want: {149 4 11 17} {4 21 8 17}
-textDisp.test	fail	textDisp-27.10	code 0/0,2: {146 2 7 17} {153 2 8 17} | want: {133 4 27 17} {4 21 8 17}
-textDisp.test	fail	textDisp-27.11	code 0/0,2: {146 2 7 17} {153 2 8 17} | want: {149 4 11 17} {4 21 8 17}
+textDisp.test	pass	textDisp-27.8	
+textDisp.test	pass	textDisp-27.9	
+textDisp.test	pass	textDisp-27.10	
+textDisp.test	pass	textDisp-27.11	
 textDisp.test	pass	textDisp-28.1	
-textDisp.test	fail	textDisp-29.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
-textDisp.test	fail	textDisp-29.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
-textDisp.test	fail	textDisp-29.2.1	code 0/0,2: 0.06172839506172839 0.30864197530864196 | want: 0.05555555555555555 0.2777777777777778
-textDisp.test	fail	textDisp-29.2.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
-textDisp.test	fail	textDisp-29.2.3	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
-textDisp.test	fail	textDisp-29.2.4	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
+textDisp.test	fail	textDisp-29.1	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.0 0.4666666666666667} 300x50+5+22 {12 72 7 17}} | want: 1
+textDisp.test	fail	textDisp-29.2	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
+textDisp.test	pass	textDisp-29.2.1	
+textDisp.test	fail	textDisp-29.2.2	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.04666666666666667 0.5133333333333333} 300x50+-9+22 {}} | want: 1
+textDisp.test	fail	textDisp-29.2.3	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
+textDisp.test	fail	textDisp-29.2.4	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.056666666666666664 0.5233333333333333} 300x50+-12+22 {}} | want: 1
 textDisp.test	pass	textDisp-29.2.5	
-textDisp.test	fail	textDisp-29.3	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1
+textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.0 1.0} 300x50+5+22 {12 72 7 17}} - expected: {{0.5333333333333333 1.0} 300x50+-155+22 {}} | want: 1
 textDisp.test	fail	textDisp-30.1	code 0/0,2: 3 | want: 1
 textDisp.test	fail	textDisp-30.2	code 0/0,2: 3 | want: 2
 textDisp.test	fail	textDisp-31.1	code 0/0,2: 119 119 119 | want: 202 202 119
 textDisp.test	fail	textDisp-31.2	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
 textDisp.test	pass	textDisp-31.3	
-textDisp.test	fail	textDisp-31.4	code 0/0,2: 119 119 119 | want: 202 202 119
-textDisp.test	fail	textDisp-31.5	code 0/0,2: 119 153 153 119 119 | want: 202 236 153 119 202
-textDisp.test	fail	textDisp-31.6	code 0/0,2: 119 153 153 119 119 | want: 202 236 153 119 202
+textDisp.test	fail	textDisp-31.4	code 0/0,2: 202 202 202 | want: 202 202 119
+textDisp.test	fail	textDisp-31.5	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
+textDisp.test	fail	textDisp-31.6	code 0/0,2: 202 236 236 202 202 | want: 202 236 153 119 202
 textDisp.test	fail	textDisp-31.7	code 0/0,2: 17 51 51 51 17 17 | want: 17 51 51 34 17 17
 textDisp.test	pass	textDisp-32.0	
 textDisp.test	pass	textDisp-32.1	
@@ -7739,7 +7739,7 @@ textDisp.test	pass	textDisp-34.1
 textDisp.test	pass	textDisp-35.1	
 textDisp.test	skip	textDisp-36.1	knownBug
 textImage.test	pass	textImage-1.1	
-textImage.test	fail	textImage-1.2	code 1/1: bad option "c": must be cget, configure, create, or names | want: ambiguous option "c": must be cget, configure, create, or names
+textImage.test	pass	textImage-1.2	
 textImage.test	pass	textImage-1.3	
 textImage.test	pass	textImage-1.4	
 textImage.test	pass	textImage-1.5	
@@ -7910,18 +7910,18 @@ textIndex.test	pass	textIndex-16.1
 textIndex.test	pass	textIndex-16.2	
 textIndex.test	pass	textIndex-17.1	
 textIndex.test	pass	textIndex-18.1	
-textIndex.test	fail	textIndex-19.1	code 1/0,2: bad text index "2.7 displaylinestart" | want: 2.0
-textIndex.test	fail	textIndex-19.2	code 1/0,2: bad text index "2.7 displaylineend" | want: 2.19
-textIndex.test	fail	textIndex-19.3	code 1/0,2: bad text index "2.30 displaylinestart" | want: 2.20
-textIndex.test	fail	textIndex-19.4	code 1/0,2: bad text index "2.30 displaylineend" | want: 2.39
-textIndex.test	fail	textIndex-19.5	code 1/0,2: bad text index "2.40 displaylinestart" | want: 2.40
-textIndex.test	fail	textIndex-19.6	code 1/0,2: bad text index "2.40 displaylineend" | want: 2.59
-textIndex.test	fail	textIndex-19.7	code 0/0,2: 2.28 | want: 2.27
-textIndex.test	fail	textIndex-19.8	code 0/0,2: 1.161 | want: 1.167
-textIndex.test	fail	textIndex-19.9	code 0/0,2: 2.52 | want: 2.50
-textIndex.test	fail	textIndex-19.10	code 0/0,2: 2.8 | want: 2.10
-textIndex.test	fail	textIndex-19.11	code 0/0,2: 2.62 | want: 2.60
-textIndex.test	fail	textIndex-19.12	code 0/0,2: 2.18 | want: 2.20
+textIndex.test	pass	textIndex-19.1	
+textIndex.test	pass	textIndex-19.2	
+textIndex.test	pass	textIndex-19.3	
+textIndex.test	pass	textIndex-19.4	
+textIndex.test	pass	textIndex-19.5	
+textIndex.test	pass	textIndex-19.6	
+textIndex.test	pass	textIndex-19.7	
+textIndex.test	pass	textIndex-19.8	
+textIndex.test	pass	textIndex-19.9	
+textIndex.test	pass	textIndex-19.10	
+textIndex.test	pass	textIndex-19.11	
+textIndex.test	pass	textIndex-19.12	
 textIndex.test	pass	textIndex-19.12.1	
 textIndex.test	pass	textIndex-19.12.2	
 textIndex.test	pass	textIndex-19.13	
@@ -7983,8 +7983,8 @@ textMark.test	pass	textMark-6.4
 textMark.test	pass	textMark-6.5	
 textMark.test	fail	textMark-6.6	code 0/0,2: 1.2 | want: 1.9
 textMark.test	pass	textMark-7.1	
-textMark.test	fail	textMark-7.2	code 0/0,2:  | want: insert
-textMark.test	fail	textMark-7.3	code 0/0,2: current | want: insert
+textMark.test	pass	textMark-7.2	
+textMark.test	pass	textMark-7.3	
 textMark.test	pass	textMark-7.4	
 textMark.test	pass	textMark-7.5	
 textMark.test	pass	textMark-7.6	
@@ -7992,8 +7992,8 @@ textMark.test	pass	textMark-7.7
 textMark.test	pass	textMark-7.8	
 textMark.test	pass	textMark-7.9	
 textMark.test	pass	textMark-8.1	
-textMark.test	fail	textMark-8.2	code 0/0,2: mymark | want: current
-textMark.test	fail	textMark-8.3	code 0/0,2: insert | want: current
+textMark.test	pass	textMark-8.2	
+textMark.test	pass	textMark-8.3	
 textMark.test	pass	textMark-8.4	
 textMark.test	pass	textMark-8.5	
 textMark.test	pass	textMark-8.6	
@@ -8003,11 +8003,11 @@ textMark.test	pass	textMark-8.9
 textTag.test	pass	textTag-1.1	
 textTag.test	pass	textTag-1.2	
 textTag.test	pass	textTag-1.3	
-textTag.test	fail	textTag-1.4	code 0/1:  | want: bitmap "badStipple" not defined
+textTag.test	pass	textTag-1.4	
 textTag.test	pass	textTag-1.5	
 textTag.test	pass	textTag-1.6	
 textTag.test	pass	textTag-1.7	
-textTag.test	fail	textTag-1.8	code 0/1:  | want: bitmap "bogus" not defined
+textTag.test	pass	textTag-1.8	
 textTag.test	pass	textTag-1.9	
 textTag.test	pass	textTag-1.10	
 textTag.test	pass	textTag-1.11	
@@ -8055,7 +8055,7 @@ textTag.test	pass	textTag-2.5
 textTag.test	pass	textTag-2.6	
 textTag.test	pass	textTag-2.7	
 textTag.test	pass	textTag-2.8	
-textTag.test	fail	textTag-2.9	code 0/0,2: Text | want: 34
+textTag.test	pass	textTag-2.9	
 textTag.test	pass	textTag-2.10	
 textTag.test	pass	textTag-2.11	
 textTag.test	pass	textTag-2.12	
@@ -8099,10 +8099,10 @@ textTag.test	pass	textTag-5.17
 textTag.test	pass	textTag-5.18	
 textTag.test	pass	textTag-5.19	
 textTag.test	pass	textTag-5.20	
-textTag.test	fail	textTag-5.21	code 2/0,2: 2 blue black | want: 4 green yellow
-textTag.test	fail	textTag-5.22	code 0/0,2: 20 | want: 
-textTag.test	fail	textTag-5.23	code 2/0,2: black blue green black | want: yellow blue red white
-textTag.test	fail	textTag-5.24	code 2/0,2: black blue green black | want: yellow blue red white
+textTag.test	pass	textTag-5.21	
+textTag.test	pass	textTag-5.22	
+textTag.test	pass	textTag-5.23	
+textTag.test	pass	textTag-5.24	
 textTag.test	pass	textTag-6.1	
 textTag.test	pass	textTag-6.2	
 textTag.test	pass	textTag-6.3	
@@ -8157,30 +8157,30 @@ textTag.test	pass	textTag-12.3
 textTag.test	pass	textTag-12.4	
 textTag.test	pass	textTag-13.1	
 textTag.test	pass	textTag-13.2	
-textTag.test	fail	textTag-13.3	code 1/0,2: PRIMARY selection doesn't exist or form "STRING" not defined | want: Text
+textTag.test	pass	textTag-13.3	
 textTag.test	pass	textTag-14.1	
 textTag.test	pass	textTag-14.2	
 textTag.test	pass	textTag-14.3	
 textTag.test	pass	textTag-14.4	
-textTag.test	fail	textTag-15.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-up up up y-up up
-textTag.test	fail	textTag-15.2	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-enter | x-down | | x-up x-leave y-enter
-textTag.test	fail	textTag-15.3	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: x-enter | x-down | | | x-up | x-leave y-enter
+textTag.test	pass	textTag-15.1	
+textTag.test	pass	textTag-15.2	
+textTag.test	pass	textTag-15.3	
 textTag.test	pass	textTag-15.4	
-textTag.test	fail	textTag-16.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 2.1 3.2 3.2 3.2 3.2 3.2 4.3
-textTag.test	fail	textTag-16.2	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.2 3.1
-textTag.test	fail	textTag-16.3	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: enter-a enter-b | leave-b enter-c | leave-a leave-c
-textTag.test	fail	textTag-16.4	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: enter-a enter-b enter-c | leave-c leave-b
-textTag.test	fail	textTag-16.5	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.2
-textTag.test	fail	textTag-16.6	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.1
-textTag.test	fail	textTag-16.7	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: 3.1
+textTag.test	pass	textTag-16.1	
+textTag.test	fail	textTag-16.2	code 0/0,2: 3.2 3.2 | want: 3.2 3.1
+textTag.test	pass	textTag-16.3	
+textTag.test	pass	textTag-16.4	
+textTag.test	pass	textTag-16.5	
+textTag.test	pass	textTag-16.6	
+textTag.test	pass	textTag-16.7	
 textTag.test	pass	textTag-17.1	
-textTag.test	fail	textTag-18.1	code 1/0,2: bad option "gen": must be add, delete, generate, or info | want: Enter {25 25 tag-Enter} {20 20 tag-Leave} {25 25 tag-Enter}
-textWind.test	fail	textWind-1.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 3x3+21+29 {21 29 3 3} {-window {} {} {} .f}
-textWind.test	fail	textWind-1.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 3x3+21+22 {21 22 3 3} {-align {} {} center top}
+textTag.test	fail	textTag-18.1	code 0/0,2: {25 25 tag-Enter} {20 20 tag-Leave} {25 25 tag-Enter} | want: Enter {25 25 tag-Enter} {20 20 tag-Leave} {25 25 tag-Enter}
+textWind.test	pass	textWind-1.1	
+textWind.test	pass	textWind-1.2	
 textWind.test	pass	textWind-1.3	
-textWind.test	fail	textWind-1.4	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+26+22 {-padx {} {} 0 5} {41 23 8 17}
-textWind.test	fail	textWind-1.5	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+21+26 {-pady {} {} 0 4} {21 50 8 17}
-textWind.test	fail	textWind-1.6	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x17+21+22 {-stretch {} {} 0 1}
+textWind.test	fail	textWind-1.4	code 0/0,2: 10x20+24+22 {-padx {} {} 0 5} {39 22 7 20} | want: 10x20+24+22 {-padx {} {} 0 5} {39 23 7 17}
+textWind.test	pass	textWind-1.5	
+textWind.test	pass	textWind-1.6	
 textWind.test	pass	textWind-2.1	
 textWind.test	pass	textWind-2.2	
 textWind.test	pass	textWind-2.3	
@@ -8202,16 +8202,16 @@ textWind.test	pass	textWind-2.18
 textWind.test	fail	textWind-2.19	code 0/0,2: 1 1.0 1 | want: 0 1.0 1
 textWind.test	pass	textWind-2.20	
 textWind.test	pass	textWind-2.21	
-textWind.test	fail	textWind-2.22	code 1/1: bad window option "c": must be cget, configure, create, or names | want: ambiguous window option "c": must be cget, configure, create, or names
+textWind.test	pass	textWind-2.22	
 textWind.test	pass	textWind-2.23	
 textWind.test	pass	textWind-2.24	
 textWind.test	pass	textWind-2.25	
 textWind.test	pass	textWind-3.1	
 textWind.test	pass	textWind-3.2	
-textWind.test	fail	textWind-3.3	code 0/0,2: 1 0 {25 3 7 17} | want: 1 0 {29 5 8 17}
+textWind.test	pass	textWind-3.3	
 textWind.test	pass	textWind-3.4	
-textWind.test	fail	textWind-3.5	code 0/0,2: 1 0 {25 3 7 17} | want: 1 0 {29 5 8 17}
-textWind.test	fail	textWind-3.6	code 0/0,2: 0 1.3 1 {35 3 7 20} | want: 0 1.3 1 {39 6 8 17}
+textWind.test	pass	textWind-3.5	
+textWind.test	fail	textWind-3.6	code 0/0,2: 0 1.3 1 {36 5 7 20} | want: 0 1.3 1 {36 6 7 17}
 textWind.test	pass	textWind-3.7	
 textWind.test	pass	textWind-3.8	
 textWind.test	pass	textWind-3.9	
@@ -8224,56 +8224,56 @@ textWind.test	pass	textWind-4.4
 textWind.test	pass	textWind-4.5	
 textWind.test	pass	textWind-4.6	
 textWind.test	pass	textWind-5.1	
-textWind.test	fail	textWind-5.2	code 0/0,2: {17 11 0 0} {17 3 8 17} | want: {21 13 0 0} {21 5 8 17}
+textWind.test	pass	textWind-5.2	
 textWind.test	pass	textWind-5.3	
-textWind.test	fail	textWind-5.4	code 0/0,2: {17 20 0 0} {17 3 8 17} | want: {21 22 0 0} {21 5 8 17}
-textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {17 11 0 0} {17 3 8 17} | want: 0 1.2 {21 8 20 10} {41 5 8 17}
-textWind.test	fail	textWind-6.1	code 0/0,2: {17 11 1 1} {18 3 8 17} {17 11 1 1} {18 3 8 17} | want: {21 5 10 20} {31 6 8 17} {21 5 25 30} {46 11 8 17}
-textWind.test	fail	textWind-7.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+105+55 {21 13 0 0}
-textWind.test	fail	textWind-7.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 10x20+105+55 {21 13 0 0}
-textWind.test	fail	textWind-8.1	code 0/0,2: destroyed {17 3 8 17} {25 3 7 17} 0 | want: destroyed {21 5 8 17} {29 5 8 17} 0
+textWind.test	pass	textWind-5.4	
+textWind.test	fail	textWind-5.5	code 0/0,2: 1 {bad text index ".f"} {19 13 0 0} {19 5 7 17} | want: 0 1.2 {19 8 20 10} {39 5 7 17}
+textWind.test	fail	textWind-6.1	code 0/0,2: {19 13 1 1} {20 5 7 17} {19 13 1 1} {20 5 7 17} | want: {19 5 10 20} {29 6 7 17} {19 5 25 30} {44 11 7 17}
+textWind.test	fail	textWind-7.1	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
+textWind.test	fail	textWind-7.2	code 0/0,2: 10x20+104+54 {19 13 0 0} | want: 10x20+105+55 {19 13 0 0}
+textWind.test	pass	textWind-8.1	
 textWind.test	pass	textWind-8.2	
 textWind.test	pass	textWind-9.1	
 textWind.test	pass	textWind-10.1	
-textWind.test	fail	textWind-10.2	code 0/0,2: {{couldn't create window}} {39 11 0 0} | want: {{couldn't create window}} {45 13 0 0}
-textWind.test	fail	textWind-10.3	code 0/0,2: xyzzy {39 11 0 0} | want: {{bad window path name "gorp"}} {45 13 0 0}
-textWind.test	fail	textWind-10.4	code 0/0,2: {39 11 0 0} 1 | want: {{can't embed .t.f.f relative to .t}} {{window name "f" already exists in parent}} {45 13 0 0} 1
+textWind.test	pass	textWind-10.2	
+textWind.test	fail	textWind-10.3	code 0/0,2: xyzzy {40 13 0 0} | want: {{bad window path name "gorp"}} {40 13 0 0}
+textWind.test	fail	textWind-10.4	code 0/0,2: {40 13 0 0} 1 | want: {{can't embed .t.f.f relative to .t}} {{window name "f" already exists in parent}} {40 13 0 0} 1
 textWind.test	fail	textWind-10.5	code 0/0,2: 1 | want: {{can't embed .t.f.f relative to .t}} 1
-textWind.test	fail	textWind-10.6	code 0/0,2: {39 11 0 0} | want: {{can't embed .t relative to .t}} {45 13 0 0}
-textWind.test	fail	textWind-10.7	code 0/0,2: {39 11 0 0} | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}} {45 13 0 0}
+textWind.test	fail	textWind-10.6	code 0/0,2: {40 13 0 0} | want: {{can't embed .t relative to .t}} {40 13 0 0}
+textWind.test	fail	textWind-10.7	code 0/0,2: {40 13 0 0} | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}} {40 13 0 0}
 textWind.test	fail	textWind-10.8	code 2/0,2:  | want: {{can't embed .t2 relative to .t}} {{window name "t2" already exists in parent}}
 textWind.test	pass	textWind-10.9	
-textWind.test	fail	textWind-10.10	code 0/0,2: {89 11 1 1} {90 3 8 17} | want: {101 5 144 20} {5 25 8 17}
-textWind.test	fail	textWind-10.11	code 0/0,2: {89 3 144 20} {233 3 8 20} | want: {101 5 144 20} {5 25 8 17}
-textWind.test	fail	textWind-10.12	code 0/0,2: {89 3 145 20} {234 3 8 20} | want: {5 22 145 20} {150 23 8 17}
-textWind.test	fail	textWind-10.13	code 0/0,2: {89 3 149 20} {238 3 8 20} | want: {101 5 144 20} {}
-textWind.test	fail	textWind-10.14	code 0/0,2: {89 3 149 220} {238 3 8 220} | want: {101 5 144 102} {}
-textWind.test	fail	textWind-10.15	code 0/0,2: {3 20 250 220} {} | want: {5 22 240 85} {}
-textWind.test	fail	textWind-11.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+131+55
-textWind.test	fail	textWind-11.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+101+5
+textWind.test	fail	textWind-10.10	code 0/0,2: {89 13 1 1} {90 5 7 17} | want: {89 5 126 20} {5 25 7 17}
+textWind.test	pass	textWind-10.11	
+textWind.test	fail	textWind-10.12	code 0/0,2: {5 22 127 20} {132 22 7 20} | want: {5 22 127 20} {132 23 7 17}
+textWind.test	fail	textWind-10.13	code 0/0,2: {89 5 131 20} {} | want: {89 5 126 20} {}
+textWind.test	fail	textWind-10.14	code 0/0,2: {89 5 131 220} {} | want: {89 5 126 102} {}
+textWind.test	fail	textWind-10.15	code 0/0,2: {5 22 250 220} {} | want: {5 22 210 85} {}
+textWind.test	fail	textWind-11.1	code 0/0,2: 30x20+89+5 | want: 30x20+119+55
+textWind.test	pass	textWind-11.2	
 textWind.test	pass	textWind-11.3	
-textWind.test	fail	textWind-11.4	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 1 30x20+117+22 {117 22 30 20} 0
-textWind.test	fail	textWind-11.5	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 0 1 40x10+131+27 {131 27 40 10}
-textWind.test	fail	textWind-12.1	code 2/0,2: created modified mapped replaced unmapped mapped off-screen unmapped | want: created mapped modified replaced unmapped mapped off-screen unmapped
-textWind.test	fail	textWind-13.1	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x5+23+6 {23 6 5 5}
-textWind.test	fail	textWind-13.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x5+23+11 {23 11 5 5}
-textWind.test	fail	textWind-13.3	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x5+23+13 {23 13 5 5}
-textWind.test	fail	textWind-13.4	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x5+23+16 {23 16 5 5}
-textWind.test	fail	textWind-13.5	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x15+23+6 {23 6 5 15}
-textWind.test	fail	textWind-13.6	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x15+23+6 {23 6 5 15}
-textWind.test	fail	textWind-13.7	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x12+23+6 {23 6 5 12}
-textWind.test	fail	textWind-13.8	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x15+23+6 {23 6 5 15}
-textWind.test	fail	textWind-13.9	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 5x5+23+16 {23 16 5 5}
+textWind.test	fail	textWind-11.4	code 0/0,2: 1 30x20+138+22 {103 22 30 20} 0 | want: 1 30x20+103+22 {103 22 30 20} 0
+textWind.test	fail	textWind-11.5	code 0/0,2: 1 1 40x10+294+27 {119 27 40 10} | want: 0 1 40x10+119+27 {119 27 40 10}
+textWind.test	pass	textWind-12.1	
+textWind.test	pass	textWind-13.1	
+textWind.test	pass	textWind-13.2	
+textWind.test	fail	textWind-13.3	code 0/0,2: 5x5+21+12 {21 12 5 5} | want: 5x5+21+13 {21 13 5 5}
+textWind.test	pass	textWind-13.4	
+textWind.test	pass	textWind-13.5	
+textWind.test	pass	textWind-13.6	
+textWind.test	fail	textWind-13.7	code 0/0,2: 5x15+21+6 {21 6 5 15} | want: 5x12+21+6 {21 6 5 12}
+textWind.test	pass	textWind-13.8	
+textWind.test	pass	textWind-13.9	
 textWind.test	fail	textWind-14.1	code 2/0,2: modified removed updated unmapped | want: modified removed unmapped updated
 textWind.test	pass	textWind-14.2	
 textWind.test	fail	textWind-14.3	code 0/0,2: 1 1 | want: 1 0
 textWind.test	fail	textWind-14.4	code 0/0,2: 1 1 | want: 1 0
 textWind.test	pass	textWind-15.1	
-textWind.test	fail	textWind-15.2	code 0/0,2: 1.6 {47 3 7 17} | want: 1.6 {83 6 8 17}
+textWind.test	fail	textWind-15.2	code 0/0,2: 1.6 {48 5 7 17} | want: 1.6 {77 6 7 17}
 textWind.test	fail	textWind-16.1	code 0/0,2: 1 | want: 0
-textWind.test	fail	textWind-16.2	code 1/0,2: bad option "geom": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, poi | want: 30x20+53+5 {53 5 30 20} 30x20+53+35 {53 5 30 20}
+textWind.test	fail	textWind-16.2	code 0/0,2: 30x20+47+5 {47 5 30 20} 30x20+47+5 {47 5 30 20} | want: 30x20+47+5 {47 5 30 20} 30x20+47+35 {47 5 30 20}
 textWind.test	pass	textWind-16.3	
-textWind.test	fail	textWind-16.4	code 0/0,2: 1 {46 3 30 20} | want: 1 {53 5 30 20}
+textWind.test	pass	textWind-16.4	
 textWind.test	pass	textWind-17.1	
 textWind.test	pass	textWind-17.2	
 textWind.test	pass	textWind-17.3	
@@ -8284,7 +8284,7 @@ textWind.test	pass	textWind-17.7
 textWind.test	pass	textWind-17.8	
 textWind.test	pass	textWind-17.9	
 textWind.test	pass	textWind-17.10	
-textWind.test	fail	textWind-18.1	code 1/0,2: can't wait for visibility ".f2": would wait forever | want: 
+textWind.test	pass	textWind-18.1	
 textWind.test	pass	textWind-18.2	
 textWind.test	pass	textWind-18.3	
 tk.test	pass	tk-1.1	
@@ -8325,20 +8325,20 @@ tk.test	fail	tk-6.5	code 0/0,2: 0 | want: 1
 tk.test	fail	tk-7.1	code 1/0,2: invalid command name "safe::loadTk" | want: -1
 tk.test	fail	tk-7.2	code 1/1: invalid command name "safe::loadTk" | want: resetting the user inactivity timer is not allowed in a safe interpreter
 unixButton.test	skip	unixbutton-1.1	testImageType
-unixButton.test	fail	unixbutton-1.2	code 0/0,2: 6 25 6 25 23 23 25 21 | want: 23 33 29 39 54 37 54 37
-unixButton.test	fail	unixbutton-1.3	code 0/0,2: 6 21 26 29 10 23 10 23 | want: 31 41 25 35 25 35 25 35
+unixButton.test	fail	unixbutton-1.2	code 0/0,2: 6 25 10 29 27 27 29 25 | want: 23 33 29 39 54 37 54 37
+unixButton.test	fail	unixbutton-1.3	code 0/0,2: 14 29 24 27 10 23 10 23 | want: 31 41 25 35 25 35 25 35
 unixButton.test	skip	unixbutton-1.4	nonPortable
 unixButton.test	skip	unixbutton-1.5	nonPortable
 unixButton.test	skip	unixbutton-1.6	nonPortable
 unixButton.test	skip	unixbutton-1.7	nonPortable
 unixButton.test	skip	unixbutton-1.8	nonPortable
-unixButton.test	fail	unixbutton-1.9	code 0/0,2: 24 27 | want: 37 47
-unixButton.test	fail	unixbutton-1.10	code 0/0,2: 24 27 | want: 37 47
-unixButton.test	fail	unixbutton-1.11	code 0/0,2: 24 27 | want: 27 37
+unixButton.test	fail	unixbutton-1.9	code 0/0,2: 26 29 | want: 37 47
+unixButton.test	fail	unixbutton-1.10	code 0/0,2: 26 29 | want: 37 47
+unixButton.test	fail	unixbutton-1.11	code 0/0,2: 26 29 | want: 27 37
 unixButton.test	fail	unixbutton-2.1	code 1/0,2: unknown color name "" | want: 1
 unixEmbed.test	blocked	*	56: couldn't open "|ztk -geometry +0+0 -name tktest ": command pipelines are not available
 unixFont.test	pass	unixfont-1.1	
-unixFont.test	fail	unixfont-1.2	code 0/0,2: 8 | want: 6
+unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
 unixFont.test	pass	unixfont-2.1	
 unixFont.test	fail	unixfont-2.2	code 0/0,2: {Times New Roman} {New York} Times | want: times times times
 unixFont.test	fail	unixfont-2.3	code 0/0,2: {Courier New} Monaco Courier | want: courier courier courier
@@ -8356,14 +8356,14 @@ unixFont.test	pass	unixfont-5.1
 unixFont.test	pass	unixfont-5.2	
 unixFont.test	pass	unixfont-5.3	
 unixFont.test	pass	unixfont-5.4	
-unixFont.test	fail	unixfont-5.5	code 0/0,2: 44 17 | want: 48 17
-unixFont.test	fail	unixfont-5.6	code 0/0,2: 44 34 | want: 48 34
-unixFont.test	fail	unixfont-5.7	code 0/0,2: 72 34 | want: 48 34
-unixFont.test	fail	unixfont-5.8	code 0/0,2: 72 34 | want: 56 34
-unixFont.test	fail	unixfont-5.9	code 0/0,2: 3 | want: 2
+unixFont.test	pass	unixfont-5.5	
+unixFont.test	pass	unixfont-5.6	
+unixFont.test	fail	unixfont-5.7	code 0/0,2: 63 34 | want: 42 34
+unixFont.test	fail	unixfont-5.8	code 0/0,2: 63 34 | want: 49 34
+unixFont.test	pass	unixfont-5.9	
 unixFont.test	pass	unixfont-5.10	
-unixFont.test	fail	unixfont-5.11	code 0/0,2: 8 119 | want: 8 102
-unixFont.test	fail	unixfont-5.12	code 0/0,2: 44 34 | want: 48 34
+unixFont.test	fail	unixfont-5.11	code 0/0,2: 7 119 | want: 7 102
+unixFont.test	pass	unixfont-5.12	
 unixFont.test	pass	unixfont-6.1	
 unixFont.test	pass	unixfont-6.2	
 unixFont.test	pass	unixfont-6.3	
@@ -8384,8 +8384,8 @@ unixFont.test	pass	unixfont-8.8
 unixFont.test	pass	unixfont-8.9	
 unixFont.test	pass	unixfont-8.10	
 unixFont.test	pass	unixfont-8.11	
-unixFont.test	fail	unixfont-9.1	code 0/0,2: 0 1 3 3 | want: 0 1 1 2
-unixFont.test	fail	unixfont-9.2	code 0/0,2: 0 1 3 3 3 3 | want: 0 1 1 1 1 2
+unixFont.test	fail	unixfont-9.1	code 0/0,2: 0 1 2 3 | want: 0 1 1 2
+unixFont.test	fail	unixfont-9.2	code 0/0,2: 0 1 2 3 3 3 | want: 0 1 1 1 1 2
 unixMenu.test	pass	unixMenu-1.1	
 unixMenu.test	pass	unixMenu-1.2	
 unixMenu.test	pass	unixMenu-2.1	
@@ -8396,39 +8396,39 @@ unixMenu.test	pass	unixMenu-5.1
 unixMenu.test	pass	unixMenu-6.1	
 unixMenu.test	pass	unixMenu-6.2	
 unixMenu.test	pass	unixMenu-7.1	
-unixMenu.test	fail	unixMenu-8.1	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-8.2	code 1/0: invalid command name "tk::TearOffMenu" | want: 
+unixMenu.test	pass	unixMenu-8.1	
+unixMenu.test	pass	unixMenu-8.2	
 unixMenu.test	skip	unixMenu-8.3	testImageType
-unixMenu.test	fail	unixMenu-8.4	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-8.5	code 1/0: invalid command name "tk::TearOffMenu" | want: 
+unixMenu.test	pass	unixMenu-8.4	
+unixMenu.test	pass	unixMenu-8.5	
 unixMenu.test	skip	unixMenu-8.6	testImageType
-unixMenu.test	fail	unixMenu-8.7	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-8.8	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-8.9	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-9.1	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-9.2	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-9.3	code 1/0: invalid command name "tk::TearOffMenu" | want: 
+unixMenu.test	pass	unixMenu-8.7	
+unixMenu.test	pass	unixMenu-8.8	
+unixMenu.test	pass	unixMenu-8.9	
+unixMenu.test	pass	unixMenu-9.1	
+unixMenu.test	pass	unixMenu-9.2	
+unixMenu.test	pass	unixMenu-9.3	
 unixMenu.test	pass	unixMenu-10.1	
-unixMenu.test	fail	unixMenu-10.2	code 1/0: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-10.3	code 1/0: invalid command name "tk::TearOffMenu" | want: {} {}
+unixMenu.test	pass	unixMenu-10.2	
+unixMenu.test	pass	unixMenu-10.3	
 unixMenu.test	pass	unixMenu-11.1	
-unixMenu.test	fail	unixMenu-11.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-11.3	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-11.4	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.3	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.4	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.5	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.6	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-12.7	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+unixMenu.test	pass	unixMenu-11.2	
+unixMenu.test	pass	unixMenu-11.3	
+unixMenu.test	pass	unixMenu-11.4	
+unixMenu.test	pass	unixMenu-12.1	
+unixMenu.test	pass	unixMenu-12.2	
+unixMenu.test	pass	unixMenu-12.3	
+unixMenu.test	pass	unixMenu-12.4	
+unixMenu.test	pass	unixMenu-12.5	
+unixMenu.test	pass	unixMenu-12.6	
+unixMenu.test	pass	unixMenu-12.7	
 unixMenu.test	pass	unixMenu-13.1	
-unixMenu.test	fail	unixMenu-13.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-14.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+unixMenu.test	pass	unixMenu-13.2	
+unixMenu.test	pass	unixMenu-14.1	
 unixMenu.test	pass	unixMenu-15.1	
-unixMenu.test	fail	unixMenu-15.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-16.1	code 1/0: invalid command name "tk::TearOffMenu" | want: 
-unixMenu.test	fail	unixMenu-17.1	code 1/0: invalid command name "tk::TearOffMenu" | want: 
+unixMenu.test	pass	unixMenu-15.2	
+unixMenu.test	pass	unixMenu-16.1	
+unixMenu.test	pass	unixMenu-17.1	
 unixMenu.test	fail	unixMenu-18.1	code 1/0,2: invalid command name "tk::MbPost" | want: {} {} {}
 unixMenu.test	pass	unixMenu-19.1	
 unixMenu.test	pass	unixMenu-19.2	
@@ -8461,28 +8461,28 @@ unixMenu.test	pass	unixMenu-22.1
 unixMenu.test	pass	unixMenu-22.2	
 unixMenu.test	pass	unixMenu-22.3	
 unixMenu.test	pass	unixMenu-22.4	
-unixMenu.test	fail	unixMenu-23.1	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.2	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.3	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {} 0
-unixMenu.test	fail	unixMenu-23.4	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.5	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+unixMenu.test	pass	unixMenu-23.1	
+unixMenu.test	pass	unixMenu-23.2	
+unixMenu.test	pass	unixMenu-23.3	
+unixMenu.test	pass	unixMenu-23.4	
+unixMenu.test	pass	unixMenu-23.5	
 unixMenu.test	fail	unixMenu-23.6	code 1/0,2: unknown color name "" | want: {} {}
-unixMenu.test	fail	unixMenu-23.7	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.8	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.9	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.10	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.11	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.12	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.13	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {} 0
-unixMenu.test	fail	unixMenu-23.14	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.15	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.16	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.17	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.18	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.19	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.20	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.21	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
-unixMenu.test	fail	unixMenu-23.22	code 1/0,2: invalid command name "tk::TearOffMenu" | want: {} {}
+unixMenu.test	pass	unixMenu-23.7	
+unixMenu.test	pass	unixMenu-23.8	
+unixMenu.test	pass	unixMenu-23.9	
+unixMenu.test	pass	unixMenu-23.10	
+unixMenu.test	pass	unixMenu-23.11	
+unixMenu.test	pass	unixMenu-23.12	
+unixMenu.test	pass	unixMenu-23.13	
+unixMenu.test	pass	unixMenu-23.14	
+unixMenu.test	pass	unixMenu-23.15	
+unixMenu.test	pass	unixMenu-23.16	
+unixMenu.test	pass	unixMenu-23.17	
+unixMenu.test	pass	unixMenu-23.18	
+unixMenu.test	pass	unixMenu-23.19	
+unixMenu.test	pass	unixMenu-23.20	
+unixMenu.test	pass	unixMenu-23.21	
+unixMenu.test	pass	unixMenu-23.22	
 unixMenu.test	skip	unixMenu-24.1	testImageType
 unixMenu.test	pass	unixMenu-24.2	
 unixMenu.test	pass	unixMenu-24.3	
@@ -8620,7 +8620,7 @@ unixWm.test	pass	unixWm-16.3
 unixWm.test	fail	unixWm-17.1	code 0/0,2: 1 {bad argument "12": must be active or passive} | want: 1 {wrong # args: should be "wm focusmodel window ?active|passive?"}
 unixWm.test	pass	unixWm-17.2	
 unixWm.test	pass	unixWm-17.3	
-unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xadc8f8 | want: 1 {wrong # args: should be "wm frame window"}
+unixWm.test	fail	unixWm-18.1	code 0/0,2: 0 0xba1800 | want: 1 {wrong # args: should be "wm frame window"}
 unixWm.test	skip	unixWm-18.2	nonPortable
 unixWm.test	skip	unixWm-18.3	nonPortable
 unixWm.test	pass	unixWm-19.1	
@@ -8718,7 +8718,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0xa4cba0" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0xbab000" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8756,7 +8756,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . . . . {} | want: {} {} .t .t .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: invalid command name "load" | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: invalid command name "load" | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xa36168" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xb56800" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: . . . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: . . . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: . . | want: .t2 .t
@@ -9302,15 +9302,15 @@ winfo.test	pass	winfo-10.3
 winfo.test	pass	winfo-11.1	
 winfo.test	pass	winfo-11.2	
 winfo.test	pass	winfo-11.3	
-winfo.test	fail	winfo-11.4	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 2
-winfo.test	fail	winfo-11.5	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 3
-winfo.test	fail	winfo-11.6	code 1/0,2: bad option "visualsa": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, | want: 2
+winfo.test	pass	winfo-11.4	
+winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
+winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x2ea010" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x2eb520" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x2e8d70" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x2e6450" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x71a000" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x71a000" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x71a000" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x71a000" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9378,7 +9378,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	fail	wm-deiconify-1.4	code 0/1:  | want: can't deiconify .icon: it is an icon for .t
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xecc940" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x582000" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9388,7 +9388,7 @@ wm.test	fail	wm-focusmodel-1.2	code 1/1: bad argument "_": must be active or pas
 wm.test	pass	wm-focusmodel-1.3	
 wm.test	pass	wm-focusmodel-2.1	
 wm.test	pass	wm-frame-1.1	
-wm.test	fail	wm-frame-1.2	code 0/1: 0x3833b8 | want: wrong # args: should be "wm frame window"
+wm.test	fail	wm-frame-1.2	code 0/1: 0x534000 | want: wrong # args: should be "wm frame window"
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
@@ -9422,7 +9422,7 @@ wm.test	fail	wm-iconify-2.1	code 0/1:  | want: can't iconify ".t2": override-red
 wm.test	fail	wm-iconify-2.2	code 0/1:  | want: can't iconify ".t2": it is a transient
 wm.test	fail	wm-iconify-2.3	code 0/1:  | want: can't iconify .t2: it is an icon for .t
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x30cbd0" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x582800" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	fail	wm-iconmask-1.2	code 1/1: wrong # args: should be "wm iconmask window ?value?" | want: wrong # args: should be "wm iconmask window ?bitmap?"
@@ -9529,7 +9529,7 @@ wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
 wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xa166f8" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0x653800" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	fail	wm-title-2.1	code 0/0,2: t Apa t | want: t Apa {}
@@ -9587,14 +9587,14 @@ wm.test	pass	wm-withdraw-1.2
 wm.test	fail	wm-withdraw-2.1	code 0/1:  | want: can't withdraw .t2: it is an icon for .t
 wm.test	pass	wm-withdraw-3.1	
 wm.test	skip	wm-deletion-epoch-1.1	altDisplay
-wm.test	fail	wm-manage-1.1	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.f
-wm.test	fail	wm-manage-1.2	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t
-wm.test	fail	wm-manage-1.3	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.f
+wm.test	pass	wm-manage-1.1	
+wm.test	pass	wm-manage-1.2	
+wm.test	pass	wm-manage-1.3	
 wm.test	pass	wm-manage-1.4	
 wm.test	pass	wm-manage-1.5	
 wm.test	pass	wm-manage-1.6	
-wm.test	fail	wm-manage-1.7	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: pack .t wm .t.f pack .t
-wm.test	fail	wm-manage-1.8	code 1/0,2: bad option "manage": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, p | want: wm .t.t pack .t wm .t.t
+wm.test	pass	wm-manage-1.7	
+wm.test	pass	wm-manage-1.8	
 wm.test	pass	wm-forget-1.1	
 wm.test	pass	wm-forget-1.2	
 wm.test	pass	wm-forget-1.3	
@@ -9641,7 +9641,7 @@ ttk/entry.test	pass	entry-1.7
 ttk/entry.test	pass	entry-1.done	
 ttk/entry.test	pass	entry-2.1	
 ttk/entry.test	fail	entry-2.1.1	code 0/0,2: 0 | want: 1
-ttk/entry.test	fail	entry-2.2	code 0/0,2: 0.4594594594594595 1.0 | want: 0.0 0.5
+ttk/entry.test	fail	entry-2.2	code 0/0,2: 0.5138888888888888 1.0 | want: 0.0 0.5
 ttk/entry.test	pass	entry-3.0	
 ttk/entry.test	fail	entry-3.1	code 0/0,2: 9 5 0 18 | want: 3 3 0 17
 ttk/entry.test	fail	entry-3.2	code 0/0,2: 0.0 0.5095541401273885 | want: 0.0 0.5
