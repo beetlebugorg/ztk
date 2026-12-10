@@ -24,6 +24,11 @@
 #   # dialog: 1     the picture is the newest toplevel after 500 ms, for
 #                   a dialog such as tk_messageBox, not "."
 #
+# The file dialogs are the ones that ztk draws (ZTK_FILE_DIALOGS=0), and
+# a dialog sample shows the fixed folder of `fakefs` below in place of
+# the disk, with the times in UTC, so its picture is the same on each
+# machine.
+#
 # The picture of "." is the whole window with its popups, such as an
 # open menu. OUT/boxes.txt has the box of the widgets in each picture,
 # for the thumbnails of the contact sheets. The check after the run:
@@ -85,11 +90,26 @@ foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
     lappend samples [list $name $size $dialog $body]
 }
 
+# The folder of the file dialogs in the samples: a home folder with the
+# usual folders and a few files, each with a fixed size and time.
+set fakefs [dict create home /home/ada items {}]
+foreach {path v} {
+    /home {d 1796536000} /home/ada {d 1796536000}
+    /home/ada/Desktop {d 1796536000} /home/ada/Documents {d 1796626000}
+    /home/ada/Downloads {d 1796716000} /home/ada/Pictures {d 1796436000}
+    /home/ada/budget.csv {f 18432 1796346000} /home/ada/notes.txt {f 2310 1796656000}
+    /home/ada/report.md {f 7420 1796706000} /home/ada/todo.txt {f 512 1796736000}
+    /home/ada/Documents/letter.txt {f 1204 1796626000}
+} {
+    dict set fakefs items $path $v
+}
+
 # The script of one job: the sample in a window of its size. A dialog
 # job writes the picture of the newest toplevel with ztk::snapshot.
 proc script {size dialog body file} {
     set s "wm geometry . $size\n"
     if {$dialog} {
+        append s [list set ::ztk::dialog::fakefs $::fakefs] \n
         append s [string map [list @FILE@ [list $file]] {
 after 500 {
     set tops {}
@@ -166,7 +186,7 @@ proc next {} {
         set jobs [lrange $jobs 1 end]
         lassign $job name look scheme file cmd
         file delete $file
-        set ch [open |[list env ZTK_NO_ANIMATION=1 $ztk {*}$cmd 2>@1] r]
+        set ch [open |[list env ZTK_NO_ANIMATION=1 ZTK_FILE_DIALOGS=0 TZ=UTC $ztk {*}$cmd 2>@1] r]
         fconfigure $ch -blocking 0
         fileevent $ch readable [list done $ch $name $look $scheme $file]
         incr running
