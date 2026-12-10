@@ -1891,11 +1891,11 @@ test "canvas: changes records each change of an item once, and sends one CanvasC
     try t.expectEqualStrings("2", try h.eval("set n"));
     try t.expectEqualStrings("{1 config} {2 config} {2 coords} {1 delete}", try h.eval(".c changes get"));
     // A failed subcommand records nothing; off empties the list.
-    _ = h.eval(".c move b x 0") catch {};
+    try t.expectEqualStrings("bad screen distance \"x\"", try h.evalError(".c move b x 0"));
     try t.expectEqualStrings("", try h.eval(".c changes get"));
     _ = try h.eval(".c move b 1 1; .c changes off; update");
     try t.expectEqualStrings("", try h.eval(".c changes get"));
-    try t.expectError(error.TclError, h.eval(".c changes maybe"));
+    try t.expectEqualStrings("bad option \"maybe\": must be get, off, or on", try h.evalError(".c changes maybe"));
 }
 
 test "canvas: a photo wider than the image page is image quads of its tiles, with no boxes" {
@@ -2025,9 +2025,9 @@ test "canvas: -zoom keeps the point at the top-left corner, and the view counts 
     _ = try h.eval(".c scan mark 0 0; .c scan dragto -10 0 1; update");
     try t.expectEqualStrings("105.0", try h.eval(".c canvasx 0"));
     // A bad zoom keeps the last one.
-    try t.expectError(error.TclError, h.eval(".c configure -zoom 0"));
+    try t.expectEqualStrings("bad zoom \"0.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 0"));
     try t.expectEqualStrings("2", try h.eval(".c cget -zoom"));
-    try t.expectError(error.TclError, h.eval(".c configure -zoom 100"));
+    try t.expectEqualStrings("bad zoom \"100.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 100"));
 }
 
 test "canvas: view zoom keeps the canvas point under the window point" {
