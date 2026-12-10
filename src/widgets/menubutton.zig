@@ -182,6 +182,14 @@ fn cmdMenubutton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (w.class != &class and w.class != &ttk_class) return Value.empty;
     if (w.state.disabled) return Value.empty;
     if (act == .press and focus.accepts(w)) focus.set(app, w);
+    // A press on the menubutton of the posted menu unposts it, as the
+    // second click in MbPost of Tk does.
+    if (act == .press and app.menu_button == w) {
+        if (menuOf(w)) |m| if (menu.data(m).posted) {
+            _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "::tk::MenuUnpost {s}", .{m.path}));
+            return Value.empty;
+        };
+    }
     try postMenu(w);
     if (act == .key) {
         const m = menuOf(w) orelse return Value.empty;
