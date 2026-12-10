@@ -113,3 +113,33 @@ test "child: a compute limit of the child stops its script, not the parent" {
     _ = try h.eval("interp delete kid; update");
     try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
 }
+
+test "child: safe::loadTk gives a safe child Tk with the commands of the Safe Base" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
+    _ = try h.eval("safe::interpCreate kid; safe::loadTk kid");
+    try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("bell clipboard grab menu selection toplevel wm", try h.eval("lsort [lmap c [interp hidden kid] {if {$c eq {send}} continue; set c}]"));
+    try t.expectEqualStrings("1", try h.eval("kid eval {button .b; winfo exists .b}"));
+    try t.expectEqualStrings("1", try h.eval("catch {kid eval {toplevel .t}}"));
+    try t.expectEqualStrings("appname not accessible in a safe interpreter", try h.eval("catch {kid eval {tk appname}} m; set m"));
+    try t.expectEqualStrings("setting the scaling not accessible in a safe interpreter", try h.eval("catch {kid eval {tk scaling 1}} m; set m"));
+    try t.expectEqualStrings("", try h.eval("kid eval {info commands ztk::tray}"));
+    // The parent can still call a hidden command.
+    try t.expectEqualStrings("0", try h.eval("catch {interp invokehidden kid toplevel .t}"));
+    _ = try h.eval("safe::interpDelete kid; update");
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+}
+
+test "child: a safe child cannot load Tk by itself" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
+    _ = try h.eval("safe::interpCreate kid");
+    try t.expectEqualStrings("1", try h.eval("string match {*not allowed} [catch {kid eval {load {} Tk}} m; set m]"));
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    _ = try h.eval("safe::interpDelete kid");
+}

@@ -40,6 +40,18 @@ pub fn isHelp(word: []const u8) bool {
 
 /// `load fileName ?packageName? ?interp?`: only the static package Tk.
 pub fn cmdLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    return loadTk(it, argv, false);
+}
+
+/// `::ztk::priv::safeload interp`: the load of `safe::loadTk`
+/// (library/tk.tcl), the one way to give a safe child Tk.
+pub fn cmdSafeLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::safeload interp");
+    const words = [_]Value{ .{ .str = "load" }, .{ .str = "" }, .{ .str = "Tk" }, argv[1] };
+    return loadTk(it, &words, true);
+}
+
+fn loadTk(it: *ztcl.Interp, argv: []const Value, safe_ok: bool) ztcl.Error!Value {
     if (argv.len < 2 or argv.len > 4) return it.wrongArgs("load ?-global? ?-lazy? ?--? fileName ?packageName? ?interp?");
     const file = try it.str(argv[1]);
     const pkg = if (argv.len > 2) try it.str(argv[2]) else "";
@@ -62,17 +74,24 @@ pub fn cmdLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const child = (try childapp.childOf(it, path)) orelse
         return it.fail("could not find interpreter \"{s}\"", .{try it.str(argv[3])});
     if (child == it or child.user != it.user) return Value.empty;
-    // A safe child gets only the commands of safe::loadTk, which ztk does
-    // not have yet: it gets no Tk.
-    if (child.is_safe) return it.fail("can't load Tk into the safe interpreter \"{s}\"", .{try it.str(argv[3])});
+    // A safe child gets Tk only through safe::loadTk, which hides the
+    // commands that reach the host.
+    if (child.is_safe and !safe_ok) return it.fail("loading Tk into the safe interpreter \"{s}\" without safe::loadTk is not allowed", .{try it.str(argv[3])});
     // The name of the app: -name of the argv of the child, or the last
     // word of the path of the interpreter, as Tk gives.
     var name: []const u8 = try it.str(path[path.len - 1]);
+    var use: ?i64 = null;
     const ws = try it.list(args);
     for (ws, 0..) |w, i| {
-        if (std.mem.eql(u8, try it.str(w), "-name") and i + 1 < ws.len) name = try it.str(ws[i + 1]);
+        const word = try it.str(w);
+        if (i + 1 >= ws.len) break;
+        if (std.mem.eql(u8, word, "-name")) name = try it.str(ws[i + 1]);
+        if (std.mem.eql(u8, word, "-use")) {
+            const v = try it.str(ws[i + 1]);
+            use = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{v});
+        }
     }
-    try childapp.load(App.of(it), child, name);
+    try childapp.load(App.of(it), child, name, use);
     return Value.empty;
 }
 

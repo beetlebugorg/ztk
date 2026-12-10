@@ -33,7 +33,7 @@ fn className(buf: []u8, name: []const u8) []const u8 {
 }
 
 /// Makes the Tk app of the child interpreter `child`, named `name`.
-pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8) ztcl.Error!void {
+pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl.Error!void {
     var cbuf: [64]u8 = undefined;
     const app = App.init(child.counter.allocator(), child, .{
         .platform = parent.platform,
@@ -58,6 +58,10 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8) ztcl.Error!void
     // gets the focus, or the platform gives a window of the child the focus.
     app.focus.window_focused = false;
     child.on_deinit = childGone;
+    // `-use ID` in the argv of the child: its `.` goes in that container.
+    if (use) |id| if (app.root) |root| {
+        if (!try @import("widgets/frame.zig").useRoot(root, id)) return parent.it.fail("couldn't create child of window \"{d}\"", .{id});
+    };
     // On a shared display the app of the child has a name of its own,
     // for `send` and `winfo interps`.
     if (parent.shared_display) |sh| if (sh.vt.peer) |peer| {
