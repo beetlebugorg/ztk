@@ -304,13 +304,21 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .containing => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
+            const rx = try it.int(rest[0]);
+            const ry = try it.int(rest[1]);
+            // The toplevels from the top of the stack (`wm stackorder`
+            // gives the root, then app.tops from the bottom), as
+            // Tk_CoordsToWindow of tkWindow.c finds the top window first.
+            var i = app.tops.items.len;
+            while (i > 0) {
+                i -= 1;
+                const t = app.tops.items[i];
+                if (app.wmOf(t).withdrawn or !t.mapped) continue;
+                if (try containingIn(app, t, rx, ry)) |path| return .{ .str = try a0.dupe(u8, path) };
+            }
             const root = app.root orelse return Value.empty;
-            const off = wm.rootOffset(app, root);
-            const x = try it.int(rest[0]) - off.x;
-            const y = try it.int(rest[1]) - off.y;
-            if (x < 0 or y < 0 or x >= root.geom.w or y >= root.geom.h) return Value.empty;
-            const w = dispatch.widgetAt(root, @intCast(x), @intCast(y));
-            return .{ .str = try a0.dupe(u8, w.path) };
+            if (try containingIn(app, root, rx, ry)) |path| return .{ .str = try a0.dupe(u8, path) };
+            return Value.empty;
         },
         .interps => {
             const rest = try afterDisplayof(it, argv[2..]);
@@ -485,4 +493,14 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     list.insert(app.gpa, to, w) catch return error.OutOfMemory;
     parent.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     return Value.empty;
+}
+
+/// The path of the widget of the toplevel `top` at the root point
+/// (rx, ry) of `winfo containing`, or null when the point is outside it.
+fn containingIn(app: *App, top: *widget.Widget, rx: i64, ry: i64) !?[]const u8 {
+    const off = wm.rootOffset(app, top);
+    const x = rx - off.x;
+    const y = ry - off.y;
+    if (x < 0 or y < 0 or x >= top.geom.w or y >= top.geom.h) return null;
+    return dispatch.widgetAt(top, @intCast(x), @intCast(y)).path;
 }
