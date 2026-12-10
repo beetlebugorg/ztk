@@ -88,6 +88,7 @@ ztk::style add {
     TNotebook::client { background-color: #15122a; border: 1px solid #3a3358; border-radius: 6px; }
     TNotebook::tab, TNotebook::tab-selected, TNotebook::tab-hover, TNotebook::tab-disabled { color: #8f86b0; padding: 4px 12px; }
     TNotebook::tab-selected, TNotebook::tab-hover { color: #f6ecd6; }
+    TNotebook::tab-selected { background-color: #15122a; border-color: #3a3358; }
     TNotebook::tab-disabled { opacity: 0.4; }
     TNotebook::indicator { background-color: #ffd27a; }
 }
