@@ -72,7 +72,6 @@ pub fn unmanage(c: *Widget) void {
 fn arrange(container: *Widget) void {
     const d = dataOf(container);
     const o = shownOrigin(container);
-    const i = inset(container);
     var oi9 = d.order.iterator();
     while (oi9.next()) |item| {
         const c = item.ex().win orelse continue;
@@ -84,7 +83,15 @@ fn arrange(container: *Widget) void {
         const z = d.zoom;
         const at = items.anchorPixel(item.style.attr.anchor, (p[0] - o[0]) * z, (p[1] - o[1]) * z, s[0], s[1]);
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
-        const visible = effState(container, item) != .hidden and r.x + r.w > i and r.y + r.h > i and r.x < container.geom.w - i and r.y < container.geom.h - i;
+        // A window shows when a part of it is in the window of the canvas,
+        // its border included, as DisplayWinItem of generic/tkCanvWind.c.
+        // A window out of it goes away at its last place.
+        const visible = effState(container, item) != .hidden and r.x + r.w > 0 and r.y + r.h > 0 and r.x < container.geom.w and r.y < container.geom.h;
+        if (!visible) {
+            layout.setMapped(c, false);
+            @import("extent.zig").markStale(container, item);
+            continue;
+        }
         // A window that is a child of an ancestor of the canvas gets the
         // offset of the canvas in that ancestor.
         var up: ?*Widget = container;
@@ -93,7 +100,7 @@ fn arrange(container: *Widget) void {
             r.x +|= x.geom.x;
             r.y +|= x.geom.y;
         }
-        _ = layout.setGeom(c, r, visible and container.mapped);
+        _ = layout.setGeom(c, r, container.mapped);
         @import("extent.zig").markStale(container, item);
     }
 }
