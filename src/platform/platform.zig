@@ -1383,6 +1383,8 @@ pub const SharedHost = struct {
     lost: *const fn (ctx: *anyopaque, sel: []const u8) void,
     /// The result of a script that another app sends.
     send: *const fn (ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) SharedResult,
+    /// Another app took the keyboard focus of the display.
+    unfocus: *const fn (ctx: *anyopaque) void,
 };
 
 /// A display that several apps share, as apps share an X server: the
@@ -1404,6 +1406,8 @@ pub const Shared = struct {
         /// The selection has no owner after it. Another app that owned it
         /// hears of it.
         clear: *const fn (ctx: *anyopaque, sel: []const u8) anyerror!void,
+        /// Takes the keyboard focus of the display from the app that has it.
+        focus: *const fn (ctx: *anyopaque) anyerror!void,
         /// The value of a selection that another app owns, or null.
         get: *const fn (ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) anyerror!?SharedResult,
         /// The result of a script in the app with the name, or null when

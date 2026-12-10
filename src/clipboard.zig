@@ -251,7 +251,7 @@ fn resultList(a: std.mem.Allocator, r: platform.SharedResult) !Value {
 /// a proc of `::ztk::priv::display` that gives {0 VALUE} or {1 MESSAGE
 /// INFO CODE}.
 pub fn sharedHost(app: *App) platform.SharedHost {
-    return .{ .ctx = app, .get = hostGet, .lost = hostLost, .send = hostSend };
+    return .{ .ctx = app, .get = hostGet, .lost = hostLost, .send = hostSend, .unfocus = hostUnfocus };
 }
 
 fn hostCall(app: *App, a: std.mem.Allocator, words: []const Value) platform.SharedResult {
@@ -286,6 +286,13 @@ fn hostLost(ctx: *anyopaque, sel: []const u8) void {
     var arena = std.heap.ArenaAllocator.init(app.gpa);
     defer arena.deinit();
     _ = hostCall(app, arena.allocator(), &.{ .{ .str = "::ztk::priv::display::Lost" }, .{ .str = sel } });
+}
+
+fn hostUnfocus(ctx: *anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    const focus = @import("focus.zig");
+    const top = if (app.focus.current) |c| (if (c.alive()) c.toplevel() else app.root) else app.root;
+    if (top) |t| focus.windowFocus(app, t, false);
 }
 
 fn hostSend(ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) platform.SharedResult {

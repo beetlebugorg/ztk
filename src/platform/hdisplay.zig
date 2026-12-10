@@ -11,8 +11,9 @@
 //! answers with one frame, and both close. A frame is a length of 4 bytes
 //! (little endian) and its fields, each a length of 4 bytes and its bytes.
 //! The requests: `get SELECTION TYPE` (the value of a selection), `clear
-//! SELECTION` (the owner lost it), and `send SCRIPT` (a script to
-//! evaluate). The answer is `ok VALUE` or `err MESSAGE INFO CODE`. While a
+//! SELECTION` (the owner lost it), `send SCRIPT` (a script to evaluate),
+//! and `unfocus` (another app took the keyboard focus, the row `focus` of
+//! the table). The answer is `ok VALUE` or `err MESSAGE INFO CODE`. While a
 //! client waits for its answer, it serves the requests to its own socket,
 //! so two apps that ask each other do not wait forever. The App calls
 //! `serve` in each pass of its event loop.
@@ -252,6 +253,24 @@ pub const Display = struct {
         };
     }
 
+    /// Makes the app the one with the keyboard focus of the display, and
+    /// tells the app that had it.
+    pub fn takeFocus(d: *Display) Error!void {
+        var arena = std.heap.ArenaAllocator.init(d.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var t = try d.lockTable(a);
+        var old: ?[]const u8 = null;
+        if (t.find("focus", "")) |i| {
+            old = t.rows.items[i].sock;
+            t.rows.items[i].sock = d.sock;
+        } else try t.rows.append(a, .{ .kind = "focus", .key = "", .sock = d.sock });
+        try writeTable(&t, a);
+        if (old) |o| if (!eql(o, d.sock)) {
+            _ = d.request(a, o, &.{"unfocus"}, true) catch {};
+        };
+    }
+
     /// Drops the selection from the table, and tells the app that owned
     /// it, as XSetSelectionOwner with None does.
     pub fn clear(d: *Display, sel: []const u8) Error!void {
@@ -277,6 +296,7 @@ pub const Display = struct {
         .names = vNames,
         .own = vOwn,
         .clear = vClear,
+        .focus = vFocus,
         .get = vGet,
         .send = vSend,
     };
@@ -297,6 +317,9 @@ pub const Display = struct {
     }
     fn vClear(ctx: *anyopaque, sel: []const u8) anyerror!void {
         return self(ctx).clear(sel);
+    }
+    fn vFocus(ctx: *anyopaque) anyerror!void {
+        return self(ctx).takeFocus();
     }
     fn vGet(ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) anyerror!?Result {
         return self(ctx).get(a, sel, typ);
@@ -406,6 +429,9 @@ pub const Display = struct {
             r = d.host.get(d.host.ctx, a, f[1], f[2]);
         } else if (eql(f[0], "clear") and f.len == 2) {
             d.host.lost(d.host.ctx, f[1]);
+            r = .{ .ok = true, .data = "" };
+        } else if (eql(f[0], "unfocus") and f.len == 1) {
+            d.host.unfocus(d.host.ctx);
             r = .{ .ok = true, .data = "" };
         } else if (eql(f[0], "send") and f.len == 2) {
             r = d.host.send(d.host.ctx, a, f[1]);
@@ -528,6 +554,7 @@ fn readFrame(a: std.mem.Allocator, fd: i32, timeout_ms: i32) Error![]const []con
 const TestHost = struct {
     value: []const u8 = "",
     lost: u32 = 0,
+    unfocused: u32 = 0,
 
     fn get(ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) Result {
         const h: *TestHost = @ptrCast(@alignCast(ctx));
@@ -541,8 +568,12 @@ const TestHost = struct {
     fn sendFn(_: *anyopaque, a: std.mem.Allocator, script: []const u8) Result {
         return .{ .ok = true, .data = std.fmt.allocPrint(a, "ran {s}", .{script}) catch "" };
     }
+    fn unfocusFn(ctx: *anyopaque) void {
+        const h: *TestHost = @ptrCast(@alignCast(ctx));
+        h.unfocused += 1;
+    }
     fn host(h: *TestHost) Host {
-        return .{ .ctx = h, .get = get, .lost = lostFn, .send = sendFn };
+        return .{ .ctx = h, .get = get, .lost = lostFn, .send = sendFn, .unfocus = unfocusFn };
     }
 };
 
@@ -615,4 +646,9 @@ test "hdisplay: names, a selection, and a send between two displays" {
     try a.own("PRIMARY");
     try std.testing.expectEqual(@as(u32, 1), hb.lost);
     try std.testing.expect((try a.get(ar, "PRIMARY", "STRING")) == null);
+    // B gets the keyboard, then A: B hears that it lost it.
+    try b.takeFocus();
+    try a.takeFocus();
+    try std.testing.expectEqual(@as(u32, 1), hb.unfocused);
+    try std.testing.expectEqual(@as(u32, 0), ha.unfocused);
 }

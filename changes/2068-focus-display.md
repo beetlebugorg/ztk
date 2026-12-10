@@ -1,0 +1,1 @@
+- On a shared headless display, `focus -force` moves the keyboard focus to the app from the other apps, and an app that lost it gives an empty `focus`. `focus -lastfor` gives the last focus widget of the toplevel of the window, as Tk does, and `focus -force {}` gives an empty string with no change. focus.test passes each test that applies (25).
