@@ -25,7 +25,7 @@
         // Helvetica, and Times (docs/references/fonts.md).
         .liberation_fonts = .{
             .url = "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
-            .hash = "N-V-__8AAJ2zQgCnL9GWt0z_WKOkPket9YFjgQ4On-SZ9Fjs",
+            .hash = "N-V-__8AAJ2zQgClfH6xXskc5AbOSJORHz42XpIzT7AgZ9IG",
         },
         .libheif = .{
             .url = "git+https://github.com/strukturag/libheif?ref=v1.23.7#12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
