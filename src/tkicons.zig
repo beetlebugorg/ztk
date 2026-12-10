@@ -3,8 +3,8 @@
 //! the first time a script names it (`ensure`): it draws a picture of the
 //! drawing API (a colored disc or triangle with a white mark) and renders
 //! it into a 32 by 32 photo with `drawcmd.renderPixels`. A fresh app has
-//! no such image until then; `image names` makes all four first, so its
-//! list has them, as in wish.
+//! no such image until then; the first `image names` makes all four, so
+//! its list has them, as in wish.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -55,7 +55,7 @@ pub fn ensure(app: *App, name: []const u8) void {
     };
 }
 
-/// Makes each Tk icon that has no image: for `image names`.
+/// Makes each Tk icon that has no image: for the first `image names`.
 pub fn ensureAll(app: *App) void {
     var buf: [64]u8 = undefined;
     for (&icons) |*ic| {

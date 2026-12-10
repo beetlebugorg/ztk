@@ -85,7 +85,7 @@ pub const specs = [_]Spec{
     .{ .name = "-xscrollcommand", .db_name = "xScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
     .{ .name = "-yscrollcommand", .db_name = "yScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
     .{ .name = "-listvariable", .db_name = "listVariable", .db_class = "Variable", .type = .variable, .allow_empty = true },
-    .{ .name = "-emptytext", .db_name = "emptyText", .db_class = "EmptyText", .type = .string, .allow_empty = true },
+    .{ .name = "-emptytext", .db_name = "emptyText", .db_class = "EmptyText", .type = .string, .allow_empty = true, .extra = true },
 };
 
 pub const trace_command = "::ztk::priv::listboxvar";

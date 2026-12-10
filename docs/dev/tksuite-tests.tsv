@@ -1959,7 +1959,7 @@ entry.test	pass	entry-3.11
 entry.test	pass	entry-3.12	
 entry.test	pass	entry-3.13	
 entry.test	pass	entry-3.14	
-entry.test	fail	entry-3.15	code 0/0,2: 40 | want: 36
+entry.test	pass	entry-3.15	
 entry.test	pass	entry-3.16	
 entry.test	pass	entry-3.17	
 entry.test	pass	entry-3.18	
@@ -3171,7 +3171,7 @@ image.test	pass	image-3.3
 image.test	skip	image-3.4	testImageType
 image.test	pass	image-4.1	
 image.test	skip	image-4.2	testImageType
-image.test	fail	image-4.3	code 0/0,2: ::tk::icons::error ::tk::icons::information ::tk::icons::question ::tk::icons::warning | want: 
+image.test	pass	image-4.3	
 image.test	pass	image-5.1	
 image.test	pass	image-5.2	
 image.test	pass	image-5.3	
@@ -3535,7 +3535,7 @@ listbox.test	pass	listbox-3.19
 listbox.test	pass	listbox-3.20	
 listbox.test	pass	listbox-3.21	
 listbox.test	pass	listbox-3.22	
-listbox.test	fail	listbox-3.23	code 0/0,2: 29 | want: 28
+listbox.test	pass	listbox-3.23	
 listbox.test	pass	listbox-3.24	
 listbox.test	pass	listbox-3.25	
 listbox.test	pass	listbox-3.26	
@@ -6351,7 +6351,7 @@ spinbox.test	pass	spinbox-3.11
 spinbox.test	pass	spinbox-3.12	
 spinbox.test	pass	spinbox-3.13	
 spinbox.test	pass	spinbox-3.14	
-spinbox.test	fail	spinbox-3.15	code 0/0,2: 51 | want: 49
+spinbox.test	pass	spinbox-3.15	
 spinbox.test	pass	spinbox-3.16	
 spinbox.test	pass	spinbox-3.17	
 spinbox.test	pass	spinbox-3.18	
