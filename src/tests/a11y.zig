@@ -166,6 +166,8 @@ test "a11y: each widget with a state gives a disabled node when disabled (ztk#12
     const tk = [_][]const u8{ "button", "checkbutton", "radiobutton", "label", "menubutton", "entry", "spinbox", "scale", "listbox", "text", "canvas" };
     const ttk = [_][]const u8{ "ttk::button", "ttk::checkbutton", "ttk::radiobutton", "ttk::label", "ttk::menubutton", "ttk::entry", "ttk::spinbox", "ttk::combobox", "ttk::scale", "ttk::scrollbar" };
     var buf: [96]u8 = undefined;
+    // The column is taller than the screen, the default maxsize.
+    _ = try h.eval("wm maxsize . 4000 8000");
     for (tk, 0..) |cmd, i| _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .k{d}; pack .k{d}; .k{d} configure -state disabled", .{ cmd, i, i, i }));
     for (ttk, 0..) |cmd, i| _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .t{d}; pack .t{d}; .t{d} state disabled", .{ cmd, i, i, i }));
     try h.update();
@@ -237,9 +239,12 @@ pub const widgets = [_]Widget{
     .{ .cmd = "ttk::panedwindow", .text = false, .role = "group" },
 };
 
-/// Makes `.w<index>` for each widget of `widgets`, packed.
+/// Makes `.w<index>` for each widget of `widgets`, packed. The column of
+/// widgets is taller than the screen: a maxsize above it keeps each widget
+/// in the window, as the screen size limits a toplevel by default, as in Tk.
 pub fn makeWidgets(h: *Harness) !void {
     var buf: [128]u8 = undefined;
+    _ = try h.eval("wm maxsize . 4000 8000");
     for (widgets, 0..) |wd, i| {
         const s = if (wd.text)
             try std.fmt.bufPrint(&buf, "{s} .w{d} -text T{d}; pack .w{d}", .{ wd.cmd, i, i, i })

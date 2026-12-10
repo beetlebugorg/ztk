@@ -228,6 +228,8 @@ pub const App = struct {
     /// True after `render` is valid, until `deinit` frees it.
     render_ready: bool = false,
     wm: wm_mod.State = .{},
+    /// The count of the moves of `wm.restackTop`.
+    stack_count: i64 = 0,
     bindings: bind.Table,
     /// The last events, for the sequences of `bind`.
     history: bind.History = .{},
@@ -1134,6 +1136,15 @@ pub const App = struct {
         return app.render;
     }
 
+    /// Puts the toplevel on top of the stacking order of the display, or
+    /// at the bottom (`wm stackorder`).
+    pub fn restack(app: *App, top: *const Widget, up: bool) void {
+        const st = app.wmOf(top);
+        app.stack_count += 1;
+        st.stack = if (up) app.stack_count else -app.stack_count;
+        st.lowered = !up;
+    }
+
     pub fn wmOf(app: *App, top: *const Widget) *wm_mod.State {
         if (app.topOf(top)) |t| return &t.wm;
         return &app.wm;
@@ -1610,14 +1621,29 @@ pub const App = struct {
     /// returns true when it drew. With no dirty flag it does nothing.
     /// A toplevel with no `wm geometry` gets the size that its content
     /// requests, within its `wm minsize` and `wm maxsize`, after a layout.
+    /// A size of `wm geometry`, or the size of a toplevel that does not
+    /// propagate, goes into the limits too, as in Tk.
     fn fitTop(app: *App, top: *widget.Widget, wms: anytype) void {
-        if (wms.geometry != null or !layout.propagates(top)) return;
-        const m = wms.minsize;
-        const x = wms.maxsize;
-        const want: geom.Size = .{
-            .w = std.math.clamp(top.req.w, @max(m.w, 1), @max(x.w, m.w, 1)),
-            .h = std.math.clamp(top.req.h, @max(m.h, 1), @max(x.h, m.h, 1)),
-        };
+        const lim = wm_mod.sizeLimits(app, top);
+        if (wms.geometry) |g| {
+            const c = wm_mod.clampSize(g, lim);
+            if (c.w == g.w and c.h == g.h) return;
+            wms.geometry = c;
+            @import("titlebar.zig").setGeometry(app, top);
+            _ = layout.run(top);
+            return;
+        }
+        if (!layout.propagates(top)) {
+            if (app.winOf(top) == null or top.geom.w <= 0) return;
+            const bar = @import("titlebar.zig").height(top);
+            const cur: geom.Size = .{ .w = top.geom.w, .h = top.geom.h - bar };
+            const c = wm_mod.clampSize(cur, lim);
+            if (c.w == cur.w and c.h == cur.h) return;
+            app.setTopSize(top, .{ .w = c.w, .h = c.h +| bar });
+            _ = layout.run(top);
+            return;
+        }
+        const want = wm_mod.clampSize(top.req, lim);
         if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
         wms.last_req = want;
         app.setTopSize(top, want);
@@ -1632,8 +1658,8 @@ pub const App = struct {
     /// changes, also a size of `wm minsize` from before the window.
     fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
         const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
-            .w = std.math.clamp(top.req.w, 1, @max(wms.maxsize.w, 1)),
-            .h = std.math.clamp(top.req.h, 1, @max(wms.maxsize.h, 1)),
+            .w = std.math.clamp(top.req.w, 1, wm_mod.sizeLimits(app, top)[1].w),
+            .h = std.math.clamp(top.req.h, 1, wm_mod.sizeLimits(app, top)[1].h),
         } else .{ .w = 1, .h = 1 };
         if (wms.min_sent) |old| if (old.w == want.w and old.h == want.h) return;
         wms.min_sent = want;

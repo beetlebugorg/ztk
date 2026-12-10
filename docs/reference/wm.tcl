@@ -17,15 +17,12 @@ command wm {
     see {{wm title} {wm geometry} {wm protocol} {wm state} winfo destroy}
     difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
     difference {An ambiguous short form of a subcommand gives the error `bad option`. Tk 8.6.16 gives `ambiguous option`.}
-    difference {`wm stackorder WINDOW` gives each toplevel of the application, also the toplevels that are withdrawn or outside WINDOW. Tk 8.6.16 gives only the mapped toplevels of WINDOW and of its descendants.}
-    difference {`wm stackorder` with `isabove` or `isbelow` gives an error. Tk 8.6.16 compares the two windows.}
     difference {`wm geometry WINDOW {}` keeps the last size of the window. In Tk 8.6.16 the window goes back to its requested size. Also, the requested size of an empty toplevel is 1x1 in ztk, and 200x200 in Tk 8.6.16.}
     difference {A position from the right or the bottom, such as `-0-0`, is given back as `+0+0`. Tk 8.6.16 keeps `-0-0`.}
     difference {ztk does not check the values of the attributes `-alpha` and `-zoomed`. Tk 8.6.16 gives an error for a bad value.}
     difference {`wm attributes` has the attributes of X11 on each platform, and `-orientation` and `-zoom` of ztk. Tk 8.6.16 has other attributes on Windows and macOS, such as `-transparentcolor` and `-modified`.}
     difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`.}
     difference {In Tk 8.6.16 on X11, `-zoom` is a short form of `-zoomed`. In ztk it is its own attribute.}
-    difference {`wm maxsize` has the default 10000 10000. Tk 8.6.16 gives the size of the screen.}
     example {
         toplevel .dlg
         wm title .dlg Settings
@@ -462,7 +459,7 @@ command wm {
     subcommand maxsize {
         synopsis {wm maxsize WINDOW ?WIDTH HEIGHT?}
         summary {Gives or sets the largest size of a toplevel.}
-        description {The user cannot make the window larger than WIDTH and HEIGHT pixels. With no size, gives the current maximum. ztk has the default 10000 10000.}
+        description {The window is never larger than WIDTH and HEIGHT pixels, or grid units for a window with `wm grid`: a larger size of `wm geometry` or of the content becomes this size at the next idle time. With no size, gives the current maximum. The default is the size of the screen.}
         returns {A list of two integers, or an empty string.}
         example {
             toplevel .t
@@ -476,7 +473,7 @@ command wm {
     subcommand minsize {
         synopsis {wm minsize WINDOW ?WIDTH HEIGHT?}
         summary {Gives or sets the smallest size of a toplevel.}
-        description {The user cannot make the window smaller than WIDTH and HEIGHT pixels. With no size, gives the size that the script set, 1 1 by default. With no size set, the user cannot make the window smaller than the size that its content requests, so the content is never cut off; Tk has 1 1 there. A toplevel whose geometry does not propagate, as after `pack propagate . 0`, has the least size of Tk.}
+        description {The window is never smaller than WIDTH and HEIGHT pixels, or grid units for a window with `wm grid`: a smaller size of `wm geometry` or of the content becomes this size at the next idle time. With no size, gives the size that the script set, 1 1 by default. With no size set, the user cannot make the window smaller than the size that its content requests, so the content is never cut off; Tk has 1 1 there. A toplevel whose geometry does not propagate, as after `pack propagate . 0`, has the least size of Tk.}
         returns {A list of two integers, or an empty string.}
         example {
             toplevel .t
@@ -559,15 +556,27 @@ command wm {
     }
 
     subcommand stackorder {
-        synopsis {wm stackorder WINDOW}
-        summary {Gives the toplevels in the stacking order, from the bottom to the top.}
-        description {ztk gives each toplevel of the application, also for a WINDOW other than `.`. The comparison forms `isabove` and `isbelow` of Tk give an error in ztk.}
-        returns {A list of widget names.}
+        synopsis {wm stackorder WINDOW ?isabove|isbelow OTHER?}
+        summary {Gives the toplevels in the stacking order, from the bottom to the top, or compares two toplevels.}
+        description {
+            With one WINDOW, gives the toplevels on the screen that are WINDOW or its descendants, from the bottom of the stacking order. A toplevel that is withdrawn or iconic, or that the next idle time has not mapped yet, is not in the list. A new or deiconified toplevel goes on top, `raise` puts a toplevel on top with its transients above it, and `lower` puts it at the bottom. A toplevel with override-redirect stays above the others until a `lower`, as on X11.
+
+            With `isabove` or `isbelow` (or a unique short form), gives 1 when WINDOW is above or below the toplevel OTHER. Both must be on the screen.
+        }
+        returns {A list of widget names, or 0 or 1.}
         example {
             toplevel .t
-            wm stackorder .t
-        } {. .t}
-        error {wm stackorder .t isabove .} {wm stackorder with a comparison is not supported} NONE
+            update
+            raise .
+            wm stackorder .
+        } {.t .}
+        example {
+            toplevel .u
+            update
+            wm stackorder .u isabove .
+        } 1
+        error {wm stackorder . is .} {ambiguous argument "is": must be isabove or isbelow} NONE
+        error {wm stackorder . isabove} {wrong # args: should be "wm stackorder window ?isabove|isbelow window?"} NONE
     }
 
     subcommand state {

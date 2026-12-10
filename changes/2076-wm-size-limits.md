@@ -1,0 +1,1 @@
+- **`wm minsize` and `wm maxsize` limit the size of the window, as Tk**: a size of `wm geometry` or of a toplevel with `-width` and `-height` outside the limits becomes the nearest limit at the next idle time, in grid units for a window with `wm grid`. The default of `wm maxsize` is the size of the screen.

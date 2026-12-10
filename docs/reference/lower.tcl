@@ -8,7 +8,7 @@ command lower {
     synopsis {lower WINDOW ?BELOWTHIS?}
     summary {Moves a widget below its siblings in the stacking order.}
     description {
-        With no BELOWTHIS, WINDOW goes to the bottom of the stacking order of its siblings, and the other siblings are drawn on top of it where they overlap. With BELOWTHIS, WINDOW goes just below it. BELOWTHIS is a sibling of WINDOW or a descendant of a sibling. For a toplevel, `lower` moves its platform window below the other windows of the application. `winfo children` gives the children from the bottom of the order to the top.
+        With no BELOWTHIS, WINDOW goes to the bottom of the stacking order of its siblings, and the other siblings are drawn on top of it where they overlap. With BELOWTHIS, WINDOW goes just below it. BELOWTHIS is a sibling of WINDOW or a descendant of a sibling. For a toplevel, `lower` puts it at the bottom of the stacking order of `wm stackorder`, and BELOWTHIS has no effect. `winfo children` gives the children from the bottom of the order to the top.
     }
     returns {An empty string.}
     see {raise place}
