@@ -139,6 +139,9 @@ pub const App = struct {
     /// ztk program finds (`tk appdata`). Empty: none. The game saves keep
     /// to `game_data`.
     desktop_data: []const u8 = "",
+    /// The documents folder of the user on a desktop (`tk documents`).
+    /// Empty: none.
+    desktop_documents: []const u8 = "",
     /// The folder of the saves of `game save` on a desktop, which the ztk
     /// program finds (ztk#946). Empty with `game_data_missing` set: the
     /// program found none, and a save gives that cause as its error.

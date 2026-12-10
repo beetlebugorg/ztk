@@ -63,6 +63,23 @@ test "phone: tk touchscreen and tk appdata give what the backend has" {
     defer h.deinit();
     try t.expectEqualStrings("0 {}", try h.eval("list [tk touchscreen] [tk appdata]"));
     try t.expectEqualStrings("wrong # args: should be \"tk appdata\"", try h.evalError("tk appdata x"));
+    // tk documents (ztk#2149): the harness has no folder of the user.
+    try t.expectEqualStrings("", try h.eval("tk documents"));
+    try t.expectEqualStrings("wrong # args: should be \"tk documents\"", try h.evalError("tk documents x"));
+    // In host mode the path of the host; in the jail of a root folder the
+    // path from the root, or none for a folder out of the root.
+    h.app.desktop_documents = "/u/me/Documents";
+    const was = h.it.fs;
+    defer h.it.fs = was;
+    h.it.fs.host = true;
+    try t.expectEqualStrings("/u/me/Documents", try h.eval("tk documents"));
+    h.it.fs.host = false;
+    h.it.fs.path = "/u/me";
+    try t.expectEqualStrings("/Documents", try h.eval("tk documents"));
+    h.it.fs.path = "/u/other";
+    try t.expectEqualStrings("", try h.eval("tk documents"));
+    h.it.fs.path = "/u/m";
+    try t.expectEqualStrings("", try h.eval("tk documents"));
     var p: Harness = undefined;
     try p.initTouch();
     defer p.deinit();

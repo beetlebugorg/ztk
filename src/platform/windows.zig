@@ -29,8 +29,18 @@ const w32 = @import("win32.zig");
 /// The known folder Saved Games of the user (`FOLDERID_SavedGames`), in
 /// UTF-8, or null when the system has none.
 pub fn savedGamesDir(gpa: std.mem.Allocator) ?[]u8 {
+    return knownDir(gpa, &w32.FOLDERID_SavedGames);
+}
+
+/// The known folder Documents of the user (`FOLDERID_Documents`, `tk
+/// documents`), in UTF-8, or null when the system gives none.
+pub fn documentsDir(gpa: std.mem.Allocator) ?[]u8 {
+    return knownDir(gpa, &w32.FOLDERID_Documents);
+}
+
+fn knownDir(gpa: std.mem.Allocator, id: anytype) ?[]u8 {
     var p: ?[*:0]u16 = null;
-    const hr = w32.SHGetKnownFolderPath(&w32.FOLDERID_SavedGames, 0, null, &p);
+    const hr = w32.SHGetKnownFolderPath(id, 0, null, &p);
     defer w32.CoTaskMemFree(p);
     if (hr < 0) return null;
     const s = p orelse return null;

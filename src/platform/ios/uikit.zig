@@ -51,7 +51,10 @@
 //! controller, a class of the backend, and asks the scene to turn to it
 //! with `requestGeometryUpdateWithPreferences:errorHandler:`. The folder
 //! of `tk appdata` is `Library/Application Support/app` of the container
-//! of the app, where `bundle.start` copies the files of the app.
+//! of the app, where `bundle.start` copies the files of the app. The
+//! folder of `tk documents` is `Documents` of the container: the file
+//! commands reach it when the bundle has `--documents`, with the
+//! container as the root folder.
 //!
 //! The renderer is Metal. When the Metal renderer does not start, or a
 //! draw with it fails, the CPU renderer draws the scene into an image,
@@ -206,6 +209,8 @@ pub const UIKit = struct {
     wins: std.ArrayListUnmanaged(*Win) = .empty,
     /// The folder of `tk appdata`.
     app_data: []const u8 = "",
+    /// The folder `Documents` of the container (`tk documents`).
+    documents: []const u8 = "",
     /// The texts of the `commit` events. The first `handed` texts went
     /// out with the last `poll`, and the next `poll` frees them.
     texts: std.ArrayListUnmanaged([]u8) = .empty,
@@ -227,6 +232,7 @@ pub const UIKit = struct {
         a.views = .{ .gpa = gpa, .sink = .{ .f = sinkEvent, .ctx = a } };
         if (std.c.getenv("HOME")) |home| a.app_data = std.fmt.allocPrint(gpa, "{s}/Library/Application Support/app", .{std.mem.span(home)}) catch "";
         a.views.root = a.app_data;
+        if (std.c.getenv("HOME")) |home| a.documents = std.fmt.allocPrint(gpa, "{s}/Documents", .{std.mem.span(home)}) catch "";
         if (std.c.getenv("ZTK_RENDERER")) |v| pref = std.meta.stringToEnum(Pref, std.mem.span(v)) orelse .auto;
         if (std.c.getenv("ZTK_STATS")) |v| stats_on = std.mem.eql(u8, std.mem.span(v), "1");
         backend = a;
@@ -242,6 +248,7 @@ pub const UIKit = struct {
         if (a.coretext) |c| c.deinit();
         a.views.deinit();
         if (a.app_data.len > 0) a.gpa.free(a.app_data);
+        if (a.documents.len > 0) a.gpa.free(a.documents);
         for (a.texts.items) |t| a.gpa.free(t);
         a.texts.deinit(a.gpa);
         a.wins.deinit(a.gpa);
@@ -250,7 +257,7 @@ pub const UIKit = struct {
     }
 
     pub fn platform(a: *UIKit) Platform {
-        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data, .file_dialogs = .{ .save = false, .folder = false } };
+        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data, .documents = a.documents, .file_dialogs = .{ .save = false, .folder = false } };
     }
 
     // ---- Zoom and orientation ----

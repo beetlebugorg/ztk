@@ -369,6 +369,8 @@ pub const IDI_APPLICATION: usize = 32512;
 
 /// FOLDERID_SavedGames, the known folder of the saves of games.
 pub const FOLDERID_SavedGames = com.GUID.parse("4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4");
+/// FOLDERID_Documents, the known folder Documents of the user.
+pub const FOLDERID_Documents = com.GUID.parse("fdd39ad0-238f-46af-adb4-6c85480369c7");
 pub extern "shell32" fn SHGetKnownFolderPath(id: *const com.GUID, flags: DWORD, token: ?*anyopaque, path: *?[*:0]u16) callconv(.winapi) com.HRESULT;
 pub extern "ole32" fn CoTaskMemFree(p: ?*anyopaque) callconv(.winapi) void;
 pub extern "shell32" fn Shell_NotifyIconW(message: DWORD, data: *NOTIFYICONDATAW) callconv(.winapi) BOOL;

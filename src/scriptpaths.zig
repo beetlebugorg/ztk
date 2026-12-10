@@ -30,6 +30,16 @@ pub fn toHost(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
     return std.fmt.allocPrint(it.alloc(), "{s}/{s}", .{ it.fs.path, rel });
 }
 
+/// True when the file commands reach the path of the host `host`: in
+/// host mode each path, and in the jail of a root folder a path in the
+/// root.
+pub fn reaches(it: *const ztcl.Interp, host: []const u8) bool {
+    if (it.fs.host) return true;
+    const root = it.fs.path;
+    if (root.len == 0 or !std.mem.startsWith(u8, host, root)) return false;
+    return host.len == root.len or host[root.len] == '/';
+}
+
 /// The path of the script of a path of the host.
 pub fn toScript(it: *ztcl.Interp, host: []const u8) std.mem.Allocator.Error![]const u8 {
     if (it.fs.host) return host;

@@ -577,6 +577,7 @@ namespace eval ::tk {
         appname ::ztk::priv::tk_appname
         busy ::ztk::priv::tk_busy
         caret ::ztk::priv::tk_caret
+        documents {::ztk::priv::tk_core documents}
         fontchooser ::ztk::priv::tk_fontchooser
         inactive ::ztk::priv::tk_inactive
         insets {::ztk::priv::tk_core insets}
