@@ -20,7 +20,7 @@ command tk {
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} NONE
+    error {tk print .} {unknown or ambiguous subcommand "print": must be accessible, appdata, appname, busy, caret, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
 
     subcommand accessible {
         synopsis {tk accessible SUBCOMMAND PATHNAME ?VALUE?}
