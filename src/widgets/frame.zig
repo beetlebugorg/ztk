@@ -121,7 +121,8 @@ fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
         return;
     }
     // A value that starts with a digit is the id of a visual, as in
-    // Tk_GetVisual of tkVisual.c. The one visual of ztk has the id 0x21
+    // Tk_GetVisual of tkVisual.c (follows tkVisual.c, Tk_GetVisual,
+    // core-8-6-16). The one visual of ztk has the id 0x21
     // of `winfo visualid`.
     if (v[0] >= '0' and v[0] <= '9') {
         const id = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TK VALUE VISUALID", "bad X identifier for visual: \"{s}\"", .{v});
