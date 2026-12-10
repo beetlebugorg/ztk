@@ -27,6 +27,7 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const scroll = @import("../scroll.zig");
+const textsync = @import("textsync.zig");
 const buffer = @import("../text_widget/buffer.zig");
 const text = @import("text.zig");
 const tl = @import("textlayout.zig");
@@ -113,7 +114,38 @@ fn ensureSize(w: *Widget) void {
         hs.width = avail;
         hs.max_w = 0;
         hs.dirty = true;
+        textsync.measureLater(w);
     }
+}
+
+/// Lays out up to `budget` lines that have an estimate, from the first
+/// line, as the idle calls of Tk bring the line metrics up to date. True
+/// when no estimate is left.
+pub fn measureSome(w: *Widget, budget: usize) bool {
+    if (!w.alive() or text.content(w).w <= 0) return true;
+    ensure(w);
+    const d = text.data(w);
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    var left = budget;
+    var line: u32 = d.buf.first;
+    var done = true;
+    while (line < d.view.h.items.len) : (line += 1) {
+        if (d.view.h.items[line] >= 0) continue;
+        if (left == 0) {
+            done = false;
+            break;
+        }
+        left -= 1;
+        _ = layoutLine(w, line, arena.allocator()) catch break;
+        if (left % 256 == 0) _ = arena.reset(.retain_capacity);
+    }
+    // The scroll commands get the new fractions.
+    if (left != budget) {
+        sync(w);
+        report(w);
+    }
+    return done;
 }
 
 /// Makes the heights match the lines and the width, and the sums.
@@ -177,6 +209,14 @@ pub fn layoutLine(w: *Widget, line: u32, a: std.mem.Allocator) !tl.Para {
         hs.h.items[line] = p.h;
         // The sums after the line move by the change of its height.
         if (!hs.dirty and old != p.h and hs.ys.items.len == hs.h.items.len + 1) {
+            // A line above the window keeps the first line of the window
+            // at the top, as the view of Tk starts at an index.
+            const v = &d.vy;
+            if (@as(f64, @floatFromInt(hs.ys.items[line + 1])) <= v.pos) {
+                const dy: f64 = @floatFromInt(p.h - old);
+                v.pos += dy;
+                if (v.moving) v.from += dy;
+            }
             for (hs.ys.items[line + 1 ..]) |*y| y.* += p.h - old;
         }
     }
@@ -293,12 +333,19 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     const v = if (axis == 0) &d.vx else &d.vy;
     const word = if (axis == 0) "xview" else "yview";
     if (argv.len == 2) return try scroll.fractionsValue(it.alloc(), v.fractions());
-    // One word after `yview` is an index or a line number, as in Tk.
+    // One word after `yview` is an index or a line number, as in Tk, and
+    // so are two words that start with `-pickplace`.
     const raw = try it.str(argv[2]);
-    const op = if (axis == 1 and argv.len == 3) raw else scroll.viewOp(raw);
+    const pick = axis == 1 and raw.len >= 2 and text.prefix(raw, "-pickplace");
+    if (pick and argv.len != 4) return it.fail("wrong # args: should be \"{s} yview -pickplace lineNum|index\"", .{w.path});
+    if (axis == 1 and (argv.len == 3 or pick)) return try yviewIndex(w, it, argv, pick);
+    const op = scroll.viewOp(raw);
     const eq = std.mem.eql;
-    if (eq(u8, op, "moveto") and (axis == 0 or argv.len != 3)) {
+    if (eq(u8, op, "moveto")) {
         _ = try scroll.command(w, it, argv, v, steps(w, axis), false);
+        // The view starts at a whole pixel, as in Tk.
+        v.pos = v.clampPos(@round(v.pos));
+        if (!v.moving) v.jump(v.pos);
         text.repaintView(w);
         report(w);
         return Value.empty;
@@ -306,20 +353,34 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     if (eq(u8, op, "scroll")) {
         if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number units|pages|pixels\"", .{ w.path, word });
         const t = try it.str(argv[3]);
-        // ztk accepts a fraction of a unit, for a touchpad.
-        const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
-        if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
+        // The unit comes first, as in Tk; "p" is pages or pixels.
         const what = try it.str(argv[4]);
+        const Unit = enum { units, pages, pixels };
+        const unit: Unit = if (text.prefix(what, "units")) .units else if (what.len >= 2 and text.prefix(what, "pages")) .pages else if (what.len >= 2 and text.prefix(what, "pixels")) .pixels else if (eq(u8, what, "p")) return it.fail("ambiguous argument \"{s}\": must be units, pages, or pixels", .{what}) else return it.fail("bad argument \"{s}\": must be units, pages, or pixels", .{what});
+        // A count of pixels is a screen distance, such as 1.3i. ztk
+        // accepts a fraction of a unit or a page, for a touchpad.
+        const n: f64 = if (unit == .pixels)
+            @floatFromInt(options.parsePixels(std.mem.trim(u8, t, " "), w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t}))
+        else
+            std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
+        if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
         const st = steps(w, axis);
-        const delta = if (text.prefix(what, "units")) n * st.unit else if (text.prefix(what, "pages")) n * st.page else if (text.prefix(what, "pixels")) n else return it.fail("bad argument \"{s}\": must be units, pages, or pixels", .{what});
+        const delta = switch (unit) {
+            .units => n * st.unit,
+            .pages => n * st.page,
+            .pixels => n,
+        };
         v.scrollBy(w, delta, n != @trunc(n));
         text.repaintView(w);
         report(w);
         return Value.empty;
     }
-    if (axis == 0) return it.fail("bad option \"{s}\": must be moveto or scroll", .{op});
-    const pick = eq(u8, op, "-pickplace");
-    if ((pick and argv.len != 4) or (!pick and argv.len != 3)) return it.fail("wrong # args: should be \"{s} yview -pickplace lineNum|index\"", .{w.path});
+    return it.fail("bad option \"{s}\": must be moveto or scroll", .{raw});
+}
+
+fn yviewIndex(w: *Widget, it: *ztcl.Interp, argv: []const Value, pick: bool) ztcl.Error!Value {
+    const d = text.data(w);
+    const v = &d.vy;
     // `yview lineNum` puts the line with the number (from 0) at the top,
     // `yview index` puts the line of the index at the top, and
     // `-pickplace` scrolls as `see` does.

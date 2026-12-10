@@ -1,0 +1,3 @@
+- A text lays out its lines in idle time after an edit or a change of its width, as Tk does, so the fractions of `yview` and the scroll command become exact, and the first line of the window stays when the height of a line above it changes.
+- `yview` and `xview` of a text check their arguments in the order of Tk and give its messages: a bad word gives `bad option "WORD": must be moveto or scroll`, `scroll N p` is ambiguous, and a count of pixels is a screen distance such as `1.3i`. `yview moveto` starts the view at a whole pixel.
+- `scan` of a text reads the numbers before the word, as in Tk, and at an edge of the text the mark moves to the pointer, so a drag back moves the view at once.

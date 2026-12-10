@@ -1088,30 +1088,40 @@ fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
 fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
     if (argv.len < 5 or argv.len > 6) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
-    const op = try it.str(argv[2]);
-    const mark = prefix(op, "mark");
-    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});
-    if (mark and argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
+    // As in Tk, the numbers come before the word.
     var xy: [2]i64 = undefined;
     for (0..2) |k| {
         const t = try it.str(argv[3 + k]);
         xy[k] = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{t});
-    }
-    if (mark) {
-        d.scan_xy = xy;
-        d.scan_pos = .{ d.vx.pos, d.vy.pos };
-        return Value.empty;
     }
     var gain: i64 = 10;
     if (argv.len == 6) {
         const t = try it.str(argv[5]);
         gain = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{t});
     }
-    // The view moves by the gain times the move of the pointer.
+    const op = try it.str(argv[2]);
+    const mark = prefix(op, "mark");
+    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});
+    if (mark and argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
+    if (mark) {
+        d.scan_xy = xy;
+        d.scan_pos = .{ d.vx.pos, d.vy.pos };
+        return Value.empty;
+    }
+    // The view moves by the gain times the move of the pointer. At an
+    // edge of the text the mark moves to the pointer, as in Tk, so a drag
+    // back moves the view at once.
     textview.sync(w);
     const g: f64 = @floatFromInt(gain);
-    d.vx.jump(d.vx.clampPos(d.scan_pos[0] - g * @as(f64, @floatFromInt(xy[0] - d.scan_xy[0]))));
-    d.vy.jump(d.vy.clampPos(d.scan_pos[1] - g * @as(f64, @floatFromInt(xy[1] - d.scan_xy[1]))));
+    for ([2]*scroll.View{ &d.vx, &d.vy }, 0..) |v, k| {
+        const want = d.scan_pos[k] - g * @as(f64, @floatFromInt(xy[k] - d.scan_xy[k]));
+        const got = v.clampPos(want);
+        v.jump(got);
+        if (got != want) {
+            d.scan_xy[k] = xy[k];
+            d.scan_pos[k] = got;
+        }
+    }
     repaint(w);
     return Value.empty;
 }
