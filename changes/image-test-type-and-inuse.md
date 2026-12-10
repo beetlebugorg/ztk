@@ -1,0 +1,4 @@
+- **`image inuse` tells if a widget shows the image**: it gives 1 when a widget option such as `-image` names the image, or when a canvas image item shows it, as in Tk. Before, it gave 0 for each image.
+- **A canvas image at an anchor has the place of Tk**: an image anchored at its bottom or right edge moves by its whole size, and at its center by half its size rounded down, so an image of an odd size has the box of Tk. `find overlapping` misses an image that an area only touches at an edge.
+- **The indicator of a checkbutton or a radiobutton with only an image is as wide as the image is high**, as in Tk on X11.
+- **The image types of the Tk test suite**: `::ztk::priv::testimages on`, which the runner of the Tk tests calls, adds the types `test` and `oldtest`. canvImg.test, image.test, button.test, and the menu tests run their tests of images.

@@ -261,6 +261,8 @@ proc tcltest::DebugPuts {level string} {}
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.
 proc tcltest::loadTestedCommands {args} {
+    # The image types test and oldtest of the test commands of Tk.
+    catch {::ztk::priv::testimages on}
     set f [open [file join [pwd] constraints.tcl]]
     set text [read $f]
     close $f

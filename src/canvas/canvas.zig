@@ -682,6 +682,21 @@ pub fn optionText(item: *const ItemT, name: []const u8) ?[]const u8 {
     return null;
 }
 
+/// The count of the image items of each canvas whose `-image` is `name`.
+pub fn imageUsers(app: *App, name: []const u8) usize {
+    var n: usize = 0;
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |wp| {
+        const w = wp.*;
+        if (w.class != &class or !w.alive() or w.data == null) continue;
+        var oi = dataOf(w).order.iterator();
+        while (oi.next()) |item| {
+            if (item.type == .image and std.mem.eql(u8, item.style.attr.image, name)) n += 1;
+        }
+    }
+    return n;
+}
+
 pub fn imageNameOf(w: *const Widget, item: *const ItemT) []const u8 {
     return imageName(w, item);
 }

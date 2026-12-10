@@ -30,6 +30,7 @@ const paints_mod = @import("paints.zig");
 const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
+const canvas = @import("canvas.zig");
 const bitmapName = @import("extent.zig").bitmapName;
 const byteOf = @import("create.zig").byteOf;
 const dataOf = @import("canvas.zig").dataOf;
@@ -1190,6 +1191,7 @@ pub const Painter = struct {
                 const name = imageName(w, it);
                 const ph = w.app.images.find(name) orelse return;
                 if (c.len < 2) return;
+                if (ph.tst != null) testDisplay(w, it, ph, c);
                 // The item has the logical size of the photo. A photo of
                 // a density above 1 draws each pixel as a part of a
                 // logical pixel, so it reaches a screen of that scale 1:1.
@@ -1590,3 +1592,40 @@ const Turn = struct {
         return .{ t.px + dx * t.cs - dy * t.sn, t.py + dx * t.sn + dy * t.cs };
     }
 };
+
+/// The origin and the size of an image item in the coordinates of the
+/// canvas.
+fn imageRect(it: *const ItemT, ph: *const image_mod.Photo, c: []const f64) [4]f64 {
+    const wd: f64 = @floatFromInt(ph.logicalWidth());
+    const ht: f64 = @floatFromInt(ph.logicalHeight());
+    const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], wd, ht);
+    return .{ o[0], o[1], wd, ht };
+}
+
+/// A test image of the Tk test suite (`image.zig`) logs the part of it
+/// that the item draws again. As in Tk, the canvas draws again one box
+/// that holds the changed parts of each of its test images, and each
+/// image item draws the part of it in that box.
+fn testDisplay(w: *Widget, item: *const ItemT, ph: *const image_mod.Photo, c: []const f64) void {
+    var u: ?[4]f64 = null;
+    var oi = canvas.dataOf(w).order.iterator();
+    while (oi.next()) |other| {
+        if (other.type != .image) continue;
+        const oc = other.coords();
+        if (oc.len < 2) continue;
+        const op = w.app.images.find(imageName(w, other)) orelse continue;
+        const ri = image_mod.testPending(w.app, op) orelse continue;
+        const r = [4]f64{ @floatFromInt(ri[0]), @floatFromInt(ri[1]), @floatFromInt(ri[2]), @floatFromInt(ri[3]) };
+        const b = imageRect(other, op, oc);
+        const box = [4]f64{ b[0] + r[0], b[1] + r[1], b[0] + r[0] + r[2], b[1] + r[1] + r[3] };
+        u = if (u) |v| .{ @min(v[0], box[0]), @min(v[1], box[1]), @max(v[2], box[2]), @max(v[3], box[3]) } else box;
+    }
+    const d = u orelse return;
+    const b = imageRect(item, ph, c);
+    const x0 = @max(d[0], b[0]);
+    const y0 = @max(d[1], b[1]);
+    const x1 = @min(d[2], b[0] + b[2]);
+    const y1 = @min(d[3], b[1] + b[3]);
+    if (x1 <= x0 or y1 <= y0) return;
+    image_mod.testDisplay(w.app, ph, .{ @intFromFloat(x0 - b[0]), @intFromFloat(y0 - b[1]), @intFromFloat(x1 - x0), @intFromFloat(y1 - y0) });
+}
