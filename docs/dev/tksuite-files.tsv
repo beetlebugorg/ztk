@@ -19,7 +19,7 @@ choosedir.test	14	7	6	1	0	ok
 clipboard.test	41	30	11	0	0	ok
 clrpick.test	16	8	8	0	0	ok
 cmds.test	6	6	0	0	0	ok
-color.test	21	0	4	17	0	ok
+color.test	21	4	0	17	0	ok
 config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	2	4	0	0	ok

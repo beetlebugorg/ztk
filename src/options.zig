@@ -334,8 +334,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .color => {
             if (text.len == 0 and spec.allow_empty) return .{ .text = text };
             if (geom.Color.parseTk(text)) |c| return .{ .color = c };
-            if (text.len > 0 and text[0] == '#') return failCode(it, "TK VALUE COLOR", null, "invalid color name \"{s}\"", .{text});
-            return failCode(it, "TK LOOKUP COLOR", text, "unknown color name \"{s}\"", .{text});
+            return colorError(it, text);
         },
         .boolean => {
             const b = parseBool(text) orelse return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\"", .{text});
@@ -404,6 +403,21 @@ pub fn failCode(it: *ztcl.Interp, code: []const u8, word: ?[]const u8, comptime 
     try out.append(a, ' ');
     try ztcl.value.appendElement(a, &out, last, false);
     return it.failCode(out.items, fmt, args);
+}
+
+/// The error of a color that does not parse, as Tk gives it: a name that
+/// starts with `#` has bad hex digits (`TK VALUE COLOR`), and another
+/// name is not in the table of names (`TK LOOKUP COLOR` and the name).
+pub fn colorError(it: *ztcl.Interp, text: []const u8) ztcl.Error {
+    if (text.len > 0 and text[0] == '#') return failCode(it, "TK VALUE COLOR", null, "invalid color name \"{s}\"", .{text});
+    return failCode(it, "TK LOOKUP COLOR", text, "unknown color name \"{s}\"", .{text});
+}
+
+/// The message of `colorError`, for a caller that writes its message
+/// into a buffer.
+pub fn colorMessage(buf: []u8, text: []const u8) []const u8 {
+    const word = if (text.len > 0 and text[0] == '#') "invalid" else "unknown";
+    return std.fmt.bufPrint(buf, "{s} color name \"{s}\"", .{ word, text }) catch "bad color";
 }
 
 /// The built-in bitmaps of Tk.

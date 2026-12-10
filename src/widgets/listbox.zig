@@ -716,10 +716,7 @@ fn itemConfigure(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value)
         const t = try it.str(args[i + 1]);
         var c: ?geom.Color = null;
         if (t.len > 0) {
-            c = geom.Color.parseTk(t) orelse {
-                if (t[0] == '#') return it.fail("invalid color name \"{s}\"", .{t});
-                return it.fail("unknown color name \"{s}\"", .{t});
-            };
+            c = geom.Color.parseTk(t) orelse return options.colorError(it, t);
         }
         const gpa = w.app.gpa;
         if (item.opts == null) {

@@ -360,7 +360,8 @@ command winfo {
         returns {A list of three integers.}
         example {winfo rgb . red} {65535 0 0}
         example {winfo rgb . #123} {4369 8738 13107}
-        error {winfo rgb . nocolor} {unknown color name "nocolor"} NONE
+        error {winfo rgb . nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+        error {winfo rgb . #abz} {invalid color name "#abz"} {TK VALUE COLOR}
     }
 
     subcommand rootx {

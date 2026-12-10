@@ -154,8 +154,8 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
         mask = parseXbm(a, mask_src) orelse return it.fail("format error in bitmap data", .{});
         if (mask.?.w != xbm.w or mask.?.h != xbm.h) return it.fail("bitmap and mask have different sizes", .{});
     }
-    const fg = if (b.opts[3].len > 0) (geom.Color.parseTk(b.opts[3]) orelse return it.fail("unknown color name \"{s}\"", .{b.opts[3]})) else geom.Color{ .r = 0, .g = 0, .b = 0 };
-    const bg: ?geom.Color = if (b.opts[0].len > 0) (geom.Color.parseTk(b.opts[0]) orelse return it.fail("unknown color name \"{s}\"", .{b.opts[0]})) else null;
+    const fg = if (b.opts[3].len > 0) (geom.Color.parseTk(b.opts[3]) orelse return @import("options.zig").colorError(it, b.opts[3])) else geom.Color{ .r = 0, .g = 0, .b = 0 };
+    const bg: ?geom.Color = if (b.opts[0].len > 0) (geom.Color.parseTk(b.opts[0]) orelse return @import("options.zig").colorError(it, b.opts[0])) else null;
     const px = try pixelGpa(app).alloc(u8, @as(usize, xbm.w) * xbm.h * 4);
     for (0..xbm.h) |row| for (0..xbm.w) |col| {
         const o = (row * xbm.w + col) * 4;

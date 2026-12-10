@@ -150,7 +150,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         const v = argv[i + 1];
         if (std.mem.eql(u8, opt, "-color")) {
             const text = try it.str(v);
-            const c = geom.Color.parseTkAlpha(text) orelse return it.fail("unknown color name \"{s}\"", .{text});
+            const c = geom.Color.parseTkAlpha(text) orelse return @import("options.zig").colorError(it, text);
             paint.color = .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
         } else if (std.mem.eql(u8, opt, "-opacity")) {
             paint.opacity = @floatCast(std.math.clamp(try it.real(v), 0, 1));
@@ -193,7 +193,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 /// A color of Tk or "#rrggbbaa" as sRGB with straight alpha, 0 to 1.
 fn colorArg(it: *ztcl.Interp, v: Value) ztcl.Error![4]f32 {
     const text = try it.str(v);
-    const c = geom.Color.parseTkAlpha(text) orelse return it.fail("unknown color name \"{s}\"", .{text});
+    const c = geom.Color.parseTkAlpha(text) orelse return @import("options.zig").colorError(it, text);
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
 }
 

@@ -1342,7 +1342,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 const n = try optIndex(it, &tag_opts, try it.str(argv[i]));
                 if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{tag_opts[n]});
                 const v = try it.str(argv[i + 1]);
-                if ((n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return it.fail("unknown color name \"{s}\"", .{v});
+                if ((n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
             }
             i = 4;
             while (i < argv.len) : (i += 2) {

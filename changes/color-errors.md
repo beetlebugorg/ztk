@@ -1,0 +1,1 @@
+- **Color errors:** a color with a bad hex digit, such as `#abz`, gives `invalid color name "#abz"` with the `-errorcode` `TK VALUE COLOR`, and an unknown name gives `unknown color name` with `TK LOOKUP COLOR` and the name, as in Tk, in `winfo rgb`, the item colors of the listbox and the treeview, the images, and the canvas.

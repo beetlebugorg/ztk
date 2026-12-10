@@ -255,10 +255,6 @@ color.test	skip	color-2.4	1	platform	a property of a real X11 display: a second 
 color.test	skip	color-2.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-2.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-2.7	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-color.test	fail	color-2.8	1	message	the error message differs from wish
-color.test	fail	color-2.9	1	message	the error message differs from wish
-color.test	fail	color-2.10	1	message	the error message differs from wish
-color.test	fail	color-2.11	1	message	the error message differs from wish
 color.test	skip	color-3.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-3.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
