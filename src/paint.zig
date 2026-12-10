@@ -336,7 +336,11 @@ fn tabWidth(app: *App, font: *font_mod.Font) i32 {
 /// The width of one line of text. A tab moves to the next tab stop.
 /// The spaces at the end of the line have no width.
 fn lineWidth(app: *App, font: *font_mod.Font, line_in: []const u8) i32 {
-    const line = std.mem.trimEnd(u8, line_in, " ");
+    return lineAdvance(app, font, std.mem.trimEnd(u8, line_in, " "));
+}
+
+/// The width of a line with each of its spaces, also the trailing ones.
+fn lineAdvance(app: *App, font: *font_mod.Font, line: []const u8) i32 {
     if (std.mem.indexOfScalar(u8, line, '\t') == null) return shape.measure(&app.fonts, font, line);
     const tw = tabWidth(app, font);
     var x: i32 = 0;
@@ -348,6 +352,16 @@ fn lineWidth(app: *App, font: *font_mod.Font, line_in: []const u8) i32 {
         x += shape.measure(&app.fonts, font, seg);
     }
     return x;
+}
+
+/// The width of the widest line of `text`, with each space: the result
+/// of `font measure`, as Tk_TextWidth counts the trailing spaces too.
+pub fn textAdvance(app: *App, text: []const u8, desc: font_mod.FontDesc) i32 {
+    const font = measureFont(app, desc) orelse return 0;
+    var width: i32 = 0;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| width = @max(width, lineAdvance(app, font, line));
+    return width;
 }
 
 /// The size of lines of text in a font. A newline starts a new line.

@@ -35,6 +35,10 @@ const Named = struct { attrs: Attrs, fixed: bool = false };
 
 pub const Store = struct {
     fonts: std.StringArrayHashMapUnmanaged(Named) = .empty,
+    /// The named fonts that `font delete` removed while a widget still
+    /// used them: a widget keeps the font, as the reference count of Tk
+    /// keeps it (font-17.5). `lookup` drops one that no widget uses.
+    deleted: std.StringArrayHashMapUnmanaged(Named) = .empty,
     /// The family texts of all attributes. A style can point into one, so
     /// they stay until the end of the App.
     strings: std.ArrayListUnmanaged([]u8) = .empty,
@@ -45,6 +49,8 @@ pub const Store = struct {
     pub fn deinit(s: *Store, gpa: std.mem.Allocator) void {
         for (s.fonts.keys()) |k| gpa.free(k);
         s.fonts.deinit(gpa);
+        for (s.deleted.keys()) |k| gpa.free(k);
+        s.deleted.deinit(gpa);
         for (s.strings.items) |t| gpa.free(t);
         s.strings.deinit(gpa);
     }
@@ -85,12 +91,36 @@ fn apply(app: *App, a: Attrs, fixed: bool, base: FontDesc) FontDesc {
     return d;
 }
 
+/// The named font `name`: a live one, or a deleted one that a widget
+/// still uses. A deleted one that no widget uses goes away here.
+fn lookup(app: *App, name: []const u8) ?Named {
+    if (app.named_fonts.fonts.get(name)) |n| return n;
+    const n = app.named_fonts.deleted.get(name) orelse return null;
+    if (inUse(app, name)) return n;
+    if (app.named_fonts.deleted.fetchOrderedRemove(name)) |kv| app.gpa.free(kv.key);
+    return null;
+}
+
+/// True when the value of a font option of a live widget is `name`.
+fn inUse(app: *App, name: []const u8) bool {
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |wp| {
+        const w = wp.*;
+        if (!w.alive()) continue;
+        for (w.class.specs, 0..) |sp, k| {
+            if (sp.type != .font or k >= w.opts.len) continue;
+            if (std.mem.eql(u8, std.mem.trim(u8, w.opts[k].text, " \t\n"), name)) return true;
+        }
+    }
+    return false;
+}
+
 /// Parses the value of a `-font` option: a named font, a list of
 /// `-option value` pairs, or a description of Tk such as `{Helvetica} 12
 /// bold`. Gives null for a value that is none of these.
 pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
     const t = std.mem.trim(u8, text, " \t\n");
-    if (app.named_fonts.fonts.get(t)) |n| {
+    if (lookup(app, t)) |n| {
         // A named font with its own size follows the font scale of the
         // system. With no size, it has the root size, which follows it too.
         var d = apply(app, n.attrs, n.fixed, base);
@@ -355,7 +385,7 @@ fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
 
 fn underlineOf(app: *App, v: Value) [2]bool {
     const s = app.it.str(v) catch return .{ false, false };
-    if (app.named_fonts.fonts.get(std.mem.trim(u8, s, " "))) |n| return .{ n.attrs.underline, n.attrs.overstrike };
+    if (lookup(app, std.mem.trim(u8, s, " "))) |n| return .{ n.attrs.underline, n.attrs.overstrike };
     const t = std.mem.trim(u8, s, " \t\n");
     if (t.len > 0 and t[0] == '-' and !isXlfd(t)) {
         const a = parseOptions(app, t) orelse return .{ false, false };
@@ -507,7 +537,10 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (argv[2..]) |v| {
             const name = try it.str(v);
             const kv = app.named_fonts.fonts.fetchOrderedRemove(name) orelse return it.fail("named font \"{s}\" doesn't exist", .{name});
-            app.gpa.free(kv.key);
+            if (inUse(app, kv.key)) {
+                if (app.named_fonts.deleted.fetchOrderedRemove(kv.key)) |old| app.gpa.free(old.key);
+                app.named_fonts.deleted.put(app.gpa, kv.key, kv.value) catch app.gpa.free(kv.key);
+            } else app.gpa.free(kv.key);
         }
         changed(app);
         return Value.empty;
@@ -557,7 +590,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (argv.len != 4 + skip) return it.wrongArgs(usage);
         const text_at: usize = 3 + skip;
         const d = try resolve(app, argv[2]);
-        return .{ .int = paint.textSize(app, try it.str(argv[text_at]), d).w };
+        return .{ .int = paint.textAdvance(app, try it.str(argv[text_at]), d) };
     }
     if (eq(c, "metrics")) {
         if (argv.len < 3) return it.wrongArgs("font metrics font ?-displayof window? ?option?");
