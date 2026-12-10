@@ -142,6 +142,8 @@ pub const Widget = struct {
     /// Requested size.
     req: geom.Size = .{},
     mapped: bool = false,
+    /// A geometry manager has set the geometry once (`layout.setGeom`).
+    laid: bool = false,
     /// The script changed `-text` after the widget was shown: the style
     /// gives its digits one width (`style.autoNumeric`).
     text_changed: bool = false,

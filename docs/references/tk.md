@@ -26,6 +26,14 @@ The `tests/*.test` and `tests/ttk/*.test` files of the Tk source. https://github
 
 **How ztk uses it:** the test files measure compatibility. The repository has no copy of them. `tools/fetch-tk.tcl` downloads a release into an ignored folder. `tools/tk-count.tcl`, `tools/tk-introspect.tcl`, and `tools/tk-run.tcl` made the counts in [The size of Tk](../dev/tk-size.md). `tools/tksuite.tcl` runs the test files of 8.6.16 on ztk with `tools/tktest.tcl`, a small stand-in for the tcltest package that follows `tools/tcltest.tcl` of ztcl (BSD-2-Clause). The results are in `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite-tests.tsv`, and the counts of a real `wish` 8.6.16 are in `tools/tksuite-wish.tsv`, with the result of each test in `tools/tksuite-wish-tests.tsv`. `tools/tksuite-bucket.tcl` gives each test that does not pass on ztk a bucket (`docs/dev/tksuite-open.tsv`).
 
+## The themed tree view: ttkTreeview.c
+
+Tk, `generic/ttk/ttkTreeview.c` at the tag `core-8-6-16`. https://github.com/tcltk/tk/blob/core-8-6-16/generic/ttk/ttkTreeview.c
+
+**License:** Tcl/Tk License (BSD style)
+
+**How it is used:** `src/ttk/treeview.zig` follows the rules of these functions with its own code, and names each one in a comment. `GetColumn` gives the check of a column number and the message `Column index N out of bounds`. `TreeviewColumnCommand` gives the change of the size with `-stretch` (`RecomputeSlack`, `ResizeColumns`). `TreeviewSelectionCommand` gives the order of the checks of the count of words and of the operation. `TreeviewDeleteCommand` and `TreeviewDetachCommand` refuse the root item. `TreeviewIdentifyCommand` reads a screen distance. `TreeviewInitialize` and `TreeviewGetLayout` read `-rowheight` and `-indent` of the style.
+
 ## Tables of names
 
 The key symbol names and numbers (`keysyms.n`), the color names and values (`colors.n`), and the event types and `%` fields (`bind.n`).

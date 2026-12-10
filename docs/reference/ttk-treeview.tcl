@@ -13,13 +13,15 @@ command ttk::treeview {
         The root item has the ID `{}`. `insert` adds an item and gives its ID. A column is named by its ID from `-columns`, by `#N` for the display column N, or by `#0` for the tree column. Tags give items a look with `tag configure` and bindings with `tag bind`.
 
         The tree view sends the virtual event `<<TreeviewSelect>>` when the selection changes, and `<<TreeviewOpen>>` and `<<TreeviewClose>>` when the user opens or closes an item. The parent of PATHNAME must exist, and PATHNAME must not. The class of the tree view is `Treeview`.
+
+        The style options `-rowheight` and `-indent` of the style of the widget set the height of a row and the indent of a level. A `-rowheight` under 1 gives 1.
     }
     returns {PATHNAME.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The errors of the widget commands, such as an item that does not exist or a bad column, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK TREE ITEM` or `TCL WRONGARGS`.}
-    difference {Some messages of a wrong count of arguments differ from Tk 8.6.16, such as those of `column`, `heading`, `item`, `tag`, `exists`, and `drag`. A bad word of `selection` gives the message of a wrong count of arguments, where Tk 8.6.16 gives `bad selection operation`. `drop` accepts arguments and makes no change.}
+    difference {Some messages of a wrong count of arguments differ from Tk 8.6.16, such as those of `column`, `heading`, `item`, `tag`, `exists`, and `drag`. `drop` accepts arguments and makes no change.}
     difference {`identify X Y`, with no component, gives `item ID column COLUMN` or `heading COLUMN`. Tk 8.6.16 gives the element in place of the column.}
     difference {`-emptytext` is an addition of ztk. Tk 8.6.16 does not have it.}
     difference {`-padding 10` adds 36 pixels to the requested width. Tk 8.6.16 adds 20 pixels.}
@@ -593,6 +595,7 @@ command ttk::treeview {
             .ttvcl2 column #1 -id
         } size
         error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index nocol} NONE
+        error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index 7 out of bounds} {TTK TREE COLBOUND}
         error {ttk::treeview .ttvcl4 -columns {a}; .ttvcl4 column a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} NONE
     }
     subcommand heading {

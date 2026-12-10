@@ -106,6 +106,10 @@ test "treeview: options, items, and the messages of wish" {
         .{ ".t identify", "wrong # args: should be \".t identify command x y\"" },
         .{ ".t identify foo 5 5", "bad command \"foo\": must be region, item, column, row, or element" },
         .{ ".t configure -displaycolumns {zz}", "Invalid column index zz" },
+        .{ ".t selection foo bar", "bad selection operation \"foo\": must be add, remove, set, or toggle" },
+        .{ ".t delete {{}}", "Cannot delete root item" },
+        .{ ".t detach {{}}", "Cannot detach root item" },
+        .{ ".t identify region x 1", "bad screen distance \"x\"" },
         .{ ".t configure -selectmode foo", "bad selectmode \"foo\": must be none, browse, or extended" },
         .{ ".t configure -show foo", "bad value \"foo\": must be tree or headings" },
     });
@@ -250,4 +254,14 @@ test "treeview: the text of a heading stays in its column" {
         try t.expect(q.clip[2] <= 30.5);
     }
     try t.expect(glyphs > 0);
+}
+
+test "treeview: a huge -rowheight or -indent does not overflow" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::style configure Treeview -rowheight 16000000 -indent 16000000; ttk::treeview .t -height 200; pack .t; update");
+    _ = try h.eval(".t configure -height 2; set p {}; for {set i 0} {$i < 300} {incr i} { set p [.t insert $p end -id i$i -text x] }");
+    _ = try h.eval(".t bbox i200; .t identify element 5 5; .t identify region 5 40; update");
+    _ = try h.eval("ttk::style configure Treeview -rowheight 20 -indent 20");
 }
