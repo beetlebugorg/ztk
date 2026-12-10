@@ -838,11 +838,23 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
 }
 
 /// The top-left corner of an image, a bitmap, or a window at a point, as
-/// Tk computes it: the point rounds to a pixel and the half sizes are integer.
+/// Tk computes it: the point rounds to a pixel, a center anchor moves by
+/// the half size rounded down, and an anchor on the far side by the whole
+/// size (canvImg-6.8 to 6.10, with an image 15 high).
 pub fn anchorPixel(an: options.Anchor, x: f64, y: f64, w: f64, h: f64) [2]f64 {
     const rx = @trunc(x + (if (x >= 0) @as(f64, 0.5) else -0.5));
     const ry = @trunc(y + (if (y >= 0) @as(f64, 0.5) else -0.5));
-    return anchorOrigin(an, rx, ry, @floor(w / 2) * 2, @floor(h / 2) * 2);
+    const dx: f64 = switch (an) {
+        .nw, .w, .sw => 0,
+        .n, .center, .s => @floor(w / 2),
+        .ne, .e, .se => w,
+    };
+    const dy: f64 = switch (an) {
+        .nw, .n, .ne => 0,
+        .w, .center, .e => @floor(h / 2),
+        .sw, .s, .se => h,
+    };
+    return .{ rx - dx, ry - dy };
 }
 
 /// The top-left corner of a box of size w by h at a point, by an anchor.

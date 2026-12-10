@@ -375,10 +375,14 @@ fn measure(w: *Widget) geom.Size {
     var size = label.measure(w);
     if (!indicatorOn(w)) return size;
     // A classic button with only an image or a bitmap: the indicator
-    // takes 27 pixels beside it, as in Tk on X11 (unixButton.test).
+    // has a square as high as the image beside it, as in Tk on X11
+    // (unixButton.test: 27 for the bitmap question, 40 for an image 40
+    // high). A -height above 0 is the height of the image there.
     const cs = label.contentSize(w, &w.style);
     if (cs.show_image and !cs.show_text and label.imageOnlySize(w, cs.img) != null) {
-        size.w = num.add(size.w, 27);
+        const ht = options.get(w, "-height").value;
+        const h: i32 = if (ht == .int and ht.int > 0) @intCast(@min(ht.int, 10000)) else cs.img.h;
+        size.w = num.add(size.w, h);
         return size;
     }
     const ind = indicatorSize(w);

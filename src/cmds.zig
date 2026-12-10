@@ -136,6 +136,7 @@ pub fn register(app: *App) !void {
     } else try it.register("image", @import("image.zig").cmdImage);
     try it.register("ztk::photo", @import("photo_ops.zig").command);
     try it.register("ztk::priv::imageerror", @import("image.zig").cmdImageError);
+    try it.register("ztk::priv::testimages", @import("image.zig").cmdTestImages);
     try it.register("tk", wm.cmdTk);
     app.root = try widget.makeNode(app, &toplevel.root_class, ".", null);
     try toplevel.register(app);
@@ -566,4 +567,3 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     parent.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     return Value.empty;
 }
-

@@ -228,6 +228,12 @@ fn rebaseAll(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Att
 /// Sets the options of an item from name and value pairs. On an error no option changes.
 pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
+    // The image before the change, for the events of a test image.
+    const old_image = if (item.type == .image) try it.alloc().dupe(u8, item.style.attr.image) else "";
+    defer if (item.type == .image and !std.mem.eql(u8, old_image, item.style.attr.image)) {
+        image_mod.testUse(w.app, old_image, "free");
+        image_mod.testUse(w.app, item.style.attr.image, "get");
+    };
     const opts = items.optsOf(item.type);
     var nc: NameCheck = .{ .w = w, .load = true };
     var buf: [256]u8 = undefined;
@@ -529,6 +535,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
+    if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     const gpa = w.app.gpa;
     if (d.current == item) d.current = null;
     if (d.focus_item == item) d.focus_item = null;

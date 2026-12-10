@@ -391,17 +391,17 @@ command image {
 
     subcommand inuse {
         synopsis {image inuse NAME}
-        summary {Tells if a widget shows the image: in ztk, always 0.}
+        summary {Tells if a widget or a canvas item shows the image.}
         description {
-            In ztk the result is 0 for each image.
+            Gives 1 when an option of a widget whose name ends in `image`, such as `-image` of a button or `-selectimage` of a checkbutton, has NAME as its value, or when an image item of a canvas has NAME as `-image`, and else 0.
         }
-        returns {0.}
+        returns {1 or 0.}
         see {{image delete}}
         example {
             image create photo u
             label .l -image u
             image inuse u
-        } 0
+        } 1
         error {image inuse nope} {image "nope" doesn't exist} NONE
     }
 

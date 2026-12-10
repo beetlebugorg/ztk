@@ -55,6 +55,8 @@ pub const Photo = struct {
     /// the image out at its logical size and draws its pixels 1:1 on a
     /// screen of that scale.
     density: u8 = 1,
+    /// An image of the type `test` or `oldtest` of the Tk test suite.
+    tst: ?*TestImage = null,
 
     /// The width in logical pixels.
     /// Whether the image is a photo: not a bitmap and not an icon.
@@ -82,6 +84,10 @@ pub const Photo = struct {
         if (p.icon) |ic| {
             ic.deinit(gpa);
             gpa.destroy(ic);
+        }
+        if (p.tst) |t| {
+            gpa.free(t.var_name);
+            gpa.destroy(t);
         }
         gpa.free(p.name);
         pix.free(p.pixels);
@@ -131,6 +137,193 @@ fn queueBad(app: *App, p: *Photo) void {
     const script = ztcl.value.newList(app.it.alloc(), &words) catch return;
     const text = app.it.str(script) catch return;
     _ = app.loop.addIdle(text) catch {};
+}
+
+/// An image of the type `test` or `oldtest` of the Tk test suite, as its
+/// tests use it: a blank image, 30 by 15 at first, whose command has the
+/// subcommand `changed x y width height imageWidth imageHeight`. With
+/// `-variable`, the image adds the events of its canvas items to that
+/// global variable: `{NAME get}` when an item starts to show it, `{NAME
+/// free}` when an item stops, `{NAME delete}` when the image goes, and
+/// `{NAME display x y width height}` when an item draws a part of it
+/// that is new or that changed.
+pub const TestImage = struct {
+    var_name: []u8 = &.{},
+    old: bool = false,
+    /// The part to draw again, in the pixels of the image, or null.
+    pending: ?[4]i64 = null,
+    /// The frame that drew `pending`: each item of that frame logs it,
+    /// and a later frame drops it.
+    pending_frame: ?u64 = null,
+};
+
+/// An item of a canvas starts (`get`) or stops (`free`) showing the
+/// image `name`: the event of a test image.
+pub fn testUse(app: *App, name: []const u8, comptime event: []const u8) void {
+    if (name.len == 0) return;
+    const p = app.images.find(name) orelse return;
+    const t = p.tst orelse return;
+    testLog(app.it, p, event);
+    if (comptime std.mem.eql(u8, event, "get")) addPending(t, .{ 0, 0, p.width, p.height });
+}
+
+fn addPending(t: *TestImage, r: [4]i64) void {
+    if (t.pending_frame != null) {
+        t.pending = null;
+        t.pending_frame = null;
+    }
+    const old = t.pending orelse {
+        t.pending = r;
+        return;
+    };
+    const x0 = @min(old[0], r[0]);
+    const y0 = @min(old[1], r[1]);
+    const x1 = @max(old[0] + old[2], r[0] + r[2]);
+    const y1 = @max(old[1] + old[3], r[1] + r[3]);
+    t.pending = .{ x0, y0, x1 - x0, y1 - y0 };
+}
+
+/// The part of the test image `p` that changed and that the frame of the
+/// app draws again, or null. A part that an earlier frame drew is gone.
+pub fn testPending(app: *const App, p: *const Photo) ?[4]i64 {
+    const t = p.tst orelse return null;
+    const r = t.pending orelse return null;
+    if (t.pending_frame) |f| if (f != app.frames) {
+        t.pending = null;
+        t.pending_frame = null;
+        return null;
+    };
+    return r;
+}
+
+/// An item of a canvas draws the part `r` of the test image `p` in the
+/// frame of the app.
+pub fn testDisplay(app: *App, p: *const Photo, r: [4]i64) void {
+    const t = p.tst orelse return;
+    t.pending_frame = app.frames;
+    const ev = std.fmt.allocPrint(app.it.alloc(), "display {d} {d} {d} {d}", .{ r[0], r[1], r[2], r[3] }) catch return;
+    testLog(app.it, p, ev);
+}
+
+/// True when a widget or a canvas item shows the image `name`: an option
+/// of a widget whose name ends in `image` has it as its value, or an image
+/// item of a canvas has it as `-image`.
+fn inUse(app: *App, name: []const u8) bool {
+    if (canvasUsers(app, name) > 0) return true;
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |wp| {
+        const w = wp.*;
+        if (!w.alive()) continue;
+        for (w.class.specs, w.opts) |sp, slot| {
+            if (!slot.set or !std.mem.endsWith(u8, sp.name, "image")) continue;
+            if (std.mem.eql(u8, slot.text, name)) return true;
+        }
+    }
+    return false;
+}
+
+/// The count of the canvas items that show the image `name`.
+fn canvasUsers(app: *App, name: []const u8) usize {
+    if (comptime !@import("features.zig").on("canvas")) return 0;
+    return @import("canvas/canvas.zig").imageUsers(app, name);
+}
+
+/// The image types `test` and `oldtest` of the Tk test suite, on with
+/// `::ztk::priv::testimages on` (tools/tktest.tcl), for each interpreter
+/// of the process, as the test commands of Tk are in each interpreter
+/// that loads Tk.
+var test_types: bool = false;
+
+/// `::ztk::priv::testimages on|off`: the image types of the Tk test suite.
+pub fn cmdTestImages(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::testimages on|off");
+    const v = try it.str(argv[1]);
+    test_types = @import("options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+    return Value.empty;
+}
+
+fn checkTestOptions(it: *ztcl.Interp, args: []const Value) ztcl.Error!void {
+    var i: usize = 0;
+    while (i < args.len) : (i += 2) {
+        const o = try it.str(args[i]);
+        if (!std.mem.eql(u8, o, "-variable")) return it.fail("bad option name \"{s}\"", .{o});
+        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{o});
+    }
+}
+
+fn makeTest(app: *App, it: *ztcl.Interp, p: *Photo, old: bool, args: []const Value) !void {
+    const gpa = app.gpa;
+    const t = try gpa.create(TestImage);
+    t.* = .{ .old = old };
+    p.tst = t;
+    // checkTestOptions let only `-variable VALUE` pairs through.
+    var i: usize = 0;
+    while (i + 1 < args.len) : (i += 2) {
+        gpa.free(t.var_name);
+        t.var_name = &.{};
+        t.var_name = try gpa.dupe(u8, try it.str(args[i + 1]));
+    }
+    try resizeTest(app, p, 30, 15);
+}
+
+fn resizeTest(app: *App, p: *Photo, w: u32, h: u32) !void {
+    const px = try pixelGpa(app).alloc(u8, @as(usize, w) * h * 4);
+    @memset(px, 0);
+    pixelGpa(app).free(p.pixels);
+    p.pixels = px;
+    p.width = w;
+    p.height = h;
+}
+
+/// Adds `{NAME event}` to the `-variable` of a test image.
+fn testLog(it: *ztcl.Interp, p: *const Photo, event: []const u8) void {
+    const t = p.tst orelse return;
+    if (t.var_name.len == 0) return;
+    const a = it.alloc();
+    const entry = std.fmt.allocPrint(a, "{s} {s}", .{ p.name, event }) catch return;
+    const words = [_]Value{ .{ .str = "uplevel" }, .{ .str = "#0" }, ztcl.value.newList(a, &.{ .{ .str = "lappend" }, .{ .str = t.var_name }, .{ .str = entry } }) catch return };
+    _ = it.callWords(&words) catch {};
+}
+
+/// A widget that shows an image lays it out again at a change of its size.
+fn sizeChanged(app: *App) void {
+    app.images.generation +%= 1;
+    var iter = app.widgets.valueIterator();
+    while (iter.next()) |w| if (w.*.alive()) {
+        w.*.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    };
+    app.requestFrame();
+}
+
+/// The command of a test image: `NAME changed x y width height imageWidth imageHeight`.
+fn cmdTest(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    app.enter();
+    defer app.leave();
+    const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{try it.str(argv[0])});
+    if (argv.len < 2) return it.fail("wrong # args: should be \"{s} option ?arg ...?\"", .{try it.str(argv[0])});
+    const sub = try it.str(argv[1]);
+    if (!std.mem.eql(u8, sub, "changed")) return it.fail("bad option \"{s}\": must be changed", .{sub});
+    if (argv.len != 8) return it.wrongArgs("changed x y width height imageWidth imageHeight");
+    var nums: [6]i64 = undefined;
+    for (argv[2..8], &nums) |v, *n| n.* = try it.int(v);
+    const w: u32 = @intCast(std.math.clamp(nums[4], 0, 10000));
+    const h: u32 = @intCast(std.math.clamp(nums[5], 0, 10000));
+    const t = p.tst.?;
+    if (w != p.width or h != p.height) {
+        resizeTest(app, p, w, h) catch return error.OutOfMemory;
+        sizeChanged(app);
+        addPending(t, .{ 0, 0, w, h });
+    } else {
+        // The changed part, inside the image.
+        const x0 = std.math.clamp(nums[0], 0, w);
+        const y0 = std.math.clamp(nums[1], 0, h);
+        const x1 = std.math.clamp(nums[0] + nums[2], 0, w);
+        const y1 = std.math.clamp(nums[1] + nums[3], 0, h);
+        if (x1 > x0 and y1 > y0) addPending(t, .{ x0, y0, x1 - x0, y1 - y0 });
+    }
+    changed(app, p);
+    return Value.empty;
 }
 
 /// `::ztk::priv::imageerror name`: the background error of a bitmap image
@@ -1432,7 +1625,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const ty = try it.str(argv[2]);
         const is_bitmap = std.mem.eql(u8, ty, "bitmap");
         const is_icon = std.mem.eql(u8, ty, "icon");
-        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon) return it.fail("image type \"{s}\" doesn't exist", .{ty});
+        const is_test = test_types and (std.mem.eql(u8, ty, "test") or std.mem.eql(u8, ty, "oldtest"));
+        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon and !is_test) return it.fail("image type \"{s}\" doesn't exist", .{ty});
         var rest = argv[3..];
         var name: []const u8 = undefined;
         var buf: [32]u8 = undefined;
@@ -1449,8 +1643,11 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // The command of the main window keeps its name (image-1.11, 1.12).
         if (@import("widget.zig").isMainWindowCommand(it, name)) return it.fail("images may not be named the same as the main window", .{});
         const gpa = app.gpa;
+        if (is_test) try checkTestOptions(it, rest);
         if (reg.find(name)) |old| {
             // A new image with the name of an old one replaces it.
+            if (old.tst != null) for (0..canvasUsers(app, old.name)) |_| testLog(it, old, "free");
+            testLog(it, old, "delete");
             // The command map keys the command by the name of the old
             // photo, so the command goes before that name is freed.
             const i = reg.index(name).?;
@@ -1471,6 +1668,19 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             p.icon = try gpa.create(icon_mod.Icon);
             p.icon.?.* = .{};
         }
+        if (is_test) {
+            makeTest(app, it, p, ty[0] == 'o', rest) catch |e| {
+                p.deinit(gpa, pixelGpa(app));
+                gpa.destroy(p);
+                return e;
+            };
+            try reg.list.append(gpa, p);
+            try addCommand(it, p, cmdTest);
+            // The items that name the image show the new one.
+            for (0..canvasUsers(app, name)) |_| testUse(app, name, "get");
+            sizeChanged(app);
+            return .{ .str = try a.dupe(u8, name) };
+        }
         (if (is_bitmap) configureBitmap(app, it, p, rest) else if (is_icon) icon_mod.configure(app, it, p, rest) else configurePhoto(app, it, p, rest)) catch |e| {
             p.deinit(gpa, pixelGpa(app));
             gpa.destroy(p);
@@ -1488,6 +1698,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             @import("tkicons.zig").ensure(app, n);
             const i = reg.index(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
             const p = reg.list.items[i];
+            if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
+            testLog(it, p, "delete");
             dropCommand(it, p);
             _ = reg.list.orderedRemove(i);
             p.deinit(app.gpa, pixelGpa(app));
@@ -1509,7 +1721,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     if (std.mem.eql(u8, sub, "types")) {
         if (argv.len != 2) return it.wrongArgs("image types");
-        return .{ .str = "bitmap icon photo" };
+        return .{ .str = if (test_types) "bitmap icon photo oldtest test" else "bitmap icon photo" };
     }
     const one = [_][]const u8{ "width", "height", "type", "inuse" };
     for (one) |o| if (std.mem.eql(u8, sub, o)) {
@@ -1520,7 +1732,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };
         if (o[0] == 'h') return .{ .int = p.logicalHeight() };
-        if (o[0] == 't') return .{ .str = if (p.bitmap != null) "bitmap" else if (p.icon != null) "icon" else "photo" };
+        if (o[0] == 'i') return .{ .int = @intFromBool(inUse(app, p.name)) };
+        if (o[0] == 't') return .{ .str = if (p.tst) |t| (if (t.old) "oldtest" else "test") else if (p.bitmap != null) "bitmap" else if (p.icon != null) "icon" else "photo" };
         return .{ .int = 0 };
     };
     unreachable;

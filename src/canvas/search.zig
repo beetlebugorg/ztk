@@ -373,6 +373,12 @@ fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, sta
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     if ((item.type == .rectangle or item.type == .oval) and item.style.attr.transform == null) return rectOvalArea(w, item, r) >= 0;
     const b = itemBox(w, item) orelse return false;
+    // An image covers its box up to its right and bottom edges alone: an
+    // area that only touches an edge misses it (canvImg-8.29, 8.33, 8.37).
+    if (item.type == .image) {
+        const f = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+        return r[2] > f[0] and r[0] < f[2] and r[3] > f[1] and r[1] < f[3];
+    }
     if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
     // An area in a polygon overlaps it with no fill too: the polygon is a
     // shape, and its fill is only its paint.
