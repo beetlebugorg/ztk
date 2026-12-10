@@ -1,0 +1,1 @@
+- **The themes `default`, `clam`, and `alt` have the geometry of Tk:** for old scripts, `ttk::style theme use default`, `clam`, or `alt` gives the sizes of the theme of that name of Tk, as `classic` does, with the colors of that theme. They had the modern look. `modern` is now a `ttk` theme of its own, and an app still starts in Ember. Tk's ttk/entry.test gains entry-3.1.

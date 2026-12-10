@@ -1,0 +1,30 @@
+/* Copyright (c) 2026 Jeremy Collins
+   The theme `default` of Tk, over classic.css: the geometry of the
+   classic look, with the colors of the themed widgets of the theme
+   `default` of `wish` 8.6.16 (from `ttk::style lookup`). The widgets of
+   Tk that are not themed keep the classic colors, as in Tk. */
+TEntry::selection, TCombobox::selection, TSpinbox::selection, Treeview::selection {
+  background-color: #4a6984;
+  color: #ffffff;
+}
+
+TEntry:focus, TCombobox:focus, TSpinbox:focus {
+  outline: 1px solid #4a6984;
+}
+
+TCheckbutton:checked::indicator, TCheckbutton:indeterminate::indicator, TRadiobutton:checked::indicator {
+  color: #ffffff;
+  background-color: #4a6984;
+}
+
+TProgressbar::bar {
+  background-color: #4a6984;
+}
+
+TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled {
+  background-color: #c3c3c3;
+}
+
+TNotebook::tab-selected {
+  background-color: #d9d9d9;
+}

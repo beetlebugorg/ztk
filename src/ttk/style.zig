@@ -4,8 +4,10 @@
 //! name `Accent.TButton` is the selector `TButton.Accent`, an option is a
 //! CSS property, and each pair of a map is a rule with `:state()`. The
 //! settings that the themes of `wish` 8.6.16 have are in each theme too,
-//! for `lookup`, and give no rules. The themes `default`, `clam`, and
-//! `alt` have the modern look, and `classic` has the look of Tk on X11.
+//! for `lookup`, and give no rules. The themes `classic`, `default`,
+//! `clam`, and `alt` have the geometry of the theme of that name of Tk on
+//! X11, for old scripts (`Tk` and `tk_sheet`); `modern` and the themes of
+//! `themes.list`, such as Ember, have the modern look.
 //!
 //! The space of the modern look comes from the spacing scale of its
 //! sheet (ztk#1070): in a theme that is not classic, `lookup` of
@@ -42,10 +44,14 @@ pub const types = [_][]const u8{ "TButton", "TCheckbutton", "TRadiobutton", "TLa
 const Setting = struct { style: []u8, option: []u8, value: []u8, seed: bool };
 const Layout = struct { style: []u8, spec: []u8 };
 
+/// The themes of Tk that ztk draws with their geometry.
+pub const Tk = enum { classic, default, clam, alt };
+
 const Theme = struct {
     name: []u8,
     parent: ?usize,
-    classic: bool,
+    /// The theme of Tk whose look the theme has, or null for the modern look.
+    tk: ?Tk,
     /// The theme of `themes.list` that the look draws, or null.
     skin: ?u8 = null,
     conf: std.ArrayListUnmanaged(Setting) = .empty,
@@ -106,10 +112,15 @@ pub const Data = struct {
         return d.themes.items[d.current].skin;
     }
 
-    /// True when the current theme has the classic look.
+    /// True when the current theme has the look of a theme of Tk.
     pub fn classic(d: *const Data) bool {
-        if (d.themes.items.len == 0) return false;
-        return d.themes.items[d.current].classic;
+        return d.tkLook() != null;
+    }
+
+    /// The theme of Tk of the look of the current theme, or null.
+    pub fn tkLook(d: *const Data) ?Tk {
+        if (d.themes.items.len == 0) return null;
+        return d.themes.items[d.current].tk;
     }
 };
 
@@ -229,19 +240,21 @@ pub fn setup(app: *App) !void {
         const parent: ?usize = if (std.mem.eql(u8, n, "default")) null else d.find("default");
         const owned = try gpa.dupe(u8, n);
         errdefer gpa.free(owned);
-        try d.themes.append(gpa, .{ .name = owned, .parent = parent, .classic = std.mem.eql(u8, n, "classic") });
+        try d.themes.append(gpa, .{ .name = owned, .parent = parent, .tk = std.meta.stringToEnum(Tk, n) });
     }
     // The themes of ztk over the modern sheet, such as Ember.
     for (themes.list, 0..) |th, k| {
         const owned = try gpa.dupe(u8, th.name);
         errdefer gpa.free(owned);
-        try d.themes.append(gpa, .{ .name = owned, .parent = d.find("default"), .classic = false, .skin = @intCast(k) });
+        try d.themes.append(gpa, .{ .name = owned, .parent = d.find("default"), .tk = null, .skin = @intCast(k) });
     }
+    // `modern`: the modern sheet with the sheet of the platform.
+    try d.themes.append(gpa, .{ .name = try gpa.dupe(u8, "modern"), .parent = d.find("default"), .tk = null });
     // `clam` and `alt` come before `default` in the list, as in `wish`.
     d.themes.items[0].parent = 2;
     d.themes.items[1].parent = 2;
-    // The first theme follows the look of App.init: ember, or default.
-    d.current = if (app.skin) |k| d.find(themes.list[k].name).? else 2;
+    // The first theme follows the look of App.init: ember, or modern.
+    d.current = if (app.skin) |k| d.find(themes.list[k].name).? else d.find("modern").?;
     const it = app.it;
     for (seeds) |row| {
         const t = d.find(row[0]).?;
@@ -506,7 +519,7 @@ pub fn rebuild(app: *App) !void {
     if (d.sheet != 0) app.styles.remove(d.sheet);
     d.sheet = 0;
     if (text.len > 0) d.sheet = try app.styles.add(.ttk, "ttk", text);
-    try app.setLook(d.classic(), d.skin());
+    try app.setLook(d.tkLook(), d.skin());
 }
 
 // ---- the command ----
@@ -760,7 +773,7 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
-            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .classic = d.themes.items[parent].classic, .skin = d.themes.items[parent].skin });
+            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin });
             if (script) |s| return settings(app, it, d.themes.items.len - 1, s);
             return Value.empty;
         },

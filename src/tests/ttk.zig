@@ -114,9 +114,9 @@ test "ttk: style configure, map, lookup, layout, and element" {
     try h.init();
     defer h.deinit();
     try expectAll(&h, &.{
-        .{ "ttk::style theme names", "clam alt default classic ember pixel mono phosphor blueprint" },
-        .{ "ttk::style theme use", "default" },
-        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {12 4} #d9d9d9 dflt" },
+        .{ "ttk::style theme names", "clam alt default classic ember pixel mono phosphor blueprint modern" },
+        .{ "ttk::style theme use default; ttk::style theme use", "default" },
+        .{ "list [ttk::style lookup TButton -foreground] [ttk::style lookup TButton -padding] [ttk::style lookup . -background] [ttk::style lookup TButton -foo {} dflt]", "{#000000} {3 3} #d9d9d9 dflt" },
         .{ "ttk::style lookup TButton -foreground disabled", "#a3a3a3" },
         .{ "ttk::style configure Accent.TButton -foreground red; list [ttk::style configure Accent.TButton] [ttk::style configure Accent.TButton -foreground] [ttk::style lookup Accent.TButton -foreground]", "{-foreground red} red red" },
         .{ "ttk::style map Accent.TButton -foreground {active blue disabled gray}; list [ttk::style map Accent.TButton] [ttk::style lookup Accent.TButton -foreground active]", "{-foreground {active blue disabled gray}} blue" },
@@ -185,7 +185,7 @@ test "ttk: theme use classic and back" {
     try t.expectEqualStrings("Button.highlight -sticky nswe -children {Button.border -sticky nswe -border 1 -children {Button.padding -sticky nswe -children {Button.label -sticky nswe}}}", try h.eval("ttk::style layout TButton"));
     try t.expectEqualStrings("-highlightcolor {focus black} -foreground {disabled #a3a3a3} -background {disabled #d9d9d9 active #ececec}", try h.eval("ttk::style map ."));
     _ = try h.eval("ztk::style theme modern; update");
-    try t.expectEqualStrings("default", try h.eval("ttk::style theme use"));
+    try t.expectEqualStrings("modern", try h.eval("ttk::style theme use"));
     try t.expect(std.meta.eql(modern_bg, k.style.background));
     try t.expectEqualStrings("bad theme \"x\": must be ember, modern, classic, pixel, mono, phosphor, or blueprint", try h.evalError("ztk::style theme x"));
     try t.expectEqualStrings("ember modern classic pixel mono phosphor blueprint", try h.eval("ztk::style themes"));
@@ -403,4 +403,27 @@ test "ttk::labelframe: the frame manages the widget of -labelwidget" {
         .{ "toplevel .lf.top; .lf configure -labelwidget .lf.top", "can't add .lf.top as slave of .lf" },
         .{ ".lf configure -labelwidget .nosuchwindow", "bad window path name \".nosuchwindow\"" },
     });
+}
+
+test "ttk themes: default, clam, and alt have the geometry of Tk, and an app starts in ember" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The harness starts in `modern`; the program starts in Ember
+    // (`App.init` with `.ember`).
+    try t.expectEqualStrings("modern", try h.eval("ttk::style theme use"));
+    // Tk's ttk entry-3.1: the text starts 3 pixels in, the border and
+    // the padding, in each theme of Tk.
+    for ([_][]const u8{ "default", "clam", "alt", "classic" }) |name| {
+        const set = try std.fmt.allocPrint(t.allocator, "set th {s}", .{name});
+        defer t.allocator.free(set);
+        _ = try h.eval(set);
+        const script = "destroy .e; ttk::style theme use $th; pack [ttk::entry .e -font TkFixedFont -width 20]; update; " ++
+            "list [ztk::style theme] [lrange [.e bbox 0] 0 1] [expr {[winfo reqwidth .e] - 20 * [font measure TkFixedFont 0]}]";
+        const want = try std.fmt.allocPrint(t.allocator, "{s} {{3 3}} 6", .{name});
+        defer t.allocator.free(want);
+        try t.expectEqualStrings(want, try h.eval(script));
+    }
+    _ = try h.eval("ztk::style theme modern");
+    try t.expectEqualStrings("modern", try h.eval("ttk::style theme use"));
 }
