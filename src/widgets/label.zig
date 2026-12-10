@@ -14,6 +14,7 @@ const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const anim = @import("../anim.zig");
 const options = @import("../options.zig");
+const varlink = @import("../varlink.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const App = @import("../app.zig").App;
@@ -234,7 +235,7 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                     // The interpreter keeps the value: a copy in its memory,
                     // so the value lives after the widget frees its options.
                     // A `ttk` widget leaves a missing variable as it is and shows `-text`.
-                    if (missing and !w.class.ttk) try it.setVar(new_name, .{ .str = try it.alloc().dupe(u8, textOption(w)) });
+                    if (missing and !w.class.ttk) try varlink.write(w, new_name, textOption(w));
                     if (w.life == .dead) return;
                     // BasePostConfigure (ttkButton.c) runs TextVariableChanged: a missing
                     // variable gives the empty text, and `-text` becomes empty.
