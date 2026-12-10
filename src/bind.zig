@@ -109,7 +109,9 @@ const Past = struct {
     detail: u32,
     mods: event.Mods,
     count: u8,
-    widget: *const Widget,
+    /// The serial of the widget (`Widget.serial`): a new widget can get
+    /// the memory of a destroyed one, but never its serial.
+    widget: u64,
 };
 
 /// The last events that `deliver` got, for the sequences.
@@ -122,7 +124,7 @@ pub const History = struct {
     cur: ?u64 = null,
 
     fn push(h: *History, ev: *const WidgetEvent) u64 {
-        h.ring[@intCast(h.n % h.ring.len)] = .{ .type = ev.type, .detail = detailOf(ev), .mods = ev.mods, .count = ev.count, .widget = ev.widget };
+        h.ring[@intCast(h.n % h.ring.len)] = .{ .type = ev.type, .detail = detailOf(ev), .mods = ev.mods, .count = ev.count, .widget = ev.widget.serial };
         h.n += 1;
         return h.n - 1;
     }
@@ -147,7 +149,7 @@ const Step = enum { fit, skip, stop };
 
 /// Compares an event of the history with a pattern of a prefix.
 fn step(p: Pattern, r: Past, w: *const Widget) Step {
-    if (r.widget != w) return .stop;
+    if (r.widget != w.serial) return .stop;
     if (r.type != p.type) {
         if (isKeyType(p.type) and isButtonType(r.type)) return .stop;
         if (isButtonType(p.type) and isKeyType(r.type)) return .stop;

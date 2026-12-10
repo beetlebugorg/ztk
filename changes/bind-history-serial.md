@@ -1,0 +1,1 @@
+- **Event sequences after a destroy:** the history of events for `bind` sequences keeps the serial of each widget, not its address. A new widget at the memory of a destroyed one no longer continues its sequences, so two presses on a new `.t.f` match `<Button-1><Button-1>` as in wish (#1997).
