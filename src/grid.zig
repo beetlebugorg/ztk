@@ -67,22 +67,8 @@ fn ceilDiv(a: i32, b: i32) i32 {
     return @divTrunc(a + b - 1, b);
 }
 
-/// Adds `extra` to `size[0..n]`. The share of a line is the running sum
-/// of the weights times `extra`, divided by the total weight. With a total
-/// weight of 0, each line has the weight 1.
-fn spread(size: []i32, lines: []const Line, extra: i32) void {
-    var total: i64 = 0;
-    for (lines) |l| total += l.weight;
-    const equal = total == 0;
-    if (equal) total = @intCast(lines.len);
-    var run: i64 = 0;
-    var done: i64 = 0;
-    for (size, lines) |*s, l| {
-        run += if (equal) 1 else l.weight;
-        const cut = @divTrunc(run * extra, total);
-        s.* += @intCast(cut - done);
-        done = cut;
-    }
+fn weightOf(lines: []const Line, s: usize) i64 {
+    return @max(lines[s - 1].weight, 0);
 }
 
 fn uniformPass(size: []i32, lines: []const Line) void {
@@ -109,190 +95,215 @@ fn uniformPass(size: []i32, lines: []const Line) void {
 /// null, the result is the minimum layout. With `available`, the layout
 /// grows or shrinks to that size, as far as the weights allow. A
 /// container with at most 32 lines needs no allocation.
+///
+/// It follows ResolveConstraints and AdjustOffsets of Tk 8.6.16
+/// (generic/tkGrid.c): the minimum of each line from the items of one
+/// line, the uniform groups, then the bounds of each line end from the
+/// left (the least end that fits each item) and from the right (the most),
+/// and the ends between two fixed ends get the space by weight, a part at
+/// a time, so that no end passes its bound. The results of Tk depend on
+/// these steps and their rounding (grid-16.13 to 16.18), so they are the
+/// same here.
 pub fn solve(gpa: std.mem.Allocator, lines: []const Line, items: []const Item, available: ?i32, offsets: []i32) !void {
     const n = lines.len;
     std.debug.assert(offsets.len == n + 1);
-    var stack: [stack_lines * 2]i32 = undefined;
+    // Three arrays of n + 1 (index 0 is the end before line 0): the
+    // minimum size, the least end, and the most end of each line.
+    var stack: [(stack_lines + 1) * 3]i32 = undefined;
     var heap: []i32 = &.{};
     defer if (heap.len != 0) gpa.free(heap);
-    var size: []i32 = undefined;
-    var has_item: []i32 = undefined;
+    var buf: []i32 = undefined;
     if (n <= stack_lines) {
-        size = stack[0..n];
-        has_item = stack[stack_lines..][0..n];
+        buf = stack[0 .. (n + 1) * 3];
     } else {
-        heap = try gpa.alloc(i32, n * 2);
-        size = heap[0..n];
-        has_item = heap[n..];
+        heap = try gpa.alloc(i32, (n + 1) * 3);
+        buf = heap;
     }
-    // Step 1: the minimum of each line.
-    for (size, has_item, lines) |*s, *h, l| {
-        s.* = num.px(@max(l.minsize, 0));
-        h.* = 0;
-    }
-    var max_span: u16 = 1;
+    const ms = buf[0 .. n + 1];
+    const mo = buf[n + 1 .. 2 * (n + 1)];
+    const xo = buf[2 * (n + 1) ..];
+    // Step 1: the minimum of each line, from its minsize and the items
+    // of that line alone with the pad of the line.
+    ms[0] = 0;
+    for (lines, 1..) |l, s| ms[s] = num.px(@max(l.minsize, 0));
     for (items) |it| {
-        max_span = @max(max_span, it.span);
-        if (it.span == 1) has_item[it.first] = @max(has_item[it.first], num.px(it.size));
-    }
-    for (size, has_item, lines) |*s, h, l| {
-        if (h > 0) s.* = @max(s.*, num.add(h, l.pad));
+        if (it.span != 1 or it.first >= n) continue;
+        const s: usize = @as(usize, it.first) + 1;
+        ms[s] = @max(ms[s], num.add(num.px(it.size), lines[it.first].pad));
     }
     // Step 2: the uniform groups.
-    uniformPass(size, lines);
-    // Step 3: the items that span lines. `base` is the layout of the
-    // single items, as end offsets. `end` starts as `base` and rises to
-    // meet each span, the smaller spans first and, for equal spans, in the
-    // order of the items.
-    if (max_span > 1) {
-        var base: []i32 = undefined;
-        var end: []i32 = undefined;
-        var buf: [stack_lines * 2]i32 = undefined;
-        var buf_heap: []i32 = &.{};
-        defer if (buf_heap.len != 0) gpa.free(buf_heap);
-        if (n <= stack_lines) {
-            base = buf[0..n];
-            end = buf[stack_lines..][0..n];
-        } else {
-            buf_heap = try gpa.alloc(i32, n * 2);
-            base = buf_heap[0..n];
-            end = buf_heap[n..];
-        }
-        var run_sum: i32 = 0;
-        for (size, base, end) |sz, *b, *e| {
-            run_sum = num.add(run_sum, sz);
-            b.* = run_sum;
-            e.* = run_sum;
-        }
-        var span: u16 = 2;
-        while (span <= max_span) : (span += 1) {
-            for (items) |it| {
-                if (it.span != span) continue;
-                raiseSpan(lines, base, end, it);
-            }
-        }
-        var prev: i32 = 0;
-        for (size, end) |*sz, e| {
-            sz.* = e - prev;
-            prev = e;
-        }
-    }
-    // The sum of all lines stays in the pixel range, so each offset below does too.
-    var total: i32 = 0;
-    for (size) |*s| {
-        s.* = @min(s.*, num.max_px - total);
-        total += s.*;
-    }
-    // Step 4: fit to the space of the container.
-    if (available) |avail| {
-        const diff = num.px(avail) - total;
-        if (diff > 0) {
-            growIfWeighted(size, lines, diff);
-        } else if (diff < 0) try shrink(gpa, size, lines, -diff);
-    }
+    uniformPass(ms[1..], lines);
+    resolveEnds(ms, mo, xo, lines, items);
     offsets[0] = 0;
-    for (size, 0..) |s, i| offsets[i + 1] = num.add(offsets[i], s);
+    for (1..n + 1) |s| offsets[s] = @max(mo[s], offsets[s - 1]);
+    if (available) |avail| adjust(offsets, lines, num.px(avail), ms);
 }
 
-/// Raises the end offsets of the lines of one item that spans lines, so
-/// that the item fits. The extra space goes to the lines by weight, or
-/// equally when all their weights are 0. The proposal for each line starts
-/// from the layout of the single items.
-fn raiseSpan(lines: []const Line, base: []const i32, end: []i32, it: Item) void {
-    const f: usize = it.first;
-    const e = f + it.span - 1;
-    if (e >= base.len) return;
-    const start_end: i32 = if (f > 0) end[f - 1] else 0;
-    if (end[e] - start_end >= it.size) return;
-    const base_start: i32 = if (f > 0) base[f - 1] else 0;
-    const extra: i64 = it.size - (base[e] - base_start);
-    var total: i64 = 0;
-    for (lines[f .. e + 1]) |l| total += l.weight;
-    const equal = total == 0;
-    if (equal) total = it.span;
-    var run: i64 = 0;
-    for (f..e + 1) |k| {
-        run += if (equal) 1 else lines[k].weight;
-        const proposal: i64 = @as(i64, start_end) + (base[k] - base_start) + @divTrunc(run * extra, total);
-        end[k] = @max(end[k], num.px(proposal));
-    }
-    var k = e + 1;
-    while (k < end.len) : (k += 1) end[k] = @max(end[k], num.add(end[k - 1], base[k] - base[k - 1]));
-    k = 1;
-    while (k < end.len) : (k += 1) end[k] = @max(end[k], end[k - 1]);
+/// True when the item spans lines and ends at line end s - 1.
+fn endsAt(it: Item, n: usize, s: usize) bool {
+    return it.span > 1 and @as(usize, it.first) + it.span == s and s <= n;
 }
 
-/// Adds `extra` only when some line has a weight.
-fn growIfWeighted(size: []i32, lines: []const Line, extra: i32) void {
-    var total: i64 = 0;
-    for (lines) |l| total += l.weight;
-    if (total == 0) return;
-    spread(size, lines, extra);
-}
-
-/// The size below which a line does not shrink.
-fn floorOf(l: Line) i32 {
-    return @max(l.minsize, 0);
-}
-
-fn shrink(gpa: std.mem.Allocator, size: []i32, lines: []const Line, amount: i32) !void {
-    const n = size.len;
-    var active_buf: [stack_lines]bool = undefined;
-    var active: []bool = undefined;
-    var heap: []bool = &.{};
-    defer if (heap.len != 0) gpa.free(heap);
-    if (n > stack_lines) {
-        heap = try gpa.alloc(bool, n);
-        active = heap;
-    } else active = active_buf[0..n];
-    for (active, size, lines) |*a, s, l| a.* = l.weight > 0 and s > floorOf(l);
-    var rem: i64 = amount;
-    while (rem > 0) {
-        var total: i64 = 0;
-        for (active, lines) |a, l| if (a) {
-            total += l.weight;
+/// Steps 3 to 5 of ResolveConstraints: `mo` gets the end of each line.
+fn resolveEnds(ms: []i32, mo: []i32, xo: []i32, lines: []const Line, items: []const Item) void {
+    const n = lines.len;
+    mo[0] = 0;
+    xo[0] = 0;
+    // Step 3: the least end of each line, from the left.
+    var offset: i32 = 0;
+    for (1..n + 1) |s| {
+        mo[s] = num.add(ms[s], offset);
+        for (items) |it| if (endsAt(it, n, s)) {
+            mo[s] = @max(mo[s], num.add(num.px(it.size), mo[s - it.span]));
         };
-        if (total == 0) break;
-        var run: i64 = 0;
-        var done: i64 = 0;
-        var violated = false;
-        for (active, size, lines) |a, s, l| {
-            if (!a) continue;
-            run += l.weight;
-            const cut = @divTrunc(run * rem, total);
-            const sh = cut - done;
-            done = cut;
-            if (s - sh < floorOf(l)) violated = true;
+        offset = mo[s];
+    }
+    // Step 4: the most end of each line, from the right.
+    for (1..n + 1) |s| xo[s] = offset;
+    var slot: usize = n;
+    while (slot > 1) {
+        for (items) |it| if (endsAt(it, n, slot) and slot > it.span) {
+            const st = slot - it.span;
+            xo[st] = @min(xo[st], offset -| num.px(it.size));
+        };
+        offset -|= ms[slot];
+        slot -= 1;
+        if (xo[slot] < offset) offset = xo[slot] else xo[slot] = offset;
+    }
+    // Step 5: each run of ends with a range gets its space by weight.
+    // Each pass fixes at least one end. The bounds keep a script from
+    // holding the host in a loop.
+    var start: usize = 1;
+    var passes: u32 = 0;
+    while (start <= n and passes < 100_000) : (passes += 1) {
+        if (mo[start] >= xo[start]) {
+            start += 1;
+            continue;
         }
-        if (!violated) {
-            run = 0;
-            done = 0;
-            for (active, size, lines) |a, *s, l| {
-                if (!a) continue;
-                run += l.weight;
-                const cut = @divTrunc(run * rem, total);
-                s.* -= @intCast(cut - done);
-                done = cut;
+        var end = start + 1;
+        while (end <= n and mo[end] < xo[end]) end += 1;
+        if (end > n) end = n;
+        var total: i64 = 0;
+        var need: i64 = 0;
+        for (start..end + 1) |s| {
+            total += weightOf(lines, s);
+            need += ms[s];
+        }
+        var have: i64 = @as(i64, xo[end]) - mo[start - 1];
+        const no_weights = total == 0;
+        if (no_weights) total = @intCast(end - start + 1);
+        var tries: u32 = 0;
+        fit: while (tries < 10_000) : (tries += 1) {
+            var prev_min: i64 = mo[start - 1];
+            var prev_grow: i64 = 0;
+            var acc: i64 = 0;
+            for (start..end + 1) |s| {
+                const w: i64 = if (no_weights) 1 else weightOf(lines, s);
+                acc += w;
+                var grow = @divTrunc((have - need) * acc, total) - prev_grow;
+                prev_grow += grow;
+                if (w > 0 and prev_min + ms[s] + grow > xo[s]) {
+                    // The end of line s would pass its bound: give the run
+                    // only the space that keeps it there, and try again.
+                    grow = @as(i64, xo[s]) - ms[s] - prev_min;
+                    var nh = @divTrunc(grow * total, w);
+                    if (nh > total) nh = @divTrunc(nh, total) * total;
+                    if (nh <= 0) {
+                        nh = (have - need) - 1;
+                        if (nh > 3 * total) nh = @divTrunc(nh * 3, 4);
+                        if (nh > total) nh = @divTrunc(nh, total) * total;
+                        if (nh <= 0) nh = 1;
+                    }
+                    have = nh + need;
+                    continue :fit;
+                }
+                prev_min += ms[s] + grow;
+                if (prev_min < mo[s]) prev_min = mo[s];
             }
             break;
         }
-        // Clamp each line that would go below its minimum, then try again.
-        run = 0;
-        done = 0;
-        for (active, size, lines) |*a, *s, l| {
-            if (!a.*) continue;
-            run += l.weight;
-            const cut = @divTrunc(run * rem, total);
-            const sh = cut - done;
-            done = cut;
-            const floor = floorOf(l);
-            if (s.* - sh < floor) {
-                rem -= s.* - floor;
-                s.* = floor;
-                a.* = false;
-            }
+        var prev_grow: i64 = 0;
+        var acc: i64 = 0;
+        for (start..end + 1) |s| {
+            acc += if (no_weights) 1 else weightOf(lines, s);
+            const grow = @divTrunc((have - need) * acc, total) - prev_grow;
+            prev_grow += grow;
+            ms[s] = num.px(ms[s] + grow);
+            if (mo[s - 1] +| ms[s] > mo[s]) mo[s] = mo[s - 1] +| ms[s];
+        }
+        var s = end;
+        while (s > start) : (s -= 1) {
+            if (xo[s] -| ms[s] < xo[s - 1]) xo[s - 1] = xo[s] -| ms[s];
         }
     }
+}
+
+/// AdjustOffsets of Tk: the layout grows to `size` by weight, or shrinks
+/// by weight in rounds, and a line with a weight stops at its minsize.
+/// With no weight, the layout keeps its size. `temp` is scratch of n + 1.
+fn adjust(off: []i32, lines: []const Line, size: i32, temp: []i32) void {
+    const n = lines.len;
+    if (n == 0) return;
+    var diff: i64 = @as(i64, size) - off[n];
+    if (diff == 0) return;
+    var total: i64 = 0;
+    for (lines) |l| total += @max(l.weight, 0);
+    if (total == 0) return;
+    if (diff > 0) {
+        var w: i64 = 0;
+        var shift: i64 = 0;
+        for (lines, 1..) |l, s| {
+            w += @max(l.weight, 0);
+            shift = @divTrunc(diff * w, total);
+            off[s] = num.px(off[s] + shift);
+        }
+        return;
+    }
+    // The least size: the minsize of a line with a weight, the current
+    // size of a line with none.
+    var least: i64 = 0;
+    for (lines, 1..) |l, s| {
+        temp[s] = if (l.weight > 0) floorOf(l) else off[s] - off[s - 1];
+        least += temp[s];
+    }
+    if (size <= least) {
+        var o: i32 = 0;
+        for (1..n + 1) |s| {
+            o +|= temp[s];
+            off[s] = o;
+        }
+        return;
+    }
+    var rounds: u32 = 0;
+    while (diff < 0 and rounds < 100_000) : (rounds += 1) {
+        total = 0;
+        for (lines, 1..) |l, s| {
+            const current = off[s] - off[s - 1];
+            if (current > floorOf(l)) {
+                total += @max(l.weight, 0);
+                temp[s] = @max(l.weight, 0);
+            } else temp[s] = 0;
+        }
+        if (total == 0) break;
+        var new_diff = diff;
+        for (lines, 1..) |l, s| {
+            if (temp[s] == 0) continue;
+            const current = off[s] - off[s - 1];
+            const max_diff = @divTrunc(total * (floorOf(l) - current), temp[s]);
+            if (max_diff > new_diff) new_diff = max_diff;
+        }
+        var w: i64 = 0;
+        for (1..n + 1) |s| {
+            w += temp[s];
+            off[s] = num.px(off[s] + @divTrunc(new_diff * w, total));
+        }
+        diff -= new_diff;
+    }
+}
+
+/// The size below which a line with a weight does not shrink.
+fn floorOf(l: Line) i32 {
+    return @max(l.minsize, 0);
 }
 
 // ---- The data of a container ----
