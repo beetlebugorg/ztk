@@ -158,6 +158,12 @@ pub const Range = struct { first: []const u8, last: []const u8 };
 pub const InsertText = struct { index: []const u8, text: []const u8 };
 /// An item of a canvas or a treeview: an id or a tag.
 pub const Item = struct { item: []const u8 };
+/// The selection mode of `ztk::canvas select`: the tag of the selection,
+/// whether the handles show, and the rule of the marquee (enclosed,
+/// overlapping, or none).
+pub const CanvasSelect = struct { tag: ?[]const u8 = null, handles: ?bool = null, marquee: ?[]const u8 = null };
+/// A list of the IDs or the tags of canvas items, as a Tcl list.
+pub const Ids = struct { ids: []const u8 };
 /// A new item of a canvas: its kind, such as "rectangle", "oval",
 /// "line", "polygon", or "text", its coordinates as a Tcl list, such as
 /// "10 10 80 40", and some options.

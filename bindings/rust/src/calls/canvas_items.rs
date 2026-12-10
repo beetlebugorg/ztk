@@ -8,6 +8,37 @@ use crate::abi_gen::*;
 use crate::*;
 use std::ffi::{c_char, c_int, c_void};
 
+/// The selection mode of `ztk::canvas select`: the tag of the selection,
+/// whether the handles show, and the rule of the marquee (enclosed,
+/// overlapping, or none).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasSelect {
+    pub tag: Option<String>,
+    pub handles: Option<bool>,
+    pub marquee: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasSelect {
+    tag: *const c_char,
+    set_handles: bool,
+    handles: bool,
+    marquee: *const c_char,
+}
+
+impl CanvasSelect {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasSelect> {
+        let _ = u;
+        Ok(CCanvasSelect {
+            tag: keep.opt(&self.tag),
+            set_handles: self.handles.is_some(),
+            handles: self.handles.unwrap_or(false),
+            marquee: keep.opt(&self.marquee),
+        })
+    }
+}
+
 impl Widget {
     /// Adds a tag to the items of a search: withtag, above, or below an item (addtag).
     pub fn canvas_addtag(&self, tagname: &str, search: &str, item: &str) -> Result<()> {
@@ -259,6 +290,41 @@ impl Widget {
         self.canvas_clear_selection()
     }
 
+    /// Turns on the selection mode of a canvas: a click selects an item, a drag of the marquee selects items, and the handles move and scale them (ztk::canvas select).
+    pub fn canvas_editor_select(&self, o: CanvasSelect) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_canvas_editor_select(u, h, &c) })
+    }
+
+    /// Turns off the selection mode of a canvas (ztk::canvas select off).
+    pub fn canvas_editor_off(&self) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_canvas_editor_off(u, h) })
+    }
+
+    /// The IDs of the selected items of a canvas, as a Tcl list in the order of the display list (ztk::canvas selection).
+    pub fn canvas_editor_selection(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_editor_selection(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Makes the items of a list of IDs or tags the selection of a canvas; an empty list clears it (ztk::canvas selection set).
+    pub fn canvas_editor_selection_set(&self, ids: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let ids = keep.arg(ids);
+        check(u, unsafe { ztk_canvas_editor_selection_set(u, h, ids) })
+    }
+
     /// The kind of the first item, such as rectangle (type).
     pub fn canvas_type(&self, item: &str) -> Result<String> {
         let u = ui(self);
@@ -409,6 +475,10 @@ extern "C" {
     fn ztk_canvas_scan_mark(ui: *mut ZtkUi, w: u64, x: i64, y: i64) -> c_int;
     fn ztk_canvas_select_adjust(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char) -> c_int;
     fn ztk_canvas_clear_selection(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_canvas_editor_select(ui: *mut ZtkUi, w: u64, o: *const CCanvasSelect) -> c_int;
+    fn ztk_canvas_editor_off(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_canvas_editor_selection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_editor_selection_set(ui: *mut ZtkUi, w: u64, ids: *const c_char) -> c_int;
     fn ztk_canvas_type(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_image(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
     fn ztk_canvas_path_data(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;

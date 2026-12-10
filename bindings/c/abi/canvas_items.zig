@@ -14,6 +14,19 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
+pub const ztk_canvas_select_options = extern struct {
+    tag: ?[*:0]const u8 = null,
+    set_handles: bool = false,
+    handles: bool = false,
+    marquee: ?[*:0]const u8 = null,
+};
+
+pub fn canvas_selectPairs(ui: *Ui, o: *const ztk_canvas_select_options, ws: *Words) ztk.abi.Error!void {
+    if (o.tag) |s| try ws.pair("-tag", try words.own(ui, s));
+    if (o.set_handles) try ws.pair("-handles", .{ .int = @intFromBool(o.handles) });
+    if (o.marquee) |s| try ws.pair("-marquee", try words.own(ui, s));
+}
+
 export fn ztk_canvas_addtag(ui: *Ui, w: u64, tagname: [*:0]const u8, search: [*:0]const u8, item: [*:0]const u8) c_int {
     canvas_addtagRun(ui, w, tagname, search, item) catch |e| return ui.fail(e);
     return 0;
@@ -361,6 +374,64 @@ fn canvas_clear_selectionRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try out.add(.{ .str = "select" });
     try out.add(.{ .str = "clear" });
     try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_editor_select(ui: *Ui, w: u64, o: *const ztk_canvas_select_options) c_int {
+    canvas_editor_selectRun(ui, w, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_editor_selectRun(ui: *Ui, w: u64, o: *const ztk_canvas_select_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "select" });
+    try out.add(try path(ui, w));
+    try canvas_selectPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_canvas_editor_off(ui: *Ui, w: u64) c_int {
+    canvas_editor_offRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_editor_offRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "select" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "off" });
+    try ui.run(out.items());
+}
+
+export fn ztk_canvas_editor_selection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_editor_selectionRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_editor_selectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "selection" });
+    try out.add(try path(ui, w));
+    return ui.runText(out.items());
+}
+
+export fn ztk_canvas_editor_selection_set(ui: *Ui, w: u64, ids: [*:0]const u8) c_int {
+    canvas_editor_selection_setRun(ui, w, ids) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_editor_selection_setRun(ui: *Ui, w: u64, ids: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "selection" });
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "set" });
+    try out.add(try words.own(ui, ids));
+    try ui.run(out.items());
 }
 
 export fn ztk_canvas_type(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {

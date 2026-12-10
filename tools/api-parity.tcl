@@ -112,6 +112,7 @@ set covers {
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
     trayCreate ztk::tray dndDrag ztk::dnd titlebar ztk::titlebar
     debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene drawCreate ztk::draw
+    canvasEditorSelect ztk::canvas
 }
 set zigcmds {}
 foreach {fn cmd} $covers {

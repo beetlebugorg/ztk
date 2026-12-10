@@ -221,6 +221,9 @@ extern fn ztk_canvas_rotate(ui: *Ui, u64, *const anyopaque, f64, f64, f64) c_int
 extern fn ztk_canvas_scan_mark(ui: *Ui, u64, i64, i64) c_int;
 extern fn ztk_canvas_select_adjust(ui: *Ui, u64, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_canvas_clear_selection(ui: *Ui, u64) c_int;
+extern fn ztk_canvas_editor_select(ui: *Ui, u64, *const anyopaque) c_int;
+extern fn ztk_canvas_editor_off(ui: *Ui, u64) c_int;
+extern fn ztk_canvas_editor_selection_set(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_canvas_image(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_canvas_xview_moveto(ui: *Ui, u64, f64) c_int;
 extern fn ztk_canvas_xview_scroll(ui: *Ui, u64, i64, c_int) c_int;
@@ -456,6 +459,7 @@ extern fn ztk_canvas_canvasy(ui: *Ui, u64, i64, out: *f64) c_int;
 extern fn ztk_canvas_get_focus(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_gettags(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_index(ui: *Ui, u64, *const anyopaque, *const anyopaque, out: *i64) c_int;
+extern fn ztk_canvas_editor_selection(ui: *Ui, u64, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_type(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_path_data(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_canvas_paint_create(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
@@ -1681,444 +1685,459 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
             213 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_canvas_image(ui, a[0], @ptrFromInt(a[1]));
+                break :r ztk_canvas_editor_select(ui, a[0], @ptrFromInt(a[1]));
             },
             214 => r: {
-                if (a.len < 2) return ui.fail(error.BadArgument);
-                i += 3;
-                break :r ztk_canvas_xview_moveto(ui, a[0], @bitCast(a[1]));
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_canvas_editor_off(ui, a[0]);
             },
             215 => r: {
-                if (a.len < 3) return ui.fail(error.BadArgument);
-                i += 4;
-                break :r ztk_canvas_xview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_canvas_editor_selection_set(ui, a[0], @ptrFromInt(a[1]));
             },
             216 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
-                break :r ztk_canvas_yview_moveto(ui, a[0], @bitCast(a[1]));
+                break :r ztk_canvas_image(ui, a[0], @ptrFromInt(a[1]));
             },
             217 => r: {
-                if (a.len < 3) return ui.fail(error.BadArgument);
-                i += 4;
-                break :r ztk_canvas_yview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_canvas_xview_moveto(ui, a[0], @bitCast(a[1]));
             },
             218 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_text_delete(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_canvas_xview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
             },
             219 => r: {
-                if (a.len < 1) return ui.fail(error.BadArgument);
-                i += 2;
-                break :r ztk_text_edit_undo(ui, a[0]);
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_canvas_yview_moveto(ui, a[0], @bitCast(a[1]));
             },
             220 => r: {
-                if (a.len < 1) return ui.fail(error.BadArgument);
-                i += 2;
-                break :r ztk_text_edit_redo(ui, a[0]);
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_canvas_yview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
             },
             221 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
-                break :r ztk_text_insert(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+                break :r ztk_text_delete(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
             222 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_text_edit_undo(ui, a[0]);
+            },
+            223 => r: {
+                if (a.len < 1) return ui.fail(error.BadArgument);
+                i += 2;
+                break :r ztk_text_edit_redo(ui, a[0]);
+            },
+            224 => r: {
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_text_insert(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
+            },
+            225 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_set_mark_gravity(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
-            223 => r: {
+            226 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_mark_set(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
-            224 => r: {
+            227 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_text_peer_create(ui, a[0], @ptrFromInt(a[1]));
             },
-            225 => r: {
+            228 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_text_replace(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            226 => r: {
+            229 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_scan_mark(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
-            227 => r: {
+            230 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_text_see(ui, a[0], @ptrFromInt(a[1]));
             },
-            228 => r: {
+            231 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_text_sync(ui, a[0]);
             },
-            229 => r: {
+            232 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_text_tag_add(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            230 => r: {
+            233 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_set_tag(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
-            231 => r: {
+            234 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_text_insert_tagged(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            232 => r: {
+            235 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_text_xview_moveto(ui, a[0], @bitCast(a[1]));
             },
-            233 => r: {
+            236 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_xview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
             },
-            234 => r: {
+            237 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_text_yview_moveto(ui, a[0], @bitCast(a[1]));
             },
-            235 => r: {
+            238 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_text_yview_scroll(ui, a[0], @bitCast(a[1]), @truncate(@as(i64, @bitCast(a[2]))));
             },
-            236 => r: {
+            239 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_listbox_activate(ui, a[0], @ptrFromInt(a[1]));
             },
-            237 => r: {
+            240 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_listbox_set_item(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            238 => r: {
+            241 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_listbox_set_selection(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
-            239 => r: {
+            242 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_menu_add(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]));
             },
-            240 => r: {
+            243 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_menu_insert(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            241 => r: {
+            244 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_menu_clone(ui, a[0], @ptrFromInt(a[1]));
             },
-            242 => r: {
+            245 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_menu_set_entry(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            243 => r: {
+            246 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_menu_post(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
-            244 => r: {
+            247 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_menu_postcascade(ui, a[0], @ptrFromInt(a[1]));
             },
-            245 => r: {
+            248 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_menu_unpost(ui, a[0]);
             },
-            246 => r: {
+            249 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_panedwindow_set_pane(ui, a[0], @ptrFromInt(a[1]), @ptrFromInt(a[2]), @ptrFromInt(a[3]));
             },
-            247 => r: {
+            250 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 break :r ztk_wm_set_aspect(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
             },
-            248 => r: {
+            251 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_focusmodel(ui, a[0], @ptrFromInt(a[1]));
             },
-            249 => r: {
+            252 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_wm_forget(ui, a[0]);
             },
-            250 => r: {
+            253 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 break :r ztk_wm_set_grid(ui, a[0], @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]));
             },
-            251 => r: {
+            254 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_group(ui, a[0], a[1]);
             },
-            252 => r: {
+            255 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_iconbitmap(ui, a[0], @ptrFromInt(a[1]));
             },
-            253 => r: {
+            256 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_iconmask(ui, a[0], @ptrFromInt(a[1]));
             },
-            254 => r: {
+            257 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_iconname(ui, a[0], @ptrFromInt(a[1]));
             },
-            255 => r: {
+            258 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_iconphoto(ui, a[0], @ptrFromInt(a[1]));
             },
-            256 => r: {
+            259 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_wm_set_iconposition(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
-            257 => r: {
+            260 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_iconwindow(ui, a[0], a[1]);
             },
-            258 => r: {
+            261 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_wm_manage(ui, a[0]);
             },
-            259 => r: {
+            262 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_wm_set_maxsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
-            260 => r: {
+            263 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_wm_set_minsize(ui, a[0], @bitCast(a[1]), @bitCast(a[2]));
             },
-            261 => r: {
+            264 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_overrideredirect(ui, a[0], a[1] != 0);
             },
-            262 => r: {
+            265 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_positionfrom(ui, a[0], @ptrFromInt(a[1]));
             },
-            263 => r: {
+            266 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 break :r ztk_wm_set_resizable(ui, a[0], a[1] != 0, a[2] != 0);
             },
-            264 => r: {
+            267 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_sizefrom(ui, a[0], @ptrFromInt(a[1]));
             },
-            265 => r: {
+            268 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_wm_set_transient(ui, a[0], a[1]);
             },
-            266 => r: {
+            269 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_grid_remove(ui, a[0]);
             },
-            267 => r: {
+            270 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_grid_set_anchor(ui, a[0], @ptrFromInt(a[1]));
             },
-            268 => r: {
+            271 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_grid_set_propagate(ui, a[0], a[1] != 0);
             },
-            269 => r: {
+            272 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_pack_set_propagate(ui, a[0], a[1] != 0);
             },
-            270 => r: {
+            273 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_pack_append(ui, a[0], a[1]);
             },
-            271 => r: {
+            274 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_pack_before(ui, a[0], a[1]);
             },
-            272 => r: {
+            275 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_pack_after(ui, a[0], a[1]);
             },
-            273 => r: {
+            276 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_pack_unpack(ui, a[0]);
             },
-            274 => r: {
+            277 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tk_busy(ui, a[0], @ptrFromInt(a[1]));
             },
-            275 => r: {
+            278 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_tk_set_caret(ui, a[0], @ptrFromInt(a[1]));
             },
-            276 => r: {
+            279 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_tk_fontchooser_show(ui, a[0]);
             },
-            277 => r: {
+            280 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_font_load(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
-            278 => r: {
+            281 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_event_add(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
-            279 => r: {
+            282 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_event_delete(ui, @ptrFromInt(a[0]));
             },
-            280 => r: {
+            283 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_option_readfile(ui, @ptrFromInt(a[0]));
             },
-            281 => r: {
+            284 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_selection_handle(ui, a[0], @ptrFromInt(a[1]));
             },
-            282 => r: {
+            285 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_destroy_widget(ui, a[0]);
             },
-            283 => r: {
+            286 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_ios_app_root(ui, @ptrFromInt(a[0]));
             },
-            284 => r: {
+            287 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_ios_photos(ui, @ptrFromInt(a[0]));
             },
-            285 => r: {
+            288 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_android_app_root(ui, @ptrFromInt(a[0]));
             },
-            286 => r: {
+            289 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_android_photos(ui, @ptrFromInt(a[0]));
             },
-            287 => r: {
+            290 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_accessible_name(ui, a[0], @ptrFromInt(a[1]));
             },
-            288 => r: {
+            291 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_mac_dockmenu(ui, a[0]);
             },
-            289 => r: {
+            292 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 break :r ztk_mac_lookup(ui, a[0], @ptrFromInt(a[1]), @bitCast(a[2]), @bitCast(a[3]));
             },
-            290 => r: {
+            293 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_mac_tabbing(ui, a[0], @ptrFromInt(a[1]));
             },
-            291 => r: {
+            294 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_mac_titlebar(ui, a[0], @ptrFromInt(a[1]));
             },
-            292 => r: {
+            295 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_share_sheet_show(ui, @ptrFromInt(a[0]));
             },
-            293 => r: {
+            296 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_drop_target_register(ui, a[0], @ptrFromInt(a[1]));
             },
-            294 => r: {
+            297 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_drop_target_unregister(ui, a[0]);
             },
-            295 => r: {
+            298 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_wasm_run(ui, @ptrFromInt(a[0]));
             },
-            296 => r: {
+            299 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_win_backdrop(ui, a[0], @ptrFromInt(a[1]));
             },
-            297 => r: {
+            300 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_win_fileassoc_add(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
-            298 => r: {
+            301 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_win_fileassoc_remove(ui, @ptrFromInt(a[0]));
             },
-            299 => r: {
+            302 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 break :r ztk_win_jumplist(ui, @ptrFromInt(a[0]));
             },
-            300 => r: {
+            303 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 break :r ztk_win_thumbbar(ui, a[0], @ptrFromInt(a[1]));
             },
-            301 => r: {
+            304 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2134,7 +2153,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            302 => r: {
+            305 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2150,7 +2169,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            303 => r: {
+            306 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2166,7 +2185,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            304 => r: {
+            307 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2179,7 +2198,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            305 => r: {
+            308 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2192,7 +2211,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            306 => r: {
+            309 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2205,7 +2224,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            307 => r: {
+            310 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2218,7 +2237,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            308 => r: {
+            311 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2231,7 +2250,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            309 => r: {
+            312 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2244,7 +2263,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            310 => r: {
+            313 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2257,7 +2276,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            311 => r: {
+            314 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2270,7 +2289,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            312 => r: {
+            315 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2283,7 +2302,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            313 => r: {
+            316 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2296,7 +2315,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            314 => r: {
+            317 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2312,7 +2331,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            315 => r: {
+            318 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2328,7 +2347,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            316 => r: {
+            319 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2344,7 +2363,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            317 => r: {
+            320 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2360,7 +2379,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            318 => r: {
+            321 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2376,7 +2395,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            319 => r: {
+            322 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2392,7 +2411,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            320 => r: {
+            323 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2408,7 +2427,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            321 => r: {
+            324 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2424,7 +2443,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            322 => r: {
+            325 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2440,7 +2459,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            323 => r: {
+            326 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2456,7 +2475,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            324 => r: {
+            327 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2472,7 +2491,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            325 => r: {
+            328 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2488,7 +2507,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            326 => r: {
+            329 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2504,7 +2523,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            327 => r: {
+            330 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2520,7 +2539,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            328 => r: {
+            331 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2536,7 +2555,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            329 => r: {
+            332 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2552,7 +2571,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            330 => r: {
+            333 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2568,7 +2587,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            331 => r: {
+            334 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2584,7 +2603,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            332 => r: {
+            335 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2600,7 +2619,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            333 => r: {
+            336 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 const slot = a[4];
@@ -2616,7 +2635,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            334 => r: {
+            337 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -2632,7 +2651,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            335 => r: {
+            338 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 const slot = a[4];
@@ -2648,7 +2667,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            336 => r: {
+            339 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2664,7 +2683,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            337 => r: {
+            340 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2680,7 +2699,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            338 => r: {
+            341 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2693,7 +2712,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            339 => r: {
+            342 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2709,7 +2728,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            340 => r: {
+            343 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2722,7 +2741,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            341 => r: {
+            344 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2738,7 +2757,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            342 => r: {
+            345 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2754,7 +2773,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            343 => r: {
+            346 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2767,7 +2786,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            344 => r: {
+            347 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2783,7 +2802,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            345 => r: {
+            348 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2799,7 +2818,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            346 => r: {
+            349 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2812,7 +2831,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            347 => r: {
+            350 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2825,7 +2844,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            348 => r: {
+            351 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2841,7 +2860,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            349 => r: {
+            352 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2857,7 +2876,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            350 => r: {
+            353 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -2873,7 +2892,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            351 => r: {
+            354 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2889,7 +2908,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            352 => r: {
+            355 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2905,7 +2924,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            353 => r: {
+            356 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -2921,7 +2940,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            354 => r: {
+            357 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -2937,7 +2956,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            355 => r: {
+            358 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2953,7 +2972,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            356 => r: {
+            359 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -2969,7 +2988,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            357 => r: {
+            360 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -2985,7 +3004,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            358 => r: {
+            361 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3001,7 +3020,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            359 => r: {
+            362 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3014,7 +3033,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            360 => r: {
+            363 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3030,7 +3049,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            361 => r: {
+            364 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3046,7 +3065,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            362 => r: {
+            365 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3062,7 +3081,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            363 => r: {
+            366 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3078,7 +3097,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            364 => r: {
+            367 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3094,7 +3113,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            365 => r: {
+            368 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3110,7 +3129,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            366 => r: {
+            369 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3126,7 +3145,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            367 => r: {
+            370 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3139,7 +3158,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            368 => r: {
+            371 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 const slot = a[4];
@@ -3155,7 +3174,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            369 => r: {
+            372 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3171,7 +3190,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            370 => r: {
+            373 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3184,7 +3203,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            371 => r: {
+            374 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3200,7 +3219,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            372 => r: {
+            375 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3216,7 +3235,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            373 => r: {
+            376 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3232,7 +3251,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            374 => r: {
+            377 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3248,7 +3267,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            375 => r: {
+            378 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3264,7 +3283,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            376 => r: {
+            379 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3280,7 +3299,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            377 => r: {
+            380 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3296,7 +3315,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            378 => r: {
+            381 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3312,7 +3331,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            379 => r: {
+            382 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3328,7 +3347,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            380 => r: {
+            383 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3344,7 +3363,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            381 => r: {
+            384 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3360,7 +3379,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            382 => r: {
+            385 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3376,7 +3395,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            383 => r: {
+            386 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3392,7 +3411,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            384 => r: {
+            387 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3408,7 +3427,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            385 => r: {
+            388 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3424,7 +3443,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            386 => r: {
+            389 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3437,7 +3456,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            387 => r: {
+            390 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3450,7 +3469,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            388 => r: {
+            391 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3463,7 +3482,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            389 => r: {
+            392 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3476,7 +3495,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            390 => r: {
+            393 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3489,7 +3508,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            391 => r: {
+            394 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3505,7 +3524,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            392 => r: {
+            395 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3521,7 +3540,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            393 => r: {
+            396 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3534,7 +3553,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            394 => r: {
+            397 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3547,7 +3566,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            395 => r: {
+            398 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3563,7 +3582,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            396 => r: {
+            399 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3579,7 +3598,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            397 => r: {
+            400 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -3595,7 +3614,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            398 => r: {
+            401 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3611,7 +3630,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            399 => r: {
+            402 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3627,7 +3646,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            400 => r: {
+            403 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3643,7 +3662,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            401 => r: {
+            404 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3659,7 +3678,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            402 => r: {
+            405 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3672,7 +3691,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            403 => r: {
+            406 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3688,7 +3707,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            404 => r: {
+            407 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -3704,7 +3723,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            405 => r: {
+            408 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3720,7 +3739,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            406 => r: {
+            409 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3736,7 +3755,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            407 => r: {
+            410 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3749,7 +3768,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            408 => r: {
+            411 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -3765,7 +3784,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            409 => r: {
+            412 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3781,7 +3800,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            410 => r: {
+            413 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3797,7 +3816,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            411 => r: {
+            414 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3810,7 +3829,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            412 => r: {
+            415 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3826,7 +3845,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            413 => r: {
+            416 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3839,7 +3858,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            414 => r: {
+            417 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3852,7 +3871,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            415 => r: {
+            418 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3868,7 +3887,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            416 => r: {
+            419 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3884,7 +3903,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            417 => r: {
+            420 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -3897,7 +3916,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            418 => r: {
+            421 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -3910,7 +3929,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            419 => r: {
+            422 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3926,7 +3945,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            420 => r: {
+            423 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3942,7 +3961,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            421 => r: {
+            424 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3958,7 +3977,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            422 => r: {
+            425 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -3974,7 +3993,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            423 => r: {
+            426 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -3987,7 +4006,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            424 => r: {
+            427 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4000,7 +4019,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            425 => r: {
+            428 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4016,7 +4035,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            426 => r: {
+            429 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4032,7 +4051,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            427 => r: {
+            430 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4048,7 +4067,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            428 => r: {
+            431 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4064,7 +4083,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            429 => r: {
+            432 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4077,7 +4096,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            430 => r: {
+            433 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4090,7 +4109,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            431 => r: {
+            434 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4106,7 +4125,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            432 => r: {
+            435 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4122,7 +4141,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            433 => r: {
+            436 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 const slot = a[4];
@@ -4138,7 +4157,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            434 => r: {
+            437 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4154,7 +4173,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            435 => r: {
+            438 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4170,7 +4189,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            436 => r: {
+            439 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4186,7 +4205,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            437 => r: {
+            440 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4202,7 +4221,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            438 => r: {
+            441 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4218,7 +4237,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            439 => r: {
+            442 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4234,7 +4253,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            440 => r: {
+            443 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -4250,7 +4269,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            441 => r: {
+            444 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4266,7 +4285,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            442 => r: {
+            445 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4282,7 +4301,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            443 => r: {
+            446 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4295,7 +4314,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            444 => r: {
+            447 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4308,7 +4327,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            445 => r: {
+            448 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4324,7 +4343,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            446 => r: {
+            449 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4340,7 +4359,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            447 => r: {
+            450 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4353,7 +4372,23 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            448 => r: {
+            451 => r: {
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                const slot = a[1];
+                const res = results orelse return ui.fail(error.BadArgument);
+                if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
+                var out: [*]const u8 = undefined;
+                var out_len: usize = 0;
+                const rc = ztk_canvas_editor_selection(ui, a[0], &out, &out_len);
+                if (rc == 0) {
+                    const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
+                    res[slot] = @intFromPtr(copy.ptr);
+                    res[slot + 1] = copy.len;
+                }
+                break :r rc;
+            },
+            452 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4369,7 +4404,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            449 => r: {
+            453 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4385,7 +4420,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            450 => r: {
+            454 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4401,7 +4436,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            451 => r: {
+            455 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4417,7 +4452,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            452 => r: {
+            456 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4433,7 +4468,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            453 => r: {
+            457 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4449,7 +4484,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            454 => r: {
+            458 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4465,7 +4500,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            455 => r: {
+            459 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4481,7 +4516,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            456 => r: {
+            460 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4497,7 +4532,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            457 => r: {
+            461 => r: {
                 if (a.len < 5) return ui.fail(error.BadArgument);
                 i += 6;
                 const slot = a[4];
@@ -4510,7 +4545,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            458 => r: {
+            462 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4523,7 +4558,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            459 => r: {
+            463 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4536,7 +4571,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            460 => r: {
+            464 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4552,7 +4587,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            461 => r: {
+            465 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4568,7 +4603,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            462 => r: {
+            466 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4581,7 +4616,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            463 => r: {
+            467 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4597,7 +4632,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            464 => r: {
+            468 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4613,7 +4648,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            465 => r: {
+            469 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4629,7 +4664,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            466 => r: {
+            470 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4645,7 +4680,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            467 => r: {
+            471 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4658,7 +4693,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            468 => r: {
+            472 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4674,7 +4709,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            469 => r: {
+            473 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4690,7 +4725,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            470 => r: {
+            474 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4706,7 +4741,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            471 => r: {
+            475 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4722,7 +4757,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            472 => r: {
+            476 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4738,7 +4773,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            473 => r: {
+            477 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4751,7 +4786,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            474 => r: {
+            478 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4767,7 +4802,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            475 => r: {
+            479 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4780,7 +4815,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            476 => r: {
+            480 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4793,7 +4828,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            477 => r: {
+            481 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4809,7 +4844,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            478 => r: {
+            482 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4825,7 +4860,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            479 => r: {
+            483 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4841,7 +4876,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            480 => r: {
+            484 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4857,7 +4892,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            481 => r: {
+            485 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4870,7 +4905,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            482 => r: {
+            486 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4883,7 +4918,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            483 => r: {
+            487 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -4899,7 +4934,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            484 => r: {
+            488 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4915,7 +4950,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            485 => r: {
+            489 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -4931,7 +4966,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            486 => r: {
+            490 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4947,7 +4982,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            487 => r: {
+            491 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4963,7 +4998,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            488 => r: {
+            492 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4979,7 +5014,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            489 => r: {
+            493 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -4995,7 +5030,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            490 => r: {
+            494 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5011,7 +5046,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            491 => r: {
+            495 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5027,7 +5062,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            492 => r: {
+            496 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5040,7 +5075,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            493 => r: {
+            497 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5056,7 +5091,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            494 => r: {
+            498 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5069,7 +5104,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            495 => r: {
+            499 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5085,7 +5120,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            496 => r: {
+            500 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5098,7 +5133,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            497 => r: {
+            501 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -5114,7 +5149,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            498 => r: {
+            502 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5127,7 +5162,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            499 => r: {
+            503 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5140,7 +5175,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            500 => r: {
+            504 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -5153,7 +5188,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            501 => r: {
+            505 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5169,7 +5204,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            502 => r: {
+            506 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5185,7 +5220,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            503 => r: {
+            507 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5201,7 +5236,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            504 => r: {
+            508 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5217,7 +5252,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            505 => r: {
+            509 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5233,7 +5268,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            506 => r: {
+            510 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5249,7 +5284,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            507 => r: {
+            511 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -5262,7 +5297,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            508 => r: {
+            512 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5275,7 +5310,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            509 => r: {
+            513 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5291,7 +5326,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            510 => r: {
+            514 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5304,7 +5339,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            511 => r: {
+            515 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -5320,7 +5355,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            512 => r: {
+            516 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5336,7 +5371,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            513 => r: {
+            517 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5349,7 +5384,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            514 => r: {
+            518 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5362,7 +5397,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            515 => r: {
+            519 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5375,7 +5410,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            516 => r: {
+            520 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5388,7 +5423,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            517 => r: {
+            521 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5401,7 +5436,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            518 => r: {
+            522 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5417,7 +5452,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            519 => r: {
+            523 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5430,7 +5465,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            520 => r: {
+            524 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5446,7 +5481,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            521 => r: {
+            525 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5462,7 +5497,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            522 => r: {
+            526 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5478,7 +5513,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            523 => r: {
+            527 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5494,7 +5529,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            524 => r: {
+            528 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5510,7 +5545,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            525 => r: {
+            529 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5523,7 +5558,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            526 => r: {
+            530 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5536,7 +5571,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            527 => r: {
+            531 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5549,7 +5584,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            528 => r: {
+            532 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5562,7 +5597,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            529 => r: {
+            533 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5578,7 +5613,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            530 => r: {
+            534 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5594,7 +5629,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            531 => r: {
+            535 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5610,7 +5645,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            532 => r: {
+            536 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5626,7 +5661,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            533 => r: {
+            537 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5642,7 +5677,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            534 => r: {
+            538 => r: {
                 if (a.len < 4) return ui.fail(error.BadArgument);
                 i += 5;
                 const slot = a[3];
@@ -5658,7 +5693,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            535 => r: {
+            539 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5674,7 +5709,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            536 => r: {
+            540 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5690,7 +5725,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            537 => r: {
+            541 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5706,7 +5741,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            538 => r: {
+            542 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5722,7 +5757,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            539 => r: {
+            543 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5738,7 +5773,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            540 => r: {
+            544 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5754,7 +5789,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            541 => r: {
+            545 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5770,7 +5805,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            542 => r: {
+            546 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5786,7 +5821,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            543 => r: {
+            547 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5802,7 +5837,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            544 => r: {
+            548 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5815,7 +5850,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            545 => r: {
+            549 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5828,7 +5863,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            546 => r: {
+            550 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5841,7 +5876,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            547 => r: {
+            551 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5857,7 +5892,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            548 => r: {
+            552 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5870,7 +5905,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            549 => r: {
+            553 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5886,7 +5921,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            550 => r: {
+            554 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5902,7 +5937,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            551 => r: {
+            555 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5918,7 +5953,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            552 => r: {
+            556 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5934,7 +5969,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            553 => r: {
+            557 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5950,7 +5985,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            554 => r: {
+            558 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5966,7 +6001,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            555 => r: {
+            559 => r: {
                 if (a.len < 1) return ui.fail(error.BadArgument);
                 i += 2;
                 const slot = a[0];
@@ -5982,7 +6017,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            556 => r: {
+            560 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -5998,7 +6033,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            557 => r: {
+            561 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6014,7 +6049,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            558 => r: {
+            562 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6030,7 +6065,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            559 => r: {
+            563 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6046,7 +6081,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            560 => r: {
+            564 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6062,7 +6097,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            561 => r: {
+            565 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6078,7 +6113,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            562 => r: {
+            566 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6094,7 +6129,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            563 => r: {
+            567 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6110,7 +6145,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            564 => r: {
+            568 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6126,7 +6161,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            565 => r: {
+            569 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6142,7 +6177,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            566 => r: {
+            570 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6158,7 +6193,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            567 => r: {
+            571 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6174,7 +6209,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            568 => r: {
+            572 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6190,7 +6225,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            569 => r: {
+            573 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6206,7 +6241,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            570 => r: {
+            574 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6222,7 +6257,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            571 => r: {
+            575 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6238,7 +6273,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            572 => r: {
+            576 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6254,7 +6289,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            573 => r: {
+            577 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6270,7 +6305,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            574 => r: {
+            578 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6286,7 +6321,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            575 => r: {
+            579 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6302,7 +6337,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            576 => r: {
+            580 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6318,7 +6353,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            577 => r: {
+            581 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6334,7 +6369,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            578 => r: {
+            582 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6350,7 +6385,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            579 => r: {
+            583 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6366,7 +6401,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            580 => r: {
+            584 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6382,7 +6417,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            581 => r: {
+            585 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6398,7 +6433,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            582 => r: {
+            586 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6414,7 +6449,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            583 => r: {
+            587 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6430,7 +6465,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            584 => r: {
+            588 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6446,7 +6481,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            585 => r: {
+            589 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6462,7 +6497,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            586 => r: {
+            590 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6478,7 +6513,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            587 => r: {
+            591 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6494,7 +6529,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            588 => r: {
+            592 => r: {
                 if (a.len < 3) return ui.fail(error.BadArgument);
                 i += 4;
                 const slot = a[2];
@@ -6510,7 +6545,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            589 => r: {
+            593 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];
@@ -6526,7 +6561,7 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 }
                 break :r rc;
             },
-            590 => r: {
+            594 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
                 i += 3;
                 const slot = a[1];

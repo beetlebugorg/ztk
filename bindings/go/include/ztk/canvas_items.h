@@ -13,6 +13,16 @@
 extern "C" {
 #endif
 
+/* The selection mode of `ztk::canvas select`: the tag of the selection,
+ * whether the handles show, and the rule of the marquee (enclosed,
+ * overlapping, or none). */
+typedef struct {
+    const char *tag;
+    bool set_handles;
+    bool handles;
+    const char *marquee;
+} ztk_canvas_select_options;
+
 /* Adds a tag to the items of a search: withtag, above, or below an item
  * (addtag). */
 int ztk_canvas_addtag(ztk_ui *ui, ztk_widget w, const char *tagname, const char *search, const char *item);
@@ -95,6 +105,22 @@ int ztk_canvas_select_adjust(ztk_ui *ui, ztk_widget w, const char *item, const c
 int ztk_canvas_clear_selection(ztk_ui *ui, ztk_widget w);
 /* The old name of ztk_canvas_clear_selection, for one release. */
 ZTK_DEPRECATED("use ztk_canvas_clear_selection") int ztk_canvas_select_clear(ztk_ui *ui, ztk_widget w);
+
+/* Turns on the selection mode of a canvas: a click selects an item, a drag
+ * of the marquee selects items, and the handles move and scale them
+ * (ztk::canvas select). */
+int ztk_canvas_editor_select(ztk_ui *ui, ztk_widget w, const ztk_canvas_select_options *opts);
+
+/* Turns off the selection mode of a canvas (ztk::canvas select off). */
+int ztk_canvas_editor_off(ztk_ui *ui, ztk_widget w);
+
+/* The IDs of the selected items of a canvas, as a Tcl list in the order of
+ * the display list (ztk::canvas selection). */
+int ztk_canvas_editor_selection(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* Makes the items of a list of IDs or tags the selection of a canvas; an
+ * empty list clears it (ztk::canvas selection set). */
+int ztk_canvas_editor_selection_set(ztk_ui *ui, ztk_widget w, const char *ids);
 
 /* The kind of the first item, such as rectangle (type). */
 int ztk_canvas_type(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
