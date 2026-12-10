@@ -419,6 +419,8 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             var ran = false;
             while (try app.loop.runIdle()) ran = true;
             if (round > 0 and !ran) break;
+            // Tk maps a new toplevel at idle time.
+            for (app.tops.items) |t| @import("layout.zig").mapTop(t);
             if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
             // Each other toplevel gets its geometry too, as the idle
             // geometry update of Tk does. A binding can add or remove one.
@@ -545,7 +547,15 @@ fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
                     break;
                 }
             }
-            if (shown) return Value.empty;
+            if (shown) {
+                // The map of an embedded toplevel needs more frames: its
+                // container takes the size of its request, which can move
+                // the layout again. Frame until one draws nothing, with a
+                // bound for a layout that does not settle.
+                var extra: u8 = 0;
+                while (extra < 8 and app.frameAll()) : (extra += 1) {}
+                return Value.empty;
+            }
             const worked = try app.doOneEvent(true);
             if (!worked and !app.canWait()) return waitForever(it, "visibility", path);
         }

@@ -54,7 +54,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
 };
 
-pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .paint = paintFrame, .extra_insets = extraInsets, .arrange_extra = arrangeLabel, .deinit = deinit };
+pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .req_floor = floor, .paint = paintFrame, .extra_insets = extraInsets, .arrange_extra = arrangeLabel, .deinit = deinit };
 
 fn text(w: *const Widget) []const u8 {
     const s = options.get(w, "-text");
@@ -66,7 +66,7 @@ fn labelStyle(w: *Widget) style_mod.Style {
     var st = w.app.styles.compute(w, "label", &w.style, w.app.env);
     // A -font or -foreground of the script is the font and the color of the title.
     const f = options.get(w, "-font");
-    if (f.set) if (@import("../text/font.zig").Fonts.parseTk(f.text, st.font, w.app.scaling)) |d| {
+    if (f.set) if (@import("../fontcmd.zig").parse(w.app, f.text, st.font)) |d| {
         st.font = d;
     };
     const c = options.get(w, "-foreground");
@@ -74,15 +74,40 @@ fn labelStyle(w: *Widget) style_mod.Style {
     return st;
 }
 
-/// The size of the title with its insets, or zero with no title. The
-/// title is the widget of `-labelwidget`, else the text.
+/// The gap between the title and the border along the side, as
+/// LABELMARGIN of tkFrame.c.
+const label_margin: i32 = 4;
+
+/// The size of the title: labelReqWidth and labelReqHeight of
+/// FrameWorldChanged (generic/tkFrame.c, tag core-8-6-16). The title is
+/// the widget of `-labelwidget`, which asks for its own size, else the
+/// text with the insets of the part `::label` (in the classic theme
+/// 1 pixel at each side, LABELSPACING in Tk). Zero with no title.
 fn titleSize(w: *Widget) geom.Size {
     const lw = labelWidget(w);
     if (lw == null and text(w).len == 0) return .{ .w = 0, .h = 0 };
+    if (lw) |c| return c.req;
     const st = labelStyle(w);
     const ins = paint.insets(&st);
-    const ts = if (lw) |c| c.req else paint.textSize(w.app, text(w), st.font);
+    const ts = paint.textSize(w.app, text(w), st.font);
     return .{ .w = ts.w + ins.horizontal(), .h = ts.h + ins.vertical() };
+}
+
+/// The highlight width and the border width of the frame, in pixels.
+fn hlBw(w: *Widget) struct { hl: i32, bw: i32 } {
+    w.app.ensureStyle(w);
+    const h = options.get(w, "-highlightthickness").value;
+    var bw: i32 = 0;
+    for (w.style.border_width) |v| bw = @max(bw, paint.ceilPx(v));
+    return .{ .hl = if (h == .pixels) @max(h.pixels, 0) else 0, .bw = bw };
+}
+
+/// The room along the side that the title keeps from the corner: padding
+/// of ComputeFrameGeometry (generic/tkFrame.c): the highlight width, and
+/// with a border, the border width and LABELMARGIN.
+fn alongPad(w: *Widget) i32 {
+    const v = hlBw(w);
+    return v.hl + if (v.bw > 0) v.bw + label_margin else 0;
 }
 
 // ---- The widget of -labelwidget ----
@@ -180,6 +205,9 @@ fn deinit(w: *Widget) void {
 }
 
 /// The place of a title of size `size` in the frame, by `-labelanchor`.
+/// A widget of `-labelwidget` follows ComputeFrameGeometry (generic/
+/// tkFrame.c): it sits `hl` from the edge across the side, and
+/// `alongPad` from the corner along it.
 fn titleRect(w: *Widget, size: geom.Size) geom.Rect {
     const ts = titleSize(w);
     const gw = w.geom.w;
@@ -191,8 +219,12 @@ fn titleRect(w: *Widget, size: geom.Size) geom.Rect {
         'e' => .{ .x = gw - ts.w, .y = 0, .w = ts.w, .h = gh },
         else => .{ .x = 0, .y = 0, .w = gw, .h = ts.h },
     };
-    const ins = paint.insets(&labelStyle(w));
-    const inner: geom.Rect = .{ .x = band.x + ins.left, .y = band.y + ins.top, .w = band.w - ins.horizontal(), .h = band.h - ins.vertical() };
+    const hb = hlBw(w);
+    const ap = alongPad(w);
+    const inner: geom.Rect = switch (word[0]) {
+        'w', 'e' => .{ .x = band.x + hb.hl, .y = band.y + ap, .w = band.w - 2 * hb.hl, .h = band.h - 2 * ap },
+        else => .{ .x = band.x + ap, .y = band.y + hb.hl, .w = band.w - 2 * ap, .h = band.h - 2 * hb.hl },
+    };
     const along: u8 = if (word.len > 1) word[1] else 'c';
     var r: geom.Rect = .{ .x = inner.x, .y = inner.y, .w = size.w, .h = size.h };
     switch (word[0]) {
@@ -221,30 +253,46 @@ fn side(w: *const Widget) u8 {
     return anchorWord(w)[0];
 }
 
+/// The title sits on the border, so the border width counts in its band.
 fn extraInsets(w: *Widget) geom.Insets {
     const ts = titleSize(w);
+    w.app.ensureStyle(w);
+    const bw = w.style.border_width;
     return switch (side(w)) {
-        's' => .{ .bottom = ts.h },
-        'w' => .{ .left = ts.w },
-        'e' => .{ .right = ts.w },
-        else => .{ .top = ts.h },
+        's' => .{ .bottom = @max(ts.h - paint.ceilPx(bw[2]), 0) },
+        'w' => .{ .left = @max(ts.w - paint.ceilPx(bw[3]), 0) },
+        'e' => .{ .right = @max(ts.w - paint.ceilPx(bw[1]), 0) },
+        else => .{ .top = @max(ts.h - paint.ceilPx(bw[0]), 0) },
     };
 }
 
 fn measure(w: *Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
-    var size: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
-    // The title fits in the width of a title above or below the box, and
-    // in the height of a title at its side.
-    const ts = titleSize(w);
-    if (ts.w > 0 or ts.h > 0) {
-        switch (side(w)) {
-            'w', 'e' => size.h = @max(size.h, num.add(ts.h, paint.insets(&w.style).vertical())),
-            else => size.w = @max(size.w, num.add(ts.w, paint.insets(&w.style).horizontal())),
-        }
+    const size: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    const fl = floor(w);
+    return .{ .w = @max(size.w, fl.w), .h = @max(size.h, fl.h) };
+}
+
+/// The least size of the frame: SetMinimumRequestSize at the end of
+/// FrameWorldChanged (generic/tkFrame.c, tag core-8-6-16). The title and
+/// twice `alongPad` along its side, and the title and `hl + bw` across.
+/// The padx and pady of the style do not count.
+fn floor(w: *Widget) geom.Size {
+    var ts = titleSize(w);
+    if (ts.w == 0 and ts.h == 0) return .{};
+    const hb = hlBw(w);
+    const pad = 2 * alongPad(w);
+    // FrameWorldChanged raises the size across the title to the border
+    // width, so a small title keeps room for a thick border.
+    switch (side(w)) {
+        'w', 'e' => ts.w = @max(ts.w, hb.bw),
+        else => ts.h = @max(ts.h, hb.bw),
     }
-    return size;
+    return switch (side(w)) {
+        'w', 'e' => .{ .w = num.add(ts.w, hb.hl + hb.bw), .h = num.add(ts.h, pad) },
+        else => .{ .w = num.add(ts.w, pad), .h = num.add(ts.h, hb.hl + hb.bw) },
+    };
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {

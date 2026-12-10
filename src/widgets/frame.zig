@@ -50,7 +50,12 @@ fn paintBox(w: *widget.Widget, b: *scene.Builder) anyerror!void {
 fn measure(w: *widget.Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
-    return .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    const sz: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    // FrameWorldChanged (generic/tkFrame.c, tag core-8-6-16) calls
+    // Tk_GeometryRequest only when a size is above 0, so a size of 0 by 0
+    // makes no request: the old request stays.
+    if (sz.w <= 0 and sz.h <= 0) return w.req;
+    return sz;
 }
 
 fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
@@ -87,6 +92,13 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
         } else if (std.mem.eql(u8, name, "-container")) {
             if (isContainer(w)) @import("../xembed.zig").container(w);
+        } else if (std.mem.eql(u8, name, "-screen")) {
+            // There is one display, the one that `winfo screen` gives, so
+            // `:0` and `:0.0` connect. As GetScreen of generic/tkWindow.c
+            // does, any other name fails with the code TK DISPLAY CONNECT.
+            // An empty name is the default display (skipped above).
+            if (!std.mem.eql(u8, v, ":0") and !std.mem.eql(u8, v, ":0.0"))
+                return it.failCode("TK DISPLAY CONNECT", "couldn't connect to display \"{s}\"", .{v});
         } else if (std.mem.eql(u8, name, "-visual")) {
             try checkVisual(w, v);
         } else if (std.mem.eql(u8, name, "-use")) {

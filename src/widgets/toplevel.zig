@@ -68,7 +68,11 @@ fn paintBox(w: *widget.Widget, b: *scene.Builder) anyerror!void {
 fn measure(w: *widget.Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
-    return .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    const sz: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    // As FrameWorldChanged of generic/tkFrame.c, a size of 0 by 0 makes no request: the old request stays.
+    // The first request of a toplevel is 200 by 200 (`created`).
+    if (sz.w <= 0 and sz.h <= 0) return w.req;
+    return sz;
 }
 
 fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
@@ -87,6 +91,11 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
 
 fn init(w: *widget.Widget) anyerror!void {
     try openWindow(w);
+    // TkCreateFrame (generic/tkFrame.c, tag core-8-6-16) gives a new
+    // toplevel the request 200 by 200, so that the window looks right when
+    // it asks for no size. The request stays until content or an option
+    // changes it. `wm manage` of a frame keeps its own request.
+    @import("../layout.zig").setReq(w, .{ .w = 200, .h = 200 });
 }
 
 /// Makes the window and the render thread of a toplevel other than ".",
@@ -110,7 +119,9 @@ pub fn openWindow(w: *widget.Widget) !void {
     errdefer app.gpa.destroy(t);
     try app.tops.append(app.gpa, w);
     w.data = t;
-    w.mapped = true;
+    // As in Tk, a new toplevel is not mapped until the map at idle time
+    // (`layout.mapTop`, from the frame and from `update`).
+    w.mapped = false;
     // A new window goes on top of the stacking order.
     app.restack(w, true);
     w.geom = .{ .w = win.size.w, .h = win.size.h };

@@ -20,7 +20,7 @@ const App = @import("app.zig").App;
 const Widget = widget_mod.Widget;
 const Style = style_mod.Style;
 
-fn ceilPx(v: f32) i32 {
+pub fn ceilPx(v: f32) i32 {
     return num.pxCeil(@max(v, 0));
 }
 
