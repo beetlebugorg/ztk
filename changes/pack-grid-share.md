@@ -1,0 +1,1 @@
+- **pack and grid:** pack and grid share a container while one of them does not propagate, as in Tk. Turning the propagation on while both have content gives the error of Tk (packgrid.test 18 of 18).

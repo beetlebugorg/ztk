@@ -43,6 +43,9 @@ pub const Manager = struct {
     /// The container of a managed widget. It differs from the parent
     /// after `-in`.
     container_of: ?*const fn (w: *const Widget) ?*Widget = null,
+    /// True for pack and grid: two such managers can share a container
+    /// while one of them does not propagate.
+    shares: bool = false,
 };
 
 /// The space that the border and the padding of a container take, in
@@ -231,6 +234,7 @@ fn measureNode(w: *Widget) void {
     flex.sync(w);
     if (size.w > 0 or size.h > 0 or !hasContent(w) or propagates(w)) setReq(w, size);
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
+    if (w.shared_manager) |m| m.measure(w);
     if (w.req.w != old.w or w.req.h != old.h) {
         w.dirty.layout = true;
         if (w.parent) |p| {
@@ -265,6 +269,10 @@ fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
             w.app.arrange_count += 1;
             changed.* = true;
         }
+        if (w.shared_manager) |m| {
+            m.arrange(w);
+            changed.* = true;
+        }
         if (w.placed.items.len > 0) {
             place.arrange(w);
             changed.* = true;
@@ -294,27 +302,90 @@ pub fn run(top: *Widget) bool {
     return changed;
 }
 
-/// True when the manager of the container has content in it.
+/// True when a manager of the container has content in it.
 pub fn hasContent(w: *const Widget) bool {
-    if (w.container_manager) |m| if (m.has_content) |f| return f(w);
-    return false;
+    return contentOf(w, w.container_manager) or contentOf(w, w.shared_manager);
+}
+
+fn contentOf(w: *const Widget, m: ?*const Manager) bool {
+    const x = m orelse return false;
+    const f = x.has_content orelse return false;
+    return f(w);
+}
+
+fn propagatesOf(w: *const Widget, m: *const Manager) bool {
+    const f = m.propagates orelse return true;
+    return f(w);
 }
 
 /// True when the content of the container sets its requested size.
 pub fn propagates(w: *const Widget) bool {
-    if (!hasContent(w)) return false;
-    if (w.container_manager) |m| if (m.propagates) |f| return f(w);
-    return true;
+    for ([_]?*const Manager{ w.container_manager, w.shared_manager }) |m| {
+        if (contentOf(w, m) and propagatesOf(w, m.?)) return true;
+    }
+    return false;
 }
 
-/// Makes `m` the manager of the content of `c`. Another manager with
+/// The data of the manager `m` in the container `c`, from either slot.
+pub fn dataOf(c: *const Widget, m: *const Manager) ?*anyopaque {
+    if (c.container_manager == m) return c.container_data;
+    if (c.shared_manager == m) return c.shared_data;
+    return null;
+}
+
+/// Keeps `d` as the data of `m` in `c`, in the slot that `claim` gave it.
+pub fn setData(c: *Widget, m: *const Manager, d: *anyopaque) void {
+    if (c.shared_manager == m) {
+        c.shared_data = d;
+        return;
+    }
+    c.container_manager = m;
+    c.container_data = d;
+}
+
+/// The manager `m` lets go of `c`. A second manager takes the first slot.
+pub fn dropData(c: *Widget, m: *const Manager) void {
+    if (c.shared_manager == m) {
+        c.shared_manager = null;
+        c.shared_data = null;
+    } else if (c.container_manager == m) {
+        c.container_manager = c.shared_manager;
+        c.container_data = c.shared_data;
+        c.shared_manager = null;
+        c.shared_data = null;
+    }
+}
+
+fn conflict(c: *Widget, m: *const Manager, old: *const Manager) ztcl.Error {
+    return c.app.it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
+}
+
+/// Makes `m` a manager of the content of `c`. Another manager with
 /// content in `c` gives the message of `wish`. Another manager with no
-/// content lets go of `c` first.
+/// content lets go of `c` first. As in Tk, pack and grid share a container
+/// while the one that is there does not propagate (packgrid.test).
 pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
+    if (c.container_manager == m or c.shared_manager == m) return;
     const old = c.container_manager orelse return;
-    if (old == m) return;
-    if (hasContent(c)) return c.app.it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
-    old.release(c);
+    if (m.shares and old.shares and c.shared_manager == null and !propagatesOf(c, old)) {
+        c.shared_manager = m;
+        return;
+    }
+    while (c.container_manager) |x| {
+        if (contentOf(c, x)) return conflict(c, m, x);
+        if (c.shared_manager) |y| if (contentOf(c, y)) return conflict(c, m, y);
+        x.release(c);
+    }
+}
+
+/// Checks that `m` can have content in `c`, which it shares with another
+/// manager, while `m` propagates when `on`: the other manager has no
+/// content, or does not propagate.
+pub fn checkShare(c: *Widget, m: *const Manager, adding: bool, on: bool) ztcl.Error!void {
+    const other = if (c.container_manager == m) c.shared_manager else if (c.shared_manager == m) c.container_manager else null;
+    const o = other orelse return;
+    if (!on or !(adding or contentOf(c, m))) return;
+    if (contentOf(c, o) and propagatesOf(c, o)) return conflict(c, m, o);
 }
 
 /// Called when a widget is deleted: the manager forgets the widget, and
@@ -325,6 +396,6 @@ pub fn destroyed(w: *Widget) void {
     pack.dropData(w);
     flex.dropData(w);
     place.dropData(w);
-    if (w.container_manager) |m| m.release(w);
+    while (w.container_manager) |m| m.release(w);
     place.releaseContainer(w);
 }
