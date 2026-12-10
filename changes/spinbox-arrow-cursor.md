@@ -1,0 +1,1 @@
+- **Spinbox:** the pointer is a hand over the arrows of a `spinbox` and a `ttk::spinbox`, the arrow of a combobox, and the clear button of an entry, so that they read as targets to click or tap. A `-buttoncursor` of the script still wins.
