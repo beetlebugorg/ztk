@@ -57,6 +57,11 @@ pub const Store = struct {
 
 const standard = [_][]const u8{ "TkDefaultFont", "TkTextFont", "TkFixedFont", "TkMenuFont", "TkHeadingFont", "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont" };
 
+fn isStandard(name: []const u8) bool {
+    for (standard) |n| if (eq(n, name)) return true;
+    return false;
+}
+
 /// Adds the standard named fonts. The App calls it once at the start.
 pub fn init(app: *App) !void {
     for (standard) |n| {
@@ -90,38 +95,48 @@ pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
         if (n.attrs.size != null) d.size = @floatCast(d.size * app.font_scale);
         return d;
     }
+    if (isXlfd(t)) return apply(app, parseXlfd(app, t), false, base);
     if (t.len > 0 and t[0] == '-') {
-        const a = parseOptions(app, t) orelse parseXlfd(app, t) orelse return null;
+        const a = parseOptions(app, t) orelse return null;
         return apply(app, a, false, base);
     }
     return font_mod.Fonts.parseTk(t, base, app.scaling);
 }
 
-/// Parses an X font name (font.n):
-/// `-foundry-family-weight-slant-setwidth-addstyle-pixel-point-...`, one
-/// word with three dashes or more. A `*` field keeps the default, and a
-/// family that the system lacks falls back as any other family does.
-fn parseXlfd(app: *App, text: []const u8) ?Attrs {
-    if (std.mem.indexOfAny(u8, text, " \t") != null or std.mem.count(u8, text, "-") < 3) return null;
+/// True for a name of X: it starts with `*`, or with a dash and three
+/// dashes or more in the first word.
+fn isXlfd(t: []const u8) bool {
+    if (t.len == 0) return false;
+    if (t[0] == '*') return true;
+    if (t[0] != '-') return false;
+    const end = std.mem.indexOfAny(u8, t, " \t\n") orelse t.len;
+    return std.mem.count(u8, t[0..end], "-") >= 3;
+}
+
+/// Reads the fields of a name of X: the family, the weight, the slant, and
+/// the size (in pixels, or in tenths of a point). A field that is empty,
+/// `*`, or not valid stays unset.
+fn parseXlfd(app: *App, t: []const u8) Attrs {
     var a: Attrs = .{};
-    var fields = std.mem.splitScalar(u8, text[1..], '-');
+    var fields = std.mem.splitScalar(u8, if (t[0] == '-') t[1..] else t, '-');
     var k: usize = 0;
+    var pixels: ?f64 = null;
+    var points: ?f64 = null;
     while (fields.next()) |f| : (k += 1) {
         if (f.len == 0 or eq(f, "*")) continue;
         switch (k) {
-            1 => a.family = app.named_fonts.keep(app.gpa, f) catch return null,
-            2 => a.bold = std.ascii.eqlIgnoreCase(f, "bold"),
-            3 => a.italic = std.ascii.eqlIgnoreCase(f, "i") or std.ascii.eqlIgnoreCase(f, "o"),
-            // A size in pixels is a negative size of Tk, and a size in
-            // tenths of points a positive one.
-            6 => if (std.fmt.parseInt(i32, f, 10) catch null) |px| {
-                if (px > 0) a.size = -@as(f64, @floatFromInt(px));
-            },
-            7 => if (a.size == null) if (std.fmt.parseInt(i32, f, 10) catch null) |pt| {
-                if (pt > 0) a.size = @as(f64, @floatFromInt(pt)) / 10.0;
-            },
+            1 => a.family = app.named_fonts.keep(app.gpa, f) catch null,
+            2 => a.bold = std.ascii.eqlIgnoreCase(f, "bold") or std.ascii.eqlIgnoreCase(f, "demibold"),
+            3 => a.italic = f[0] == 'i' or f[0] == 'I' or f[0] == 'o' or f[0] == 'O',
+            6 => pixels = if (std.fmt.parseInt(i32, f, 10)) |n| @floatFromInt(n) else |_| null,
+            7 => points = if (std.fmt.parseInt(i32, f, 10)) |n| @as(f64, @floatFromInt(n)) / 10 else |_| null,
             else => {},
         }
+    }
+    if (pixels) |px| {
+        if (px > 0) a.size = -px;
+    } else if (points) |pt| {
+        if (pt > 0) a.size = pt;
     }
     return a;
 }
@@ -160,6 +175,21 @@ fn setAttr(app: *App, a: *Attrs, name: []const u8, v: Value) ztcl.Error!void {
         a.underline = options.parseBool(s).?;
     } else if (eq(name, "-overstrike")) {
         a.overstrike = options.parseBool(s).?;
+    }
+}
+
+/// Sets the attribute pairs of `create` and `configure`. A name is checked
+/// before its value, as in `wish`.
+fn setPairs(app: *App, a: *Attrs, pairs: []const Value) ztcl.Error!void {
+    const it = app.it;
+    var i: usize = 0;
+    while (i < pairs.len) : (i += 2) {
+        const name = try it.str(pairs[i]);
+        for (attr_names) |n| {
+            if (eq(n, name)) break;
+        } else return badAttr(it, name);
+        if (i + 1 >= pairs.len) return options.failCode(it, "TK FONT NO_ATTRIBUTE", null, "value for \"{s}\" option missing", .{name});
+        try setAttr(app, a, name, pairs[i + 1]);
     }
 }
 
@@ -212,7 +242,9 @@ pub fn check(app: *App, text: []const u8) ztcl.Error!void {
     };
     if (words.len == 0) return failFont(it, text);
     if (text[0] == '-') {
-        if (words.len == 1 and std.mem.count(u8, text, "-") >= 3) return;
+        // A name of X has three dashes or more in its first word.
+        const first = it.str(words[0]) catch "";
+        if (std.mem.count(u8, first, "-") >= 3) return;
         var i: usize = 0;
         while (i < words.len) : (i += 2) {
             const name = try it.str(words[i]);
@@ -253,15 +285,21 @@ fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
 fn underlineOf(app: *App, v: Value) [2]bool {
     const s = app.it.str(v) catch return .{ false, false };
     if (app.named_fonts.fonts.get(std.mem.trim(u8, s, " "))) |n| return .{ n.attrs.underline, n.attrs.overstrike };
+    const t = std.mem.trim(u8, s, " \t\n");
+    if (t.len > 0 and t[0] == '-' and !isXlfd(t)) {
+        const a = parseOptions(app, t) orelse return .{ false, false };
+        return .{ a.underline, a.overstrike };
+    }
+    if (isXlfd(t)) return .{ false, false };
     return .{ std.mem.indexOf(u8, s, "underline") != null, std.mem.indexOf(u8, s, "overstrike") != null };
 }
 
 /// The attribute list of `font actual` and `font configure`.
-fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8) ztcl.Error!Value {
+fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[]const u8) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
     const pts: i64 = @intFromFloat(@round(@as(f64, d.size) / app.scaling));
-    const family = app.fonts.actualFamily(d);
+    const family = given orelse app.fonts.actualFamily(d);
     const items = [_][2]Value{
         .{ .{ .str = "-family" }, .{ .str = family } },
         .{ .{ .str = "-size" }, .{ .int = pts } },
@@ -304,28 +342,66 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         }
         pick = c;
     };
-    const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, load, measure, metrics, or names", .{sub});
+    const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
     const a = it.alloc();
     if (eq(c, "actual")) {
         if (argv.len < 3) return it.wrongArgs("font actual font ?-displayof window? ?option? ?--? ?char?");
-        var rest = try dropDisplayof(it, argv[3..]);
-        if (rest.len > 0 and eq(try it.str(rest[rest.len - 1]), "--")) rest = rest[0 .. rest.len - 1];
-        if (rest.len >= 2 and eq(try it.str(rest[rest.len - 2]), "--")) rest = rest[0 .. rest.len - 2];
+        const usage = "font actual font ?-displayof window? ?option? ?--? ?char?";
+        const rest = try dropDisplayof(it, argv[3..]);
+        // The words after the font: ?option? ?--? ?char?.
+        var only: ?[]const u8 = null;
+        var char: ?[]const u8 = null;
+        switch (rest.len) {
+            0 => {},
+            1 => {
+                const w = try it.str(rest[0]);
+                if (w.len > 1 and w[0] == '-') only = w else char = w;
+            },
+            2 => {
+                const w = try it.str(rest[0]);
+                if (!eq(w, "--")) {
+                    if (w.len == 0 or w[0] != '-') return it.wrongArgs(usage);
+                    only = w;
+                }
+                char = try it.str(rest[1]);
+            },
+            3 => {
+                if (!eq(try it.str(rest[1]), "--")) return it.wrongArgs(usage);
+                only = try it.str(rest[0]);
+                char = try it.str(rest[2]);
+            },
+            else => return it.wrongArgs(usage),
+        }
+        if (char) |ch| {
+            var n: usize = 0;
+            for (ch) |b| n += @intFromBool(b & 0xC0 != 0x80);
+            if (n != 1) {
+                // The message shows at most 40 characters.
+                if (n <= 40) return it.fail("expected a single character but got \"{s}\"", .{ch});
+                var cut: usize = 0;
+                var seen: usize = 0;
+                while (cut < ch.len) : (cut += 1) {
+                    if (ch[cut] & 0xC0 != 0x80) seen += 1;
+                    if (seen > 37) break;
+                }
+                return it.fail("expected a single character but got \"{s}...\"", .{ch[0..cut]});
+            }
+        }
+        try check(app, try it.str(argv[2]));
         const d = try resolve(app, argv[2]);
-        const only: ?[]const u8 = if (rest.len >= 1) try it.str(rest[0]) else null;
-        return attrList(app, d, underlineOf(app, argv[2]), only);
+        return attrList(app, d, underlineOf(app, argv[2]), only, null);
     }
     if (eq(c, "configure")) {
         if (argv.len < 3) return it.wrongArgs("font configure fontname ?-option value ...?");
         const name = try it.str(argv[2]);
         const n = app.named_fonts.fonts.getPtr(name) orelse return it.fail("named font \"{s}\" doesn't exist", .{name});
-        const d = apply(app, n.attrs, n.fixed, baseDesc(app));
-        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null);
-        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]));
-        if (argv.len % 2 != 1) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
+        var d = apply(app, n.attrs, n.fixed, baseDesc(app));
+        // A font that a script made has size 0 until the script sets one.
+        if (n.attrs.size == null and !isStandard(name)) d.size = 0;
+        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null, n.attrs.family);
+        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]), n.attrs.family);
         var attrs = n.attrs;
-        var i: usize = 3;
-        while (i < argv.len) : (i += 2) try setAttr(app, &attrs, try it.str(argv[i]), argv[i + 1]);
+        try setPairs(app, &attrs, argv[3..]);
         n.attrs = attrs;
         changed(app);
         return Value.empty;
@@ -339,15 +415,15 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             i = 3;
             if (app.named_fonts.fonts.contains(name)) return it.fail("named font \"{s}\" already exists", .{name});
         } else {
-            while (true) {
-                name = std.fmt.bufPrint(&name_buf, "font{d}", .{app.named_fonts.next}) catch unreachable;
-                app.named_fonts.next += 1;
+            // The lowest free number, as `wish` does.
+            var num: u32 = 1;
+            while (true) : (num += 1) {
+                name = std.fmt.bufPrint(&name_buf, "font{d}", .{num}) catch unreachable;
                 if (!app.named_fonts.fonts.contains(name)) break;
             }
         }
-        if ((argv.len - i) % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
         var attrs: Attrs = .{};
-        while (i < argv.len) : (i += 2) try setAttr(app, &attrs, try it.str(argv[i]), argv[i + 1]);
+        try setPairs(app, &attrs, argv[i..]);
         const k = app.gpa.dupe(u8, name) catch return it.memError();
         app.named_fonts.fonts.put(app.gpa, k, .{ .attrs = attrs }) catch {
             app.gpa.free(k);
@@ -404,10 +480,10 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (eq(c, "load")) return load(app, argv[2..]);
     if (eq(c, "measure")) {
         if (argv.len < 4) return it.wrongArgs("font measure font ?-displayof window? text");
-        const rest = try dropDisplayof(it, argv[3..]);
-        if (rest.len != 1) return it.wrongArgs("font measure font ?-displayof window? text");
+        // Only a full `-displayof window` pair counts: `-displayof` alone is the text.
+        const text_at: usize = if (argv.len == 4) 3 else if (argv.len == 6 and eq(try it.str(argv[3]), "-displayof")) 5 else return it.wrongArgs("font measure font ?-displayof window? text");
         const d = try resolve(app, argv[2]);
-        return .{ .int = paint.textSize(app, try it.str(rest[0]), d).w };
+        return .{ .int = paint.textSize(app, try it.str(argv[text_at]), d).w };
     }
     if (eq(c, "metrics")) {
         if (argv.len < 3) return it.wrongArgs("font metrics font ?-displayof window? ?option?");

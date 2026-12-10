@@ -327,6 +327,29 @@ pub fn textAtFrac(app: *App, b: *scene.Builder, x: i32, dx: f32, baseline: i32, 
     try b.textPlaced(&app.atlas, &run, x, baseline, dx, 0, color);
 }
 
+/// The distance between two tab stops: eight times the width of "0",
+/// as in Tk.
+fn tabWidth(app: *App, font: *font_mod.Font) i32 {
+    return @max(1, 8 * shape.measure(&app.fonts, font, "0"));
+}
+
+/// The width of one line of text. A tab moves to the next tab stop.
+/// The spaces at the end of the line have no width.
+fn lineWidth(app: *App, font: *font_mod.Font, line_in: []const u8) i32 {
+    const line = std.mem.trimEnd(u8, line_in, " ");
+    if (std.mem.indexOfScalar(u8, line, '\t') == null) return shape.measure(&app.fonts, font, line);
+    const tw = tabWidth(app, font);
+    var x: i32 = 0;
+    var parts = std.mem.splitScalar(u8, line, '\t');
+    var first = true;
+    while (parts.next()) |seg| {
+        if (!first) x = @divTrunc(x + tw, tw) * tw;
+        first = false;
+        x += shape.measure(&app.fonts, font, seg);
+    }
+    return x;
+}
+
 /// The size of lines of text in a font. A newline starts a new line.
 pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size {
     const font = measureFont(app, desc) orelse return .{};
@@ -335,7 +358,7 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
     var lines: i64 = 0;
     var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line| {
-        width = @max(width, shape.measure(&app.fonts, font, line));
+        width = @max(width, lineWidth(app, font, line));
         lines += 1;
     }
     return .{ .w = width, .h = num.px(@as(i64, lines) * m.line_height) };
@@ -357,33 +380,42 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
         if (!first_line) try out.append(gpa, '\n');
         first_line = false;
         var line = line_in;
-        while (shape.measure(&app.fonts, font, line) > limit) {
-            // The longest start of the line that fits, at a space.
+        while (lineWidth(app, font, line) > limit) {
+            // The longest start of the line that fits. A break goes at a
+            // space (the spaces around it go away) or after a tab. A tab
+            // can pass the limit: the line then ends after it.
             var cut: usize = 0;
             var last_space: ?usize = null;
+            var tab_end: ?usize = null;
             var i: usize = 0;
             while (i < line.len) {
                 const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
                 const next = @min(i + n, line.len);
-                if (shape.measure(&app.fonts, font, line[0..next]) > limit) break;
+                if (lineWidth(app, font, line[0..next]) > limit) {
+                    if (line[i] == '\t') tab_end = next;
+                    break;
+                }
                 if (line[i] == ' ') last_space = i;
+                if (line[i] == '\t') tab_end = next;
                 i = next;
                 cut = i;
             }
-            if (last_space) |sp| {
-                // The run of spaces around the last space that fits.
-                var start = sp;
-                while (start > 0 and line[start - 1] == ' ') start -= 1;
-                if (start > 0) {
-                    var end = sp;
-                    while (end < line.len and line[end] == ' ') end += 1;
-                    try out.appendSlice(gpa, line[0..start]);
-                    line = line[end..];
-                    if (line.len == 0) break;
-                    try out.append(gpa, '\n');
-                    continue;
-                }
+            const tab_cut: ?usize = if (tab_end) |te| (if (te < line.len) te else null) else null;
+            const sp_cut: ?usize = if (last_space) |sp| (if (sp > 0) sp else null) else null;
+            if (tab_cut != null and (sp_cut == null or tab_cut.? > sp_cut.?)) {
+                try out.appendSlice(gpa, line[0..tab_cut.?]);
+                try out.append(gpa, '\n');
+                line = line[tab_cut.?..];
+                continue;
             }
+            if (sp_cut) |sp| {
+                try out.appendSlice(gpa, std.mem.trimEnd(u8, line[0..sp], " "));
+                line = std.mem.trimStart(u8, line[sp + 1 ..], " ");
+                if (line.len == 0) break;
+                try out.append(gpa, '\n');
+                continue;
+            }
+            if (tab_end != null and tab_cut == null) break;
             if (cut == 0) cut = @min(line.len, std.unicode.utf8ByteSequenceLength(line[0]) catch 1);
             try out.appendSlice(gpa, line[0..cut]);
             line = line[cut..];
@@ -458,14 +490,30 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
     while (it.next()) |whole| : (i += 1) {
         if (whole.len == 0) continue;
         const line = if (cut) fitLine(app, mfont, whole, r.w, &buf) else whole;
-        const lw = shape.measure(&app.fonts, mfont, line);
+        const lw = lineWidth(app, mfont, line);
         const lx = bx + switch (justify) {
             .left => 0,
             .center => @divTrunc(size.w - lw, 2),
             .right => size.w - lw,
         };
-        var run = try shape.cached(&app.fonts, pfont, line);
-        try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
+        if (std.mem.indexOfScalar(u8, line, '\t') == null) {
+            var run = try shape.cached(&app.fonts, pfont, line);
+            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
+            continue;
+        }
+        // The parts between tabs start at the tab stops.
+        const tw = tabWidth(app, mfont);
+        var x: i32 = 0;
+        var parts = std.mem.splitScalar(u8, line, '\t');
+        var first = true;
+        while (parts.next()) |seg| {
+            if (!first) x = @divTrunc(x + tw, tw) * tw;
+            first = false;
+            if (seg.len == 0) continue;
+            var run = try shape.cached(&app.fonts, pfont, seg);
+            try b.textLifted(&app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, style.color);
+            x += shape.measure(&app.fonts, mfont, seg);
+        }
     }
 }
 

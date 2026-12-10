@@ -667,7 +667,16 @@ pub const Fonts = struct {
         if (std.ascii.eqlIgnoreCase(desc.family, "monospace") or std.ascii.eqlIgnoreCase(desc.family, "mono")) return "JetBrains Mono";
         if (std.mem.eql(u8, desc.family, "system-ui")) return "Inter";
         if (f.appFace(desc)) |af| return af.family;
-        if (f.system == null) if (f.installed(desc)) |hit| return hit.family;
+        if (f.system == null) {
+            if (f.installed(desc)) |hit| return hit.family;
+            // The aliases of Tk for the built-in serif face.
+            if (std.ascii.eqlIgnoreCase(desc.family, "times new roman")) return "times";
+            // A family that no source has gives the default family.
+            const known = [_][]const u8{ "times", "helvetica", "courier", "serif", "cursive", "fantasy" };
+            if (isBuiltin(desc.family) or isMono(desc.family)) return desc.family;
+            for (known) |n| if (std.ascii.eqlIgnoreCase(desc.family, n)) return desc.family;
+            return "Inter";
+        }
         return desc.family;
     }
 
