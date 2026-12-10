@@ -68,6 +68,12 @@ fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
             if (!c.hidden.?(c.ptr, p, skip)) k -= 1;
             p = buf.forward(p, 1);
         }
+        // A display index forward lands on a character that shows, as in
+        // Tk: `1.0 + 0 displaychars` of an elided 1.0 is the first shown
+        // character (textDisp-32.2).
+        if (skip != .embeds) {
+            while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, .elided)) p = buf.forward(p, 1);
+        }
     } else {
         while (k > 0 and buf.start().lt(p)) {
             const q = buf.backward(p, 1);
