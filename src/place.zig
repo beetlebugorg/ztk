@@ -95,16 +95,20 @@ pub fn arrange(c: *Widget) void {
             .sw, .s, .se => y -= h,
             .nw, .n, .ne => {},
         }
-        // A container that is a descendant of the parent: move to the parent.
+        // A container that is a descendant of the parent: move to the
+        // parent. The widget is shown only while the container and each
+        // widget between it and the parent are shown.
         var p: ?*Widget = c;
         const parent = s.parent orelse continue;
+        var shown = true;
         while (p) |q| : (p = q.parent) {
             if (q == parent) break;
             x +|= q.geom.x;
             y +|= q.geom.y;
+            shown = shown and q.mapped;
         }
         // A size of 0 or less gets 1, as in `wish`.
-        _ = layout.setGeom(s, .{ .x = x, .y = y, .w = @max(w, 1), .h = @max(h, 1) }, c.mapped);
+        _ = layout.setGeom(s, .{ .x = x, .y = y, .w = @max(w, 1), .h = @max(h, 1) }, shown);
     }
 }
 
@@ -123,7 +127,16 @@ fn forgetWidget(s: *Widget) void {
     }
     if (s.manager == &manager) s.manager = null;
     s.mapped = false;
+    // The widgets placed in a descendant of `s` look at this flag.
+    s.dirty.layout = true;
     s.toplevel().dirty.paint = true;
+}
+
+/// True when the container has a placed widget of another parent: its
+/// place depends on the widgets between the container and that parent.
+pub fn hasForeign(c: *const Widget) bool {
+    for (c.placed.items) |s| if (s.parent != c) return true;
+    return false;
 }
 
 fn forgetAtDelete(s: *Widget) void {
@@ -204,7 +217,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         2 => {
             if (rest.len != 0) return it.wrongArgs("place forget pathName");
             if (w.manager == &manager) {
-                forgetWidget(w);
+                // The options go with the widget: a later `place` starts
+                // from the defaults (geometry.test 4.6).
+                forgetAtDelete(w);
                 w.forgotten = true;
             }
             return Value.empty;

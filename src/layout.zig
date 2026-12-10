@@ -250,7 +250,12 @@ fn measureNode(w: *Widget) void {
     }
 }
 
-fn arrangeNode(w: *Widget, changed: *bool) void {
+fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
+    // A widget placed in a descendant of its parent follows each widget
+    // between the two: a move or a change of the mapped flag of one of
+    // them places it again (geometry.test 4.2 to 4.9).
+    const moved = moved_above or w.dirty.layout;
+    if (moved and !w.dirty.layout and place.hasForeign(w)) w.dirty.layout = true;
     if (w.dirty.layout) {
         w.dirty.layout = false;
         if (w.container_manager) |m| {
@@ -270,7 +275,7 @@ fn arrangeNode(w: *Widget, changed: *bool) void {
             changed.* = true;
         }
     }
-    for (w.children.items) |c| arrangeNode(c, changed);
+    for (w.children.items) |c| arrangeNode(c, changed, moved);
 }
 
 /// Measures bottom-up and arranges top-down, for the widgets with the
@@ -283,7 +288,7 @@ pub fn run(top: *Widget) bool {
     var rounds: u8 = 0;
     while (rounds < 4) : (rounds += 1) {
         measureNode(top);
-        arrangeNode(top, &changed);
+        arrangeNode(top, &changed, false);
         if (!top.dirty.measure) break;
     }
     return changed;
