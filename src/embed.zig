@@ -80,6 +80,7 @@ pub fn destroyed(top: *Widget) void {
     const app = top.app;
     if (!top.isToplevel()) return;
     const st = app.wmOf(top);
+    @import("xembed.zig").destroyed(top);
     const c = st.embed orelse return;
     st.embed = null;
     if (topIn(c) == top) {
@@ -96,6 +97,7 @@ pub fn destroyed(top: *Widget) void {
 /// Returns false for a toplevel that is not embedded.
 pub fn fit(app: *App, top: *Widget) bool {
     const st = app.wmOf(top);
+    if (st.embed_remote != null) return @import("xembed.zig").fit(app, top);
     const c = st.embed orelse return false;
     const w = want(top);
     if (w.w != st.last_req.w or w.h != st.last_req.h) {

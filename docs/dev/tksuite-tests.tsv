@@ -1461,7 +1461,7 @@ clipboard.test	fail	clipboard-4.5	code 0/1: Test2 | want: CLIPBOARD selection do
 clipboard.test	fail	clipboard-5.1	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: {MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW}
 clipboard.test	fail	clipboard-5.2	code 1/0,2: bad option "TARGETS": must be -displayof or -type | want: MULTIPLE TARGETS TEST TIMESTAMP TK_APPLICATION TK_WINDOW {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW} {MULTIPLE TARGETS TEST TIMEST
 clipboard.test	pass	clipboard-6.1	
-clipboard.test	skip	clipboard-6.2	sharedDisplay
+clipboard.test	fail	clipboard-6.2	code 2/0,2: bad option "TEST": must be -displayof or -type | want: 0x10 
 clipboard.test	fail	clipboard-6.3	code 0/1:  | want: format "STRING" does not match current format "INTEGER" for TEST
 clipboard.test	pass	clipboard-7.1	
 clipboard.test	pass	clipboard-7.2	
@@ -2218,7 +2218,6 @@ filebox.test	pass	filebox-2.4-0
 filebox.test	pass	filebox-2.5-0	
 filebox.test	pass	filebox-2.6-0	
 filebox.test	pass	filebox-3.1-0	
-filebox.test	blocked	*	80: exit 1
 focus.test	pass	focus-1.1	
 focus.test	skip	focus-1.2	altDisplay
 focus.test	pass	focus-1.3	
@@ -2966,7 +2965,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: 0 | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: P1 | want: foo
 grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -5521,7 +5520,7 @@ raise.test	pass	raise-7.6
 raise.test	pass	raise-7.7	
 raise.test	pass	raise-7.8	
 safe.test	pass	safe-1.1	
-safe.test	fail	safe-1.2	code 1/0,2: invalid command name "safe::loadTk" | want: bell cd clipboard encoding exec exit fconfigure glob grab load menu open pwd selection send socket source tcl:encoding:dirs tcl:file:atime t
+safe.test	fail	safe-1.2	code 0/0,2: bell clipboard grab menu selection send toplevel wm | want: bell cd clipboard encoding exec exit fconfigure glob grab load menu open pwd selection send socket source tcl:encoding:dirs tcl:file:atime t
 safe.test	pass	safe-1.3	
 safe.test	pass	safe-2.1	
 safe.test	pass	safe-2.2	
@@ -6764,8 +6763,8 @@ text.test	pass	text-14.15
 text.test	pass	text-14.16	
 text.test	pass	text-14.17	
 text.test	skip	text-14.18	fonts
-text.test	fail	text-14.19	code 0/0,2: 150x180+0+0 | want: 20x10+0+0
-text.test	fail	text-14.20	code 0/0,2: 150x180+0+0 15x8+0+0 15x8+0+0 | want: 20x10+0+0 15x8+0+0 15x8+0+0
+text.test	pass	text-14.19	
+text.test	pass	text-14.20	
 text.test	skip	text-15.1	fonts
 text.test	pass	text-16.1	
 text.test	pass	text-17.1	
@@ -8297,7 +8296,7 @@ tk.test	pass	tk-6.3
 tk.test	pass	tk-6.4	
 tk.test	pass	tk-6.5	
 tk.test	pass	tk-7.1	
-tk.test	fail	tk-7.2	code 1/1: invalid command name "safe::loadTk" | want: resetting the user inactivity timer is not allowed in a safe interpreter
+tk.test	fail	tk-7.2	code 0/1:  | want: resetting the user inactivity timer is not allowed in a safe interpreter
 unixButton.test	skip	unixbutton-1.1	testImageType
 unixButton.test	pass	unixbutton-1.2	
 unixButton.test	pass	unixbutton-1.3	
@@ -8310,7 +8309,6 @@ unixButton.test	pass	unixbutton-1.9
 unixButton.test	pass	unixbutton-1.10	
 unixButton.test	pass	unixbutton-1.11	
 unixButton.test	pass	unixbutton-2.1	
-unixEmbed.test	blocked	*	56: a second app needs the shared headless display of Linux
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
 unixFont.test	pass	unixfont-2.1	
@@ -8501,30 +8499,30 @@ unixSelect.test	pass	unixSelect-1.16
 unixSelect.test	pass	unixSelect-1.17	
 unixSelect.test	pass	unixSelect-1.18	
 unixSelect.test	pass	unixSelect-1.19	
-unixWm.test	fail	unixWm-1.1	code 0/0,2: 200x200+20+80 | want: 200x150+20+80
-unixWm.test	fail	unixWm-1.2	code 0/0,2: 200x200+80+0 | want: 200x150+80+0
-unixWm.test	fail	unixWm-1.3	code 0/0,2: 200x200+20+0 | want: 200x150+20+0
+unixWm.test	pass	unixWm-1.1	
+unixWm.test	pass	unixWm-1.2	
+unixWm.test	pass	unixWm-1.3	
 unixWm.test	pass	unixWm-2.1	
 unixWm.test	pass	unixWm-2.2	
 unixWm.test	pass	unixWm-2.3	
-unixWm.test	fail	unixWm-2.4	code 0/0,2: +0+0 | want: -0-0
-unixWm.test	fail	unixWm-2.5	code 0/0,2: +0+0 | want: +0-0
-unixWm.test	fail	unixWm-2.6	code 0/0,2: +0+0 | want: -0+0
-unixWm.test	fail	unixWm-2.7	code 0/0,2: +-10+-5 | want: -10-5
-unixWm.test	fail	unixWm-2.8	code 0/0,2: +-10+5 | want: -10+5
-unixWm.test	fail	unixWm-2.9	code 0/0,2: +10+-5 | want: +10-5
+unixWm.test	pass	unixWm-2.4	
+unixWm.test	pass	unixWm-2.5	
+unixWm.test	pass	unixWm-2.6	
+unixWm.test	pass	unixWm-2.7	
+unixWm.test	pass	unixWm-2.8	
+unixWm.test	pass	unixWm-2.9	
 unixWm.test	pass	unixWm-3.1	
 unixWm.test	pass	unixWm-3.2	
 unixWm.test	pass	unixWm-3.3	
-unixWm.test	fail	unixWm-3.4	code 0/0,2: +0+0 | want: -0-0
-unixWm.test	fail	unixWm-3.5	code 0/0,2: +0+0 | want: +0-0
-unixWm.test	fail	unixWm-3.6	code 0/0,2: +0+0 | want: -0+0
-unixWm.test	fail	unixWm-3.7	code 0/0,2: +-10+-5 | want: -10-5
-unixWm.test	fail	unixWm-3.8	code 0/0,2: +-10+5 | want: -10+5
-unixWm.test	fail	unixWm-3.9	code 0/0,2: +10+-5 | want: +10-5
-unixWm.test	fail	unixWm-4.1	code 0/0,2: 200x200+20+80 | want: 100x150+20+80
-unixWm.test	fail	unixWm-4.2	code 0/0,2: 200x200+20+40 | want: 100x150+20+40
-unixWm.test	fail	unixWm-4.3	code 0/0,2: 200x200+20+0 | want: 100x150+20+0
+unixWm.test	pass	unixWm-3.4	
+unixWm.test	pass	unixWm-3.5	
+unixWm.test	pass	unixWm-3.6	
+unixWm.test	pass	unixWm-3.7	
+unixWm.test	pass	unixWm-3.8	
+unixWm.test	pass	unixWm-3.9	
+unixWm.test	pass	unixWm-4.1	
+unixWm.test	pass	unixWm-4.2	
+unixWm.test	pass	unixWm-4.3	
 unixWm.test	skip	unixWm-5.1	nonPortable
 unixWm.test	skip	unixWm-5.2	nonPortable
 unixWm.test	skip	unixWm-5.3	nonPortable
@@ -8532,29 +8530,29 @@ unixWm.test	skip	unixWm-5.4	nonPortable
 unixWm.test	skip	unixWm-5.5	nonPortable
 unixWm.test	skip	unixWm-5.6	nonPortable
 unixWm.test	skip	unixWm-5.7	nonPortable
-unixWm.test	fail	unixWm-6.1	code 0/0,2: 200x200+100+0 | want: 180x150+100+0
+unixWm.test	pass	unixWm-6.1	
 unixWm.test	pass	unixWm-6.2	
-unixWm.test	fail	unixWm-6.3	code 0/0,2: 250x60+100+0 | want: 170x140+100+0
+unixWm.test	pass	unixWm-6.3	
 unixWm.test	skip	unixWm-6.4	nonPortable
 unixWm.test	skip	unixWm-6.5	nonPortable
-unixWm.test	fail	unixWm-7.1	code 0/0,2: 1 normal 0 0 | want: 1 normal 100 200
-unixWm.test	fail	unixWm-7.2	code 0/0,2: 1 normal 0 0 | want: 1 normal 150 210
+unixWm.test	pass	unixWm-7.1	
+unixWm.test	pass	unixWm-7.2	
 unixWm.test	pass	unixWm-7.3	
 unixWm.test	pass	unixWm-8.1	
 unixWm.test	pass	unixWm-8.2	
 unixWm.test	pass	unixWm-8.3	
-unixWm.test	fail	unixWm-8.4	code 0/0,2: .icon normal {} normal 1 1 0 1 | want: .icon icon {} withdrawn 1 0 0 0
+unixWm.test	pass	unixWm-8.4	
 unixWm.test	pass	unixWm-8.5	
 unixWm.test	pass	unixWm-8.6	
-unixWm.test	fail	unixWm-8.7	code 0/0,2: .icon normal normal .icon2 normal normal | want: .icon icon normal .icon2 withdrawn icon
-unixWm.test	fail	unixWm-8.8	code 0/0,2: 1 1 1 | want: 1 1 0
+unixWm.test	pass	unixWm-8.7	
+unixWm.test	pass	unixWm-8.8	
 unixWm.test	skip	unixWm-8.9	nonPortable
 unixWm.test	pass	unixWm-8.10.1	
 unixWm.test	pass	unixWm-8.10.2	
 unixWm.test	skip	unixWm-9.1	testwrapper
 unixWm.test	skip	unixWm-9.2	testwrapper
 unixWm.test	pass	unixWm-9.3	
-unixWm.test	fail	unixWm-9.4	code 0/0,2: 1 | want: 0
+unixWm.test	pass	unixWm-9.4	
 unixWm.test	pass	unixWm-9.5	
 unixWm.test	pass	unixWm-10.1	
 unixWm.test	skip	unixWm-10.2	testmenubar
@@ -8577,7 +8575,7 @@ unixWm.test	pass	unixWm-13.1
 unixWm.test	skip	unixWm-13.2	testwrapper
 unixWm.test	pass	unixWm-13.3	
 unixWm.test	pass	unixWm-14.1	
-unixWm.test	fail	unixWm-14.2	code 0/0,2: {} {} | want: {.t2.b .t2} {.t2.b .t2.c .t2}
+unixWm.test	pass	unixWm-14.2	
 unixWm.test	pass	unixWm-14.3	
 unixWm.test	pass	unixWm-14.4	
 unixWm.test	pass	unixWm-14.5	
@@ -8631,7 +8629,7 @@ unixWm.test	pass	unixWm-23.6
 unixWm.test	pass	unixWm-24.1	
 unixWm.test	skip	unixWm-24.2	testwrapper
 unixWm.test	pass	unixWm-24.3	
-unixWm.test	fail	unixWm-25.1	code 0/0,2: 1 {bad option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, gr | want: 1 {ambiguous option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, g
+unixWm.test	pass	unixWm-25.1	
 unixWm.test	pass	unixWm-25.2	
 unixWm.test	skip	unixWm-25.3	testwrapper
 unixWm.test	pass	unixWm-26.1	
@@ -8644,8 +8642,8 @@ unixWm.test	skip	unixWm-27.2	testwrapper
 unixWm.test	pass	unixWm-27.3	
 unixWm.test	pass	unixWm-27.4	
 unixWm.test	pass	unixWm-27.5	
-unixWm.test	fail	unixWm-27.6	code 0/0,2: normal normal normal normal | want: icon normal withdrawn icon
-unixWm.test	fail	unixWm-27.7	code 0/0,2: normal 1 normal 1 | want: normal 1 icon 0
+unixWm.test	pass	unixWm-27.6	
+unixWm.test	pass	unixWm-27.7	
 unixWm.test	skip	unixWm-28.1	testwrapper
 unixWm.test	skip	unixWm-28.2	testwrapper
 unixWm.test	skip	unixWm-28.3	testwrapper
@@ -8672,7 +8670,7 @@ unixWm.test	pass	unixWm-33.6
 unixWm.test	pass	unixWm-34.1	
 unixWm.test	skip	unixWm-34.2	testwrapper
 unixWm.test	pass	unixWm-34.3	
-unixWm.test	fail	unixWm-35.1	code 0/0,2: 1 {bad argument "1": must be normal, iconic, withdrawn, or zoomed} | want: 1 {bad argument "1": must be normal, iconic, or withdrawn}
+unixWm.test	pass	unixWm-35.1	
 unixWm.test	pass	unixWm-35.2	
 unixWm.test	pass	unixWm-35.3	
 unixWm.test	pass	unixWm-35.4	
@@ -8686,22 +8684,22 @@ unixWm.test	pass	unixWm-38.2
 unixWm.test	pass	unixWm-38.3	
 unixWm.test	pass	unixWm-39.1	
 unixWm.test	skip	unixWm-40.1	nonPortable
-unixWm.test	fail	unixWm-40.2	code 0/0,2: 200x100+100+0 | want: 20x20+100+0
-unixWm.test	fail	unixWm-41.1	code 0/0,2: 200 200 200 200 | want: 400 150 200 300
+unixWm.test	pass	unixWm-40.2	
+unixWm.test	pass	unixWm-41.1	
 unixWm.test	skip	unixWm-41.2	nonPortable
-unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
+unixWm.test	pass	unixWm-41.3	
 unixWm.test	pass	unixWm-41.4	
-unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
+unixWm.test	pass	unixWm-42.1	
 unixWm.test	pass	unixWm-43.1	
 unixWm.test	skip	unixWm-43.2	nonPortable
-unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
+unixWm.test	pass	unixWm-44.1	
 unixWm.test	pass	unixWm-44.2	
 unixWm.test	pass	unixWm-44.3	
 unixWm.test	pass	unixWm-44.4	
 unixWm.test	pass	unixWm-44.5	
 unixWm.test	pass	unixWm-44.6	
-unixWm.test	fail	unixWm-44.7	code 0/0,2: 0 0 | want: 5 1010
-unixWm.test	fail	unixWm-44.8	code 0/0,2: 0 0 | want: 1810 2
+unixWm.test	pass	unixWm-44.7	
+unixWm.test	pass	unixWm-44.8	
 unixWm.test	skip	unixWm-44.9	testwrapper
 unixWm.test	skip	unixWm-44.10	testmenubar
 unixWm.test	skip	unixWm-45.1	testwrapper
@@ -8711,9 +8709,9 @@ unixWm.test	skip	unixWm-45.4	testmenubar
 unixWm.test	pass	unixWm-46.1	
 unixWm.test	skip	unixWm-47.1	nonPortable
 unixWm.test	pass	unixWm-48.1	
-unixWm.test	fail	unixWm-48.2	code 0/0,2: 1 {bad geometry specifier "10zx120"} | want: 1 {bad geometry specifier "=10zx120"}
+unixWm.test	pass	unixWm-48.2	
 unixWm.test	pass	unixWm-48.3	
-unixWm.test	fail	unixWm-48.4	code 0/0,2: 1 {bad geometry specifier "100x120a"} | want: 1 {bad geometry specifier "=100x120a"}
+unixWm.test	pass	unixWm-48.4	
 unixWm.test	pass	unixWm-48.5	
 unixWm.test	pass	unixWm-48.6	
 unixWm.test	pass	unixWm-48.7	
@@ -8722,40 +8720,40 @@ unixWm.test	pass	unixWm-48.9
 unixWm.test	pass	unixWm-48.10	
 unixWm.test	pass	unixWm-48.11	
 unixWm.test	pass	unixWm-48.12	
-unixWm.test	fail	unixWm-48.13	code 0/0,2: 0 0 150 300 | want: 50 -100 150 300
+unixWm.test	pass	unixWm-48.13	
 unixWm.test	pass	unixWm-49.1	
 unixWm.test	skip	unixWm-49.2	testmenubar
-unixWm.test	fail	unixWm-50.1	code 0/0,2: . . . . .t2 .t .t2 .t2 .t2 | want: {} {} .t {} .t2 {} .t2 {} .t
-unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . .t2 .t2 .t2 {} | want: {} {} .t .t .t2 .t2 .t {}
-unixWm.test	fail	unixWm-50.3	code 0/0,2: {} .x . . | want: {} .x .t .t.f
+unixWm.test	fail	unixWm-50.1	code 0/0,2: {} {} .t .t .t2 .t .t2 .t .t | want: {} {} .t {} .t2 {} .t2 {} .t
+unixWm.test	pass	unixWm-50.2	
+unixWm.test	fail	unixWm-50.3	code 0/0,2: {} .x .t .t | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 0/0,2: .t . | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 0/0,2: .t .t.f . . | want: .t .t2 .t2 .t
-unixWm.test	fail	unixWm-50.7	code 0/0,2: .t .t.f . . {} | want: .t .t.f .t.f.f .t {}
-unixWm.test	fail	unixWm-50.8	code 0/0,2: .t .t.f . . . | want: .t .t.f .t.f.f .t {}
-unixWm.test	fail	unixWm-50.9	code 0/0,2: .t2 .t2 | want: .t2 .t
+unixWm.test	fail	unixWm-50.6	code 0/0,2: .t .t.f .t.f .t | want: .t .t2 .t2 .t
+unixWm.test	pass	unixWm-50.7	
+unixWm.test	pass	unixWm-50.8	
+unixWm.test	pass	unixWm-50.9	
 unixWm.test	pass	unixWm-50.10	
 unixWm.test	skip	unixWm-51.1	nonPortable
 unixWm.test	skip	unixWm-51.2	nonPortable
 unixWm.test	skip	unixWm-51.3	nonPortable
 unixWm.test	skip	unixWm-51.4	nonPortable
 unixWm.test	skip	unixWm-51.5	nonPortable
-unixWm.test	fail	unixWm-51.6	code 0/0,2: .t2 | want: .t
-unixWm.test	fail	unixWm-51.7	code 0/0,2: .t3 .t3 | want: .t3 .t
-unixWm.test	fail	unixWm-51.8	code 0/0,2: .t2 .t2 .t2 | want: .t2 .t .t2
-unixWm.test	fail	unixWm-51.9	code 0/0,2: .t3 .t3 | want: .t2 .t3
+unixWm.test	pass	unixWm-51.6	
+unixWm.test	pass	unixWm-51.7	
+unixWm.test	pass	unixWm-51.8	
+unixWm.test	pass	unixWm-51.9	
 unixWm.test	pass	unixWm-51.10	
 unixWm.test	pass	unixWm-51.11	
 unixWm.test	pass	unixWm-51.12	
 unixWm.test	pass	unixWm-51.13	
 unixWm.test	pass	unixWm-52.1	
-unixWm.test	fail	unixWm-52.2	code 0/0,2:  | want: .t.f .t
-unixWm.test	fail	unixWm-52.3	code 0/0,2:  | want: .t.f .t.f2 .t
+unixWm.test	pass	unixWm-52.2	
+unixWm.test	pass	unixWm-52.3	
 unixWm.test	pass	unixWm-52.4	
-unixWm.test	fail	unixWm-53.1	code 0/0,2:  | want: .t.f .t
-unixWm.test	fail	unixWm-53.2	code 0/0,2: .t.f2 | want: 
+unixWm.test	pass	unixWm-53.1	
+unixWm.test	pass	unixWm-53.2	
 unixWm.test	pass	unixWm-54.1	
-unixWm.test	fail	unixWm-54.2	code 1/0,2: window ".m" isn't a top-level window | want: 1
+unixWm.test	pass	unixWm-54.2	
 unixWm.test	skip	unixWm-55.1	testmenubar
 unixWm.test	skip	unixWm-55.2	testmenubar
 unixWm.test	skip	unixWm-55.3	testmenubar
@@ -8768,8 +8766,8 @@ unixWm.test	skip	unixWm-57.1	testmenubar
 unixWm.test	skip	unixWm-57.2	testmenubar
 unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
-unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
-unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
+unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuite.1 | want: 0 {}
+unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuite.1 | want: 0 {}
 unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
@@ -9341,7 +9339,7 @@ wm.test	pass	wm-colormapwindows-1.1
 wm.test	pass	wm-colormapwindows-1.2	
 wm.test	pass	wm-colormapwindows-1.3	
 wm.test	pass	wm-colormapwindows-1.4	
-wm.test	fail	wm-colormapwindows-2.1	code 0/0,2: {} {} | want: {.t2.b .t2} {.t2.b .t2.c .t2}
+wm.test	pass	wm-colormapwindows-2.1	
 wm.test	pass	wm-colormapwindows-2.2	
 wm.test	pass	wm-command-1.1	
 wm.test	pass	wm-command-1.2	
@@ -9366,7 +9364,7 @@ wm.test	pass	wm-frame-1.2
 wm.test	pass	wm-geometry-1.1	
 wm.test	pass	wm-geometry-1.2	
 wm.test	pass	wm-geometry-1.3	
-wm.test	fail	wm-geometry-2.1	code 2/0,2: 150x150+50+50 1 | want: 150x150+*+* 0
+wm.test	pass	wm-geometry-2.1	
 wm.test	pass	wm-grid-1.1	
 wm.test	pass	wm-grid-1.2	
 wm.test	pass	wm-grid-1.3	
@@ -10061,11 +10059,11 @@ ttk/validate.test	pass	validate-1.4
 ttk/validate.test	pass	validate-1.5	
 ttk/validate.test	pass	validate-1.6	
 ttk/validate.test	pass	validate-1.7	
-ttk/validate.test	fail	validate-1.8	code 0/0,2: .e -1 -1 abcd abcd {} focus focusin timeout | want: .e -1 -1 abcd abcd {} focus focusin
-ttk/validate.test	fail	validate-1.9	code 0/0,2: .e -1 -1 abcd abcd {} focus focusout timeout | want: .e -1 -1 abcd abcd {} focus focusout
-ttk/validate.test	fail	validate-1.10	code 0/0,2: .e -1 -1 abcd abcd {} all focusin timeout | want: .e -1 -1 abcd abcd {} all focusin
-ttk/validate.test	fail	validate-1.11	code 0/0,2: .e -1 -1 abcd abcd {} all focusout timeout | want: .e -1 -1 abcd abcd {} all focusout
-ttk/validate.test	fail	validate-1.12	code 0/0,2: .e -1 -1 abcd abcd {} focusin focusin timeout | want: .e -1 -1 abcd abcd {} focusin focusin
+ttk/validate.test	pass	validate-1.8	
+ttk/validate.test	pass	validate-1.9	
+ttk/validate.test	pass	validate-1.10	
+ttk/validate.test	pass	validate-1.11	
+ttk/validate.test	pass	validate-1.12	
 ttk/validate.test	pass	validate-1.13	
 ttk/validate.test	pass	validate-1.14	
 ttk/validate.test	pass	validate-1.15	
@@ -10080,10 +10078,146 @@ ttk/validate.test	pass	validate-3.0
 ttk/validate.test	pass	validate-3.1	
 ttk/validate.test	pass	validate-3.2	
 ttk/validate.test	pass	validate-3.3	
-ttk/validate.test	fail	validate-3.4	code 2/0,2: 0 1234XY {} | want: 0 1234XY invalid
+ttk/validate.test	pass	validate-3.4	
 ttk/validate.test	skip	validate-3.5	NA
 ttk/validate.test	skip	validate-3.6	NA
 ttk/validate.test	pass	validate-3.last	
 ttk/vsapi.test	skip	vsapi-1.1	xpnative
 ttk/vsapi.test	skip	vsapi-1.2	xpnative
 ttk/vsapi.test	skip	vsapi-1.3	xpnative
+filebox.test	pass	filebox-3.2-0	
+filebox.test	pass	filebox-3.3-0	
+filebox.test	pass	filebox-3.4-0	
+filebox.test	pass	filebox-3.5-0	
+filebox.test	pass	filebox-4.1.1-0	
+filebox.test	skip	filebox-4.1.2-0	aqua
+filebox.test	pass	filebox-4.2-0-confirmoverwrite	
+filebox.test	pass	filebox-4.2-0-defaultextension	
+filebox.test	pass	filebox-4.2-0-filetypes	
+filebox.test	pass	filebox-4.2-0-initialdir	
+filebox.test	pass	filebox-4.2-0-initialfile	
+filebox.test	pass	filebox-4.2-0-parent	
+filebox.test	pass	filebox-4.2-0-title	
+filebox.test	pass	filebox-4.2-0-typevariable	
+filebox.test	pass	filebox-4.3.1-0	
+filebox.test	skip	filebox-4.3.2-0	aqua
+filebox.test	pass	filebox-4.4-0	
+filebox.test	pass	filebox-4.5-0	
+filebox.test	pass	filebox-4.6-0	
+filebox.test	pass	filebox-5.1-0	
+filebox.test	pass	filebox-5.2-0	
+filebox.test	pass	filebox-5.3-0	
+filebox.test	pass	filebox-5.4-0	
+filebox.test	pass	filebox-5.5-0	
+filebox.test	pass	filebox-5.6-0	
+filebox.test	pass	filebox-6.1-0	
+filebox.test	pass	filebox-6.2-0	
+filebox.test	pass	filebox-6.3-0	
+filebox.test	fail	filebox-7.1-0	code 0/0,2:  | want: *NOTREADABLE*
+filebox.test	pass	filebox-7.2-0	
+filebox.test	pass	filebox-1.1.1-1	
+filebox.test	skip	filebox-1.1.2-1	aqua
+filebox.test	pass	filebox-1.2-1-defaultextension	
+filebox.test	pass	filebox-1.2-1-filetypes	
+filebox.test	pass	filebox-1.2-1-initialdir	
+filebox.test	pass	filebox-1.2-1-initialfile	
+filebox.test	pass	filebox-1.2-1-multiple	
+filebox.test	pass	filebox-1.2-1-parent	
+filebox.test	pass	filebox-1.2-1-title	
+filebox.test	pass	filebox-1.2-1-typevariable	
+filebox.test	pass	filebox-1.3.1-1	
+filebox.test	skip	filebox-1.3.2-1	aqua
+filebox.test	pass	filebox-1.4-1	
+filebox.test	pass	filebox-1.5-1	
+filebox.test	pass	filebox-1.6-1	
+filebox.test	pass	filebox-2.1-1	
+filebox.test	pass	filebox-2.2-1	
+filebox.test	pass	filebox-2.3-1	
+filebox.test	pass	filebox-2.4-1	
+filebox.test	pass	filebox-2.5-1	
+filebox.test	pass	filebox-2.6-1	
+filebox.test	pass	filebox-3.1-1	
+filebox.test	pass	filebox-3.2-1	
+filebox.test	pass	filebox-3.3-1	
+filebox.test	pass	filebox-3.4-1	
+filebox.test	pass	filebox-3.5-1	
+filebox.test	pass	filebox-4.1.1-1	
+filebox.test	skip	filebox-4.1.2-1	aqua
+filebox.test	pass	filebox-4.2-1-confirmoverwrite	
+filebox.test	pass	filebox-4.2-1-defaultextension	
+filebox.test	pass	filebox-4.2-1-filetypes	
+filebox.test	pass	filebox-4.2-1-initialdir	
+filebox.test	pass	filebox-4.2-1-initialfile	
+filebox.test	pass	filebox-4.2-1-parent	
+filebox.test	pass	filebox-4.2-1-title	
+filebox.test	pass	filebox-4.2-1-typevariable	
+filebox.test	pass	filebox-4.3.1-1	
+filebox.test	skip	filebox-4.3.2-1	aqua
+filebox.test	pass	filebox-4.4-1	
+filebox.test	pass	filebox-4.5-1	
+filebox.test	pass	filebox-4.6-1	
+filebox.test	pass	filebox-5.1-1	
+filebox.test	pass	filebox-5.2-1	
+filebox.test	pass	filebox-5.3-1	
+filebox.test	pass	filebox-5.4-1	
+filebox.test	pass	filebox-5.5-1	
+filebox.test	pass	filebox-5.6-1	
+filebox.test	pass	filebox-6.1-1	
+filebox.test	pass	filebox-6.2-1	
+filebox.test	pass	filebox-6.3-1	
+unixEmbed.test	pass	unixEmbed-1.1	
+unixEmbed.test	pass	unixEmbed-1.2	
+unixEmbed.test	skip	unixEmbed-1.3	nonPortable
+unixEmbed.test	skip	unixEmbed-1.4	nonPortable
+unixEmbed.test	skip	unixEmbed-1.5	testembed
+unixEmbed.test	skip	unixEmbed-1.5a	testembed
+unixEmbed.test	skip	unixEmbed-1.6	testembed
+unixEmbed.test	skip	unixEmbed-1.6a	testembed
+unixEmbed.test	skip	unixEmbed-1.7	testembed
+unixEmbed.test	skip	unixEmbed-2.1	testembed
+unixEmbed.test	skip	unixEmbed-2.1a	testembed
+unixEmbed.test	skip	unixEmbed-2.2	testembed
+unixEmbed.test	skip	unixEmbed-2.2a	testembed
+unixEmbed.test	skip	unixEmbed-2.3	testembed
+unixEmbed.test	skip	unixEmbed-2.4	testembed
+unixEmbed.test	skip	unixEmbed-3.1	testembed
+unixEmbed.test	skip	unixEmbed-3.1a	testembed
+unixEmbed.test	pass	unixEmbed-3.2	
+unixEmbed.test	pass	unixEmbed-3.3	
+unixEmbed.test	pass	unixEmbed-3.3a	
+unixEmbed.test	pass	unixEmbed-3.4	
+unixEmbed.test	pass	unixEmbed-3.4a	
+unixEmbed.test	pass	unixEmbed-3.5	
+unixEmbed.test	pass	unixEmbed-3.5a	
+unixEmbed.test	pass	unixEmbed-3.6	
+unixEmbed.test	pass	unixEmbed-3.6a	
+unixEmbed.test	pass	unixEmbed-3.7	
+unixEmbed.test	pass	unixEmbed-3.7a	
+unixEmbed.test	pass	unixEmbed-4.1	
+unixEmbed.test	pass	unixEmbed-4.1a	
+unixEmbed.test	skip	unixEmbed-4.2	testembed
+unixEmbed.test	skip	unixEmbed-4.2a	testembed
+unixEmbed.test	pass	unixEmbed-5.1	
+unixEmbed.test	pass	unixEmbed-5.1a	
+unixEmbed.test	pass	unixEmbed-5.2	
+unixEmbed.test	pass	unixEmbed-5.2a	
+unixEmbed.test	pass	unixEmbed-5.3	
+unixEmbed.test	pass	unixEmbed-5.3a	
+unixEmbed.test	pass	unixEmbed-6.1	
+unixEmbed.test	pass	unixEmbed-6.1a	
+unixEmbed.test	pass	unixEmbed-6.2	
+unixEmbed.test	pass	unixEmbed-6.2a	
+unixEmbed.test	pass	unixEmbed-7.1	
+unixEmbed.test	pass	unixEmbed-7.1a	
+unixEmbed.test	pass	unixEmbed-7.2	
+unixEmbed.test	pass	unixEmbed-7.2a	
+unixEmbed.test	pass	unixEmbed-8.1	
+unixEmbed.test	pass	unixEmbed-8.1a	
+unixEmbed.test	pass	unixEmbed-8.2	
+unixEmbed.test	skip	unixEmbed-9.1	testembed
+unixEmbed.test	skip	unixEmbed-9.2	testembed
+unixEmbed.test	skip	unixEmbed-9.2a	testembed
+unixEmbed.test	pass	unixEmbed-10.1	
+unixEmbed.test	pass	unixEmbed-10.2	
+unixEmbed.test	pass	unixEmbed-11.1	
+unixEmbed.test	skip	unixEmbed-11.2	pressbutton

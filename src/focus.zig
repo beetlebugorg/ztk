@@ -43,6 +43,7 @@ pub fn claimPass(app: *App) void {
     if (app.focus.window_focused) return;
     const n = app.focus.current orelse return;
     if (!n.alive()) return;
+    if (@import("xembed.zig").claim(n.toplevel())) return;
     const c = app.wmOf(n.toplevel()).embed orelse return;
     if (c.app != app and c.alive() and c.app.focus.window_focused) set(c.app, c);
 }
@@ -100,8 +101,12 @@ pub fn set(app: *App, w: ?*Widget) void {
         // A toplevel embedded in a container of another app: its focus
         // moves the focus of that app to the container, as the keyboard
         // of the window of Tk goes to the embedded window.
-        if (w) |n| if (n.alive()) if (app.wmOf(n.toplevel()).embed) |c| {
-            if (c.app != app) app.focus.claim = true;
+        if (w) |n| if (n.alive()) {
+            const st = app.wmOf(n.toplevel());
+            if (st.embed_remote != null) app.focus.claim = true;
+            if (st.embed) |c| if (c.app != app) {
+                app.focus.claim = true;
+            };
         };
         return;
     }
@@ -131,8 +136,15 @@ pub fn set(app: *App, w: ?*Widget) void {
 /// `load {} Tk child` and `toplevel -use` in the child: the focus of the
 /// container is the keyboard of that toplevel.
 fn embedded(c: *Widget, focused: bool) void {
+    if (@import("xembed.zig").focus(c, focused)) return;
     const top = @import("embed.zig").topIn(c) orelse return;
     if (top.app == c.app or !top.alive()) return;
+    embeddedTop(top, focused);
+}
+
+/// The keyboard of an embedded toplevel comes or goes with the focus of
+/// its container.
+pub fn embeddedTop(top: *Widget, focused: bool) void {
     const f = &top.app.focus;
     if (focused) if (f.current == null or !f.current.?.alive() or f.current.?.toplevel() != top) {
         const last = top.app.wmOf(top).focus_last;

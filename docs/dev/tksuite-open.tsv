@@ -176,7 +176,7 @@ clipboard.test	fail	clipboard-4.4	1	message	wish gives an error and ztk does not
 clipboard.test	fail	clipboard-4.5	1	message	wish gives an error and ztk does not
 clipboard.test	fail	clipboard-5.1	1	feature	a subcommand or an option that ztk does not have
 clipboard.test	fail	clipboard-5.2	1	feature	a subcommand or an option that ztk does not have
-clipboard.test	skip	clipboard-6.2	1	feature	a constraint that is false in ztk and true in wish
+clipboard.test	fail	clipboard-6.2	1	bug	a difference from wish with no rule
 clipboard.test	fail	clipboard-6.3	1	message	wish gives an error and ztk does not
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -469,7 +469,6 @@ entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
 event.test	skip	event-8	1	tcl	tcltest skips it in wish too
 filebox.test	skip	filebox-1.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	blocked	*	80	bug	a difference from wish with no rule
 focus.test	skip	focus-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 focus.test	skip	focus-1.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 focus.test	skip	focus-2.1	1	tcl	tcltest skips it in wish too
@@ -1077,7 +1076,7 @@ raise.test	skip	raise-6.3	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.4	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.5	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.6	1	tcl	tcltest skips it in wish too
-safe.test	fail	safe-1.2	1	feature	a procedure of the library of Tk that ztk does not have
+safe.test	fail	safe-1.2	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-1.4	1	bug	a difference from wish with no rule
 safePrimarySelection.test	fail	safePrimarySelection-1.9	1	feature	a procedure of the library of Tk that ztk does not have
 safePrimarySelection.test	fail	safePrimarySelection-1.10	1	feature	a procedure of the library of Tk that ztk does not have
@@ -1310,8 +1309,6 @@ text.test	fail	text-10.40	1	bug	a difference from wish with no rule
 text.test	fail	text-10.41	1	bug	a difference from wish with no rule
 text.test	fail	text-11a.12	1	bug	a difference from wish with no rule
 text.test	skip	text-14.18	1	fonts	the metrics of the fonts of an X server
-text.test	fail	text-14.19	1	bug	a difference from wish with no rule
-text.test	fail	text-14.20	1	bug	a difference from wish with no rule
 text.test	skip	text-15.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
@@ -1508,14 +1505,13 @@ textWind.test	fail	textWind-16.1	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-16.2	1	bug	a difference from wish with no rule
 tk.test	fail	tk-1.2	1	message	the error message differs from wish
 tk.test	skip	tk-4.7	1	platform	a constraint of Windows or Aqua
-tk.test	fail	tk-7.2	1	feature	a procedure of the library of Tk that ztk does not have
+tk.test	fail	tk-7.2	1	message	wish gives an error and ztk does not
 unixButton.test	skip	unixbutton-1.1	1	internals	a C test command of the Tk test binary
 unixButton.test	skip	unixbutton-1.4	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.5	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.6	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.7	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.8	1	tcl	tcltest skips it in wish too
-unixEmbed.test	blocked	*	56	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-1.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.3	1	bug	a difference from wish with no rule
@@ -1536,24 +1532,6 @@ unixMenu.test	fail	unixMenu-25.5	1	feature	a procedure of the library of Tk that
 unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
 unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-1.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-1.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-1.3	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.4	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.5	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.6	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.8	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-2.9	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.4	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.5	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.6	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.8	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-3.9	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-4.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-4.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-4.3	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-5.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.3	1	tcl	tcltest skips it in wish too
@@ -1561,22 +1539,13 @@ unixWm.test	skip	unixWm-5.4	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.5	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.6	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.7	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-6.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-6.3	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-6.4	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-6.5	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-7.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-7.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-8.4	1	tcl	real wish fails it too
-unixWm.test	fail	unixWm-8.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-8.8	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-8.9	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-9.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-9.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-9.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-10.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-13.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-14.2	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-15.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-18.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-18.3	1	tcl	tcltest skips it in wish too
@@ -1589,12 +1558,9 @@ unixWm.test	skip	unixWm-21.4	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-21.5	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-22.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-24.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-25.1	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-25.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-26.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-27.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-27.6	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-27.7	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-28.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-28.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-28.3	1	internals	a C test command of the Tk test binary
@@ -1604,21 +1570,13 @@ unixWm.test	skip	unixWm-29.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-31.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-32.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-34.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-35.1	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-36.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.4	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.5	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-40.1	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-40.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-41.1	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-41.2	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-41.3	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-42.1	1	tcl	real wish fails it too
 unixWm.test	skip	unixWm-43.2	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-44.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-44.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-44.8	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-44.9	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-44.10	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-45.1	1	internals	a C test command of the Tk test binary
@@ -1626,33 +1584,17 @@ unixWm.test	skip	unixWm-45.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-45.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-45.4	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-47.1	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-48.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-48.4	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-48.13	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-49.2	1	internals	a C test command of the Tk test binary
 unixWm.test	fail	unixWm-50.1	1	tcl	real wish fails it too
-unixWm.test	fail	unixWm-50.2	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-50.3	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-50.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-50.5	1	internals	a C test command of the Tk test binary
 unixWm.test	fail	unixWm-50.6	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-50.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-50.8	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-50.9	1	tcl	real wish fails it too
 unixWm.test	skip	unixWm-51.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.3	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.4	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.5	1	tcl	tcltest skips it in wish too
-unixWm.test	fail	unixWm-51.6	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-51.7	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-51.8	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-51.9	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-52.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-52.3	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-53.1	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-53.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-54.2	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-55.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-55.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-55.3	1	internals	a C test command of the Tk test binary
@@ -2112,12 +2054,10 @@ wm.test	skip	wm-attributes-1.5.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.5.3	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.5.4	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.5.5	1	platform	a constraint of Windows or Aqua
-wm.test	fail	wm-colormapwindows-2.1	1	bug	a difference from wish with no rule
 wm.test	skip	wm-deiconify-1.5	1	platform	a constraint of Windows or Aqua
 wm.test	fail	wm-deiconify-1.6	1	message	wish gives an error and ztk does not
 wm.test	fail	wm-deiconify-2.1	1	bug	a difference from wish with no rule
 wm.test	fail	wm-deiconify-2.3	1	bug	a difference from wish with no rule
-wm.test	fail	wm-geometry-2.1	1	bug	a difference from wish with no rule
 wm.test	skip	wm-iconbitmap-1.2.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-iconbitmap-1.3	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-iconify-2.4.1	1	platform	a constraint of Windows or Aqua
@@ -2204,18 +2144,40 @@ ttk/ttk.test	fail	ttk-14.1	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-14.2	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-ensemble-4	1	message	wish gives an error and ztk does not
 ttk/ttk.test	fail	ttk-ensemble-5	1	bug	a difference from wish with no rule
-ttk/validate.test	fail	validate-1.8	1	bug	a difference from wish with no rule
-ttk/validate.test	fail	validate-1.9	1	bug	a difference from wish with no rule
-ttk/validate.test	fail	validate-1.10	1	bug	a difference from wish with no rule
-ttk/validate.test	fail	validate-1.11	1	bug	a difference from wish with no rule
-ttk/validate.test	fail	validate-1.12	1	bug	a difference from wish with no rule
 ttk/validate.test	skip	validate-1.17	1	tcl	real wish skips it too
 ttk/validate.test	skip	validate-1.18	1	tcl	real wish skips it too
 ttk/validate.test	skip	validate-1.19	1	tcl	real wish skips it too
 ttk/validate.test	skip	validate-1.20	1	tcl	real wish skips it too
-ttk/validate.test	fail	validate-3.4	1	bug	a difference from wish with no rule
 ttk/validate.test	skip	validate-3.5	1	tcl	tcltest skips it in wish too
 ttk/validate.test	skip	validate-3.6	1	tcl	tcltest skips it in wish too
 ttk/vsapi.test	skip	vsapi-1.1	1	platform	a constraint of Windows or Aqua
 ttk/vsapi.test	skip	vsapi-1.2	1	platform	a constraint of Windows or Aqua
 ttk/vsapi.test	skip	vsapi-1.3	1	platform	a constraint of Windows or Aqua
+filebox.test	skip	filebox-4.1.2-0	1	platform	a constraint of Windows or Aqua
+filebox.test	skip	filebox-4.3.2-0	1	platform	a constraint of Windows or Aqua
+filebox.test	fail	filebox-7.1-0	1	tcl	real wish fails it too
+filebox.test	skip	filebox-1.1.2-1	1	platform	a constraint of Windows or Aqua
+filebox.test	skip	filebox-1.3.2-1	1	platform	a constraint of Windows or Aqua
+filebox.test	skip	filebox-4.1.2-1	1	platform	a constraint of Windows or Aqua
+filebox.test	skip	filebox-4.3.2-1	1	platform	a constraint of Windows or Aqua
+unixEmbed.test	skip	unixEmbed-1.3	1	tcl	tcltest skips it in wish too
+unixEmbed.test	skip	unixEmbed-1.4	1	tcl	tcltest skips it in wish too
+unixEmbed.test	skip	unixEmbed-1.5	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-1.5a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-1.6	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-1.6a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-1.7	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.1	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.1a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.2	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.2a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.3	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-2.4	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-3.1	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-3.1a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-4.2	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-4.2a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-9.1	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-9.2a	1	internals	a C test command of the Tk test binary
+unixEmbed.test	skip	unixEmbed-11.2	1	tcl	real wish skips it too

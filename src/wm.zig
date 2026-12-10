@@ -60,6 +60,10 @@ pub const State = struct {
     bars_dark: ?bool = null,
     /// The container of `toplevel -use` in this app, or null (embed.zig).
     embed: ?*@import("widget.zig").Widget = null,
+    /// The id of the container in another process, or null (xembed.zig).
+    embed_remote: ?i64 = null,
+    /// The size of that container, from its last message.
+    remote_size: geom.Size = .{},
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
@@ -302,7 +306,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
             // An embedded toplevel is at the corner of its container.
-            if (st.embed != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
+            if (st.embed != null or st.embed_remote != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
             const pos = geometryPlace(app, w);
             return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}{s}{d}{s}{d}", .{ size.w, size.h, if (st.corner[0]) "-" else "+", pos.x, if (st.corner[1]) "-" else "+", pos.y }) };
         }
@@ -321,7 +325,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (t.len == 0) return it.fail("bad geometry specifier \"{s}\"", .{t0});
         if (t[0] == '+' or t[0] == '-') {
             const p = parsePosition(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
-            if (st.embed != null) return Value.empty;
+            if (st.embed != null or st.embed_remote != null) return Value.empty;
             st.corner = cornerOf(t);
             st.pos = distance(p, st.corner);
             refitAfterBar(w, st);
@@ -330,7 +334,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = false });
             return Value.empty;
         }
-        if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null) {
+        if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null and st.embed_remote == null) {
             st.corner = cornerOf(t[k..]);
             st.pos = distance(p, st.corner);
             placeWindow(app, w);

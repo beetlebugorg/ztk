@@ -1393,6 +1393,10 @@ pub const SharedHost = struct {
     send: *const fn (ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) SharedResult,
     /// Another app took the keyboard focus of the display.
     unfocus: *const fn (ctx: *anyopaque) void,
+    /// A message of `toplevel -use` between apps: the fields after the
+    /// word `embed` (embed.zig).
+    /// Gives the answer, in memory of `a`.
+    embed: ?*const fn (ctx: *anyopaque, a: std.mem.Allocator, fields: []const []const u8) []const u8 = null,
 };
 
 /// A display that several apps share, as apps share an X server: the
@@ -1429,5 +1433,12 @@ pub const Shared = struct {
         peer: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, host: SharedHost) anyerror!Shared = null,
         /// Ends a place of `peer`.
         close: ?*const fn (ctx: *anyopaque) void = null,
+        /// Names a window of the app on the display by its id, for
+        /// `toplevel -use` in another app, or drops the name.
+        window: ?*const fn (ctx: *anyopaque, id: []const u8, on: bool) anyerror!void = null,
+        /// Sends a message of `toplevel -use` to the app of the window
+        /// with the id. With `wait`, gives its answer in memory of `a`;
+        /// without, gives "". Null when no app has the window.
+        embed: ?*const fn (ctx: *anyopaque, a: std.mem.Allocator, id: []const u8, fields: []const []const u8, wait: bool) anyerror!?[]const u8 = null,
     };
 };
