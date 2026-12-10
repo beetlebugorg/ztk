@@ -1,0 +1,1 @@
+- **Dialog names of Tk:** the buttons of `tk_messageBox` are `.__tk__messagebox.ok` and the others by name, and those of `tk_dialog` are `$w.button0`, `$w.button1`, and so on, as in Tk. `tk_dialog` shows its bitmap, Return invokes the default button, and a dialog that a script destroys gives -1.
