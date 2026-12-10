@@ -68,7 +68,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     c.starts = try gpa.alloc(usize, lines.items.len);
     var width: f64 = 0;
     for (lines.items, 0..) |l, i| {
-        c.runs[i] = try shape.shape(gpa, font, l);
+        c.runs[i] = try shape.shapeTabbed(gpa, font, l);
         n += 1;
         c.starts[i] = @intFromPtr(l.ptr) - @intFromPtr(text.ptr);
         width = @max(width, @as(f64, @floatFromInt(c.runs[i].width)) / scale);
