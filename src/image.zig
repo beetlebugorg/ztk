@@ -328,7 +328,10 @@ pub fn bitmapText(it: *ztcl.Interp, data: []const u8, file: []const u8) ztcl.Err
         // The message of TkGetBitmapData of tkImgBmap.c: the reason of
         // `open` after the name of the file.
         const msg = it.str(it.result) catch "";
-        const why = if (std.mem.lastIndexOf(u8, msg, "\": ")) |k| msg[k + 3 ..] else msg;
+        // A `~user` that does not exist fails in the translation of the
+        // name: Tk then has the error ENOENT.
+        const no_user = std.mem.startsWith(u8, msg, "user \"") and std.mem.endsWith(u8, msg, "doesn't exist");
+        const why = if (no_user) "no such file or directory" else if (std.mem.lastIndexOf(u8, msg, "\": ")) |k| msg[k + 3 ..] else msg;
         return it.fail("couldn't read bitmap file \"{s}\": {s}", .{ file, why });
     };
     return binaryBytes(it, v);
