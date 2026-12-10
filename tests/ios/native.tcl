@@ -146,11 +146,11 @@ $seg destroy
 $grade destroy
 # A slider (ztk#1911): the range goes first, the value is clamped, and
 # invoke runs -command with the value.
-set swing [$s add slider -value 0.6 -from 0.5 -to 0.75 -command {apply {{v} {set ::swing $v}}}]
+set swing [$s add slider -value 0.6 -from 0.5 -to 0.75 -command {apply {{v} {set ::swung $v}}}]
 check slider-value {format %.2f [$swing cget -value]} 0.60
 $swing invoke 2
 update
-check slider-clamp {format %.2f $::swing} 0.75
+check slider-clamp {format %.2f $::swung} 0.75
 checkError slider-bad {$swing configure -to loud} {expected floating-point number but got "loud"}
 $swing destroy
 # Rows in and out of a list with the animation of the system (ztk#915).
@@ -258,7 +258,7 @@ checkError bad-option {$save configure -colour red} {unknown option "-colour": m
 checkError bad-value {$save configure -enabled maybe} {expected boolean value but got "maybe"}
 checkError bad-font {ztk::ios::Label new -font huge} {bad font "huge": must be *}
 checkError bad-color {ztk::ios::Label new -color nosuch} {bad color "nosuch": must be *}
-checkError bad-kind {$s add slider} {bad kind "slider": must be *}
+checkError bad-kind {$s add knob} {bad kind "knob": must be *}
 checkError not-screen {ztk::ios::NavigationStack new $save} {"*" is not a screen}
 checkError app-root {ztk::ios::app root $save} {"*" is not a screen, a navigation stack, or a tab screen}
 checkError no-view {ztk::ios::_view get 9999 text} {no native view "9999"}

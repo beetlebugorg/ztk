@@ -155,7 +155,7 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
             if (sel != null or eql(prop, "value")) {
                 const x = std.fmt.parseFloat(f32, value) catch return fail(gpa, out, "expected floating-point number but got \"{s}\"", .{value});
                 if (sel) |name| {
-                    objc.call(fn (Id, Sel, f32) callconv(.c) void, o, objc.sel(name), .{x});
+                    objc.call(fn (Id, Sel, f32) callconv(.c) void, o, name, .{x});
                 } else objc.call(fn (Id, Sel, f32, bool) callconv(.c) void, o, "setValue:animated:", .{ x, false });
                 return true;
             }
