@@ -444,6 +444,11 @@ proc ::ztk::dialog::FileDialog {kind args} {
         save { set defaults [list -confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title [Mc "Save As"] -typevariable ""] }
         dir { set defaults [list -initialdir "" -mustexist 0 -parent . -title [Mc "Choose Directory"]] }
     }
+    # With tk_strictMotif, an open and a save are the dialog in the style
+    # of Motif (library/xmfbox.tcl), as in Tk.
+    if {$kind ne "dir" && [info exists ::tk_strictMotif] && $::tk_strictMotif} {
+        return [::tk::MotifFDialog $kind {*}$args]
+    }
     set opts [Options $defaults $args]
     set filters {}
     if {[dict exists $opts -filetypes]} { set filters [Filters [dict get $opts -filetypes]] }
