@@ -396,6 +396,7 @@ pub fn destroyed(w: *Widget) void {
     pack.dropData(w);
     flex.dropData(w);
     place.dropData(w);
+    if (w.isToplevel()) @import("embed.zig").destroyed(w);
     while (w.container_manager) |m| m.release(w);
     place.releaseContainer(w);
 }

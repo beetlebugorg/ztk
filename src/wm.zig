@@ -58,6 +58,8 @@ pub const State = struct {
     /// On a phone: the backend heard that the background of the window
     /// is dark, for the icons of the system bars over it.
     bars_dark: ?bool = null,
+    /// The container of `toplevel -use` in this app, or null (embed.zig).
+    embed: ?*@import("widget.zig").Widget = null,
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
     iconic: bool = false,
@@ -266,7 +268,8 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             // The title bar that the core draws is outside the size, as a frame of the system is.
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
-            const pos = screenOrigin(app, w, false);
+            // An embedded toplevel is at the corner of its container.
+            const pos: geom.Point = if (st.embed != null) .{} else screenOrigin(app, w, false);
             return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ size.w, size.h, pos.x, pos.y }) };
         }
         const t0 = try it.str(args[0]);
@@ -284,11 +287,12 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (t.len == 0) return it.fail("bad geometry specifier \"{s}\"", .{t0});
         if (t[0] == '+' or t[0] == '-') {
             const p = parsePosition(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
+            if (st.embed != null) return Value.empty;
             st.pos = p;
             if (fromTopLeft(t)) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
             return Value.empty;
         }
-        if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| {
+        if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null) {
             st.pos = p;
             if (fromTopLeft(t[k..])) if (app.winOf(w)) |win| app.platform.moveWindow(win, p);
         };

@@ -94,6 +94,10 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (windowOfId(w, id)) |target| {
                 if (!isContainer(target)) return it.failCode("TK EMBED CONTAINER", "window \"{s}\" doesn't have -container option set", .{target.path});
                 if (isContainer(w)) return it.failCode("TK FRAME CONTAINMENT", "windows cannot have both the -use and the -container option set", .{});
+                if (w.isToplevel() and w.parent != null) {
+                    @import("../embed.zig").attach(w, target) catch return error.OutOfMemory;
+                    continue;
+                }
             }
             return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
         }

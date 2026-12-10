@@ -1,0 +1,1 @@
+- **toplevel -use:** a toplevel can be embedded in a container frame or toplevel of the same app, as in Tk: it takes the size of the container, the container requests the size of the toplevel or of its `wm geometry`, and `wm geometry` gives the corner of the container, +0+0 (unixEmbed.test 3.2, 10.1, 10.2, and 11.1).
