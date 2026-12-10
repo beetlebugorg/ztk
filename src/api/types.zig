@@ -190,6 +190,66 @@ pub const Item = struct { item: []const u8 };
 pub const CanvasSelect = struct { tag: ?[]const u8 = null, handles: ?bool = null, marquee: ?[]const u8 = null };
 /// A list of the IDs or the tags of canvas items, as a Tcl list.
 pub const Ids = struct { ids: []const u8 };
+/// Many items of one type (`bulk create`): an item for each N numbers of
+/// the Tcl list coords, with N from stride, and the same options.
+pub const CanvasBulkCreate = struct {
+    kind: []const u8,
+    coords: []const u8,
+    stride: ?i32 = null,
+    fill: ?[]const u8 = null,
+    outline: ?[]const u8 = null,
+    width: ?f64 = null,
+    tags: ?[]const u8 = null,
+};
+/// The options of many items (`bulk configure`): item K of the Tcl list
+/// ids gets value K of each list.
+pub const CanvasBulkConfigure = struct {
+    ids: []const u8,
+    fill: ?[]const u8 = null,
+    outline: ?[]const u8 = null,
+    width: ?[]const u8 = null,
+    tags: ?[]const u8 = null,
+};
+/// A rect of a canvas for `svg` and `pdf`: the region of the scroll by
+/// default.
+pub const CanvasRegion = struct { x: ?f64 = null, y: ?f64 = null, width: ?f64 = null, height: ?f64 = null };
+/// An SVG document to read into items (`svg import`), with the tags of
+/// the new items.
+pub const CanvasSvgImport = struct { data: []const u8, tags: ?[]const u8 = null };
+/// The record of the history of a canvas: on or off, and the count of
+/// steps that it keeps (`history on -limit N`).
+pub const CanvasHistory = struct { on: bool, limit: ?i32 = null };
+/// The label of a step of the history (`history mark`).
+pub const Label = struct { label: []const u8 };
+/// A step of the history (`history get`).
+pub const Step = struct { step: i32 };
+/// A point of a canvas for `pick`: the halo is the distance in pixels
+/// that still hits an item.
+pub const CanvasPick = struct { x: f64, y: f64, halo: ?f64 = null };
+/// A point of a canvas for `snap` and the rules of the snap.
+pub const CanvasSnap = struct {
+    x: f64,
+    y: f64,
+    radius: ?f64 = null,
+    targets: ?[]const u8 = null,
+    exclude: ?[]const u8 = null,
+    tags: ?[]const u8 = null,
+    visible: ?bool = null,
+    unlocked: ?bool = null,
+    box: ?[]const u8 = null,
+};
+/// A picture of the drawing API drawn into a photo (`ztk::draw render`).
+pub const DrawRender = struct { name: []const u8, photo: []const u8, width: i32, height: i32, scale: ?i32 = null };
+/// A picture of the drawing API and the size of its page.
+pub const DrawPage = struct { name: []const u8, width: f64, height: f64 };
+/// A call of a function of the page of a web view: the command gets its
+/// result, and the function path is such as "app.update".
+pub const WebviewCall = struct { command: Callback(Data), function: []const u8 };
+/// The command of a name that the page calls with `ztk.call` (bind): it
+/// gets the last argument.
+pub const WebviewBind = struct { name: []const u8, command: Callback(Data) };
+/// The command of an event of the page, `ztk.emit` (on): it gets the data.
+pub const WebviewOn = struct { event: []const u8, command: Callback(Data) };
 /// A new item of a canvas: its kind, such as "rectangle", "oval",
 /// "line", "polygon", or "text", its coordinates as a Tcl list, such as
 /// "10 10 80 40", and some options.

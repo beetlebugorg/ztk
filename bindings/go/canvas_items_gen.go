@@ -18,6 +18,19 @@ static ztk_go_str ztk_go_canvas_get_focus(ztk_ui *ui, ztk_widget w) { ztk_go_str
 static ztk_go_str ztk_go_canvas_gettags(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_gettags(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_canvas_index(ztk_ui *ui, ztk_widget w, const char *item, const char *index) { ztk_go_i64 r; r.rc = ztk_canvas_index(ui, w, item, index, &r.v); return r; }
 static ztk_go_str ztk_go_canvas_editor_selection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_editor_selection(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_bulk_create(ztk_ui *ui, ztk_widget w, const char *kind, const char *coords, const ztk_canvas_bulk_create_options *opts) { ztk_go_str r; r.rc = ztk_canvas_bulk_create(ui, w, kind, coords, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_svg(ztk_ui *ui, ztk_widget w, const ztk_canvas_region_options *opts) { ztk_go_str r; r.rc = ztk_canvas_svg(ui, w, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_svg_import(ztk_ui *ui, ztk_widget w, const char *data, const ztk_canvas_svg_import_options *opts) { ztk_go_str r; r.rc = ztk_canvas_svg_import(ui, w, data, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_pdf(ztk_ui *ui, ztk_widget w, const ztk_canvas_region_options *opts) { ztk_go_str r; r.rc = ztk_canvas_pdf(ui, w, opts, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_canvas_get_history(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_canvas_get_history(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_canvas_history_undo(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_canvas_history_undo(ui, w, &r.v); return r; }
+static ztk_go_bool ztk_go_canvas_history_redo(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_canvas_history_redo(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_history_steps(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_history_steps(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_history_get(ztk_ui *ui, ztk_widget w, int64_t step) { ztk_go_str r; r.rc = ztk_canvas_history_get(ui, w, step, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_canvas_get_changes(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_canvas_get_changes(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_canvas_changes_get(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_canvas_changes_get(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_pick(ztk_ui *ui, ztk_widget w, double x, double y, const ztk_canvas_pick_options *opts) { ztk_go_str r; r.rc = ztk_canvas_pick(ui, w, x, y, opts, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_canvas_snap(ztk_ui *ui, ztk_widget w, double x, double y, const ztk_canvas_snap_options *opts) { ztk_go_str r; r.rc = ztk_canvas_snap(ui, w, x, y, opts, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_type(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_type(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_path_data(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_canvas_path_data(ui, w, item, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_canvas_paint_create(ztk_ui *ui, ztk_widget w, const char *name) { ztk_go_str r; r.rc = ztk_canvas_paint_create(ui, w, name, &r.p, &r.n); return r; }
@@ -53,6 +66,189 @@ func (o CanvasSelect) c(u *App) (*C.ztk_canvas_select_options, error) {
 	}
 	if o.Marquee != nil {
 		c.marquee = ps.str(*o.Marquee)
+	}
+	return c, nil
+}
+
+// Many items of one type (`bulk create`): an item for each N numbers of
+// the Tcl list coords, with N from stride, and the same options.
+// A nil field keeps its value.
+type CanvasBulkCreate struct {
+	Stride  *int
+	Fill    *string
+	Outline *string
+	Width   *float64
+	Tags    *string
+}
+
+func (o CanvasBulkCreate) c(u *App) (*C.ztk_canvas_bulk_create_options, error) {
+	c := (*C.ztk_canvas_bulk_create_options)(u.sc.alloc(C.sizeof_ztk_canvas_bulk_create_options))
+	ps := &u.sc
+	if o.Stride != nil {
+		c.set_stride = true
+		c.stride = C.int64_t(*o.Stride)
+	}
+	if o.Fill != nil {
+		c.fill = ps.str(*o.Fill)
+	}
+	if o.Outline != nil {
+		c.outline = ps.str(*o.Outline)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.double(*o.Width)
+	}
+	if o.Tags != nil {
+		c.tags = ps.str(*o.Tags)
+	}
+	return c, nil
+}
+
+// The options of many items (`bulk configure`): item K of the Tcl list
+// ids gets value K of each list.
+// A nil field keeps its value.
+type CanvasBulkConfigure struct {
+	Fill    *string
+	Outline *string
+	Width   *string
+	Tags    *string
+}
+
+func (o CanvasBulkConfigure) c(u *App) (*C.ztk_canvas_bulk_configure_options, error) {
+	c := (*C.ztk_canvas_bulk_configure_options)(u.sc.alloc(C.sizeof_ztk_canvas_bulk_configure_options))
+	ps := &u.sc
+	if o.Fill != nil {
+		c.fill = ps.str(*o.Fill)
+	}
+	if o.Outline != nil {
+		c.outline = ps.str(*o.Outline)
+	}
+	if o.Width != nil {
+		c.width = ps.str(*o.Width)
+	}
+	if o.Tags != nil {
+		c.tags = ps.str(*o.Tags)
+	}
+	return c, nil
+}
+
+// A rect of a canvas for `svg` and `pdf`: the region of the scroll by
+// default.
+// A nil field keeps its value.
+type CanvasRegion struct {
+	X      *float64
+	Y      *float64
+	Width  *float64
+	Height *float64
+}
+
+func (o CanvasRegion) c(u *App) (*C.ztk_canvas_region_options, error) {
+	c := (*C.ztk_canvas_region_options)(u.sc.alloc(C.sizeof_ztk_canvas_region_options))
+	if o.X != nil {
+		c.set_x = true
+		c.x = C.double(*o.X)
+	}
+	if o.Y != nil {
+		c.set_y = true
+		c.y = C.double(*o.Y)
+	}
+	if o.Width != nil {
+		c.set_width = true
+		c.width = C.double(*o.Width)
+	}
+	if o.Height != nil {
+		c.set_height = true
+		c.height = C.double(*o.Height)
+	}
+	return c, nil
+}
+
+// An SVG document to read into items (`svg import`), with the tags of
+// the new items.
+// A nil field keeps its value.
+type CanvasSvgImport struct {
+	Tags *string
+}
+
+func (o CanvasSvgImport) c(u *App) (*C.ztk_canvas_svg_import_options, error) {
+	c := (*C.ztk_canvas_svg_import_options)(u.sc.alloc(C.sizeof_ztk_canvas_svg_import_options))
+	ps := &u.sc
+	if o.Tags != nil {
+		c.tags = ps.str(*o.Tags)
+	}
+	return c, nil
+}
+
+// The record of the history of a canvas: on or off, and the count of
+// steps that it keeps (`history on -limit N`).
+// A nil field keeps its value.
+type CanvasHistory struct {
+	Limit *int
+}
+
+func (o CanvasHistory) c(u *App) (*C.ztk_canvas_history_options, error) {
+	c := (*C.ztk_canvas_history_options)(u.sc.alloc(C.sizeof_ztk_canvas_history_options))
+	if o.Limit != nil {
+		c.set_limit = true
+		c.limit = C.int64_t(*o.Limit)
+	}
+	return c, nil
+}
+
+// A point of a canvas for `pick`: the halo is the distance in pixels
+// that still hits an item.
+// A nil field keeps its value.
+type CanvasPick struct {
+	Halo *float64
+}
+
+func (o CanvasPick) c(u *App) (*C.ztk_canvas_pick_options, error) {
+	c := (*C.ztk_canvas_pick_options)(u.sc.alloc(C.sizeof_ztk_canvas_pick_options))
+	if o.Halo != nil {
+		c.set_halo = true
+		c.halo = C.double(*o.Halo)
+	}
+	return c, nil
+}
+
+// A point of a canvas for `snap` and the rules of the snap.
+// A nil field keeps its value.
+type CanvasSnap struct {
+	Radius   *float64
+	Targets  *string
+	Exclude  *string
+	Tags     *string
+	Visible  *bool
+	Unlocked *bool
+	Box      *string
+}
+
+func (o CanvasSnap) c(u *App) (*C.ztk_canvas_snap_options, error) {
+	c := (*C.ztk_canvas_snap_options)(u.sc.alloc(C.sizeof_ztk_canvas_snap_options))
+	ps := &u.sc
+	if o.Radius != nil {
+		c.set_radius = true
+		c.radius = C.double(*o.Radius)
+	}
+	if o.Targets != nil {
+		c.targets = ps.str(*o.Targets)
+	}
+	if o.Exclude != nil {
+		c.exclude = ps.str(*o.Exclude)
+	}
+	if o.Tags != nil {
+		c.tags = ps.str(*o.Tags)
+	}
+	if o.Visible != nil {
+		c.set_visible = true
+		c.visible = C.bool(*o.Visible)
+	}
+	if o.Unlocked != nil {
+		c.set_unlocked = true
+		c.unlocked = C.bool(*o.Unlocked)
+	}
+	if o.Box != nil {
+		c.box = ps.str(*o.Box)
 	}
 	return c, nil
 }
@@ -549,6 +745,344 @@ func (w Widget) CanvasEditorSelectionSet(ids string) error {
 	}
 	err = u.check(C.ztk_canvas_editor_selection_set(u.abi(), h, idsC))
 	return err
+}
+
+// CanvasBulkCreate makes an item of a type for each stride numbers of the coordinates, each with the same options, and gives the ids of the first and the last item (bulk create).
+func (w Widget) CanvasBulkCreate(kind string, coords string, o CanvasBulkCreate) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	kindC := u.sc.str(kind)
+	coordsC := u.sc.str(coords)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_bulk_create_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(kindC))), uint64(uintptr(unsafe.Pointer(coordsC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_bulk_create(u.abi(), h, kindC, coordsC, c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasBulkSet gives item K of a list of ids the value K of each list of options (bulk configure).
+func (w Widget) CanvasBulkSet(ids string, o CanvasBulkConfigure) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	idsC := u.sc.str(ids)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_bulk_set, uint64(h), uint64(uintptr(unsafe.Pointer(idsC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_canvas_bulk_set(u.abi(), h, idsC, c))
+	return err
+}
+
+// CanvasSvg the items of a canvas as an SVG document of vectors, of the region of the scroll or of a rect (svg).
+func (w Widget) CanvasSvg(o CanvasRegion) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_svg_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_svg(u.abi(), h, c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasSvgImport reads an SVG document into items of a canvas (svg import).
+func (w Widget) CanvasSvgImport(data string, o CanvasSvgImport) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	dataC := u.sc.str(data)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_svg_import_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(dataC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_svg_import(u.abi(), h, dataC, c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasPdf the bytes of a PDF file of one page with the items of a canvas as vectors (pdf).
+func (w Widget) CanvasPdf(o CanvasRegion) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_pdf_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_pdf(u.abi(), h, c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasSetHistory starts or stops the record of the changes of the items of a canvas in steps, up to a limit of steps (history on, history off).
+func (w Widget) CanvasSetHistory(on bool, o CanvasHistory) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_set_history, uint64(h), boolWord(on), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_canvas_set_history(u.abi(), h, C.bool(on), c))
+	return err
+}
+
+// CanvasGetHistory true when a canvas records the history of its changes (history).
+func (w Widget) CanvasGetHistory() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	if u.prep != nil {
+		return false, u.queueResult(op_canvas_get_history_result, 1, uint64(h))
+	}
+	r := C.ztk_go_canvas_get_history(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// CanvasHistoryClear removes each step of the history of a canvas (history clear).
+func (w Widget) CanvasHistoryClear() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_history_clear, uint64(h))
+	}
+	err = u.check(C.ztk_canvas_history_clear(u.abi(), h))
+	return err
+}
+
+// CanvasHistoryMark ends the current step of the history of a canvas with a label (history mark).
+func (w Widget) CanvasHistoryMark(label string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	labelC := u.sc.str(label)
+	if u.bat != nil {
+		return u.queue(op_canvas_history_mark, uint64(h), uint64(uintptr(unsafe.Pointer(labelC))))
+	}
+	err = u.check(C.ztk_canvas_history_mark(u.abi(), h, labelC))
+	return err
+}
+
+// CanvasHistoryUndo undoes the last step of the history of a canvas; false when there is none (history undo).
+func (w Widget) CanvasHistoryUndo() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	if u.prep != nil {
+		return false, u.queueResult(op_canvas_history_undo_result, 1, uint64(h))
+	}
+	r := C.ztk_go_canvas_history_undo(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// CanvasHistoryRedo does again the last step that undo undid; false when there is none (history redo).
+func (w Widget) CanvasHistoryRedo() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	if u.prep != nil {
+		return false, u.queueResult(op_canvas_history_redo_result, 1, uint64(h))
+	}
+	r := C.ztk_go_canvas_history_redo(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// CanvasHistorySteps the steps of the history of a canvas, as a Tcl list (history steps).
+func (w Widget) CanvasHistorySteps() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_history_steps_result, 2, uint64(h))
+	}
+	r := C.ztk_go_canvas_history_steps(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasHistoryGet the changes of a step of the history of a canvas, as a Tcl list (history get).
+func (w Widget) CanvasHistoryGet(step int) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_history_get_result, 2, uint64(h), uint64(int64(step)))
+	}
+	r := C.ztk_go_canvas_history_get(u.abi(), h, C.int64_t(step))
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasSetChanges starts or stops the record of the changes of the items of a canvas, which sends <<CanvasChanged>> (changes on, changes off).
+func (w Widget) CanvasSetChanges(flag bool) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_set_changes, uint64(h), boolWord(flag))
+	}
+	err = u.check(C.ztk_canvas_set_changes(u.abi(), h, C.bool(flag)))
+	return err
+}
+
+// CanvasGetChanges true when a canvas records its changes (changes).
+func (w Widget) CanvasGetChanges() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	if u.prep != nil {
+		return false, u.queueResult(op_canvas_get_changes_result, 1, uint64(h))
+	}
+	r := C.ztk_go_canvas_get_changes(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// CanvasChangesGet the records of the changes of a canvas since the last get, as a Tcl list (changes get).
+func (w Widget) CanvasChangesGet() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_changes_get_result, 2, uint64(h))
+	}
+	r := C.ztk_go_canvas_changes_get(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasPick the id of the top item at a point of a canvas, by its true shape, or an empty string (pick).
+func (w Widget) CanvasPick(x float64, y float64, o CanvasPick) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_pick_result, 2, uint64(h), floatWord(x), floatWord(y), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_pick(u.abi(), h, C.double(x), C.double(y), c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasSnap the best snap of a point of a canvas to the items near it, as a dict, or an empty string (snap).
+func (w Widget) CanvasSnap(x float64, y float64, o CanvasSnap) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_canvas_snap_result, 2, uint64(h), floatWord(x), floatWord(y), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_canvas_snap(u.abi(), h, C.double(x), C.double(y), c)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // CanvasType the kind of the first item, such as rectangle (type).

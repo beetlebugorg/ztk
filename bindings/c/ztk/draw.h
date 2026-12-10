@@ -81,6 +81,12 @@ typedef struct {
     const char *transform;
 } ztk_draw_picture_options;
 
+/* A picture of the drawing API drawn into a photo (`ztk::draw render`). */
+typedef struct {
+    bool set_scale;
+    int64_t scale;
+} ztk_draw_render_options;
+
 /* Makes an empty picture of the drawing API with a name, and gives the name
  * (ztk::draw create). */
 int ztk_draw_create(ztk_ui *ui, const char *name, const char **out, size_t *out_len);
@@ -123,6 +129,17 @@ int ztk_draw_delete(ztk_ui *ui, const char *name);
 
 /* The names of the pictures, as a Tcl list (ztk::draw names). */
 int ztk_draw_names(ztk_ui *ui, const char **out, size_t *out_len);
+
+/* Draws a picture with the CPU renderer into a photo of a size in units,
+ * with a scale of 1, 2, or 3 pixels for each unit (ztk::draw render). */
+int ztk_draw_render(ztk_ui *ui, const char *name, const char *photo, int64_t width, int64_t height, const ztk_draw_render_options *opts);
+
+/* The bytes of a PDF file of one page of a size in units with a picture
+ * (ztk::draw pdf). */
+int ztk_draw_pdf(ztk_ui *ui, const char *name, double width, double height, const char **out, size_t *out_len);
+
+/* An SVG document of a size in units with a picture (ztk::draw svg). */
+int ztk_draw_svg(ztk_ui *ui, const char *name, double width, double height, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

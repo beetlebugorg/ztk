@@ -1021,7 +1021,7 @@ command canvas {
         synopsis {PATHNAME history get STEP}
         summary {Records the changes of the items, and undoes and redoes them in steps.}
         description {
-            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, and `bulk`. The record is off by default. With no argument, the command gives 1 or 0.
+            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, and `bulk`. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
 
             - `mark ?LABEL?` closes the open step: the changes after the last mark are one step.
             - `undo` puts the items of the last step back, and `redo` does the step again. Each gives 1, or 0 when there is no step to undo or redo. Changes after the last mark become a step first.
@@ -1053,7 +1053,7 @@ command canvas {
         synopsis {PATHNAME changes ?on|off|get?}
         summary {Records the changes of the items, and sends `<<CanvasChanged>>`.}
         description {
-            With `changes on`, each subcommand that changes items records `{ID KIND}` for each item that it changes. The canvas then sends the virtual event `<<CanvasChanged>>` one time, when the event loop is idle after one or more changes. `changes get` gives the list of records and empties it. `changes off` stops the records and empties the list. With no other word, `changes` gives 1 when it is on, else 0. It is off by default.
+            With `changes on`, each subcommand that changes items records `{ID KIND}` for each item that it changes. The canvas then sends the virtual event `<<CanvasChanged>>` one time, when the event loop is idle after one or more changes. `changes get` gives the list of records and empties it. `changes off` stops the records and empties the list. With no other word, `changes` gives 1 when it is on, else 0. It is off by default. A boolean word of Tcl, such as 1 or false, does the same as `on` or `off`.
 
             The kinds:
 
@@ -1072,6 +1072,13 @@ command canvas {
             .ch move 1 5 5
             .ch changes get
         } {{1 create} {1 coords}}
+        example {
+            canvas .ch4
+            .ch4 changes true
+            set on [.ch4 changes]
+            .ch4 changes 0
+            list $on [.ch4 changes]
+        } {1 0}
         error {canvas .ch2; .ch2 changes now} {bad option "now": must be get, off, or on} NONE
         error {canvas .ch3; .ch3 changes on off} {wrong # args: should be ".ch3 changes ?on|off|get?"} NONE
     }

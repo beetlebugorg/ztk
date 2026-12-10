@@ -81,12 +81,22 @@ fn fire(ctx: ?*anyopaque) void {
     w.app.virtualEvent(w, "CanvasChanged");
 }
 
+/// The word `on` or `off` of a boolean word of Tcl, such as 1 or false,
+/// so the native API can set the state with a boolean. Another word stays.
+fn onOff(op: []const u8) []const u8 {
+    const yes = [_][]const u8{ "1", "true", "yes" };
+    const no = [_][]const u8{ "0", "false", "no" };
+    for (yes) |y| if (std.ascii.eqlIgnoreCase(op, y)) return "on";
+    for (no) |n| if (std.ascii.eqlIgnoreCase(op, n)) return "off";
+    return op;
+}
+
 /// `CANVAS changes on|off|get`, and with no argument 1 or 0 for on or off.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const c = &canvas.dataOf(w).changes;
     if (args.len == 0) return .{ .int = @intFromBool(c.on) };
     if (args.len > 1) return it.fail("wrong # args: should be \"{s} changes ?on|off|get?\"", .{w.path});
-    const op = try it.str(args[0]);
+    const op = onOff(try it.str(args[0]));
     if (std.mem.eql(u8, op, "on")) {
         c.on = true;
         return Value.empty;

@@ -800,6 +800,21 @@ pub fn drawNames(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.draw_names, .{});
 }
 
+/// Draws a picture with the CPU renderer into a photo (`ztk::draw render`).
+pub fn drawRender(ui: *Ui, opts: types.DrawRender) Error!void {
+    return ui.runCall(calls.draw_render, opts);
+}
+
+/// The bytes of a PDF file of one page with a picture (`ztk::draw pdf`).
+pub fn drawPdf(ui: *Ui, page: types.DrawPage) Error![]const u8 {
+    return ui.runCall(calls.draw_pdf, page);
+}
+
+/// An SVG document with a picture (`ztk::draw svg`).
+pub fn drawSvg(ui: *Ui, page: types.DrawPage) Error![]const u8 {
+    return ui.runCall(calls.draw_svg, page);
+}
+
 pub fn fontMeasure(ui: *Ui, font: []const u8, text: []const u8) Error!i64 {
     return ui.runCall(calls.font_measure, types.FontText{ .font = font, .text = text });
 }

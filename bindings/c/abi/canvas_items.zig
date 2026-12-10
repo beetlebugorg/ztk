@@ -27,6 +27,108 @@ pub fn canvas_selectPairs(ui: *Ui, o: *const ztk_canvas_select_options, ws: *Wor
     if (o.marquee) |s| try ws.pair("-marquee", try words.own(ui, s));
 }
 
+pub const ztk_canvas_bulk_create_options = extern struct {
+    set_stride: bool = false,
+    stride: i64 = 0,
+    fill: ?[*:0]const u8 = null,
+    outline: ?[*:0]const u8 = null,
+    set_width: bool = false,
+    width: f64 = 0,
+    tags: ?[*:0]const u8 = null,
+};
+
+pub fn canvas_bulk_createPairs(ui: *Ui, o: *const ztk_canvas_bulk_create_options, ws: *Words) ztk.abi.Error!void {
+    if (o.set_stride) try ws.pair("-stride", .{ .int = o.stride });
+    if (o.fill) |s| try ws.pair("-fill", try words.own(ui, s));
+    if (o.outline) |s| try ws.pair("-outline", try words.own(ui, s));
+    if (o.set_width) try ws.pair("-width", .{ .double = o.width });
+    if (o.tags) |s| try ws.pair("-tags", try words.own(ui, s));
+}
+
+pub const ztk_canvas_bulk_configure_options = extern struct {
+    fill: ?[*:0]const u8 = null,
+    outline: ?[*:0]const u8 = null,
+    width: ?[*:0]const u8 = null,
+    tags: ?[*:0]const u8 = null,
+};
+
+pub fn canvas_bulk_configurePairs(ui: *Ui, o: *const ztk_canvas_bulk_configure_options, ws: *Words) ztk.abi.Error!void {
+    if (o.fill) |s| try ws.pair("-fill", try words.own(ui, s));
+    if (o.outline) |s| try ws.pair("-outline", try words.own(ui, s));
+    if (o.width) |s| try ws.pair("-width", try words.own(ui, s));
+    if (o.tags) |s| try ws.pair("-tags", try words.own(ui, s));
+}
+
+pub const ztk_canvas_region_options = extern struct {
+    set_x: bool = false,
+    x: f64 = 0,
+    set_y: bool = false,
+    y: f64 = 0,
+    set_width: bool = false,
+    width: f64 = 0,
+    set_height: bool = false,
+    height: f64 = 0,
+};
+
+pub fn canvas_regionPairs(ui: *Ui, o: *const ztk_canvas_region_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_x) try ws.pair("-x", .{ .double = o.x });
+    if (o.set_y) try ws.pair("-y", .{ .double = o.y });
+    if (o.set_width) try ws.pair("-width", .{ .double = o.width });
+    if (o.set_height) try ws.pair("-height", .{ .double = o.height });
+}
+
+pub const ztk_canvas_svg_import_options = extern struct {
+    tags: ?[*:0]const u8 = null,
+};
+
+pub fn canvas_svg_importPairs(ui: *Ui, o: *const ztk_canvas_svg_import_options, ws: *Words) ztk.abi.Error!void {
+    if (o.tags) |s| try ws.pair("-tags", try words.own(ui, s));
+}
+
+pub const ztk_canvas_history_options = extern struct {
+    set_limit: bool = false,
+    limit: i64 = 0,
+};
+
+pub fn canvas_historyPairs(ui: *Ui, o: *const ztk_canvas_history_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_limit) try ws.pair("-limit", .{ .int = o.limit });
+}
+
+pub const ztk_canvas_pick_options = extern struct {
+    set_halo: bool = false,
+    halo: f64 = 0,
+};
+
+pub fn canvas_pickPairs(ui: *Ui, o: *const ztk_canvas_pick_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_halo) try ws.pair("-halo", .{ .double = o.halo });
+}
+
+pub const ztk_canvas_snap_options = extern struct {
+    set_radius: bool = false,
+    radius: f64 = 0,
+    targets: ?[*:0]const u8 = null,
+    exclude: ?[*:0]const u8 = null,
+    tags: ?[*:0]const u8 = null,
+    set_visible: bool = false,
+    visible: bool = false,
+    set_unlocked: bool = false,
+    unlocked: bool = false,
+    box: ?[*:0]const u8 = null,
+};
+
+pub fn canvas_snapPairs(ui: *Ui, o: *const ztk_canvas_snap_options, ws: *Words) ztk.abi.Error!void {
+    if (o.set_radius) try ws.pair("-radius", .{ .double = o.radius });
+    if (o.targets) |s| try ws.pair("-targets", try words.own(ui, s));
+    if (o.exclude) |s| try ws.pair("-exclude", try words.own(ui, s));
+    if (o.tags) |s| try ws.pair("-tags", try words.own(ui, s));
+    if (o.set_visible) try ws.pair("-visible", .{ .int = @intFromBool(o.visible) });
+    if (o.set_unlocked) try ws.pair("-unlocked", .{ .int = @intFromBool(o.unlocked) });
+    if (o.box) |s| try ws.pair("-box", try words.own(ui, s));
+}
+
 export fn ztk_canvas_addtag(ui: *Ui, w: u64, tagname: [*:0]const u8, search: [*:0]const u8, item: [*:0]const u8) c_int {
     canvas_addtagRun(ui, w, tagname, search, item) catch |e| return ui.fail(e);
     return 0;
@@ -432,6 +534,270 @@ fn canvas_editor_selection_setRun(ui: *Ui, w: u64, ids: [*:0]const u8) ztk.abi.E
     try out.add(.{ .str = "set" });
     try out.add(try words.own(ui, ids));
     try ui.run(out.items());
+}
+
+export fn ztk_canvas_bulk_create(ui: *Ui, w: u64, kind: [*:0]const u8, coords: [*:0]const u8, o: *const ztk_canvas_bulk_create_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_bulk_createRun(ui, w, kind, coords, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_bulk_createRun(ui: *Ui, w: u64, kind: [*:0]const u8, coords: [*:0]const u8, o: *const ztk_canvas_bulk_create_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "bulk" });
+    try out.add(.{ .str = "create" });
+    try out.add(try words.own(ui, kind));
+    try out.add(try words.own(ui, coords));
+    try canvas_bulk_createPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_bulk_set(ui: *Ui, w: u64, ids: [*:0]const u8, o: *const ztk_canvas_bulk_configure_options) c_int {
+    canvas_bulk_setRun(ui, w, ids, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_bulk_setRun(ui: *Ui, w: u64, ids: [*:0]const u8, o: *const ztk_canvas_bulk_configure_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "bulk" });
+    try out.add(.{ .str = "configure" });
+    try out.add(try words.own(ui, ids));
+    try canvas_bulk_configurePairs(ui, o, &out);
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_svg(ui: *Ui, w: u64, o: *const ztk_canvas_region_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_svgRun(ui, w, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_svgRun(ui: *Ui, w: u64, o: *const ztk_canvas_region_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "svg" });
+    try canvas_regionPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_svg_import(ui: *Ui, w: u64, data: [*:0]const u8, o: *const ztk_canvas_svg_import_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_svg_importRun(ui, w, data, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_svg_importRun(ui: *Ui, w: u64, data: [*:0]const u8, o: *const ztk_canvas_svg_import_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "svg" });
+    try out.add(.{ .str = "import" });
+    try out.add(try words.own(ui, data));
+    try canvas_svg_importPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_pdf(ui: *Ui, w: u64, o: *const ztk_canvas_region_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_pdfRun(ui, w, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_pdfRun(ui: *Ui, w: u64, o: *const ztk_canvas_region_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "pdf" });
+    try canvas_regionPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_set_history(ui: *Ui, w: u64, on: bool, o: *const ztk_canvas_history_options) c_int {
+    canvas_set_historyRun(ui, w, on, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_set_historyRun(ui: *Ui, w: u64, on: bool, o: *const ztk_canvas_history_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .int = @intFromBool(on) });
+    try canvas_historyPairs(ui, o, &out);
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_get_history(ui: *Ui, w: u64, out: *bool) c_int {
+    out.* = canvas_get_historyRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_get_historyRun(ui: *Ui, w: u64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_canvas_history_clear(ui: *Ui, w: u64) c_int {
+    canvas_history_clearRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_history_clearRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "clear" });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_history_mark(ui: *Ui, w: u64, label: [*:0]const u8) c_int {
+    canvas_history_markRun(ui, w, label) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_history_markRun(ui: *Ui, w: u64, label: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "mark" });
+    try out.add(try words.own(ui, label));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_history_undo(ui: *Ui, w: u64, out: *bool) c_int {
+    out.* = canvas_history_undoRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_history_undoRun(ui: *Ui, w: u64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "undo" });
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_canvas_history_redo(ui: *Ui, w: u64, out: *bool) c_int {
+    out.* = canvas_history_redoRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_history_redoRun(ui: *Ui, w: u64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "redo" });
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_canvas_history_steps(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_history_stepsRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_history_stepsRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "steps" });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_history_get(ui: *Ui, w: u64, step: i64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_history_getRun(ui, w, step) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_history_getRun(ui: *Ui, w: u64, step: i64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "history" });
+    try out.add(.{ .str = "get" });
+    try out.add(.{ .int = step });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_set_changes(ui: *Ui, w: u64, flag: bool) c_int {
+    canvas_set_changesRun(ui, w, flag) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_set_changesRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "changes" });
+    try out.add(.{ .int = @intFromBool(flag) });
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_canvas_get_changes(ui: *Ui, w: u64, out: *bool) c_int {
+    out.* = canvas_get_changesRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_get_changesRun(ui: *Ui, w: u64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "changes" });
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_canvas_changes_get(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_changes_getRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_changes_getRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "changes" });
+    try out.add(.{ .str = "get" });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_pick(ui: *Ui, w: u64, x: f64, y: f64, o: *const ztk_canvas_pick_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_pickRun(ui, w, x, y, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_pickRun(ui: *Ui, w: u64, x: f64, y: f64, o: *const ztk_canvas_pick_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "pick" });
+    try out.add(.{ .double = x });
+    try out.add(.{ .double = y });
+    try canvas_pickPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_canvas_snap(ui: *Ui, w: u64, x: f64, y: f64, o: *const ztk_canvas_snap_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = canvas_snapRun(ui, w, x, y, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn canvas_snapRun(ui: *Ui, w: u64, x: f64, y: f64, o: *const ztk_canvas_snap_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "snap" });
+    try out.add(.{ .double = x });
+    try out.add(.{ .double = y });
+    try canvas_snapPairs(ui, o, &out);
+    return ui.runWidgetText(w, out.items());
 }
 
 export fn ztk_canvas_type(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
