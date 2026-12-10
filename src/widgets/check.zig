@@ -317,7 +317,12 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
         const off = try it.alloc().dupe(u8, optText(w, "-offvalue"));
         try varlink.write(w, name, if (w.state.selected) off else on);
     }
-    if (!w.alive()) return Value.empty;
+    if (!w.alive()) {
+        // CheckbuttonInvokeCommand (ttkButton.c) returns TCL_ERROR with an
+        // empty result when the variable trace deleted the widget.
+        if (w.class.ttk) return it.fail("", .{});
+        return Value.empty;
+    }
     return button.invoke(w, it);
 }
 

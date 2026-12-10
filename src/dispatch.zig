@@ -153,7 +153,10 @@ pub fn nextSerial(app: *App) u32 {
 }
 
 fn setHover(app: *App, w: *Widget, on: bool) void {
-    if (w.state.hover == on) return;
+    // A pointer over a widget that a script made active makes it hover too.
+    const forced = w.state.active_only;
+    w.state.active_only = false;
+    if (w.state.hover == on and !forced) return;
     w.state.hover = on;
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
     _ = app;

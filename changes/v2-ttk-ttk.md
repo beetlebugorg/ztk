@@ -1,0 +1,1 @@
+- **ttk widgets:** A bad `-style`, a bad variable namespace, or a bad cursor of the option database fails the construction. A bad color or font of a style gives a background error. `unset` of a `-textvariable` clears the text.

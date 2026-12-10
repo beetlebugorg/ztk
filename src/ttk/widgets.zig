@@ -48,7 +48,7 @@ pub fn s(comptime name: []const u8, comptime db: []const u8, comptime cls: []con
 pub const takefocus = s("-takefocus", "takeFocus", "TakeFocus", .string, "ttk::takefocus");
 pub const takefocus_none = s("-takefocus", "takeFocus", "TakeFocus", .string, "");
 pub const tail = [_]Spec{
-    s("-cursor", "cursor", "Cursor", .string, ""),
+    s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
 };
@@ -241,7 +241,9 @@ fn Wrap(comptime base: ?*const fn (w: *Widget, changed: []const usize) ztcl.Erro
                     // The compatibility option of `ttk`: disabled and readonly set the flag, other words clear it.
                     w.state.disabled = std.mem.eql(u8, slot.text, "disabled");
                     w.state.readonly = std.mem.eql(u8, slot.text, "readonly");
-                    w.state.hover = std.mem.eql(u8, slot.text, "active") or w.app.dispatch.hover == w;
+                    const forced = std.mem.eql(u8, slot.text, "active");
+                    w.state.hover = forced or w.app.dispatch.hover == w;
+                    w.state.active_only = forced and w.app.dispatch.hover != w;
                 }
             }
         }
@@ -265,7 +267,7 @@ fn Created(comptime base: ?*const fn (w: *Widget) ztcl.Error!void, comptime curs
 pub fn bits(w: *const Widget) u16 {
     const st = w.state;
     var b: u16 = 0;
-    const flags = [_]bool{ st.hover, st.disabled, st.focus, st.pressed, st.selected, st.background, st.alternate, st.invalid, st.readonly, st.hover };
+    const flags = [_]bool{ st.hover, st.disabled, st.focus, st.pressed, st.selected, st.background, st.alternate, st.invalid, st.readonly, st.hover and !st.active_only };
     for (flags, 0..) |f, i| if (f) {
         b |= @as(u16, 1) << @intCast(i);
     };
@@ -279,6 +281,7 @@ fn setBits(w: *Widget, b: u16) void {
         }
     }.f;
     w.state.hover = on(b, 0) or on(b, 9);
+    w.state.active_only = on(b, 0) and !on(b, 9);
     w.state.disabled = on(b, 1);
     w.state.focus = on(b, 2);
     w.state.pressed = on(b, 3);

@@ -46,9 +46,33 @@ pub fn read(w: *Widget, name: []const u8) ?[]const u8 {
 pub fn write(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
     const it = w.app.it;
     if (name.len == 0) return;
-    const n = try it.alloc().dupe(u8, name);
+    const n = try it.alloc().dupe(u8, givenName(w, name));
     const v = try it.alloc().dupe(u8, value);
+    // Tk sets the variable with TCL_GLOBAL_ONLY under the name the script
+    // gave (Tk_SetVar2 in tkButton.c, ButtonVarProc), so an error of a
+    // trace shows that name and has the errorCode of the trace.
+    const frame = it.frame;
+    const ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = frame;
+        it.ns = ns;
+    }
     _ = try it.setVar(n, .{ .str = v });
+}
+
+/// The name that the script gave for the global name `global`: the text
+/// of the `-variable` or `-textvariable` option that holds it, or `global`.
+fn givenName(w: *const Widget, global: []const u8) []const u8 {
+    for (w.class.specs, 0..) |sp, i| {
+        if (!std.mem.eql(u8, sp.name, "-variable") and !std.mem.eql(u8, sp.name, "-textvariable")) continue;
+        const t = w.opts[i].text;
+        if (t.len == 0) continue;
+        if (std.mem.eql(u8, t, global)) return t;
+        if (std.mem.startsWith(u8, global, "::") and std.mem.eql(u8, t, global[2..])) return t;
+    }
+    return global;
 }
 
 /// Changes the name of a link. `slot` holds the owned global name.

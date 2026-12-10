@@ -139,7 +139,10 @@ pub fn teardown(w: *Widget) void {
 fn traceWords(w: *const Widget, d: *const Data, verb: []const u8) [6]ztcl.Value {
     const a = w.app.it.alloc();
     const script = widget.traceScript(a, trace_command, w.path);
-    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = d.var_name }, .{ .str = "write" }, .{ .str = script } };
+    // A `ttk` widget also sees the unset: it shows empty text then, as
+    // VarTraceProc of Ttk_TraceVariable (ttkTrace.c) does with TCL_TRACE_UNSETS.
+    const ops: []const u8 = if (w.class.ttk) "write unset" else "write";
+    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = d.var_name }, .{ .str = ops }, .{ .str = script } };
 }
 
 fn removeTrace(w: *Widget, d: *Data) void {
@@ -157,6 +160,16 @@ fn textOption(w: *const Widget) []const u8 {
 pub fn text(w: *const Widget) []const u8 {
     const d = dataOf(w);
     return if (d.var_name.len > 0) d.shown else textOption(w);
+}
+
+/// Shows empty text and sets `-text` to it, as TextVariableChanged
+/// (ttkButton.c) does for a variable that has no value.
+fn clearText(w: *Widget, d: *Data) !void {
+    const gpa = w.app.gpa;
+    const copy = try gpa.dupe(u8, "");
+    gpa.free(d.shown);
+    d.shown = copy;
+    if (options.maybe(w, "-text") != null) try options.store(w, options.index(w, "-text"), "", .{ .text = "" });
 }
 
 fn readVariable(w: *Widget, d: *Data) void {
@@ -220,8 +233,12 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                     if (w.life == .dead) return;
                     // The interpreter keeps the value: a copy in its memory,
                     // so the value lives after the widget frees its options.
-                    if (missing) try it.setVar(new_name, .{ .str = try it.alloc().dupe(u8, textOption(w)) });
+                    // A `ttk` widget leaves a missing variable as it is and shows `-text`.
+                    if (missing and !w.class.ttk) try it.setVar(new_name, .{ .str = try it.alloc().dupe(u8, textOption(w)) });
                     if (w.life == .dead) return;
+                    // BasePostConfigure (ttkButton.c) runs TextVariableChanged: a missing
+                    // variable gives the empty text, and `-text` becomes empty.
+                    if (missing and w.class.ttk) try clearText(w, d);
                     readVariable(w, d);
                     if (w.life == .dead) return;
                     const words = traceWords(w, d, "add");
@@ -496,7 +513,17 @@ pub fn cmdTextvar(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.C
     if (argv.len < 2) return ztcl.Value.empty;
     const w = app.find(try it.str(argv[1])) orelse return ztcl.Value.empty;
     if (w.class.traced_var != tracedVar) return ztcl.Value.empty;
-    readVariable(w, dataOf(w));
+    const d = dataOf(w);
+    readVariable(w, d);
+    // A `ttk` widget shows empty text for a variable that is unset, and
+    // traces it again: Tcl drops the traces of an unset variable, and
+    // VarTraceProc of Ttk_TraceVariable (ttkTrace.c) adds the trace on
+    // TCL_TRACE_DESTROYED.
+    if (w.class.ttk and d.var_name.len > 0 and (it.getVarOpt(d.var_name) catch null) == null) {
+        clearText(w, d) catch {};
+        const add = traceWords(w, d, "add");
+        _ = app.callTrace(&add) catch {};
+    }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     return ztcl.Value.empty;
 }

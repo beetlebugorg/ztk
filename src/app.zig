@@ -1816,6 +1816,7 @@ pub const App = struct {
         const wall0 = wall.*();
         app.stats.begin(.style, wall0);
         app.restyle();
+        @import("ttk/style.zig").reportBad(app);
         app.stats.end(.style, wall.*());
         app.stats.begin(.layout, wall.*());
         _ = layout.run(top);
