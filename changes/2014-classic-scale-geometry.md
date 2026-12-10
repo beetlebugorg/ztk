@@ -1,0 +1,1 @@
+- In the classic theme, a scale has the geometry of Tk: the slider has the length of `-sliderlength`, the trough has the width of `-width` and a border of `-borderwidth`, and `get`, `coords`, and `identify` use the places of Tk. The size of the scale counts the label, the value, and the ticks as Tk does.

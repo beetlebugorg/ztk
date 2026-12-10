@@ -402,6 +402,22 @@ const Geo = struct {
     len: i32,
     /// The size of the slider.
     knob: i32,
+    /// The classic look of Tk: the length of the slider along the track,
+    /// the -width of the trough across it, the -borderwidth, and the
+    /// start of the trough across the track. The label, the value, and
+    /// the ticks start at `label_at`, `value_at`, and `tick_at` across
+    /// the track: their y in a horizontal scale, and their x in a
+    /// vertical one (the right edge of the value and of the ticks).
+    classic: bool = false,
+    slider: i32 = 0,
+    across: i32 = 0,
+    bd: i32 = 0,
+    trough: i32 = 0,
+    label_at: i32 = 0,
+    value_at: i32 = 0,
+    tick_at: i32 = 0,
+    /// The far edge of the widget across the track, before the inset.
+    end: i32 = 0,
     /// The rectangle of the value text, the label, and the ticks.
     value_h: i32,
     label_h: i32,
@@ -416,7 +432,72 @@ fn lineH(w: *Widget) i32 {
     return paint.lineHeight(w.app, w.style.font);
 }
 
+/// A pixel option of the widget, or `def` when no script and no option
+/// database set it.
+fn setPx(w: *const Widget, name: []const u8, def: i32) i32 {
+    const sl = options.maybe(w, name) orelse return def;
+    if (!sl.set or sl.value != .pixels) return def;
+    return @max(sl.value.pixels, 0);
+}
+
+/// The space between the parts of a classic scale (SPACING of Tk).
+const spacing = 2;
+
+/// The geometry of a scale in the classic look, from the manual page of
+/// Tk: the inset is -highlightthickness and -borderwidth, the trough has
+/// its own border of -borderwidth, and the center of the slider moves
+/// from half a slider inside one end of the trough to half a slider
+/// inside the other. A horizontal scale has from the top the label, the
+/// value, the trough, and the ticks. A vertical one has from the left
+/// the ticks, the value, the trough, and the label.
+fn classicGeo(w: *Widget) Geo {
+    const hl = setPx(w, "-highlightthickness", 1);
+    const bd = setPx(w, "-borderwidth", 1);
+    const inset = hl + bd;
+    const sl: i32 = @intCast(std.math.clamp(int(w, "-sliderlength"), 0, 1 << 20));
+    const width: i32 = @intCast(std.math.clamp(int(w, "-width"), 0, 1 << 20));
+    const show = options.get(w, "-showvalue").value;
+    const has_value = !(show == .boolean and !show.boolean);
+    const has_label = (options.get(w, "-label").text.len > 0 and options.get(w, "-label").set);
+    const has_ticks = dbl(w, "-tickinterval") != 0;
+    const lh = lineH(w);
+    var g: Geo = .{ .x0 = 0, .y0 = 0, .len = 1, .knob = width, .value_h = if (has_value) lh else 0, .label_h = if (has_label) lh else 0, .tick_h = if (has_ticks) lh else 0, .classic = true, .slider = sl, .across = width, .bd = bd };
+    if (horizontal(w)) {
+        var y = inset;
+        g.label_at = y + spacing;
+        if (has_label) y += lh + spacing;
+        g.value_at = y + spacing;
+        if (has_value) y += lh + 2 * spacing;
+        g.trough = y;
+        y += width + 2 * bd;
+        g.tick_at = y + spacing;
+        if (has_ticks) y += lh + 2 * spacing;
+        g.end = y;
+        g.x0 = inset + bd + @divTrunc(sl, 2);
+        g.y0 = g.trough + bd + @divTrunc(width, 2);
+        g.len = @max(w.geom.w - sl - 2 * inset - 2 * bd, 0);
+        return g;
+    }
+    const vw = valueWidth(w);
+    var x = inset;
+    g.tick_at = x + spacing + vw;
+    if (has_ticks) x = g.tick_at + spacing;
+    g.value_at = x + spacing + vw;
+    if (has_value) x = g.value_at + spacing;
+    g.trough = x;
+    x += width + 2 * bd;
+    const asc = paint.fontMetrics(w.app, w.style.font).ascent;
+    g.label_at = x + @divTrunc(asc, 2);
+    if (has_label) x = g.label_at + @divTrunc(asc, 2) + paint.textSize(w.app, options.get(w, "-label").text, w.style.font).w;
+    g.end = x;
+    g.x0 = g.trough + bd + @divTrunc(width, 2);
+    g.y0 = inset + bd + @divTrunc(sl, 2);
+    g.len = @max(w.geom.h - sl - 2 * inset - 2 * bd, 0);
+    return g;
+}
+
 fn geo(w: *Widget) Geo {
+    if (w.app.classic_look and !w.class.ttk) return classicGeo(w);
     const ins = paint.insets(&w.style);
     const k = knobSize(w);
     const show = options.get(w, "-showvalue").value;
@@ -447,12 +528,13 @@ fn posOf(w: *Widget, g: Geo, v: f64) i32 {
     const to = dbl(w, "-to");
     if (to == from) return 0;
     const f = std.math.clamp((v - from) / (to - from), 0, 1);
-    return num.pxRound(f * @as(f64, @floatFromInt(g.len)));
+    return @intFromFloat(@floor(f * @as(f64, @floatFromInt(g.len)) + 0.5));
 }
 
 /// The value at a point of the widget.
 fn valueAt(w: *Widget, g: Geo, x: i32, y: i32) f64 {
     const p: f64 = @floatFromInt(if (horizontal(w)) x - g.x0 else y - g.y0);
+    if (g.len <= 0) return dbl(w, "-from");
     const f = std.math.clamp(p / @as(f64, @floatFromInt(g.len)), 0, 1);
     const from = dbl(w, "-from");
     return from + (dbl(w, "-to") - from) * f;
@@ -463,6 +545,12 @@ fn measure(w: *Widget) geom.Size {
     const g = geo(w);
     const ins = paint.insets(&w.style);
     const length = int(w, "-length");
+    if (g.classic) {
+        const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+        const l: i32 = @intCast(std.math.clamp(length, 0, 1 << 24));
+        if (horizontal(w)) return .{ .w = l + 2 * inset, .h = g.end + inset };
+        return .{ .w = g.end + inset, .h = l + 2 * inset };
+    }
     if (horizontal(w)) return .{ .w = num.add(@intCast(length), ins.horizontal()), .h = num.add(g.knob + g.value_h + g.label_h + g.tick_h, ins.vertical()) };
     const vw = valueWidth(w);
     const label_w: i32 = if (options.get(w, "-label").set) paint.textSize(w.app, options.get(w, "-label").text, w.style.font).w else 0;
@@ -496,6 +584,7 @@ fn paintScale(w: *Widget, b: *scene.Builder) anyerror!void {
     // `thickness`), so a slider and a progressbar match (Q263).
     const th: i32 = @max(num.pxRound(@as(f64, w.style.font.size) * 0.45), 4);
     const pos = posOf(w, g, shownValue(w));
+    if (g.classic) return paintClassic(w, b, g, pos, &trough, &slider, &value_st);
     const at_fill = b.scene.quads.items.len;
     var at_slider = at_fill;
     // The trough spans the full travel of the slider, edge to edge, so
@@ -562,6 +651,61 @@ fn paintScale(w: *Widget, b: *scene.Builder) anyerror!void {
     }
 }
 
+/// Paints a scale of the classic look at the places of `classicGeo`.
+fn paintClassic(w: *Widget, b: *scene.Builder, g: Geo, pos: i32, trough: *const style_mod.Style, slider: *const style_mod.Style, value_st: *const style_mod.Style) anyerror!void {
+    const app = w.app;
+    const d = data(w);
+    const hz = horizontal(w);
+    const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+    const t2 = g.across + 2 * g.bd;
+    if (hz) {
+        try paint.styledBox(b, .{ .x = inset, .y = g.trough, .w = w.geom.w - 2 * inset, .h = t2 }, trough);
+        try paint.styledBox(b, .{ .x = g.x0 + pos - @divTrunc(g.slider, 2), .y = g.trough + g.bd, .w = g.slider, .h = g.across }, slider);
+    } else {
+        try paint.styledBox(b, .{ .x = g.trough, .y = inset, .w = t2, .h = w.geom.h - 2 * inset }, trough);
+        try paint.styledBox(b, .{ .x = g.trough + g.bd, .y = g.y0 + pos - @divTrunc(g.slider, 2), .w = g.across, .h = g.slider }, slider);
+    }
+    const a = app.it.alloc();
+    const lbl = options.get(w, "-label");
+    if (lbl.set and lbl.text.len > 0) {
+        const tw = paint.textSize(app, lbl.text, w.style.font).w;
+        if (hz) {
+            try paint.label(w, b, .{ .x = inset + spacing, .y = g.label_at, .w = tw, .h = g.label_h }, lbl.text, &w.style, .w, .left);
+        } else {
+            try paint.label(w, b, .{ .x = g.label_at, .y = inset + spacing, .w = tw, .h = g.label_h }, lbl.text, &w.style, .w, .left);
+        }
+    }
+    if (g.value_h > 0) {
+        const t = try format(w, a, d.value);
+        const tw = paint.textSize(app, t, value_st.font).w;
+        if (hz) {
+            const x = std.math.clamp(g.x0 + pos - @divTrunc(tw, 2), inset, @max(w.geom.w - inset - tw, inset));
+            try paint.label(w, b, .{ .x = x, .y = g.value_at, .w = tw, .h = g.value_h }, t, value_st, .center, .center);
+        } else {
+            try paint.label(w, b, .{ .x = g.value_at - tw, .y = g.y0 + pos - @divTrunc(g.value_h, 2), .w = tw, .h = g.value_h }, t, value_st, .e, .right);
+        }
+    }
+    const tick = dbl(w, "-tickinterval");
+    if (tick == 0) return;
+    const from = dbl(w, "-from");
+    const to = dbl(w, "-to");
+    const step = if ((to - from) * tick < 0) -tick else tick;
+    var v = from;
+    var n: u32 = 0;
+    while (n < 200 and ((step > 0 and v <= to + 1e-9) or (step < 0 and v >= to - 1e-9))) : (n += 1) {
+        const t = try format(w, a, v);
+        const p = posOf(w, g, v);
+        const tw = paint.textSize(app, t, value_st.font).w;
+        if (hz) {
+            const x = std.math.clamp(g.x0 + p - @divTrunc(tw, 2), inset, @max(w.geom.w - inset - tw, inset));
+            try paint.label(w, b, .{ .x = x, .y = g.tick_at, .w = tw, .h = g.tick_h }, t, value_st, .center, .center);
+        } else {
+            try paint.label(w, b, .{ .x = g.tick_at - tw, .y = g.y0 + p - @divTrunc(g.tick_h, 2), .w = tw, .h = g.tick_h }, t, value_st, .e, .right);
+        }
+        v += step;
+    }
+}
+
 // ---- Commands ----
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -609,6 +753,17 @@ fn identify(w: *Widget, x: i32, y: i32) []const u8 {
     if (x < 0 or y < 0 or x >= w.geom.w or y >= w.geom.h) return "";
     const g = geo(w);
     const p = posOf(w, g, data(w).value);
+    if (g.classic) {
+        const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+        const a = if (horizontal(w)) x else y;
+        const c = if (horizontal(w)) y else x;
+        const dim = if (horizontal(w)) w.geom.w else w.geom.h;
+        if (c < g.trough or c >= g.trough + 2 * g.bd + g.across or a < inset or a >= dim - inset) return "";
+        const first = (if (horizontal(w)) g.x0 else g.y0) + p - @divTrunc(g.slider, 2);
+        if (a < first) return "trough1";
+        if (a < first + g.slider) return "slider";
+        return "trough2";
+    }
     const along = if (horizontal(w)) x - g.x0 else y - g.y0;
     const across = if (horizontal(w)) y - g.y0 else x - g.x0;
     if (@abs(across) > @divTrunc(g.knob, 2)) return "";
