@@ -1,0 +1,1 @@
+- **Canvas scroll increments, as in Tk:** `xview moveto` and `yview moveto` put the origin on the scroll increment the way Tk does, so a view can stay a part of an increment past the end of the scroll region (`canvasx 0` after `xview moveto 1.0` gives the value of Tk).

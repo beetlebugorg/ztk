@@ -92,6 +92,9 @@ pub const View = struct {
 
     /// True for the view of a canvas: content shorter than the window
     /// can move inside the window, as in wish, so `pos` can be negative.
+    /// How far the offset can go past each end: a canvas keeps a part of
+    /// its scroll increment there, as Tk does (`canvas/view.zig`).
+    slack: f64 = 0,
     fit_inside: bool = false,
 
     pub fn maxPos(v: *const View) f64 {
@@ -100,8 +103,8 @@ pub const View = struct {
 
     pub fn clampPos(v: *const View, p: f64) f64 {
         const room = v.total - v.visible;
-        if (v.fit_inside and room < 0) return std.math.clamp(p, room, 0);
-        return std.math.clamp(p, 0, v.maxPos());
+        if (v.fit_inside and room < 0) return std.math.clamp(p, room - v.slack, v.slack);
+        return std.math.clamp(p, -v.slack, v.maxPos() + v.slack);
     }
 
     /// The first and the last fraction of the content in the window.
