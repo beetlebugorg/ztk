@@ -16,7 +16,6 @@ command winfo {
     difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
     difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     difference {`winfo atomname` gives the error `no atom exists with id` for each number of `winfo atom`. In Tk 8.6.16, `winfo atomname [winfo atom NAME]` gives NAME.}
-    difference {`winfo fpixels` rounds its result to an integer, such as `1.0` for `1.4`. Tk 8.6.16 gives the exact value, such as `1.3999999999999997`.}
     difference {`-displayof` of `winfo atom` and `winfo containing` accepts a name that is not a widget. Tk 8.6.16 gives the error `bad window path name`.}
     difference {`winfo visualsavailable` gives one visual and no identifiers with `includeids`, and accepts any word in place of `includeids`. Tk 8.6.16 lists each visual of the X server.}
     difference {`winfo pathname` with an ID that is not a number gives `window id "ID" doesn't exist in this application`. Tk 8.6.16 gives `expected integer but got "ID"`.}
@@ -151,7 +150,7 @@ command winfo {
         description {DISTANCE is a number of pixels, or a number with `c`, `i`, `m`, or `p` for centimeters, inches, millimeters, or points. ztk has 96 pixels for each inch. The result has the form of a floating-point number, and ztk rounds it to an integer.}
         returns {A floating-point number.}
         example {winfo fpixels . 1i} {96.0}
-        example {winfo fpixels . 1.4} {1.0} -note {ztk rounds the result.}
+        example {winfo fpixels . 1.4} {1.4}
         error {winfo fpixels . x} {bad screen distance "x"} NONE
     }
 

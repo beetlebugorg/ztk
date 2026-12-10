@@ -293,8 +293,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             const p = try it.str(argv[2]);
             if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
             const t = std.mem.trim(u8, try it.str(argv[3]), " ");
-            const px = options.parsePixels(t, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
-            return if (which == .pixels) .{ .int = px } else .{ .double = @floatFromInt(px) };
+            const fpx = options.parseFPixels(t, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
+            if (which == .fpixels) return .{ .double = fpx };
+            return .{ .int = options.parsePixels(t, app.scaling).? };
         },
         .containing => {
             const rest = try afterDisplayof(it, argv[2..]);
