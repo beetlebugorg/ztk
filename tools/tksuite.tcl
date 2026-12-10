@@ -17,9 +17,11 @@
 #       blocked, the name *, and `count: reason`. The first line is the
 #       names of the columns, and the file has no comment lines, so
 #       GitHub shows it as a table. In the detail, TESTS is the copy of
-#       the tests folder and WORK the folder of the run, so two runs give
-#       the same lines. docs/dev/tksuite-tests.tsv comes from the same
-#       run as docs/dev/tksuite-files.tsv (-o).
+#       the tests folder, WORK the folder of the run, ZTK the program,
+#       and SRC the source folder of ztk (in a stack of a crash), so two
+#       runs give the same lines, with no local path.
+#       docs/dev/tksuite-tests.tsv comes from the same run as
+#       docs/dev/tksuite-files.tsv (-o).
 #
 # With no file, it runs the 109 files of tools/tksuite-wish.tsv, a path
 # relative to the tests folder, such as ttk/entry.test.
@@ -210,15 +212,17 @@ foreach f $argv {
     incr tt $total; incr tp $p; incr tf $x; incr ts $s; incr tb $b
     if {$log ne ""} {puts $lg "$f\t$total\t$p\t$x\t$s\t$b\t$status"}
     if {$plog ne ""} {
-        # The copy of the tests folder is TESTS, and the folder of the
-        # run is WORK, so two runs give the same lines.
-        set map [list $work/run/$n TESTS $work WORK]
+        # The copy of the tests folder is TESTS, the folder of the run
+        # is WORK, the program is ZTK, and the source folder is SRC, so
+        # two runs give the same lines, with no local path. The program
+        # is in the source folder, so it comes first.
+        set map [list $ztk ZTK $root SRC $work/run/$n TESTS $work WORK]
         foreach l $tests {
             puts $pg [string map $map "$f[string range $l 2 end]"]
         }
         if {$b > 0} {
             if {$why eq ""} {set why $status}
-            puts $pg "$f\tblocked\t*\t$b: [string map [list $work/run/$n TESTS] $why]"
+            puts $pg "$f\tblocked\t*\t$b: [string map $map $why]"
         }
     }
 }
