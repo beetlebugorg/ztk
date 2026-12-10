@@ -1,0 +1,1 @@
+- A window in a text that the paint maps, as after a scroll to the side, gets its Map and Configure events in the same `update`.

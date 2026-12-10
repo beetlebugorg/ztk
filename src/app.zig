@@ -313,6 +313,9 @@ pub const App = struct {
     anim_more: bool = false,
     /// The time of the frame that set `anim_more`.
     anim_more_us: i64 = -1,
+    /// A paint moved or mapped a widget (the embedded windows of a text):
+    /// the frame reports its Map and Configure events after the paint.
+    paint_moved: bool = false,
     /// The frame that the paint fills, for the transitions of the render thread.
     anim_frame: ?*scene_mod.Frame = null,
     paint_override: ?struct { widget: *const Widget, style: *const style_mod.Style } = null,
@@ -1778,6 +1781,12 @@ pub const App = struct {
         @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());
         top.dirty = widget.Dirty.none;
+        // The report before the paint did not see these changes, and the
+        // next frame can skip its report when no widget is dirty.
+        if (app.paint_moved) {
+            app.paint_moved = false;
+            app.reportGeometry(top);
+        }
         app.no_slide = false;
         app.anim_more_us = now;
         app.frames += 1;
