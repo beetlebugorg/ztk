@@ -53,3 +53,7 @@ The section "INDICES" of `doc/text.n` gives the forms of an index and its modifi
 ## The arrowheads and the indices of a canvas line
 
 The section on line items of `doc/canvas.n` defines `-arrowshape` by three distances. The points of the head, the new end of the line, and the boxes come from the points that `.c postscript` and `.c bbox` of `wish` 8.6 give, which also show 0.001 more on each distance; `src/tests/canvas.zig` keeps those results. The index `@x,y` of a line or a polygon (the section INDICES) is the nearest point, the earlier one on a tie, from runs of `wish` 8.6. A first version of `arrowPoly` and of the `@x,y` index followed the C code of Tk; #983 wrote them again without it.
+
+## tk busy, bell, and -visual
+
+The tests of `busy.test`, `bell.test`, and `visual.test` give the messages but not the order of the checks, the name and class of the cover of a busy window, or how a class word of a visual ends. These come from the C code of Tk at `core-8-6-16`: `tkBusy.c` (`Tk_BusyObjCmd`), `tkCmds.c` (`Tk_BellObjCmd`), and `tkVisual.c` (`Tk_GetVisual`). ztk writes the same rules in Tcl and Zig; it does not copy the code.

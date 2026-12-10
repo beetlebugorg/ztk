@@ -475,7 +475,8 @@ proc ::tk_textCut {w} {event generate $w <<Cut>>}
 proc ::tk_textPaste {w} {event generate $w <<Paste>>}
 
 # The bell of the display. ztk has no sound, so it does nothing. The
-# arguments are checked as Tk_BellObjCmd of tkCmds.c does: at most three
+# arguments are checked as Tk_BellObjCmd of tkCmds.c does (follows
+# tkCmds.c, Tk_BellObjCmd, core-8-6-16): at most three
 # words, -nice any number of times, and -displayof with a window.
 proc ::bell {args} {
     set usage {wrong # args: should be "bell ?-displayof window? ?-nice?"}
@@ -670,7 +671,9 @@ proc ::ztk::priv::tk_caret {args} {
 }
 
 # `tk busy`: the window keeps a busy mark that `status` and `current`
-# give. ztk does not block the input of a busy window.
+# give. The cover, its class Busy, and the order of the errors follow
+# tkBusy.c, Tk_BusyObjCmd, core-8-6-16.
+# ztk does not block the input of a busy window.
 proc ::ztk::priv::tk_busy {args} {
     variable busy
     if {![llength $args]} {
