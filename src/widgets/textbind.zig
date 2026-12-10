@@ -198,7 +198,12 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
                 .pageup => -textview.pageLines(w),
                 else => textview.pageLines(w),
             };
-            break :blk textview.moveLines(w, p, n, goal_x);
+            const np = textview.moveLines(w, p, n, goal_x);
+            // A move down from the last display line goes to its end, as
+            // tk::TextUpDownLine does when the new index is `end`
+            // (textMark-6.6, in a peer with -endline).
+            if (n > 0 and std.meta.eql(textview.displayEdge(w, np, false), textview.displayEdge(w, p, false))) break :blk textview.displayEdge(w, p, true);
+            break :blk np;
         },
     };
     separator(w);

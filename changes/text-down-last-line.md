@@ -1,0 +1,1 @@
+- **A move down from the last display line of a text goes to its end**, as Tk does: `<<NextLine>>` in a peer with `-endline` no longer leaves the cursor in place (textMark-6.6).

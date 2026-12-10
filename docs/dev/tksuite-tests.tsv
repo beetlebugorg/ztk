@@ -7955,7 +7955,7 @@ textMark.test	pass	textMark-6.2
 textMark.test	pass	textMark-6.3	
 textMark.test	pass	textMark-6.4	
 textMark.test	pass	textMark-6.5	
-textMark.test	fail	textMark-6.6	code 0/0,2: 1.2 | want: 1.9
+textMark.test	pass	textMark-6.6	
 textMark.test	pass	textMark-7.1	
 textMark.test	pass	textMark-7.2	
 textMark.test	pass	textMark-7.3	
@@ -9147,7 +9147,7 @@ winMenu.test	skip	winMenu-32.11	win
 winMenu.test	skip	winMenu-32.12	win
 winMenu.test	skip	winMenu-32.13	win
 winMenu.test	skip	winMenu-32.14	testImageType
-winMenu.test	skip	winMenu-32.15	testImageType
+winMenu.test	pass	winMenu-32.15	
 winMenu.test	skip	winMenu-32.16	win
 winMenu.test	skip	winMenu-32.17	win
 winMenu.test	skip	winMenu-32.18	win
