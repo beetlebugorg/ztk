@@ -613,7 +613,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         .remove => forgetCmd(it, app, rest, false),
         .info => infoCmd(it, app, rest),
         .size => sizeCmd(it, app, rest),
-        .slaves, .content => slavesCmd(it, app, rest),
+        .slaves => slavesCmd(it, app, rest, "slaves"),
+        .content => slavesCmd(it, app, rest, "content"),
         .propagate => propagateCmd(it, app, rest),
         .anchor => anchorCmd(it, app, rest),
         .bbox => bboxCmd(it, app, rest),
@@ -974,8 +975,8 @@ fn sizeCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d} {d}", .{ d.cols, d.rows }) };
 }
 
-fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1 or args.len % 2 == 0) return it.fail("wrong # args: should be \"grid slaves window ?-option value...?\"", .{});
+fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const u8) ztcl.Error!Value {
+    if (args.len < 1 or args.len % 2 == 0) return it.fail("wrong # args: should be \"grid {s} window ?-option value ...?\"", .{cmdname});
     const w = try containerArg(it, app, args[0]);
     var want_row: ?i64 = null;
     var want_col: ?i64 = null;
@@ -1142,14 +1143,17 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
                 for (first..first + span) |k| try addUnique(&indexes, a, k);
             };
         } else if (text.len > 0 and text[0] == '.') {
-            const sw = try findWidget(it, app, text);
+            const sw = app.find(text) orelse return it.fail("illegal index \"{s}\"", .{text});
             const cell = slaveCell(sw);
             if (cell == null or cell.?.in != w) return it.fail("the window \"{s}\" is not managed by \"{s}\"", .{ text, w.path });
             const first: usize = if (axis == .x) cell.?.column else cell.?.row;
             const span: usize = if (axis == .x) cell.?.columnspan else cell.?.rowspan;
             for (first..first + span) |k| try addUnique(&indexes, a, k);
         } else {
-            const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return it.fail("illegal index \"{s}\"", .{text});
+            const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch {
+                if (args.len <= 3) return it.fail("expected integer but got \"{s}\" (when retrieving options only integer indices are allowed)", .{text});
+                return it.fail("illegal index \"{s}\"", .{text});
+            };
             if (v < 0 or v > 10000) return it.fail("\"{s}\" is out of range", .{text});
             try addUnique(&indexes, a, @intCast(v));
         }
