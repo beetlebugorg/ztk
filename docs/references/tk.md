@@ -133,3 +133,7 @@ The rules of `font` come from the C code of Tk at `core-8-6-16`: `tkFont.c` (`Tk
 ## The parts of a selection for another app
 
 `unixSelect.test` 1.4 gives the offsets and the counts that the handler of a selection gets when a value of more than 4000 bytes goes to another app, but not the rule behind them. The rule comes from the C code of Tk at `core-8-6-16`, with no code copied: `generic/tkSelect.c` (`HandleTclCommand`). The offset is in characters and the count in bytes, and a character that the end of a part cuts goes at the start of the next part. `::ztk::priv::sel::Chunks` in `src/library/tk.tcl` names the function.
+
+## The line heights of a text before sync
+
+`text.test` 11a.12 gives the fractions of `yview` before and after `sync`, but not the height that a changed line has before its layout. The rule comes from the C code of Tk at `core-8-6-16`, with no code copied: `generic/tkTextBTree.c` (`TkBTreeInsertChars` gives a new line the pixel height of the line that it splits, and `TkBTreeDeleteIndexRange` keeps the height of the first line) and `generic/tkTextDisp.c` (`TkTextUpdateLineMetrics` and `AsyncUpdateLineMetrics` give the real heights in idle calls). `src/widgets/textview.zig` writes the same rule in Zig.

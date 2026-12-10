@@ -827,7 +827,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     textembed.deleteIn(w, a, z);
     d.buf.delete(a, z);
     textembed.shiftDelete(w, a, z);
-    textview.noteEdit(w, a.line, z.line - a.line + 1, 1);
+    textview.noteTextEdit(w, a.line, z.line - a.line + 1, 1);
     for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
     _ = data(w);
     setModified(w, true);
@@ -872,7 +872,7 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
     if (in_sel) textbind.selectionChanged(w);
     textembed.shiftInsert(w, p, e);
-    textview.noteEdit(w, p.line, 1, e.line - p.line + 1);
+    textview.noteTextEdit(w, p.line, 1, e.line - p.line + 1);
     for (tops, ps[0..tops.len]) |t, v| if (t) |tp| {
         const n: Pos = if (tp.eql(p)) tp else if (tp.line == p.line) .{ .line = e.line, .ch = e.ch + tp.ch - p.ch } else .{ .line = tp.line + (e.line - p.line), .ch = tp.ch };
         textview.setTop(v, n);
