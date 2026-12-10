@@ -130,7 +130,7 @@ bind.test	pass	bind-15.32
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
 bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
+bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
 bind.test	pass	bind-16.4	
 bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
 bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
@@ -167,7 +167,7 @@ bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is no
 bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0xa62000
+bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x560800
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
@@ -226,7 +226,7 @@ bind.test	pass	bind-21.3
 bind.test	pass	bind-22.1	
 bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
 bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0xa6e800" | want: 260 1
+bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x499000" | want: 260 1
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
@@ -242,9 +242,9 @@ bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not 
 bind.test	pass	bind-22.17	
 bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
 bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
+bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
 bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0xa62000
+bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
 bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
 bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
 bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2015191
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2397128
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2015191327
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2397128795
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2015191
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2397128
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,7 +2298,7 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2015191327
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2397128795
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
@@ -2802,7 +2802,7 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x652800" | want: 0 0 140 300
+frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x1c9800" | want: 0 0 140 300
 frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
@@ -2929,10 +2929,10 @@ get.test	pass	get-2.2
 get.test	pass	get-2.3	
 get.test	pass	get-2.4	
 grab.test	pass	grab-1.1	
-grab.test	fail	grab-1.2	code 1/1: wrong # args: should be "grab ?-global? window" or "grab option ?arg ...?" | want: wrong # args: should be "grabTest1.2 ?-global? window" or "grabTest1.2 option ?arg ...?"
-grab.test	fail	grab-1.3	code 1/1: wrong # args: should be "grab ?-global? window" or "grab option ?arg ...?" | want: wrong # args: should be "grab ?-global? window"
+grab.test	pass	grab-1.2	
+grab.test	pass	grab-1.3	
 grab.test	pass	grab-1.4	
-grab.test	fail	grab-1.5	code 1/1: bad option "-foo": must be current, release, set, or status | want: bad option "-foo": must be -global
+grab.test	pass	grab-1.5	
 grab.test	pass	grab-1.6	
 grab.test	pass	grab-1.7	
 grab.test	pass	grab-1.8	
@@ -3021,7 +3021,7 @@ grid.test	pass	grid-8.5
 grid.test	pass	grid-8.6	
 grid.test	pass	grid-9.1	
 grid.test	pass	grid-9.2	
-grid.test	fail	grid-9.3	code 1/1: wrong # args: should be "grid slaves window ?-option value...?" | want: wrong # args: should be "grid content window ?-option value ...?"
+grid.test	pass	grid-9.3	
 grid.test	pass	grid-9.4	
 grid.test	pass	grid-9.5	
 grid.test	fail	grid-9.6	code 0/1:  | want: -3 is an invalid value: should NOT be < 0
@@ -3033,7 +3033,7 @@ grid.test	pass	grid-9.11
 grid.test	pass	grid-10.1	
 grid.test	pass	grid-10.2	
 grid.test	pass	grid-10.3	
-grid.test	fail	grid-10.4	code 1/1: illegal index "nine" | want: expected integer but got "nine" (when retrieving options only integer indices are allowed)
+grid.test	pass	grid-10.4	
 grid.test	pass	grid-10.5	
 grid.test	pass	grid-10.6	
 grid.test	pass	grid-10.7	
@@ -3049,8 +3049,8 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2:     | want: foo
-grid.test	fail	grid-10.21	code 1/1: bad window path name ".b" | want: illegal index ".b"
+grid.test	fail	grid-10.20	code 0/0,2: � | want: foo
+grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
 grid.test	pass	grid-10.24	
@@ -4865,7 +4865,7 @@ option.test	pass	option-14.11
 option.test	pass	option-14.12	
 option.test	pass	option-15.1	
 option.test	pass	option-15.2	
-option.test	skip	option-15.3	appNameIsTktest
+option.test	fail	option-15.3	code 0/0,2:  | want: green
 option.test	pass	option-15.4	
 option.test	pass	option-15.5	
 option.test	pass	option-15.6	
@@ -5862,9 +5862,9 @@ scale.test	pass	scale-14a.1
 scale.test	pass	scale-14a.2	
 scale.test	pass	scale-15.1	
 scale.test	pass	scale-15.2	
-scale.test	fail	scale-15.3	code 0/1: 40q | want: can't set "y": can't assign non-numeric value to scale variable
+scale.test	pass	scale-15.3	
 scale.test	pass	scale-15.4	
-scale.test	fail	scale-15.5	code 0/1: x | want: can't set "y": can't assign non-numeric value to scale variable
+scale.test	pass	scale-15.5	
 scale.test	pass	scale-15.6	
 scale.test	fail	scale-15.7	code 0/0,2: 1 {can't read "y": no such variable} 6 untouched | want: 0 6 6 untouched
 scale.test	pass	scale-15.8	
@@ -6109,7 +6109,7 @@ select.test	pass	select-5.6
 select.test	pass	select-5.7	
 select.test	pass	select-5.8	
 select.test	pass	select-5.9	
-select.test	fail	select-5.10	code 0/0,2: {PRIMARY selection doesn't exist or form "TEST" not defined} {} | want: {selection owner didn't respond} {}
+select.test	pass	select-5.10	
 select.test	skip	select-5.11	altDisplay
 select.test	skip	select-5.12	altDisplay
 select.test	skip	select-5.13	altDisplay
@@ -6156,22 +6156,22 @@ select.test	pass	select-6.38
 select.test	pass	select-6.39	
 select.test	skip	select-7.1	nonPortable
 select.test	pass	select-8.1	
-select.test	fail	select-9.1	code 0/0,2: 1024 {TEST 0 4000} | want: {0x400 } {TEST 0 4000}
-select.test	fail	select-9.2	code 0/0,2: {1024 0xffff  2048 -2  } {TEST 0 4000} | want: {0x400 0xffff 0x800 0xfffffffe } {TEST 0 4000}
-select.test	fail	select-9.3	code 0/0,2: {   } {TEST 0 4000} | want: { } {TEST 0 4000}
-select.test	fail	select-9.4	code 0/0,2: {16 foobar 32} {TEST 0 4000} | want: {0x10 0x0 0x20 } {TEST 0 4000}
+select.test	pass	select-9.1	
+select.test	pass	select-9.2	
+select.test	pass	select-9.3	
+select.test	pass	select-9.4	
 select.test	pass	select-9.5	
 select.test	pass	select-10.1	
-select.test	fail	select-10.2	code 0/0,2: Aa.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ba.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ca.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13 | want: Aa.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ba.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ca.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.1
+select.test	pass	select-10.2	
 select.test	pass	select-10.3	
-select.test	fail	select-10.4	code 0/0,2: Aa.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ba.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ca.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13 | want: {selection owner didn't respond} {STRING 0 4000 STRING 4000 4000 STRING 8000 4000 STRING 12000 4000 STRING 16000 4000 STRING 0 4000 STRING 
-select.test	fail	select-10.5	code 0/0,2: {Test value} {.f1 STRING 0 4000} | want: {PRIMARY selection doesn't exist or form "STRING" not defined} {.f1 STRING 0 4000}
+select.test	pass	select-10.4	
+select.test	pass	select-10.5	
 select.test	pass	select-10.6	
-select.test	fail	select-11.1	code 0/0,2: Aa.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ba.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13a.14Ca.1a.2a.3a.4a.5a.6a.7a.8a.9a.10a.11a.12a.13 | want: {selection owner didn't respond} {.f1 STRING 0 4000 .f1 STRING 4000 4000 .f1 STRING 8000 4000 .f1 STRING 12000 4000 .f1 STRING 16000 4000 .
-select.test	fail	select-12.1	code 0/0,2: 0x0 0x0 | want: 0x0 {0x0 }
+select.test	pass	select-11.1	
+select.test	pass	select-12.1	
 select.test	pass	select-12.2	
 select.test	pass	select-12.3	
-select.test	fail	select-12.4	code 0/0,2: tktest tktest | want: tktest.tcl tktest.tcl
+select.test	pass	select-12.4	
 select.test	pass	select-12.5	
 select.test	pass	select-12.6	
 select.test	pass	select-13.1	
@@ -6201,7 +6201,7 @@ send.test	skip	send-7.1	testsend
 send.test	skip	send-7.2	testsend
 send.test	skip	send-7.3	testsend
 send.test	skip	send-7.4	testsend
-send.test	fail	send-8.1	code 0/0,2: 66 66 | want: 66 77
+send.test	pass	send-8.1	
 send.test	skip	send-8.2	altDisplay
 send.test	pass	send-8.3	
 send.test	pass	send-8.4	
@@ -6209,7 +6209,7 @@ send.test	pass	send-8.5
 send.test	pass	send-8.6	
 send.test	pass	send-8.7	
 send.test	pass	send-8.8	
-send.test	fail	send-8.9	code 0/0,2: 1 {couldn't open "bad_file": no such file or directory} {couldn't open "bad_file": no such file or directory     while executing "open bad_f | want: 1 {couldn't open "bad_file": no such file or directory} {couldn't open "bad_file": no such file or directory     while executing "open bad_
+send.test	pass	send-8.9	
 send.test	pass	send-8.10	
 send.test	skip	send-8.11	testsend
 send.test	skip	send-8.12	testsend
@@ -6218,7 +6218,7 @@ send.test	skip	send-8.14	testsend
 send.test	skip	send-8.15	testsend
 send.test	skip	send-8.16	testsend
 send.test	skip	send-8.17	nonPortable
-send.test	fail	send-8.18	code 0/0,2: 1 {couldn't open "bad_name": no such file or directory} {couldn't open "bad_name": no such file or directory     while executing "open bad_n | want: 1 {couldn't open "bad_name": no such file or directory} {couldn't open "bad_name": no such file or directory     while executing "open bad_
+send.test	pass	send-8.18	
 send.test	pass	send-8.19	
 send.test	skip	send-9.1	testsend
 send.test	skip	send-9.2	testsend
@@ -6245,9 +6245,9 @@ send.test	skip	send-10.19	testsend
 send.test	skip	send-11.1	testsend
 send.test	skip	send-11.2	testsend
 send.test	skip	send-12.1	testsend
-send.test	fail	send-12.2	code 0/0,2: 1 {invalid command name "foo"} | want: 1 {target application died}
-send.test	fail	send-13.1	code 0/0,2: 1 {invalid command name "foo"} {tktest {tktest #2}} | want: 1 {no application named "tktest #2"} tktest
-send.test	fail	send-13.2	code 0/0,2: tktest {} foo {} | want: {} {} foo send
+send.test	pass	send-12.2	
+send.test	pass	send-13.1	
+send.test	pass	send-13.2	
 send.test	skip	send-14.1	altDisplay
 send.test	skip	send-15.1	testsend
 spinbox.test	pass	spinbox-1.1	
@@ -8309,8 +8309,8 @@ textWind.test	fail	textWind-10.15	code 0/0,2: {5 22 250 220} {} | want: {5 22 21
 textWind.test	fail	textWind-11.1	code 0/0,2: 30x20+89+5 | want: 30x20+119+55
 textWind.test	pass	textWind-11.2	
 textWind.test	pass	textWind-11.3	
-textWind.test	fail	textWind-11.4	code 0/0,2: 1 30x20+138+22 {103 22 30 20} 0 | want: 1 30x20+103+22 {103 22 30 20} 0
-textWind.test	fail	textWind-11.5	code 0/0,2: 1 1 40x10+294+27 {119 27 40 10} | want: 0 1 40x10+119+27 {119 27 40 10}
+textWind.test	pass	textWind-11.4	
+textWind.test	pass	textWind-11.5	
 textWind.test	pass	textWind-12.1	
 textWind.test	pass	textWind-13.1	
 textWind.test	pass	textWind-13.2	
@@ -8323,8 +8323,8 @@ textWind.test	pass	textWind-13.8
 textWind.test	pass	textWind-13.9	
 textWind.test	fail	textWind-14.1	code 2/0,2: modified removed updated unmapped | want: modified removed unmapped updated
 textWind.test	pass	textWind-14.2	
-textWind.test	fail	textWind-14.3	code 0/0,2: 1 1 | want: 1 0
-textWind.test	fail	textWind-14.4	code 0/0,2: 1 1 | want: 1 0
+textWind.test	pass	textWind-14.3	
+textWind.test	pass	textWind-14.4	
 textWind.test	pass	textWind-15.1	
 textWind.test	fail	textWind-15.2	code 0/0,2: 1.6 {48 5 7 17} | want: 1.6 {77 6 7 17}
 textWind.test	fail	textWind-16.1	code 0/0,2: 1 | want: 0
@@ -8410,7 +8410,7 @@ unixEmbed.test	skip	unixEmbed-2.3	testembed
 unixEmbed.test	skip	unixEmbed-2.4	testembed
 unixEmbed.test	skip	unixEmbed-3.1	testembed
 unixEmbed.test	skip	unixEmbed-3.1a	testembed
-unixEmbed.test	fail	unixEmbed-3.2	code 1/0,2: couldn't create child of window "0xbc5800" | want: 200x200+0+0
+unixEmbed.test	fail	unixEmbed-3.2	code 1/0,2: couldn't create child of window "0x7a3000" | want: 200x200+0+0
 unixEmbed.test	fail	unixEmbed-3.3	code 0/0,2: bad window path name ".t1" | want: 200x200+0+0
 unixEmbed.test	fail	unixEmbed-3.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-3.4	code 0/0,2: bad window path name ".t1" | want: 300x100+0+0
@@ -8431,9 +8431,9 @@ unixEmbed.test	pass	unixEmbed-5.2
 unixEmbed.test	fail	unixEmbed-5.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-5.3	code 0/0,2: {can't read "x": no such variable} {can't read "x": no such variable} | want: {{focus in .t1}} {{focus in .t1} {focus out .t1}}
 unixEmbed.test	fail	unixEmbed-5.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0xbc7000" | want: {{configure .t1 300 120}} 300x120+0+0
+unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0x7f3000" | want: {{configure .t1 300 120}} 300x120+0+0
 unixEmbed.test	fail	unixEmbed-6.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0xc6000" | want: {{configure .t1 200 200}} 200x200+0+0
+unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0x7f4000" | want: {{configure .t1 200 200}} 200x200+0+0
 unixEmbed.test	fail	unixEmbed-6.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-7.1	code 0/0,2: {} {bad window path name ".t1"} | want: {{key a 1}} {}
 unixEmbed.test	fail	unixEmbed-7.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
@@ -8445,9 +8445,9 @@ unixEmbed.test	fail	unixEmbed-8.2	code 1/0,2: ztk has no Tk in a child interpret
 unixEmbed.test	skip	unixEmbed-9.1	testembed
 unixEmbed.test	skip	unixEmbed-9.2	testembed
 unixEmbed.test	skip	unixEmbed-9.2a	testembed
-unixEmbed.test	fail	unixEmbed-10.1	code 1/0,2: couldn't create child of window "0xc9800" | want: 150x80+0+0
-unixEmbed.test	fail	unixEmbed-10.2	code 1/0,2: couldn't create child of window "0xc9800" | want: 70x300+0+0
-unixEmbed.test	fail	unixEmbed-11.1	code 1/0,2: couldn't create child of window "0xc9000" | want: .embed
+unixEmbed.test	fail	unixEmbed-10.1	code 1/0,2: couldn't create child of window "0x7f7800" | want: 150x80+0+0
+unixEmbed.test	fail	unixEmbed-10.2	code 1/0,2: couldn't create child of window "0x7f7800" | want: 70x300+0+0
+unixEmbed.test	fail	unixEmbed-11.1	code 1/0,2: couldn't create child of window "0x7f8800" | want: .embed
 unixEmbed.test	skip	unixEmbed-11.2	pressbutton
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
@@ -8621,9 +8621,9 @@ unixMenu.test	pass	unixMenu-25.19
 unixMenu.test	pass	unixMenu-25.20	
 unixMenu.test	pass	unixMenu-26.1	
 unixSelect.test	pass	unixSelect-1.1	
-unixSelect.test	fail	unixSelect-1.2	code 0/0,2: üф | want: ü?
+unixSelect.test	pass	unixSelect-1.2	
 unixSelect.test	pass	unixSelect-1.3	
-unixSelect.test	fail	unixSelect-1.4	code 0/0,2: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 4000} | want: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3999 COMPOUND_TEXT 7998 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3998 COMPOUND_TEXT 7997
+unixSelect.test	fail	unixSelect-1.4	code 0/0,2: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 4000 COMPOUND_TEXT 8000 | want: 1 8000 {COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3999 COMPOUND_TEXT 7998 4000 COMPOUND_TEXT 0 4000 COMPOUND_TEXT 4000 3998 COMPOUND_TEXT 799
 unixSelect.test	pass	unixSelect-1.5	
 unixSelect.test	pass	unixSelect-1.6	
 unixSelect.test	pass	unixSelect-1.7	
@@ -8830,7 +8830,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x910800" | want: 70 120 70 120
+unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x9e8800" | want: 70 120 70 120
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8868,7 +8868,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . .t2 .t2 .t2 {} | want: {} {} .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0xaec800" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0x4e0000" | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: .t .t.f . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: .t .t.f . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: .t2 .t2 | want: .t2 .t
@@ -9350,7 +9350,7 @@ window.test	pass	window-2.8
 window.test	pass	window-2.9	
 window.test	pass	window-2.10	
 window.test	pass	window-2.11	
-window.test	fail	window-2.12	code 0/0,2: 1 {waiting frames: 0} | want: 0 {waiting ringing the bell -> can't invoke "bell" command: application has been destroyed done waiting bell -> can't invoke "bell" command:
+window.test	pass	window-2.12	
 window.test	skip	window-3.1	testmenubar
 window.test	skip	window-3.2	testmenubar
 window.test	skip	window-4.1	testmenubar
@@ -9419,10 +9419,10 @@ winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
 winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0x6ac000" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0x6ac000" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0x6ab800" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0x6ac800" | want: 0
+winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0xaeb000" | want: rootx 1 rooty 1
+winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xaeb000" | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xaeb000" | want: child 0 parent 0
+winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xaeb000" | want: 0
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9490,7 +9490,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	pass	wm-deiconify-1.4	
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0xba8800" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x97800" | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9534,7 +9534,7 @@ wm.test	pass	wm-iconify-2.1
 wm.test	pass	wm-iconify-2.2	
 wm.test	pass	wm-iconify-2.3	
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0xba8800" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x1e3800" | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	pass	wm-iconmask-1.2	
@@ -9567,11 +9567,11 @@ wm.test	pass	wm-maxsize-1.3
 wm.test	pass	wm-maxsize-1.4	
 wm.test	pass	wm-maxsize-1.5	
 wm.test	pass	wm-maxsize-1.6	
-wm.test	fail	wm-maxsize-1.7	code 0/0,2: 0 | want: 1
-wm.test	fail	wm-maxsize-2.1	code 0/0,2: 200 200 | want: 200 150
-wm.test	fail	wm-maxsize-2.2	code 0/0,2: 6 6 | want: 4 3
-wm.test	fail	wm-maxsize-2.3	code 0/0,2: 400 300 | want: 300 250
-wm.test	fail	wm-maxsize-2.4	code 0/0,2: 8 6 | want: 6 5
+wm.test	pass	wm-maxsize-1.7	
+wm.test	pass	wm-maxsize-2.1	
+wm.test	pass	wm-maxsize-2.2	
+wm.test	pass	wm-maxsize-2.3	
+wm.test	pass	wm-maxsize-2.4	
 wm.test	pass	wm-maxsize-2.5	
 wm.test	pass	wm-minsize-1.1	
 wm.test	pass	wm-minsize-1.2	
@@ -9579,10 +9579,10 @@ wm.test	pass	wm-minsize-1.3
 wm.test	pass	wm-minsize-1.4	
 wm.test	pass	wm-minsize-1.5	
 wm.test	pass	wm-minsize-1.6	
-wm.test	fail	wm-minsize-2.1	code 0/0,2: 200 200 | want: 400 300
-wm.test	fail	wm-minsize-2.2	code 0/0,2: 4 4 | want: 8 8
-wm.test	fail	wm-minsize-2.3	code 0/0,2: 200 200 | want: 300 300
-wm.test	fail	wm-minsize-2.4	code 0/0,2: 4 4 | want: 6 6
+wm.test	pass	wm-minsize-2.1	
+wm.test	pass	wm-minsize-2.2	
+wm.test	pass	wm-minsize-2.3	
+wm.test	pass	wm-minsize-2.4	
 wm.test	pass	wm-minsize-2.5	
 wm.test	pass	wm-overrideredirect-1.1	
 wm.test	pass	wm-overrideredirect-1.2	
@@ -9608,40 +9608,40 @@ wm.test	pass	wm-sizefrom-1.2
 wm.test	pass	wm-sizefrom-1.4	
 wm.test	pass	wm-sizefrom-2.1	
 wm.test	pass	wm-stackorder-1.1	
-wm.test	fail	wm-stackorder-1.2	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
-wm.test	fail	wm-stackorder-1.3	code 1/1: wm stackorder with a comparison is not supported | want: wrong # args: should be "wm stackorder window ?isabove|isbelow window?"
-wm.test	fail	wm-stackorder-1.4	code 1/1: wm stackorder with a comparison is not supported | want: ambiguous argument "is": must be isabove or isbelow
+wm.test	pass	wm-stackorder-1.2	
+wm.test	pass	wm-stackorder-1.3	
+wm.test	pass	wm-stackorder-1.4	
 wm.test	pass	wm-stackorder-1.5	
-wm.test	fail	wm-stackorder-1.6	code 1/1: wm stackorder with a comparison is not supported | want: bad window path name "_"
+wm.test	pass	wm-stackorder-1.6	
 wm.test	pass	wm-stackorder-1.7	
-wm.test	fail	wm-stackorder-1.8	code 1/1: wm stackorder with a comparison is not supported | want: window ".t.b" isn't a top-level window
-wm.test	fail	wm-stackorder-1.9	code 1/1: wm stackorder with a comparison is not supported | want: window ".t.b" isn't a top-level window
-wm.test	fail	wm-stackorder-1.10	code 1/1: wm stackorder with a comparison is not supported | want: window ".t" isn't mapped
-wm.test	fail	wm-stackorder-1.11	code 1/1: wm stackorder with a comparison is not supported | want: window ".t" isn't mapped
+wm.test	pass	wm-stackorder-1.8	
+wm.test	pass	wm-stackorder-1.9	
+wm.test	pass	wm-stackorder-1.10	
+wm.test	pass	wm-stackorder-1.11	
 wm.test	pass	wm-stackorder-2.1	
-wm.test	fail	wm-stackorder-2.2	code 0/0,2: . .t | want: .t .
-wm.test	fail	wm-stackorder-2.3	code 0/0,2: {. .t .t2} {. .t .t2} {. .t .t2} | want: {. .t .t2} {.t .t2 .} {.t . .t2}
-wm.test	fail	wm-stackorder-2.4	code 0/0,2: . .t .t2 | want: .t2 .t .
-wm.test	fail	wm-stackorder-2.5	code 0/0,2: . .parent .parent.child1 .parent.child2 .extra | want: .parent.child2 .parent.child1 .parent
+wm.test	pass	wm-stackorder-2.2	
+wm.test	pass	wm-stackorder-2.3	
+wm.test	pass	wm-stackorder-2.4	
+wm.test	pass	wm-stackorder-2.5	
 wm.test	pass	wm-stackorder-2.6	
 wm.test	pass	wm-stackorder-2.7	
-wm.test	fail	wm-stackorder-3.1	code 0/0,2: . .t1 .t2 | want: . .t2
+wm.test	pass	wm-stackorder-3.1	
 wm.test	pass	wm-stackorder-3.2	
-wm.test	fail	wm-stackorder-3.3	code 0/0,2: . .t1 | want: 
-wm.test	fail	wm-stackorder-3.4	code 0/0,2: . .t1 | want: .t1
-wm.test	fail	wm-stackorder-3.5	code 0/0,2: . .t1.t2 | want: .t1.t2
-wm.test	fail	wm-stackorder-3.6	code 0/0,2: . .t1 .t1.t2.t3 | want: .t1 .t1.t2.t3
-wm.test	fail	wm-stackorder-3.7	code 0/0,2: . .t1.t2 | want: .t1.t2
+wm.test	pass	wm-stackorder-3.3	
+wm.test	pass	wm-stackorder-3.4	
+wm.test	pass	wm-stackorder-3.5	
+wm.test	pass	wm-stackorder-3.6	
+wm.test	pass	wm-stackorder-3.7	
 wm.test	fail	wm-stackorder-3.8	code 0/0,2: . .t1 | want: .
-wm.test	fail	wm-stackorder-4.1	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
-wm.test	fail	wm-stackorder-4.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-4.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
-wm.test	fail	wm-stackorder-4.4	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-5.1	code 0/0,2: . .t | want: .t .
-wm.test	fail	wm-stackorder-5.2	code 1/0,2: wm stackorder with a comparison is not supported | want: 0
+wm.test	pass	wm-stackorder-4.1	
+wm.test	pass	wm-stackorder-4.2	
+wm.test	pass	wm-stackorder-4.3	
+wm.test	pass	wm-stackorder-4.4	
+wm.test	pass	wm-stackorder-5.1	
+wm.test	pass	wm-stackorder-5.2	
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
-wm.test	fail	wm-stackorder-5.3	code 1/0,2: wm stackorder with a comparison is not supported | want: 1
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xc25000" | want: . .real
+wm.test	pass	wm-stackorder-5.3	
+wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xfd2000" | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	pass	wm-title-2.1	
@@ -9809,7 +9809,7 @@ ttk/layout.test	pass	layout-2
 ttk/notebook.test	pass	notebook-1.0	
 ttk/notebook.test	pass	notebook-1.1	
 ttk/notebook.test	pass	notebook-1.3	
-ttk/notebook.test	fail	notebook-1.4	code 1/1: Invalid slave specification @6000,6000 | want: * not found
+ttk/notebook.test	pass	notebook-1.4	
 ttk/notebook.test	pass	notebook-2.0	
 ttk/notebook.test	pass	notebook-2.1	
 ttk/notebook.test	pass	notebook-2.2	
@@ -9827,43 +9827,43 @@ ttk/notebook.test	pass	notebook-5.3
 ttk/notebook.test	pass	notebook-5.4	
 ttk/notebook.test	pass	notebook-5.end	
 ttk/notebook.test	pass	notebook-6.0	
-ttk/notebook.test	fail	notebook-6.1	code 0/0,2: 1 0 2 0 1 | want: 1 1 2 0 1
+ttk/notebook.test	pass	notebook-6.1	
 ttk/notebook.test	pass	notebook-6.2	
-ttk/notebook.test	fail	notebook-6.3	code 0/0,2: 0 0 1 0 | want: 0 1 1 0
-ttk/notebook.test	fail	notebook-6.4	code 0/0,2: 0 0 0 0 | want: 0 1 0 0
-ttk/notebook.test	fail	notebook-6.5	code 0/0,2: 2 0 1 0 | want: 2 1 1 0
-ttk/notebook.test	fail	notebook-6.6	code 0/0,2: 1 0 1 0 | want: 1 1 1 0
-ttk/notebook.test	fail	notebook-6.7	code 0/0,2: 1 0 2 0 | want: 1 1 2 0
-ttk/notebook.test	fail	notebook-6.8	code 0/0,2: 1 0 0 1 | want: 1 1 0 1
-ttk/notebook.test	fail	notebook-6.9	code 0/0,2: 1 0 1 1 | want: 1 1 1 1
-ttk/notebook.test	fail	notebook-6.10	code 0/0,2: 1 0 1 1 | want: 1 1 1 1
-ttk/notebook.test	fail	notebook-6.11	code 0/0,2: 1 0 1 1 | want: 1 1 1 1
+ttk/notebook.test	pass	notebook-6.3	
+ttk/notebook.test	pass	notebook-6.4	
+ttk/notebook.test	pass	notebook-6.5	
+ttk/notebook.test	pass	notebook-6.6	
+ttk/notebook.test	pass	notebook-6.7	
+ttk/notebook.test	pass	notebook-6.8	
+ttk/notebook.test	pass	notebook-6.9	
+ttk/notebook.test	pass	notebook-6.10	
+ttk/notebook.test	pass	notebook-6.11	
 ttk/notebook.test	pass	notebook-6.12	
 ttk/notebook.test	pass	notebook-7.0	
-ttk/notebook.test	fail	notebook-7.1	code 1/0,2: bad window path name "3" | want: 2 {.nb.f0 .nb.f3 .nb.f1 .nb.f2 .nb.f4}
-ttk/notebook.test	fail	notebook-7.2	code 1/0,2: bad window path name "3" | want: 3 {.nb.f0 .nb.f2 .nb.f3 .nb.f1 .nb.f4}
-ttk/notebook.test	fail	notebook-7.3	code 1/0,2: bad window path name "3" | want: 1 {.nb.f0 .nb.f1 .nb.f2 .nb.f3 .nb.f4}
-ttk/notebook.test	fail	notebook-7.4	code 1/0,2: bad window path name "1" | want: 3 {.nb.f0 .nb.f2 .nb.f3 .nb.f1 .nb.f4}
-ttk/notebook.test	fail	notebook-7.5	code 1/0,2: bad window path name "1" | want: 2 {.nb.f0 .nb.f3 .nb.f1 .nb.f2 .nb.f4}
-ttk/notebook.test	fail	notebook-7.6	code 1/0,2: bad window path name "1" | want: 1 {.nb.f0 .nb.f1 .nb.f2 .nb.f3 .nb.f4}
-ttk/notebook.test	fail	notebook-7.7a	code 1/0,2: bad window path name "1" | want: 0
-ttk/notebook.test	fail	notebook-7.7b	code 1/0,2: bad window path name "3" | want: 0
-ttk/notebook.test	fail	notebook-7.7c	code 1/0,2: bad window path name "1" | want: 4
-ttk/notebook.test	fail	notebook-7.7d	code 1/0,2: bad window path name "3" | want: 4
-ttk/notebook.test	fail	notebook-7.8a	code 1/0,2: bad window path name "0" | want: .nb.f0 .nb.f1 .nb.f2 .nb.f3 .nb.f4
+ttk/notebook.test	pass	notebook-7.1	
+ttk/notebook.test	pass	notebook-7.2	
+ttk/notebook.test	pass	notebook-7.3	
+ttk/notebook.test	pass	notebook-7.4	
+ttk/notebook.test	pass	notebook-7.5	
+ttk/notebook.test	pass	notebook-7.6	
+ttk/notebook.test	pass	notebook-7.7a	
+ttk/notebook.test	pass	notebook-7.7b	
+ttk/notebook.test	pass	notebook-7.7c	
+ttk/notebook.test	pass	notebook-7.7d	
+ttk/notebook.test	pass	notebook-7.8a	
 ttk/notebook.test	pass	notebook-7.8b	
 ttk/notebook.test	pass	notebook-7.end	
 ttk/notebook.test	pass	notebook-1817596-1	
 ttk/notebook.test	pass	notebook-1817596-2	
-ttk/notebook.test	fail	notebook-1817596-3	code 1/0,2: bad window path name "2" | want: {.nb.l2 .nb.l0 .nb.l1} L2 L0 L1
+ttk/notebook.test	pass	notebook-1817596-3	
 ttk/notebook.test	pass	notebook-readd-1	
 ttk/notebook.test	pass	notebook-readd-2	
 ttk/notebook.test	pass	notebook-readd-3	
 ttk/notebook.test	pass	notebook-1343984-1	
-ttk/notebook.test	fail	notebook-1343984-2	code 0/0,2: DESTROY .nb.frame3 DESTROY .nb.frame2 DESTROY .nb.frame1 | want: DESTROY .nb.frame1 DESTROY .nb.frame2 DESTROY .nb.frame3
+ttk/notebook.test	pass	notebook-1343984-2	
 ttk/notebook.test	fail	notebook-198376af5a	code 0/0,2: 0 | want: 1
-ttk/notebook.test	fail	notebook-9.1	code 1/1: bad window path name "2" | want: Slave index 3 out of bounds
-ttk/notebook.test	fail	notebook-9.2	code 1/1: bad window path name "0" | want: Slave index 3 out of bounds
+ttk/notebook.test	pass	notebook-9.1	
+ttk/notebook.test	pass	notebook-9.2	
 ttk/panedwindow.test	pass	panedwindow-1.0	
 ttk/panedwindow.test	pass	panedwindow-1.0.1	
 ttk/panedwindow.test	pass	panedwindow-1.0.2	
