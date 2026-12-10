@@ -6,8 +6,7 @@
 //! script does not give.
 //!
 //! When two patterns match, the higher priority wins. With the same
-//! priority, the pattern with more tight bindings and more names (not
-//! classes) wins, and then the pattern that came last.
+//! priority, the pattern that came last wins, as option.n says.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -130,22 +129,25 @@ fn matchFrom(elems: []const Elem, e: usize, chain: []const Level, c: usize, firs
 pub fn lookup(app: *App, w: *const Widget, name: []const u8, class: []const u8, a: std.mem.Allocator) ?[]const u8 {
     if (app.option_db.entries.items.len == 0) return null;
     var levels: std.ArrayListUnmanaged(Level) = .empty;
+    // The main window has the name of `tk appname`, as `winfo name .`.
+    const app_name = blk: {
+        const v = (app.it.getVarOpt("::ztk::priv::tkstate(appname)") catch null) orelse break :blk app.app_name;
+        break :blk app.it.str(v) catch app.app_name;
+    };
     var x: ?*const Widget = w;
     while (x) |n| : (x = n.parent) {
-        const nm = if (n.parent == null) app.app_name else n.name();
+        const nm = if (n.parent == null) app_name else n.name();
         const cl = if (n.parent == null) app.root_class else n.tk_class;
         levels.insert(a, 0, .{ .name = nm, .class = cl }) catch return null;
     }
     levels.append(a, .{ .name = name, .class = class }) catch return null;
     var best: ?[]const u8 = null;
-    var best_key: u64 = 0;
-    for (app.option_db.entries.items, 0..) |e, idx| {
-        const score = match(e.elems, levels.items) orelse continue;
-        const key: u64 = (@as(u64, e.priority) << 48) | (@as(u64, score) << 24) | @as(u64, @intCast(idx));
-        if (best == null or key >= best_key) {
-            best = e.value;
-            best_key = key;
-        }
+    var best_priority: u8 = 0;
+    for (app.option_db.entries.items) |e| {
+        if (best != null and e.priority < best_priority) continue;
+        if (match(e.elems, levels.items) == null) continue;
+        best = e.value;
+        best_priority = e.priority;
     }
     return best;
 }
@@ -182,8 +184,9 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (eq(sub, "readfile")) {
         if (argv.len != 3 and argv.len != 4) return it.wrongArgs("option readfile fileName ?priority?");
         const prio: u8 = if (argv.len == 4) try parsePriority(it, try it.str(argv[3])) else 80;
-        const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
-        const text = try it.str(try it.eval(try it.str(try ztcl.value.newList(a, &words))));
+        // The file is UTF-8, as option.n says.
+        const bytes = try it.evalWords(&.{ .{ .str = "::ztk::priv::readbinary" }, argv[2] });
+        const text = try it.str(try it.evalWords(&.{ .{ .str = "encoding" }, .{ .str = "convertfrom" }, .{ .str = "utf-8" }, bytes }));
         try readText(app, it, text, prio);
         return Value.empty;
     }
@@ -192,25 +195,64 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
 
 /// Adds the lines `pattern: value` of a resource file. A line that ends
 /// with a backslash goes on in the next line; `!` and `#` start comments.
+/// The error of a line with no colon gives the number of its first line.
 fn readText(app: *App, it: *ztcl.Interp, text: []const u8, prio: u8) ztcl.Error!void {
     const a = it.alloc();
     var joined: std.ArrayListUnmanaged(u8) = .empty;
     var lines = std.mem.splitScalar(u8, text, '\n');
+    var number: usize = 0;
+    var first: usize = 1;
     while (lines.next()) |raw| {
+        number += 1;
+        if (joined.items.len == 0) first = number;
         const line = std.mem.trimEnd(u8, raw, "\r");
         if (line.len > 0 and line[line.len - 1] == '\\') {
             try joined.appendSlice(a, line[0 .. line.len - 1]);
             continue;
         }
         try joined.appendSlice(a, line);
-        const full = std.mem.trim(u8, joined.items, " \t");
+        const full = std.mem.trimStart(u8, joined.items, " \t");
         defer joined.clearRetainingCapacity();
-        if (full.len == 0 or full[0] == '!' or full[0] == '#') continue;
-        const colon = std.mem.indexOfScalar(u8, full, ':') orelse return it.fail("missing colon on line", .{});
+        if (std.mem.trim(u8, full, " \t").len == 0 or full[0] == '!' or full[0] == '#') continue;
+        const colon = std.mem.indexOfScalar(u8, full, ':') orelse return it.fail("missing colon on line {d}", .{first});
         const pat = std.mem.trim(u8, full[0..colon], " \t");
-        const val = std.mem.trim(u8, full[colon + 1 ..], " \t");
+        const val = try unescape(a, std.mem.trimStart(u8, full[colon + 1 ..], " \t"));
         add(app, pat, val, prio) catch return it.memError();
     }
+}
+
+/// The value of a line of a resource file with its escapes: `\ ` at the
+/// start is a space, so a value can start with one, `\\` is a backslash,
+/// `\n` a newline, and `\` with three octal digits the byte of that code.
+/// Another backslash stays as it is.
+fn unescape(a: std.mem.Allocator, v: []const u8) ![]const u8 {
+    if (std.mem.indexOfScalar(u8, v, '\\') == null) return v;
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    var i: usize = 0;
+    while (i < v.len) : (i += 1) {
+        if (v[i] != '\\' or i + 1 == v.len) {
+            try out.append(a, v[i]);
+            continue;
+        }
+        const c = v[i + 1];
+        if ((c == ' ' and i == 0) or c == '\\') {
+            try out.append(a, c);
+            i += 1;
+        } else if (c == 'n') {
+            try out.append(a, '\n');
+            i += 1;
+        } else if (i + 3 < v.len and isOctal(c) and isOctal(v[i + 2]) and isOctal(v[i + 3])) {
+            try out.append(a, (c - '0') * 64 + (v[i + 2] - '0') * 8 + (v[i + 3] - '0'));
+            i += 3;
+        } else {
+            try out.append(a, '\\');
+        }
+    }
+    return out.items;
+}
+
+fn isOctal(c: u8) bool {
+    return c >= '0' and c <= '7';
 }
 
 fn eq(x: []const u8, y: []const u8) bool {

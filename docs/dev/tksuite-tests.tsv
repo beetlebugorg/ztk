@@ -4774,10 +4774,10 @@ option.test	pass	option-1.3
 option.test	pass	option-1.4	
 option.test	pass	option-1.5	
 option.test	pass	option-1.6	
-option.test	fail	option-2.1	code 0/0,2: yellow | want: green
+option.test	pass	option-2.1	
 option.test	pass	option-2.2	
 option.test	pass	option-2.3	
-option.test	fail	option-2.4	code 0/0,2: yellow | want: green
+option.test	pass	option-2.4	
 option.test	pass	option-2.5	
 option.test	pass	option-2.6	
 option.test	pass	option-3.1	
@@ -4789,14 +4789,14 @@ option.test	pass	option-3.6
 option.test	pass	option-4.1	
 option.test	pass	option-4.2	
 option.test	pass	option-4.3	
-option.test	fail	option-4.4	code 0/0,2: blue | want: black
-option.test	fail	option-4.5	code 0/0,2:  | want: black
-option.test	fail	option-4.6	code 0/0,2:  | want: black
+option.test	pass	option-4.4	
+option.test	pass	option-4.5	
+option.test	pass	option-4.6	
 option.test	pass	option-5.1	
-option.test	fail	option-5.2	code 0/0,2: red | want: brown
+option.test	pass	option-5.2	
 option.test	pass	option-5.3	
 option.test	pass	option-5.4	
-option.test	fail	option-5.5	code 0/0,2:  | want: brown
+option.test	pass	option-5.5	
 option.test	pass	option-5.6	
 option.test	pass	option-6.1	
 option.test	pass	option-6.2	
@@ -4807,15 +4807,15 @@ option.test	pass	option-6.6
 option.test	pass	option-7.1	
 option.test	pass	option-7.2	
 option.test	pass	option-7.3	
-option.test	fail	option-7.4	code 0/0,2: blue | want: purple
-option.test	fail	option-7.5	code 0/0,2:  | want: purple
-option.test	fail	option-7.6	code 0/0,2:  | want: purple
+option.test	pass	option-7.4	
+option.test	pass	option-7.5	
+option.test	pass	option-7.6	
 option.test	pass	option-8.1	
 option.test	pass	option-8.2	
 option.test	pass	option-8.3	
-option.test	fail	option-8.4	code 0/0,2: blue | want: purple
-option.test	fail	option-8.5	code 0/0,2:  | want: purple
-option.test	fail	option-8.6	code 0/0,2:  | want: purple
+option.test	pass	option-8.4	
+option.test	pass	option-8.5	
+option.test	pass	option-8.6	
 option.test	pass	option-9.1	
 option.test	pass	option-9.2	
 option.test	pass	option-9.3	
@@ -4825,28 +4825,28 @@ option.test	pass	option-9.6
 option.test	pass	option-10.1	
 option.test	pass	option-10.2	
 option.test	pass	option-10.3	
-option.test	fail	option-10.4	code 0/0,2: blue | want: black
-option.test	fail	option-10.5	code 0/0,2:  | want: black
-option.test	fail	option-10.6	code 0/0,2:  | want: black
+option.test	pass	option-10.4	
+option.test	pass	option-10.5	
+option.test	pass	option-10.6	
 option.test	pass	option-11.1	
 option.test	pass	option-11.2	
 option.test	pass	option-11.3	
 option.test	pass	option-11.4	
 option.test	pass	option-11.5	
 option.test	pass	option-11.6	
-option.test	fail	option-12.1	code 0/0,2: yellow | want: green
+option.test	pass	option-12.1	
 option.test	pass	option-12.2	
 option.test	pass	option-12.3	
-option.test	fail	option-12.4	code 0/0,2: yellow | want: green
+option.test	pass	option-12.4	
 option.test	pass	option-12.5	
 option.test	pass	option-12.6	
-option.test	fail	option-13.1	code 0/0,2:  | want: 100
-option.test	fail	option-13.2	code 0/0,2:  | want: interactive
-option.test	fail	option-13.3	code 0/0,2:  | want: userDefault
-option.test	fail	option-13.4	code 0/0,2:  | want: startupFile
-option.test	fail	option-13.5	code 0/0,2:  | want: widgetDefault
-option.test	fail	option-13.6	code 0/0,2:  | want: startupFile
-option.test	fail	option-13.7	code 0/0,2:  | want: file2
+option.test	pass	option-13.1	
+option.test	pass	option-13.2	
+option.test	pass	option-13.3	
+option.test	pass	option-13.4	
+option.test	pass	option-13.5	
+option.test	pass	option-13.6	
+option.test	pass	option-13.7	
 option.test	pass	option-14.1	
 option.test	pass	option-14.2	
 option.test	pass	option-14.3	
@@ -4861,15 +4861,15 @@ option.test	pass	option-14.11
 option.test	pass	option-14.12	
 option.test	pass	option-15.1	
 option.test	pass	option-15.2	
-option.test	fail	option-15.3	code 0/0,2:  | want: green
+option.test	pass	option-15.3	
 option.test	pass	option-15.4	
 option.test	pass	option-15.5	
 option.test	pass	option-15.6	
-option.test	fail	option-15.7	code 0/0,2: \ \ \\\101\n | want:  \ \A 
+option.test	pass	option-15.7	
 option.test	pass	option-15.8	
 option.test	pass	option-15.9	
-option.test	fail	option-15.10	code 1/1: missing colon on line | want: missing colon on line 2
-option.test	fail	option-15.11	code 0/0,2: brÃ³wn | want: brówn
+option.test	pass	option-15.10	
+option.test	pass	option-15.11	
 option.test	pass	option-16.1	
 option.test	pass	option-16.2	
 pack.test	pass	pack-1.1	

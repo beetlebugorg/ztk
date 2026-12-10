@@ -1019,35 +1019,6 @@ message.test	fail	message-1.29	1	bug	a difference from wish with no rule
 message.test	fail	message-1.31	1	bug	a difference from wish with no rule
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
-option.test	fail	option-2.1	1	bug	a difference from wish with no rule
-option.test	fail	option-2.4	1	bug	a difference from wish with no rule
-option.test	fail	option-4.4	1	bug	a difference from wish with no rule
-option.test	fail	option-4.5	1	bug	a difference from wish with no rule
-option.test	fail	option-4.6	1	bug	a difference from wish with no rule
-option.test	fail	option-5.2	1	bug	a difference from wish with no rule
-option.test	fail	option-5.5	1	bug	a difference from wish with no rule
-option.test	fail	option-7.4	1	bug	a difference from wish with no rule
-option.test	fail	option-7.5	1	bug	a difference from wish with no rule
-option.test	fail	option-7.6	1	bug	a difference from wish with no rule
-option.test	fail	option-8.4	1	bug	a difference from wish with no rule
-option.test	fail	option-8.5	1	bug	a difference from wish with no rule
-option.test	fail	option-8.6	1	bug	a difference from wish with no rule
-option.test	fail	option-10.4	1	bug	a difference from wish with no rule
-option.test	fail	option-10.5	1	bug	a difference from wish with no rule
-option.test	fail	option-10.6	1	bug	a difference from wish with no rule
-option.test	fail	option-12.1	1	bug	a difference from wish with no rule
-option.test	fail	option-12.4	1	bug	a difference from wish with no rule
-option.test	fail	option-13.1	1	bug	a difference from wish with no rule
-option.test	fail	option-13.2	1	bug	a difference from wish with no rule
-option.test	fail	option-13.3	1	bug	a difference from wish with no rule
-option.test	fail	option-13.4	1	bug	a difference from wish with no rule
-option.test	fail	option-13.5	1	bug	a difference from wish with no rule
-option.test	fail	option-13.6	1	bug	a difference from wish with no rule
-option.test	fail	option-13.7	1	bug	a difference from wish with no rule
-option.test	fail	option-15.3	1	bug	a difference from wish with no rule
-option.test	fail	option-15.7	1	bug	a difference from wish with no rule
-option.test	fail	option-15.10	1	message	the error message differs from wish
-option.test	fail	option-15.11	1	bug	a difference from wish with no rule
 pack.test	fail	pack-6.12	1	bug	a difference from wish with no rule
 pack.test	fail	pack-6.13	1	bug	a difference from wish with no rule
 pack.test	fail	pack-9.2	1	bug	a difference from wish with no rule
