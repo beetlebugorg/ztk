@@ -39,6 +39,232 @@ impl CanvasSelect {
     }
 }
 
+/// Many items of one type (`bulk create`): an item for each N numbers of
+/// the Tcl list coords, with N from stride, and the same options.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasBulkCreate {
+    pub stride: Option<i32>,
+    pub fill: Option<String>,
+    pub outline: Option<String>,
+    pub width: Option<f64>,
+    pub tags: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasBulkCreate {
+    set_stride: bool,
+    stride: i64,
+    fill: *const c_char,
+    outline: *const c_char,
+    set_width: bool,
+    width: f64,
+    tags: *const c_char,
+}
+
+impl CanvasBulkCreate {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasBulkCreate> {
+        let _ = u;
+        Ok(CCanvasBulkCreate {
+            set_stride: self.stride.is_some(),
+            stride: self.stride.map_or(0, i64::from),
+            fill: keep.opt(&self.fill),
+            outline: keep.opt(&self.outline),
+            set_width: self.width.is_some(),
+            width: self.width.unwrap_or(0.0),
+            tags: keep.opt(&self.tags),
+        })
+    }
+}
+
+/// The options of many items (`bulk configure`): item K of the Tcl list
+/// ids gets value K of each list.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasBulkConfigure {
+    pub fill: Option<String>,
+    pub outline: Option<String>,
+    pub width: Option<String>,
+    pub tags: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasBulkConfigure {
+    fill: *const c_char,
+    outline: *const c_char,
+    width: *const c_char,
+    tags: *const c_char,
+}
+
+impl CanvasBulkConfigure {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasBulkConfigure> {
+        let _ = u;
+        Ok(CCanvasBulkConfigure {
+            fill: keep.opt(&self.fill),
+            outline: keep.opt(&self.outline),
+            width: keep.opt(&self.width),
+            tags: keep.opt(&self.tags),
+        })
+    }
+}
+
+/// A rect of a canvas for `svg` and `pdf`: the region of the scroll by
+/// default.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasRegion {
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasRegion {
+    set_x: bool,
+    x: f64,
+    set_y: bool,
+    y: f64,
+    set_width: bool,
+    width: f64,
+    set_height: bool,
+    height: f64,
+}
+
+impl CanvasRegion {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasRegion> {
+        let _ = u;
+        let _ = keep;
+        Ok(CCanvasRegion {
+            set_x: self.x.is_some(),
+            x: self.x.unwrap_or(0.0),
+            set_y: self.y.is_some(),
+            y: self.y.unwrap_or(0.0),
+            set_width: self.width.is_some(),
+            width: self.width.unwrap_or(0.0),
+            set_height: self.height.is_some(),
+            height: self.height.unwrap_or(0.0),
+        })
+    }
+}
+
+/// An SVG document to read into items (`svg import`), with the tags of
+/// the new items.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasSvgImport {
+    pub tags: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasSvgImport {
+    tags: *const c_char,
+}
+
+impl CanvasSvgImport {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasSvgImport> {
+        let _ = u;
+        Ok(CCanvasSvgImport {
+            tags: keep.opt(&self.tags),
+        })
+    }
+}
+
+/// The record of the history of a canvas: on or off, and the count of
+/// steps that it keeps (`history on -limit N`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasHistory {
+    pub limit: Option<i32>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasHistory {
+    set_limit: bool,
+    limit: i64,
+}
+
+impl CanvasHistory {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasHistory> {
+        let _ = u;
+        let _ = keep;
+        Ok(CCanvasHistory {
+            set_limit: self.limit.is_some(),
+            limit: self.limit.map_or(0, i64::from),
+        })
+    }
+}
+
+/// A point of a canvas for `pick`: the halo is the distance in pixels
+/// that still hits an item.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasPick {
+    pub halo: Option<f64>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasPick {
+    set_halo: bool,
+    halo: f64,
+}
+
+impl CanvasPick {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasPick> {
+        let _ = u;
+        let _ = keep;
+        Ok(CCanvasPick {
+            set_halo: self.halo.is_some(),
+            halo: self.halo.unwrap_or(0.0),
+        })
+    }
+}
+
+/// A point of a canvas for `snap` and the rules of the snap.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct CanvasSnap {
+    pub radius: Option<f64>,
+    pub targets: Option<String>,
+    pub exclude: Option<String>,
+    pub tags: Option<String>,
+    pub visible: Option<bool>,
+    pub unlocked: Option<bool>,
+    pub box: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CCanvasSnap {
+    set_radius: bool,
+    radius: f64,
+    targets: *const c_char,
+    exclude: *const c_char,
+    tags: *const c_char,
+    set_visible: bool,
+    visible: bool,
+    set_unlocked: bool,
+    unlocked: bool,
+    box: *const c_char,
+}
+
+impl CanvasSnap {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CCanvasSnap> {
+        let _ = u;
+        Ok(CCanvasSnap {
+            set_radius: self.radius.is_some(),
+            radius: self.radius.unwrap_or(0.0),
+            targets: keep.opt(&self.targets),
+            exclude: keep.opt(&self.exclude),
+            tags: keep.opt(&self.tags),
+            set_visible: self.visible.is_some(),
+            visible: self.visible.unwrap_or(false),
+            set_unlocked: self.unlocked.is_some(),
+            unlocked: self.unlocked.unwrap_or(false),
+            box: keep.opt(&self.box),
+        })
+    }
+}
+
 impl Widget {
     /// Adds a tag to the items of a search: withtag, above, or below an item (addtag).
     pub fn canvas_addtag(&self, tagname: &str, search: &str, item: &str) -> Result<()> {
@@ -325,6 +551,189 @@ impl Widget {
         check(u, unsafe { ztk_canvas_editor_selection_set(u, h, ids) })
     }
 
+    /// Makes an item of a type for each stride numbers of the coordinates, each with the same options, and gives the ids of the first and the last item (bulk create).
+    pub fn canvas_bulk_create(&self, kind: &str, coords: &str, o: CanvasBulkCreate) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let kind = keep.arg(kind);
+        let coords = keep.arg(coords);
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_bulk_create(u, h, kind, coords, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Gives item K of a list of ids the value K of each list of options (bulk configure).
+    pub fn canvas_bulk_set(&self, ids: &str, o: CanvasBulkConfigure) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let ids = keep.arg(ids);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_canvas_bulk_set(u, h, ids, &c) })
+    }
+
+    /// The items of a canvas as an SVG document of vectors, of the region of the scroll or of a rect (svg).
+    pub fn canvas_svg(&self, o: CanvasRegion) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_svg(u, h, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Reads an SVG document into items of a canvas (svg import).
+    pub fn canvas_svg_import(&self, data: &str, o: CanvasSvgImport) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let data = keep.arg(data);
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_svg_import(u, h, data, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The bytes of a PDF file of one page with the items of a canvas as vectors (pdf).
+    pub fn canvas_pdf(&self, o: CanvasRegion) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_pdf(u, h, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Starts or stops the record of the changes of the items of a canvas in steps, up to a limit of steps (history on, history off).
+    pub fn canvas_set_history(&self, on: bool, o: CanvasHistory) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_canvas_set_history(u, h, on, &c) })
+    }
+
+    /// True when a canvas records the history of its changes (history).
+    pub fn canvas_get_history(&self) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out = false;
+        check(u, unsafe { ztk_canvas_get_history(u, h, &mut out) })?;
+        Ok(out)
+    }
+
+    /// Removes each step of the history of a canvas (history clear).
+    pub fn canvas_history_clear(&self) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_canvas_history_clear(u, h) })
+    }
+
+    /// Ends the current step of the history of a canvas with a label (history mark).
+    pub fn canvas_history_mark(&self, label: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let label = keep.arg(label);
+        check(u, unsafe { ztk_canvas_history_mark(u, h, label) })
+    }
+
+    /// Undoes the last step of the history of a canvas; false when there is none (history undo).
+    pub fn canvas_history_undo(&self) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out = false;
+        check(u, unsafe { ztk_canvas_history_undo(u, h, &mut out) })?;
+        Ok(out)
+    }
+
+    /// Does again the last step that undo undid; false when there is none (history redo).
+    pub fn canvas_history_redo(&self) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out = false;
+        check(u, unsafe { ztk_canvas_history_redo(u, h, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The steps of the history of a canvas, as a Tcl list (history steps).
+    pub fn canvas_history_steps(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_history_steps(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The changes of a step of the history of a canvas, as a Tcl list (history get).
+    pub fn canvas_history_get(&self, step: i32) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_history_get(u, h, i64::from(step), &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Starts or stops the record of the changes of the items of a canvas, which sends <<CanvasChanged>> (changes on, changes off).
+    pub fn canvas_set_changes(&self, flag: bool) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_canvas_set_changes(u, h, flag) })
+    }
+
+    /// True when a canvas records its changes (changes).
+    pub fn canvas_get_changes(&self) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out = false;
+        check(u, unsafe { ztk_canvas_get_changes(u, h, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The records of the changes of a canvas since the last get, as a Tcl list (changes get).
+    pub fn canvas_changes_get(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_changes_get(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The id of the top item at a point of a canvas, by its true shape, or an empty string (pick).
+    pub fn canvas_pick(&self, x: f64, y: f64, o: CanvasPick) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_pick(u, h, x, y, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The best snap of a point of a canvas to the items near it, as a dict, or an empty string (snap).
+    pub fn canvas_snap(&self, x: f64, y: f64, o: CanvasSnap) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_canvas_snap(u, h, x, y, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The kind of the first item, such as rectangle (type).
     pub fn canvas_type(&self, item: &str) -> Result<String> {
         let u = ui(self);
@@ -479,6 +888,24 @@ extern "C" {
     fn ztk_canvas_editor_off(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_canvas_editor_selection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_editor_selection_set(ui: *mut ZtkUi, w: u64, ids: *const c_char) -> c_int;
+    fn ztk_canvas_bulk_create(ui: *mut ZtkUi, w: u64, kind: *const c_char, coords: *const c_char, o: *const CCanvasBulkCreate, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_bulk_set(ui: *mut ZtkUi, w: u64, ids: *const c_char, o: *const CCanvasBulkConfigure) -> c_int;
+    fn ztk_canvas_svg(ui: *mut ZtkUi, w: u64, o: *const CCanvasRegion, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_svg_import(ui: *mut ZtkUi, w: u64, data: *const c_char, o: *const CCanvasSvgImport, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_pdf(ui: *mut ZtkUi, w: u64, o: *const CCanvasRegion, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_set_history(ui: *mut ZtkUi, w: u64, on: bool, o: *const CCanvasHistory) -> c_int;
+    fn ztk_canvas_get_history(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_canvas_history_clear(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_canvas_history_mark(ui: *mut ZtkUi, w: u64, label: *const c_char) -> c_int;
+    fn ztk_canvas_history_undo(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_canvas_history_redo(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_canvas_history_steps(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_history_get(ui: *mut ZtkUi, w: u64, step: i64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_set_changes(ui: *mut ZtkUi, w: u64, flag: bool) -> c_int;
+    fn ztk_canvas_get_changes(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_canvas_changes_get(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_pick(ui: *mut ZtkUi, w: u64, x: f64, y: f64, o: *const CCanvasPick, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_snap(ui: *mut ZtkUi, w: u64, x: f64, y: f64, o: *const CCanvasSnap, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_type(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_canvas_image(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
     fn ztk_canvas_path_data(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;

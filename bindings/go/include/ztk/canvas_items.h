@@ -23,6 +23,74 @@ typedef struct {
     const char *marquee;
 } ztk_canvas_select_options;
 
+/* Many items of one type (`bulk create`): an item for each N numbers of
+ * the Tcl list coords, with N from stride, and the same options. */
+typedef struct {
+    bool set_stride;
+    int64_t stride;
+    const char *fill;
+    const char *outline;
+    bool set_width;
+    double width;
+    const char *tags;
+} ztk_canvas_bulk_create_options;
+
+/* The options of many items (`bulk configure`): item K of the Tcl list
+ * ids gets value K of each list. */
+typedef struct {
+    const char *fill;
+    const char *outline;
+    const char *width;
+    const char *tags;
+} ztk_canvas_bulk_configure_options;
+
+/* A rect of a canvas for `svg` and `pdf`: the region of the scroll by
+ * default. */
+typedef struct {
+    bool set_x;
+    double x;
+    bool set_y;
+    double y;
+    bool set_width;
+    double width;
+    bool set_height;
+    double height;
+} ztk_canvas_region_options;
+
+/* An SVG document to read into items (`svg import`), with the tags of
+ * the new items. */
+typedef struct {
+    const char *tags;
+} ztk_canvas_svg_import_options;
+
+/* The record of the history of a canvas: on or off, and the count of
+ * steps that it keeps (`history on -limit N`). */
+typedef struct {
+    bool set_limit;
+    int64_t limit;
+} ztk_canvas_history_options;
+
+/* A point of a canvas for `pick`: the halo is the distance in pixels
+ * that still hits an item. */
+typedef struct {
+    bool set_halo;
+    double halo;
+} ztk_canvas_pick_options;
+
+/* A point of a canvas for `snap` and the rules of the snap. */
+typedef struct {
+    bool set_radius;
+    double radius;
+    const char *targets;
+    const char *exclude;
+    const char *tags;
+    bool set_visible;
+    bool visible;
+    bool set_unlocked;
+    bool unlocked;
+    const char *box;
+} ztk_canvas_snap_options;
+
 /* Adds a tag to the items of a search: withtag, above, or below an item
  * (addtag). */
 int ztk_canvas_addtag(ztk_ui *ui, ztk_widget w, const char *tagname, const char *search, const char *item);
@@ -121,6 +189,74 @@ int ztk_canvas_editor_selection(ztk_ui *ui, ztk_widget w, const char **out, size
 /* Makes the items of a list of IDs or tags the selection of a canvas; an
  * empty list clears it (ztk::canvas selection set). */
 int ztk_canvas_editor_selection_set(ztk_ui *ui, ztk_widget w, const char *ids);
+
+/* Makes an item of a type for each stride numbers of the coordinates, each
+ * with the same options, and gives the ids of the first and the last item
+ * (bulk create). */
+int ztk_canvas_bulk_create(ztk_ui *ui, ztk_widget w, const char *kind, const char *coords, const ztk_canvas_bulk_create_options *opts, const char **out, size_t *out_len);
+
+/* Gives item K of a list of ids the value K of each list of options (bulk
+ * configure). */
+int ztk_canvas_bulk_set(ztk_ui *ui, ztk_widget w, const char *ids, const ztk_canvas_bulk_configure_options *opts);
+
+/* The items of a canvas as an SVG document of vectors, of the region of the
+ * scroll or of a rect (svg). */
+int ztk_canvas_svg(ztk_ui *ui, ztk_widget w, const ztk_canvas_region_options *opts, const char **out, size_t *out_len);
+
+/* Reads an SVG document into items of a canvas (svg import). */
+int ztk_canvas_svg_import(ztk_ui *ui, ztk_widget w, const char *data, const ztk_canvas_svg_import_options *opts, const char **out, size_t *out_len);
+
+/* The bytes of a PDF file of one page with the items of a canvas as vectors
+ * (pdf). */
+int ztk_canvas_pdf(ztk_ui *ui, ztk_widget w, const ztk_canvas_region_options *opts, const char **out, size_t *out_len);
+
+/* Starts or stops the record of the changes of the items of a canvas in
+ * steps, up to a limit of steps (history on, history off). */
+int ztk_canvas_set_history(ztk_ui *ui, ztk_widget w, bool on, const ztk_canvas_history_options *opts);
+
+/* True when a canvas records the history of its changes (history). */
+int ztk_canvas_get_history(ztk_ui *ui, ztk_widget w, bool *out);
+
+/* Removes each step of the history of a canvas (history clear). */
+int ztk_canvas_history_clear(ztk_ui *ui, ztk_widget w);
+
+/* Ends the current step of the history of a canvas with a label (history
+ * mark). */
+int ztk_canvas_history_mark(ztk_ui *ui, ztk_widget w, const char *label);
+
+/* Undoes the last step of the history of a canvas; false when there is none
+ * (history undo). */
+int ztk_canvas_history_undo(ztk_ui *ui, ztk_widget w, bool *out);
+
+/* Does again the last step that undo undid; false when there is none
+ * (history redo). */
+int ztk_canvas_history_redo(ztk_ui *ui, ztk_widget w, bool *out);
+
+/* The steps of the history of a canvas, as a Tcl list (history steps). */
+int ztk_canvas_history_steps(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* The changes of a step of the history of a canvas, as a Tcl list (history
+ * get). */
+int ztk_canvas_history_get(ztk_ui *ui, ztk_widget w, int64_t step, const char **out, size_t *out_len);
+
+/* Starts or stops the record of the changes of the items of a canvas, which
+ * sends <<CanvasChanged>> (changes on, changes off). */
+int ztk_canvas_set_changes(ztk_ui *ui, ztk_widget w, bool flag);
+
+/* True when a canvas records its changes (changes). */
+int ztk_canvas_get_changes(ztk_ui *ui, ztk_widget w, bool *out);
+
+/* The records of the changes of a canvas since the last get, as a Tcl list
+ * (changes get). */
+int ztk_canvas_changes_get(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* The id of the top item at a point of a canvas, by its true shape, or an
+ * empty string (pick). */
+int ztk_canvas_pick(ztk_ui *ui, ztk_widget w, double x, double y, const ztk_canvas_pick_options *opts, const char **out, size_t *out_len);
+
+/* The best snap of a point of a canvas to the items near it, as a dict, or
+ * an empty string (snap). */
+int ztk_canvas_snap(ztk_ui *ui, ztk_widget w, double x, double y, const ztk_canvas_snap_options *opts, const char **out, size_t *out_len);
 
 /* The kind of the first item, such as rectangle (type). */
 int ztk_canvas_type(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);

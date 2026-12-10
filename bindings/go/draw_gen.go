@@ -12,6 +12,8 @@ package ztk
 #include "ztkgo.h"
 static ztk_go_str ztk_go_draw_create(ztk_ui *ui, const char *name) { ztk_go_str r; r.rc = ztk_draw_create(ui, name, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_draw_names(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_draw_names(ui, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_draw_pdf(ztk_ui *ui, const char *name, double width, double height) { ztk_go_str r; r.rc = ztk_draw_pdf(ui, name, width, height, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_draw_svg(ztk_ui *ui, const char *name, double width, double height) { ztk_go_str r; r.rc = ztk_draw_svg(ui, name, width, height, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -204,6 +206,21 @@ func (o DrawPicture) c(u *App) (*C.ztk_draw_picture_options, error) {
 	return c, nil
 }
 
+// A picture of the drawing API drawn into a photo (`ztk::draw render`).
+// A nil field keeps its value.
+type DrawRender struct {
+	Scale *int
+}
+
+func (o DrawRender) c(u *App) (*C.ztk_draw_render_options, error) {
+	c := (*C.ztk_draw_render_options)(u.sc.alloc(C.sizeof_ztk_draw_render_options))
+	if o.Scale != nil {
+		c.set_scale = true
+		c.scale = C.int64_t(*o.Scale)
+	}
+	return c, nil
+}
+
 // DrawCreate makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create).
 func (u *App) DrawCreate(name string) (string, error) {
 	var err error
@@ -390,6 +407,56 @@ func (u *App) DrawNames() (string, error) {
 		return "", u.queueResult(op_draw_names_result, 2)
 	}
 	r := C.ztk_go_draw_names(u.abi())
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// DrawRender draws a picture with the CPU renderer into a photo of a size in units, with a scale of 1, 2, or 3 pixels for each unit (ztk::draw render).
+func (u *App) DrawRender(name string, photo string, width int, height int, o DrawRender) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	photoC := u.sc.str(photo)
+	c, err := o.c(u)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_draw_render, uint64(uintptr(unsafe.Pointer(nameC))), uint64(uintptr(unsafe.Pointer(photoC))), uint64(int64(width)), uint64(int64(height)), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_draw_render(u.abi(), nameC, photoC, C.int64_t(width), C.int64_t(height), c))
+	return err
+}
+
+// DrawPdf the bytes of a PDF file of one page of a size in units with a picture (ztk::draw pdf).
+func (u *App) DrawPdf(name string, width float64, height float64) (string, error) {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_draw_pdf_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), floatWord(width), floatWord(height))
+	}
+	r := C.ztk_go_draw_pdf(u.abi(), nameC, C.double(width), C.double(height))
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// DrawSvg an SVG document of a size in units with a picture (ztk::draw svg).
+func (u *App) DrawSvg(name string, width float64, height float64) (string, error) {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return "", u.queueResult(op_draw_svg_result, 2, uint64(uintptr(unsafe.Pointer(nameC))), floatWord(width), floatWord(height))
+	}
+	r := C.ztk_go_draw_svg(u.abi(), nameC, C.double(width), C.double(height))
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}

@@ -763,6 +763,103 @@ pub fn canvasEditorSelectionSet(w: Widget, ids: []const u8) Error!void {
     return w.run(calls.canvas_editor_selection_set, types.Ids{ .ids = ids });
 }
 
+/// Makes an item of a type for each stride numbers of the coordinates,
+/// each with the same options, and gives the ids of the first and the last
+/// item (`bulk create`).
+pub fn canvasBulkCreate(w: Widget, opts: types.CanvasBulkCreate) Error![]const u8 {
+    return w.run(calls.canvas_bulk_create, opts);
+}
+/// Gives item K of a list of ids the value K of each list of options
+/// (`bulk configure`).
+pub fn canvasBulkSet(w: Widget, opts: types.CanvasBulkConfigure) Error!void {
+    return w.run(calls.canvas_bulk_set, opts);
+}
+/// The items of a canvas as an SVG document of vectors (`svg`).
+pub fn canvasSvg(w: Widget, region: types.CanvasRegion) Error![]const u8 {
+    return w.run(calls.canvas_svg, region);
+}
+/// Reads an SVG document into items of a canvas (`svg import`).
+pub fn canvasSvgImport(w: Widget, opts: types.CanvasSvgImport) Error![]const u8 {
+    return w.run(calls.canvas_svg_import, opts);
+}
+/// The bytes of a PDF file of one page with the items of a canvas (`pdf`).
+pub fn canvasPdf(w: Widget, region: types.CanvasRegion) Error![]const u8 {
+    return w.run(calls.canvas_pdf, region);
+}
+/// Starts or stops the record of the changes of the items of a canvas
+/// in steps (`history on`, `history off`).
+pub fn canvasSetHistory(w: Widget, opts: types.CanvasHistory) Error!void {
+    return w.run(calls.canvas_set_history, opts);
+}
+/// True when a canvas records its history (`history`).
+pub fn canvasGetHistory(w: Widget) Error!bool {
+    return w.run(calls.canvas_get_history, .{});
+}
+/// Removes each step of the history of a canvas (`history clear`).
+pub fn canvasHistoryClear(w: Widget) Error!void {
+    return w.run(calls.canvas_history_clear, .{});
+}
+/// Ends the current step of the history with a label (`history mark`).
+pub fn canvasHistoryMark(w: Widget, label: []const u8) Error!void {
+    return w.run(calls.canvas_history_mark, types.Label{ .label = label });
+}
+/// Undoes the last step of the history; false when there is none
+/// (`history undo`).
+pub fn canvasHistoryUndo(w: Widget) Error!bool {
+    return w.run(calls.canvas_history_undo, .{});
+}
+/// Does again the last step that undo undid (`history redo`).
+pub fn canvasHistoryRedo(w: Widget) Error!bool {
+    return w.run(calls.canvas_history_redo, .{});
+}
+/// The steps of the history of a canvas, as a Tcl list (`history steps`).
+pub fn canvasHistorySteps(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_history_steps, .{});
+}
+/// The changes of a step of the history, as a Tcl list (`history get`).
+pub fn canvasHistoryGet(w: Widget, step: i32) Error![]const u8 {
+    return w.run(calls.canvas_history_get, types.Step{ .step = step });
+}
+/// Starts or stops the record of the changes of the items, which sends
+/// `<<CanvasChanged>>` (`changes on`, `changes off`).
+pub fn canvasSetChanges(w: Widget, on: bool) Error!void {
+    return w.run(calls.canvas_set_changes, types.Flag{ .flag = on });
+}
+/// True when a canvas records its changes (`changes`).
+pub fn canvasGetChanges(w: Widget) Error!bool {
+    return w.run(calls.canvas_get_changes, .{});
+}
+/// The records of the changes since the last get (`changes get`).
+pub fn canvasChangesGet(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_changes_get, .{});
+}
+/// The id of the top item at a point, by its true shape (`pick`).
+pub fn canvasPick(w: Widget, opts: types.CanvasPick) Error![]const u8 {
+    return w.run(calls.canvas_pick, opts);
+}
+/// The best snap of a point to the items near it, as a dict (`snap`).
+pub fn canvasSnap(w: Widget, opts: types.CanvasSnap) Error![]const u8 {
+    return w.run(calls.canvas_snap, opts);
+}
+
+/// Calls a function of the page of a web view, such as "app.update", and
+/// gives its result to the command (`call`).
+pub fn webviewCall(w: Widget, opts: types.WebviewCall) Error!void {
+    return w.run(calls.webview_call, opts);
+}
+/// Sets the command that `ztk.call` of the page runs for a name (`bind`).
+pub fn webviewBind(w: Widget, opts: types.WebviewBind) Error!void {
+    return w.run(calls.webview_bind, opts);
+}
+/// Sets the command that `ztk.emit` of the page runs for an event (`on`).
+pub fn webviewOn(w: Widget, opts: types.WebviewOn) Error!void {
+    return w.run(calls.webview_on, opts);
+}
+/// The name and the version of the web view, or "none" (`engine`).
+pub fn webviewEngine(w: Widget) Error![]const u8 {
+    return w.run(calls.webview_engine, .{});
+}
+
 /// Makes an item of a treeview under parent (empty for the top) at index, such as end, and gives its id (insert).
 pub fn treeviewInsert(w: Widget, o: types.TreeItem) Error![]const u8 {
     return w.run(calls.treeview_insert, o);

@@ -290,6 +290,16 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec) ztcl.Error!Value {
     return ztcl.value.wrapList(a, out.items);
 }
 
+/// The word `on` or `off` of a boolean word of Tcl, such as 1 or false,
+/// so the native API can set the state with a boolean. Another word stays.
+fn onOff(op: []const u8) []const u8 {
+    const yes = [_][]const u8{ "1", "true", "yes" };
+    const no = [_][]const u8{ "0", "false", "no" };
+    for (yes) |y| if (std.ascii.eqlIgnoreCase(op, y)) return "on";
+    for (no) |n| if (std.ascii.eqlIgnoreCase(op, n)) return "off";
+    return op;
+}
+
 const usage = "wrong # args: should be \"{s} history on ?-limit n?|off|mark ?label?|undo|redo|steps|get step|clear\"";
 
 /// `CANVAS history ...`, and with no argument 1 or 0 for on or off.
@@ -297,7 +307,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const gpa = w.app.gpa;
     const h = &canvas.dataOf(w).history;
     if (args.len == 0) return .{ .int = @intFromBool(h.on) };
-    const op = try it.str(args[0]);
+    const op = onOff(try it.str(args[0]));
     const eql = std.mem.eql;
     if (eql(u8, op, "on")) {
         var limit: usize = h.limit;

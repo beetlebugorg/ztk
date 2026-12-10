@@ -32,6 +32,7 @@ mod debug;
 mod game;
 mod scene;
 mod draw;
+mod webview_bridge;
 mod app;
 mod ttk;
 mod buttons;

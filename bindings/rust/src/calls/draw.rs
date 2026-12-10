@@ -235,6 +235,30 @@ impl DrawPicture {
     }
 }
 
+/// A picture of the drawing API drawn into a photo (`ztk::draw render`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct DrawRender {
+    pub scale: Option<i32>,
+}
+
+#[repr(C)]
+pub(crate) struct CDrawRender {
+    set_scale: bool,
+    scale: i64,
+}
+
+impl DrawRender {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CDrawRender> {
+        let _ = u;
+        let _ = keep;
+        Ok(CDrawRender {
+            set_scale: self.scale.is_some(),
+            scale: self.scale.map_or(0, i64::from),
+        })
+    }
+}
+
 impl Ztk {
     /// Makes an empty picture of the drawing API with a name, and gives the name (ztk::draw create).
     pub fn draw_create(&self, name: &str) -> Result<String> {
@@ -347,6 +371,38 @@ impl Ztk {
         check(u, unsafe { ztk_draw_names(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
+
+    /// Draws a picture with the CPU renderer into a photo of a size in units, with a scale of 1, 2, or 3 pixels for each unit (ztk::draw render).
+    pub fn draw_render(&self, name: &str, photo: &str, width: i32, height: i32, o: DrawRender) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let photo = keep.arg(photo);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_draw_render(u, name, photo, i64::from(width), i64::from(height), &c) })
+    }
+
+    /// The bytes of a PDF file of one page of a size in units with a picture (ztk::draw pdf).
+    pub fn draw_pdf(&self, name: &str, width: f64, height: f64) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_draw_pdf(u, name, width, height, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// An SVG document of a size in units with a picture (ztk::draw svg).
+    pub fn draw_svg(&self, name: &str, width: f64, height: f64) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_draw_svg(u, name, width, height, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -362,4 +418,7 @@ extern "C" {
     fn ztk_draw_clear(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_draw_delete(ui: *mut ZtkUi, name: *const c_char) -> c_int;
     fn ztk_draw_names(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_draw_render(ui: *mut ZtkUi, name: *const c_char, photo: *const c_char, width: i64, height: i64, o: *const CDrawRender) -> c_int;
+    fn ztk_draw_pdf(ui: *mut ZtkUi, name: *const c_char, width: f64, height: f64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_draw_svg(ui: *mut ZtkUi, name: *const c_char, width: f64, height: f64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

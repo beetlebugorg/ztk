@@ -957,6 +957,21 @@ func DrawNames() (string, error) {
 	return Default().DrawNames()
 }
 
+// NewDrawRender draws a picture with the CPU renderer into a photo of a size in units, with a scale of 1, 2, or 3 pixels for each unit (ztk::draw render).
+func NewDrawRender(name string, photo string, width int, height int, o DrawRender) error {
+	return Default().DrawRender(name, photo, width, height, o)
+}
+
+// DrawPdf the bytes of a PDF file of one page of a size in units with a picture (ztk::draw pdf).
+func DrawPdf(name string, width float64, height float64) (string, error) {
+	return Default().DrawPdf(name, width, height)
+}
+
+// DrawSvg an SVG document of a size in units with a picture (ztk::draw svg).
+func DrawSvg(name string, width float64, height float64) (string, error) {
+	return Default().DrawSvg(name, width, height)
+}
+
 // NewToast shows a short message at the bottom of the window, which goes away after a time, and gives the path of its label (ztk::toast).
 func NewToast(text string, o Toast) (string, error) {
 	return Default().Toast(text, o)

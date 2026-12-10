@@ -75,6 +75,7 @@
 #include "ztk/game.h"
 #include "ztk/scene.h"
 #include "ztk/draw.h"
+#include "ztk/webview_bridge.h"
 #include "ztk/app.h"
 #include "ztk/ttk.h"
 #include "ztk/buttons.h"

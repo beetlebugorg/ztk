@@ -194,6 +194,9 @@ var (
 	DrawClear                 = ztk.DrawClear
 	DrawDelete                = ztk.DrawDelete
 	DrawNames                 = ztk.DrawNames
+	NewDrawRender             = ztk.NewDrawRender
+	DrawPdf                   = ztk.DrawPdf
+	DrawSvg                   = ztk.DrawSvg
 	NewToast                  = ztk.NewToast
 	Has                       = ztk.Has
 	PlatformOs                = ztk.PlatformOs

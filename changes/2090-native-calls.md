@@ -1,0 +1,1 @@
+The Zig, Go, and Rust APIs have calls for each page of the reference: the canvas `bulk`, `svg`, `pdf`, `history`, `changes`, `pick`, and `snap`, `ztk::draw render`, `pdf`, and `svg`, and the webview `call`, `bind`, `on`, and `engine`. `CANVAS history` and `CANVAS changes` also take a boolean word of Tcl, such as 1 or false, in place of `on` or `off`.

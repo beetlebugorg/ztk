@@ -118,6 +118,16 @@ pub fn draw_picturePairs(ui: *Ui, o: *const ztk_draw_picture_options, ws: *Words
     if (o.transform) |s| try ws.pair("-transform", try words.own(ui, s));
 }
 
+pub const ztk_draw_render_options = extern struct {
+    set_scale: bool = false,
+    scale: i64 = 0,
+};
+
+pub fn draw_renderPairs(ui: *Ui, o: *const ztk_draw_render_options, ws: *Words) ztk.abi.Error!void {
+    _ = ui;
+    if (o.set_scale) try ws.pair("-scale", .{ .int = o.scale });
+}
+
 export fn ztk_draw_create(ui: *Ui, name: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
     const r = draw_createRun(ui, name) catch |e| return ui.fail(e);
     out.* = r.ptr;
@@ -296,5 +306,56 @@ fn draw_namesRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::draw" });
     try out.add(.{ .str = "names" });
+    return ui.runText(out.items());
+}
+
+export fn ztk_draw_render(ui: *Ui, name: [*:0]const u8, photo: [*:0]const u8, width: i64, height: i64, o: *const ztk_draw_render_options) c_int {
+    draw_renderRun(ui, name, photo, width, height, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn draw_renderRun(ui: *Ui, name: [*:0]const u8, photo: [*:0]const u8, width: i64, height: i64, o: *const ztk_draw_render_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "render" });
+    try out.add(try words.own(ui, name));
+    try out.add(try words.own(ui, photo));
+    try out.add(.{ .int = width });
+    try out.add(.{ .int = height });
+    try draw_renderPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_draw_pdf(ui: *Ui, name: [*:0]const u8, width: f64, height: f64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = draw_pdfRun(ui, name, width, height) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn draw_pdfRun(ui: *Ui, name: [*:0]const u8, width: f64, height: f64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "pdf" });
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .double = width });
+    try out.add(.{ .double = height });
+    return ui.runText(out.items());
+}
+
+export fn ztk_draw_svg(ui: *Ui, name: [*:0]const u8, width: f64, height: f64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = draw_svgRun(ui, name, width, height) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn draw_svgRun(ui: *Ui, name: [*:0]const u8, width: f64, height: f64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::draw" });
+    try out.add(.{ .str = "svg" });
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .double = width });
+    try out.add(.{ .double = height });
     return ui.runText(out.items());
 }
