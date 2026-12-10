@@ -1,58 +1,7 @@
 file	kind	name	count	bucket	reason
-bind.test	fail	bind-1.5	1	bug	a difference from wish with no rule
-bind.test	fail	bind-1.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-2.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-9.1	1	bug	a difference from wish with no rule
-bind.test	fail	bind-9.3	1	bug	a difference from wish with no rule
-bind.test	fail	bind-11.1	1	bug	a difference from wish with no rule
-bind.test	fail	bind-11.2	1	bug	a difference from wish with no rule
-bind.test	fail	bind-13.11	1	bug	a difference from wish with no rule
-bind.test	fail	bind-15.5	1	bug	a difference from wish with no rule
-bind.test	fail	bind-15.6	1	bug	a difference from wish with no rule
 bind.test	skip	bind-15.12	1	tcl	tcltest skips it in wish too
-bind.test	fail	bind-15.23	1	bug	a difference from wish with no rule
 bind.test	skip	bind-16.35	1	tcl	tcltest skips it in wish too
 bind.test	skip	bind-16.38	1	tcl	tcltest skips it in wish too
-bind.test	fail	bind-16.45	1	bug	a difference from wish with no rule
-bind.test	fail	bind-16.46	1	bug	a difference from wish with no rule
-bind.test	fail	bind-19.6	1	message	wish gives an error and ztk does not
-bind.test	fail	bind-24.1	1	message	the error message differs from wish
-bind.test	fail	bind-24.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.2	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.3	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.5	1	message	wish gives an error and ztk does not
-bind.test	fail	bind-25.6	1	message	wish gives an error and ztk does not
-bind.test	fail	bind-25.7	1	message	wish gives an error and ztk does not
-bind.test	fail	bind-25.9	1	message	the error message differs from wish
-bind.test	fail	bind-25.10	1	message	the error message differs from wish
-bind.test	fail	bind-25.15	1	message	the error message differs from wish
-bind.test	fail	bind-25.16	1	message	the error message differs from wish
-bind.test	fail	bind-25.18	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.21	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.22	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.34	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.39	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.46	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.48	1	bug	a difference from wish with no rule
-bind.test	fail	bind-25.49	1	bug	a difference from wish with no rule
-bind.test	fail	bind-27.1	1	message	the error message differs from wish
-bind.test	fail	bind-28.1	1	message	the error message differs from wish
-bind.test	fail	bind-28.5	1	bug	a difference from wish with no rule
-bind.test	fail	bind-28.11	1	bug	a difference from wish with no rule
-bind.test	fail	bind-28.12	1	bug	a difference from wish with no rule
-bind.test	fail	bind-31.1	1	message	wish gives an error and ztk does not
-bind.test	fail	bind-31.3	1	bug	a difference from wish with no rule
-bind.test	fail	bind-31.6	1	bug	a difference from wish with no rule
-bind.test	fail	bind-32.3	1	bug	a difference from wish with no rule
-bind.test	fail	bind-32.8	1	bug	a difference from wish with no rule
-bind.test	fail	bind-32.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.7	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.8	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.9	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.10	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.11	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.13	1	bug	a difference from wish with no rule
-bind.test	fail	bind-33.15	1	bug	a difference from wish with no rule
 bind.test	skip	bind-35.0	1	platform	a constraint of Windows or Aqua
 bind.test	skip	bind-35.1	1	platform	a constraint of Windows or Aqua
 bind.test	skip	bind-35.2	1	platform	a constraint of Windows or Aqua
@@ -669,7 +618,6 @@ font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
 font.test	fail	font-45.3	1	bug	a difference from wish with no rule
 font.test	fail	font-46.1	1	feature	a subcommand or an option that ztk does not have
 font.test	fail	font-46.5	1	message	the error message differs from wish
-font.test	fail	font-47.1	1	bug	a difference from wish with no rule
 font.test	fail	font-47.2	1	bug	a difference from wish with no rule
 font.test	fail	font-47.3	1	bug	a difference from wish with no rule
 fontchooser.test	skip	fontchooser-2.0	1	feature	a constraint that is false in ztk and true in wish
@@ -1026,8 +974,6 @@ menu.test	fail	menu-22.4	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.5	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.9	1	bug	a difference from wish with no rule
 menu.test	fail	menu-22.10	1	bug	a difference from wish with no rule
-menu.test	fail	menu-26.1	1	bug	a difference from wish with no rule
-menu.test	fail	menu-27.1	1	bug	a difference from wish with no rule
 menu.test	fail	menu-32.9	1	bug	a difference from wish with no rule
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 menu.test	fail	menu-35.1	1	feature	a procedure of the library of Tk that ztk does not have
@@ -1654,34 +1600,20 @@ unixEmbed.test	skip	unixEmbed-2.4	1	internals	a C test command of the Tk test bi
 unixEmbed.test	skip	unixEmbed-3.1	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-3.1a	1	internals	a C test command of the Tk test binary
 unixEmbed.test	fail	unixEmbed-3.3	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.3a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-3.4	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.4a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-3.5	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.5a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-3.6	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.6a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-3.7	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.7a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-4.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-4.1a	1	tcl	real wish fails it too
 unixEmbed.test	skip	unixEmbed-4.2	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-4.2a	1	internals	a C test command of the Tk test binary
 unixEmbed.test	fail	unixEmbed-5.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-5.1a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-5.2a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-5.3	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-5.3a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-6.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-6.1a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-6.2	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-6.2a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-7.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-7.1a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-7.2	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-7.2a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-8.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-8.1a	1	tcl	real wish fails it too
 unixEmbed.test	fail	unixEmbed-8.2	1	bug	a difference from wish with no rule
 unixEmbed.test	skip	unixEmbed-9.1	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test binary
@@ -2256,7 +2188,6 @@ winfo.test	skip	winfo-7.8	1	internals	a C test command of the Tk test binary
 winfo.test	fail	winfo-11.5	1	bug	a difference from wish with no rule
 winfo.test	fail	winfo-11.6	1	bug	a difference from wish with no rule
 winfo.test	fail	winfo-12.2	1	message	the error message differs from wish
-winfo.test	fail	winfo-13.2	1	bug	a difference from wish with no rule
 winfo.test	fail	winfo-13.3	1	bug	a difference from wish with no rule
 winfo.test	fail	winfo-14.3	1	bug	a difference from wish with no rule
 wm.test	skip	wm-attributes-1.2.1	1	platform	a constraint of Windows or Aqua
@@ -2306,9 +2237,6 @@ ttk/combobox.test	fail	combobox-1.1	1	message	wish gives an error and ztk does n
 ttk/combobox.test	fail	combobox-2.8	1	message	the error message differs from wish
 ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/entry.test	fail	entry-3.1	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-3.3	1	bug	a difference from wish with no rule
-ttk/entry.test	fail	entry-3.4	1	bug	a difference from wish with no rule
 ttk/image.test	fail	image-1.1	1	message	wish gives an error and ztk does not
 ttk/notebook.test	fail	notebook-198376af5a	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-1.5	1	bug	a difference from wish with no rule

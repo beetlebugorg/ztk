@@ -27,7 +27,7 @@ pub const manager: layout.Manager = .{
 
 fn noop(_: *Widget) void {}
 
-fn topIn(c: *const Widget) ?*Widget {
+pub fn topIn(c: *const Widget) ?*Widget {
     return @ptrCast(@alignCast(layout.dataOf(c, &manager) orelse return null));
 }
 
@@ -57,7 +57,8 @@ fn measure(c: *Widget) void {
 fn arrange(c: *Widget) void {
     const top = topIn(c) orelse return;
     top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
-    c.app.requestFrame();
+    // The toplevel can be in another app of the hub.
+    top.app.requestFrame();
 }
 
 /// The container is deleted: the toplevel is no longer embedded.
@@ -84,6 +85,9 @@ pub fn destroyed(top: *Widget) void {
     if (topIn(c) == top) {
         layout.dropData(c, &manager);
         c.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+        c.app.requestFrame();
+        // As in Tk, the container goes away with the window that it holds.
+        if (!c.app.closing) widget.destroy(c);
     }
 }
 
@@ -96,8 +100,11 @@ pub fn fit(app: *App, top: *Widget) bool {
     const w = want(top);
     if (w.w != st.last_req.w or w.h != st.last_req.h) {
         st.last_req = w;
+        // The container keeps its size, and the toplevel gets a Configure
+        // event with that size, as the window system gives it in Tk.
+        if (top.cfg_geom.w > 1) top.cfg_geom.w = -1;
         c.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-        app.requestFrame();
+        c.app.requestFrame();
     }
     if (c.geom.w > 0 and c.geom.h > 0 and (c.geom.w != top.geom.w or c.geom.h != top.geom.h)) {
         app.setTopSize(top, .{ .w = c.geom.w, .h = c.geom.h });

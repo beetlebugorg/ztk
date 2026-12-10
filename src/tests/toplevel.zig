@@ -339,7 +339,7 @@ test "toplevel: -use embeds a toplevel in a container of the same app" {
     try t.expectEqualStrings("150 80", try h.eval("list [winfo width .f1] [winfo height .f1]"));
     _ = try h.eval("wm geometry .t1 70x300; update");
     try t.expectEqualStrings("70x300+0+0", try h.eval("wm geometry .t1"));
-    // The container goes back to its own size when the toplevel goes.
+    // The container goes away with the toplevel, as in Tk (unixEmbed-3.7a).
     _ = try h.eval("destroy .t1; update");
-    try t.expectEqualStrings("200 50", try h.eval("list [winfo reqwidth .f1] [winfo reqheight .f1]"));
+    try t.expectEqualStrings("0", try h.eval("winfo exists .f1"));
 }

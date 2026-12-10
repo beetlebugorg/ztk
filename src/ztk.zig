@@ -480,6 +480,7 @@ test {
         _ = @import("tests/icon.zig");
         _ = @import("tests/toplevel.zig");
         _ = @import("tests/hub.zig");
+        _ = @import("tests/childapp.zig");
         _ = @import("tests/scale.zig");
         _ = @import("tests/paned.zig");
         _ = @import("tests/notebook.zig");

@@ -14,7 +14,7 @@ The plan for `load {} Tk child`: each child interpreter gets its own Tk, with it
 - **The backend (`Platform`)** is one per process. `main.zig` makes it, `App.init` takes it in `Options.platform`, and `pass` polls it for the events of every window.
 - **The event loop** is `App.doOneEvent`. It polls the backend, sends each event to the toplevel of its window (`topOfWindow`), runs the timers of its own loop, the `fileevent` handlers, and the messages of other threads, and then waits on the backend.
 - **The shared headless display** (`platform/hdisplay.zig`) connects the apps of several processes: names, selections, `send`, and `winfo interps`.
-- **`load {} Tk INTERP`** (`src/tkload.zig`) reads the `argv` of the child for `-help`, then fails with "ztk has no Tk in a child interpreter yet".
+- **`load {} Tk INTERP`** (`src/tkload.zig`) reads the `argv` of the child for `-help` and `-name`, and `childapp.zig` makes the app of the child on the hub. A safe child gets no Tk yet.
 
 Each piece of state is already in `App`, and no global holds a widget. A second app is therefore a second `App`, with nothing new in each widget.
 
@@ -47,9 +47,9 @@ Each piece of state is already in `App`, and no global holds a widget. A second 
 
 Each step is one PR. Before each PR, the full Tk suite must lose no test that passed.
 
-1. **The hub, with one app.** Move the backend and the loop into the hub. There is no change in behavior.
-2. **`load {} Tk child`.** Each child has its own `App` and `.`, and the events and timers of every app run in one loop. `interp delete` tears the app down. Tests: `winfo interps`, `send` to a child, and the `-name` of a child.
-3. **Embedding between apps.** `-use` finds a container in another app. Tests: the 15 tests of `unixEmbed.test` with a child.
+1. **The hub, with one app.** Done (ztk#2089). Move the backend and the loop into the hub. There is no change in behavior.
+2. **`load {} Tk child`.** Done, with step 3. Each child has its own `App` and `.`, and the events and timers of every app run in one loop. `interp delete` tears the app down. Tests: `winfo interps`, `send` to a child, and the `-name` of a child.
+3. **Embedding between apps.** Done: each test of `unixEmbed.test` with a child passes. `-use` finds a container in another app. Tests: the 15 tests of `unixEmbed.test` with a child.
 4. **Safe Tk.** `safe::loadTk` and the hidden commands. Tests: `safe.test`.
 5. **Embedding between processes** on the shared headless display. Tests: the 13 tests of `unixEmbed.test` with `dobg`.
 

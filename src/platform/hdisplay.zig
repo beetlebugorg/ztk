@@ -41,6 +41,15 @@ fn isErr(rc: usize) bool {
 /// The longest timeout of one request, in milliseconds.
 pub const request_timeout_ms: i32 = 5000;
 
+/// The count of the displays that the process opened.
+var opened: std.atomic.Value(u32) = .init(0);
+
+/// The displays that are open in the process, on its main thread: the
+/// app of a child interpreter has one of its own. A request of one
+/// serves the others while it waits, as their answer comes from the
+/// same thread.
+var local: ?*Display = null;
+
 pub const Display = struct {
     gpa: std.mem.Allocator,
     dir: []u8,
@@ -52,6 +61,8 @@ pub const Display = struct {
     /// The depth of `serve`: a request inside a handler does not serve again
     /// at the same level.
     depth: u32 = 0,
+    /// The next display of the process (`local`).
+    next_local: ?*Display = null,
 
     /// Makes the folder `dir` when it does not exist, and listens on a new
     /// socket in it.
@@ -65,7 +76,10 @@ pub const Display = struct {
         const owned_dir = try gpa.dupe(u8, dir);
         errdefer gpa.free(owned_dir);
         var nbuf: [32]u8 = undefined;
-        const leaf = std.fmt.bufPrint(&nbuf, "s{d}", .{linux.getpid()}) catch unreachable;
+        // A second display of the process, for the app of a child
+        // interpreter, gets a socket of its own.
+        const n = opened.fetchAdd(1, .monotonic);
+        const leaf = (if (n == 0) std.fmt.bufPrint(&nbuf, "s{d}", .{linux.getpid()}) else std.fmt.bufPrint(&nbuf, "s{d}-{d}", .{ linux.getpid(), n })) catch unreachable;
         const sock = try std.mem.concatWithSentinel(gpa, u8, &.{ dir, "/", leaf }, 0);
         errdefer gpa.free(sock);
         var addr: linux.sockaddr.un = .{ .path = @splat(0) };
@@ -78,13 +92,19 @@ pub const Display = struct {
         errdefer _ = linux.close(fd);
         if (isErr(linux.bind(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un)))) return error.SystemFailed;
         if (isErr(linux.listen(fd, 16))) return error.SystemFailed;
-        d.* = .{ .gpa = gpa, .dir = owned_dir, .sock = sock, .fd = fd, .host = host };
+        d.* = .{ .gpa = gpa, .dir = owned_dir, .sock = sock, .fd = fd, .host = host, .next_local = local };
+        local = d;
         return d;
     }
 
     /// Stops listening, and drops the name and the selections of the app
     /// from the table.
     pub fn close(d: *Display) void {
+        var at = &local;
+        while (at.*) |x| : (at = &x.next_local) if (x == d) {
+            at.* = d.next_local;
+            break;
+        };
         d.dropMine() catch {};
         _ = linux.close(d.fd);
         _ = linux.unlink(d.sock);
@@ -318,10 +338,23 @@ pub const Display = struct {
         .focus = vFocus,
         .get = vGet,
         .send = vSend,
+        .peer = vPeer,
+        .close = vClose,
     };
     fn self(ctx: *anyopaque) *Display {
         return @ptrCast(@alignCast(ctx));
     }
+    fn vPeer(ctx: *anyopaque, gpa: std.mem.Allocator, host: Host) anyerror!platform.Shared {
+        const d: *Display = @ptrCast(@alignCast(ctx));
+        const p = try Display.open(gpa, d.dir, host);
+        return p.shared();
+    }
+
+    fn vClose(ctx: *anyopaque) void {
+        const d: *Display = @ptrCast(@alignCast(ctx));
+        d.close();
+    }
+
     fn vServe(ctx: *anyopaque) void {
         self(ctx).serve();
     }
@@ -398,6 +431,7 @@ pub const Display = struct {
                     tries += 1;
                     var pfd = [1]linux.pollfd{.{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 }};
                     if (linux.poll(&pfd, 1, 20) == 1) d.serve();
+                    d.serveLocal();
                     continue;
                 },
                 else => |e2| return e2,
@@ -413,13 +447,14 @@ pub const Display = struct {
                 .{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 },
             };
             const step: i32 = 20;
-            const rc = linux.poll(&pfd, 2, step);
+            const rc = linux.poll(&pfd, 2, if (local != null and local.?.next_local != null) 1 else step);
+            d.serveLocal();
             if (isErr(rc)) {
                 if (linux.errno(rc) == .INTR) continue;
                 return error.SystemFailed;
             }
             if (rc == 0) {
-                waited += step;
+                waited += if (local != null and local.?.next_local != null) 1 else step;
                 continue;
             }
             if (pfd[1].revents != 0) d.serve();
@@ -431,6 +466,12 @@ pub const Display = struct {
             }
         }
         return error.NoAnswer;
+    }
+
+    /// Serves the other displays of the process (`local`).
+    fn serveLocal(d: *Display) void {
+        var x = local;
+        while (x) |o| : (x = o.next_local) if (o != d) o.serve();
     }
 
     /// Answers each request that waits on the socket of the app.
