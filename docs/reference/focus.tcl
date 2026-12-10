@@ -20,8 +20,7 @@ command focus {
     see {destroy button}
     difference {The errors of `focus` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
     difference {The options need their full names in ztk. Tk 8.6.16 accepts a unique short form, such as `-l` for `-lastfor`.}
-    difference {`focus -lastfor` gives the focus widget of the application when it has one, also when that widget is in another toplevel. Tk 8.6.16 gives the last focus widget of the toplevel of WINDOW.}
-    difference {`focus -force` does not ask the platform for the focus.}
+    difference {`focus -force` asks for the focus only on a shared headless display (`ZTK_HEADLESS_DISPLAY`), where it moves the focus to the app from the other apps. On another display it does not ask the platform for the focus.}
     difference {When the focus widget is destroyed, `focus` gives an empty string. Tk 8.6.16 moves the focus to the toplevel of the widget.}
     example {
         entry .e1
@@ -63,7 +62,7 @@ command focus {
         type {window name}
         summary {Gives the focus to WINDOW, also when the application does not have the focus of the platform.}
         description {
-            In Tk, `-force` also asks the platform to give the focus to the application. In ztk, `focus -force WINDOW` is the same as `focus WINDOW`.
+            In Tk, `-force` also asks the platform to give the focus to the application. In ztk it does so on a shared headless display, and moves the focus to the app from the other apps of it. On another display, `focus -force WINDOW` is the same as `focus WINDOW`.
         }
         example {
             entry .fo
@@ -71,6 +70,7 @@ command focus {
             focus -force .fo
             focus
         } .fo
+        example {focus -force {}} {}
         error {focus -force .nope} {bad window path name ".nope"} NONE
     }
     option -lastfor {
@@ -78,7 +78,7 @@ command focus {
         type {window name}
         summary {Gives the widget that gets the focus when the toplevel of WINDOW gets the focus.}
         description {
-            When the application has no focus widget, the result is the toplevel of WINDOW. When the application has a focus widget, ztk gives that widget, also when it is in another toplevel.
+            The last widget that had the focus in the toplevel of WINDOW, or the toplevel when no widget in it had the focus.
         }
         example {
             entry .lf

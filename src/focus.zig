@@ -44,6 +44,10 @@ pub fn set(app: *App, w: ?*Widget) void {
     if (f.current == w) return;
     const old = f.current;
     f.current = w;
+    // Each toplevel keeps its last focus widget, for `focus -lastfor`.
+    if (w) |n| if (n.alive()) {
+        app.wmOf(n.toplevel()).focus_last = n;
+    };
     if (app.dbg.trace.mask != 0) @import("debug.zig").focus(app, old, w);
     if (!f.window_focused) return;
     if (old) |o| {
@@ -208,6 +212,7 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const which: u8 = if (std.mem.eql(u8, first, "-displayof")) 0 else if (std.mem.eql(u8, first, "-force")) 1 else if (std.mem.eql(u8, first, "-lastfor")) 2 else return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
         if (argv.len != 3) return it.fail("wrong # args: should be \"focus {s} window\"", .{first});
         const path = try it.str(argv[2]);
+        if (path.len == 0 and which == 1) return Value.empty;
         const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
         switch (which) {
             0 => {
@@ -216,13 +221,27 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 return .{ .str = try a.dupe(u8, c.path) };
             },
             1 => {
-                if (w.alive()) set(app, w);
+                if (!w.alive()) return Value.empty;
+                // On a shared display the app gets the keyboard from
+                // the other apps, as XSetInputFocus does.
+                if (app.shared_display) |sh| {
+                    sh.vt.focus(sh.ctx) catch {};
+                    if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
+                }
+                set(app, w);
                 return Value.empty;
             },
             else => {
+                // The last widget with the focus in the toplevel of W, or
+                // the toplevel.
                 const top = w.toplevel();
-                const cur = app.focus.current orelse top;
-                const c = if (cur.sealed) top else cur;
+                var c: *Widget = top;
+                if (app.wmOf(top).focus_last) |l| {
+                    if (l.alive() and l.toplevel() == top) c = l;
+                } else if (app.focus.current) |cur| {
+                    if (cur.alive() and cur.toplevel() == top) c = cur;
+                }
+                if (c.sealed) c = top;
                 return .{ .str = try a.dupe(u8, c.path) };
             },
         }
