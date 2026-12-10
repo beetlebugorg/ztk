@@ -3,10 +3,12 @@
 //! navigation keys, the modifiers, F1 to F35, the keypad, and Latin-1. A Latin-1
 //! character has its code point as the number. The table was made from
 //! the output of `event generate -keysym` and `%N` in wish 8.6.16.
+//! A name past the table comes from the full X11 table of `x11keysyms.zig`.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const x11 = @import("x11keysyms.zig");
 
 const Entry = struct { []const u8, u32 };
 
@@ -423,17 +425,34 @@ const aliases = [_]Entry{
     .{ "Hangul_switch", 0xff7e },
 };
 
-/// The number of a key symbol name ("Return", "a", "space"), or null.
+/// The number of a key symbol name ("Return", "a", "space"), or null. A
+/// name past this table comes from the X11 table of `x11keysyms.zig`.
 pub fn fromName(name: []const u8) ?u32 {
     for (table) |e| if (std.mem.eql(u8, e[0], name)) return e[1];
     for (aliases) |e| if (std.mem.eql(u8, e[0], name)) return e[1];
+    var lo: usize = 0;
+    var hi: usize = x11.names.len;
+    while (lo < hi) {
+        const mid = (lo + hi) / 2;
+        switch (std.mem.order(u8, x11.names[mid].name, name)) {
+            .eq => return x11.names[mid].sym,
+            .lt => lo = mid + 1,
+            .gt => hi = mid,
+        }
+    }
     return null;
 }
 
-/// The name of a number, or null.
+/// The name of a number, or null. A number past this table gives the
+/// last of its names in the X11 table, sorted by name: wish 8.6.16 gives
+/// Greek_IOTAdieresis for 0x7a5, which has Greek_IOTAdiaeresis too.
 pub fn toName(sym: u32) ?[]const u8 {
     for (table) |e| if (e[1] == sym) return e[0];
-    return null;
+    var found: ?[]const u8 = null;
+    for (x11.names) |e| if (e.sym == sym) {
+        found = e.name;
+    };
+    return found;
 }
 
 /// The key symbol of a Unicode code point. A Latin-1 character has its
@@ -452,6 +471,10 @@ test "keysym: names and numbers" {
     try std.testing.expectEqualStrings("a", toName(0x61).?);
     try std.testing.expectEqualStrings("Return", toName(0xff0d).?);
     try std.testing.expectEqual(@as(?[]const u8, null), toName(0x12345678));
+    // Names of the X11 table.
+    try std.testing.expectEqual(@as(?u32, 0x3bb), fromName("gcedilla"));
+    try std.testing.expectEqual(@as(?u32, 0x7a5), fromName("Greek_IOTAdiaeresis"));
+    try std.testing.expectEqualStrings("Greek_IOTAdieresis", toName(0x7a5).?);
 }
 
 test "keysym: each name round-trips" {

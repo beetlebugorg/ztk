@@ -29,6 +29,8 @@ const Value = ztcl.Value;
 /// The click that the count follows.
 /// The last press: its window (the serial of the widget), button, place, time, and click count.
 const Click = struct { win: u64 = 0, button: u8 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0 };
+/// The last key press: its window, key symbol, time, and count.
+const KeyPress = struct { win: u64 = 0, sym: u32 = 0, time_ms: u32 = 0, count: u8 = 0 };
 
 pub const State = struct {
     /// The widget that has the hover bit.
@@ -36,6 +38,11 @@ pub const State = struct {
     /// The widget that holds the pointer during a press.
     grab: ?*Widget = null,
     click: Click = .{},
+    /// The last key press, for the count of Double and Triple of a key.
+    key: KeyPress = .{},
+    /// The last press and release of any button and of any key, for the
+    /// count of a pattern with no detail.
+    any: [4]KeyPress = @splat(.{}),
     serial: u32 = 0,
     /// The pointer shape that the backend shows. Null before the first motion.
     cursor: ?Cursor = null,
@@ -235,6 +242,7 @@ fn updateHover(app: *App, under: ?*Widget, x: f32, y: f32, mods: event.Mods, tim
 const touch_click_slop: u32 = 24;
 
 fn clickCount(app: *App, win: *const Widget, button: u8, x: i32, y: i32, time_ms: u32) u8 {
+    app.dispatch.key.win = 0;
     const c = &app.dispatch.click;
     const dx = @abs(x - c.x);
     const dy = @abs(y - c.y);
@@ -242,9 +250,53 @@ fn clickCount(app: *App, win: *const Widget, button: u8, x: i32, y: i32, time_ms
     // 11 to 16 pixels in recorded double taps on two touch panels.
     const r: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
     // As in wish, a press in another window starts a new count.
-    const near = c.win == win.serial and c.button == button and dx <= r and dy <= r and time_ms >= c.time_ms and time_ms - c.time_ms <= 500;
+    const near = c.win == win.serial and c.button == button and dx <= r and dy <= r and time_ms -% c.time_ms <= 500;
     const count: u8 = if (near and c.count < 4) c.count + 1 else if (near) 4 else 1;
     c.* = .{ .win = win.serial, .button = button, .x = x, .y = y, .time_ms = time_ms, .count = count };
+    return count;
+}
+
+/// The count of a key event: a press of the key of the last press, in
+/// its window, in 500 ms, counts up to 4, as a click does. A press in a
+/// new window starts again, so a window with the name of a destroyed one
+/// starts at 1 (bind.test 32.10). A release has the count of its press.
+fn keyCount(app: *App, win: *const Widget, sym: u32, pressed: bool, time_ms: u32) u8 {
+    // A key press between two clicks ends their count, as in Tk. A
+    // modifier key, such as Shift, does not.
+    if (pressed and !bind.isModifierKey(sym)) app.dispatch.click.win = 0;
+    const k = &app.dispatch.key;
+    const same = k.win == win.serial and k.sym == sym;
+    if (!pressed) return if (same and k.count > 0) k.count else 1;
+    const near = same and time_ms -% k.time_ms <= 500;
+    const count: u8 = if (near) @min(k.count + 1, 4) else 1;
+    k.* = .{ .win = win.serial, .sym = sym, .time_ms = time_ms, .count = count };
+    return count;
+}
+
+/// The count of the presses, or the releases, of any button or any key in
+/// a window in 500 ms. A key press ends the counts of the buttons, unless
+/// its key is a modifier, and a button press ends the counts of the keys.
+/// The times wrap at 32 bits, as in Tk.
+fn anyCount(app: *App, win: *const Widget, t: bind.EventType, modifier: bool, time_ms: u32) u8 {
+    const kind: usize = switch (t) {
+        .button_press => 0,
+        .button_release => 1,
+        .key_press => 2,
+        .key_release => 3,
+        else => return 0,
+    };
+    const any = &app.dispatch.any;
+    if (kind == 0) {
+        any[2] = .{};
+        any[3] = .{};
+    } else if (kind == 2 and !modifier) {
+        any[0] = .{};
+        any[1] = .{};
+    }
+    const r = &any[kind];
+    const near = r.win == win.serial and time_ms -% r.time_ms <= 500;
+    const count: u8 = if (near) @min(r.count + 1, 4) else 1;
+    r.* = .{ .win = win.serial, .time_ms = time_ms, .count = count };
     return count;
 }
 
@@ -399,6 +451,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .button_press, target, b.x, b.y, b.mods, b.time_ms);
                 e.button = b.button;
                 e.count = clickCount(app, target, b.button, e.root_x, e.root_y, b.time_ms);
+                e.count_any = anyCount(app, target, .button_press, false, b.time_ms);
                 bind.deliver(app, &e);
             } else {
                 const target = d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(b.x), num.pxFloor(b.y)));
@@ -406,6 +459,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     var e = pointerEvent(app, .button_release, target, b.x, b.y, b.mods, b.time_ms);
                     e.button = b.button;
                     e.count = d.click.count;
+                    e.count_any = anyCount(app, target, .button_release, false, b.time_ms);
                     if (b.button == 1 and target.state.pressed) {
                         target.state.pressed = false;
                         target.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
@@ -498,6 +552,8 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 .time_ms = k.time_ms,
                 .serial = nextSerial(app),
             };
+            e.count = keyCount(app, target, k.keysym, k.pressed, k.time_ms);
+            e.count_any = anyCount(app, target, e.type, bind.isModifierKey(k.keysym), k.time_ms);
             bind.deliver(app, &e);
         },
         .commit => |c| {
@@ -608,7 +664,9 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
                 hit = false;
                 for (args[1..]) |v| {
                     var buf: [128]u8 = undefined;
-                    const text = bind.formatPattern(try bind.parsePattern(it, try it.str(v)), &buf);
+                    const pat = try bind.parsePattern(it, try it.str(v));
+                    if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
+                    const text = bind.formatPattern(pat, &buf);
                     if (std.mem.eql(u8, text, d.text)) hit = true;
                 }
             }
@@ -715,7 +773,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 ev.state_name = try oneOf(it, &names, val) orelse return it.fail("bad -state value \"{s}\": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured", .{val});
             } else state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
         } else if (std.mem.eql(u8, opt, "-time")) {
-            ev.time_ms = if (std.mem.eql(u8, val, "current")) @truncate(@as(u64, @intCast(@max(app.loop.clock.now(app.loop.clock.ctx), 0))) / 1000) else @intCast(std.math.clamp(try it.int(argv[i]), 0, std.math.maxInt(u32)));
+            // The time is an unsigned number of 32 bits: -100 wraps, as in Tk.
+            ev.time_ms = if (std.mem.eql(u8, val, "current")) @truncate(@as(u64, @intCast(@max(app.loop.clock.now(app.loop.clock.ctx), 0))) / 1000) else @truncate(@as(u64, @bitCast(@as(i64, try it.int(argv[i])))));
         } else if (std.mem.eql(u8, opt, "-data")) {
             ev.data = try it.alloc().dupe(u8, val);
         } else if (std.mem.eql(u8, opt, "-delta")) {
@@ -772,13 +831,21 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const given: event.Mods = @bitCast(s);
         ev.mods = @bitCast(@as(u16, @bitCast(given)) | @as(u16, @bitCast(ev.mods)));
     }
+    // An upper case letter is on the shifted level of its key: Tk sets
+    // Shift in the state of the event, as the key gives it.
+    if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 'A' and ev.keysym <= 'Z') ev.mods.shift = true;
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 0x20 and ev.keysym < 0x7f) {
         const ch = try it.alloc().alloc(u8, 1);
         ch[0] = @intCast(ev.keysym);
         ev.text = ch;
     }
     if (ev.type == .button_press or ev.type == .button_release or ev.type == .key_press or ev.type == .key_release) {
-        ev.count = if (ev.type == .button_press) clickCount(app, ev.widget, ev.button, ev.x, ev.y, ev.time_ms) else app.dispatch.click.count;
+        ev.count = switch (ev.type) {
+            .button_press => clickCount(app, ev.widget, ev.button, ev.x, ev.y, ev.time_ms),
+            .key_press, .key_release => keyCount(app, ev.widget, ev.keysym, ev.type == .key_press, ev.time_ms),
+            else => app.dispatch.click.count,
+        };
+        ev.count_any = anyCount(app, ev.widget, ev.type, bind.isModifierKey(ev.keysym), ev.time_ms);
         if (ev.count == 0) ev.count = 1;
     }
     app.synthetic += 1;
@@ -821,6 +888,7 @@ fn accepts(opt: []const u8, t: bind.EventType) bool {
     if (eq(u8, opt, "-borderwidth")) return t == .configure or t == .create;
     if (eq(u8, opt, "-button")) return t == .button_press or t == .button_release;
     if (eq(u8, opt, "-count")) return t == .expose;
+    if (eq(u8, opt, "-data")) return t == .virtual;
     if (eq(u8, opt, "-detail") or eq(u8, opt, "-mode")) return crossing;
     if (eq(u8, opt, "-focus")) return t == .enter or t == .leave;
     if (eq(u8, opt, "-width") or eq(u8, opt, "-height")) return t == .configure or t == .expose or t == .create;
@@ -872,6 +940,13 @@ fn nameToWindow(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!*Widge
 /// Puts the call of `event generate` with no `-when` words on the queue
 /// of the app: at the front for head, after the last mark for mark, and
 /// at the end for tail.
+/// True when the words of a queued `event generate` give a Motion event.
+fn isMotion(app: *App, words: []const []u8) bool {
+    if (words.len < 4) return false;
+    const p = bind.parsePattern(app.it, words[3]) catch return false;
+    return p.type == .motion and p.prefix.len == 0;
+}
+
 fn queueGenerate(app: *App, argv: []const Value, when: []const u8) ztcl.Error!void {
     const gpa = app.gpa;
     var words: std.ArrayListUnmanaged([]u8) = .empty;
@@ -892,6 +967,16 @@ fn queueGenerate(app: *App, argv: []const Value, when: []const u8) ztcl.Error!vo
     errdefer App.freeWords(gpa, owned);
     const q = &app.gen_queue;
     if (std.mem.eql(u8, when, "tail")) {
+        // A Motion at the tail replaces a Motion of the same
+        // window that is last in the queue, as Tk collapses the motions.
+        if (q.items.len > 0 and isMotion(app, owned)) {
+            const last = q.items[q.items.len - 1];
+            if (isMotion(app, last) and std.mem.eql(u8, last[2], owned[2])) {
+                App.freeWords(gpa, last);
+                q.items[q.items.len - 1] = owned;
+                return;
+            }
+        }
         try q.append(gpa, owned);
     } else if (std.mem.eql(u8, when, "head")) {
         try q.insert(gpa, 0, owned);

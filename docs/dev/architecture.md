@@ -62,7 +62,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | Folder | Area | Files today |
 |---|---|---|
 | `src/` | api | `ztk.zig`, `main.zig`, `web.zig` |
-| `src/base/` | base | `geom.zig`, `num.zig`, `event.zig`, `keysym.zig`, `easing.zig`, `png.zig`, `gif.zig`, `tkcolors.zig` |
+| `src/base/` | base | `geom.zig`, `num.zig`, `event.zig`, `keysym.zig`, `x11keysyms.zig`, `easing.zig`, `png.zig`, `gif.zig`, `tkcolors.zig` |
 | `src/core/` | core | `app.zig`, `widget.zig`, `options.zig`, `optiondb.zig`, `varlink.zig`, `dispatch.zig`, `bind.zig`, `focus.zig`, `grab.zig`, `loop.zig`, `scroll.zig`, `gesture.zig`, `compact.zig`, `stats.zig`, `image.zig`, `imagefile.zig`, `animate.zig`, `anim.zig`, `style.zig`, `textinput.zig`, `lift.zig`, `paint.zig`, `popover.zig` |
 | `src/core/layout/` | core | `layout.zig`, `pack.zig`, `place.zig`, `grid.zig` |
 | `src/css/` | style | `css/` with no change |
@@ -111,7 +111,7 @@ Some breaks need new code: an import of `app.zig` to a command file or to a widg
 
 ## File size
 
-Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `platform/wl/keysyms.zig` (3,596 lines). One file is above the limit today: `platform/wayland.zig` (2,197 lines). `canvas/canvas.zig` keeps the class, the item record, and the options of the widget; each other section of it has its own file in `canvas/`: `view.zig`, `create.zig`, `search.zig`, `extent.zig`, `subcommands.zig`, `textedit.zig`, `events.zig`, `windows.zig`, `painter.zig`, `photo.zig`, and `anims.zig` (ztk#1231).
+Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `base/x11keysyms.zig` (3,596 lines). One file is above the limit today: `platform/wayland.zig` (2,197 lines). `canvas/canvas.zig` keeps the class, the item record, and the options of the widget; each other section of it has its own file in `canvas/`: `view.zig`, `create.zig`, `search.zig`, `extent.zig`, `subcommands.zig`, `textedit.zig`, `events.zig`, `windows.zig`, `painter.zig`, `photo.zig`, and `anims.zig` (ztk#1231).
 
 A method of a struct can live in another file. Write the function with the struct as its first parameter and add `pub const name = @import("file.zig").name;` in the struct. Calls such as `app.handleEvent(ev)` then stay the same.
 

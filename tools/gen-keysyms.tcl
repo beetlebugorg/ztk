@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
-# Writes src/platform/wl/keysyms.zig from the X11 keysymdef.h, which has
+# Writes src/base/x11keysyms.zig from the X11 keysymdef.h, which has
 # the license of The Open Group (a permissive license, in the output).
-# Use: tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig
+# Use: tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/base/x11keysyms.zig
 
 set ch [open [lindex $argv 0] r]
 fconfigure $ch -encoding utf-8
