@@ -11,7 +11,7 @@ Toolbar new .bar
 pack .bar -side top -fill x
 pack [ttk::separator .sep1] -side top -fill x
 
-ttk::frame .status -padding {10 6}
+ttk::frame .status -padding {16 8}
 ttk::label .status.msg -text "Synced 2 minutes ago"
 ttk::progressbar .status.p -length 140 -value 70
 pack .status.msg -side left
@@ -20,7 +20,7 @@ pack .status -side bottom -fill x
 pack [ttk::separator .sep2] -side bottom -fill x
 
 ttk::panedwindow .pw -orient horizontal
-pack .pw -fill both -expand 1
+pack .pw -fill both -expand 1 -padx 16 -pady 12
 Folders new .folders
 .pw add .folders -weight 0
 ttk::panedwindow .right -orient vertical
