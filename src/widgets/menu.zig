@@ -1201,7 +1201,10 @@ pub fn register(app: *App) !void {
     try drawn.register(app);
     _ = try app.it.eval(
         \\proc ::tk_popup {menu x y {entry {}}} {
-        \\    if {$entry eq {}} {$menu post $x $y} else {$menu post $x $y $entry}
+        \\    if {$entry eq {}} {$menu post $x $y; return}
+        \\    $menu post $x $y $entry
+        \\    # The entry at x and y is the active one, as in wish.
+        \\    $menu activate $entry
         \\}
     );
 }

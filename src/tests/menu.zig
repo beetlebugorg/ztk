@@ -87,6 +87,9 @@ test "menu: the messages of wish" {
     for (cases) |c| try expectError(&h, c[0], c[1]);
     try expectEval(&h, ".m index end", "6");
     try expectError(&h, "tk_popup", "wrong # args: should be \"tk_popup menu x y ?entry?\"");
+    // With an entry, tk_popup makes it the active entry.
+    try expectEval(&h, "menu .pp -tearoff 0; .pp add command -label a; .pp add command -label b; tk_popup .pp 10 10 1; update; list [.pp index active] [winfo ismapped .pp]", "1 1");
+    try expectEval(&h, ".pp unpost; tk_popup .pp 10 10; update; .pp index active", "none");
 }
 
 test "menu: invoke sets the variables and gives the result of the command" {
