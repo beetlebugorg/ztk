@@ -3,6 +3,7 @@
 # that the window drops on itself. A line on stdout gives the answer of
 # each drag. "target": a line on stdout for each drop. The script ends
 # after 30 seconds.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set mode [lindex $argv 0]
 frame .f -width 400 -height 300 -background gray80

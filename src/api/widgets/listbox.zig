@@ -1,6 +1,7 @@
 //! Listbox: a list of lines of text that the user selects from. `insert`,
 //! `delete`, `item`, and `size` change and read the lines; `selection`
 //! gives the selected lines.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

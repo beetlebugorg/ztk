@@ -2,6 +2,7 @@
 //! test sleeps, except the tests of a message of another thread, which
 //! run on the clock of the system. Each expected message is the text of
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

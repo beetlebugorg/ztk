@@ -1,5 +1,6 @@
 //! End-to-end tests of `examples/demo.tcl`, the scene checks, and the
 //! golden images of the demo. All input goes through the headless backend.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

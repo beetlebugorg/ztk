@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Bundles a project for iOS and reads the Info.plist that ztk bundle
 # writes (ztcl#1141): with `allow {audio}` and `targets {ios {background

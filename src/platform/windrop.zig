@@ -24,6 +24,7 @@
 //! `RevokeDragDrop` drops it, so the last `Release` frees the target.
 //! The slots of `IDataObject` are from `objidl.h` of the Windows SDK,
 //! and the slots of `IDropTargetHelper` from `ShObjIdl_core.h`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

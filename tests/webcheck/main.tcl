@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! An app for tests/web-check.sh: each part that the web build does not
 #! have, at a known line, and an error in a timer that only the run of the

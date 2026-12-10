@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes src/webview/cef_capi_linux.zig (or cef_capi_macos.zig), the types of the C API of CEF for
 # the Chromium engine of ztk::webview (src/webview/cef.zig, ztk#1871),

@@ -5,6 +5,7 @@
 # ztk bundle with the grant webview; the script prints one line for each
 # check and a last line with the counts. It needs Xcode.
 # Usage: tests/ios-webview.sh [simulator name]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

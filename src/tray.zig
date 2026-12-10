@@ -10,6 +10,7 @@
 //! `ztk::has feature` gives 1 when this program has the feature on this
 //! platform, and 0 when it does not. It knows `tray`, `taskbar`, `recent`,
 //! `native-menus`, and `mac`, and another name gives an error.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

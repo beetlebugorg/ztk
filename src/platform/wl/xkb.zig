@@ -17,6 +17,7 @@
 //! The source of the format is "The XKB Configuration Guide" and the
 //! keymap format text of the xkbcommon documentation (MIT license).
 //! docs/references/wayland.md has the list.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -29,6 +29,7 @@
 //! does; its background, when it has one, is the track behind the row;
 //! and a negative `margin-bottom` moves the client area up under the row,
 //! so the tabs sit on its top edge.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

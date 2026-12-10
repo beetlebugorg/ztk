@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The vertex shader of the solid pipeline: a box with a whole-pixel
 // rectangle, one color, no border, and square corners (`isSolid` in

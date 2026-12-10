@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the pictures that the build makes (tools/pictures.py): two runs
 # with no cache make each picture with no error and give the same bytes,

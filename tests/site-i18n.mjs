@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the language of the examples of the widget pages of the docs
 // site (docs/site/i18n.js and docs/site/i18n/*.json), in Node.js:

@@ -38,6 +38,7 @@
 //!
 //! The slots, the interface IDs, and the structures follow the C forms
 //! in `textstor.h` and `msctf.h` of the Windows SDK 10.0.26100.0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

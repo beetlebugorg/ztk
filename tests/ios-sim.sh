@@ -5,6 +5,7 @@
 # saves a screenshot, with the Metal renderer and with the CPU renderer.
 # It needs Xcode.
 # Usage: tests/ios-sim.sh [screenshot.png] [simulator name]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The toolbar: a row of items that the user can move. Each item has a
 #! name, a symbol, a tip, and a command. The address bar is an item too,

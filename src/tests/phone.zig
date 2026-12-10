@@ -1,6 +1,7 @@
 //! Tests of the commands of ztk for a phone: the events of each finger
 //! (<<TouchBegan>>, <<TouchMoved>>, <<TouchEnded>>), `tk touchscreen`,
 //! `tk appdata`, and `wm attributes -orientation` and `-zoom`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

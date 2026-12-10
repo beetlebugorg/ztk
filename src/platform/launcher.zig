@@ -15,6 +15,7 @@
 //!
 //! The source of the interface is the description of the Unity launcher
 //! API of Ubuntu (docs/references/dbus.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -16,6 +16,7 @@
 //!
 //! The source of the protocol is the StatusNotifierItem specification of
 //! freedesktop.org. docs/references/dbus.md has the list.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

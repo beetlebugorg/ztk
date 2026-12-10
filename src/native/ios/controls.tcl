@@ -1,4 +1,5 @@
 # ztk::ios: the controls, objects with options as Tk widgets.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # A label, an image, a button, a switch, a text field, and a text view: each one is a

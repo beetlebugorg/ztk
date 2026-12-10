@@ -1,5 +1,6 @@
 //! One input event, in one form for all backends. Positions are logical
 //! pixels in the window. The modifier bits follow the X11 state field.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const geom = @import("geom.zig");

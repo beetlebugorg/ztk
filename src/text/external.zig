@@ -22,6 +22,7 @@
 //!
 //! The quads of an image have the kind `ext` and the id in `mesh[0]`
 //! (`raster.Kind`, `Builder.external`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

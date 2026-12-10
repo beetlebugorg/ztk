@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Jeremy Collins */
 /* SPDX-License-Identifier: BSD-2-Clause */
 // The frame of each section (the tab, the panel, and the ring around both)
 // is drawn as one SVG path with smooth corners. A corner is a cubic

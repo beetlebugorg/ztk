@@ -6,6 +6,7 @@
 # needs Xcode, and it puts the appearance and the size of text of the
 # simulator back to light and large.
 # Usage: tests/ios-robust.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

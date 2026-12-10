@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds the Ember style guide from spec.tcl, check.tcl, and the pictures
 # of shots.tcl and hero.tcl: guide-letter.html and guide-poster.html.

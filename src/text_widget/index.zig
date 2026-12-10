@@ -22,6 +22,7 @@
 //! widget through `Ctx.display`, so a wrapped line has more than one.
 //! A move by display lines keeps the x offset of the position. With no
 //! `display` function, the display forms act as the forms of the text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

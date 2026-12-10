@@ -5,6 +5,7 @@
 //! (`ztk_locale` of web.zig). A script of ztk has no
 //! array env without the capability env, so ztk gives msgcat the
 //! locale at the start, as the embedder (rule 4 of ztcl).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

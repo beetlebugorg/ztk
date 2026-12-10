@@ -1,5 +1,6 @@
 //! Checkbutton: a box that the user turns on or off. Its `variable` is
 //! true while it is on. `command` runs at each click.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

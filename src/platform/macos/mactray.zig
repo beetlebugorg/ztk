@@ -7,6 +7,7 @@
 //! A status item with a menu opens the menu on a click by itself, so the
 //! backend sends `click` and `double` only for a tray with no menu. A
 //! click with the secondary button, or with Control, is `menu`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

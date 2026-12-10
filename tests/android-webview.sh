@@ -10,6 +10,7 @@
 #
 #   tests/android-webview.sh [-s SERIAL] [ztk] [target]
 #
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

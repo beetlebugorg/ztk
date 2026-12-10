@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! Log Dashboard: a ztk window that follows a log file, as `tail -f` does,
 #! with filters and a live chart.

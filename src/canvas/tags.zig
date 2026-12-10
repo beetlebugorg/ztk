@@ -16,6 +16,7 @@
 //!
 //! The scan follows `TagSearchScan` and `TagSearchScanExpr` of
 //! generic/tkCanvas.c of Tk 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

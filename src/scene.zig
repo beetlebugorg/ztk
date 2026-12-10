@@ -6,6 +6,7 @@
 //! has no pointer, so a scene can be copied or sent to another program.
 //! The text dump has a fixed format with two decimals. Golden files
 //! depend on it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

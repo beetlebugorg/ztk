@@ -1,4 +1,5 @@
 // The radiobutton example of docs/widgets/toggles.md in C.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdio.h>
 #include <tcl.h>

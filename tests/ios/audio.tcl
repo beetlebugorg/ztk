@@ -4,6 +4,7 @@
 # CoreAudio, plays a quiet sine, and checks that the position of the
 # engine follows the clock. It prints the checks as "ztk-ios: ok NAME"
 # or "ztk-ios: FAIL NAME: DETAIL", then "ztk-ios: ready".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-ios: $text"; flush stdout }

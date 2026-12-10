@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs start.py and widgets.py 5 times each in a private Xvfb, on libztk
 # or, with the argument "tk", on the Tk of the system. Prints each time

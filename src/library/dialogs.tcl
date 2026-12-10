@@ -9,6 +9,7 @@
 # and gives the answer. A backend with one window can set
 # ::ztk::priv::dialogs_in_window. There a dialog is a frame of the class
 # Dialog in the middle of its parent window, over a scrim, with the grab.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 namespace eval ::ztk::dialog {

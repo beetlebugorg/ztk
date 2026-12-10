@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A window in five languages with msgcat. The menu Language changes each
 # text at once: the menus, the title, the labels, the buttons, the date

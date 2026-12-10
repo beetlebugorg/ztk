@@ -3,6 +3,7 @@
 //! sends Leave to the old item and Enter to the new one, while no button is
 //! down. The item bindings run before the bindings of the widget, with the
 //! tags `all`, the tags of the item, and the id of the item.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

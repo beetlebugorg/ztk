@@ -4,6 +4,7 @@
 //! and the tolerance is that of the Vulkan tests: at most 2 levels in a
 //! channel, in at most 0.1 % of the pixels. The tests draw offscreen and
 //! open no window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

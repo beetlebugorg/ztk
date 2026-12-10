@@ -41,6 +41,7 @@
 //! generic `Release` gets the name, the repository, the version, the key,
 //! and the targets of ztk, and this file gives its declarations their old
 //! names (ztk#1866).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

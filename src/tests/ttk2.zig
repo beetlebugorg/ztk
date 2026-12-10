@@ -3,6 +3,7 @@
 //! texts are from `wish` 8.6.16. The tests open the list of a combobox
 //! with the keys and the pointer, check `<<ComboboxSelected>>`, and
 //! check the moves of the list and of the bar at fixed times.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

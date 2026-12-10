@@ -2,6 +2,7 @@
 //! window with no `WS_VISIBLE`, so no window shows on the desktop. The
 //! tests send messages to the window procedure with `SendMessageW`, which
 //! calls it on this thread, and post a message to check the queue.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

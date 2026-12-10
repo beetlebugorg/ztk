@@ -7,6 +7,7 @@
 //! The path data is the `d` text of SVG (`pathdata.parse`). Each change
 //! of a picture paints each canvas again.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

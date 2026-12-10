@@ -14,6 +14,7 @@
 //! The commands are here, next to the Builder, because they keep the
 //! types of the scene; `src/draw/` has no type of the scene.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

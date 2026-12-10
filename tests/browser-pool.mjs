@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Runs many cases of tests/browser.mjs in one headless Chromium, several
 // at the same time (ztk#1087). Each case opens a page and writes the text

@@ -1,4 +1,5 @@
 # ztk::ios: the screen, and what each screen has on a navigation stack.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Navigable is a mixin of each screen (Screen and ListScreen): its

@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the observe mock-up (examples/observe-mock) in ztk --headless:
 # a frozen start in each view and state with no error, the four flows of

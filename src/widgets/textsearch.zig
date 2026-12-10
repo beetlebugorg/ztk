@@ -23,6 +23,7 @@
 //! tags that end there, the tags that start there, and the marks there,
 //! and then the text up to the next of these positions or the end of
 //! the line, with the newline.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

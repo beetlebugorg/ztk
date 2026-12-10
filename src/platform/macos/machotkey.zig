@@ -11,6 +11,7 @@
 //! keyboard (`mackeys.codeOf`), so a letter of another layout is the key
 //! at the place of that letter on a US keyboard. Alt is Option, Super is
 //! Command.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const plat = @import("../platform.zig");

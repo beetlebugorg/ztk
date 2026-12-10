@@ -25,6 +25,7 @@
 //! give the error of before, and the dialog does not come again for that
 //! capability in the run. A use while the dialog is open gets the error.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

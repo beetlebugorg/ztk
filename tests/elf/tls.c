@@ -2,6 +2,7 @@
  * variable. tests/elf-tls.sh builds it. On AArch64 each access is a TLS
  * descriptor (R_AARCH64_TLSDESC, and R_X86_64_TLSDESC with
  * -mtls-dialect=gnu2).
+ * Copyright (c) 2026 Jeremy Collins
  * SPDX-License-Identifier: BSD-2-Clause */
 static __thread int counter = 5;
 __thread long shared_value = 7;

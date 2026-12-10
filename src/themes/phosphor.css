@@ -4,6 +4,7 @@
    No glow, no blur, and no gradient: each edge is sharp. The screen of a
    terminal is dark, so the light scheme and the dark scheme are the
    same.
+   Copyright (c) 2026 Jeremy Collins
    SPDX-License-Identifier: BSD-2-Clause */
 :root {
   --bg: #050b07;

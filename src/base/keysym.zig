@@ -3,6 +3,7 @@
 //! navigation keys, the modifiers, F1 to F35, the keypad, and Latin-1. A Latin-1
 //! character has its code point as the number. The table was made from
 //! the output of `event generate -keysym` and `%N` in wish 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

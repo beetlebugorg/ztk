@@ -2,6 +2,7 @@
 //! libraries it loads, each with the name of its definition in this
 //! program: the C library that the static program links, or a function
 //! of `shim.c` (prefix `ztk_`). tools/gen-elf-names.py writes this file.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 pub const names = [_][2][]const u8{

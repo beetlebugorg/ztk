@@ -1,5 +1,6 @@
 //! Tests of the grid solver and the `grid` command. The expected values
 //! and messages come from runs of `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

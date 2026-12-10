@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The frame time of the web build (ztk#845). Runs ztk.wasm in Node.js
 // with the imports of web/ztk.js that a frame needs, and measures the

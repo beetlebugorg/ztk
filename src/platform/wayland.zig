@@ -69,6 +69,7 @@
 //! The requests and events come from the protocol XML files: wayland.xml,
 //! xdg-shell, xdg-decoration, viewporter, fractional-scale, cursor-shape,
 //! text-input-unstable-v3, and linux-dmabuf-v1 (docs/references/wayland.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

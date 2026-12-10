@@ -18,6 +18,7 @@
 //! such as `url(#grad)`, is no paint. The size of the document is the
 //! one of the photo reader, at 96 dpi.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

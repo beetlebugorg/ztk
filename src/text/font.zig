@@ -15,6 +15,7 @@
 //! system for its glyphs and metrics. The names Inter and JetBrains Mono
 //! keep the faces of the package there too.
 //! `parseTk` reads the font values of Tk.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

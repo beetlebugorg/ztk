@@ -15,6 +15,7 @@
 //! starts a frame just before the next blank (`frameStart`), and the time
 //! from an input event to the blank that shows it is kept for the
 //! statistics (`input to vblank`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

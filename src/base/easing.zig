@@ -7,6 +7,7 @@
 //! motion (under-damped, critically damped, or over-damped). A spring has
 //! its own duration: the time after which the distance from 1 stays under
 //! 0.001, found by a walk in steps of 1 ms.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

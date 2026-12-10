@@ -7,6 +7,7 @@
 #
 # The version is the tag with no v (0.1.0-alpha). The dist folder has
 # the archives of the release.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 

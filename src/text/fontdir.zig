@@ -19,6 +19,7 @@
 //! reads the files and gives the bytes of a face. The library reads no
 //! file.
 //! The source is the OpenType specification (see docs/references/rendering.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

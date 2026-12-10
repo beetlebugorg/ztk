@@ -35,6 +35,7 @@
 //! with the next window. With `debug.ztk.stats` at 1, the log gets the
 //! time of the draw each 120 frames. A frame comes at most each 16 ms
 //! while the core asks for one and the app draws.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

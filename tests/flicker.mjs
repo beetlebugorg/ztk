@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Loads a page of the site in a headless Chromium on a slow network and
 // records what a person sees: each frame that the page paints (the

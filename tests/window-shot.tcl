@@ -2,6 +2,7 @@
 # to the file of the first argument. The window stays open for the number
 # of milliseconds of the second argument (default 0), for a screen
 # capture. The exit status is 0 when the window is viewable. tests/cross-window.sh and the CI runs of cross builds use it.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 wm title . "ztk window test"
 label .l -text "A window from a cross build" -padx 20 -pady 20

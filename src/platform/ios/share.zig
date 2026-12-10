@@ -12,6 +12,7 @@
 //! A completed activity is `done` with its type, and any other end is
 //! `cancelled`. One sheet is open at a time, so the block is one global
 //! value.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

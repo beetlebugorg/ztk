@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Sends keys, a resize, a scale change, and the clipboard to ztk on a
 # private headless sway, and checks what tests/scripts/input.tcl reports.

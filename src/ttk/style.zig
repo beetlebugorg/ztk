@@ -19,6 +19,7 @@
 //! `::heading` and `::item` of a Treeview (`elementOf`, ztk#1091): their
 //! `lookup` of `-padding` gives the space of the heading and of the cells,
 //! and `configure` writes a rule for the part.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

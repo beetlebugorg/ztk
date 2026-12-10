@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks that a script of the ztk program starts an isolated thread
 # (thread::create -isolation process): the program is the runner of the

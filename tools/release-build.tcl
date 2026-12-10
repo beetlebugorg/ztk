@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds the release archives of ztk into a folder.
 # Use: tclsh tools/release-build.tcl <version> <dist folder> [target ...]

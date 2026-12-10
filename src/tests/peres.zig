@@ -2,6 +2,7 @@
 //! icon, a manifest, and the version to a copy of the test program, and
 //! reads them back with `FindResourceW`, `LoadImageW`, and
 //! `VerQueryValueW`. It loads the copy as data, so no code of it runs.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

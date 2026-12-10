@@ -1,6 +1,7 @@
 //! The backend interface. A backend makes windows, gives events, tells
 //! the time, and draws a scene. A `Platform` is a pointer and a table of
 //! functions. The core calls a backend only through this table.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

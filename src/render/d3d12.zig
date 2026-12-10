@@ -33,6 +33,7 @@
 //! buffer of the image in place of the image page, and its size in the
 //! root constants. `syncExternals` copies to the buffer only the part
 //! that changed.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

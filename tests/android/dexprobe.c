@@ -6,6 +6,7 @@
 // shows a Button, a Switch, and a ListView of three rows with the
 // listeners and the adapter. Each call of a native method goes to the
 // log (tag ztk-dex), for tests/android-dex.sh.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 #include <android/log.h>
 #include <android/native_activity.h>

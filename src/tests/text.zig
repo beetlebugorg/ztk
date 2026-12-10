@@ -1,6 +1,7 @@
 //! Tests of the font parser, the rasterizer, the shaper, and the atlas,
 //! and the golden images of text. The expected font numbers are the
 //! output of tools/font-oracle.tcl for Inter 4.1.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

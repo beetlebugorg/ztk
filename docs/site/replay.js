@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The replay player (docs/dev/interactive-docs.md, "Replay"). A replay is
 // a JSON file: {version, title, steps: [{who, say, script?, check?}]}.

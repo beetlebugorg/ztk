@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs each probe of the canvas, tests/canvas/NAME.tcl, in ztk --headless
 # and compares its output with NAME.out, the output of Tk 8.6.18 for the

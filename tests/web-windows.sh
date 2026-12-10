@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-windows.tcl: a dialog, a menu, and the list of a
 # combobox of a web app in a small frame draw past the frame on their

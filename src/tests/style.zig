@@ -1,5 +1,6 @@
 //! Tests of selector matching, the cascade, variables, and the commands
 //! `ztk::style` and `ztk::class`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

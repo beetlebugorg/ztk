@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the commands of a Developer ID signature and of the
 # notarization of a Mac app (ztk#954): `ztk bundle --sign-dry-run`

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the share sheet of the web build (ztk#1004) in a headless
 // Chromium, through the DevTools protocol on a pipe, with a fake

@@ -3,6 +3,7 @@
 # audio` (ztcl#1141). It plays a quiet tone for 40 seconds and prints the
 # frame of the engine each second as "ztk-android: frame F", after
 # "ztk-android: playing".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-android: $text"; flush stdout }

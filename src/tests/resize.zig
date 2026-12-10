@@ -3,6 +3,7 @@
 //! that holds the grid of `-setgrid`. The
 //! times of tools/resize-frame.tcl are not stable on a shared machine, so
 //! these tests count the work.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

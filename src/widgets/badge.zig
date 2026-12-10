@@ -4,6 +4,7 @@
 //! is a style class of the widget, so a sheet selects `Badge.warning`.
 //! The text comes from `-text` or `-textvariable`, as for a label; the
 //! size is the text and the padding of the style, on one line.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

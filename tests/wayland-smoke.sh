@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs ztk on a private headless compositor, and then a menu in popup
 # surfaces. The compositor is sway with the

@@ -5,6 +5,7 @@
 //! on. iOS gives the level in steps of 5%, and the Simulator gives -1
 //! and `unknown`. A watch observes the two notifications of `UIDevice`
 //! on the main thread, and gets the state now first.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

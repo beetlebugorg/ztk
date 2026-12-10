@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The real pages: a `ztk::webview` for each tab, when the app has the
 #! grant of the web view (`ztk --allow webview main.tcl`). With no grant

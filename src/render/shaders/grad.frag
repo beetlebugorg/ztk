@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The fragment shader of the gradient boxes (grad.vert). Each pixel has
 // full coverage of the fill and none of a border, so the color is that of

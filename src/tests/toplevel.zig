@@ -1,6 +1,7 @@
 //! Tests of task 04: a second toplevel with its own window, `grab`,
 //! `labelframe`, `message`, and `ztk::tooltip`. The expected texts are
 //! from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

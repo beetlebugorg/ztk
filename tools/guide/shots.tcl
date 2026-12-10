@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Takes a picture of each widget of spec.tcl in each state, light and
 # dark, and writes three files for build.tcl and check.tcl:

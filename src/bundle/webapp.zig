@@ -23,6 +23,7 @@
 //! `ztk bundle --target web` (ztk#1025) registers them in a headless run
 //! of the app by the `ztk` program, so that the run finds what the page
 //! would not do.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

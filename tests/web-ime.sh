@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-ime.mjs: an input method of the browser types in an
 # entry: the candidates open at the caret, the composition shows in

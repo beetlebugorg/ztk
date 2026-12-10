@@ -7,6 +7,7 @@
 //! requested size is at least 1 by 1, as in Tk. `setGeom` is the one
 //! place that changes the geometry of a managed widget, so it can flag
 //! the widget for its own layout and paint.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

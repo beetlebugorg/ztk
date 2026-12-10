@@ -27,6 +27,7 @@
 //! A code point that the face of the font lacks comes from the first
 //! fallback face that has it (`Fonts.addFallback`), and its glyph has
 //! the number of that face.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

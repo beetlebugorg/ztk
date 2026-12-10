@@ -7,6 +7,7 @@
 //! summary of the options.
 //! ztk has no Tk in a child interpreter yet, so each other load into a
 //! child is an error that says so.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

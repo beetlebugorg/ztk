@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The kit of libztk for one target: the libraries and the headers that
 # a program in C, Go, or Rust links (docs/embedding.md, `ztk sdk`).

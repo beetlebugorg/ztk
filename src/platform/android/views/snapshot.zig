@@ -10,6 +10,7 @@
 //! `ByteArrayOutputStream`, and gives the PNG as base64: the size is the
 //! window in device pixels. With the Tk surface as the root, it gives an
 //! empty result, and `ztk::snapshot` draws the scene.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

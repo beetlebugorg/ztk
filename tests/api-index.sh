@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks that docs/site/api.json, the API index of the docs site for
 # agents, equals the output of tools/api-index.tcl on this build. After a

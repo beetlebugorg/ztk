@@ -1,6 +1,7 @@
 # The test app of tests/ios-a11y.sh: Tk widgets for VoiceOver. The
 # backend writes the elements of the Tk view 2.5 s after the start and
 # activates the element "Water", which presses the button.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-ios: $text"; flush stdout }

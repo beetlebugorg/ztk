@@ -4,6 +4,7 @@
 //! buttons with the pointer and the repeat of a held button, the keys,
 //! and the hover transition of a button. The expected texts are from
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

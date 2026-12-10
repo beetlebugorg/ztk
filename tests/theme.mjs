@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the color theme of the docs site (docs/site/kit/bb.js) in a
 // headless Chromium with a light system scheme. It saves the theme "dark"

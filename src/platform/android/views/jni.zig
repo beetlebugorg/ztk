@@ -4,6 +4,7 @@
 //! never in an abort of the app. Text crosses as UTF-16 (`NewString`,
 //! `GetStringChars`): the modified UTF-8 of JNI has no 4-byte form, and
 //! the check of JNI in a debug app ends the app at such a byte.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

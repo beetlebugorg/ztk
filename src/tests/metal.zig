@@ -3,6 +3,7 @@
 //! renderers, may differ by at most 2 levels in a channel, in at most
 //! 0.1 % of the pixels. A build with no AppKit backend, or a machine with
 //! no Metal device, prints a `SKIP:` line and the test returns.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -15,6 +15,7 @@
 //! through `initVariable`: its outlines at a point on the axes come from
 //! `outlineAt` with the deltas of `gvar` (vary.zig).
 //! The source is the OpenType specification (see docs/references/rendering.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

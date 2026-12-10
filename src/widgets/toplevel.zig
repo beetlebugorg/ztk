@@ -8,6 +8,7 @@
 //! `wm manage` gives a frame or a labelframe the same window and state
 //! (`openWindow`), and `wm forget` removes them from a frame or a toplevel
 //! (`closeWindow`, wm.zig).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

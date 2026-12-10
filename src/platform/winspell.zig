@@ -4,6 +4,7 @@
 //! the suggestions for a word, and adds a word to the dictionary of the
 //! user or ignores it for the session. The API counts in UTF-16 units,
 //! and ztk in UTF-8 bytes, so the ranges go through `byteRanges`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

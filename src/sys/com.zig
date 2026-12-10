@@ -4,6 +4,7 @@
 //! table and casts it to the type of the method, with the object first
 //! and then the arguments. The Direct3D 12 renderer and the text store of
 //! the Text Services Framework use it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

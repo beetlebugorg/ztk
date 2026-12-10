@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Drives the two canvas apps on the headless backend. For each app it
 # runs examples/NAME.tcl with tests/scripts/NAME-test.tcl after it, and

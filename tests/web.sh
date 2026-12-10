@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs ztk in a headless browser. It serves zig-out/web, runs the demo,
 # clicks the Count button and types into the entry through DOM events,

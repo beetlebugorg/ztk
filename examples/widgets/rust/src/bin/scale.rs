@@ -1,4 +1,5 @@
 // The scale example of docs/widgets/range.md in Rust.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 use ztk::*;
 

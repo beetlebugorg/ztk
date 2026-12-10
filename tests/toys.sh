@@ -36,6 +36,7 @@
 #
 #   tests/toys.sh [ztk]
 #
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

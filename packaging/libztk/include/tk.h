@@ -6,6 +6,7 @@
  * tk.h of Tk. A type that the manual pages name with no fields, such as
  * Tk_Window, is an opaque pointer here.
  *
+ * Copyright (c) 2026 Jeremy Collins
  * SPDX-License-Identifier: BSD-2-Clause
  */
 #ifndef _TK

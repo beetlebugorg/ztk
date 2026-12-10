@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The language of a page with tab groups (`<!-- tabs -->` in the
 // Markdown, and the language switch of the reference: z::tabs and

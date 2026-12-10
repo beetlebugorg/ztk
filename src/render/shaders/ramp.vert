@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The vertex shader of the ramp pipeline (src/render/vulkan.zig, `isRampFast`):
 // a ramp quad with square corners whose drawn area (its rectangle cut to

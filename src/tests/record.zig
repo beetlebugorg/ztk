@@ -1,5 +1,6 @@
 //! The paint of the widgets through their pictures
 //! (docs/dev/widget-recording.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

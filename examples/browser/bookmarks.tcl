@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The bookmarks bar: a button for each bookmark and a menu button for
 #! each folder, left to right, and a » button at the right end with a

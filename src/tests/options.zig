@@ -1,5 +1,6 @@
 //! Tests of `configure`, `cget`, and the option parsers. Each expected
 //! text is the output of `wish` 8.6.16 for the same command.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

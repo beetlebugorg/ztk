@@ -2,6 +2,7 @@
 //! (the KEY_ numbers of linux/input-event-codes.h) to the key symbol of
 //! the plain level and of the Shift level. The key symbols are the X11
 //! numbers of `src/base/keysym.zig`. `text` gives the UTF-8 text of a symbol.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

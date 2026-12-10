@@ -4,6 +4,7 @@
 # AAudio, plays a quiet sine, and checks that the position of the
 # engine follows the clock. It prints the checks as "ztk-android: ok NAME"
 # or "ztk-android: FAIL NAME: DETAIL", then "ztk-android: ready".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-android: $text"; flush stdout }

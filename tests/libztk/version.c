@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: BSD-2-Clause
+/* Copyright (c) 2026 Jeremy Collins
+ * SPDX-License-Identifier: BSD-2-Clause
  * The version values of a level of libztk (ztk#883): Tcl_CreateInterp,
  * Tk_Init with the headless backend, then tk_version, tk_patchLevel,
  * package provide Tk, and info patchlevel. tests/libztk.sh builds it

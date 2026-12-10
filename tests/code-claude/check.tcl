@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The check of the window of `ztk code claude` (tests/code-claude.sh).
 # It runs the script of the window with /bin/sh in place of Claude Code,

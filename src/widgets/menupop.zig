@@ -23,6 +23,7 @@
 //! popup paints its menu with the offset of its place (`paintAll`). At an
 //! unpost, the popups of the chain become ghosts for the close move, and
 //! the end of the fade destroys them.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

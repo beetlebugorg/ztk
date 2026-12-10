@@ -4,6 +4,7 @@
 //! `library/scene.tcl`; this file loads it at the first call in each
 //! interpreter and gives it the words of the call.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

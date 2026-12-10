@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Starts `ztk` with no script on a pseudo terminal, where it runs the
 # shell of ztcl in raw mode, sends `exit`, and checks the exit status and

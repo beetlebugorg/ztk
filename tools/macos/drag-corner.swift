@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Drags the bottom right corner of the largest window of the process PID
 // by DX and DY points, in STEPS moves of 16 ms, as a user resizes a

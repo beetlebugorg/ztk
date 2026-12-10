@@ -4,6 +4,7 @@
 # "ztk-ios: ok NAME" or "ztk-ios: FAIL NAME: DETAIL". The last line is
 # "ztk-ios: done N failures". Then it pushes a detail screen and stays,
 # so the shell takes a picture.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-ios: $text"; flush stdout }

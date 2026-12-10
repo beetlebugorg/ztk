@@ -21,6 +21,7 @@
 //! The vertices have no index: three for each triangle, each with the
 //! color, the opacity, and the clip of its quad, so one draw call can
 //! draw the meshes of many quads.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

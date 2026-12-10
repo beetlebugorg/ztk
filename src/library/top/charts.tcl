@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The charts of the observe panel (ztk top), drawn on a canvas. The same
 #! file is in examples/observe-mock/.

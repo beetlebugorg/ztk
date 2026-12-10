@@ -23,6 +23,7 @@
 //! quads after it, with no clear, and the strips around the core get
 //! each quad. A window with a large background, such as a canvas or a
 //! page, so skips the clear and the boxes under the background.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

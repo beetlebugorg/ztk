@@ -20,6 +20,7 @@
 //! into the swapchain of the window and presents it. Without a device,
 //! the CPU renderer draws into an image, and the rows that changed since
 //! the last frame go to the window with `SetDIBitsToDevice`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

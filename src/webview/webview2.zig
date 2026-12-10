@@ -60,6 +60,7 @@
 //! `windows.ui.composition.h`, `windows.graphics.capture.h`,
 //! `windows.graphics.directx.direct3d11.interop.h`, `DispatcherQueue.h`,
 //! and `d3d11.h` of the Windows SDK 10.0.26100.0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

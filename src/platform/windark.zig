@@ -26,6 +26,7 @@
 //! `handle` covers it with the color of the bar.
 //!
 //! The colors are those of the menus of Windows 11 in dark mode.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

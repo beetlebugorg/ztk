@@ -5,6 +5,7 @@
 //! (gray) and P6 (color) with a maximum value up to 255. The GIF encoder
 //! writes one image with a global color table, from the GIF89a
 //! specification.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

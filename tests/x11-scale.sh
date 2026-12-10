@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs ztk on a private Xvfb server with `Xft.dpi: 192` in the X
 # resources, and checks the scale 2: the X window has twice the logical

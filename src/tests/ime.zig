@@ -1,6 +1,7 @@
 //! Tests of the input method in the core: the backend hears of the text
 //! widget with the focus and its box, a `commit` inserts its text in the
 //! entry, and a `preedit` keeps the composition text for the widget.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

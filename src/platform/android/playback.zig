@@ -17,6 +17,7 @@
 //! The notification needs the permission `POST_NOTIFICATIONS` from
 //! Android 13. With no grant the service still runs, and the notification
 //! is hidden. The lock screen controls of a media session come later.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

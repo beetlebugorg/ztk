@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The observe panel of ztk: `ztk top PID|ADDRESS`, or
 #! `ztk top -fixture FILE` for the tests and the pictures of the docs.

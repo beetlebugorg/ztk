@@ -7,6 +7,7 @@
 //! baseline of the word (`ztk::mac::lookup`). The procedure is in the
 //! namespace `::ztk::priv`, which has commands such as `menu` of its own,
 //! so it names the commands of Tk with `::`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

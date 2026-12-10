@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks examples/browser/main.tcl in ztk --headless. main.tcl sources this
 # file with `-test`; tests/browser-example.sh runs it in the light and the

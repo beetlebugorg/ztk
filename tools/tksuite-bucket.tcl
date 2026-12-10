@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Gives each test of the Tk suite that does not pass on ztk a bucket.
 #

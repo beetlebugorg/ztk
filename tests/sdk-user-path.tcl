@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The path of a user of the kit of libztk (`ztk sdk`, docs/zig-api.md):
 # in a new folder outside the repository, with no build of ztk, an

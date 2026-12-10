@@ -6,6 +6,7 @@
 # second; the test runs tests/ios/dialogs.tcl with five answers and
 # checks each result. It needs Xcode.
 # Usage: tests/ios-dialogs.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

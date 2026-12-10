@@ -21,6 +21,7 @@
 //! of the widget, with no wrap, and the caret at the mark `insert` while
 //! the widget has the focus. `@x,y` maps a point to the line that
 //! covers its y and to the character that covers its x.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

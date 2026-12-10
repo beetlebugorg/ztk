@@ -9,6 +9,7 @@
 //! and gives a `closed` event for each pushed screen that is gone. A
 //! swipe that the user cancels shows the same screen again, so it gives
 //! no event.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

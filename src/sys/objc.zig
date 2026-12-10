@@ -10,6 +10,7 @@
 //! convention, made with `objc_allocateClassPair`, `class_addMethod`, and
 //! `objc_registerClassPair`. An instance keeps a pointer to Zig data in an
 //! instance variable of the class.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

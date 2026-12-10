@@ -1,6 +1,7 @@
 //! Tests of transitions, the frame schedule, and the memory of ztk and of
 //! the interpreter. Transitions run on the manual clock of the headless
 //! backend, so the colors are exact.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

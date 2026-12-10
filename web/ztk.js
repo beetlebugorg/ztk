@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The page side of ztk in a browser. It loads ztk.wasm, gives it the
 // clock, the size, the scale (devicePixelRatio), the color scheme, the

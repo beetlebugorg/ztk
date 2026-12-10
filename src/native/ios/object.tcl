@@ -1,4 +1,5 @@
 # ztk::ios: the base class of each native object, and the events.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # src/native/command.zig loads the files of this folder in the order of

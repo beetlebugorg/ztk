@@ -1,5 +1,6 @@
 # The app of tests/ios-device.sh: ztcl::device on the iOS Simulator. Each
 # line starts with "device ", and the last one is "device: done".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 label .l -text "device test"
 pack .l

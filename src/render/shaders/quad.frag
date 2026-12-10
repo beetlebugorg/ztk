@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The fragment shader of the quad renderer. It has the formulas of
 // src/render/renderer.zig, one function for each function there:

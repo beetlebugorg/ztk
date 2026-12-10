@@ -5,6 +5,7 @@
 //! (`src/webview/widget.zig`), the same calls as its Tcl subcommands.
 //! `eval` drops the value of the script; the bridge of calls between the
 //! page and Tcl (`bind`, `on`, and `eval` with a value) is in Tcl.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

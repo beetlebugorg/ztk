@@ -29,6 +29,7 @@
 //! macOS, Wayland with `WAYLAND_DISPLAY`, else X11 with `DISPLAY`. The functions follow the
 //! manual pages `Tk_Init.3`, `Tk_MainWin.3`, and `DoOneEvent.3`.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -8,6 +8,7 @@
 //! command and its place, innermost first, at most `max_frames` of them.
 //! The fix names the capability that is off and gives the full command
 //! again with that capability in `--allow`. Colors go only to a terminal.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -9,6 +9,7 @@
 //! path. The backend keeps the list (`recentAdd` and `recentClear` of
 //! the platform), so the command keeps no state. `ztk::has recent`
 //! tells whether the platform has the list.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -2,6 +2,7 @@
 //! (capask.zig). The headless backend gets the press and the release of
 //! a button from a native timer, as input of the backend: a script has
 //! no way to reach the dialog.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

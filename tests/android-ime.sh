@@ -6,6 +6,7 @@
 # key events. The places of the keys are those of Gboard in portrait on a
 # screen of 1080x2400, so the script runs only on such an emulator.
 #   tests/android-ime.sh [-s SERIAL] [ZTK] [TARGET]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

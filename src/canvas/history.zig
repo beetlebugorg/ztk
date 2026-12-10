@@ -25,6 +25,7 @@
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
 //! Off by default: a subcommand then pays one test of a flag.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

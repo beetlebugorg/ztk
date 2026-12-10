@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-scripts.mjs: text that the built-in fonts lack, drawn
 # with the fonts of the browser (Hangul, an emoji in color, Arabic, and

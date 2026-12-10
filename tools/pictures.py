@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 """The pictures of the docs that the build makes (ztk#831): the
 screenshots of the examples, of the widget pages, of the games, and of the

@@ -21,6 +21,7 @@
 //! with the shaders of `shaders/mesh.vert` and `mesh.frag` of Vulkan. The
 //! quads draw in runs of one kind, in paint order: the quads, the holes,
 //! and the meshes, each run with its own pipeline.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

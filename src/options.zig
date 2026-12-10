@@ -9,6 +9,7 @@
 //! keeps a boolean as 0 or 1, and a word, an anchor, a relief, or a
 //! justification as the full word, as Tk does; a `ttk` widget keeps the
 //! text of the script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

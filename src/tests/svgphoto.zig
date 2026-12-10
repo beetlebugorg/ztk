@@ -1,6 +1,7 @@
 //! Tests of the SVG format of photo images (`base/svg.zig`): an SVG of
 //! `-data` or of `put` makes a photo, `-format {svg ...}` sets its size
 //! as Tk 9 does, and the errors of the options.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

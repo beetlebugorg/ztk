@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the frame of the games of the Toys page in a headless Chromium,
 // with real input events of the DevTools protocol: before a click the

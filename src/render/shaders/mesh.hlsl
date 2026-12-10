@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The mesh shaders of the Direct3D 12 renderer, a port of mesh.vert and
 // mesh.frag: the triangles of the mesh quads of the drawing API

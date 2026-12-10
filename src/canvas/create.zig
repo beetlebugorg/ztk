@@ -4,6 +4,7 @@
 //! and puts it on top of the stacking order. A configure parses each option
 //! again over the item; the built-in bitmaps and the `@file` bitmaps of
 //! `bitmaps.zig` are checked by name.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

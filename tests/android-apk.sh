@@ -10,6 +10,7 @@
 # The target is x86_64-linux-android (default, for the emulator on an
 # x86-64 host) or aarch64-linux-android. The screenshot goes to
 # zig-out/android-apk.png.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

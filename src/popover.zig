@@ -17,6 +17,7 @@
 //! popup gets the place of the popup added to its position and goes to
 //! the toplevel, as in `menupop.zig`. After each frame of the toplevel,
 //! each popup paints with the offset of its place (`paintAll`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

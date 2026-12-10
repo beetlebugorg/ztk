@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Downloads the pinned release archive of each app of tests/apps/pins.txt,
 # checks its SHA-256, and unpacks it into .apps-src/NAME. An archive that

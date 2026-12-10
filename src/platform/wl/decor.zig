@@ -5,6 +5,7 @@
 //! `xdg_toplevel` request of each `WindowAction`. The bits of
 //! `plat.Edges` are the values of `xdg_toplevel.resize_edge`, so a
 //! resize sends them with no table.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

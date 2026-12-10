@@ -8,6 +8,7 @@
 //! (`intern`), and releases the old one. A set goes away with its last
 //! item. So an item costs one pointer for its tags, and a canvas of many
 //! items with the same tags keeps their names once.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

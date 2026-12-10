@@ -5,6 +5,7 @@
 //! backend hears of the text around the insert cursor, and the font
 //! scale of the system scales the root size and the named fonts, and
 //! the icons of the system bars follow the background of the window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

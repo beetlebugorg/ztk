@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs each step of each replay in docs/site/replays in ztk --headless:
 # the script of the step, then its check, which must give 1.

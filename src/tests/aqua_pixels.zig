@@ -21,6 +21,7 @@
 //! case) and REFDIR/compare/NAME.png (AppKit at the left, ztk at the
 //! right), which CI keeps as an artifact. Without ZTK_NATIVE_REF the test
 //! is skipped.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

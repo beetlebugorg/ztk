@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Drives four flows of the observe mock-up (examples/observe-mock) with
 # ztk::inject, as a person does with the keys and the mouse:

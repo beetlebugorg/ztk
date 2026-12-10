@@ -29,6 +29,7 @@
 // zero byte.
 //
 // ztcl and ztk have the same copy of this file: a change goes to both.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { spawn } from "node:child_process";
 import fs from "node:fs";

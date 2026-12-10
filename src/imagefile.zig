@@ -26,6 +26,7 @@
 //! in memory of malloc; `decode` copies them into memory of `gpa`. An
 //! image of more than `max_pixels` pixels is an error before any pixel
 //! memory is taken.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

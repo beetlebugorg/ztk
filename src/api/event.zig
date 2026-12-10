@@ -13,6 +13,7 @@
 //!   %h %s %d`. A field that the event does not have is `??` in Tk, and 0
 //!   or empty here.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

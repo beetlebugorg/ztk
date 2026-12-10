@@ -3,6 +3,7 @@
 # backend (ztk#918). It drives the classes with their invoke methods, as
 # the tests of a Simulator or an emulator do, and prints one line for each
 # check, then "done N failures".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 set ns [expr {[namespace exists ::ztk::ios] ? "ios" : "android"}]

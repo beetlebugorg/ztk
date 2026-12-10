@@ -28,6 +28,7 @@
 //! `IDataObject` and `IDropSource` are from `objidl.h` and `oleidl.h` of
 //! the Windows SDK 10.0.26100.0, and the slots of `IDragSourceHelper`
 //! and `SHDRAGIMAGE` from `ShObjIdl_core.h`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

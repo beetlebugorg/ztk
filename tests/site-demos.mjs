@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the height of each live demo of a built site (ztk#1883) in a
 // headless Chromium, over the DevTools protocol. It finds each page of

@@ -24,6 +24,7 @@
 //! the import `call` and through scripts of widgets, so the sandbox is
 //! the interpreter itself, and a check of the words of `call` is none.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

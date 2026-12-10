@@ -16,6 +16,7 @@
 //! right to the lamplighter: the character (its name, its look, and its
 //! story) is Copyright (C) 2026 Jeremy Collins, all rights reserved; see
 //! docs/mascot.md, "The rights". The jingle is part of the character.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

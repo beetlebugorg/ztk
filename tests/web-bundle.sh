@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks one ztk.wasm with the app inside: `ztk bundle --target wasm`
 # writes two apps, and tests/web-bundle.mjs runs them in Node.js with the

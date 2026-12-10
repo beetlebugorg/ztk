@@ -32,6 +32,7 @@
 //! The layouts follow the Authenticode description of Microsoft, PKCS #7
 //! (RFC 2315), PKCS #1 (RFC 8017), and X.509 (RFC 5280):
 //! docs/references/authenticode.md.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

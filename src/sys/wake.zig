@@ -11,6 +11,7 @@
 //!     keeps its poll.
 //!
 //! Each descriptor is close-on-exec, so a process of `exec` gets none.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

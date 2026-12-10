@@ -30,6 +30,7 @@
 //! show as a list of items in the dialog, with the cancel button under
 //! them. A destructive button is red. A tap asks the script `button
 //! INDEX`, as on iOS.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

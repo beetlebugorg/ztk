@@ -9,6 +9,7 @@
 //! them, so the layout code is the same for both. `raster` gives the
 //! image of a glyph at an em size in device pixels, with an x offset of
 //! a quarter pixel.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -20,6 +20,7 @@
 //! iOS. The adapter asks the script again only after the change: a
 //! request runs on the main thread while the thread of ztk waits, so it
 //! cannot ask the script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

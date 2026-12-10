@@ -4,6 +4,7 @@
 //! a copy of the last value of the variable, so a variable that is unset
 //! leaves the text as it was. The size is the size of the text plus the
 //! border and the padding of the style.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

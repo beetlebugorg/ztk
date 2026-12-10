@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Makes the whole Ember guide in out/: ember.css, the pictures, the rules,
 # the letter and poster PDFs, and the JSON. It stops at the first fail.

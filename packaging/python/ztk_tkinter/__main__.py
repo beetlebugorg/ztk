@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # python -m ztk_tkinter: the level of the stock _tkinter, its path, and
 # the paths of the libraries of libztk for that level.

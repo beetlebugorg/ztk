@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Draws the pictures of the docs that the build makes into a folder:
 # tools/pictures.py has the list of them, and the site build makes them

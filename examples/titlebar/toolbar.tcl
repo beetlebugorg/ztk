@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A toolbar in the title bar: back and forward, the title, a search
 # field, and a button, in the row of the window buttons.

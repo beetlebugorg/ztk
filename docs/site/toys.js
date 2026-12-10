@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The games of the Toys page and the landing page (ztk issue 175). A
 // game is a live snippet (assets/live.js) whose name starts with "toy-".

@@ -13,6 +13,7 @@
 //! out of the payload: main.zig applies it after a question to the user,
 //! or after `--net` with the same policy (`netQuestion`).
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

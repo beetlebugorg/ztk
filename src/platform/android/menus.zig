@@ -19,6 +19,7 @@
 //! dismiss of the popup. A tap on an item gives `invoke`, a tap on a
 //! cascade gives `opening` of its submenu, and the dismiss gives `closed`
 //! of the posted menu. The events go to the thread of ztk through `Sink`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

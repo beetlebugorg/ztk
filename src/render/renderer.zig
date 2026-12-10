@@ -5,6 +5,7 @@
 //! pixel of anti-aliasing. The inner shape of a box is the rectangle
 //! minus the four border widths. Each inner radius is the outer radius
 //! minus the larger of its two adjacent border widths, and at least 0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

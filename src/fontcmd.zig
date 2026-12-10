@@ -7,6 +7,7 @@
 //! The standard fonts (TkDefaultFont and the others) are named fonts
 //! with no attribute set: each one gives the font of its widget, as in
 //! the theme, until a script sets an attribute.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

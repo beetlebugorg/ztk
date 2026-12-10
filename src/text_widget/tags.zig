@@ -12,6 +12,7 @@
 //! have. An insert at the start of a range moves the range. A delete
 //! moves the ends of the ranges to the start of the deleted text and
 //! drops the ranges that become empty.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

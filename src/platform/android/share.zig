@@ -7,6 +7,7 @@
 //! URI of a provider of the app, which the runtime does not have yet, so
 //! the backend refuses a file. The chooser gives no word of the choice
 //! to the app, so the end is `shown` at once.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

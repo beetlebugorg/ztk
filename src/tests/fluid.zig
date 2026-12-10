@@ -5,6 +5,7 @@
 //! thread drew what the test checks, or 2 seconds passed. A slow machine
 //! gets more time and a fast one ends early. The last tests check the same moves in
 //! `inline_draw` mode (the browser build) and the pool of render threads.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -8,6 +8,7 @@
 //! the cursor of the screen: 32 pixels at 100 %, and 32 times the scale
 //! of the window above that. The pixels are straight RGBA, and the hot
 //! spot is in the middle of the palm.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the files in memory of the web build (ztk#902) in a headless
 // Chromium, through the DevTools protocol on a pipe. On a page of

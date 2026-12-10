@@ -6,6 +6,7 @@
 //! or else the largest. `fit` resamples it with the mean of the source
 //! pixels under each pixel, in premultiplied alpha, and keeps its shape
 //! in the middle of the square.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

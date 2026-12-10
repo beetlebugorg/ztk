@@ -7,6 +7,7 @@
 //! determinant; a matrix with a determinant near 0 has no inverse, and an
 //! item with it gets no hit. The box of a transformed box is the box of
 //! its four mapped corners, rounded out to whole points.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

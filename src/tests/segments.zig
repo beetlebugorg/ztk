@@ -2,6 +2,7 @@
 //! the rows of pack and grid that get the class `segmented`, the forms
 //! that do not, the opt-out and the forced class of `ztk::class`, a
 //! destroy of a member, and the look of the gallery row.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

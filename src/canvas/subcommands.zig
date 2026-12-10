@@ -3,6 +3,7 @@
 //! `move`, `moveto`, `scale`, and `rotate` change coordinates; `raise` and
 //! `lower` restack the items in order; `bind` keeps the item bindings by tag
 //! or id.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

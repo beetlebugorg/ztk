@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs ztk on a private headless sway with the GLES2 renderer of wlroots,
 # which accepts dma-bufs. It runs tests/scripts/gpu.tcl with ZTK_RENDERER=vulkan

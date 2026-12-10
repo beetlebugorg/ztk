@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: BSD-2-Clause
+/* Copyright (c) 2026 Jeremy Collins
+ * SPDX-License-Identifier: BSD-2-Clause
  * The native C ABI of libztk (bindings/c/ztk.h) on a notebook: handles,
  * results, the errors, and a handle after destroy. tests/libztk.sh
  * builds and runs it. */

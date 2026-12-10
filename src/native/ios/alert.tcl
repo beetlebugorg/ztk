@@ -1,4 +1,5 @@
 # ztk::ios: alerts and action sheets.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # ztk::ios::alert shows an alert of iOS over the window, over the Tk view

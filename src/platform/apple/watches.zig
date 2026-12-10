@@ -1,6 +1,7 @@
 //! The lists of the watches of the device host (`network.zig`,
 //! `ios/battery.zig`): the sink of the interpreter and the handle of
 //! each watch.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const ztcl = @import("ztcl");

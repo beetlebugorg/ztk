@@ -19,6 +19,7 @@
 //!   a line of its own, with joins and caps.
 //! - A segment shorter than 1e-9 of a unit is a repeated point and goes
 //!   away.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

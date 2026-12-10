@@ -1,5 +1,6 @@
 //! Tests of `-density` of a photo image: an image of 2x pixels lays out
 //! at its logical size, and its pixels reach the screen 1:1 at scale 2.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -4,6 +4,7 @@
 //! rules of Tk, and the distance from a point to an item for `find
 //! closest` and for the current item. A stipple names a bitmap, and
 //! `-offset` moves its pattern (the paint in canvas.zig).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

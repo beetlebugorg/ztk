@@ -11,6 +11,7 @@
 //! of the Tk DLL, from the address of the function itself, as
 //! `_tkinter` gives it to `GetModuleFileNameW`.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const builtin = @import("builtin");

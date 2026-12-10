@@ -1,4 +1,5 @@
 # ztk::ios: the command app.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # ztk::ios::app root ?OBJECT?: shows a screen, a navigation stack, or a tab

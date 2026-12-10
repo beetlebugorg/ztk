@@ -1,0 +1,1 @@
+- **Copyright lines:** each source file of ztk now has the line `Copyright (c) 2026 Jeremy Collins` before its SPDX line, and so do the files that the generators write. `tools/ref-check.sh` checks it with `tools/copyright.tcl`.

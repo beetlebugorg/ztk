@@ -39,6 +39,7 @@
 //! `-url` can run before the bridge.
 //!
 //! Each command and each message goes to `hub.zig` as in the other engines.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

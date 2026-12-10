@@ -3,6 +3,7 @@
 //! in a `Store`. After each change the text of the type `STRING` goes to
 //! the clipboard of the system through the backend, and `clipboard get`
 //! reads the text of the system when another program put it there last.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

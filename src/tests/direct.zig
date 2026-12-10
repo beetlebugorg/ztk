@@ -1,6 +1,7 @@
 //! Tests of the direct backend on a framebuffer in memory and on pipes in
 //! place of the input devices. No test opens a real display or a real
 //! input device.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -8,6 +8,7 @@
 //! same widget starts from the shown value and takes the option out of
 //! the old animation. The `-command` script runs as an idle callback
 //! after the frame that showed the end value.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

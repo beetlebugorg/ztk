@@ -6,6 +6,7 @@
 //! below it, `w` at its left, and `e` at its right. The rest is the place
 //! along that side: `nw`, `n`, and `ne` the left, the center, and the
 //! right; `wn`, `w`, and `ws` the top, the center, and the bottom.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

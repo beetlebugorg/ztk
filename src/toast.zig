@@ -8,6 +8,7 @@
 //! A slide is a native timer of the loop with a heap record. The record
 //! keeps the path and the serial of the label, so a label that a script
 //! destroys, or a new widget at the same path, ends the slide.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

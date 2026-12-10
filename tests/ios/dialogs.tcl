@@ -2,6 +2,7 @@
 # tk_messageBox and tk_chooseColor (src/platform/ios/dialogs.zig). The
 # answer of each dialog comes from ZTK_TEST_MODAL, which the script runs
 # with three values; the app writes each result, then "dialogs: done".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 ttk::label .l -text "Dialogs"

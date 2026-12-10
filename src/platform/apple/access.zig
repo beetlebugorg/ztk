@@ -1,6 +1,7 @@
 //! The parts of VoiceOver that iOS (`ios/access.zig`) and macOS
 //! (`macos/access.zig`) share: which node of `a11y.zig` is an element,
 //! and the key of the cache of the elements of a view.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

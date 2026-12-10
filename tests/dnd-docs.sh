@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the examples of docs/drag-and-drop.md in ztk --headless with the
 # checks of tests/dnd-docs.tcl: drops, the highlight of a target, drags

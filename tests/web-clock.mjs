@@ -5,6 +5,7 @@
 // the zone of the page, and a zone of `-timezone` comes from the IANA
 // data of the build. Runs ztk.wasm in Node.js with the clock of Node.
 // Use: TZ=America/New_York node tests/web-clock.mjs zig-out/web/ztk.wasm
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";

@@ -11,6 +11,7 @@
 //! an `em` length depends on the font size of the widget.
 //! String values (font family, cursor) are interned in the set, so a
 //! style stays valid after a sheet is removed.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

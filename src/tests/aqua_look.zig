@@ -6,6 +6,7 @@
 //! labels, entries, a check button, and the default button. So is the
 //! Tree tab of the platform gallery in dark, with the strip of the tabs
 //! over the pane (ztk#1304).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

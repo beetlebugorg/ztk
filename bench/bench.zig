@@ -3,6 +3,7 @@
 //! and the median and the 99th percentile in microseconds. The frame
 //! cases skip the CPU draw, and `cpu-render-demo` measures it alone.
 //! Run it with `zig build bench`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

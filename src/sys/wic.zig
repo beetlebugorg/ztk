@@ -17,6 +17,7 @@
 //! COM starts on the thread with `CoInitializeEx` and stops after the
 //! decode, unless the thread had it in another mode already
 //! (`RPC_E_CHANGED_MODE`): WIC works in both modes.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

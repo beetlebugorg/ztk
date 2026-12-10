@@ -2,6 +2,7 @@
 //! shows over the first frames, ends after its time, and takes a key
 //! press to start its fade, with no key for the app. The jingle runs with
 //! no error when the interpreter has no audio capability.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the runtimes of a release before the release: the folder
 # RUNTIMES of `tools/release-runtimes.tcl build` gets its assets and a

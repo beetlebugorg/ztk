@@ -3,6 +3,7 @@
 //! edge, and a slider has the thickness of a progressbar. The test scans
 //! the pixels of the headless window, so a theme rule or a painter that
 //! adds an inset of its own fails it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

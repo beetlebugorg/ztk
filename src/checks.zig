@@ -5,6 +5,7 @@
 //! luminance. The check of clipped text compares the measured text size
 //! with the content rectangle of the widget, because the scene has no
 //! link from a glyph to its widget.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

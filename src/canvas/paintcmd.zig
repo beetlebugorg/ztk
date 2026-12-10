@@ -2,6 +2,7 @@
 //! ztk#1255): `create`, `configure`, `cget`, `names`, and `delete` of the
 //! named paints of `paints.zig`. Each change counts up the paint epoch of
 //! the canvas, so the shapes with paint layers paint again.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

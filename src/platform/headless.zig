@@ -25,6 +25,7 @@
 //!
 //! The blink of a caret does not keep a headless run alive. A run ends
 //! when only caret timers are left.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

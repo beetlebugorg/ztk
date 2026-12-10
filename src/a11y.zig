@@ -17,6 +17,7 @@
 //!
 //! The web build has the same data as JSON (`web.zig`). The Win32
 //! backend gives the list to UI Automation (`platform/winuia.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -14,6 +14,7 @@
 //! (up) turned down. A font of the system has no outline, so its glyphs
 //! are left out.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

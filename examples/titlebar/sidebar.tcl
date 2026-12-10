@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A sidebar that goes up under the window buttons, as in Finder: the title
 # bar shows the content under it and hides the title, and the sidebar pads

@@ -4,6 +4,7 @@
 // Each `_chk` function checks its buffer size as its glibc name implies
 // and then calls the plain function. The prototypes follow the Linux
 // Standard Base (LSB) Core specification of these interfaces.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
 #define _GNU_SOURCE

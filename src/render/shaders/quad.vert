@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The vertex shader of the quad renderer. Each instance is one Quad of
 // the scene. gl_VertexIndex 0 to 3 gives the corners of a triangle strip.

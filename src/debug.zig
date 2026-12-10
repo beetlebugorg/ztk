@@ -25,6 +25,7 @@
 //! in the event delivery, the layout, the frame, the focus, the grab,
 //! and `Widget.invalidate` test `trace.mask` first and call the
 //! functions here only while the trace is on.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

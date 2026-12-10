@@ -9,6 +9,7 @@
 #   tests/android-native.sh [-s SERIAL] [ztk] [target] [picture.png]
 #
 # sh on macOS and Linux; Git Bash on Windows (with MSYS_NO_PATHCONV=1).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

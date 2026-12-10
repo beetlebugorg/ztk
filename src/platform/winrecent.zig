@@ -9,6 +9,7 @@
 //! items of other apps alone. Both calls need COM on the thread, so
 //! each one opens COM (single-threaded) and closes it when it opened it.
 //! The COM slots are from `shobjidl_core.h` of the Windows SDK.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

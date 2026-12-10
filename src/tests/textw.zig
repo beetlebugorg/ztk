@@ -1,6 +1,7 @@
 //! Tests of the `text` widget: the options, the indexes, `insert`,
 //! `delete`, `get`, `compare`, `count`, `replace`, and the marks with
 //! their gravity. The expected texts are from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

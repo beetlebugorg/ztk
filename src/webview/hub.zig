@@ -17,6 +17,7 @@
 //! queue: the engine keeps the last frame in its view and pushes one
 //! `.frame` message for each run of frames that the main thread has
 //! not taken yet.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

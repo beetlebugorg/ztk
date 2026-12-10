@@ -3,6 +3,7 @@
 //! selected tab, tab changes with the pointer and the keys, the traversal
 //! of `ttk::notebook::enableTraversal`, and the slide of the indicator.
 //! The expected texts are from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

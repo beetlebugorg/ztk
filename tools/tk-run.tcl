@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs each test file of a Tk source tree with a real `wish` and prints
 # one line for each file: file, total, passed, skipped, failed.

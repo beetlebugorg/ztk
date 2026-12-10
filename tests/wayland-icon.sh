@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks `wm iconphoto` on Wayland: ztk runs on the small server of
 # tests/wayland/icon-server.py, which has xdg-toplevel-icon-v1, and the

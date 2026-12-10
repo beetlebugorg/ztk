@@ -6,6 +6,7 @@
 //! drops the rule. A sheet owns one arena that holds a copy of the
 //! source and all slices. A block that the input leaves open at the end
 //! counts as closed.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

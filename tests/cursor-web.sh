@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/cursor-web.mjs on the playground of the web build: the
 # CSS cursor of the canvas over a button, an entry, a label, and a sash,

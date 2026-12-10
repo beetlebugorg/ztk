@@ -1,6 +1,7 @@
 //! The spell check of entry, ttk::entry, and text (ztk#1080): the
 //! option, the cache, the underline, and the menu of the Windows look,
 //! with a fake spell check in a copy of the vtable of the platform.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

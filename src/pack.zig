@@ -19,6 +19,7 @@
 //! `configure` with `-in`, `-before`, or `-after` and each option: the
 //! words give the side, `expand`, the fill, the anchor (`frame`), and the
 //! padding, where `padx 20` is 20 pixels in all, 10 on each side.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

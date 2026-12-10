@@ -16,6 +16,7 @@
 //! creates. When the array has more than 4 entries for each live id, it
 //! keeps the last ids only, and the live ids before them go to a hash map:
 //! the map stays about the size of the live items.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

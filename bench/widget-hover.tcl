@@ -8,6 +8,7 @@
 # ZTK_RECORD=0 paints each widget each frame. The line "paint:" of the
 # stats at the end compares the two; the time of `update` is the pace of
 # the frames, so the script does not print it.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set phase [expr {[llength $argv] ? [lindex $argv 0] : "hover"}]
 set ex [file join [file dirname [file normalize [info script]]] .. examples]

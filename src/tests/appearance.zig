@@ -1,6 +1,7 @@
 //! Tests of the appearance of the system: the scheme follows the dark
 //! mode that the backend gives, at an `appearance` event, and the App
 //! keeps the accent color.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

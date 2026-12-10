@@ -7,6 +7,7 @@
 //! of zeros make the cursor with `CreateIconIndirect`, as the icons of
 //! the tray do, with the hot spot of the art. A cursor is made at its
 //! first use for each shape and size, and kept until the backend ends.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

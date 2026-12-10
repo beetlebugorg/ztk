@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the stage of a build replay (assets/stage.js) in a headless
 // Chromium. It steps with the Right and Left keys and checks after each

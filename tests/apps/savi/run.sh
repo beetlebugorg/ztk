@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds SaVi 1.6.0 (C and Tcl, a pinned release of tests/apps/pins.txt)
 # with no change against libztk, and runs it with the headless backend:

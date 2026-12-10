@@ -2,6 +2,7 @@
 //! headless backend: the content below the bar, the menu bar below the
 //! bar, the requests of a press on each part, the close button, the
 //! cursor of an edge, and the pixels of the bar.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

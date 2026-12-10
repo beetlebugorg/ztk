@@ -28,6 +28,7 @@
 //!
 //! An icon comes from a `.ico` file (each image of the file) or from a
 //! PNG (one image; Windows reads PNG images in icons since Vista).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

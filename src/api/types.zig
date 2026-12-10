@@ -6,6 +6,7 @@
 //! A field of an options struct is optional with a null default: a null
 //! field gives no word, so a call changes only the fields that it names.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const Widget = @import("Widget.zig");

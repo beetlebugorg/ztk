@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds the test library tests/elf/tls.c with zig cc for a glibc target
 # and runs the ELF loader tests of a static (musl) build with it. A foreign

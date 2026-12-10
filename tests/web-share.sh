@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-share.mjs on a page of the web build: the share sheet
 # with a fake navigator.share, in a headless Chromium.

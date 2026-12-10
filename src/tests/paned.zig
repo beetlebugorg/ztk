@@ -4,6 +4,7 @@
 //! pointer, the proxy, the pointer shape, the fade of the hot sash, and
 //! the drag on the render thread. The expected texts and numbers are from
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -8,6 +8,7 @@
 //! iPad, the Simulator) it gives false, so the command gives
 //! `unavailable`. CoreHaptics loads with `dlopen` at the first
 //! vibration.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const ztcl = @import("ztcl");

@@ -4,6 +4,7 @@
 //! points to it. The names of the widgets and of the callbacks live in
 //! the arena of the `Ui`, so a handle stays valid memory until `deinit`.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

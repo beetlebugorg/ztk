@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A slow resize: the window draws a chart again at each <Configure>
 # event, and each draw makes 20,000 canvas items again.

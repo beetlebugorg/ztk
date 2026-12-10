@@ -3,6 +3,7 @@
 // and runs `node test.mjs`. The name of the package comes from the
 // dependencies of that project. Node.js has no DOM, so this test runs
 // ztk.wasm through its exports with the CPU renderer.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 

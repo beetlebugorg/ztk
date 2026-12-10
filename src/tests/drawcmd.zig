@@ -1,6 +1,7 @@
 //! Tests of `ztk::draw` and the canvas item `picture` on the headless
 //! backend: the pixels of a fill and a stroke, the box of an item, a
 //! change of a picture at the next frame, and the errors.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

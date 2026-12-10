@@ -16,6 +16,7 @@
 //! (the section "Wire Format") and the
 //! protocol XML files (MIT license). docs/references/wayland.md has the
 //! list.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

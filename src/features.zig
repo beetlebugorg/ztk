@@ -5,6 +5,7 @@
 //! gives ztcl the names of the dropped commands, so a call of one gives
 //! the error that names the command and the flag that keeps it.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

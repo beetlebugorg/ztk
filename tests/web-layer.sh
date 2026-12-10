@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-layer.mjs: a ztk layer with the option transparent over
 # a page, with each renderer of the browser: the page shows through

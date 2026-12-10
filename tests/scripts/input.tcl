@@ -3,6 +3,7 @@
 # size, the scale, and the clipboard. A file of commands from the test
 # sets the clipboard and ends the script. The script ends after 30
 # seconds without a command.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set cmdfile [lindex $argv 0]
 entry .e -width 30

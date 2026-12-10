@@ -5,6 +5,7 @@
 //! the pan of a view from them. The panel gives 0..1 values, and the
 //! rotation maps them to logical pixels. With a debounce time, the end of
 //! a finger waits, and the same finger in that time continues its touch.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

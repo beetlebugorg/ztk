@@ -20,6 +20,7 @@
 //! stages move the logic of each widget under this API, and the Tcl
 //! command becomes the thin layer, in the shape of the C layer of Tk.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const types = @import("api/types.zig");

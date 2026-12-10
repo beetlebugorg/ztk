@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-webview.mjs: the iframe of ztk::webview in the web build
 # (src/webview/web.zig): its place, the bridge, eval, and its hide.

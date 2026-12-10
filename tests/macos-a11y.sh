@@ -7,6 +7,7 @@
 # the terminal (System Settings, Privacy and Security), so it runs by
 # hand: the macOS runners of CI have no such permission.
 # Usage: tests/macos-a11y.sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 zig build ${ZTK_FORK:+--fork="$ZTK_FORK"}

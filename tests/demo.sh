@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs examples/demo.tcl in wish and in ztk, and compares the values that do
 # not depend on the theme: the widgets, the grid, and the variables after the

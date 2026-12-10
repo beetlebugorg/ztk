@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the cursor of the web build in a headless Chromium (ztk#825):
 // ztk sets the CSS cursor of the canvas, so the reader sees the cursor

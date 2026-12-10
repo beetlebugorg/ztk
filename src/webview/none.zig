@@ -2,6 +2,7 @@
 //! fails, so the widget is a placeholder on the headless backend and an
 //! error on each other backend (ztk#1809). The other functions have the
 //! signatures of `gtk.zig` and do nothing.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

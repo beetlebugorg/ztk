@@ -10,6 +10,7 @@
 //! `taskbarSet` at each change, for the window of `.`. `attention` calls
 //! `attention` of the platform. `ztk::has taskbar` tells whether the
 //! platform has the button.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

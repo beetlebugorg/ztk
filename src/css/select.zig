@@ -4,6 +4,7 @@
 //! combinator). The type is the Tk class of the widget, the id is the
 //! last part of its path, and a class is an entry of its style classes.
 //! The pseudo-classes read the state bits of the widget.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

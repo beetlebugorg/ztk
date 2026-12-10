@@ -1,4 +1,5 @@
 # ztk::ios: the photo picker of iOS.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # ztk::ios::photos shows the photo picker over the window and gives its

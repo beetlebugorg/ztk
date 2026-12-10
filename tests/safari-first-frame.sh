@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the first WebGPU frame in Safari on macOS (issue 674): the
 # playground of zig-out/web with ?renderer=webgpu runs a label, and a

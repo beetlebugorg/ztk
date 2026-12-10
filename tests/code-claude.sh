@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the window of `ztk code claude` on the headless backend, with
 # /bin/sh in place of Claude Code: the output of the program on the

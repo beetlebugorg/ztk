@@ -3,6 +3,7 @@
 //! where `command` is a native command of `::ztk::priv`. The name is the
 //! global name, as Tk reads it. The trace goes through the native
 //! `trace` command, so a script that renames `trace` does not change it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

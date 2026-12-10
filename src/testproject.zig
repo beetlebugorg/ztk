@@ -28,6 +28,7 @@
 //! ztcl) give them to that file. Each one must be in the key `allow` of
 //! the project, so a test gets no more than the app.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,6 +1,7 @@
 //! Tests of event patterns, the binding table, `bind`, `bindtags`,
 //! `event generate`, and the dispatch of backend events. The expected
 //! values and messages are from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

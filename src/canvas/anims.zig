@@ -3,6 +3,7 @@
 //! the tracks of each item with its easing; the paint gives the render thread
 //! the quads at the time of the frame and at the end, so the render thread
 //! moves them while the UI thread is busy.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

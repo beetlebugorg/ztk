@@ -15,6 +15,7 @@
 //! error. `-file` needs the file capability of ztcl, and the path goes
 //! through `scriptpaths.toHost`, so a script in the jail of `--root`
 //! shares only a file of its root.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

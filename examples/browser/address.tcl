@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The address bar: a field for an address or a search, and a list of
 #! suggestions under it as the user types.

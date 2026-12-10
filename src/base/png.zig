@@ -4,6 +4,7 @@
 //! five filter types, and gives 8-bit RGBA.
 //! A chunk has a length, a type, the data, and a CRC-32 of the type and
 //! the data. The decoder checks the CRC of each chunk it reads.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

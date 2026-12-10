@@ -24,6 +24,7 @@
 //! are `-name` (the name of the file type), `-args` (arguments before the
 //! path), `-icon`, and `-iconindex`. `fileassoc remove` takes the handler
 //! back. The backend writes the registry of the user.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -5,6 +5,7 @@
 //
 //   node tests/web-font-fetch.mjs
 //
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import http from "node:http";
 import { fontBytes } from "../web/ztk.js";

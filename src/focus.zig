@@ -9,6 +9,7 @@
 //! depth-first order of the tree and stops at the widgets that accept
 //! the focus. `Tab` and `Shift-Tab` call `::ztk::priv::focus_move`
 //! through bindings on the tag `all`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

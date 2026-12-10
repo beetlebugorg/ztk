@@ -4,6 +4,7 @@
 //! gives the nearest end of the range. The range is one pixel limit for
 //! all sizes and positions, so a sum of up to 64 values stays inside
 //! `i32`. A longer sum uses `add`, or a saturating operator.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

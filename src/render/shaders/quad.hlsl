@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The quad shaders of the Direct3D 12 renderer, a port of quad.vert and
 // quad.frag. The quads are a structured buffer, and SV_InstanceID picks

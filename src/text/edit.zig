@@ -6,6 +6,7 @@
 //! clusters (UAX #29), so an accent, a flag, or an emoji with a skin
 //! tone is one step. A word is a word segment of UAX #29 with a letter
 //! or a number. `ztcl.text` has the segmenters.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

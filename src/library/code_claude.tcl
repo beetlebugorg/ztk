@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The window of `ztk code claude`: Claude Code in the harness of the
 # module ztcl::code::claude, with a panel of what it does.

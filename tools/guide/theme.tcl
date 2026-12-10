@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes ember.css from spec.tcl: the variables of each palette, the base
 # sizes from the tokens, and the rules of each widget. Each size in a rule
@@ -266,7 +267,8 @@ proc theme::siteVars {scheme} {
 }
 
 proc theme::site {} {
-    set css "/* SPDX-License-Identifier: BSD-2-Clause\n * The docs sites of ztcl and ztk in Ember. tools/guide/theme.tcl of ztk\n * writes it from tools/guide/spec.tcl. Do not edit. */\n"
+    set css "/* Copyright (c) 2026 Jeremy Collins
+ * SPDX-License-Identifier: BSD-2-Clause\n * The docs sites of ztcl and ztk in Ember. tools/guide/theme.tcl of ztk\n * writes it from tools/guide/spec.tcl. Do not edit. */\n"
     append css ":root {\n[siteVars light]}\n"
     append css "@media (prefers-color-scheme: dark) {\n  :root:not(\[data-theme=\"light\"\]) {\n[siteVars dark]  }\n}\n"
     append css ":root\[data-theme=\"dark\"\] {\n[siteVars dark]}\n"

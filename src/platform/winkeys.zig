@@ -7,6 +7,7 @@
 //! right Control and Alt and the keypad Enter from the main keys. Letters
 //! and digits are in the map too, for a key with Control, which gives a
 //! control character or no character.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

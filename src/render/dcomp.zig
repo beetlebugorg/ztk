@@ -8,6 +8,7 @@
 //! the Windows SDK 10.0.26100.0. `dcomp.dll` opens at run time from the
 //! folder of the system; with no such DLL, `attach` gives an error and
 //! the window keeps a swapchain of its own.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

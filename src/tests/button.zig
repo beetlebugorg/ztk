@@ -1,6 +1,7 @@
 //! Tests of the button: its command, the pointer and keyboard paths, the
 //! states, and the golden images. The expected texts are from `wish`
 //! 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

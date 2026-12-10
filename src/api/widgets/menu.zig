@@ -2,6 +2,7 @@
 //! `addCheckbutton`, `addRadiobutton`, `addSeparator`, and `addCascade`
 //! add its entries; `attach` makes it the menu bar of a window. On macOS
 //! the menu bar of the main window is the menu bar of the screen.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

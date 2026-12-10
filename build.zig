@@ -1,4 +1,5 @@
 //! The build of ztk: the module, the `ztk` program, the tests, and the run step.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

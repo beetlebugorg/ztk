@@ -1,5 +1,6 @@
 //! Scale: a slider for a number from `from` to `to`. Its `variable` holds
 //! the number.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

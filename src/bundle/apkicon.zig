@@ -14,6 +14,7 @@
 //!   to a circle or a rounded square of 72 dp, and moves it a little.
 //!
 //! The resource IDs come from `arsc.zig`: `ic_launcher` is 0x7f010000.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

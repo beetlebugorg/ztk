@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the fonts of the browser for text that the built-in fonts lack
 // (src/platform/webtext.zig), in a headless Chromium with

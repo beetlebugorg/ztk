@@ -10,6 +10,7 @@
 //! the boxes and the map states that changed, and the options whose text
 //! changed. With `-image`, the answer has a PNG of the new image where
 //! each changed pixel is red and each other pixel is a pale copy.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

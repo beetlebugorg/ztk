@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Ember: the design spec of ztk in one place. The theme (ember.css), the
 # pictures, and the style guide (letter and poster PDFs) all come from it.

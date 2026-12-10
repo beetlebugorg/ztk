@@ -28,6 +28,7 @@
 //! is a tick, `medium` and `success` a click, `heavy` and `error` a heavy
 //! click, and `warning` a double click.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const playback = @import("playback.zig");

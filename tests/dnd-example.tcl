@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks examples/dnd.tcl in ztk --headless, in the scheme of the run
 # (tests/dnd-example.sh runs it light and with --dark): the colors of the

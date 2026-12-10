@@ -42,6 +42,7 @@
 //! Each string of a script is data here: a name of an action or a save
 //! is a key of a table, and the text of a save is read as a list. No
 //! string of a save goes to `eval`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

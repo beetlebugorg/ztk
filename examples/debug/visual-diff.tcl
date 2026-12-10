@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A visual diff of a layout change: the order form of order.tcl before
 # and after a change of the padding of one field. The diff gives the

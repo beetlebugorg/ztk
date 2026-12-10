@@ -26,6 +26,7 @@
 //! Nodes live in one array and link by index, not pointer: a ring is a
 //! circular doubly linked list either way, and an index-linked pool is one
 //! allocation that can be reset between polygons.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

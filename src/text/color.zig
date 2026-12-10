@@ -14,6 +14,7 @@
 //! The image goes in the image page of the atlas under `key`, and the
 //! scene draws it as an image quad. The color of the text does not
 //! apply. Its alpha does.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

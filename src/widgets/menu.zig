@@ -18,6 +18,7 @@
 //! an id, sends the entries with `menuSet` before a post or a menu bar, and
 //! handles the `menu` events and the handler calls of the backend. Without
 //! them, `post` posts a drawn menu (`menudraw.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

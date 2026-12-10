@@ -16,6 +16,7 @@
 //! the kinds other than `nearest`, and only with none of them the nearest
 //! point of an outline, so a corner or a point wins over an edge near it.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Measures how much of ztk each language binding covers: the widgets,
 # the options of each widget, and the commands of Tk and ztk.

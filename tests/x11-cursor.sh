@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the cursors of X11 (#866): ztk runs on a private Xvfb with a
 # made-up cursor theme, xdotool moves the pointer over each frame, and

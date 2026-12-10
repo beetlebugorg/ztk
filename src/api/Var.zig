@@ -13,6 +13,7 @@
 //! T is `[]const u8`, `bool`, an integer, or a float. A bool is "1" or
 //! "0" in Tcl, the values of a checkbutton.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const types = @import("types.zig");

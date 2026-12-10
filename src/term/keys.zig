@@ -8,6 +8,7 @@
 //! the editing pad send `ESC [ n ~` (`ESC [ n ; m ~` with a modifier).
 //! F1 to F4 send `ESC O P` to `ESC O S`. Control with a letter sends
 //! the C0 control, and Alt sends ESC before the bytes of the key.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

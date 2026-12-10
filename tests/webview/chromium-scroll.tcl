@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The scroll of a Chromium view (ztk#1957): a notch of a mouse wheel moves
 # the page 100 pixels, as Chrome does, and a trackpad moves it 1 pixel for

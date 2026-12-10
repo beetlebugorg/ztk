@@ -2,6 +2,7 @@
 //! `AKeyEvent_getKeyCode` (android/keycodes.h) and their keysyms, with
 //! the text of a letter, a digit, or a sign. A key with no keysym here
 //! (Back, the volume, the media keys) goes to the system.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

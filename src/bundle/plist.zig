@@ -7,6 +7,7 @@
 //! that inside, at the top level only: a scan counts the depth of the
 //! `<dict>` and `<array>` elements, so a key of a nested dictionary does
 //! not count.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

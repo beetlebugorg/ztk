@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The fragment shader of the meshes of the drawing API (render/meshgpu.zig).
 // A stroke has the coverage clamp(hw + 0.5 - |offset|, 0, 1), and the

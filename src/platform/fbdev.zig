@@ -10,6 +10,7 @@
 //! offset, inside a larger virtual area. A `Host` makes the system calls,
 //! so a test uses a fake. `initMemory` uses a buffer in memory for the
 //! tests. The text console is in console.zig.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

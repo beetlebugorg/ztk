@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Times a resize of a real window with flex and with grid. It runs ztk
 # with the X11 client on a private Xvfb server, makes the window of

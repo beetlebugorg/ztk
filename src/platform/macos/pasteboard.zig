@@ -4,6 +4,7 @@
 //! alone. A get after a set of the same program gives null while the
 //! change count of the pasteboard is still the count of that set, as the
 //! clipboard interface of `platform.zig` asks.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

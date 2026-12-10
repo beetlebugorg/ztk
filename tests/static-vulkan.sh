@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the Vulkan tests as a static (musl) program, so the ELF loader
 # (src/sys/elf/loader.zig) opens the Vulkan loader and the driver. A run

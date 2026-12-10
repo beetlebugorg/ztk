@@ -1,6 +1,7 @@
 //! The direct backend on a system that is not Linux. It has the types of
 //! `direct.zig`, and `init` always gives an error, because the framebuffer
 //! and the event devices are Linux interfaces.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,6 +1,7 @@
 //! The shared part of api-gen: the kinds and their types, the names in
 //! each language, and the doc comments of src/api/, which each language
 //! gets as its own comments.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -333,7 +334,7 @@ pub const Docs = struct {
             const line = std.mem.trim(u8, raw, " \t\r");
             if (std.mem.startsWith(u8, line, "//!")) {
                 const t = std.mem.trimStart(u8, line[3..], " ");
-                if (std.mem.startsWith(u8, t, "SPDX-")) continue;
+                if (std.mem.startsWith(u8, t, "SPDX-") or std.mem.startsWith(u8, t, "Copyright (c)")) continue;
                 try appendLine(a, &top, t);
                 continue;
             }

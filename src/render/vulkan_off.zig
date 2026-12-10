@@ -1,6 +1,7 @@
 //! The Vulkan renderer that the build option `-Dvulkan=false` leaves
 //! out. `init` always gives `error.NoVulkan`, so the program uses the CPU
 //! renderer. The file has no C import and no library.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

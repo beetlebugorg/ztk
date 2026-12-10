@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes the API index of ztk as JSON to stdout: the commands of each
 # namespace, and each widget command with its options and their

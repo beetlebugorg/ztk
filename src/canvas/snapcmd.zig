@@ -20,6 +20,7 @@
 //! handles and the marquee of `ztk::canvas` are never a target. Grids,
 //! guides, artboards, and the smart guides come with tickets F3 and F4.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

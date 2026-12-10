@@ -16,6 +16,7 @@
 //! caller signs the program after `pad`, as the old signature no longer
 //! matches the header.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

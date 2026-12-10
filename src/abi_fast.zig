@@ -16,6 +16,7 @@
 //! it ran the call. `Ui.fastWidget` gives the widget and spends the one
 //! compute unit of the call, as the path of Tcl does.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

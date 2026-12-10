@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks drag and drop of the web build in a headless Chromium, with
 // the example examples/dnd.tcl of the playground (docs/drag-and-drop.md):

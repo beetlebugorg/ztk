@@ -8,6 +8,7 @@
 //!   glide X Y   move the pointer to X Y in 20 steps over 400 ms
 //!   down, up    press or release the left button
 //!   wait MS     wait MS milliseconds
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

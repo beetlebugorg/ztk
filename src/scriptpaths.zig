@@ -12,6 +12,7 @@
 //! error with the path of the script. `toScript` gives the path of the
 //! script of a path of the host: `/` for the root itself, or the path
 //! itself when it is outside the root.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

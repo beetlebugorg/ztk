@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Bundles a script into one program file and runs it with ZTK_HEADLESS=1
 # and no display. The script prints its arguments and the size of its

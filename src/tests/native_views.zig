@@ -1,6 +1,7 @@
 //! The Tcl classes of the native views of a phone (`native/ios/`) on the
 //! fake views of the headless backend (`platform/headless_native.zig`):
 //! the requests that each class sends to the backend.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

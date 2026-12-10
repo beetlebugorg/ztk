@@ -15,6 +15,7 @@
 //! draws, ztk#736), the first item shows that picture with its hot spot
 //! under the pointer, and the other items show nothing. Without it, the
 //! image of a file is its icon.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

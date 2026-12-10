@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Tests the clipboard of the system in the web build (web/ztk.js): Copy,
 // Cut, and Paste of the browser (the keys of the system, sent through the

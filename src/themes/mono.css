@@ -3,6 +3,7 @@
    corners on the controls, square boxes with a hard shadow of 1 pixel,
    a thick ring on the default button, and a selection in reverse. No
    gradient, no blur, and no color. The dark scheme is the reverse.
+   Copyright (c) 2026 Jeremy Collins
    SPDX-License-Identifier: BSD-2-Clause */
 :root {
   --bg: #ffffff;

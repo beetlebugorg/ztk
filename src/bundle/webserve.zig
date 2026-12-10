@@ -17,6 +17,7 @@
 //! The server writes each one to the terminal as `page: LEVEL: TEXT`.
 //! The bridge is only in the answers of this server: the zip has the
 //! page as it is.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

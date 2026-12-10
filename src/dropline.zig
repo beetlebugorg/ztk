@@ -11,6 +11,7 @@
 //!
 //! The hooks ask the widget through its own subcommands, as the hooks of
 //! the drag picture do (`dragimage.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

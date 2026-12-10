@@ -25,6 +25,7 @@
 //! A hidden item is left out. The colors of the theme are not used: an
 //! item with the default color is black, as `itemcget` gives it.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

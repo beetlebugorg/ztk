@@ -1,6 +1,7 @@
 //! Tests of the accessible nodes of a window (`a11y.zig`): the list for
 //! a window of the headless backend, with the roles, the names, the
 //! parents, the rectangles, and the states.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

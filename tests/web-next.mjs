@@ -5,6 +5,7 @@
 // with no frame, so an animation that starts after a rest starts at the
 // time of now. Runs in Node.js with a manual clock.
 // Use: node tests/web-next.mjs zig-out/web/ztk.wasm
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";

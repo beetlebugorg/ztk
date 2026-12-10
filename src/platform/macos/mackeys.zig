@@ -6,6 +6,7 @@
 //! arrows, the function keys, the modifiers, and the keypad. The modifier
 //! map is the map of Tk on macOS: Command is Mod1 and Option is Mod2.
 //! The file has no AppKit calls, so its tests run on each system.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

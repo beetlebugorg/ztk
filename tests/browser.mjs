@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Opens a page in a headless Chromium and prints the text of the element
 // with the id "result" when the page makes it. It drives the browser

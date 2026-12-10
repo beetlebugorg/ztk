@@ -14,6 +14,7 @@
 //! capabilities, and the root of the manifest. `payload` and `build` use
 //! only byte slices, so the browser build also runs them.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

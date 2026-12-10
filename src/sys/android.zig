@@ -4,6 +4,7 @@
 //! declaration follows the public headers of the NDK (android/*.h) and
 //! the libraries of the system (libandroid.so, liblog.so). The structs
 //! are the stable ABI of those headers; the opaque types are pointers.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 pub const ANativeWindow = opaque {};

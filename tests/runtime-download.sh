@@ -8,6 +8,7 @@
 # The runtime of the release is the file RUNTIME (default: the runtime of
 # the iOS Simulator of `zig build runtimes`, or a small file).
 # Usage: tests/runtime-download.sh [RUNTIME]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

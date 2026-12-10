@@ -1,4 +1,5 @@
 //! Label: a line of text or an image that the user does not edit.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

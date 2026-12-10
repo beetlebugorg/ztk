@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The object ztk of a page of ztk::webview (src/webview/widget.zig). The
 // engine adds this script before the scripts of each page. Each message

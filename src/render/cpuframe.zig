@@ -19,6 +19,7 @@
 //! A large copy also runs in bands on several threads. A buffer of
 //! XBGR8888 gets the rows of the back image as they are, else each pixel
 //! goes to XRGB8888.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

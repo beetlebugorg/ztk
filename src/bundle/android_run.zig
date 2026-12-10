@@ -9,6 +9,7 @@
 //! program, so `puts` and the errors of the app come to the terminal. Each
 //! half second it asks the device for the process of the app, and it ends
 //! the log when the process is gone. The app stays installed.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

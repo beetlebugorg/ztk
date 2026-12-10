@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the place of the panel of Inspect in a headless Chromium: the
 // first live snippet of a widget page is scrolled to the top and to the

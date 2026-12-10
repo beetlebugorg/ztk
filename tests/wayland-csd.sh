@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the title bar that ztk draws on a Wayland compositor with no
 # server-side decorations. Each compositor is private and headless, with

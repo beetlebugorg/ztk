@@ -1,5 +1,6 @@
 # The functions of the module `native` (native.wit) over the classes of
 # ztk::ios and ztk::android (src/native/ios/).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # The proc ztk::wasm::native::NAME gets Tcl values: native-glue.tcl

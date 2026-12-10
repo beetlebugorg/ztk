@@ -12,6 +12,7 @@
 //! of today) are left out unless `-hidden` or `-locked` asks for them. A
 //! window item is never a hit, as for the events.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

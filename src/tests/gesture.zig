@@ -8,6 +8,7 @@
 //! open at the lift; a tap opens an option menu, and a second tap picks;
 //! two fingers give the pinch events; a new dark mode gives
 //! `<<SchemeChanged>>`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

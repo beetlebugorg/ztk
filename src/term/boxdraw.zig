@@ -5,6 +5,7 @@
 //! center of the cell: up, down, left, and right. Each arm is absent,
 //! light, or heavy. The double lines draw as heavy lines, the dashed
 //! lines as full lines, and the rounded corners as square corners.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

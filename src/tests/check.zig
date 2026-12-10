@@ -2,6 +2,7 @@
 //! variable in both directions, the subcommands, the class bindings, the
 //! states, and the indicator motion. The expected texts are from `wish`
 //! 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

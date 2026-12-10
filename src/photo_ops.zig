@@ -2,6 +2,7 @@
 //! photo (#900). The operations work on RGBA pixels with ztk's own code,
 //! so each platform gives the same pixels. A blend of pixels works on
 //! colors times alpha, so a clear pixel gives no dark edge.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

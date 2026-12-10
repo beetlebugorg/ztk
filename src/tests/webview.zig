@@ -1,6 +1,7 @@
 //! Tests of `ztk::webview` on the headless backend: the grant, the
 //! placeholder, the commands of `bind` and `on`, and the errors that need
 //! no engine. tests/webview.sh runs the contract with WebKitGTK or WebView2.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

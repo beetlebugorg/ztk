@@ -25,6 +25,7 @@
 //! `windows.storage.h`, `windows.foundation.h`, `asyncinfo.h`, and
 //! `ShObjIdl_core.h` of the Windows SDK 10.0.26100.0. combase.dll comes
 //! with LoadLibrary, so a system with no WinRT gets no sheet.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -6,6 +6,7 @@
 # program), Tk 9.0.4 with Tcl 9.0 (the libztk of -Dtcl-api=9.0, ztk#883),
 # and Tk 8.6.16 with Tcl 8.6 (ztk --tcl 8.6). Tk 9 also gives the package
 # under the name tk.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 if {[info tclversion] eq "9.0"} {

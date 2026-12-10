@@ -14,6 +14,7 @@
 //! sends the negated change as a `scroll` event in pixels, as macOS does
 //! for a trackpad. The core makes it `<TouchpadScroll>`, or `<MouseWheel>`
 //! with 120 for each 100 pixels.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const objc = @import("../../sys/objc.zig");

@@ -36,6 +36,7 @@
 //! `yes` for a message box, a color `#RRGGBB` for the color picker, and
 //! names of files of the app data, separated by commas, for an open.
 //! `ZTK_TEST_MODAL_WAIT` sets the seconds, such as 4 for a picture.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! swapchain on a display plane does not exist yet, and the test
 //! on the development machine never makes a display surface, because the
 //! compositor of the user owns the displays there. See docs/dev/tasks/BLOCKED.md.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

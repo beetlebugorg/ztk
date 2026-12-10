@@ -10,6 +10,7 @@
  * call with longjmp: Zig has no setjmp. A limit on the pixels of an image
  * stops a file that asks for an image too large to allocate.
  *
+ * Copyright (c) 2026 Jeremy Collins
  * SPDX-License-Identifier: BSD-2-Clause
  */
 #include <setjmp.h>

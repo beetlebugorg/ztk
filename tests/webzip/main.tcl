@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! An app for tests/web-zip.sh: it sources a file of the app, loads its
 #! style sheet, shows the rows of its data, and reads the lines of a note

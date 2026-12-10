@@ -2,6 +2,7 @@
 //! in the text is an index of Tk: "1.0" is the first character, "end" the
 //! end, "end-1c" the last character, and "insert" the cursor.
 //! `content` and `setContent` give and replace the whole text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

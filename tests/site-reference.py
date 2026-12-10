@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks that a reader finds the command reference of a built site
 # (ztk#820): reference/index.html exists and links to the page of each

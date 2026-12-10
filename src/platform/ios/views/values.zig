@@ -5,6 +5,7 @@
 //! calls the class method `labelColor` of `UIColor` after a check with
 //! `respondsToSelector:`, and each such method takes no argument and gives
 //! a color. A name has only letters, so it names no other selector.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

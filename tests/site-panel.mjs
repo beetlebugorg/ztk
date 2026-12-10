@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the pane of a command in the search panel of a built site, in a
 // headless Chromium (ztk#1869): in the drop-down of the header field of

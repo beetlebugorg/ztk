@@ -12,6 +12,7 @@
 #
 # It needs the runtime of the target next to the ztk program. sh on
 # macOS and Linux; Git Bash on Windows.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

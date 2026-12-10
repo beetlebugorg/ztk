@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Takes the pictures of examples/platform-gallery.tcl on a phone and a
 # tablet into docs/site/shots/, as docs/dev/platform-shots.md lists them.

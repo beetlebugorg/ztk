@@ -1,5 +1,6 @@
 //! Tests of the completion provider of the shell (#783): Tab in the
 //! shell of `ztk::terminal -shell 1` after each kind of Tk word.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

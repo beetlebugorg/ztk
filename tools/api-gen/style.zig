@@ -20,6 +20,7 @@
 //! too, so the list shrinks with the renames. The old names of a call
 //! (`.old` of its `Spec`) are not checked.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! Plugin Host: a ztk text tool that runs plugins that it does not trust.
 #!

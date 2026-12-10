@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: BSD-2-Clause
+/* Copyright (c) 2026 Jeremy Collins
+ * SPDX-License-Identifier: BSD-2-Clause
  * A C program that links libtcl8.6 and libtk8.6 by name, as a program
  * built for Tcl and Tk does, and runs a button on libztk.
  * tests/libztk.sh builds and runs it. It declares the few functions it

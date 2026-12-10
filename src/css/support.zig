@@ -8,6 +8,7 @@
 //! that is not a keyword of the property, or a `linear-gradient` with
 //! more than 8 colors or with stop positions in a unit other than
 //! percent.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

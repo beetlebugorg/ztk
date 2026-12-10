@@ -1,5 +1,6 @@
 //! Tests of `wm iconphoto` with the headless backend, which records the
 //! last icon that a window gets.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

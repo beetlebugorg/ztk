@@ -22,6 +22,7 @@
 //! its negative keys, and with `-drag x|y` the drag of the first pointer
 //! from its start, where 48 logical pixels give 1. Controllers and tilt
 //! come in a later stage: `-pad` and `-tilt` are kept with no effect.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -22,6 +22,7 @@
 # shot drops the line `game view`: a headless screenshot of a window with
 # a game view is at scale 1 and shows the frame of the update.
 #
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

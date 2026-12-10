@@ -8,6 +8,7 @@
 # "ztk-android: ok NAME" or "ztk-android: FAIL NAME: DETAIL". The last line is
 # "ztk-android: done N failures". Then it pushes a detail screen and stays,
 # so the shell takes a picture.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-android: $text"; flush stdout }

@@ -46,6 +46,7 @@
 //! package), and its rule of the reference counts: a struct that a
 //! function of CEF gives has one reference for the caller, and a struct
 //! that the caller gives to CEF passes its reference.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

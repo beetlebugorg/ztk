@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! A browser-style window in ztk: a reference for an app with tabs in the
 #! title bar, an address bar with suggestions, a toolbar that the user

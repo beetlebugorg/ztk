@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: BSD-2-Clause
+/* Copyright (c) 2026 Jeremy Collins
+ * SPDX-License-Identifier: BSD-2-Clause
  * The parts of libztk that only Windows has (ztk#889): Tk_GetHINSTANCE
  * gives the module of the Tk DLL, as _tkinter gives it to
  * GetModuleFileNameW, and Tk_Init opens a Win32 window. The window stays

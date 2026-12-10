@@ -1,4 +1,5 @@
 # ztk::ios: the navigation stack.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # A navigation stack has a navigation bar with the title of the top

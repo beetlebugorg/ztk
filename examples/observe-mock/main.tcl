@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! Observe mock-up: a clickable model of the window panel `ztk observe`.
 #!

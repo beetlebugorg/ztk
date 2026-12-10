@@ -33,6 +33,7 @@
 //! widget is clipped to its parent, so its content gets no layout and no
 //! paint. `layout.setGeom` skips each item whose rectangle is the same,
 //! so such an item gets no paint and no `<Configure>`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

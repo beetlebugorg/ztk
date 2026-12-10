@@ -7,6 +7,7 @@
 //! object of the run-time class `ZtkSearchUpdater` with the `List` as its
 //! data, asks the script `search TEXT` at each change of the text
 //! (`Platform.nativeQuery`), and the script calls `reload`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

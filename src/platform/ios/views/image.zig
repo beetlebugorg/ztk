@@ -15,6 +15,7 @@
 //! change makes it again. The view keeps the height in points in its
 //! `tag`. The constraint has the priority 999, so a hidden view in a
 //! stack, which gets the height 0, breaks no constraint.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

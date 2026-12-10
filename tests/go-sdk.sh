@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the first build of a Go program of ztk as a user does it, in an
 # empty folder (ztk#1854): go mod init, go get of the binding, the

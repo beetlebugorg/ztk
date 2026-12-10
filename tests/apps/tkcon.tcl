@@ -4,6 +4,7 @@
 # of the console.
 # Use: ztk --headless --allow package,clock,event,env,interp tests/apps/tkcon.tcl SRC ?SHOTS?
 # SRC is the folder of the tkcon release (tkcon-2.5).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

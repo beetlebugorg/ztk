@@ -18,6 +18,7 @@
 //! in place of the pipes, so each pipe has no writer, and waits for each
 //! thread to copy what is left and end. Without it, the last lines of a
 //! script that ends with `exit` can be lost.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

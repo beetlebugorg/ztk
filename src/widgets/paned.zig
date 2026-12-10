@@ -25,6 +25,7 @@
 //! drag moves the proxy line, and the release moves the sash. The modern
 //! theme draws a thin line (part `::sash`), and the sash under the pointer
 //! or in a drag fades to the part `::sash-active`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

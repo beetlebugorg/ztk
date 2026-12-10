@@ -29,6 +29,7 @@
 //! WinUI 3 draws text, and the 8-bit alpha texture is the coverage of
 //! the atlas. The COM slots are from `dwrite.h`, `dwrite_1.h`, and
 //! `dwrite_2.h` of the Windows SDK.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

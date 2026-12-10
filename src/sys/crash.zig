@@ -23,6 +23,7 @@
 //! is written first: a broken chain can fault in the walk, and the
 //! process then ends with that text on the error output.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

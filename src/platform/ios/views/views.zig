@@ -65,6 +65,7 @@
 //! empty, so a handle names one view for the life of the app. Each
 //! request runs on the main thread: the interpreter runs there on iOS
 //! (`platform/ios/uikit.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

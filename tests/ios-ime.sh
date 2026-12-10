@@ -9,6 +9,7 @@
 # it must be the insert cursor of the widget, from its `bbox insert`. It
 # needs Xcode.
 # Usage: tests/ios-ime.sh [simulator name]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

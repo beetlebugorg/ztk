@@ -4,6 +4,7 @@
 //! for the text, an `NSURL` for the link, and a file `NSURL` for the
 //! file, in that order. Mail puts the text in the body and attaches the
 //! file. A link that `NSURL` refuses goes as text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const objc = @import("../../sys/objc.zig");

@@ -20,6 +20,7 @@
 //! int, or a boolean. `on` names the widget commands of a call that
 //! the widgets of more than one kind share, for the command reference.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("types.zig");

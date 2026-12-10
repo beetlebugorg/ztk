@@ -24,6 +24,7 @@
 # more than N pages have no call (0 with no -max). CI runs it with the
 # count of today as N, so the count only falls: lower N with each PR
 # that covers a page.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 package require ztcl::json

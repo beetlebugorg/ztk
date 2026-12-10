@@ -22,6 +22,7 @@
 //! The ztk thread calls `locate` and `stop`, and the main thread `fix`
 //! and `permitResult`, so the list of the handles is under a lock.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const ztcl = @import("ztcl");

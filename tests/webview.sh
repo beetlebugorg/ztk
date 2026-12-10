@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the contract of ztk::webview (tests/webview/contract.tcl) with the
 # engine of the system. ztk runs with the headless backend. On Linux, GTK

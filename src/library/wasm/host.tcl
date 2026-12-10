@@ -1,5 +1,6 @@
 # The host of a WebAssembly app: the module `tk` of tk.wit over the
 # commands of Tk, on the engine `ztcl::wasm`.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # `ztk::wasm::run FILE` loads the module, gives it the imports of the

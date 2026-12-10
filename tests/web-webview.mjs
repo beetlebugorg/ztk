@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the engine of ztk::webview in the web build (src/webview/web.zig)
 // in a headless Chromium, with tests/web-webview.html: a web view of

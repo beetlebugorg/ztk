@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes src/platform/wl/keysyms.zig from the X11 keysymdef.h, which has
 # the license of The Open Group (a permissive license, in the output).

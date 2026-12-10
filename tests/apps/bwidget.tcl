@@ -4,6 +4,7 @@
 # types into an entry.
 # Use: ztk --headless --allow package,clock,event,env tests/apps/bwidget.tcl SRC ?SHOTS?
 # SRC is the folder of the BWidget release (bwidget-1.10.1).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

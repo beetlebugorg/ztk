@@ -11,6 +11,7 @@
 //! comes back is data: `observedata.parse` checks it before the panel
 //! shows it.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the page "Debug a form" in a headless Chromium: the form goes
 // live, and the console gives the answer of the page for bug 1. Then

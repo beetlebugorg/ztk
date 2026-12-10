@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the observe panel (ztk top) in ztk --headless:
 # the snapshots of tests/top/fixture.jsonl (recorded from a ztk app with

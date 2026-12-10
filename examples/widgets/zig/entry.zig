@@ -1,4 +1,5 @@
 // The entry example of docs/widgets/entry.md in Zig.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const ztk = @import("ztk");

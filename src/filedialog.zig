@@ -19,6 +19,7 @@
 //! string. `-typevariable` gets the name of the filter that was chosen.
 //! `-message` and `-mustexist` exist for the scripts of Tk: the dialogs of
 //! Windows show no message, and a folder that a dialog gives exists.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

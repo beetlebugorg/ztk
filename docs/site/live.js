@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The live snippets of the docs pages (docs/dev/interactive-docs.md).
 // docs/site/fm/ztk.tcl writes a <figure class="live-demo"> for each

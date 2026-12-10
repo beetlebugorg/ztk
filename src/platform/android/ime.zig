@@ -18,6 +18,7 @@
 //! of ztk. `performEditorAction` and a committed new line are the key
 //! Return.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
