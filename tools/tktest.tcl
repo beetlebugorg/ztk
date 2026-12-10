@@ -191,13 +191,27 @@ proc tcltest::RunTest {name script t} {
     set tt_out {}
     set tt_err {}
     set tt_capture [expr {[dict exists $t want_out] || [dict exists $t want_err]}]
-    if {[catch {uplevel 1 [dict get $t setup]} msg] == 1} {
+    set ::tt_in_test 1
+    set scode [catch {uplevel 1 [dict get $t setup]} msg sopts]
+    if {$scode == 1} {
+        set ::tt_in_test 0
         set tt_capture 0
-        tt_note fail $name "setup: $msg"
+        if {[dict get $sopts -errorcode] eq {TKTEST SHAREDDISPLAY}} {
+            tt_note skip $name sharedDisplay
+        } else {
+            tt_note fail $name "setup: $msg"
+        }
         catch {uplevel 1 [dict get $t cleanup]}
         return
     }
     set code [catch {uplevel 1 $script} actual opts]
+    set ::tt_in_test 0
+    if {$code == 1 && [dict get $opts -errorcode] eq {TKTEST SHAREDDISPLAY}} {
+        set tt_capture 0
+        catch {uplevel 1 [dict get $t cleanup]}
+        tt_note skip $name sharedDisplay
+        return
+    }
     set clean_code [catch {uplevel 1 [dict get $t cleanup]} clean_msg]
     set tt_capture 0
     tt_finish $name $t $code $actual $opts $clean_code $clean_msg
@@ -255,7 +269,27 @@ proc tcltest::loadTestedCommands {args} {
         set text [string map [list $bg "catch {$bg}"] $text]
     }
     uplevel #0 $text
+    # The second app needs the shared headless display, which ztk has on
+    # Linux only (ZTK_HEADLESS_DISPLAY). Elsewhere, as Tk gives each
+    # platform its constraints, the constraint sharedDisplay is false, and
+    # a test that starts a second app with setupbg or dobg is a skip. A
+    # setupbg outside a test, at the top of focus.test, does nothing.
+    tcltest::testConstraint sharedDisplay [expr {$::tcl_platform(os) eq "Linux"}]
+    if {![tcltest::testConstraint sharedDisplay]} {
+        proc ::setupbg args {
+            if {!$::tt_in_test} return
+            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux"
+        }
+        proc ::dobg args {
+            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux"
+        }
+        proc ::cleanupbg args {}
+        # The tests of send need the registry of the shared display, as
+        # they need X in Tk (notAqua).
+        tcltest::testConstraint secureserver 0
+    }
 }
+set tt_in_test 0
 # The interpreter of a child process: the program of tksuite.tcl, ztk
 # with the flags of the run on the same headless display. The constraint
 # stdio is false.
