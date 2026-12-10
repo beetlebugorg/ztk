@@ -616,7 +616,13 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
         };
         const top = c.y + num.pxRound(@as(f64, @floatFromInt(r.y)) - yoff);
         const rect: geom.Rect = .{ .x = c.x + r.x - xoff, .y = top, .w = r.w, .h = r.h };
-        const visible = rect.x + rect.w > c.x and rect.y + rect.h > c.y and rect.x < c.x + c.w and rect.y < c.y + c.h;
+        // A window that shows at the target of a glide is mapped during
+        // the glide, as in Tk, which has no glide: `tkwait visibility`
+        // after `yview end` ends (textWind.test 18.1).
+        const ty = c.y + num.pxRound(@as(f64, @floatFromInt(r.y)) - d.vy.pos);
+        const tx = c.x + r.x - num.pxRound(d.vx.pos);
+        const visible = (rect.x + rect.w > c.x and rect.y + rect.h > c.y and rect.x < c.x + c.w and rect.y < c.y + c.h) or
+            (tx + r.w > c.x and ty + r.h > c.y and tx < c.x + c.w and ty < c.y + c.h);
         _ = layout.setGeom(child, rect, visible and container.mapped);
     }
 }

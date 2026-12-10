@@ -1,0 +1,2 @@
+- text: an insert keeps the text at the top of each view. A top after the insert moves with the text, and a top at the insert stays.
+- text: an embedded window that shows at the end of a glide of the view is mapped during the glide, so `tkwait visibility` after `yview end` ends.

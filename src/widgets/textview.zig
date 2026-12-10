@@ -346,10 +346,12 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
 }
 
 /// The position at the top left of the view, or null when the view shows
-/// the start of the text.
-pub fn topIndex(w: *Widget) ?Pos {
+/// the start of the text, or when its top line is before `line`: an edit
+/// from `line` on leaves the top.
+pub fn topIndex(w: *Widget, line: u32) ?Pos {
     const d = text.data(w);
     if (d.vy.pos <= 0) return null;
+    if (lineAt(w, @intFromFloat(@round(d.vy.pos))) < line) return null;
     const c = text.content(w);
     return nearest(w, c.x, c.y);
 }

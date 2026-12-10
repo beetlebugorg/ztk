@@ -789,7 +789,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     const tops: []?Pos = w.app.gpa.alloc(?Pos, ps.len) catch none[0..];
     defer w.app.gpa.free(tops);
     for (tops, ps[0..tops.len]) |*t, p| {
-        t.* = textview.topIndex(p);
+        t.* = textview.topIndex(p, a.line);
         if (t.*) |tp| {
             if (!tp.lt(z)) t.* = if (tp.line == z.line) .{ .line = a.line, .ch = a.ch + tp.ch - z.ch } else .{ .line = tp.line - (z.line - a.line), .ch = tp.ch } else if (!tp.lt(a)) t.* = a;
         }
@@ -825,12 +825,30 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     // newline) takes no text, as in Tk.
     if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
     const p = if (at.line >= d.buf.lineCount()) d.buf.last() else at;
+    // Each view keeps the text at its top: a top after the insert moves
+    // with the text, and a top at the insert stays (text.test 18.4, 18.6).
+    const ps = peers(w);
+    var none = [0]?Pos{};
+    const tops: []?Pos = w.app.gpa.alloc(?Pos, ps.len) catch none[0..];
+    defer w.app.gpa.free(tops);
+    for (tops, ps[0..tops.len]) |*t, v| {
+        t.* = textview.topIndex(v, p.line);
+        if (t.*) |tp| if (tp.lt(p)) {
+            t.* = null;
+        };
+    }
+    _ = data(w);
     // A text inside the selection makes the selection longer.
     const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
     if (in_sel) textbind.selectionChanged(w);
     textembed.shiftInsert(w, p, e);
     textview.noteEdit(w, p.line, 1, e.line - p.line + 1);
+    for (tops, ps[0..tops.len]) |t, v| if (t) |tp| {
+        const n: Pos = if (tp.eql(p)) tp else if (tp.line == p.line) .{ .line = e.line, .ch = e.ch + tp.ch - p.ch } else .{ .line = tp.line + (e.line - p.line), .ch = tp.ch };
+        textview.setTop(v, n);
+    };
+    _ = data(w);
     setModified(w, true);
     return e;
 }
