@@ -293,7 +293,9 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
         4, 5 => {
             var r: [4]f64 = undefined;
             for (0..4) |i| r[i] = try dist(w, it, argv[1 + i]);
-            if (r[0] > r[2] or r[1] > r[3]) return it.fail("area specified is invalid", .{});
+            // The corners in either order, as FindArea of generic/tkCanvas.c.
+            if (r[0] > r[2]) std.mem.swap(f64, &r[0], &r[2]);
+            if (r[1] > r[3]) std.mem.swap(f64, &r[1], &r[3]);
             const cands = near(w, a, r, .point);
             var oi6 = d.order.iterator();
             var ci: usize = 0;
@@ -368,6 +370,7 @@ fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, sta
 }
 
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
+    if ((item.type == .rectangle or item.type == .oval) and item.style.attr.transform == null) return rectOvalArea(w, item, r) >= 0;
     const b = itemBox(w, item) orelse return false;
     if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
     // A line or a polygon: a sample grid of the area must be near the shape.
@@ -382,6 +385,72 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
         },
         else => return true,
     }
+}
+
+/// The area test of a rectangle or an oval with no transform, as
+/// RectToArea and OvalToArea of generic/tkRectOval.c: 1 when the area
+/// holds the whole item, 0 when it overlaps it, and -1 when it misses it.
+/// The outline adds half its width on each side, and the hole of an item
+/// with an outline and no fill is outside it.
+fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
+    const a = &item.style.attr;
+    const k = items.corners(item.coords());
+    const h: f64 = if (a.outline != null) shownWidth(w, item) / 2 else 0;
+    const hollow = a.fill == null and a.outline != null;
+    if (item.type == .rectangle) {
+        if (r[2] <= k[0] - h or r[0] >= k[2] + h or r[3] <= k[1] - h or r[1] >= k[3] + h) return -1;
+        if (hollow and r[0] >= k[0] + h and r[1] >= k[1] + h and r[2] <= k[2] - h and r[3] <= k[3] - h) return -1;
+        if (r[0] <= k[0] - h and r[1] <= k[1] - h and r[2] >= k[2] + h and r[3] >= k[3] + h) return 1;
+        return 0;
+    }
+    const res = ovalToArea(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, r);
+    if (res == 0 and hollow) {
+        const cx = (k[0] + k[2]) / 2;
+        const cy = (k[1] + k[3]) / 2;
+        const rw = (k[2] - k[0]) / 2 - h;
+        const rh = (k[3] - k[1]) / 2 - h;
+        const sq = struct {
+            fn f(v: f64) f64 {
+                return v * v;
+            }
+        }.f;
+        const x1 = sq((r[0] - cx) / rw);
+        const x2 = sq((r[2] - cx) / rw);
+        const y1 = sq((r[1] - cy) / rh);
+        const y2 = sq((r[3] - cy) / rh);
+        if (x1 + y1 < 1 and x1 + y2 < 1 and x2 + y1 < 1 and x2 + y2 < 1) return -1;
+    }
+    return res;
+}
+
+/// TkOvalToArea of generic/tkTrig.c: the oval in the box `o` against the
+/// area `r`, with the result of `rectOvalArea`.
+fn ovalToArea(o: [4]f64, r: [4]f64) i32 {
+    if (r[0] <= o[0] and r[2] >= o[2] and r[1] <= o[1] and r[3] >= o[3]) return 1;
+    if (r[2] < o[0] or r[0] > o[2] or r[3] < o[1] or r[1] > o[3]) return -1;
+    const cx = (o[0] + o[2]) / 2;
+    const cy = (o[1] + o[3]) / 2;
+    const rx = (o[2] - o[0]) / 2;
+    const ry = (o[3] - o[1]) / 2;
+    // The top and the bottom edges of the area, at the row nearest the center.
+    var dy = r[1] - cy;
+    if (dy < 0) dy = @max(cy - r[3], 0);
+    dy /= ry;
+    dy *= dy;
+    for ([_]f64{ r[0], r[2] }) |x| {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy <= 1) return 0;
+    }
+    // The left and the right edges, at the column nearest the center.
+    var dx = r[0] - cx;
+    if (dx < 0) dx = @max(cx - r[2], 0);
+    dx /= rx;
+    dx *= dx;
+    for ([_]f64{ r[1], r[3] }) |y| {
+        const d2 = (y - cy) / ry;
+        if (dx + d2 * d2 < 1) return 0;
+    }
+    return -1;
 }
 
 /// The width of the outline that an item shows now.
