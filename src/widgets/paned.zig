@@ -562,7 +562,8 @@ fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Pane {
     const it = w.app.it;
     // The pane leaves its old manager first: that manager may be the
     // one that holds `w` as a container, as when pack took the pane.
-    if (c.manager) |m| if (m != &manager) m.forget(c);
+    // Another panedwindow lets go of it too (panedwindow-23.30a).
+    if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
     if (w.container_manager != &manager) {
         try layout.claim(w, &manager);
         w.container_manager = &manager;
