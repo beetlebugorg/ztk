@@ -59,10 +59,10 @@ pub fn isSvg(bytes: []const u8) bool {
 
 // ---- Geometry ----
 
-const Pt = struct { x: f32, y: f32 };
+pub const Pt = struct { x: f32, y: f32 };
 
 /// An affine transform: x' = a x + c y + e, y' = b x + d y + f.
-const Mat = struct {
+pub const Mat = struct {
     a: f32 = 1,
     b: f32 = 0,
     c: f32 = 0,
@@ -70,12 +70,12 @@ const Mat = struct {
     e: f32 = 0,
     f: f32 = 0,
 
-    fn apply(m: Mat, p: Pt) Pt {
+    pub fn apply(m: Mat, p: Pt) Pt {
         return .{ .x = m.a * p.x + m.c * p.y + m.e, .y = m.b * p.x + m.d * p.y + m.f };
     }
 
     /// m then n: the transform of n applied after m.
-    fn then(m: Mat, n: Mat) Mat {
+    pub fn then(m: Mat, n: Mat) Mat {
         return .{
             .a = n.a * m.a + n.c * m.b,
             .b = n.b * m.a + n.d * m.b,
@@ -87,18 +87,18 @@ const Mat = struct {
     }
 
     /// The scale of a length: the square root of the area factor.
-    fn scale(m: Mat) f32 {
+    pub fn scale(m: Mat) f32 {
         return @sqrt(@abs(m.a * m.d - m.b * m.c));
     }
 };
 
-const Paint = union(enum) { none, color: [4]f32 };
-const Cap = enum { butt, round, square };
-const Join = enum { miter, round, bevel };
-const Rule = enum { nonzero, evenodd };
+pub const Paint = union(enum) { none, color: [4]f32 };
+pub const Cap = enum { butt, round, square };
+pub const Join = enum { miter, round, bevel };
+pub const Rule = enum { nonzero, evenodd };
 
 /// The properties that a child takes from its parent.
-const Style = struct {
+pub const Style = struct {
     fill: Paint = .{ .color = .{ 0, 0, 0, 1 } },
     stroke: Paint = .none,
     stroke_width: f32 = 1,
@@ -351,12 +351,12 @@ const Parser = struct {
 };
 
 /// The attributes of a tag: pairs of name and value.
-const Attrs = struct {
+pub const Attrs = struct {
     names: [64][]const u8 = undefined,
     values: [64][]const u8 = undefined,
     n: usize = 0,
 
-    fn get(a: *const Attrs, name: []const u8) ?[]const u8 {
+    pub fn get(a: *const Attrs, name: []const u8) ?[]const u8 {
         for (a.names[0..a.n], a.values[0..a.n]) |k, v| if (std.mem.eql(u8, k, name)) return v;
         return null;
     }
@@ -386,7 +386,7 @@ fn number(s: []const u8) ?struct { v: f32, n: usize } {
 }
 
 /// A length in px, with its unit.
-fn length(s: []const u8, dpi: f32) ?f32 {
+pub fn length(s: []const u8, dpi: f32) ?f32 {
     const t = std.mem.trim(u8, s, " \t\r\n");
     const num = number(t) orelse return null;
     const unit = std.mem.trim(u8, t[num.n..], " ");
@@ -395,7 +395,7 @@ fn length(s: []const u8, dpi: f32) ?f32 {
 }
 
 /// The numbers of a list such as a viewBox or the points of a polygon.
-fn numbers(s: []const u8, out: []f32) usize {
+pub fn numbers(s: []const u8, out: []f32) usize {
     var i: usize = 0;
     var n: usize = 0;
     while (i < s.len and n < out.len) {
@@ -534,7 +534,7 @@ fn styleOf(parent: Style, attrs: *const Attrs) Style {
     return st;
 }
 
-fn attrNum(attrs: *const Attrs, name: []const u8) f32 {
+pub fn attrNum(attrs: *const Attrs, name: []const u8) f32 {
     return length(attrs.get(name) orelse return 0, 96) orelse 0;
 }
 
@@ -829,6 +829,71 @@ fn nextTag(p: *Parser, attrs: *Attrs) Error!?struct { name: []const u8, close: b
 }
 
 /// The image of the SVG text `bytes`. The caller frees `pixels` with `gpa`.
+/// The size of a document and the transform of its root: the `viewBox`
+/// to the size, centered, at the scale 1.
+pub const Root = struct { width: f32, height: f32, m: Mat };
+
+/// Walks the elements of a document in order, with the style of each
+/// (its own and its parents'), for a reader of the shapes. `take` gets
+/// each element that is not `svg` or `g`, and gives true when it used
+/// it; an element with children that it did not use is skipped with
+/// them, as `decode` skips them.
+pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, comptime take: fn (@TypeOf(ctx), []const u8, *const Attrs, Style) anyerror!bool) !Root {
+    var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = dpi };
+    defer p.deinit();
+    var attrs: Attrs = .{};
+    while (true) {
+        const tag = (try nextTag(&p, &attrs)) orelse return error.BadImage;
+        if (!tag.close and std.mem.eql(u8, tag.name, "svg")) break;
+    }
+    var vb: [4]f32 = undefined;
+    const has_vb = if (attrs.get("viewBox")) |v| numbers(v, &vb) == 4 and vb[2] > 0 and vb[3] > 0 else false;
+    var w0 = if (attrs.get("width")) |v| length(v, dpi) else null;
+    var h0 = if (attrs.get("height")) |v| length(v, dpi) else null;
+    if (w0 == null and h0 == null and has_vb) {
+        w0 = vb[2];
+        h0 = vb[3];
+    } else if (w0 == null and has_vb) {
+        w0 = h0.? * vb[2] / vb[3];
+    } else if (h0 == null and has_vb) {
+        h0 = w0.? * vb[3] / vb[2];
+    }
+    const bw = w0 orelse 100;
+    const bh = h0 orelse 100;
+    if (!(bw > 0 and bh > 0)) return error.BadImage;
+    var root: Mat = .{};
+    if (has_vb) {
+        const s = @min(bw / vb[2], bh / vb[3]);
+        root = .{ .a = s, .d = s, .e = (bw - vb[2] * s) / 2 - vb[0] * s, .f = (bh - vb[3] * s) / 2 - vb[1] * s };
+    }
+    var top = styleOf(.{}, &attrs);
+    top.m = top.m.then(root);
+    try p.stack.append(gpa, top);
+    while (try nextTag(&p, &attrs)) |tag| {
+        if (tag.close) {
+            if (p.skip > 0) {
+                p.skip -= 1;
+                continue;
+            }
+            if (p.stack.items.len > 1) _ = p.stack.pop();
+            if (std.mem.eql(u8, tag.name, "svg") and p.stack.items.len <= 1) break;
+            continue;
+        }
+        if (p.skip > 0) {
+            if (!tag.empty) p.skip += 1;
+            continue;
+        }
+        const parent = p.stack.items[p.stack.items.len - 1];
+        if (std.mem.eql(u8, tag.name, "g") or std.mem.eql(u8, tag.name, "svg")) {
+            if (!tag.empty) try p.stack.append(gpa, styleOf(parent, &attrs));
+            continue;
+        }
+        const used = try take(ctx, tag.name, &attrs, styleOf(parent, &attrs));
+        if (!tag.empty and !used) p.skip = 1;
+    }
+    return .{ .width = bw, .height = bh, .m = root };
+}
+
 pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Image {
     var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = opts.dpi };
     defer p.deinit();

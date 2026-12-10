@@ -24,6 +24,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const Value = ztcl.Value;
@@ -204,6 +205,7 @@ fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, oute
 /// the items in the area, which is the scroll region by default, or the
 /// box of all items when the canvas has no scroll region.
 pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    if (args.len >= 1 and std.mem.eql(u8, try it.str(args[0]), "import")) return importCommand(w, it, args[1..]);
     const a = try readArea(w, it, args, false);
     const gpa = w.app.gpa;
     var inner: draw.Picture = .{};
@@ -234,4 +236,60 @@ pub fn pdfCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
         return Value.empty;
     }
     return data;
+}
+
+fn hexColor(a: std.mem.Allocator, c: [4]f32) ![]u8 {
+    const b = struct {
+        fn f(x: f32) u8 {
+            return @intFromFloat(@round(std.math.clamp(x, 0, 1) * 255));
+        }
+    }.f;
+    return std.fmt.allocPrint(a, "#{x:0>2}{x:0>2}{x:0>2}", .{ b(c[0]), b(c[1]), b(c[2]) });
+}
+
+/// `CANVAS svg import DATA ?-tags TAGS?`: a path item for each shape of
+/// the SVG document DATA (`draw/svgread.zig`), from the bottom to the top,
+/// at the coordinates of the document in canvas units. Gives the new ids.
+fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    if (args.len != 1 and args.len != 3) return it.fail("wrong # args: should be \"{s} svg import data ?-tags tags?\"", .{w.path});
+    var tags: ?Value = null;
+    if (args.len == 3) {
+        const opt = try it.str(args[1]);
+        if (!std.mem.eql(u8, opt, "-tags")) return it.fail("bad option \"{s}\": must be -tags", .{opt});
+        tags = args[2];
+    }
+    const svgread = @import("../draw/svgread.zig");
+    const pathdata = @import("../draw/pathdata.zig");
+    const gpa = w.app.gpa;
+    const doc = svgread.read(gpa, try it.str(args[0])) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the data is not an SVG document", .{});
+    defer doc.deinit(gpa);
+    const a = it.alloc();
+    const create = @import("create.zig");
+    var ids: std.ArrayListUnmanaged(Value) = .empty;
+    for (doc.shapes) |sh| {
+        var words: std.ArrayListUnmanaged(Value) = .empty;
+        const data = pathdata.format(a, sh.segs) catch return error.OutOfMemory;
+        try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "path" }, .{ .str = data } });
+        const fill: []const u8 = if (sh.fill) |c| try hexColor(a, c) else "";
+        const stroke: []const u8 = if (sh.stroke) |c| try hexColor(a, c) else "";
+        try words.appendSlice(a, &.{ .{ .str = "-fill" }, .{ .str = fill }, .{ .str = "-outline" }, .{ .str = stroke } });
+        if (sh.stroke != null) try words.appendSlice(a, &.{ .{ .str = "-width" }, .{ .str = try options.formatDouble(a, sh.width) } });
+        const fa = (if (sh.fill) |c| c[3] else 1) * sh.fill_opacity;
+        const sa = (if (sh.stroke) |c| c[3] else 1) * sh.stroke_opacity;
+        if (fa < 1) try words.appendSlice(a, &.{ .{ .str = "-fillopacity" }, .{ .str = try options.formatDouble(a, fa) } });
+        if (sa < 1) try words.appendSlice(a, &.{ .{ .str = "-strokeopacity" }, .{ .str = try options.formatDouble(a, sa) } });
+        if (sh.opacity < 1) try words.appendSlice(a, &.{ .{ .str = "-opacity" }, .{ .str = try options.formatDouble(a, sh.opacity) } });
+        if (sh.evenodd) try words.appendSlice(a, &.{ .{ .str = "-fillrule" }, .{ .str = "evenodd" } });
+        if (sh.cap != .butt) try words.appendSlice(a, &.{ .{ .str = "-capstyle" }, .{ .str = if (sh.cap == .round) "round" else "projecting" } });
+        if (sh.join != .miter) try words.appendSlice(a, &.{ .{ .str = "-joinstyle" }, .{ .str = @tagName(sh.join) } });
+        const m = sh.m;
+        if (!(m.a == 1 and m.b == 0 and m.c == 0 and m.d == 1 and m.e == 0 and m.f == 0)) {
+            var mv: [6]Value = undefined;
+            for ([_]f64{ m.a, m.b, m.c, m.d, m.e, m.f }, &mv) |x, *o| o.* = .{ .str = try options.formatDouble(a, x) };
+            try words.appendSlice(a, &.{ .{ .str = "-transform" }, try ztcl.value.newList(a, &mv) });
+        }
+        if (tags) |t| try words.appendSlice(a, &.{ .{ .str = "-tags" }, t });
+        try ids.append(a, try create.createItem(w, it, words.items));
+    }
+    return ztcl.value.wrapList(a, ids.items);
 }

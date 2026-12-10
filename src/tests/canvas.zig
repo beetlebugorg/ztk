@@ -2261,6 +2261,21 @@ test "canvas: pdf writes a page of vectors in the area" {
     try t.expectEqualStrings("the area is empty", try h.evalError("canvas .e; .e pdf"));
 }
 
+test "canvas: svg import makes path items with the styles and the transforms" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c");
+    const doc = "<svg width='40' height='20' viewBox='0 0 20 10'><g transform='translate(1 1)' stroke='blue'><circle cx='3' cy='3' r='2' fill='red' opacity='.5'/></g><polygon points='10,0 14,0 12,4' fill-rule='evenodd'/><text>x</text></svg>";
+    try t.expectEqualStrings("1 2", try h.eval(".c svg import {" ++ doc ++ "} -tags art"));
+    try t.expectEqualStrings("#ff0000", try h.eval(".c itemcget 1 -fill"));
+    try t.expectEqualStrings("0.5 {2.0 0.0 0.0 2.0 2.0 2.0} art", try h.eval("list [.c itemcget 1 -opacity] [.c itemcget 1 -transform] [.c gettags 1]"));
+    try t.expectEqualStrings("#0000ff", try h.eval(".c itemcget 1 -outline"));
+    try t.expectEqualStrings("evenodd {M 10 0 L 14 0 L 12 4 Z}", try h.eval("list [.c itemcget 2 -fillrule] [.c itemcget 2 -d]"));
+    try t.expectEqualStrings("the data is not an SVG document", try h.evalError(".c svg import {<p/>}"));
+    try t.expectEqualStrings("bad option \"-at\": must be -tags", try h.evalError(".c svg import {<svg/>} -at 1"));
+}
+
 test "canvas: svg writes the items as vectors in the area" {
     var h: Harness = undefined;
     try h.init();
