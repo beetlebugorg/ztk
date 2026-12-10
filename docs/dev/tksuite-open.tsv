@@ -968,9 +968,6 @@ frame.test	fail	frame-14.1	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.2	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.3	1	bug	a difference from wish with no rule
 frame.test	fail	frame-14.5	1	bug	a difference from wish with no rule
-grab.test	fail	grab-1.2	1	message	the error message differs from wish
-grab.test	fail	grab-1.3	1	message	the error message differs from wish
-grab.test	fail	grab-1.5	1	message	the error message differs from wish
 grab.test	fail	grab-1.9	1	message	wish gives an error and ztk does not
 grab.test	fail	grab-1.16	1	message	the error message differs from wish
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
@@ -979,11 +976,8 @@ grid.test	fail	grid-6.6	1	bug	a difference from wish with no rule
 grid.test	fail	grid-6.7	1	bug	a difference from wish with no rule
 grid.test	fail	grid-6.8	1	bug	a difference from wish with no rule
 grid.test	fail	grid-6.9	1	bug	a difference from wish with no rule
-grid.test	fail	grid-9.3	1	message	the error message differs from wish
 grid.test	fail	grid-9.6	1	message	wish gives an error and ztk does not
-grid.test	fail	grid-10.4	1	message	the error message differs from wish
 grid.test	fail	grid-10.20	1	bug	a difference from wish with no rule
-grid.test	fail	grid-10.21	1	message	the error message differs from wish
 grid.test	fail	grid-10.27	1	message	wish gives an error and ztk does not
 grid.test	fail	grid-10.28	1	message	wish gives an error and ztk does not
 grid.test	fail	grid-10.33	1	message	the error message differs from wish
@@ -1409,7 +1403,7 @@ option.test	fail	option-13.4	1	bug	a difference from wish with no rule
 option.test	fail	option-13.5	1	bug	a difference from wish with no rule
 option.test	fail	option-13.6	1	bug	a difference from wish with no rule
 option.test	fail	option-13.7	1	bug	a difference from wish with no rule
-option.test	skip	option-15.3	1	feature	a constraint that is false in ztk and true in wish
+option.test	fail	option-15.3	1	bug	a difference from wish with no rule
 option.test	fail	option-15.7	1	bug	a difference from wish with no rule
 option.test	fail	option-15.10	1	message	the error message differs from wish
 option.test	fail	option-15.11	1	bug	a difference from wish with no rule
@@ -1564,8 +1558,6 @@ scale.test	skip	scale-10.1	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-10.2	1	fonts	the metrics of the fonts of an X server
 scale.test	fail	scale-11.1	1	bug	a difference from wish with no rule
 scale.test	fail	scale-13.1	1	bug	a difference from wish with no rule
-scale.test	fail	scale-15.3	1	message	wish gives an error and ztk does not
-scale.test	fail	scale-15.5	1	message	wish gives an error and ztk does not
 scale.test	fail	scale-15.7	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.4	1	bug	a difference from wish with no rule
 scale.test	fail	scale-20.6	1	bug	a difference from wish with no rule
@@ -1636,22 +1628,11 @@ select.test	skip	select-3.10	1	platform	a property of a real X11 display: a seco
 select.test	skip	select-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-4.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-4.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-select.test	fail	select-5.10	1	bug	a difference from wish with no rule
 select.test	skip	select-5.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-7.1	1	tcl	tcltest skips it in wish too
-select.test	fail	select-9.1	1	bug	a difference from wish with no rule
-select.test	fail	select-9.2	1	bug	a difference from wish with no rule
-select.test	fail	select-9.3	1	bug	a difference from wish with no rule
-select.test	fail	select-9.4	1	bug	a difference from wish with no rule
-select.test	fail	select-10.2	1	bug	a difference from wish with no rule
-select.test	fail	select-10.4	1	bug	a difference from wish with no rule
-select.test	fail	select-10.5	1	bug	a difference from wish with no rule
-select.test	fail	select-11.1	1	bug	a difference from wish with no rule
-select.test	fail	select-12.1	1	bug	a difference from wish with no rule
-select.test	fail	select-12.4	1	bug	a difference from wish with no rule
 select.test	skip	select-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-1.1	1	internals	a C test command of the Tk test binary
 send.test	skip	send-1.2	1	internals	a C test command of the Tk test binary
@@ -1678,9 +1659,7 @@ send.test	skip	send-7.1	1	internals	a C test command of the Tk test binary
 send.test	skip	send-7.2	1	internals	a C test command of the Tk test binary
 send.test	skip	send-7.3	1	internals	a C test command of the Tk test binary
 send.test	skip	send-7.4	1	internals	a C test command of the Tk test binary
-send.test	fail	send-8.1	1	bug	a difference from wish with no rule
 send.test	skip	send-8.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	fail	send-8.9	1	bug	a difference from wish with no rule
 send.test	skip	send-8.11	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.12	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.13	1	internals	a C test command of the Tk test binary
@@ -1688,7 +1667,6 @@ send.test	skip	send-8.14	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.15	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.16	1	internals	a C test command of the Tk test binary
 send.test	skip	send-8.17	1	tcl	tcltest skips it in wish too
-send.test	fail	send-8.18	1	bug	a difference from wish with no rule
 send.test	skip	send-9.1	1	internals	a C test command of the Tk test binary
 send.test	skip	send-9.2	1	internals	a C test command of the Tk test binary
 send.test	skip	send-9.3	1	internals	a C test command of the Tk test binary
@@ -1714,9 +1692,6 @@ send.test	skip	send-10.19	1	internals	a C test command of the Tk test binary
 send.test	skip	send-11.1	1	internals	a C test command of the Tk test binary
 send.test	skip	send-11.2	1	internals	a C test command of the Tk test binary
 send.test	skip	send-12.1	1	internals	a C test command of the Tk test binary
-send.test	fail	send-12.2	1	bug	a difference from wish with no rule
-send.test	fail	send-13.1	1	bug	a difference from wish with no rule
-send.test	fail	send-13.2	1	bug	a difference from wish with no rule
 send.test	skip	send-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-15.1	1	internals	a C test command of the Tk test binary
 spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
@@ -1965,13 +1940,9 @@ textWind.test	fail	textWind-10.13	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-10.14	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-10.15	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-11.1	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-11.4	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-11.5	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-13.3	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-13.7	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-14.1	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-14.3	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-14.4	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-15.2	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-16.1	1	bug	a difference from wish with no rule
 textWind.test	fail	textWind-16.2	1	bug	a difference from wish with no rule
@@ -2057,7 +2028,6 @@ unixMenu.test	skip	unixMenu-24.1	1	internals	a C test command of the Tk test bin
 unixMenu.test	fail	unixMenu-25.5	1	feature	a procedure of the library of Tk that ztk does not have
 unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
-unixSelect.test	fail	unixSelect-1.2	1	bug	a difference from wish with no rule
 unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.1	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.2	1	bug	a difference from wish with no rule
@@ -2587,7 +2557,6 @@ winWm.test	skip	winWm-8.2	1	platform	a constraint of Windows or Aqua
 winWm.test	skip	winWm-9.0	1	platform	a constraint of Windows or Aqua
 winWm.test	skip	winWm-9.1	1	platform	a constraint of Windows or Aqua
 winWm.test	fail	winWm-9.2	1	tcl	real wish fails it too
-window.test	fail	window-2.12	1	bug	a difference from wish with no rule
 window.test	skip	window-3.1	1	internals	a C test command of the Tk test binary
 window.test	skip	window-3.2	1	internals	a C test command of the Tk test binary
 window.test	skip	window-4.1	1	internals	a C test command of the Tk test binary
@@ -2656,42 +2625,8 @@ wm.test	skip	wm-iconify-2.4.1	1	platform	a constraint of Windows or Aqua
 wm.test	fail	wm-iconify-2.4.2	1	message	the error message differs from wish
 wm.test	skip	wm-iconphoto-1.5.1	1	platform	a constraint of Windows or Aqua
 wm.test	fail	wm-iconphoto-1.5.2	1	bug	a difference from wish with no rule
-wm.test	fail	wm-maxsize-1.7	1	bug	a difference from wish with no rule
-wm.test	fail	wm-maxsize-2.1	1	bug	a difference from wish with no rule
-wm.test	fail	wm-maxsize-2.2	1	bug	a difference from wish with no rule
-wm.test	fail	wm-maxsize-2.3	1	bug	a difference from wish with no rule
-wm.test	fail	wm-maxsize-2.4	1	bug	a difference from wish with no rule
-wm.test	fail	wm-minsize-2.1	1	bug	a difference from wish with no rule
-wm.test	fail	wm-minsize-2.2	1	bug	a difference from wish with no rule
-wm.test	fail	wm-minsize-2.3	1	bug	a difference from wish with no rule
-wm.test	fail	wm-minsize-2.4	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-1.2	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.3	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.4	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.6	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.8	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.9	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.10	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-1.11	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-2.2	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-2.3	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-2.4	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-2.5	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-3.1	1	tcl	real wish fails it too
-wm.test	fail	wm-stackorder-3.3	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-3.4	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-3.5	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-3.6	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-3.7	1	bug	a difference from wish with no rule
 wm.test	fail	wm-stackorder-3.8	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-4.1	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-4.2	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-4.3	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-4.4	1	feature	a command, a subcommand, or an option that ztk does not have
-wm.test	fail	wm-stackorder-5.1	1	bug	a difference from wish with no rule
-wm.test	fail	wm-stackorder-5.2	1	feature	a command, a subcommand, or an option that ztk does not have
 wm.test	skip	wm-stackorder-5.2.1	1	platform	a constraint of Windows or Aqua
-wm.test	fail	wm-stackorder-5.3	1	feature	a command, a subcommand, or an option that ztk does not have
 wm.test	fail	wm-stackorder-6.1	1	bug	a difference from wish with no rule
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -2711,33 +2646,7 @@ ttk/entry.test	fail	entry-6.2	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-8.1	1	bug	a difference from wish with no rule
 ttk/entry.test	fail	entry-8.2	1	message	wish gives an error and ztk does not
 ttk/image.test	fail	image-1.1	1	message	wish gives an error and ztk does not
-ttk/notebook.test	fail	notebook-1.4	1	message	the error message differs from wish
-ttk/notebook.test	fail	notebook-6.1	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.3	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.4	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.5	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.6	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.7	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.8	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.9	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.10	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-6.11	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.1	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.2	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.3	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.4	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.5	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.6	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.7a	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.7b	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.7c	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.7d	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-7.8a	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-1817596-3	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-1343984-2	1	bug	a difference from wish with no rule
 ttk/notebook.test	fail	notebook-198376af5a	1	bug	a difference from wish with no rule
-ttk/notebook.test	fail	notebook-9.1	1	message	the error message differs from wish
-ttk/notebook.test	fail	notebook-9.2	1	message	the error message differs from wish
 ttk/panedwindow.test	fail	panedwindow-1.5	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-1.6	1	bug	a difference from wish with no rule
 ttk/panedwindow.test	fail	panedwindow-3.1	1	message	wish gives an error and ztk does not
