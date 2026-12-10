@@ -169,6 +169,23 @@ pub fn checkLabelWidget(w: *const Widget, it: *ztcl.Interp, text: []const u8) zt
     if (!ok) return failCode(it, "TK GEOMETRY HIERARCHY", null, "can't use {s} as label in this frame", .{text});
 }
 
+/// Checks the `-labelwidget` of a `ttk::labelframe` as Ttk_Maintainable
+/// of Tk's generic/ttk/ttkManager.c does, with its message.
+pub fn checkTtkLabelWidget(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    if (text.len == 0) return;
+    const lw = w.app.find(text) orelse return failCode(it, "TK LOOKUP WINDOW", text, "bad window path name \"{s}\"", .{text});
+    const ok = blk: {
+        if (lw == w or lw.isToplevel()) break :blk false;
+        var a: ?*const Widget = w;
+        while (a) |x| : (a = x.parent) {
+            if (x == lw.parent) break :blk true;
+            if (x.isToplevel()) break :blk false;
+        }
+        break :blk false;
+    };
+    if (!ok) return failCode(it, "TTK GEOMETRY MAINTAINABLE", null, "can't add {s} as slave of {s}", .{ text, w.path });
+}
+
 /// A number with an optional unit: c (centimeter), i (inch), m
 /// (millimeter), p (point). `scaling` is logical pixels for each point.
 /// The result is rounded, and limited to +-2^24.

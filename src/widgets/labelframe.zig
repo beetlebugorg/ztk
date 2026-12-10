@@ -10,6 +10,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const layout = @import("../layout.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
@@ -53,7 +54,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
 };
 
-pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .paint = paintFrame, .extra_insets = extraInsets };
+pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .paint = paintFrame, .extra_insets = extraInsets, .arrange_extra = arrangeLabel, .deinit = deinit };
 
 fn text(w: *const Widget) []const u8 {
     const s = options.get(w, "-text");
@@ -73,13 +74,140 @@ fn labelStyle(w: *Widget) style_mod.Style {
     return st;
 }
 
-/// The size of the title with its insets, or zero with no title.
+/// The size of the title with its insets, or zero with no title. The
+/// title is the widget of `-labelwidget`, else the text.
 fn titleSize(w: *Widget) geom.Size {
-    if (text(w).len == 0) return .{ .w = 0, .h = 0 };
+    const lw = labelWidget(w);
+    if (lw == null and text(w).len == 0) return .{ .w = 0, .h = 0 };
     const st = labelStyle(w);
     const ins = paint.insets(&st);
-    const ts = paint.textSize(w.app, text(w), st.font);
+    const ts = if (lw) |c| c.req else paint.textSize(w.app, text(w), st.font);
     return .{ .w = ts.w + ins.horizontal(), .h = ts.h + ins.vertical() };
+}
+
+// ---- The widget of -labelwidget ----
+//
+// As in Tk (LabelframePlaceContent of generic/ttk/ttkFrame.c, tag
+// core-8-6-16), the labelframe is the geometry
+// manager of its label widget: `winfo manager` gives `labelframe`, the
+// widget goes in the place of the text, and the frame forgets it when
+// another manager takes it or when it is deleted.
+
+pub const label_manager: layout.Manager = .{
+    .name = "labelframe",
+    .measure = noop,
+    .arrange = noop,
+    .forget = forgetLabel,
+    .release = noop,
+    .container_of = frameOf,
+};
+
+fn noop(_: *Widget) void {}
+
+fn frameOf(c: *const Widget) ?*Widget {
+    return @ptrCast(@alignCast(c.manager_data orelse return null));
+}
+
+/// The widget of `-labelwidget` that the frame manages, or null.
+pub fn labelWidget(w: *const Widget) ?*Widget {
+    const name = options.get(w, "-labelwidget").text;
+    if (name.len == 0) return null;
+    const c = w.app.find(name) orelse return null;
+    if (c.manager != &label_manager or frameOf(c) != w) return null;
+    return c;
+}
+
+/// Another manager takes the label widget, or it is deleted: the frame
+/// lets it go and clears its `-labelwidget`.
+fn forgetLabel(c: *Widget) void {
+    const f = frameOf(c) orelse return;
+    c.manager = null;
+    c.manager_data = null;
+    if (!f.alive()) return;
+    options.setOne(f, f.app.it, options.index(f, "-labelwidget"), "", .{ .style = false, .measure = true, .layout = true, .paint = true }) catch {};
+}
+
+/// Manages the widget of `-labelwidget` after a change of the option, and
+/// lets go of the one before.
+fn setLabel(w: *Widget) void {
+    const name = options.get(w, "-labelwidget").text;
+    const new: ?*Widget = if (name.len > 0) w.app.find(name) else null;
+    var vi = w.app.widgets.valueIterator();
+    while (vi.next()) |cp| {
+        const c = cp.*;
+        if (c == new or c.manager != &label_manager or frameOf(c) != w) continue;
+        c.manager = null;
+        c.manager_data = null;
+        layout.setMapped(c, false);
+    }
+    if (new) |c| if (c.manager != &label_manager or frameOf(c) != w) {
+        if (c.manager) |m| m.forget(c);
+        c.manager = &label_manager;
+        c.manager_data = w;
+        raiseAbove(c, w);
+    };
+    w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// Puts the label widget just above the frame, or above the ancestor of
+/// the frame that is its sibling, in the stacking order, as
+/// RaiseLabelWidget of ttkFrame.c does.
+fn raiseAbove(c: *Widget, w: *Widget) void {
+    const parent = c.parent orelse return;
+    var sib: ?*Widget = w;
+    while (sib) |x| : (sib = x.parent) if (x.parent == parent) break;
+    const s = sib orelse return;
+    if (s == c) return;
+    const list = &parent.children;
+    const from = std.mem.indexOfScalar(*Widget, list.items, c) orelse return;
+    _ = list.orderedRemove(from);
+    const k = std.mem.indexOfScalar(*Widget, list.items, s).?;
+    list.insertAssumeCapacity(k + 1, c);
+}
+
+/// Places the label widget in the band of the title.
+fn arrangeLabel(w: *Widget) void {
+    const c = labelWidget(w) orelse return;
+    const r = titleRect(w, c.req);
+    _ = layout.setGeomIn(w, c, .{ .x = w.geom.x + r.x, .y = w.geom.y + r.y, .w = r.w, .h = r.h }, w.mapped);
+}
+
+fn deinit(w: *Widget) void {
+    const c = labelWidget(w) orelse return;
+    c.manager = null;
+    c.manager_data = null;
+    layout.setMapped(c, false);
+}
+
+/// The place of a title of size `size` in the frame, by `-labelanchor`.
+fn titleRect(w: *Widget, size: geom.Size) geom.Rect {
+    const ts = titleSize(w);
+    const gw = w.geom.w;
+    const gh = w.geom.h;
+    const word = anchorWord(w);
+    const band: geom.Rect = switch (word[0]) {
+        's' => .{ .x = 0, .y = gh - ts.h, .w = gw, .h = ts.h },
+        'w' => .{ .x = 0, .y = 0, .w = ts.w, .h = gh },
+        'e' => .{ .x = gw - ts.w, .y = 0, .w = ts.w, .h = gh },
+        else => .{ .x = 0, .y = 0, .w = gw, .h = ts.h },
+    };
+    const ins = paint.insets(&labelStyle(w));
+    const inner: geom.Rect = .{ .x = band.x + ins.left, .y = band.y + ins.top, .w = band.w - ins.horizontal(), .h = band.h - ins.vertical() };
+    const along: u8 = if (word.len > 1) word[1] else 'c';
+    var r: geom.Rect = .{ .x = inner.x, .y = inner.y, .w = size.w, .h = size.h };
+    switch (word[0]) {
+        'w', 'e' => r.y = switch (along) {
+            'n' => inner.y,
+            's' => inner.y + inner.h - size.h,
+            else => inner.y + @divTrunc(inner.h - size.h, 2),
+        },
+        else => r.x = switch (along) {
+            'w' => inner.x,
+            'e' => inner.x + inner.w - size.w,
+            else => inner.x + @divTrunc(inner.w - size.w, 2),
+        },
+    }
+    return r;
 }
 
 /// The word of `-labelanchor`.
@@ -109,8 +237,8 @@ fn measure(w: *Widget) geom.Size {
     var size: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
     // The title fits in the width of a title above or below the box, and
     // in the height of a title at its side.
-    if (text(w).len > 0) {
-        const ts = titleSize(w);
+    const ts = titleSize(w);
+    if (ts.w > 0 or ts.h > 0) {
         switch (side(w)) {
             'w', 'e' => size.h = @max(size.h, num.add(ts.h, paint.insets(&w.style).vertical())),
             else => size.w = @max(size.w, num.add(ts.w, paint.insets(&w.style).horizontal())),
@@ -123,6 +251,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     try @import("frame.zig").checkCreate(w, changed);
     for (changed) |i| {
         if (std.mem.eql(u8, w.class.specs[i].name, "-class")) w.tk_class = w.opts[i].text;
+        if (std.mem.eql(u8, w.class.specs[i].name, "-labelwidget")) setLabel(w);
     }
 }
 
@@ -140,7 +269,7 @@ fn paintFrame(w: *Widget, b: *scene.Builder) anyerror!void {
         else => .{ .{ .x = 0, .y = ts.h, .w = gw, .h = gh - ts.h }, .{ .x = 0, .y = 0, .w = gw, .h = ts.h } },
     };
     try paint.styledBox(b, box, st);
-    if (ts.h == 0) return;
+    if (ts.h == 0 or labelWidget(w) != null) return;
     const ls = labelStyle(w);
     const ins = paint.insets(&ls);
     var tr: geom.Rect = .{ .x = band.x + ins.left, .y = band.y + ins.top, .w = band.w - ins.horizontal(), .h = band.h - ins.vertical() };

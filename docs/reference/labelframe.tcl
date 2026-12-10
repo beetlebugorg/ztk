@@ -15,7 +15,6 @@ command labelframe {
         `-class`, `-colormap`, `-container`, and `-visual` take a value only at the creation of the labelframe. `configure` of one of them gives an error.
     }
     returns {PATHNAME.}
-    difference {`winfo manager` of the widget of `-labelwidget` gives an empty string. Tk 8.6.16 gives `labelframe`.}
     difference {`-container`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. `-colormap` and `-visual` are checked as in Tk and have no effect: ztk draws in true color only, so a visual class such as `pseudocolor` gives `couldn't find an appropriate visual`, and a colormap of a window is not checked against its visual. `-highlightthickness` has no effect on the size.}
     difference {The theme gives the border and the padding, so the size of a labelframe differs from Tk. The default `-borderwidth` is 0, and in Tk 8.6.16 it is 2.}
     see {frame label checkbutton {labelframe configure}}
@@ -135,8 +134,8 @@ command labelframe {
         example {
             checkbutton .labelwidgetcb -text Enable
             labelframe .labelwidget -labelwidget .labelwidgetcb
-            .labelwidget cget -labelwidget
-        } .labelwidgetcb
+            list [.labelwidget cget -labelwidget] [winfo manager .labelwidgetcb]
+        } {.labelwidgetcb labelframe}
         noerrors {ztk stores each value with no check. Tk 8.6.16 gives an error for a widget that does not exist.}
     }
     option -relief {
