@@ -614,6 +614,10 @@ pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_m
         var line_start: usize = 0;
         var line_end: usize = 0;
         var pos: usize = 0;
+        // The spaces at the start of a paragraph stay, as in Tk
+        // (Tk_ComputeTextLayout of generic/tkFont.c); a wrapped line
+        // starts at its first word.
+        var first = true;
         while (pos < para.len) {
             while (pos < para.len and para[pos] == ' ') pos += 1;
             if (pos >= para.len) break;
@@ -623,7 +627,8 @@ pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_m
             if (line_end > line_start and shape.measure(&app.fonts, font, para[line_start..we]) > max_w) {
                 try out.append(a, para[line_start..line_end]);
                 line_start = ws;
-            } else if (line_end == line_start) line_start = ws;
+                first = false;
+            } else if (line_end == line_start and !first) line_start = ws;
             line_end = we;
         }
         try out.append(a, para[line_start..line_end]);

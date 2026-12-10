@@ -43,7 +43,7 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     if (std.mem.eql(u8, t, "insert")) return item.ex().insert;
     if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
         if (d.sel_item != item) return it.fail("selection isn't in item", .{});
-        return if (t[4] == 'f') d.sel_first else d.sel_last;
+        return @intCast(@max(if (t[4] == 'f') d.sel_first else d.sel_last, 0));
     }
     if (t.len > 1 and t[0] == '@') {
         var parts = std.mem.splitScalar(u8, t[1..], ',');
@@ -157,10 +157,15 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
     const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..b], s, old[b..] });
     const n = charLen(s);
     if (item.ex().insert >= i) item.exm().insert += n;
+    // The selection and the anchor move with the text after the insert
+    // (TextInsert of generic/tkCanvText.c).
+    const ii: isize = @intCast(i);
+    const ni: isize = @intCast(n);
     if (d.sel_item == item) {
-        if (d.sel_first >= i) d.sel_first += n;
-        if (d.sel_last >= i) d.sel_last += n;
+        if (d.sel_first >= ii) d.sel_first += ni;
+        if (d.sel_last >= ii) d.sel_last += ni;
     }
+    if (d.anchor_item == item and d.sel_anchor >= ii) d.sel_anchor += ni;
     try setText(w, item, text);
 }
 
@@ -196,12 +201,51 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         }
     }.f2;
     item.exm().insert = fix(item.ex().insert, f, l, cnt);
+    // The selection and the anchor, as TextDeleteChars of
+    // generic/tkCanvText.c: an end in the deleted text goes to its edge,
+    // and an empty selection goes away.
+    const fi: isize = @intCast(f);
+    const ci: isize = @intCast(cnt);
     if (d.sel_item == item) {
-        d.sel_first = fix(d.sel_first, f, l, cnt);
-        d.sel_last = fix(d.sel_last, f, l, cnt);
-        if (d.sel_last <= d.sel_first) d.sel_item = null;
+        if (d.sel_first > fi) d.sel_first = @max(d.sel_first - ci, fi);
+        if (d.sel_last >= fi) d.sel_last = @max(d.sel_last - ci, fi - 1);
+        if (d.sel_first > d.sel_last) d.sel_item = null;
     }
+    if (d.anchor_item == item and d.sel_anchor > fi) d.sel_anchor = @max(d.sel_anchor - ci, fi);
     try setText(w, item, text);
+}
+
+/// `select to`, as CanvasSelectTo of generic/tkCanvas.c: the canvas takes
+/// PRIMARY when it has no selection, and the selection goes from the
+/// anchor to the index, both in it, or from the index to the character
+/// before the anchor.
+fn selectTo(w: *Widget, item: *ItemT, i: isize) void {
+    const d = dataOf(w);
+    if (d.sel_item == null) ownPrimary(w);
+    d.sel_item = item;
+    if (d.anchor_item != item) {
+        d.anchor_item = item;
+        d.sel_anchor = i;
+    }
+    if (d.sel_anchor <= i) {
+        d.sel_first = d.sel_anchor;
+        d.sel_last = i;
+    } else {
+        d.sel_first = i;
+        d.sel_last = d.sel_anchor - 1;
+    }
+}
+
+/// Makes the canvas the owner of PRIMARY (`selection own` of
+/// src/library/tk.tcl), with `::ztk::priv::sel::canvasFetch` as its
+/// handler and `canvasLost` (it clears the selection) as the command of
+/// the loss, as the entry does.
+fn ownPrimary(w: *Widget) void {
+    const it = w.app.it;
+    const a = w.app.gpa;
+    const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::canvasLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::canvasFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
+    defer a.free(script);
+    _ = it.eval(script) catch {};
 }
 
 pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
@@ -231,20 +275,19 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
                 break;
             };
             const item = target orelse return Value.empty;
-            const i = try textIndex(w, it, item, args[2]);
+            const i: isize = @intCast(try textIndex(w, it, item, args[2]));
             switch (which) {
                 2 => {
+                    d.anchor_item = item;
                     d.sel_anchor = i;
-                    if (d.sel_item != item) d.sel_item = null;
                 },
                 0, 4 => {
+                    // `adjust`: the anchor goes to the far end from the
+                    // index (CanvasWidgetCmd of generic/tkCanvas.c).
                     if (which == 0 and d.sel_item == item) {
-                        // `adjust`: the anchor goes to the far end from the index.
-                        d.sel_anchor = if (i < (d.sel_first + d.sel_last) / 2) d.sel_last else d.sel_first;
+                        d.sel_anchor = if (i < @divTrunc(d.sel_first + d.sel_last, 2)) d.sel_last + 1 else d.sel_first;
                     }
-                    d.sel_item = item;
-                    d.sel_first = @min(d.sel_anchor, i);
-                    d.sel_last = @max(d.sel_anchor, i);
+                    selectTo(w, item, i);
                 },
                 else => unreachable,
             }

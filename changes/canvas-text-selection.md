@@ -1,0 +1,2 @@
+- **Canvas text selection, as in Tk:** `select to` and `select adjust` keep both ends in the selection, `dchars` and `insert` move the selection and the anchor as Tk does, and a selection makes the canvas the owner of PRIMARY, so `selection get` gives the selected text.
+- **Leading spaces:** the spaces at the start of a paragraph of wrapped text (`-width` of a canvas text, `-wraplength`) stay, as in Tk.
