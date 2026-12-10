@@ -43,6 +43,9 @@ pub const Manager = struct {
     /// The container of a managed widget. It differs from the parent
     /// after `-in`.
     container_of: ?*const fn (w: *const Widget) ?*Widget = null,
+    /// True when the container manages a widget of another parent after
+    /// `-in`: such content follows a move of the container.
+    has_foreign: ?*const fn (container: *const Widget) bool = null,
     /// True for pack and grid: two such managers can share a container
     /// while one of them does not propagate.
     shares: bool = false,
@@ -287,12 +290,22 @@ fn measureNode(w: *Widget) void {
     }
 }
 
+/// True when a manager of the container `w` (place, or pack or grid
+/// after `-in`) has content of another parent (pack-15.1).
+fn hasForeign(w: *const Widget) bool {
+    if (place.hasForeign(w)) return true;
+    inline for (.{ w.container_manager, w.shared_manager }) |mm| {
+        if (mm) |m| if (m.has_foreign) |f| if (f(w)) return true;
+    }
+    return false;
+}
+
 fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
     // A widget placed in a descendant of its parent follows each widget
     // between the two: a move or a change of the mapped flag of one of
     // them places it again (geometry.test 4.2 to 4.9).
     const moved = moved_above or w.dirty.layout;
-    if (moved and !w.dirty.layout and place.hasForeign(w)) w.dirty.layout = true;
+    if (moved and !w.dirty.layout and hasForeign(w)) w.dirty.layout = true;
     if (w.dirty.layout) {
         w.dirty.layout = false;
         if (w.container_manager) |m| {
