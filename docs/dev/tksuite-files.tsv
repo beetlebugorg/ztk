@@ -1,6 +1,6 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit b2e79bca, on Linux x86_64.
+# 2026-12-10 at commit 565b093c, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
@@ -16,7 +16,7 @@ canvText.test	98	88	1	9	0	ok
 canvWind.test	5	5	0	0	0	ok
 canvas.test	137	135	0	2	0	ok
 choosedir.test	14	13	0	1	0	ok
-clipboard.test	41	30	11	0	0	ok
+clipboard.test	41	30	10	1	0	ok
 clrpick.test	16	16	0	0	0	ok
 cmds.test	6	6	0	0	0	ok
 color.test	21	4	0	17	0	ok
@@ -26,12 +26,12 @@ dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
 entry.test	294	257	4	33	0	ok
 event.test	19	18	0	1	0	ok
-filebox.test	104	95	1	8	0	ok
-focus.test	58	25	0	33	0	ok
+filebox.test	104	22	0	2	80	exit 1
+focus.test	58	16	0	42	0	ok
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	188	71	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
-frame.test	186	160	11	15	0	ok
+frame.test	186	162	11	13	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	26	2	1	0	ok
@@ -60,8 +60,8 @@ safe.test	16	0	16	0	0	ok
 safePrimarySelection.test	60	14	46	0	0	ok
 scale.test	208	180	10	18	0	ok
 scrollbar.test	178	123	22	33	0	ok
-select.test	111	95	0	16	0	ok
-send.test	74	14	0	60	0	ok
+select.test	111	73	0	38	0	ok
+send.test	74	0	0	74	0	ok
 spinbox.test	318	282	9	27	0	ok
 text.test	692	678	7	7	0	ok
 textBTree.test	138	138	0	0	0	ok
@@ -73,17 +73,17 @@ textTag.test	175	174	1	0	0	ok
 textWind.test	112	87	25	0	0	ok
 tk.test	37	33	3	1	0	ok
 unixButton.test	12	6	0	6	0	ok
-unixEmbed.test	56	21	14	21	0	ok
+unixEmbed.test	56	0	0	0	56	error
 unixFont.test	49	37	12	0	0	ok
 unixMenu.test	122	115	2	5	0	ok
-unixSelect.test	19	18	1	0	0	ok
+unixSelect.test	19	1	0	18	0	ok
 unixWm.test	281	151	60	70	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	40	11	0	29	0	ok
 visual_bb.test	1	0	0	1	0	ok
 winButton.test	9	0	0	9	0	ok
 winClipboard.test	8	0	0	8	0	ok
-winDialog.test	74	0	0	74	0	ok
+winDialog.test	73	0	0	74	0	ok
 winFont.test	30	0	0	30	0	ok
 winMenu.test	144	1	0	143	0	ok
 winMsgbox.test	19	0	0	19	0	ok
