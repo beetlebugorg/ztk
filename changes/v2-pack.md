@@ -1,0 +1,1 @@
+- **pack** (ztk): `pack` keeps the place of a packed window, skips a missing window in `pack forget`, gives the Tk messages for a bad word, and a toplevel takes its `-width` and `-height`.

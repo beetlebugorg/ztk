@@ -63,6 +63,8 @@ test "pack: the messages of wish" {
         .{ "pack .a -ipadx -2", "bad ipadx value \"-2\": must be positive screen distance" },
         .{ "pack .a -after .zz", "bad window path name \".zz\"" },
         .{ "pack .a -foo 1", "bad option \"-foo\": must be -after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side" },
+        .{ "pack configure x", "bad argument \"x\": must be name of window" },
+        .{ "pack .a ? 22", "bad option \"?\": must be -after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side" },
         .{ "pack .a -side", "extra option \"-side\" (option with no value?)" },
         .{ "pack info .g", "window \".g\" isn't packed" },
         .{ "pack bogus .a", "bad option \"bogus\": must be configure, content, forget, info, propagate, or slaves" },
@@ -331,4 +333,56 @@ test "pack and grid: a width that shrinks right after a change waits 1 s (ztk#19
     _ = try h.eval(".p.a configure -text 9");
     try h.update();
     try t.expectEqualStrings("1", try h.eval("expr {[winfo x .p.b] == [winfo reqwidth .p.a]}"));
+}
+
+test "pack: a packed window keeps its place unless -in or another reference moves it" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a -width 5 -height 5; frame .b -width 5 -height 5; frame .c -width 5 -height 5; pack .a .b .c");
+    _ = try h.eval("pack .a -padx 0");
+    try t.expectEqualStrings(".a .b .c", try h.eval("pack slaves ."));
+    _ = try h.eval("pack .a -after .a");
+    try t.expectEqualStrings(".a .b .c", try h.eval("pack slaves ."));
+    _ = try h.eval("pack .b -after .c");
+    try t.expectEqualStrings(".a .c .b", try h.eval("pack slaves ."));
+}
+
+test "pack: pack a b -after x moves a packed b after a" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a -width 5 -height 5; frame .b -width 5 -height 5; frame .x -width 5 -height 5; pack .b .x");
+    _ = try h.eval("pack .a .b -after .x");
+    try t.expectEqualStrings(".x .a .b", try h.eval("pack slaves ."));
+}
+
+test "pack: forget skips a window that does not exist" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a -width 5 -height 5; pack .a");
+    _ = try h.eval("pack forget .missing .a");
+    try t.expectEqualStrings("", try h.eval("pack slaves ."));
+}
+
+test "pack: a bad first argument gives the code of Tk" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.evalError("pack configure x");
+    try t.expectEqualStrings("TK VALUE WINDOW_PATH", try h.eval("set errorCode"));
+}
+
+test "pack: with no propagation only -width and -height set the toplevel size" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("toplevel .t -width 200 -height 100; frame .t.big -width 300 -height 150; pack .t.big; update");
+    _ = try h.eval(".t configure -width 0 -height 0; update");
+    try t.expectEqualStrings("300 150", try h.eval("list [winfo width .t] [winfo height .t]"));
+    _ = try h.eval("pack propagate .t 0; update");
+    try t.expectEqualStrings("300 150", try h.eval("list [winfo width .t] [winfo height .t]"));
+    _ = try h.eval(".t configure -width 250 -height 120; update");
+    try t.expectEqualStrings("250 120", try h.eval("list [winfo width .t] [winfo height .t]"));
 }
