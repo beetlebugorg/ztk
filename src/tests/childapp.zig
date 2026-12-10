@@ -27,6 +27,21 @@ test "child: load {} Tk child makes an app of its own" {
     try t.expectEqualStrings("1", try h.eval("kid eval {winfo exists .b}"));
 }
 
+test "child: load {} Tk in the child makes an app of its own" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    // As in unixWm-59.3: the child loads Tk itself, through its `load`.
+    _ = try h.eval("interp create kid; kid eval {load {} Tk}");
+    try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("Kid", try h.eval("kid eval {winfo class .}"));
+    // A second load does nothing.
+    _ = try h.eval("kid eval {load {} Tk; button .b}");
+    try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("1", try h.eval("kid eval {winfo exists .b}"));
+}
+
 test "child: interp delete ends the app and its windows" {
     var h: Harness = undefined;
     try h.init();

@@ -1,0 +1,1 @@
+- **`load {} Tk` in a child interpreter gives the child Tk**, as in Tcl: the child gets an app of its own through the app of its parent, with no capability that the parent lacks. A safe child still gets Tk only through `safe::loadTk`.

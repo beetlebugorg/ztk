@@ -29,7 +29,7 @@ event.test	19	18	0	1	0	ok
 filebox.test	104	22	0	2	80	exit 1
 focus.test	58	25	0	33	0	ok
 focusTcl.test	42	42	0	0	0	ok
-font.test	292	254	5	33	0	ok
+font.test	292	256	3	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
 frame.test	186	172	1	13	0	ok
 geometry.test	14	14	0	0	0	ok
@@ -40,7 +40,7 @@ image.test	56	50	0	6	0	ok
 imgBmap.test	60	60	0	0	0	ok
 imgPNG.test	7	7	0	0	0	ok
 imgPPM.test	34	34	0	0	0	ok
-imgPhoto.test	149	144	1	4	0	ok
+imgPhoto.test	149	145	0	4	0	ok
 listbox.test	376	340	0	36	0	ok
 main.test	7	3	0	4	0	ok
 menu.test	536	520	12	4	0	ok
@@ -51,10 +51,10 @@ msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
 option.test	104	104	0	0	0	ok
-pack.test	193	189	3	1	0	ok
+pack.test	193	191	1	1	0	ok
 packgrid.test	18	18	0	0	0	ok
 panedwindow.test	427	423	2	2	0	ok
-place.test	55	47	7	1	0	ok
+place.test	55	54	0	1	0	ok
 raise.test	34	21	0	13	0	ok
 safe.test	16	16	0	0	0	ok
 safePrimarySelection.test	60	60	0	0	0	ok
@@ -77,7 +77,7 @@ unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	49	37	12	0	0	ok
 unixMenu.test	122	122	0	0	0	ok
 unixSelect.test	19	18	1	0	0	ok
-unixWm.test	281	208	3	70	0	ok
+unixWm.test	281	209	2	70	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	40	11	0	29	0	ok
 visual_bb.test	1	0	0	1	0	ok

@@ -2319,8 +2319,8 @@ focusTcl.test	pass	focusTcl-5.8
 focusTcl.test	pass	focusTcl-5.9	
 focusTcl.test	pass	focusTcl-5.10	
 focusTcl.test	pass	focusTcl-5.11	
-font.test	fail	font-1.1	code 1/0,2: invalid command name "load" | want: 
-font.test	fail	font-2.1	code 1/0,2: invalid command name "load" | want: {named font "wiggles" doesn't exist} {can't invoke "font" command: application has been destroyed}
+font.test	pass	font-1.1	
+font.test	pass	font-2.1	
 font.test	pass	font-3.1	
 font.test	pass	font-3.2	
 font.test	pass	font-4.1	
@@ -3337,7 +3337,7 @@ imgPhoto.test	pass	imgPhoto-12.2
 imgPhoto.test	pass	imgPhoto-12.3	
 imgPhoto.test	pass	imgPhoto-12.4	
 imgPhoto.test	pass	imgPhoto-12.5	
-imgPhoto.test	fail	imgPhoto-13.1	setup: invalid command name "load"
+imgPhoto.test	pass	imgPhoto-13.1	
 imgPhoto.test	pass	imgPhoto-14.1	
 imgPhoto.test	pass	imgPhoto-14.2	
 imgPhoto.test	pass	imgPhoto-14.3	
@@ -4981,9 +4981,9 @@ pack.test	pass	pack-15.5
 pack.test	pass	pack-16.1	
 pack.test	pass	pack-17.1	
 pack.test	pass	pack-17.2	
-pack.test	fail	pack-18.1.1	code 0/0,2: 1 1 200 75 1 1 | want: 1 0 200 75 0 1
+pack.test	pass	pack-18.1.1	
 pack.test	skip	pack-18.1.2	win
-pack.test	fail	pack-18.2	code 0/0,2: 1 1 100 30 1 1 | want: 1 0 100 30 0 1
+pack.test	pass	pack-18.2	
 pack.test	pass	pack-19.1	
 pack.test	pass	pack-19.2	
 packgrid.test	pass	packgrid-1.1	
@@ -5445,8 +5445,8 @@ place.test	pass	place-4.2
 place.test	pass	place-4.3	
 place.test	pass	place-4.4	
 place.test	pass	place-4.5	
-place.test	fail	place-4.6	code 0/1:  | want: can't put .t.f2 inside .t.f1, would cause management loop
-place.test	fail	place-4.7	code 0/1:  | want: can't put .t.f3 inside .t.f1, would cause management loop
+place.test	pass	place-4.6	
+place.test	pass	place-4.7	
 place.test	pass	place-5.1	
 place.test	pass	place-5.2	
 place.test	pass	place-5.3	
@@ -5463,20 +5463,20 @@ place.test	pass	place-7.7
 place.test	pass	place-7.8	
 place.test	pass	place-7.9	
 place.test	pass	place-7.10	
-place.test	fail	place-8.1	code 0/0,2: 1 1 40 30 1 1 | want: 1 0 40 30 0 1
-place.test	fail	place-8.2	code 0/0,2: 1 1 42 32 1 1 | want: 1 0 42 32 0 1
+place.test	pass	place-8.1	
+place.test	pass	place-8.2	
 place.test	pass	place-9.1	
 place.test	pass	place-9.2	
 place.test	pass	place-9.3	
-place.test	fail	place-9.4	code 1/1: bad option "bar": must be configure, content, forget, info, or slaves | want: bad window path name ".foo"
+place.test	pass	place-9.4	
 place.test	pass	place-9.5	
 place.test	pass	place-9.6	
 place.test	pass	place-9.7	
-place.test	fail	place-9.8	code 0/0,2: {-anchor {} {} nw nw} {-bordermode {} {} inside inside} {-height {} {} {} {}} {-in {} {} {} .} {-relheight {} {} {} {}} {-relwidth {} {} {}  | want: {-anchor {} {} nw nw} {-bordermode {} {} inside inside} {-height {} {} {} {}} {-in {} {} {} .} {-relheight {} {} {} {}} {-relwidth {} {} {}
+place.test	pass	place-9.8	
 place.test	pass	place-9.9	
 place.test	pass	place-9.10	
 place.test	pass	place-9.11	
-place.test	fail	place-9.12	code 1/1: wrong # args: should be "place slaves pathName" | want: wrong # args: should be "place content pathName"
+place.test	pass	place-9.12	
 place.test	pass	place-10.1	
 place.test	pass	place-10.2	
 place.test	pass	place-10.3	
@@ -8824,7 +8824,7 @@ unixWm.test	skip	unixWm-57.2	testmenubar
 unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
 unixWm.test	pass	unixWm-59.2	
-unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: invalid command name "load"    at   TESTS/script        load {} Tk   from /tmp/ztk-tksuit | want: 0 {}
+unixWm.test	pass	unixWm-59.3	
 unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
