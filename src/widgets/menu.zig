@@ -190,6 +190,8 @@ pub const Data = struct {
     master: ?[]u8 = null,
     /// The paths of the clones of this menu.
     clones: std.ArrayListUnmanaged([]u8) = .empty,
+    /// A clone that a toplevel made for its `-menu`.
+    is_bar_clone: bool = false,
     /// A change of an option is going out to the linked menus.
     syncing: bool = false,
     /// The result of the last `-postcommand`.
@@ -245,6 +247,7 @@ fn teardown(w: *Widget) void {
     const app = w.app;
     const d = data(w);
     drawn.forget(w);
+    releaseClone(w);
     // A clone leaves the list of its master.
     if (d.master) |m| if (app.find(m)) |mw| if (mw.class == &class) {
         const md = data(mw);
@@ -300,6 +303,126 @@ fn syncTearoff(w: *Widget) !void {
 
 fn created(w: *Widget) ztcl.Error!void {
     syncTearoff(w) catch return error.OutOfMemory;
+    try adoptNew(w);
+}
+
+// ---- The clone tree ----
+//
+// As in wish, a toplevel with `-menu M` has a clone of M of the type
+// menubar, `.#M` for `.` and `.t.#M` for `.t`, and each clone has a clone
+// of the menu of each of its cascade entries, so a menubar has a tree of
+// clones. A clone of the menu `.m.a` under the clone C is `C.#m#a`. The
+// cascade entry of a clone names the clone; when that clone goes away,
+// the entry names the menu of the master entry again.
+
+/// The path of the clone of `name` under `parent`: the path of the
+/// parent, a dot, and `name` with each dot changed to `#`.
+fn cloneName(a: std.mem.Allocator, parent: []const u8, name: []const u8) ![]u8 {
+    const base = if (std.mem.eql(u8, parent, ".")) "" else parent;
+    const out = try std.fmt.allocPrint(a, "{s}.{s}", .{ base, name });
+    for (out[base.len + 1 ..]) |*c| {
+        if (c.* == '.') c.* = '#';
+    }
+    return out;
+}
+
+/// True when `path` is a window inside `parent`.
+fn inside(path: []const u8, parent: []const u8) bool {
+    const base = if (std.mem.eql(u8, parent, ".")) "" else parent;
+    return path.len > base.len + 1 and std.mem.startsWith(u8, path, base) and path[base.len] == '.';
+}
+
+/// The path of the parent window of `path`.
+fn parentPath(path: []const u8) []const u8 {
+    const i = std.mem.lastIndexOfScalar(u8, path, '.') orelse return ".";
+    return if (i == 0) "." else path[0..i];
+}
+
+/// Gives each cascade entry of the clone c a clone of its menu.
+fn syncCascades(c: *Widget) ztcl.Error!void {
+    if (data(c).master == null) return;
+    const app = c.app;
+    const a = app.it.alloc();
+    var i: usize = 0;
+    while (i < data(c).entries.items.len) : (i += 1) {
+        const en = &data(c).entries.items[i];
+        if (en.kind != .cascade) continue;
+        const name = en.get(.menu);
+        if (name.len == 0 or inside(name, c.path)) continue;
+        const m = app.find(name) orelse continue;
+        if (m.class != &class) continue;
+        const cn = cloneName(a, c.path, name) catch return error.OutOfMemory;
+        if (app.find(cn) == null) try clone(m, app.it, cn, "normal");
+        data(c).entries.items[i].set(app.gpa, .menu, cn) catch return error.OutOfMemory;
+    }
+}
+
+/// A new menu gets its clones: one under each clone with a cascade entry
+/// that names it, and one for each toplevel with it as `-menu`.
+fn adoptNew(w: *Widget) ztcl.Error!void {
+    const app = w.app;
+    const a = app.it.alloc();
+    var clones: std.ArrayListUnmanaged(*Widget) = .empty;
+    var tops: std.ArrayListUnmanaged(*Widget) = .empty;
+    var iter = app.widgets.valueIterator();
+    while (iter.next()) |pw| {
+        const x = pw.*;
+        if (x == w) continue;
+        if (x.class == &class) {
+            if (data(x).master == null) continue;
+            for (data(x).entries.items) |*en| if (en.kind == .cascade and std.mem.eql(u8, en.get(.menu), w.path)) {
+                try clones.append(a, x);
+                break;
+            };
+        } else if (x.class.is_toplevel) {
+            const o = options.maybe(x, "-menu") orelse continue;
+            if (std.mem.eql(u8, o.text, w.path)) try tops.append(a, x);
+        }
+    }
+    for (clones.items) |x| try syncCascades(x);
+    for (tops.items) |t| try setBarClone(t, w.path);
+}
+
+/// Makes the menubar clone of the toplevel `top` for the menu `name`, and
+/// destroys its other menubar clones. An empty name leaves none.
+pub fn setBarClone(top: *Widget, name: []const u8) ztcl.Error!void {
+    const app = top.app;
+    const a = app.it.alloc();
+    const want: ?[]u8 = if (name.len == 0) null else cloneName(a, top.path, name) catch return error.OutOfMemory;
+    var old: std.ArrayListUnmanaged([]const u8) = .empty;
+    var iter = app.widgets.valueIterator();
+    while (iter.next()) |pw| {
+        const x = pw.*;
+        if (x.class != &class or data(x).master == null or !data(x).is_bar_clone) continue;
+        if (!std.mem.eql(u8, parentPath(x.path), top.path)) continue;
+        if (want != null and std.mem.eql(u8, x.path, want.?) and std.mem.eql(u8, data(x).master.?, name)) continue;
+        try old.append(a, try a.dupe(u8, x.path));
+    }
+    for (old.items) |p| if (app.find(p) != null) {
+        _ = try app.it.callWords(&.{ .{ .str = "destroy" }, .{ .str = p } });
+    };
+    const cn = want orelse return;
+    if (app.find(cn) != null) return;
+    const m = app.find(name) orelse return;
+    if (m.class != &class or data(m).master != null) return;
+    try clone(m, app.it, cn, "menubar");
+    if (app.find(cn)) |c| data(c).is_bar_clone = true;
+}
+
+/// When the clone w goes away, a cascade entry of its parent clone that
+/// names it names the menu of the master entry again.
+fn releaseClone(w: *Widget) void {
+    const app = w.app;
+    if (data(w).master == null) return;
+    const pw = app.find(parentPath(w.path)) orelse return;
+    if (pw.class != &class or data(pw).master == null) return;
+    const top = topOf(pw);
+    for (data(pw).entries.items, 0..) |*en, k| {
+        if (en.kind != .cascade or !std.mem.eql(u8, en.get(.menu), w.path)) continue;
+        const mi = @as(i64, @intCast(k)) - tearCount(pw) + tearCount(top);
+        const me = entryAt(top, mi) orelse continue;
+        en.set(app.gpa, .menu, me.get(.menu)) catch {};
+    }
 }
 
 fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
@@ -834,10 +957,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const kind = try kindOf(it, try it.str(argv[2]));
         try addEntry(w, it, d.entries.items.len, kind, argv[3..]);
         changed(w);
-        for (try linked(w)) |o| {
+        const others = try linked(w);
+        for (others) |o| {
             try addEntry(o, it, data(o).entries.items.len, kind, argv[3..]);
             changed(o);
         }
+        try syncGroup(w, others);
         return Value.empty;
     }
     if (eq(u8, sub, "insert")) {
@@ -855,6 +980,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             try addEntry(o, it, @intCast(@min(at_o, @as(i64, @intCast(od.entries.items.len)))), kind, argv[4..]);
             changed(o);
         }
+        try syncGroup(w, try linked(w));
         return Value.empty;
     }
     if (eq(u8, sub, "delete")) {
@@ -869,13 +995,21 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // The tearoff entry stays, as in `wish`.
         if (first == 0 and hasTearoff(d)) first = 1;
         if (last < first) return Value.empty;
+        // The clones of the cascade menus of the deleted entries go too.
+        var gone: std.ArrayListUnmanaged([]const u8) = .empty;
+        try cascadeClones(w, first, last, &gone);
         deleteRange(w, first, last);
         for (try linked(w)) |o| {
             const shift = tearCount(o) - tearCount(w);
             const f = @max(first + shift, tearCount(o));
             const l = @min(last + shift, @as(i64, @intCast(data(o).entries.items.len)) - 1);
-            if (l >= f) deleteRange(o, f, l);
+            if (l < f) continue;
+            try cascadeClones(o, f, l, &gone);
+            deleteRange(o, f, l);
         }
+        for (gone.items) |p| if (w.app.find(p) != null) {
+            _ = try it.callWords(&.{ .{ .str = "destroy" }, .{ .str = p } });
+        };
         return Value.empty;
     }
     if (eq(u8, sub, "index")) {
@@ -913,12 +1047,19 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
         try configureEntry(w, it, en, i, argv[3..]);
         changed(w);
-        for (try linked(w)) |o| {
+        const others = try linked(w);
+        for (others) |o| {
             const io = i - tearCount(w) + tearCount(o);
             const eo = entryAt(o, io) orelse continue;
+            // A clone entry that gets a new menu drops the clone of the old one.
+            const before = try it.alloc().dupe(u8, eo.get(.menu));
             try configureEntry(o, it, eo, io, argv[3..]);
             changed(o);
+            const now = (entryAt(o, io) orelse continue).get(.menu);
+            if (!std.mem.eql(u8, before, now) and inside(before, o.path) and w.app.find(before) != null)
+                _ = try it.callWords(&.{ .{ .str = "destroy" }, .{ .str = before } });
         }
+        try syncGroup(w, others);
         return Value.empty;
     }
     if (eq(u8, sub, "activate")) {
@@ -984,6 +1125,25 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     return null;
 }
 
+/// Adds the clone menus that the cascade entries first to last of the
+/// clone w name.
+fn cascadeClones(w: *Widget, first: i64, last: i64, out: *std.ArrayListUnmanaged([]const u8)) ztcl.Error!void {
+    if (data(w).master == null) return;
+    const a = w.app.it.alloc();
+    const items = data(w).entries.items;
+    var k = first;
+    while (k <= last and k < items.len) : (k += 1) {
+        const en = &items[@intCast(k)];
+        if (en.kind == .cascade and inside(en.get(.menu), w.path)) try out.append(a, try a.dupe(u8, en.get(.menu)));
+    }
+}
+
+/// Gives the clones of a group the clones of their cascade menus.
+fn syncGroup(w: *Widget, others: []const *Widget) ztcl.Error!void {
+    try syncCascades(w);
+    for (others) |o| if (w.app.find(o.path) == o) try syncCascades(o);
+}
+
 /// `clone`: a new menu with the options and the entries of this menu.
 fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.Error!void {
     const app = w.app;
@@ -1031,6 +1191,7 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
             return error.OutOfMemory;
         };
     }
+    try syncCascades(c);
 }
 
 pub fn register(app: *App) !void {
