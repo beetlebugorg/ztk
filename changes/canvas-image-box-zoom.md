@@ -1,0 +1,1 @@
+- **`CANVAS image -box -zoom`:** `CANVAS image PHOTO` takes `-box {X0 Y0 X1 Y1}`, the area to draw, and `-zoom SCALE`, which draws the shapes and the text sharp at that scale (#1283).
