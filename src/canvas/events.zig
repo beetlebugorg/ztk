@@ -36,16 +36,15 @@ fn runItem(w: *Widget, item: *ItemT, ev: *const bind.WidgetEvent) void {
     bind.runTags(w.app, &d.bindings, t, ev);
 }
 
-/// The item under a point of the window that gets events.
-pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
+/// What `hits` takes: hidden items and disabled items, which are left
+/// out by default.
+pub const HitFlags = struct { hidden: bool = false, disabled: bool = false };
+
+/// The items whose true shape is within `halo` of the canvas point
+/// (cx, cy), from the top down. With `out` null, it stops at the first
+/// hit and gives it; else it appends each hit to `out`.
+pub fn hits(w: *Widget, cx: f64, cy: f64, halo: f64, flags: HitFlags, gpa: std.mem.Allocator, out: ?*std.ArrayListUnmanaged(*ItemT)) !?*ItemT {
     const d = dataOf(w);
-    const c = @import("view.zig").toCanvas(w, @floatFromInt(x), @floatFromInt(y));
-    const cx = c[0];
-    const cy = c[1];
-    // -closeenough is in window pixels, as the pointer is.
-    const halo_v = options.get(w, "-closeenough").value;
-    const halo: f64 = (if (halo_v == .double) @max(halo_v.double, 0) else 1) / d.zoom;
-    const gpa = w.app.gpa;
     const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo }, .point);
     defer if (cands) |cs| gpa.free(cs);
     var top = d.order.reverse();
@@ -57,15 +56,32 @@ pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
             break :blk cs[ci];
         } else top.next() orelse break;
         const st = effState(w, item);
-        if (st == .hidden or st == .disabled) continue;
+        if (st == .hidden and !flags.hidden) continue;
+        if (st == .disabled and !flags.disabled) continue;
         if (item.type == .window) continue;
         const b = itemBox(w, item) orelse continue;
         if (cx < @as(f64, @floatFromInt(b[0])) - halo or cx > @as(f64, @floatFromInt(b[2])) + halo or cy < @as(f64, @floatFromInt(b[1])) - halo or cy > @as(f64, @floatFromInt(b[3])) + halo) continue;
-        if (itemDist(w, item, cx, cy) <= halo) return item;
+        if (itemDist(w, item, cx, cy) > halo) continue;
+        if (out) |o| try o.append(gpa, item) else return item;
     }
+    return null;
+}
+
+/// The halo of `-closeenough` in canvas units: it is in window pixels,
+/// as the pointer is.
+pub fn closeEnough(w: *Widget) f64 {
+    const halo_v = options.get(w, "-closeenough").value;
+    return (if (halo_v == .double) @max(halo_v.double, 0) else 1) / dataOf(w).zoom;
+}
+
+/// The item under a point of the window that gets events.
+pub fn pick(w: *Widget, x: i32, y: i32) ?*ItemT {
+    const d = dataOf(w);
+    const c = @import("view.zig").toCanvas(w, @floatFromInt(x), @floatFromInt(y));
+    if (hits(w, c[0], c[1], closeEnough(w), .{}, w.app.gpa, null) catch null) |item| return item;
     // A finger: the nearest item with a binding of its own for a press,
     // within the reach of a tap (gesture.snap_reach).
-    if (w.app.dispatch.gesture.mode != .none) return pickNear(w, cx, cy, @as(f64, @floatFromInt(@import("../gesture.zig").snap_reach)) / d.zoom);
+    if (w.app.dispatch.gesture.mode != .none) return pickNear(w, c[0], c[1], @as(f64, @floatFromInt(@import("../gesture.zig").snap_reach)) / d.zoom);
     return null;
 }
 

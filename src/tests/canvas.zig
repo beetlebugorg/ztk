@@ -2194,6 +2194,23 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
     });
 }
 
+test "canvas: pick follows the true shape, the transform, the state, and the halo" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -closeenough 0; .c create rectangle 10 10 50 50 -fill red; .c create oval 30 30 70 70; .c create rectangle 0 0 20 20 -state hidden -fill red; .c create rectangle 0 0 15 15 -state disabled -fill red; .c create line 0 100 100 100 -width 4 -transform {1 0 0 1 0 50}");
+    // An empty oval is hit near its outline only.
+    try t.expectEqualStrings("1", try h.eval(".c pick 40 40"));
+    try t.expectEqualStrings("2 1", try h.eval(".c pick 50 30 -all"));
+    try t.expectEqualStrings("1", try h.eval(".c pick 12 12 -all"));
+    try t.expectEqualStrings("4 3 1", try h.eval(".c pick 12 12 -all -hidden -locked"));
+    try t.expectEqualStrings("5", try h.eval(".c pick 50 152"));
+    try t.expectEqualStrings("", try h.eval(".c pick 50 100"));
+    try t.expectEqualStrings("", try h.eval(".c pick 50 156 -halo 3"));
+    try t.expectEqualStrings("5", try h.eval(".c pick 50 156 -halo 5"));
+    try t.expectEqualStrings("bad option \"-group\": must be -all, -halo, -hidden, or -locked", try h.evalError(".c pick 1 2 -group"));
+}
+
 test "canvas: pdf writes a page of vectors in the area" {
     var h: Harness = undefined;
     try h.init();
