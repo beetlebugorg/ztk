@@ -551,6 +551,53 @@ proc ::ztk::dialog::Filters {types} {
     return $out
 }
 
+# The folders and the files that the file dialog shows. With the variable
+# ::ztk::dialog::fakefs, a dict of `home` (a path) and `items` (each path
+# with {d MTIME} for a folder or {f SIZE MTIME} for a file), the dialog
+# shows those items in place of the disk, so that a picture of the dialog
+# is the same on each run (tools/samples.tcl). Else it asks the disk.
+proc ::ztk::dialog::Fs {op args} {
+    variable fakefs
+    if {![info exists fakefs]} {
+        switch -- $op {
+            isdir { return [file isdirectory [lindex $args 0]] }
+            exists { return [file exists [lindex $args 0]] }
+            readable { return [file readable [lindex $args 0]] }
+            home { return [file home] }
+            volumes { return [file volumes] }
+            pwd { return [pwd] }
+            size { return [file size [lindex $args 0]] }
+            mtime { return [file mtime [lindex $args 0]] }
+            glob {
+                lassign $args dir type pat
+                set t [expr {$type eq "" ? {} : [list -types $type]}]
+                return [glob -nocomplain -tails {*}$t -directory $dir -- $pat]
+            }
+        }
+    }
+    set items [dict get $fakefs items]
+    set p [lindex $args 0]
+    switch -- $op {
+        isdir { return [expr {$p eq "/" || ([dict exists $items $p] && [lindex [dict get $items $p] 0] eq "d")}] }
+        exists { return [expr {$p eq "/" || [dict exists $items $p]}] }
+        readable { return [Fs isdir $p] }
+        home - pwd { return [dict get $fakefs home] }
+        volumes { return / }
+        size { return [expr {[lindex [dict get $items $p] 0] eq "f" ? [lindex [dict get $items $p] 1] : 0}] }
+        mtime { return [lindex [dict get $items $p] end] }
+        glob {
+            lassign $args dir type pat
+            set out {}
+            dict for {path v} $items {
+                if {[file dirname $path] ne $dir} continue
+                if {$type ne "" && [lindex $v 0] ne $type} continue
+                if {[string match $pat [file tail $path]]} { lappend out [file tail $path] }
+            }
+            return $out
+        }
+    }
+}
+
 proc ::ztk::dialog::NeedFiles {} {
     if {[info commands glob] eq "" || [catch {pwd}]} {
         return -code error "the file dialogs need the file capability"
@@ -578,7 +625,7 @@ proc ::ztk::dialog::FileDialog {kind args} {
     set fd(opts) $opts
     set fd(filters) $filters
     set dir [dict get $opts -initialdir]
-    if {$dir eq "" || ![file isdirectory $dir]} { set dir [pwd] }
+    if {$dir eq "" || ![Fs isdir $dir]} { set dir [Fs pwd] }
     set fd(dir) [file normalize $dir]
     set fd(name) [expr {[dict exists $opts -initialfile] ? [dict get $opts -initialfile] : ""}]
     # The name of a folder dialog is the folder that OK gives: at first
@@ -757,13 +804,13 @@ proc ::ztk::dialog::FileIcons {} {
 # root of each volume.
 proc ::ztk::dialog::FilePlaces {} {
     set out {}
-    if {![catch {file home} home] && [file isdirectory $home]} {
+    if {![catch {Fs home} home] && [Fs isdir $home]} {
         lappend out [Mc Home] $home
         foreach d {Desktop Documents Downloads Pictures Music Videos} {
-            if {[file isdirectory [file join $home $d]]} { lappend out [Mc $d] [file join $home $d] }
+            if {[Fs isdir [file join $home $d]]} { lappend out [Mc $d] [file join $home $d] }
         }
     }
-    foreach v [file volumes] {
+    foreach v [Fs volumes] {
         lappend out [expr {$v eq "/" ? [Mc Computer] : $v}] $v
     }
     return $out
@@ -780,7 +827,7 @@ proc ::ztk::dialog::FileList {w} {
     set globs [expr {$fd(hidden) ? {* .*} : {*}}]
     set dirs {}
     foreach g $globs {
-        foreach d [glob -nocomplain -tails -types d -directory $fd(dir) $g] {
+        foreach d [Fs glob $fd(dir) d $g] {
             if {$d ni {. ..}} { lappend dirs [FileRow $fd(dir) $d] }
         }
     }
@@ -790,7 +837,7 @@ proc ::ztk::dialog::FileList {w} {
         if {[llength $fd(filters)]} { set pats [lindex [dict values $fd(filters)] $fd(filter)] }
         set nocase [expr {$::tcl_platform(platform) eq "windows" ? "-nocase" : "-exact"}]
         foreach g $globs {
-            foreach f [glob -nocomplain -tails -types f -directory $fd(dir) $g] {
+            foreach f [Fs glob $fd(dir) f $g] {
                 foreach p $pats {
                     if {$p eq "*" || [string match {*}[expr {$nocase eq "-nocase" ? "-nocase" : ""}] $p $f]} {
                         lappend files [FileRow $fd(dir) $f]
@@ -830,8 +877,8 @@ proc ::ztk::dialog::Count {n what} {
 # An item that cannot be read, such as a link to nothing, has 0 and 0.
 proc ::ztk::dialog::FileRow {dir name} {
     set p [file join $dir $name]
-    if {[catch {file size $p} size]} { set size 0 }
-    if {[catch {file mtime $p} mtime]} { set mtime 0 }
+    if {[catch {Fs size $p} size]} { set size 0 }
+    if {[catch {Fs mtime $p} mtime]} { set mtime 0 }
     return [list $name $size $mtime]
 }
 
@@ -918,9 +965,9 @@ proc ::ztk::dialog::FileCrumbs {w} {
 
 proc ::ztk::dialog::FileGo {w dir} {
     variable fd
-    if {![file isdirectory $dir]} { bell; return }
+    if {![Fs isdir $dir]} { bell; return }
     # A folder that cannot be read stays closed, with a message, as in Tk.
-    if {![file readable $dir]} {
+    if {![Fs readable $dir]} {
         tk_messageBox -parent $w -icon warning -type ok \
             -message [format [Mc "Cannot read the folder \"%s\"."] $dir]
         return
@@ -1003,14 +1050,14 @@ proc ::ztk::dialog::FileComplete {w} {
     set pre [file tail $text]
     if {[string index $text end] eq "/"} { set sub $text; set pre "" }
     set base [file join $fd(dir) $sub]
-    set m [glob -nocomplain -tails -directory $base -- $pre*]
-    if {$fd(kind) eq "dir"} { set m [glob -nocomplain -tails -types d -directory $base -- $pre*] }
+    set m [Fs glob $base "" $pre*]
+    if {$fd(kind) eq "dir"} { set m [Fs glob $base d $pre*] }
     if {![llength $m]} { bell; return 0 }
     set common [lindex $m 0]
     foreach x $m {
         while {![string match [string map {* \\* ? \\? [ \\[ ] \\] \\ \\\\} $common]* $x]} { set common [string range $common 0 end-1] }
     }
-    if {[llength $m] == 1 && [file isdirectory [file join $base $common]]} { append common / }
+    if {[llength $m] == 1 && [Fs isdir [file join $base $common]]} { append common / }
     set new [expr {$sub eq "." && [string index $text 0] ne "." ? $common : [file join $sub $common]}]
     if {[string index $common end] eq "/" && [string index $new end] ne "/"} { append new / }
     if {$new eq $text} { bell; return 0 }
@@ -1026,7 +1073,7 @@ proc ::ztk::dialog::FileOk {w} {
         # An empty name gives no folder, as in Tk.
         if {$fd(name) eq ""} { return }
         set path [file join $fd(dir) $fd(name)]
-        if {[dict get $opts -mustexist] && ![file isdirectory $path]} { return }
+        if {[dict get $opts -mustexist] && ![Fs isdir $path]} { return }
         set ::ztk::dialog::answer [file normalize $path]
         return
     }
@@ -1038,11 +1085,11 @@ proc ::ztk::dialog::FileOk {w} {
         return
     }
     set path [file join $fd(dir) $fd(name)]
-    if {[file isdirectory $path]} {
+    if {[Fs isdir $path]} {
         FileGo $w $path
         return
     }
-    if {$fd(kind) eq "open" && ![file exists $path]} {
+    if {$fd(kind) eq "open" && ![Fs exists $path]} {
         tk_messageBox -parent $w -icon warning -type ok \
             -message [format [Mc "The file \"%s\" does not exist."] $path]
         return
@@ -1062,7 +1109,7 @@ proc ::ztk::dialog::FileOk {w} {
             if {[string index $ext 0] ne "."} { set ext .$ext }
             append path $ext
         }
-        if {[file exists $path] && [dict get $opts -confirmoverwrite]} {
+        if {[Fs exists $path] && [dict get $opts -confirmoverwrite]} {
             # The question is a second dialog; it has its own answer.
             set keep $::ztk::dialog::answer
             set r [tk_messageBox -parent $w -icon warning -type yesno -default no \
