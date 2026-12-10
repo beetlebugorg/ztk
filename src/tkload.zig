@@ -2,7 +2,7 @@
 //!
 //! Tk is built into ztk, so `load {} Tk` in the main interpreter has
 //! nothing to do. A load into a child interpreter first reads the `argv`
-//! of the child as Tk_ParseArgv of tkArgv.c does: a `-help` before `--`
+//! of the child as `wish` 8.6.16 does in a run: a `-help` before `--`
 //! (or a start of it of 3 characters or more) stops the load with the
 //! summary of the options.
 //! Then the child gets a Tk app of its own (childapp.zig).
@@ -32,7 +32,7 @@ pub const options_help =
 ;
 
 /// Whether a word of argv asks for the summary: `-help` or a start of it
-/// that names no other option, as Tk_ParseArgv matches a start. `-h`
+/// that names no other option, as `wish -hel` shows. `-h`
 /// stays the help of the ztk program, so a start has 3 characters or more.
 pub fn isHelp(word: []const u8) bool {
     return word.len >= 3 and std.mem.startsWith(u8, "-help", word);

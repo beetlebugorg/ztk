@@ -72,5 +72,4 @@ For some fixes of the Tk suite, the authors read functions of the C source of Tk
 | `macosx/tkMacOSXDialog.c`: `FontchooserConfigureCmd` | The order of the options of `tk fontchooser configure` and its errors | `src/library/tk.tcl` (#2050) |
 | `generic/ttk/ttkFrame.c`: `LabelframePlaceContent`, `RaiseLabelWidget`, `LabelframeConfigure`; `generic/ttk/ttkManager.c`: `Ttk_Maintainable` | The label widget of a labelframe as managed content, its place in the stacking order, and the check of `-labelwidget` | `src/widgets/labelframe.zig`, `src/options.zig` |
 | `unix/tkUnixEmbed.c`: `TkpUseWindow`; `generic/tkFrame.c`: `CreateFrame` | The checks of the window of `-use` and their order | `src/widgets/frame.zig` |
-| `generic/tkColor.c`: `Tk_GetColor` | "invalid" or "unknown" color name, and the error codes | `src/options.zig` |
 | `generic/ttk/ttkNotebook.c`: `FindTabIndex`, `GetTabIndex`, `NotebookInsertCommand`, `SelectTab`; `generic/ttk/ttkManager.c`: `Ttk_GetContentIndexFromObj`, `Ttk_PlaceContent` | The forms of a tab index and their errors, `insert` with an index, and the page that `select` maps at once | `src/ttk/notebook.zig` |
