@@ -89,6 +89,20 @@ typedef struct {
     bool hidden;
 } ztk_native_choice_options;
 
+/* The options of a native slider. */
+typedef struct {
+    bool set_from;
+    double from;
+    bool set_to;
+    double to;
+    bool set_value;
+    double value;
+    bool set_enabled;
+    bool enabled;
+    bool set_hidden;
+    bool hidden;
+} ztk_native_slider_options;
+
 /* The options of a native stack. */
 typedef struct {
     const char *axis;
@@ -179,6 +193,9 @@ int ztk_ios_screen_new(ztk_ui *ui, const ztk_native_screen_options *opts, const 
 /* Makes a native segmented control of iOS, and gives its object
  * (ztk::ios::Segmented new). */
 int ztk_ios_segmented_new(ztk_ui *ui, const ztk_native_choice_options *opts, const char **out, size_t *out_len);
+
+/* Makes a native slider of iOS, and gives its object (ztk::ios::Slider new). */
+int ztk_ios_slider_new(ztk_ui *ui, const ztk_native_slider_options *opts, const char **out, size_t *out_len);
 
 /* Makes a native stack of iOS, and gives its object (ztk::ios::Stack new). */
 int ztk_ios_stack_new(ztk_ui *ui, const ztk_native_stack_options *opts, const char **out, size_t *out_len);

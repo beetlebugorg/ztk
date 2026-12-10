@@ -1195,6 +1195,11 @@ pub fn iosScreenNew(ui: *Ui, o: types.NativeScreen) Error![]const u8 {
     return ui.runCall(calls.ios_screen_new, o);
 }
 
+/// Makes a native slider of iOS, and gives its object (ztk::ios::Slider new).
+pub fn iosSliderNew(ui: *Ui, o: types.NativeSlider) Error![]const u8 {
+    return ui.runCall(calls.ios_slider_new, o);
+}
+
 /// Makes a native segmented control of iOS, and gives its object (ztk::ios::Segmented new).
 pub fn iosSegmentedNew(ui: *Ui, o: types.NativeChoice) Error![]const u8 {
     return ui.runCall(calls.ios_segmented_new, o);

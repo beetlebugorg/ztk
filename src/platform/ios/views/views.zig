@@ -405,7 +405,7 @@ pub const Views = struct {
         if (args.len >= 2 and eql(args[1], "photos")) return v.newPhotos(gpa, args, out);
         if (args.len < 2 or args.len > 3) return error.Usage;
         const kind = std.meta.stringToEnum(Kind, args[1]) orelse
-            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, photos, screen, stack, switch, tabs, textfield, textview, or tkscreen", .{args[1]});
+            return fail(gpa, out, "bad kind \"{s}\": must be alert, button, datepicker, label, list, navigation, photos, screen, slider, stack, switch, tabs, textfield, textview, or tkscreen", .{args[1]});
         var root: ?Id = null;
         var table_style: isize = 2;
         if (kind == .navigation) {

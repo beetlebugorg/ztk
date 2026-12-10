@@ -9,6 +9,8 @@
 //!   button     touch up inside     action
 //!   switch     value changed       action
 //!   datepicker value changed       action
+//!   slider     value changed       action
+//!              touch up, cancel    changed (the end of a drag)
 //!   textfield  did end on exit     action (Return)
 //!              editing changed     changed
 //!
@@ -27,6 +29,8 @@ const Sel = objc.Sel;
 
 // The control events of UIKit (UIControlEvents).
 const touch_up_inside: usize = 1 << 6;
+const touch_up_outside: usize = 1 << 7;
+const touch_cancel: usize = 1 << 8;
 const value_changed: usize = 1 << 12;
 const editing_changed: usize = 1 << 17;
 const editing_did_end_on_exit: usize = 1 << 19;
@@ -49,6 +53,10 @@ pub fn attach(control: Id, kind: Kind, data: *Target) Id {
     switch (kind) {
         .button => add(control, target, "ztkAction:", touch_up_inside),
         .@"switch", .datepicker, .segmented => add(control, target, "ztkAction:", value_changed),
+        .slider => {
+            add(control, target, "ztkAction:", value_changed);
+            add(control, target, "ztkChanged:", touch_up_inside | touch_up_outside | touch_cancel);
+        },
         .textfield => {
             add(control, target, "ztkAction:", editing_did_end_on_exit);
             add(control, target, "ztkChanged:", editing_changed);
@@ -69,7 +77,7 @@ pub fn detach(control: Id, target: Id) void {
 pub fn sendAction(control: Id, kind: Kind) void {
     const ev: usize = switch (kind) {
         .button => touch_up_inside,
-        .@"switch", .datepicker, .segmented => value_changed,
+        .@"switch", .datepicker, .segmented, .slider => value_changed,
         .textfield => editing_did_end_on_exit,
         else => unreachable,
     };

@@ -26,7 +26,8 @@ test "native choice: segmented and picker send their items first" {
         log.clearRetainingCapacity();
         _ = try h.eval("set p [$s add picker -items {10 9.5}]");
         try t.expectEqualStrings("new picker\nset 3 items 10\n9.5\nadd 1 3\n", log.items);
-        try t.expectEqualStrings("1 {bad kind \"dial\": must be button, datepicker, image, label, picker, segmented, stack, switch, textfield, or textview}", try h.eval("list [catch {$s add dial} e] $e"));
+        const kinds = if (std.mem.eql(u8, ns, "ios")) "picker, segmented, slider, stack" else "picker, segmented, stack";
+        try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "1 {{bad kind \"dial\": must be button, datepicker, image, label, {s}, switch, textfield, or textview}}", .{kinds}), try h.eval("list [catch {$s add dial} e] $e"));
     }
 }
 
@@ -57,4 +58,25 @@ test "native list: insertRows and deleteRows send the rows, and the list asks ag
         _ = try h.eval("$p deleteRows 0 {0 3}");
         try t.expectEqualStrings("delete 1 0 0 3\n", log.items);
     }
+}
+
+test "native slider: range first, clamped value, and -command with the value" {
+    var h: Harness = undefined;
+    try h.initNative("ios");
+    defer h.deinit();
+    _ = try h.eval("set s [ztk::ios::Screen new]");
+    const log = &h.head.native.?.log;
+    log.clearRetainingCapacity();
+    _ = try h.eval("set sl [$s add slider -value 0.6 -from 0.5 -to 0.75 -command {apply {{v} {lappend ::got $v}}}]");
+    try t.expectEqualStrings("new slider\nset 2 from 0.5\nset 2 to 0.75\nset 2 value 0.6\nadd 1 2\n", log.items);
+    try t.expectEqualStrings("0.6", try h.eval("$sl cget -value"));
+    // invoke clamps the value to the range and runs -command at once.
+    try t.expectEqualStrings("0.7 0.75", try h.eval("$sl invoke 0.7; $sl invoke 2; set ::got"));
+    try t.expectEqualStrings("0.5", try h.eval("$sl configure -value -1; $sl cget -value"));
+    // The events of a drag: each change, and the end of the drag.
+    _ = try h.eval("set ::got {}; ztk::ios::_event 2 action; ztk::ios::_event 2 changed");
+    try t.expectEqualStrings("0.5 0.5", try h.eval("set ::got"));
+    try t.expectEqualStrings("1 {expected floating-point number but got \"loud\"}", try h.eval("list [catch {$sl configure -to loud} e] $e"));
+    try t.expectEqualStrings("1 {unknown option \"-step\": must be -accessibilityHint, -accessibilityLabel, -command, -enabled, -from, -hidden, -to, or -value}", try h.eval("list [catch {$sl configure -step 1} e] $e"));
+    try t.expectEqualStrings("1 {bad kind \"dial\": must be button, datepicker, image, label, picker, segmented, slider, stack, switch, textfield, or textview}", try h.eval("list [catch {$s add dial} e] $e"));
 }

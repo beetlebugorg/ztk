@@ -149,6 +149,17 @@ pub fn set(gpa: std.mem.Allocator, e: Entry, prop: []const u8, value: []const u8
         .image => if (@import("image.zig").set(gpa, o, prop, value, out)) |r| return r,
         .segmented => if (choice.setSegmented(gpa, o, prop, value, out)) |r| return r,
         .picker => if (choice.setPicker(gpa, @ptrCast(@alignCast(e.data.?)), prop, value, out)) |r| return r,
+        .slider => {
+            // UISlider keeps floats, and clamps the value to its range.
+            const sel: ?[*:0]const u8 = if (eql(prop, "from")) "setMinimumValue:" else if (eql(prop, "to")) "setMaximumValue:" else null;
+            if (sel != null or eql(prop, "value")) {
+                const x = std.fmt.parseFloat(f32, value) catch return fail(gpa, out, "expected floating-point number but got \"{s}\"", .{value});
+                if (sel) |name| {
+                    objc.call(fn (Id, Sel, f32) callconv(.c) void, o, objc.sel(name), .{x});
+                } else objc.call(fn (Id, Sel, f32, bool) callconv(.c) void, o, "setValue:animated:", .{ x, false });
+                return true;
+            }
+        },
         .@"switch" => if (eql(prop, "on")) {
             const b = values.parseBool(value) orelse return badBool(gpa, out, value);
             objc.call(fn (Id, Sel, bool, bool) callconv(.c) void, o, "setOn:animated:", .{ b, false });
@@ -264,6 +275,10 @@ pub fn get(gpa: std.mem.Allocator, e: Entry, prop: []const u8, out: *std.ArrayLi
             out.appendSlice(gpa, k.name) catch return false;
             return true;
         };
+        return true;
+    }
+    if (e.kind == .slider and eql(prop, "value")) {
+        out.print(gpa, "{d}", .{objc.call(fn (Id, Sel) callconv(.c) f32, o, "value", .{})}) catch return false;
         return true;
     }
     if ((e.kind == .segmented or e.kind == .picker) and eql(prop, "selected")) return choice.getSelected(gpa, o, e.kind == .picker, out);

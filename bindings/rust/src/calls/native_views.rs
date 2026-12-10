@@ -268,6 +268,50 @@ impl NativeChoice {
     }
 }
 
+/// The options of a native slider.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct NativeSlider {
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub value: Option<f64>,
+    pub enabled: Option<bool>,
+    pub hidden: Option<bool>,
+}
+
+#[repr(C)]
+pub(crate) struct CNativeSlider {
+    set_from: bool,
+    from: f64,
+    set_to: bool,
+    to: f64,
+    set_value: bool,
+    value: f64,
+    set_enabled: bool,
+    enabled: bool,
+    set_hidden: bool,
+    hidden: bool,
+}
+
+impl NativeSlider {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CNativeSlider> {
+        let _ = u;
+        let _ = keep;
+        Ok(CNativeSlider {
+            set_from: self.from.is_some(),
+            from: self.from.unwrap_or(0.0),
+            set_to: self.to.is_some(),
+            to: self.to.unwrap_or(0.0),
+            set_value: self.value.is_some(),
+            value: self.value.unwrap_or(0.0),
+            set_enabled: self.enabled.is_some(),
+            enabled: self.enabled.unwrap_or(false),
+            set_hidden: self.hidden.is_some(),
+            hidden: self.hidden.unwrap_or(false),
+        })
+    }
+}
+
 /// The options of a native stack.
 /// A `None` field keeps its value.
 #[derive(Default, Clone, Debug)]
@@ -563,6 +607,17 @@ impl Ztk {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// Makes a native slider of iOS, and gives its object (ztk::ios::Slider new).
+    pub fn ios_slider_new(&self, o: NativeSlider) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_ios_slider_new(u, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// Makes a native stack of iOS, and gives its object (ztk::ios::Stack new).
     pub fn ios_stack_new(&self, o: NativeStack) -> Result<String> {
         let u = ui_of(self.interp);
@@ -824,6 +879,7 @@ extern "C" {
     fn ztk_ios_picker_new(ui: *mut ZtkUi, o: *const CNativeChoice, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ios_screen_new(ui: *mut ZtkUi, o: *const CNativeScreen, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ios_segmented_new(ui: *mut ZtkUi, o: *const CNativeChoice, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_ios_slider_new(ui: *mut ZtkUi, o: *const CNativeSlider, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ios_stack_new(ui: *mut ZtkUi, o: *const CNativeStack, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ios_switch_new(ui: *mut ZtkUi, o: *const CNativeSwitch, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ios_tabscreen_new(ui: *mut ZtkUi, o: *const CNativeTabs, out: *mut *const u8, out_len: *mut usize) -> c_int;

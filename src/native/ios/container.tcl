@@ -10,10 +10,16 @@ oo::class create ztk::ios::Container {
     # add KIND ?-option value ...?: KIND is a key of the classes below.
     # Gives the new object.
     method add {kind args} {
-        set classes {label Label image Image button Button switch Switch segmented Segmented picker Picker datepicker DatePicker textfield TextField textview TextView stack Stack}
+        set classes {label Label image Image button Button switch Switch segmented Segmented picker Picker slider Slider datepicker DatePicker textfield TextField textview TextView stack Stack}
+        # A kind with no class on this platform (slider on Android) is
+        # no kind.
+        dict for {k cls} $classes {
+            if {![llength [info commands ztk::ios::$cls]]} { dict unset classes $k }
+        }
         if {![dict exists $classes $kind]} {
+            set names [lsort [dict keys $classes]]
             return -code error -errorcode [list TK LOOKUP KIND $kind] \
-                "bad kind \"$kind\": must be button, datepicker, image, label, picker, segmented, stack, switch, textfield, or textview"
+                "bad kind \"$kind\": must be [join [lrange $names 0 end-1] {, }], or [lindex $names end]"
         }
         set obj [ztk::ios::[dict get $classes $kind] new {*}$args]
         if {[catch {ztk::ios::_view add [my _handle] [$obj _handle]} msg opts]} {

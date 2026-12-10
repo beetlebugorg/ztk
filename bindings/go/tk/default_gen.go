@@ -233,6 +233,7 @@ var (
 	IosPickerNew              = ztk.IosPickerNew
 	IosScreenNew              = ztk.IosScreenNew
 	IosSegmentedNew           = ztk.IosSegmentedNew
+	IosSliderNew              = ztk.IosSliderNew
 	IosStackNew               = ztk.IosStackNew
 	IosSwitchNew              = ztk.IosSwitchNew
 	IosTabscreenNew           = ztk.IosTabscreenNew
