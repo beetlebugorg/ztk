@@ -75,7 +75,8 @@ pub fn attach(top: *Widget, c: *Widget) !void {
     c.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 
-/// The embedded toplevel is deleted: its container lets go of it.
+/// The embedded toplevel is deleted: its container lets go of it and is
+/// deleted too, as on X11 and macOS (winfo.test 13.2).
 pub fn destroyed(top: *Widget) void {
     const app = top.app;
     if (!top.isToplevel()) return;
@@ -90,6 +91,14 @@ pub fn destroyed(top: *Widget) void {
         // As in Tk, the container goes away with the window that it holds.
         if (!c.app.closing) widget.destroy(c);
     }
+}
+
+/// The container is deleted: the toplevel in it goes too (winfo.test 13.3).
+pub fn containerDestroyed(c: *Widget) void {
+    const top = topIn(c) orelse return;
+    layout.dropData(c, &manager);
+    top.app.wmOf(top).embed = null;
+    widget.destroy(top);
 }
 
 /// For `App.fitTop`: the embedded toplevel gets the size of its
