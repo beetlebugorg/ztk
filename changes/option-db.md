@@ -1,0 +1,1 @@
+- **The option database follows Tk**: with the same priority, the entry that came last wins, as option.n says, and a pattern can start with the name of `tk appname`. `option readfile` reads the file as UTF-8, reads the escapes of a value (`\\`, `\n`, `\101`, and `\ ` at the start), and gives the number of the line with no colon. option.test passes each of its 104 tests.

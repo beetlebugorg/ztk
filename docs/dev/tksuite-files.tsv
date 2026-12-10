@@ -50,7 +50,7 @@ message.test	52	50	2	0	0	ok
 msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
-option.test	104	75	29	0	0	ok
+option.test	104	104	0	0	0	ok
 pack.test	193	173	19	1	0	ok
 packgrid.test	18	18	0	0	0	ok
 panedwindow.test	427	403	22	2	0	ok

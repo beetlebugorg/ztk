@@ -12,13 +12,12 @@ command option {
 
         A pattern is a list of words with `.` or `*` before each word. A word is a widget name, such as `ok`, or a class, such as `Button`. The last word is the name or the class of the option. A `.` matches one level of the widget tree, and a `*` matches any count of levels. So `*Button.background` matches the background of each button, and `*Frame*Label.foreground` matches the foreground of each label inside a frame.
 
-        When two entries match, the entry with the higher priority wins. With the same priority, the entry with more `.` and more names wins, and then the entry that came last.
+        When two entries match, the entry with the higher priority wins. With the same priority, the entry that came last wins, also when the other pattern names the widget more closely. The first word of a pattern can be the name of the app, as `winfo name .` and `tk appname` give it.
 
         A subcommand can have a short form, such as `option a` for `option add`.
 
         The page of each widget gives the database name and class of each option, such as [`button`](cmd:button).
     }
-    difference {The error of a line with no colon in `option readfile` does not give the number of the line. Tk 8.6.16 gives `missing colon on line 1`.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK VALUE PRIORITY`.}
     see {{option add} {option get} button label}
     example {
@@ -120,7 +119,9 @@ command option {
         synopsis {option readfile FILENAME ?PRIORITY?}
         summary {Adds the entries of a file to the option database.}
         description {
-            Each line of the file is an entry: a pattern, a colon, and a value. The spaces after the colon are not part of the value. A line that starts with `!` is a comment, and an empty line is skipped. Each entry gets PRIORITY, `interactive` by default.
+            The file is UTF-8. Each line of the file is an entry: a pattern, a colon, and a value. The spaces after the colon are not part of the value. A line that ends with a backslash goes on in the next line. A line that starts with `!` or `#` is a comment, and an empty line is skipped. Each entry gets PRIORITY, `interactive` by default.
+
+            In a value, `\\` is a backslash, `\n` a newline, and a backslash with three octal digits the character of that code, such as `\101` for `A`. A value that starts with `\ ` (a backslash and a space) starts with a space. Another backslash stays in the value.
 
             The file opens through the file commands of the script, so it needs the file capability, and in the jail of a root folder the path is from the root.
         }
@@ -150,7 +151,7 @@ command option {
             puts $f "no colon here"
             close $f
             option readfile $path
-        } {missing colon on line} NONE
+        } {missing colon on line 1} NONE
         error {option readfile /nonexistent/app.txt} {couldn't open "/nonexistent/app.txt": no such file or directory} {POSIX ENOENT {no such file or directory}}
     }
 }
