@@ -1,0 +1,1 @@
+- **Ask for a refused connection** (ztk#1937): In a window run, a connection that the network policy refuses opens the dialog of ztk with the host and the port. "Allow once" lets the app connect to that host and port until it ends. "Don't allow" gives the error, and the dialog does not come again for them. The pin of ztcl moves to a5e1554 for the hook `Interp.net_ask`.

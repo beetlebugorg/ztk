@@ -157,3 +157,28 @@ test "capask: Always allow writes one line, and the next run reads it" {
     const other = @import("ztcl").scriptallow.hash("/a/other.tcl", "socket");
     try t.expectEqual(@as(u32, 0), capask.storedScript(std.testing.io, arena.allocator(), home, &other));
 }
+
+test "capask: a refused connection asks; Allow once adds a rule, and Don't allow asks no more" {
+    var h: Harness = undefined;
+    try setup(&h, .none);
+    defer finish(&h);
+    try h.app.it.allow(@intFromEnum(@import("ztcl").interp.Capability.socket) | @intFromEnum(@import("ztcl").interp.Capability.channels));
+    try t.expect(h.app.it.net == .loopback);
+    plan.button = 2;
+    try t.expectStringStartsWith(try h.evalError("socket -async 192.0.2.1 9"), "couldn't open socket");
+    try t.expectEqual(@as(u32, 1), plan.shows);
+    try t.expectStringStartsWith(try h.evalError("socket -async 192.0.2.1 9"), "couldn't open socket");
+    try t.expectEqual(@as(u32, 1), plan.shows);
+    try t.expect(h.app.it.net == .loopback);
+    // Another port asks again. Allow once: the policy has the loopback
+    // and the new host and port, and the socket opens.
+    plan.button = 0;
+    _ = try h.eval("close [socket -async 192.0.2.1 10]");
+    try t.expectEqual(@as(u32, 2), plan.shows);
+    // The dialog of the network has no "Always allow".
+    try t.expect(plan.buttons[1] == null);
+    const rules = h.app.it.net.allow;
+    try t.expectEqual(@as(usize, 3), rules.len);
+    _ = try h.eval("close [socket -async 192.0.2.1 10]");
+    try t.expectEqual(@as(u32, 2), plan.shows);
+}

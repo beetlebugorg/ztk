@@ -4,8 +4,8 @@ A ztk app with a window that uses a capability it does not have shows an
 error now. With this design, ztk asks the user in a dialog at the first
 use, as a browser does for a permission, and the command runs again.
 This page is the plan. It names the parts of ztk and the one hook that
-ztcl must add. Kind 1 is in `src/capask.zig`; kind 2 waits for the
-hook of ztcl.
+ztcl must add. Both kinds are in `src/capask.zig`, kind 2 on the hook
+`Interp.net_ask` of ztcl#2104.
 
 ## The two kinds of use
 
@@ -56,10 +56,11 @@ A `proc unknown` of the script gets each other name, but not a name of
 a capability: ztk asks first. A script cannot hide the question in its
 `unknown`.
 
-## Kind 2: a refused connection (needs a hook in ztcl)
+## Kind 2: a refused connection (the hook of ztcl)
 
-ztcl has no way now for an embedder to answer a refusal before the
-error. The request to ztcl:
+ztcl had no way for an embedder to answer a refusal before the error.
+The request to ztcl, which ztcl#2104 added as `Interp.net_ask` and
+`net_ask_ctx`:
 
 - A field of `Interp`, for example
   `net_ask: ?struct { ctx: *anyopaque, f: *const fn (ctx, it: *Interp, host: []const u8, port: u16) bool }`,
@@ -79,8 +80,12 @@ error. The request to ztcl:
 
 With the hook, ztk shows the dialog with the host and the port. "Allow
 once" adds a rule for the host and the port to `Interp.net` for the run.
-"Always allow" also writes the store. The connection then opens with the
-new policy.
+The first rule keeps the loopback of the policy `loopback`. The
+connection then opens with the new policy. "Don't allow" notes the host
+and the port for the run. The dialog of a connection has no "Always
+allow": the key `net` of a project keeps a policy, with the consent of
+`ztk run` (`runperm.zig`), and one place for a policy is simpler to
+check than two.
 
 ## The dialog
 
