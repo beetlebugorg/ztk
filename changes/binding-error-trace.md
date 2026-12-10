@@ -1,0 +1,1 @@
+- **Errors of bindings:** the trace of an error in the script of a binding ends with "(command bound to event)", as in Tk.
