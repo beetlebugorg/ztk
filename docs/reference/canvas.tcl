@@ -925,6 +925,25 @@ command canvas {
         error {canvas .pt3; .pt3 paint create g -type spiral} {bad value "spiral" for -type: must be linear, radial, conic, or pattern} {NONE}
     }
 
+    subcommand svg {
+        synopsis {PATHNAME svg ?-x X? ?-y Y? ?-width W? ?-height H?}
+        summary {Gives the items as an SVG document of vectors.}
+        description {
+            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
+
+            A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
+        }
+        returns {The SVG document.}
+        see {{canvas postscript} {canvas transform}}
+        example {
+            canvas .sv
+            .sv create rectangle 10 10 30 20 -fill red -outline ""
+            string match {*<path d="M10 10 L30 10 L30 20 L10 20 Z" fill="#ff0000"*} [.sv svg]
+        } {1}
+        error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
+        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {NONE}
+    }
+
     subcommand transform {
         since 1.0.0-beta.12
         synopsis {PATHNAME transform TAGORID ?MATRIX?}

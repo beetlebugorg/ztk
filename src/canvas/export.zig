@@ -1,0 +1,196 @@
+//! The export of a canvas as vectors (ztk#1280): `CANVAS svg`.
+//!
+//! `picture` puts the items of the canvas into a picture of the drawing
+//! API (`draw.Picture`), from the bottom to the top. The writers of the
+//! draw API (`draw/svg.zig`) then write that picture, so the canvas holds
+//! no code of a file format.
+//!
+//! - A shape (a line, a polygon, a rectangle, an oval, an arc, or a path)
+//!   is its path data (`pathitem.segsOf`): a fill with the fill color and
+//!   a stroke with the outline, the width, the dashes, the caps, and the
+//!   joins, after the state (`painter.colorsOf`). A line is a stroke in
+//!   its fill color, with its arrows as fills.
+//! - A text is one text command for each line, on the base line of the
+//!   line, with the shift of `-justify`. `-angle` turns it about its point.
+//! - An image is the photo, stretched to the box of the item.
+//! - A picture item is its picture at its point.
+//! - A window item and a bitmap item are left out.
+//! - The `-transform` of an item is a push around its commands.
+//!
+//! A hidden item is left out. The colors of the theme are not used: an
+//! item with the default color is black, as `itemcget` gives it.
+//!
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const Widget = @import("../widget.zig").Widget;
+const Value = ztcl.Value;
+const geom = @import("../base/geom.zig");
+const draw = @import("../draw/draw.zig");
+const canvas = @import("canvas.zig");
+const items = @import("items.zig");
+const ItemT = canvas.ItemT;
+const dataOf = canvas.dataOf;
+const effState = @import("search.zig").effState;
+const colorsOf = @import("painter.zig").colorsOf;
+const extent = @import("extent.zig");
+const pathitem = @import("pathitem.zig");
+
+fn rgba(c: geom.Color) [4]f32 {
+    return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
+}
+
+/// Puts each shown item of the canvas into `pic`, in canvas units.
+pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
+    const d = dataOf(w);
+    var iter = d.order.iterator();
+    while (iter.next()) |item| {
+        if (effState(w, item) == .hidden) continue;
+        const t = item.style.attr.transform;
+        if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
+        try one(w, gpa, pic, item);
+        if (t != null) try pic.pop(gpa);
+    }
+}
+
+fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !void {
+    const a = &item.style.attr;
+    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    const col = colorsOf(w, item, black);
+    switch (item.type) {
+        .line, .polygon, .rectangle, .oval, .arc, .path => {
+            const segs = (try pathitem.segsOf(gpa, item)) orelse return;
+            defer gpa.free(segs);
+            var p: draw.Path = .{};
+            defer p.deinit(gpa);
+            try p.segs.appendSlice(gpa, segs);
+            const is_line = item.type == .line or (item.type == .arc and a.arc_style == .arc);
+            if (!is_line) if (col.fill) |c| try pic.fill(gpa, &p, .{ .color = rgba(c) });
+            const stroke_color = if (item.type == .line) col.fill else col.outline;
+            if (stroke_color) |c| if (col.width > 0) {
+                var dash: [16]f32 = undefined;
+                const n = col.dash.n;
+                for (col.dash.v[0..n], dash[0..n]) |v, *o| o.* = if (col.dash.chars) v * @as(f32, @floatCast(col.width)) else v;
+                const st: draw.Stroke = .{
+                    .width_px = @floatCast(col.width),
+                    .dash_width_px = 1,
+                    .cap = switch (a.cap) {
+                        .butt => .butt,
+                        .round => .round,
+                        .projecting => .square,
+                    },
+                    .join = switch (a.join) {
+                        .miter => .miter,
+                        .round => .round,
+                        .bevel => .bevel,
+                    },
+                    .miter_limit = @floatCast(a.miter_limit),
+                    .dasharray = dash[0..n],
+                };
+                try pic.stroke(gpa, &p, st, .{ .color = rgba(c) });
+            };
+            if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
+        },
+        .text => try text(w, gpa, pic, item, col.fill orelse return),
+        .image => {
+            const name = if (effState(w, item) == .disabled and a.disabled_image.len > 0) a.disabled_image else a.image;
+            if (name.len == 0) return;
+            const b = extent.itemBox(w, item) orelse return;
+            const r: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2] - b[0]), @floatFromInt(b[3] - b[1]) };
+            try pic.image(gpa, name, r, .{});
+        },
+        .picture => {
+            const c = item.coords();
+            if (c.len < 2 or a.picture.len == 0) return;
+            try pic.picture(gpa, .{ .name = a.picture }, draw.Mat.translate(c[0], c[1]));
+        },
+        .window, .bitmap => {},
+    }
+}
+
+fn arrows(gpa: std.mem.Allocator, pic: *draw.Picture, c: []const f64, a: *const items.Attr, width: f64, color: geom.Color) !void {
+    const n = c.len;
+    if (n < 4) return;
+    const ends = [_]struct { on: bool, p: [4]f64 }{
+        .{ .on = a.arrow == .first or a.arrow == .both, .p = .{ c[0], c[1], c[2], c[3] } },
+        .{ .on = a.arrow == .last or a.arrow == .both, .p = .{ c[n - 2], c[n - 1], c[n - 4], c[n - 3] } },
+    };
+    for (ends) |e| if (e.on) {
+        const poly = items.arrowPoly(e.p[0], e.p[1], e.p[2], e.p[3], a.arrow_shape, width).poly;
+        var p: draw.Path = .{};
+        defer p.deinit(gpa);
+        for (poly, 0..) |q, i| {
+            if (i == 0) try p.moveTo(gpa, q.x, q.y) else try p.lineTo(gpa, q.x, q.y);
+        }
+        try p.close(gpa);
+        try pic.fill(gpa, &p, .{ .color = rgba(color) });
+    };
+}
+
+fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, color: geom.Color) !void {
+    const a = &item.style.attr;
+    const c = item.coords();
+    if (c.len < 2 or a.text.len == 0) return;
+    const tc = try extent.textLayout(w, item, 1);
+    _ = extent.itemBox(w, item);
+    const e = item.ex().extent;
+    const turned = a.angle != 0;
+    if (turned) {
+        // Tk turns anticlockwise about the point of the item.
+        const r = std.math.degreesToRadians(-a.angle);
+        const m = draw.Mat.translate(c[0], c[1]).mul(draw.Mat.rotate(r)).mul(draw.Mat.translate(-c[0], -c[1]));
+        try pic.push(gpa, .{ .transform = m });
+    }
+    const lh: f64 = @floatFromInt(tc.line_h);
+    for (tc.lines, 0..) |line, li| {
+        const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
+        const y = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
+        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(color) });
+    }
+    if (turned) try pic.pop(gpa);
+}
+
+/// `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?`: the SVG document of
+/// the items in the area, which is the scroll region by default, or the
+/// box of all items when the canvas has no scroll region.
+pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    var area: [4]?f64 = .{ null, null, null, null };
+    const names = [_][]const u8{ "-x", "-y", "-width", "-height" };
+    var k: usize = 0;
+    while (k < args.len) : (k += 2) {
+        const opt = try it.str(args[k]);
+        const i = for (names, 0..) |n, i| {
+            if (std.mem.eql(u8, n, opt)) break i;
+        } else return it.fail("bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
+        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        area[i] = try it.real(args[k + 1]);
+    }
+    const d = dataOf(w);
+    var base: [4]f64 = .{ 0, 0, 0, 0 };
+    if (d.region) |r| {
+        base = .{ r[0], r[1], r[2] - r[0], r[3] - r[1] };
+    } else {
+        var b: ?items.Box = null;
+        var iter = d.order.iterator();
+        while (iter.next()) |item| if (extent.itemBox(w, item)) |x| {
+            b = if (b) |o| .{ @min(o[0], x[0]), @min(o[1], x[1]), @max(o[2], x[2]), @max(o[3], x[3]) } else x;
+        };
+        if (b) |x| base = .{ @floatFromInt(x[0]), @floatFromInt(x[1]), @floatFromInt(x[2] - x[0]), @floatFromInt(x[3] - x[1]) };
+    }
+    const x = area[0] orelse base[0];
+    const y = area[1] orelse base[1];
+    const wd = area[2] orelse base[2];
+    const ht = area[3] orelse base[3];
+    if (!(wd > 0 and ht > 0)) return it.fail("the area is empty", .{});
+    const gpa = w.app.gpa;
+    var inner: draw.Picture = .{};
+    defer inner.deinit(gpa);
+    picture(w, gpa, &inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
+    // The area starts at 0 0 of the document.
+    var outer: draw.Picture = .{};
+    defer outer.deinit(gpa);
+    try outer.picture(gpa, .{ .ptr = &inner }, draw.Mat.translate(-x, -y));
+    const out = try @import("../drawcmd.zig").svgText(w.app, it.alloc(), &outer, wd, ht);
+    return .{ .str = out };
+}

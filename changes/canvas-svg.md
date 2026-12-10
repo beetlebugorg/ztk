@@ -1,0 +1,1 @@
+- **`CANVAS svg`:** `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?` gives the items as an SVG document of vectors: shapes with their fills, outlines, dashes, and arrows, text with its font and angle, images, pictures, and transforms. The canvas builds a picture of `ztk::draw`, and the writer of the draw API writes it (#1280).

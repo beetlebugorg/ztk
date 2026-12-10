@@ -21,7 +21,7 @@ command ztk::draw {
         ztk::draw delete tri
         set r
     } {2}
-    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|names|info ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|names|info ?arg ...?"} {TCL WRONGARGS}
     error {ztk::draw fill nope {M 0 0 L 1 0 L 0 1 Z}} {picture "nope" does not exist} NONE
     error {ztk::draw create e1; ztk::draw fill e1 {L 1 1}} {bad path data "L 1 1"} NONE
 
@@ -192,6 +192,38 @@ command ztk::draw {
             ztk::draw names
         } {}
         error {ztk::draw delete d2} {picture "d2" does not exist} NONE
+    }
+
+    subcommand render {
+        synopsis {ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?}
+        summary {Draws a picture into a photo image.}
+        description {
+            Draws the picture with the CPU renderer into the photo PHOTO, which gets WIDTH by HEIGHT units (1 to 4096) with the point 0 0 of the picture at its top-left corner. A pixel where the picture draws nothing is clear. `-scale` 2 or 3 gives that many pixels for each unit, and the photo gets that density.
+        }
+        returns {An empty string.}
+        example {
+            ztk::draw create rr
+            ztk::draw rect rr 0 0 4 4 -color red
+            image create photo rrp
+            ztk::draw render rr rrp 8 8
+            list [image width rrp] [rrp get 1 1]
+        } {8 {255 0 0}}
+        error {ztk::draw create rr2; ztk::draw render rr2 nophoto 8 8} {image "nophoto" doesn't exist} NONE
+    }
+
+    subcommand svg {
+        synopsis {ztk::draw svg NAME WIDTH HEIGHT}
+        summary {Gives a picture as an SVG document of vectors.}
+        description {
+            Gives an SVG document WIDTH by HEIGHT units, with the point 0 0 of the picture at its top-left corner. A fill is a path with the even-odd rule, a stroke keeps its width in pixels at each zoom, a text has its font, an image is the PNG of its photo, and a push is a group with its transform, opacity, and clip.
+        }
+        returns {The SVG document.}
+        example {
+            ztk::draw create sv
+            ztk::draw fill sv {M0 0 L4 0 L4 4 Z} -color red
+            string match {*<path d="M0 0 L4 0 L4 4 Z" fill="#ff0000" fill-rule="evenodd"/>*} [ztk::draw svg sv 10 10]
+        } {1}
+        error {ztk::draw create sv2; ztk::draw svg sv2 0 10} {the size must be more than 0} NONE
     }
 
     subcommand names {
