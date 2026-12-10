@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,425 of the tests do not apply to ztk. Of the 8,801 tests that apply, 7,245 pass (82.3 %) and 1,556 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,421 of the tests do not apply to ztk. Of the 8,805 tests that apply, 7,404 pass (84.1 %) and 1,401 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -9,23 +9,23 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 10,226 | 100.0 % |
-| Tests that apply | 8,801 | 86.1 % |
-| Pass | 7,245 | 70.8 % |
-| Open | 1,556 | 15.2 % |
-| Do not apply | 1,425 | 13.9 % |
+| Tests that apply | 8,805 | 86.1 % |
+| Pass | 7,404 | 72.4 % |
+| Open | 1,401 | 13.7 % |
+| Do not apply | 1,421 | 13.9 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 7,245 |
-| Bug | Yes | A bug in ztk. | 1,057 |
+| Pass | Yes | The test passes. | 7,404 |
+| Bug | Yes | A bug in ztk. | 966 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 211 |
-| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 288 |
+| Message differs | Yes | The error message or the `-errorcode` differs from wish. | 224 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 550 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 126 |
-| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 155 |
+| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 151 |
 
 ## Open tests by area
 
@@ -33,14 +33,14 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Window manager | 6 | 499 | 232 | 186 | 14 | 67 | 46.5 % |
 | Dialogs | 8 | 203 | 95 | 98 | 0 | 10 | 46.8 % |
 | Images | 6 | 270 | 139 | 34 | 25 | 72 | 51.5 % |
-| Events and bindings | 6 | 653 | 407 | 98 | 107 | 41 | 62.3 % |
+| Events and bindings | 6 | 653 | 412 | 93 | 107 | 41 | 63.1 % |
 | Clipboard and selection | 5 | 215 | 145 | 38 | 26 | 6 | 67.4 % |
 | Fonts | 4 | 324 | 233 | 69 | 11 | 11 | 71.9 % |
+| Window manager | 6 | 503 | 384 | 102 | 14 | 3 | 76.3 % |
 | ttk widgets | 17 | 488 | 379 | 80 | 2 | 27 | 77.7 % |
-| Core, options, and send | 20 | 484 | 399 | 49 | 21 | 15 | 82.4 % |
+| Core, options, and send | 20 | 484 | 401 | 47 | 21 | 15 | 82.9 % |
 | Listbox | 1 | 340 | 303 | 35 | 0 | 2 | 89.1 % |
 | Geometry managers | 6 | 572 | 513 | 45 | 0 | 14 | 89.7 % |
 | Text | 8 | 1,723 | 1,569 | 154 | 0 | 0 | 91.1 % |
@@ -62,10 +62,8 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `safePrimarySelection.test` | Clipboard and selection | 60 | 14 | 22 | 24 | 0 | 23.3 % |
 | `msgbox.test` | Dialogs | 61 | 16 | 45 | 0 | 0 | 26.2 % |
 | `dialog.test` | Dialogs | 6 | 2 | 3 | 0 | 1 | 33.3 % |
-| `unixWm.test` | Window manager | 205 | 83 | 122 | 0 | 0 | 40.5 % |
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
-| `wm.test` | Window manager | 247 | 120 | 46 | 14 | 67 | 48.6 % |
 | `imgPhoto.test` | Images | 144 | 71 | 9 | 23 | 41 | 49.3 % |
 | `clrpick.test` | Dialogs | 16 | 8 | 7 | 0 | 1 | 50.0 % |
 | `bitmap.test` | Images | 2 | 1 | 0 | 0 | 1 | 50.0 % |
@@ -77,6 +75,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `imgBmap.test` | Images | 60 | 37 | 18 | 2 | 3 | 61.7 % |
 | `winfo.test` | Core, options, and send | 65 | 46 | 12 | 0 | 7 | 70.8 % |
 | `textDisp.test` | Text | 394 | 280 | 114 | 0 | 0 | 71.1 % |
+| `unixWm.test` | Window manager | 205 | 147 | 58 | 0 | 0 | 71.7 % |
 | `option.test` | Core, options, and send | 104 | 75 | 27 | 1 | 1 | 72.1 % |
 | `ttk/entry.test` | ttk widgets | 37 | 27 | 9 | 0 | 1 | 73.0 % |
 | `font.test` | Fonts | 256 | 187 | 57 | 1 | 11 | 73.0 % |
@@ -86,14 +85,13 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
 | `ttk/ttk.test` | ttk widgets | 97 | 74 | 12 | 0 | 11 | 76.3 % |
 | `ttk/validate.test` | ttk widgets | 26 | 20 | 6 | 0 | 0 | 76.9 % |
-| `window.test` | Core, options, and send | 13 | 10 | 3 | 0 | 0 | 76.9 % |
 | `image.test` | Images | 23 | 18 | 4 | 0 | 1 | 78.3 % |
 | `ttk/treeview.test` | ttk widgets | 106 | 84 | 17 | 0 | 5 | 79.2 % |
-| `focus.test` | Events and bindings | 25 | 20 | 5 | 0 | 0 | 80.0 % |
 | `ttk/image.test` | ttk widgets | 5 | 4 | 0 | 0 | 1 | 80.0 % |
 | `grid.test` | Geometry managers | 193 | 157 | 28 | 0 | 8 | 81.3 % |
 | `ttk/panedwindow.test` | ttk widgets | 38 | 31 | 5 | 0 | 2 | 81.6 % |
 | `grab.test` | Events and bindings | 28 | 23 | 0 | 0 | 5 | 82.1 % |
+| `wm.test` | Window manager | 251 | 208 | 26 | 14 | 3 | 82.9 % |
 | `focusTcl.test` | Events and bindings | 42 | 35 | 7 | 0 | 0 | 83.3 % |
 | `ttk/scrollbar.test` | ttk widgets | 6 | 5 | 0 | 0 | 1 | 83.3 % |
 | `ttk/spinbox.test` | ttk widgets | 26 | 22 | 3 | 0 | 1 | 84.6 % |
@@ -110,6 +108,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `pack.test` | Geometry managers | 190 | 173 | 15 | 0 | 2 | 91.1 % |
 | `tk.test` | Core, options, and send | 36 | 33 | 0 | 2 | 1 | 91.7 % |
 | `menubut.test` | Menus | 90 | 83 | 6 | 0 | 1 | 92.2 % |
+| `window.test` | Core, options, and send | 13 | 12 | 1 | 0 | 0 | 92.3 % |
 | `frame.test` | Buttons, scales, and other classic widgets | 171 | 158 | 12 | 0 | 1 | 92.4 % |
 | `spinbox.test` | Entry and spinbox | 291 | 269 | 22 | 0 | 0 | 92.4 % |
 | `menu.test` | Menus | 527 | 492 | 28 | 3 | 4 | 93.4 % |
@@ -139,6 +138,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `config.test` | Core, options, and send | 27 | 27 | 0 | 0 | 0 | 100.0 % |
 | `embed.test` | Window manager | 5 | 5 | 0 | 0 | 0 | 100.0 % |
 | `event.test` | Events and bindings | 18 | 18 | 0 | 0 | 0 | 100.0 % |
+| `focus.test` | Events and bindings | 25 | 25 | 0 | 0 | 0 | 100.0 % |
 | `geometry.test` | Geometry managers | 14 | 14 | 0 | 0 | 0 | 100.0 % |
 | `get.test` | Core, options, and send | 15 | 15 | 0 | 0 | 0 | 100.0 % |
 | `obj.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
