@@ -122,6 +122,7 @@ canvText.test	skip	canvText-6.7	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.8	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.9	1	fonts	the metrics of the fonts of an X server
 canvText.test	fail	canvText-17.1	1	bug	a difference from wish with no rule
+canvText.test	fail	canvText-19.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
@@ -412,13 +413,7 @@ entry.test	skip	entry-16.3	1	platform	a constraint of Windows or Aqua
 event.test	skip	event-8	1	tcl	tcltest skips it in wish too
 filebox.test	skip	filebox-1.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.1.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	fail	filebox-7.1-0	1	tcl	real wish fails it too
-filebox.test	skip	filebox-1.1.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-1.3.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.1.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.3.2-1	1	platform	a constraint of Windows or Aqua
+filebox.test	blocked	*	80	bug	a difference from wish with no rule
 focus.test	skip	focus-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 focus.test	skip	focus-1.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 focus.test	skip	focus-2.1	1	tcl	tcltest skips it in wish too
@@ -452,44 +447,22 @@ focus.test	skip	focus-4.4	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-5.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.2	1	internals	a C test command of the Tk test binary
-focusTcl.test	fail	focusTcl-1.9	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-1.11	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-2.2	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-2.5	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-3.9	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-5.8	1	bug	a difference from wish with no rule
-focusTcl.test	fail	focusTcl-5.11	1	bug	a difference from wish with no rule
 font.test	fail	font-1.1	1	internals	`load` of the Tk library into a child interpreter
 font.test	fail	font-2.1	1	internals	`load` of the Tk library into a child interpreter
-font.test	fail	font-3.2	1	message	the error message differs from wish
-font.test	fail	font-4.3	1	message	the error message differs from wish
-font.test	fail	font-4.6	1	message	the error message differs from wish
 font.test	skip	font-4.10	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-4.14	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-4.15	1	message	wish gives an error and ztk does not
 font.test	skip	font-4.16	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-6.3	1	bug	a difference from wish with no rule
-font.test	fail	font-6.4	1	bug	a difference from wish with no rule
-font.test	fail	font-9.1	1	bug	a difference from wish with no rule
-font.test	fail	font-11.3	1	bug	a difference from wish with no rule
 font.test	skip	font-15.1	1	internals	a C test command of the Tk test binary
 font.test	skip	font-15.2	1	internals	a C test command of the Tk test binary
 font.test	skip	font-15.3	1	internals	a C test command of the Tk test binary
 font.test	skip	font-15.8	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-15.12	1	bug	a difference from wish with no rule
 font.test	skip	font-17.1	1	internals	a C test command of the Tk test binary
 font.test	fail	font-17.5	1	bug	a difference from wish with no rule
 font.test	skip	font-18.1	1	internals	a C test command of the Tk test binary
-font.test	fail	font-21.1	1	bug	a difference from wish with no rule
 font.test	skip	font-21.2	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.3	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.4	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-21.5	1	bug	a difference from wish with no rule
 font.test	fail	font-21.6	1	tcl	real wish fails it too
-font.test	fail	font-21.7	1	bug	a difference from wish with no rule
-font.test	fail	font-21.8	1	bug	a difference from wish with no rule
-font.test	fail	font-21.9	1	bug	a difference from wish with no rule
-font.test	fail	font-21.10	1	bug	a difference from wish with no rule
 font.test	skip	font-21.47	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.48	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.49	1	platform	a constraint of Windows or Aqua
@@ -510,46 +483,8 @@ font.test	skip	font-21.63	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.64	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.65	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.66	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-24.5	1	bug	a difference from wish with no rule
-font.test	fail	font-24.8	1	bug	a difference from wish with no rule
-font.test	fail	font-24.9	1	bug	a difference from wish with no rule
-font.test	fail	font-24.10	1	bug	a difference from wish with no rule
-font.test	fail	font-24.12	1	bug	a difference from wish with no rule
-font.test	fail	font-28.8	1	bug	a difference from wish with no rule
-font.test	fail	font-28.9	1	bug	a difference from wish with no rule
-font.test	fail	font-28.11	1	bug	a difference from wish with no rule
-font.test	fail	font-30.3	1	bug	a difference from wish with no rule
-font.test	fail	font-30.4	1	bug	a difference from wish with no rule
-font.test	fail	font-30.5	1	bug	a difference from wish with no rule
-font.test	fail	font-30.6	1	bug	a difference from wish with no rule
-font.test	fail	font-30.7	1	bug	a difference from wish with no rule
-font.test	fail	font-30.8	1	bug	a difference from wish with no rule
-font.test	fail	font-30.10	1	bug	a difference from wish with no rule
-font.test	fail	font-30.11	1	bug	a difference from wish with no rule
-font.test	fail	font-31.3	1	bug	a difference from wish with no rule
-font.test	fail	font-31.5	1	bug	a difference from wish with no rule
-font.test	fail	font-31.6	1	bug	a difference from wish with no rule
 font.test	fail	font-32.1	1	bug	a difference from wish with no rule
-font.test	fail	font-34.1	1	message	the error message differs from wish
-font.test	fail	font-34.2	1	message	the error message differs from wish
-font.test	fail	font-37.1	1	bug	a difference from wish with no rule
-font.test	fail	font-38.5	1	bug	a difference from wish with no rule
-font.test	fail	font-38.6	1	bug	a difference from wish with no rule
-font.test	fail	font-38.9	1	message	the error message differs from wish
-font.test	fail	font-38.10	1	message	the error message differs from wish
-font.test	fail	font-38.12	1	message	the error message differs from wish
-font.test	fail	font-38.13	1	bug	a difference from wish with no rule
-font.test	fail	font-38.14	1	message	the error message differs from wish
-font.test	fail	font-40.2	1	bug	a difference from wish with no rule
-font.test	fail	font-42.3	1	bug	a difference from wish with no rule
-font.test	fail	font-42.5	1	bug	a difference from wish with no rule
-font.test	fail	font-45.1	1	bug	a difference from wish with no rule
 font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-45.3	1	bug	a difference from wish with no rule
-font.test	fail	font-46.1	1	feature	a subcommand or an option that ztk does not have
-font.test	fail	font-46.5	1	message	the error message differs from wish
-font.test	fail	font-47.2	1	bug	a difference from wish with no rule
-font.test	fail	font-47.3	1	bug	a difference from wish with no rule
 fontchooser.test	skip	fontchooser-2.0	1	feature	a constraint that is false in ztk and true in wish
 fontchooser.test	skip	fontchooser-2.1	1	feature	a constraint that is false in ztk and true in wish
 fontchooser.test	skip	fontchooser-3.0	1	feature	a constraint that is false in ztk and true in wish
@@ -562,8 +497,6 @@ fontchooser.test	skip	fontchooser-4.4	1	feature	a constraint that is false in zt
 fontchooser.test	skip	fontchooser-5.1	1	feature	a constraint that is false in ztk and true in wish
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
-frame.test	fail	frame-2.17	1	message	wish gives an error and ztk does not
-frame.test	fail	frame-3.5	1	bug	a difference from wish with no rule
 frame.test	skip	frame-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -575,14 +508,7 @@ frame.test	skip	frame-3.18	1	platform	a property of a real X11 display: a second
 frame.test	skip	frame-3.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.20	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-frame.test	fail	frame-3.22	1	bug	a difference from wish with no rule
-frame.test	fail	frame-6.3	1	bug	a difference from wish with no rule
-frame.test	fail	frame-12.2	1	bug	a difference from wish with no rule
 frame.test	fail	frame-12.3	1	bug	a difference from wish with no rule
-frame.test	fail	frame-14.1	1	bug	a difference from wish with no rule
-frame.test	fail	frame-14.2	1	bug	a difference from wish with no rule
-frame.test	fail	frame-14.3	1	bug	a difference from wish with no rule
-frame.test	fail	frame-14.5	1	bug	a difference from wish with no rule
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
 grid.test	fail	grid-16.13	1	bug	a difference from wish with no rule
@@ -590,17 +516,12 @@ grid.test	fail	grid-16.15	1	bug	a difference from wish with no rule
 grid.test	fail	grid-16.16	1	bug	a difference from wish with no rule
 grid.test	fail	grid-16.18	1	bug	a difference from wish with no rule
 grid.test	skip	grid-16.19	1	tcl	tcltest skips it in wish too
-grid.test	fail	grid-18.1	1	bug	a difference from wish with no rule
-grid.test	fail	grid-18.2	1	bug	a difference from wish with no rule
-grid.test	fail	grid-21.7	1	bug	a difference from wish with no rule
 image.test	skip	image-1.5	1	internals	a C test command of the Tk test binary
 image.test	skip	image-1.6	1	internals	a C test command of the Tk test binary
 image.test	skip	image-1.7	1	internals	a C test command of the Tk test binary
 image.test	skip	image-1.8	1	internals	a C test command of the Tk test binary
 image.test	skip	image-1.9	1	internals	a C test command of the Tk test binary
 image.test	skip	image-1.10	1	internals	a C test command of the Tk test binary
-image.test	fail	image-1.11	1	bug	a difference from wish with no rule
-image.test	fail	image-1.12	1	bug	a difference from wish with no rule
 image.test	skip	image-2.2	1	internals	a C test command of the Tk test binary
 image.test	skip	image-2.3	1	internals	a C test command of the Tk test binary
 image.test	skip	image-2.4	1	internals	a C test command of the Tk test binary
@@ -628,7 +549,6 @@ image.test	skip	image-13.1	1	internals	a C test command of the Tk test binary
 image.test	skip	image-13.2	1	internals	a C test command of the Tk test binary
 image.test	skip	image-13.3	1	internals	a C test command of the Tk test binary
 image.test	skip	image-13.4	1	internals	a C test command of the Tk test binary
-imgBmap.test	fail	imageBmap-5.1	1	bug	a difference from wish with no rule
 imgPhoto.test	fail	imgPhoto-13.1	1	internals	`load` of the Tk library into a child interpreter
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.7	1	tcl	tcltest skips it in wish too
@@ -725,8 +645,6 @@ pack.test	fail	pack-15.1	1	bug	a difference from wish with no rule
 pack.test	fail	pack-18.1.1	1	tcl	real wish fails it too
 pack.test	skip	pack-18.1.2	1	platform	a constraint of Windows or Aqua
 pack.test	fail	pack-18.2	1	tcl	real wish fails it too
-pack.test	fail	pack-19.1	1	bug	a difference from wish with no rule
-pack.test	fail	pack-19.2	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-23.30	1	bug	a difference from wish with no rule
 panedwindow.test	fail	panedwindow-23.30a	1	bug	a difference from wish with no rule
 panedwindow.test	skip	panedwindow-29.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -738,7 +656,6 @@ place.test	fail	place-8.2	1	tcl	real wish fails it too
 place.test	fail	place-9.4	1	message	the error message differs from wish
 place.test	fail	place-9.8	1	bug	a difference from wish with no rule
 place.test	fail	place-9.12	1	message	the error message differs from wish
-place.test	fail	place-13.1	1	bug	a difference from wish with no rule
 place.test	skip	place-14.1	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-1.2	1	internals	a C test command of the Tk test binary
 raise.test	skip	raise-1.3	1	internals	a C test command of the Tk test binary
@@ -909,20 +826,12 @@ spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-2.7	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-2.8	1	platform	a constraint of Windows or Aqua
-text.test	fail	text-10.39	1	bug	a difference from wish with no rule
-text.test	fail	text-10.40	1	bug	a difference from wish with no rule
-text.test	fail	text-10.41	1	bug	a difference from wish with no rule
 text.test	fail	text-11a.12	1	bug	a difference from wish with no rule
 text.test	skip	text-14.18	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-15.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
-textDisp.test	fail	textDisp-2.16	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.17	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.20	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.23	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-2.26	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-3.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-4.20	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-4.21	1	bug	a difference from wish with no rule
@@ -943,51 +852,30 @@ textDisp.test	fail	textDisp-9.11	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-9.12	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-11.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-11.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-11.18	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-11.19	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.7	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.8	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-13.9	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-14.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-14.14	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-16.41	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-16.42	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-16.43	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-16.44	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-17.10	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.10.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.13	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.14	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.15a	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.16	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.17	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.18	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.19	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.20	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.21	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.22	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.23	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.17	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.18	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.19	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-20.4	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-21.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-22.10	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-22.11	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-24.24	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-26.1	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-26.13	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-26.13.2	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-26.14	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-27.1	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-27.7	1	bug	a difference from wish with no rule
+textDisp.test	fail	textDisp-27.8	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.3	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-30.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-30.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-31.7	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-32.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-33.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-33.3	1	bug	a difference from wish with no rule
@@ -1077,6 +965,10 @@ unixFont.test	fail	unixfont-1.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.3	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.4	1	bug	a difference from wish with no rule
+unixFont.test	fail	unixfont-2.6	1	bug	a difference from wish with no rule
+unixFont.test	fail	unixfont-2.8	1	bug	a difference from wish with no rule
+unixFont.test	fail	unixfont-2.9	1	bug	a difference from wish with no rule
+unixFont.test	fail	unixfont-5.12	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-8.4	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-8.6	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-9.1	1	bug	a difference from wish with no rule
