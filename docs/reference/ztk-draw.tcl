@@ -218,7 +218,7 @@ command ztk::draw {
         description {
             Gives the bytes of a PDF file with one page of WIDTH by HEIGHT units, with the point 0 0 of the picture at its top-left corner. A unit is 0.75 point, as in `canvas postscript`. A fill is a path with the even-odd rule, and a stroke keeps its width in pixels at each zoom. An arc becomes cubic curves. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. An image is the PNG of its photo. A push is a saved state with its transform and its clip, and its opacity multiplies the opacity of each command in it.
 
-            A text in a variable font, such as the built-in font, is left out (ztcl#2131). A text is opaque.
+            A text in a variable font, such as the built-in font, uses the default instance of the font. A text is opaque.
         }
         returns {The bytes of the PDF file.}
         see {{ztk::draw svg} {canvas pdf}}
