@@ -52,7 +52,7 @@ ztcl. https://github.com/beetlebugorg/ztcl
 
 ## The grid algorithm
 
-The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the rules for weights, uniform groups, and the minimum size. The rules that the page leaves open (the rounding of space, the order of spans, the pad of an empty line) come from runs of `wish` 8.6.16 and from `tools/oracle-grid.tcl`. For the algorithm the authors did not read `tkGrid.c`. They read its function `ConfigureContent` for the check of a management loop (the table below).
+The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the rules for weights, uniform groups, and the minimum size. The page leaves open the rounding of space and the order of spans, and the runs of `wish` 8.6.16 did not fit a simpler model, so the solver follows the functions `ResolveConstraints` and `AdjustOffsets` of `tkGrid.c` (the table below). The pad of an empty line comes from runs of `wish` and from `tools/oracle-grid.tcl`.
 
 ## The spinbox step and the -values check
 
@@ -84,6 +84,7 @@ For some fixes of the Tk suite, the authors read functions of the C source of Tk
 
 | Tk file and function | What ztk took | ztk |
 |---|---|---|
+| `generic/tkGrid.c`: `ResolveConstraints`, `AdjustOffsets` | The least and most end of each line, the share of space by weight a part at a time, and the shrink in rounds | `src/grid.zig` |
 | `generic/ttk/ttkLayout.c`: `Ttk_ParseLayoutTemplate`, `Ttk_NodeSize`, `Ttk_NodeListSize` | The options and errors of a layout, and the sums of the sizes of its nodes by side | `src/ttk/layoutsize.zig` (#2045) |
 | `macosx/tkMacOSXDialog.c`: `FontchooserConfigureCmd` | The order of the options of `tk fontchooser configure` and its errors | `src/library/tk.tcl` (#2050) |
 | `generic/ttk/ttkFrame.c`: `LabelframePlaceContent`, `RaiseLabelWidget`, `LabelframeConfigure`; `generic/ttk/ttkManager.c`: `Ttk_Maintainable` | The label widget of a labelframe as managed content, its place in the stacking order, and the check of `-labelwidget` | `src/widgets/labelframe.zig`, `src/options.zig` |

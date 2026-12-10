@@ -1,0 +1,1 @@
+A spanning widget of `grid` now gives its space to the lines it spans as Tk does, with the same rounding, and a container grows and shrinks its lines by weight as Tk does. The column widths of 400 random layouts equal those of `wish` 8.6.16.
