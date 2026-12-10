@@ -214,6 +214,14 @@ fn bw(w: *const Widget) i32 {
 
 /// The thickness of a sash of `ttk::panedwindow`, from the default theme of `wish`.
 const ttk_sash: i32 = 5;
+
+/// The thickness of the sash of a `ttk::panedwindow`: `min-width` of the
+/// part `::sash` of the theme, or 5 pixels as in Tk.
+fn ttkSash(w: *const Widget) i32 {
+    const app = w.app;
+    const st = app.styles.compute(w, "sash", &w.style, app.env);
+    return if (st.min_width > 0) st.min_width else ttk_sash;
+}
 /// The most weight of a pane of a ttk::panedwindow.
 const max_weight: i64 = 1 << 20;
 
@@ -221,7 +229,10 @@ const max_weight: i64 = 1 << 20;
 const SashGeo = struct { slot: i32, sash_off: i32, handle_off: i32, width: i32, handle: i32 };
 
 fn sashGeo(w: *const Widget) SashGeo {
-    if (w.class.ttk) return .{ .slot = ttk_sash, .sash_off = 0, .handle_off = 0, .width = ttk_sash, .handle = 0 };
+    if (w.class.ttk) {
+        const t = ttkSash(w);
+        return .{ .slot = t, .sash_off = 0, .handle_off = 0, .width = t, .handle = 0 };
+    }
     const sw: i32 = @max(pix(w, "-sashwidth"), 0);
     const hs: i32 = @max(pix(w, "-handlesize"), 0);
     const pad: i32 = @max(pix(w, "-sashpad"), 0);
@@ -341,7 +352,7 @@ fn stretchTtk(w: *Widget, avail: i32) void {
     const d = data(w);
     const panes = d.panes.items;
     if (panes.len == 0) return;
-    var total: i32 = @as(i32, @intCast(panes.len - 1)) * ttk_sash;
+    var total: i32 = @as(i32, @intCast(panes.len - 1)) * ttkSash(w);
     var weights: i64 = 0;
     for (panes) |p| {
         p.dim = baseDim(w, p);
@@ -619,7 +630,8 @@ fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
     const avail = @max(if (horizontal(w)) w.geom.w else w.geom.h, 0);
     const ii: i32 = @intCast(i);
     const after: i32 = @intCast(n - 1 - i);
-    const pos = std.math.clamp(pos_in, ii * ttk_sash, @max(avail - after * ttk_sash, ii * ttk_sash));
+    const t = ttkSash(w);
+    const pos = std.math.clamp(pos_in, ii * t, @max(avail - after * t, ii * t));
     // The sash positions now, from the pane sizes.
     var at = std.ArrayListUnmanaged(i32).empty;
     defer at.deinit(w.app.gpa);
@@ -627,19 +639,19 @@ fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
     for (panes[0 .. n - 1]) |p| {
         x += p.dim;
         at.append(w.app.gpa, x) catch return pos;
-        x += ttk_sash;
+        x += ttkSash(w);
     }
     at.items[i] = pos;
     var k = i + 1;
-    while (k < n - 1) : (k += 1) at.items[k] = @max(at.items[k], at.items[k - 1] + ttk_sash);
+    while (k < n - 1) : (k += 1) at.items[k] = @max(at.items[k], at.items[k - 1] + ttkSash(w));
     k = i;
-    while (k > 0) : (k -= 1) at.items[k - 1] = @min(at.items[k - 1], at.items[k] - ttk_sash);
+    while (k > 0) : (k -= 1) at.items[k - 1] = @min(at.items[k - 1], at.items[k] - ttkSash(w));
     var start: i32 = 0;
     for (panes, 0..) |p, j| {
         const end = if (j + 1 < n) at.items[j] else avail;
         p.size = @max(end - start, 0);
         p.dim = p.size.?;
-        start = end + ttk_sash;
+        start = end + ttkSash(w);
     }
     d.last_avail = avail;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
@@ -652,7 +664,7 @@ fn ttkSashpos(w: *const Widget, i: usize) i32 {
     if (d.last_avail == null) return 0;
     var x: i32 = 0;
     for (d.panes.items[0 .. i + 1]) |p| x += p.dim;
-    return x + @as(i32, @intCast(i)) * ttk_sash;
+    return x + @as(i32, @intCast(i)) * ttkSash(w);
 }
 
 /// The sash at a point, and whether the point is on its handle.
@@ -668,7 +680,7 @@ fn hitAt(w: *const Widget, x: i32, y: i32) ?Hit {
         if (w.class.ttk) {
             const at = ttkSashpos(w, i);
             const v = if (hz) x else y;
-            if (v >= at and v < at + ttk_sash) return .{ .index = i, .handle = false };
+            if (v >= at and v < at + ttkSash(w)) return .{ .index = i, .handle = false };
             continue;
         }
         if (flag(w, "-showhandle") and x >= p.handle[0] and x <= p.handle[0] + g.handle and y >= p.handle[1] and y <= p.handle[1] + g.handle) return .{ .index = i, .handle = true };
@@ -768,6 +780,21 @@ fn paintPaned(w: *Widget, b: *scene.Builder) anyerror!void {
             try paint.styledBox(b, r, &mixed);
         } else {
             try paint.styledBox(b, lineOf(r, hz), &sash);
+        }
+        // The grip of a ttk sash: the part `::grip` of the theme, a small
+        // box in the middle of the sash, so the sash is easy to see.
+        // `min-width` is across the line and `min-height` is along it.
+        if (w.class.ttk) {
+            const grip = app.styles.compute(w, "grip", &w.style, app.env);
+            if (grip.min_width > 0 and grip.min_height > 0) {
+                const across = @min(grip.min_width, if (hz) r.w else r.h);
+                const along = @min(grip.min_height, if (hz) r.h else r.w);
+                const gr: geom.Rect = if (hz)
+                    .{ .x = r.x + @divTrunc(r.w - across, 2), .y = r.y + @divTrunc(r.h - along, 2), .w = across, .h = along }
+                else
+                    .{ .x = r.x + @divTrunc(r.w - along, 2), .y = r.y + @divTrunc(r.h - across, 2), .w = along, .h = across };
+                try paint.styledBox(b, gr, &grip);
+            }
         }
         if (!w.class.ttk and flag(w, "-showhandle")) {
             const g = sashGeo(w);

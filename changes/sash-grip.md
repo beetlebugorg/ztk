@@ -1,0 +1,1 @@
+- **A sash with a grip in the Ember theme:** the sash of a `ttk::panedwindow` has a gap of 5 px on each side of its line and a small grip in the middle. The width of the sash comes from `min-width` of the part `::sash`, and the grip is the new part `::grip`. Other themes keep the sash of 5 px.
