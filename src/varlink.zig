@@ -12,10 +12,10 @@ const widget = @import("widget.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
-fn words(w: *const Widget, name: []const u8, command: []const u8, verb: []const u8) [6]Value {
+fn words(w: *const Widget, name: []const u8, command: []const u8, verb: []const u8, tops: []const u8) [6]Value {
     const a = w.app.it.alloc();
     const script = widget.traceScript(a, command, w.path);
-    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = name }, .{ .str = opsOf(command) }, .{ .str = script } };
+    return .{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = name }, .{ .str = tops }, .{ .str = script } };
 }
 
 /// The operations of a link trace. A label, a checkbutton, a
@@ -47,15 +47,25 @@ pub fn revive(w: *Widget, name: []const u8, command: []const u8) void {
 
 /// Adds the write trace of a link.
 pub fn add(w: *Widget, name: []const u8, command: []const u8) ztcl.Error!void {
+    return addOps(w, name, command, opsOf(command));
+}
+
+/// Like `add`, with the trace operations `ops`, such as `write unset`.
+pub fn addOps(w: *Widget, name: []const u8, command: []const u8, tops: []const u8) ztcl.Error!void {
     if (name.len == 0) return;
-    const ws = words(w, name, command, "add");
+    const ws = words(w, name, command, "add", tops);
     _ = try w.app.callTrace(&ws);
 }
 
 /// Removes the write trace of a link. An error is ignored.
 pub fn remove(w: *Widget, name: []const u8, command: []const u8) void {
+    removeOps(w, name, command, opsOf(command));
+}
+
+/// Like `remove`, for a trace that `addOps` made with the same `ops`.
+pub fn removeOps(w: *Widget, name: []const u8, command: []const u8, tops: []const u8) void {
     if (name.len == 0) return;
-    const ws = words(w, name, command, "remove");
+    const ws = words(w, name, command, "remove", tops);
     _ = w.app.callTrace(&ws) catch {};
 }
 
@@ -121,14 +131,19 @@ fn givenName(w: *const Widget, global: []const u8) []const u8 {
 /// Changes the name of a link. `slot` holds the owned global name.
 /// The trace moves to the new variable.
 pub fn rename(w: *Widget, slot: *[]u8, new_text: []const u8, command: []const u8) ztcl.Error!void {
+    return renameOps(w, slot, new_text, command, opsOf(command));
+}
+
+/// Like `rename`, for a trace with the operations `ops`.
+pub fn renameOps(w: *Widget, slot: *[]u8, new_text: []const u8, command: []const u8, tops: []const u8) ztcl.Error!void {
     const gpa = w.app.gpa;
     const new_name: []u8 = if (new_text.len > 0) try widget.globalVar(gpa, new_text) else &.{};
     if (std.mem.eql(u8, new_name, slot.*)) {
         if (new_name.len > 0) gpa.free(new_name);
         return;
     }
-    remove(w, slot.*, command);
+    removeOps(w, slot.*, command, tops);
     gpa.free(slot.*);
     slot.* = new_name;
-    try add(w, slot.*, command);
+    try addOps(w, slot.*, command, tops);
 }

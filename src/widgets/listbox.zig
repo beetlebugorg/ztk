@@ -89,6 +89,7 @@ pub const specs = [_]Spec{
 };
 
 pub const trace_command = "::ztk::priv::listboxvar";
+const trace_ops = "write unset";
 
 pub const class: widget.Class = .{
     .drag_items = @import("../dragimage.zig").listbox,
@@ -191,15 +192,15 @@ fn deinit(w: *Widget) void {
 
 fn teardown(w: *Widget) void {
     const d = data(w);
-    varlink.remove(w, d.var_name, trace_command);
+    varlink.removeOps(w, d.var_name, trace_command, trace_ops);
     w.app.gpa.free(d.var_name);
     d.var_name = &.{};
 }
 
 fn retrace(w: *Widget) void {
     const d = data(w);
-    varlink.remove(w, d.var_name, trace_command);
-    varlink.add(w, d.var_name, trace_command) catch {};
+    varlink.removeOps(w, d.var_name, trace_command, trace_ops);
+    varlink.addOps(w, d.var_name, trace_command, trace_ops) catch {};
 }
 
 fn int(w: *const Widget, comptime name: []const u8) i64 {
@@ -230,6 +231,8 @@ fn repaint(w: *Widget) void {
 /// The rows changed: the size, the widest text, and the views.
 fn rowsChanged(w: *Widget) void {
     data(w).max_w = null;
+    // A change of the rows always goes to the scroll command (ListboxUpdateVScrollbar, listbox.c).
+    data(w).vy.reported = .{ -1, -1 };
     const h = int(w, "-height");
     const wd = int(w, "-width");
     w.invalidate(.{ .style = false, .measure = h <= 0 or wd <= 0, .layout = h <= 0 or wd <= 0, .paint = true });
@@ -280,14 +283,19 @@ fn sync(w: *Widget) void {
     w.app.ensureStyle(w);
     const d = data(w);
     const c = content(w);
-    d.vy.setSize(@floatFromInt(count(w) * rowH(w)), @floatFromInt(c.h));
-    d.vx.setSize(@floatFromInt(fullWidth(w)), @floatFromInt(c.w));
+    // Only whole rows count (GetListboxIndex... ListboxUpdateVScrollbar and ListboxFetchSelection in listbox.c): a row that shows in part is not in the view.
+    const rh = rowH(w);
+    d.vy.setSize(@floatFromInt(count(w) * rh), @floatFromInt(@max(@divFloor(c.h, rh), 1) * rh));
+    // Tk gives the fractions of the text: with no padding in the total
+    // and in the window. The largest offset is the same.
+    const it = itemStyle(w);
+    d.vx.setSize(@floatFromInt(maxWidth(w)), @floatFromInt(@max(c.w - it.padding.left - it.padding.right, 0)));
 }
 
 fn report(w: *Widget) void {
     const d = data(w);
-    scroll.report(w, &d.vx, "-xscrollcommand");
     scroll.report(w, &d.vy, "-yscrollcommand");
+    scroll.report(w, &d.vx, "-xscrollcommand");
 }
 
 fn measure(w: *Widget) geom.Size {
@@ -367,14 +375,31 @@ fn setSel(d: *Data, i: usize, on: bool) void {
     if (on) d.sel_count += 1 else d.sel_count -= 1;
 }
 
+/// A selected row with `-exportselection` makes the listbox the owner of
+/// PRIMARY, as `exportSel` of entry.zig does for an entry. A lost PRIMARY
+/// clears the rows and sends <<ListboxSelect>> (ListboxLostSelection, listbox.c).
+fn exportSel(w: *Widget) ztcl.Error!void {
+    const d = data(w);
+    if (d.sel_count == 0) return;
+    const ex = options.get(w, "-exportselection").value;
+    if (!(ex == .boolean and ex.boolean)) return;
+    if (@import("../clipboard.zig").ownsPrimary(w)) return;
+    const a = w.app.gpa;
+    const script = try std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::listboxLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::listboxFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path });
+    defer a.free(script);
+    // Only an error of the script is ignored. A limit error goes on.
+    _ = w.app.it.eval(script) catch |e| if (e != error.TclError) return e;
+}
+
 /// Sets or clears the selection from `a` to `b`, in either order.
-fn selectRange(w: *Widget, a: i64, b: i64, on: bool) void {
+fn selectRange(w: *Widget, a: i64, b: i64, on: bool) ztcl.Error!void {
     const n = count(w);
     if (n == 0) return;
     const lo = std.math.clamp(@min(a, b), 0, n);
     const hi = std.math.clamp(@max(a, b), -1, n - 1);
     var i = lo;
     while (i <= hi) : (i += 1) setSel(data(w), @intCast(i), on);
+    if (on) try exportSel(w);
     repaint(w);
 }
 
@@ -387,6 +412,12 @@ fn insertRows(w: *Widget, at_in: i64, texts: []const []const u8) !void {
     const d = data(w);
     const gpa = w.app.gpa;
     const at: usize = @intCast(std.math.clamp(at_in, 0, count(w)));
+    const width_before = cachedWidth(w);
+    defer if (width_before) |b| {
+        var m = b;
+        for (texts) |t| m = @max(m, paint.textSize(w.app, t, w.style.font).w);
+        widthChanged(w, b, m);
+    };
     try d.items.ensureUnusedCapacity(gpa, texts.len);
     var made: std.ArrayListUnmanaged(Item) = .empty;
     defer made.deinit(gpa);
@@ -396,10 +427,36 @@ fn insertRows(w: *Widget, at_in: i64, texts: []const []const u8) !void {
     d.items.insertSliceAssumeCapacity(at, made.items);
     made.clearRetainingCapacity();
     const k: i64 = @intCast(texts.len);
+    // Rows that go in above the top row push it down: the same rows show.
+    {
+        const rh: f64 = @floatFromInt(rowH(w));
+        if (@as(f64, @floatFromInt(at)) < @floor(d.vy.pos / rh)) shiftTop(d, @as(f64, @floatFromInt(k)) * rh);
+    }
     if (d.active >= @as(i64, @intCast(at))) d.active += k;
     if (d.anchor >= @as(i64, @intCast(at))) d.anchor += k;
     d.active = clampRow(w, d.active);
     rowsChanged(w);
+}
+
+/// A change of the widest row sends the horizontal view to the scroll
+/// command again, as Tk does, even when the fractions stay the same.
+fn widthChanged(w: *Widget, before: i32, after: i32) void {
+    const d = data(w);
+    d.max_w = after;
+    if (after != before) d.vx.reported = .{ -1, -1 };
+}
+
+/// The widest row, when it is known, with no measure of the rows.
+fn cachedWidth(w: *Widget) ?i32 {
+    const d = data(w);
+    if (d.max_w) |m| if (std.meta.eql(d.max_font, w.style.font)) return m;
+    return null;
+}
+
+/// Moves the offset of the vertical view at once, with no glide.
+fn shiftTop(d: *Data, by: f64) void {
+    d.vy.pos = @max(d.vy.pos + by, 0);
+    d.vy.moving = false;
 }
 
 fn deleteRows(w: *Widget, first_in: i64, last_in: i64) void {
@@ -408,26 +465,52 @@ fn deleteRows(w: *Widget, first_in: i64, last_in: i64) void {
     const first = @max(first_in, 0);
     const last = @min(last_in, n - 1);
     if (first > last) return;
+    const width_before = cachedWidth(w);
+    var widest: i32 = 0;
+    defer if (width_before) |b| widthChanged(w, b, if (widest >= b) maxWidth(w) else b);
     const gpa = w.app.gpa;
     var i = first;
     while (i <= last) : (i += 1) {
         const item = &d.items.items[@intCast(i)];
         if (item.sel) d.sel_count -= 1;
+        if (width_before != null) widest = @max(widest, paint.textSize(w.app, item.text, w.style.font).w);
         freeItem(gpa, item);
     }
     const k = last - first + 1;
+    // The top row follows its row, or goes to the first deleted row.
+    {
+        const rh: f64 = @floatFromInt(rowH(w));
+        const top = @floor(d.vy.pos / rh);
+        if (top > @as(f64, @floatFromInt(last))) {
+            shiftTop(d, -@as(f64, @floatFromInt(k)) * rh);
+        } else if (top > @as(f64, @floatFromInt(first))) {
+            shiftTop(d, @as(f64, @floatFromInt(first)) * rh - d.vy.pos);
+        }
+    }
     d.items.replaceRangeAssumeCapacity(@intCast(first), @intCast(k), &.{});
     inline for (.{ &d.active, &d.anchor }) |p| {
         if (p.* > last) p.* -= k else if (p.* >= first) p.* = first;
     }
     if (d.active >= count(w) and count(w) > 0) d.active = count(w) - 1;
+    sync(w);
     rowsChanged(w);
 }
 
 /// Writes the rows to `-listvariable`. Its traces can delete the widget.
 fn writeVar(w: *Widget) ztcl.Error!void {
+    return writeTo(w, data(w).var_name);
+}
+
+/// Writes the rows and ignores a Tcl error of the variable, as
+/// ListboxInsertSubCmd and ListboxDeleteSubCmd (listbox.c) do with the result
+/// of Tcl_ObjSetVar2. A limit error goes on.
+fn writeVarTk(w: *Widget) ztcl.Error!void {
+    writeVar(w) catch |e| if (e != error.TclError) return e;
+}
+
+fn writeTo(w: *Widget, name: []const u8) ztcl.Error!void {
     const d = data(w);
-    if (d.var_name.len == 0) return;
+    if (name.len == 0) return;
     const a = w.app.it.alloc();
     var out: std.ArrayList(u8) = .empty;
     for (d.items.items, 0..) |item, i| {
@@ -438,7 +521,7 @@ fn writeVar(w: *Widget) ztcl.Error!void {
     defer if (w.alive()) {
         data(w).writing = false;
     };
-    try varlink.write(w, d.var_name, out.items);
+    try varlink.write(w, name, out.items);
 }
 
 /// Replaces the texts with the elements of the variable. The selection
@@ -472,19 +555,42 @@ fn loadVar(w: *Widget, text: []const u8) ztcl.Error!void {
 
 fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     const d = data(w);
-    try varlink.rename(w, &d.var_name, name, trace_command);
+    const it = w.app.it;
+    const gpa = w.app.gpa;
+    const new_name: []u8 = if (name.len > 0) try widget.globalVar(gpa, name) else &.{};
+    defer if (new_name.len > 0) gpa.free(new_name);
+    if (std.mem.eql(u8, new_name, d.var_name)) return;
+    // Check the new variable first: an error leaves the old link.
+    var text: ?[]const u8 = null;
+    if (new_name.len > 0) {
+        text = varlink.read(w, new_name);
+        if (text) |t| {
+            _ = it.list(.{ .str = t }) catch |e| {
+                if (e != error.TclError) return e;
+                const msg = try it.alloc().dupe(u8, try it.str(it.result));
+                return it.fail("{s}: invalid -listvariable value", .{msg});
+            };
+        } else {
+            try writeTo(w, new_name);
+        }
+    }
+    try varlink.renameOps(w, &d.var_name, name, trace_command, trace_ops);
     if (!w.alive() or d.var_name.len == 0) return;
-    if (varlink.read(w, d.var_name)) |t| return loadVar(w, t);
-    try writeVar(w);
+    if (text) |t| try loadVar(w, t);
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     @import("../wm.zig").gridConfigured(w);
+    // A configure sends both views to the scroll commands again (ConfigureListbox, listbox.c).
+    data(w).vx.reported = .{ -1, -1 };
+    data(w).vy.reported = .{ -1, -1 };
     for (changed) |i| {
         if (!w.alive()) return;
         const name = w.class.specs[i].name;
         if (std.mem.eql(u8, name, "-listvariable")) {
             try linkVariable(w, w.opts[i].text);
+        } else if (std.mem.eql(u8, name, "-exportselection")) {
+            try exportSel(w);
         } else if (std.mem.eql(u8, name, "-state")) {
             w.state.disabled = disabled(w);
         } else if (std.mem.eql(u8, name, "-font")) {
@@ -569,7 +675,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const last = if (argv.len == 4) try getIndex(w, it, argv[3], false) else first;
         if (disabled(w)) return Value.empty;
         deleteRows(w, first, last);
-        try writeVar(w);
+        // ListboxDeleteSubCmd (listbox.c) ignores an error of the variable here.
+        try writeVarTk(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "get")) {
@@ -596,7 +703,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var texts: std.ArrayList([]const u8) = .empty;
         for (argv[3..]) |v| try texts.append(a, try it.str(v));
         try insertRows(w, at, texts.items);
-        try writeVar(w);
+        try writeVarTk(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "itemcget")) {
@@ -640,20 +747,25 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} selection option index ?index?\"", .{w.path});
         const op = try it.str(argv[2]);
         const first = try getIndex(w, it, argv[3], false);
-        if (std.mem.eql(u8, op, "anchor")) {
+        const last = if (argv.len == 5) try getIndex(w, it, argv[4], false) else first;
+        // An option name may be a prefix (ListboxSelectionSubCmd and Tk_GetIndexFromObj, listbox.c).
+        const pre = struct {
+            fn is(o: []const u8, full: []const u8) bool {
+                return o.len > 0 and o.len <= full.len and std.mem.eql(u8, o, full[0..o.len]);
+            }
+        };
+        if (pre.is(op, "anchor")) {
             if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection anchor index\"", .{w.path});
             if (!disabled(w)) d.anchor = clampRow(w, first);
             return Value.empty;
         }
-        if (std.mem.eql(u8, op, "includes")) {
+        if (pre.is(op, "includes")) {
             if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection includes index\"", .{w.path});
             return .{ .str = if (includes(w, first)) "1" else "0" };
         }
-        const on = std.mem.eql(u8, op, "set");
-        if (!on and !std.mem.eql(u8, op, "clear")) return it.fail("bad option \"{s}\": must be anchor, clear, includes, or set", .{op});
-        const last = if (argv.len == 5) try getIndex(w, it, argv[4], false) else first;
-        if (!disabled(w)) selectRange(w, first, last, on);
-        if (on) exportSel(w);
+        const on = pre.is(op, "set");
+        if (!on and !pre.is(op, "clear")) return it.fail("bad option \"{s}\": must be anchor, clear, includes, or set", .{op});
+        if (!disabled(w)) try selectRange(w, first, last, on);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "size")) {
@@ -662,26 +774,6 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     return null;
-}
-
-/// A selection of a listbox with `-exportselection` makes it the owner
-/// of PRIMARY (`selection own` of src/library/tk.tcl), with
-/// `::ztk::priv::sel::listboxFetch` as its handler and `listboxLost` (it
-/// clears the selection) as the command of the loss, as in Tk.
-fn exportSel(w: *Widget) void {
-    const ex = options.get(w, "-exportselection");
-    if (!(ex.value == .boolean and ex.value.boolean)) return;
-    var any = false;
-    var i: i64 = 0;
-    while (i < count(w)) : (i += 1) if (includes(w, i)) {
-        any = true;
-        break;
-    };
-    if (!any or @import("../clipboard.zig").ownsPrimary(w)) return;
-    const a = w.app.gpa;
-    const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::listboxLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::listboxFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
-    defer a.free(script);
-    _ = w.app.it.eval(script) catch {};
 }
 
 fn itemAt(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Item {
@@ -773,14 +865,16 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
     const st = steps(w, y);
     const r = try scroll.command(w, it, argv, v, st, true);
     if (r == null) {
+        var xi: i64 = 0;
         // `yview index` puts the row at the top, and `xview index` puts the character at the left.
         // `xview` takes a plain integer, not a listbox index.
         if (!y) {
+            // Tcl_GetIntFromObj in ListboxXviewSubCmd (listbox.c).
             const t = try it.str(argv[2]);
-            _ = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
+            xi = std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
                 return it.fail("expected integer but got \"{s}\"", .{t});
         }
-        const i = try getIndex(w, it, argv[2], false);
+        const i = if (y) try getIndex(w, it, argv[2], false) else xi;
         v.moveTo(w, @as(f64, @floatFromInt(@max(i, 0))) * st.unit, scroll.step_us);
     } else if (argv.len > 2 and y) {
         // A whole step and `moveto` put a row at the top. A scroll in
@@ -1011,10 +1105,10 @@ fn saveSelection(w: *Widget, empty: bool) !void {
 fn beginSelect(w: *Widget, el: i64, take_focus: bool) !void {
     const d = data(w);
     if (mode(w) == .multiple) {
-        selectRange(w, el, el, !includes(w, el));
+        try selectRange(w, el, el, !includes(w, el));
     } else {
-        selectRange(w, 0, count(w) - 1, false);
-        selectRange(w, el, el, true);
+        try selectRange(w, 0, count(w) - 1, false);
+        try selectRange(w, el, el, true);
         d.anchor = clampRow(w, el);
         try saveSelection(w, true);
         d.prev = el;
@@ -1029,15 +1123,15 @@ fn motion(w: *Widget, el: i64) !void {
     if (el == d.prev) return;
     switch (mode(w)) {
         .browse => {
-            selectRange(w, 0, count(w) - 1, false);
-            selectRange(w, el, el, true);
+            try selectRange(w, 0, count(w) - 1, false);
+            try selectRange(w, el, el, true);
             d.prev = el;
             fireSelect(w);
         },
         .extended => {
             if (d.prev < 0) {
                 d.prev = el;
-                selectRange(w, el, el, true);
+                try selectRange(w, el, el, true);
             }
             if (d.saved == null) try saveSelection(w, false);
             const anchor = d.anchor;
@@ -1070,7 +1164,7 @@ fn beginToggle(w: *Widget, el: i64) !void {
     try saveSelection(w, false);
     d.prev = el;
     d.anchor = clampRow(w, el);
-    selectRange(w, el, el, !includes(w, el));
+    try selectRange(w, el, el, !includes(w, el));
     fireSelect(w);
 }
 
@@ -1080,13 +1174,13 @@ fn upDown(w: *Widget, amount: i64) !void {
     see(w, d.active);
     switch (mode(w)) {
         .browse => {
-            selectRange(w, 0, count(w) - 1, false);
-            selectRange(w, d.active, d.active, true);
+            try selectRange(w, 0, count(w) - 1, false);
+            try selectRange(w, d.active, d.active, true);
             fireSelect(w);
         },
         .extended => {
-            selectRange(w, 0, count(w) - 1, false);
-            selectRange(w, d.active, d.active, true);
+            try selectRange(w, 0, count(w) - 1, false);
+            try selectRange(w, d.active, d.active, true);
             d.anchor = d.active;
             d.prev = d.active;
             try saveSelection(w, true);
@@ -1100,7 +1194,7 @@ fn extendUpDown(w: *Widget, amount: i64) !void {
     if (mode(w) != .extended) return;
     const d = data(w);
     if (d.saved == null) {
-        selectRange(w, d.active, d.active, true);
+        try selectRange(w, d.active, d.active, true);
         try saveSelection(w, false);
     }
     activate(w, d.active + amount);
@@ -1129,24 +1223,24 @@ fn cancel(w: *Widget) void {
     fireSelect(w);
 }
 
-fn selectAll(w: *Widget) void {
+fn selectAll(w: *Widget) ztcl.Error!void {
     const d = data(w);
     switch (mode(w)) {
         .single, .browse => {
-            selectRange(w, 0, count(w) - 1, false);
-            selectRange(w, d.active, d.active, true);
+            try selectRange(w, 0, count(w) - 1, false);
+            try selectRange(w, d.active, d.active, true);
         },
-        else => selectRange(w, 0, count(w) - 1, true),
+        else => try selectRange(w, 0, count(w) - 1, true),
     }
     fireSelect(w);
 }
 
 /// Control-Home and Control-End: the first or the last row is the selection.
-fn jumpTo(w: *Widget, el: i64) void {
+fn jumpTo(w: *Widget, el: i64) ztcl.Error!void {
     activate(w, el);
     see(w, el);
-    selectRange(w, 0, count(w) - 1, false);
-    selectRange(w, el, el, true);
+    try selectRange(w, 0, count(w) - 1, false);
+    try selectRange(w, el, el, true);
     fireSelect(w);
 }
 
@@ -1204,12 +1298,12 @@ fn cmdListbox(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
         },
         .data_extend, .jump => {
             const el = if (arg) |v| try getIndex(w, it, v, false) else 0;
-            if (act == .jump) jumpTo(w, el) else try dataExtend(w, el);
+            if (act == .jump) try jumpTo(w, el) else try dataExtend(w, el);
         },
         .cancel => cancel(w),
-        .all => selectAll(w),
+        .all => try selectAll(w),
         .none => if (mode(w) != .browse) {
-            selectRange(w, 0, count(w) - 1, false);
+            try selectRange(w, 0, count(w) - 1, false);
             fireSelect(w);
         },
         .space => try beginSelect(w, d.active, false),
@@ -1229,8 +1323,20 @@ fn cmdListboxvar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (w.class.paint != paintListbox) return Value.empty;
     const d = data(w);
     if (d.writing) return Value.empty;
+    if (argv.len > 4 and std.mem.eql(u8, try it.str(argv[4]), "unset")) {
+        // A variable that goes away comes back with the rows, and the trace with it.
+        retrace(w);
+        try writeVarTk(w);
+        return Value.empty;
+    }
     const t = varlink.read(w, d.var_name) orelse return Value.empty;
-    try loadVar(w, t);
+    loadVar(w, t) catch |e| {
+        if (e != error.TclError) return e;
+        // ListboxListVarProc (listbox.c) sets the variable back to the rows
+        // before it gives the error.
+        try writeVarTk(w);
+        return it.fail("invalid listvar value", .{});
+    };
     return Value.empty;
 }
 

@@ -103,3 +103,10 @@ The tests of `button.test` give the messages. The rules behind them come from th
 ## ttk::panedwindow: the map state, the request, and the sash size
 
 Three rules of `ttk::panedwindow` come from the C code of Tk at `core-8-6-16`. `ttkManager.c` (`ManagerEventHandler`) unmaps each content window when its container unmaps, and maps it again on the map of the container. `ttkPanedwindow.c` (`PaneRequest`) changes the request of a pane only while the pane is not mapped. `ttkPanedwindow.c` (`PanedPostConfigure` and `PlaceSashes`) places the sashes again when `-width` or `-height` changes, also while the widget is not mapped. The Zig code (`src/layout.zig` `unmapForgotten`, `src/widgets/paned.zig`) writes the same rules. It does not copy the code.
+## listbox.c: the rules of the listbox
+
+Tk, the Tcl Core Team. https://github.com/tcltk/tk, tag `core-8-6-16`, file `generic/tkListbox.c`.
+
+**License:** Tcl/Tk License (BSD style)
+
+**How ztk uses it:** `src/widgets/listbox.zig` and `applyEx` of `src/options.zig` write the same rules in the structure of ztk, with no copied code. The comments name the function of Tk for each rule: the restore of the old options and the second `ConfigureListbox` after a failed configure (`Tk_RestoreSavedOptions`), the top row after `ListboxInsertSubCmd` and `ListboxDeleteSubCmd`, the ignored error of the variable in those two commands, the reset of the variable and the message "invalid listvar value" (`ListboxListVarProc`), the messages of a bad `-listvariable` (`ConfigureListbox`), the clear of the rows when PRIMARY is lost (`ListboxLostSelection`), the whole rows in the view (`ListboxUpdateVScrollbar`), the prefix of the `selection` option, and the integer of `xview` (`ListboxXviewSubCmd`).
