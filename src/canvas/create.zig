@@ -453,8 +453,11 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
     // The id goes to the item before its coordinates and options: a
     // create that fails on them uses an id, as in Tk.
-    const id = d.next_id;
-    d.next_id += 1;
+    const id = if (d.reuse_id) |r| r else blk: {
+        d.next_id += 1;
+        break :blk d.next_id - 1;
+    };
+    d.reuse_id = null;
     // The coordinates go up to the first word that starts with "-" and a letter.
     var end: usize = 3;
     while (end < argv.len) : (end += 1) {

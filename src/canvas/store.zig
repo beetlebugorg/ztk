@@ -86,6 +86,12 @@ pub fn Store(comptime Item: type) type {
 
         /// Maps the id of `item` to its slot.
         pub fn bind(s: *Self, gpa: std.mem.Allocator, item: *const Item) !void {
+            // An old id that comes back (an undo of a delete).
+            if (item.id < s.first_id) {
+                try s.old_ids.put(gpa, item.id, s.slotOf(item));
+                s.live += 1;
+                return;
+            }
             const i = item.id - s.first_id;
             if (i >= s.by_id.items.len) try s.by_id.appendNTimes(gpa, 0, i + 1 - s.by_id.items.len);
             s.by_id.items[i] = s.slotOf(item) + 1;

@@ -407,6 +407,11 @@ pub const Data = struct {
     retained: Retained = .{},
     /// `CANVAS changes` (changes.zig).
     changes: changes_mod.Changes = .{},
+    /// `CANVAS history` (history.zig).
+    history: @import("history.zig").History = .{},
+    /// The id that the next `create` takes in place of `next_id`: an item
+    /// that an undo or a redo brings back keeps its id.
+    reuse_id: ?u32 = null,
 };
 
 /// The quads of the items of a canvas, painted for the view with a margin
@@ -522,6 +527,7 @@ pub fn deinit(w: *Widget) void {
     d.pix_cache.deinit(gpa);
     d.retained.quads.deinit(gpa);
     d.changes.deinit(gpa);
+    d.history.deinit(gpa);
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     d.retained.loose.deinit(gpa);

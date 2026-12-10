@@ -1,0 +1,1 @@
+- **`CANVAS history`:** `CANVAS history on ?-limit N?|off|clear|mark ?LABEL?|undo|redo|steps|get STEP` records the changes of the items in steps, and undoes and redoes them through the commands of the canvas. An item that an undo brings back keeps its id (#1275).

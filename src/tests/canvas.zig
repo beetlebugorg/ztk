@@ -2194,6 +2194,23 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
     });
 }
 
+test "canvas: history undoes and redoes steps, and a deleted item keeps its id" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c history on; .c create rectangle 0 0 10 10 -fill red -tags box; .c create oval 20 20 40 40; .c history mark A; .c move box 5 5; .c itemconfigure box -fill blue; .c raise 1; .c history mark B; .c delete 2; .c create path {M 0 0 L 5 5 Z}; .c history mark C");
+    try t.expectEqualStrings("{A B C} 3", try h.eval(".c history steps"));
+    try t.expectEqualStrings("{coords 1 {0.0 0.0 10.0 10.0} {5.0 5.0 15.0 15.0}} {config 1 -fill red blue} {order 1 0 2}", try h.eval(".c history get 1"));
+    try t.expectEqualStrings("2 1", try h.eval(".c history undo; .c find all"));
+    try t.expectEqualStrings("1 2 {0.0 0.0 10.0 10.0} red", try h.eval(".c history undo; list {*}[.c find all] [.c coords 1] [.c itemcget 1 -fill]"));
+    try t.expectEqualStrings("", try h.eval(".c history undo; .c find all"));
+    try t.expectEqualStrings("0", try h.eval(".c history undo"));
+    try t.expectEqualStrings("1 3 box", try h.eval(".c history redo; .c history redo; .c history redo; list {*}[.c find all] [.c gettags 1]"));
+    try t.expectEqualStrings("{A B x} 3", try h.eval(".c history undo; .c create line 0 0 1 1; .c history mark x; .c history steps"));
+    try t.expectEqualStrings("{x y} 2", try h.eval(".c history on -limit 2; .c move 1 1 1; .c history mark y; .c history steps"));
+    try t.expectEqualStrings("0 {{} 0}", try h.eval(".c history off; list [.c history] [.c history steps]"));
+}
+
 test "canvas: path fromtext makes the glyph outlines of a text" {
     var h: Harness = undefined;
     try h.init();
