@@ -13,7 +13,8 @@
 //! ends past the right margin starts a new display line: at the
 //! character for `-wrap char`, and after the last space of the display
 //! line for `-wrap word` (at the character when the display line has no
-//! space). A display line has at least one character. A tab advances to
+//! space). With `-wrap word`, the spaces after the last word stay on its
+//! display line, past the margin. A display line has at least one character. A tab advances to
 //! the next tab stop: the stops of `-tabs` (of the widget or of the tag
 //! at the start of the line), then stops at the last interval, or a stop
 //! for each 8 widths of the character "0" with no `-tabs`.
@@ -301,7 +302,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         while (i < n) : (i += 1) {
             const c = chars[i];
             const adv = if (c.tab) nextTab(w, o.tabs, x) - x else c.adv;
-            if (o.wrap != .none and i > d0 and x + adv > limit + 0.01 and !c.space) {
+            if (o.wrap != .none and i > d0 and x + adv > limit + 0.01 and (!c.space or o.wrap == .char)) {
                 brk = i;
                 if (o.wrap == .word) {
                     var k = i;
