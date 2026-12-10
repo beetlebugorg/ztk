@@ -19,6 +19,10 @@ const toplevel = @import("widgets/toplevel.zig");
 
 pub const State = struct {
     title: []u8 = &.{},
+    /// True after `wm title` with a value, also an empty one.
+    title_set: bool = false,
+    /// The protocols of `wm protocol`, the newest first, owned.
+    protocols: std.ArrayListUnmanaged(Protocol) = .empty,
     /// The size that the script set, or null.
     geometry: ?geom.Size = null,
     minsize: geom.Size = .{ .w = 1, .h = 1 },
@@ -33,6 +37,9 @@ pub const State = struct {
     /// The script of WM_DELETE_WINDOW, owned.
     delete_script: ?[]u8 = null,
     withdrawn: bool = false,
+    /// True while the window is withdrawn because its master is withdrawn
+    /// or iconic: it comes back with the master, as a transient of Tk.
+    follows: bool = false,
     /// The requested size of `.` at the last window size request.
     last_req: geom.Size = .{},
     /// The width signature of the style set at the last layout
@@ -69,8 +76,15 @@ pub const State = struct {
     /// again, as in Tk.
     grid_hidden: bool = false,
 
+    pub const Protocol = struct { name: []u8, script: []u8 };
+
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         gpa.free(s.title);
+        for (s.protocols.items) |p| {
+            gpa.free(p.name);
+            gpa.free(p.script);
+        }
+        s.protocols.deinit(gpa);
         if (s.grid_holder) |h| gpa.free(h);
         if (s.delete_script) |d| gpa.free(d);
         for (s.props.values()) |v| gpa.free(v);
@@ -201,9 +215,10 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     const app = App.of(it);
     app.enter();
     defer app.leave();
-    if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
+    if (argv.len < 2) return it.wrongArgs("wm option window ?arg ...?");
     const sub = try it.str(argv[1]);
     const which = findName(sub) orelse return it.fail("bad option \"{s}\": must be " ++ option_list, .{sub});
+    if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
     if (eq(names[which], "manage")) return manage(app, it, w);
@@ -215,12 +230,13 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     const st = app.wmOf(w);
     if (eq(name, "title")) {
         // The title is copied: the widget can go away while the value lives.
-        if (args.len == 0) return .{ .str = try a.dupe(u8, if (st.title.len > 0) st.title else if (w == app.root) app.app_name else w.name()) };
+        if (args.len == 0) return .{ .str = try a.dupe(u8, if (st.title_set) st.title else if (w == app.root) app.app_name else w.name()) };
         if (args.len > 1) return it.fail("wrong # args: should be \"wm title window ?newTitle?\"", .{});
         const t = try it.str(args[0]);
         const copy = try app.gpa.dupe(u8, t);
         app.gpa.free(st.title);
         st.title = copy;
+        st.title_set = true;
         if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
         // A drawn title bar shows the title.
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
@@ -300,11 +316,33 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return Value.empty;
     }
     if (eq(name, "protocol")) {
-        if (args.len == 0) return .{ .str = if (st.delete_script != null) "WM_DELETE_WINDOW" else "" };
+        if (args.len > 2) return it.fail("wrong # args: should be \"wm protocol window ?name? ?command?\"", .{});
+        if (args.len == 0) {
+            const vs = try a.alloc(Value, st.protocols.items.len);
+            for (st.protocols.items, vs) |p, *v| v.* = .{ .str = try a.dupe(u8, p.name) };
+            return ztcl.value.newList(a, vs);
+        }
         const proto = try it.str(args[0]);
         const is_delete = eq(proto, "WM_DELETE_WINDOW");
-        if (args.len == 1) return .{ .str = if (is_delete) (st.delete_script orelse "") else "" };
-        if (args.len > 2) return it.fail("wrong # args: should be \"wm protocol window ?name? ?command?\"", .{});
+        var at: ?usize = null;
+        for (st.protocols.items, 0..) |p, i| if (eq(p.name, proto)) {
+            at = i;
+        };
+        if (args.len == 1) return .{ .str = if (at) |i| try a.dupe(u8, st.protocols.items[i].script) else "" };
+        // A new command puts the protocol first, as in Tk.
+        if (at) |i| {
+            const old = st.protocols.orderedRemove(i);
+            app.gpa.free(old.name);
+            app.gpa.free(old.script);
+        }
+        const script_text = try it.str(args[1]);
+        if (script_text.len > 0) {
+            const nm = try app.gpa.dupe(u8, proto);
+            errdefer app.gpa.free(nm);
+            const sc = try app.gpa.dupe(u8, script_text);
+            errdefer app.gpa.free(sc);
+            try st.protocols.insert(app.gpa, 0, .{ .name = nm, .script = sc });
+        }
         if (is_delete) {
             const script = try it.str(args[1]);
             if (st.delete_script) |old| app.gpa.free(old);
@@ -314,13 +352,17 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     }
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
+        if (iconOwner(app, w)) |o| return it.fail("can't {s} {s}: it is an icon for {s}", .{ name, w.path, o.path });
         st.withdrawn = eq(name, "withdraw");
+        st.follows = false;
         if (!st.withdrawn) setIconic(app, w, st, false);
         showWindow(app, w, !st.withdrawn);
+        followMaster(app, w, st.withdrawn);
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "state")) {
+        if (args.len > 1) return it.fail("wrong # args: should be \"wm state window ?state?\"", .{});
         if (args.len == 0) return .{ .str = if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
         const t = try it.str(args[0]);
         // The headless and direct backends have no icons: an iconic or
@@ -333,21 +375,29 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         }
         if (eq(t, "normal") or eq(t, "zoomed")) {
             st.withdrawn = false;
+            st.follows = false;
             setIconic(app, w, st, false);
             showWindow(app, w, true);
+            followMaster(app, w, false);
         } else if (eq(t, "withdrawn")) {
             st.withdrawn = true;
+            st.follows = false;
             st.iconic = false;
             showWindow(app, w, false);
+            followMaster(app, w, true);
         } else if (eq(t, "iconic") or eq(t, "icon")) {
+            try checkIconify(app, it, w, st);
             setIconic(app, w, st, true);
+            followMaster(app, w, true);
         } else return it.fail("bad argument \"{s}\": must be normal, iconic, withdrawn, or zoomed", .{t});
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
+        try checkIconify(app, it, w, st);
         setIconic(app, w, st, true);
+        followMaster(app, w, true);
         return Value.empty;
     }
     if (eq(name, "stackorder")) {
@@ -357,9 +407,11 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         for (app.tops.items) |t| if (!app.wmOf(t).withdrawn) try out.append(a, .{ .str = try a.dupe(u8, t.path) });
         return ztcl.value.wrapList(a, out.items);
     }
+    if (eq(name, "frame") and args.len != 0) return it.fail("wrong # args: should be \"wm frame window\"", .{});
     if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) };
     if (eq(name, "attributes")) return attributes(app, w, st, args);
     if (eq(name, "overrideredirect")) {
+        if (args.len > 1) return it.fail("wrong # args: should be \"wm overrideredirect window ?boolean?\"", .{});
         if (args.len == 0) return .{ .int = @intFromBool(options.parseBool(st.prop("overrideredirect")) orelse false) };
         const t = try it.str(args[0]);
         const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
@@ -369,6 +421,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return Value.empty;
     }
     if (eq(name, "focusmodel")) {
+        if (args.len > 1) return it.fail("wrong # args: should be \"wm focusmodel window ?active|passive?\"", .{});
         if (args.len == 0) return .{ .str = try a.dupe(u8, if (st.prop("focusmodel").len > 0) st.prop("focusmodel") else "passive") };
         const t = try it.str(args[0]);
         if (!eq(t, "active") and !eq(t, "passive")) return it.fail("bad argument \"{s}\": must be active or passive", .{t});
@@ -376,10 +429,35 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return Value.empty;
     }
     if (eq(name, "transient")) {
-        if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop("transient")) };
+        if (args.len > 1) return it.fail("wrong # args: should be \"wm transient window ?master?\"", .{});
+        // A master that is gone leaves no transient, as in Tk.
+        if (args.len == 0) return .{ .str = try a.dupe(u8, if (masterOf(app, w)) |m| m.path else "") };
         const t = try it.str(args[0]);
-        if (t.len > 0 and app.find(t) == null) return it.fail("bad window path name \"{s}\"", .{t});
-        try st.setProp(app.gpa, "transient", t);
+        if (t.len == 0) {
+            try st.setProp(app.gpa, "transient", "");
+            return Value.empty;
+        }
+        const given = app.find(t) orelse return it.fail("bad window path name \"{s}\"", .{t});
+        // The master is the toplevel of the window.
+        const m = given.toplevel();
+        if (iconOwner(app, w)) |o| return it.fail("can't make \"{s}\" a transient: it is an icon for {s}", .{ w.path, o.path });
+        if (iconOwner(app, m)) |o| return it.fail("can't make \"{s}\" a master: it is an icon for {s}", .{ m.path, o.path });
+        // The chain of masters from M must not reach W.
+        var c: ?*Widget = m;
+        var steps: usize = 0;
+        while (c) |cw| : (steps += 1) {
+            if (cw == w or steps > app.tops.items.len + 1) return it.fail("setting \"{s}\" as master creates a transient/master cycle", .{m.path});
+            c = masterOf(app, cw);
+        }
+        try st.setProp(app.gpa, "transient", m.path);
+        // A transient of a withdrawn or iconic master is withdrawn
+        // until the master comes back.
+        const ms = app.wmOf(m);
+        if ((ms.withdrawn or ms.iconic) and !st.withdrawn) {
+            st.withdrawn = true;
+            st.follows = true;
+            showWindow(app, w, false);
+        }
         return Value.empty;
     }
     // The other subcommands store one value and give it back: iconname,
@@ -387,9 +465,23 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     // client, command, colormapwindows, positionfrom, sizefrom, aspect,
     // and grid.
     const key: []const u8 = names[which];
+    if (eq(name, "iconphoto") and args.len == 0)
+        return it.fail("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
+    try checkValue(app, it, w, name, args);
     if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
     if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop(key)) };
-    if (eq(name, "iconphoto") or eq(name, "aspect") or eq(name, "grid") or eq(name, "iconposition") or eq(name, "iconbitmap")) {
+    // Empty values take the value away, as in Tk.
+    if (eq(name, "aspect") or eq(name, "iconposition")) {
+        var empty = true;
+        for (args) |word| if ((try it.str(word)).len > 0) {
+            empty = false;
+        };
+        if (empty) {
+            try st.setProp(app.gpa, key, "");
+            return Value.empty;
+        }
+    }
+    if (eq(name, "iconphoto") or eq(name, "aspect") or eq(name, "grid") or eq(name, "iconposition")) {
         var words = args;
         const default = words.len > 0 and eq(try it.str(words[0]), "-default");
         if (default) words = words[1..];
@@ -423,9 +515,133 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         try st.setProp(app.gpa, key, try it.str(try ztcl.value.newList(a, words)));
         return Value.empty;
     }
-    if (args.len != 1) return it.fail("wrong # args: should be \"wm {s} window ?value?\"", .{name});
-    try st.setProp(app.gpa, key, try it.str(args[0]));
+    var value = try it.str(args[0]);
+    // positionfrom and sizefrom take a short form of user or program.
+    if ((eq(name, "positionfrom") or eq(name, "sizefrom")) and value.len > 0)
+        value = if (std.mem.startsWith(u8, "user", value)) "user" else "program";
+    try st.setProp(app.gpa, key, value);
+    if (eq(name, "iconwindow")) {
+        var buf: [24]u8 = undefined;
+        const ser = if (app.find(value)) |icon| std.fmt.bufPrint(&buf, "{d}", .{icon.serial}) catch unreachable else "";
+        try st.setProp(app.gpa, "iconserial", ser);
+    }
     return Value.empty;
+}
+
+/// The toplevel whose icon window is W, or null.
+fn iconOwner(app: *App, w: *Widget) ?*Widget {
+    if (app.root) |r| if (r != w and isIconOf(app.wmOf(r), w)) return r;
+    for (app.tops.items) |t| if (t != w and isIconOf(app.wmOf(t), w)) return t;
+    return null;
+}
+
+/// True when W is the icon window of the state: the path and the serial
+/// match, so a new window with the path of a destroyed icon is no icon.
+fn isIconOf(st: *const State, w: *const Widget) bool {
+    if (!eq(st.prop("iconwindow"), w.path)) return false;
+    var buf: [24]u8 = undefined;
+    const ser = std.fmt.bufPrint(&buf, "{d}", .{w.serial}) catch return false;
+    return eq(st.prop("iconserial"), ser);
+}
+
+/// The master of the transient W, or null when it has none or the
+/// master is gone.
+fn masterOf(app: *App, w: *Widget) ?*Widget {
+    const p = app.wmOf(w).prop("transient");
+    if (p.len == 0) return null;
+    const m = app.find(p) orelse return null;
+    return if (m.isToplevel()) m else null;
+}
+
+/// The transients of MASTER follow it: with HIDE, each shown transient
+/// is withdrawn; else each transient that the master withdrew comes back.
+fn followMaster(app: *App, master: *Widget, hide: bool) void {
+    for (app.tops.items) |t| {
+        if (t == master or masterOf(app, t) != master) continue;
+        const ts = app.wmOf(t);
+        if (hide and !ts.withdrawn) {
+            ts.withdrawn = true;
+            ts.follows = true;
+            showWindow(app, t, false);
+        } else if (!hide and ts.follows) {
+            ts.withdrawn = false;
+            ts.follows = false;
+            showWindow(app, t, true);
+        } else continue;
+        t.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    }
+}
+
+/// The checks of Tk before a toplevel becomes an icon.
+fn checkIconify(app: *App, it: *ztcl.Interp, w: *Widget, st: *State) ztcl.Error!void {
+    if (options.parseBool(st.prop("overrideredirect")) orelse false)
+        return it.fail("can't iconify \"{s}\": override-redirect flag is set", .{w.path});
+    if (masterOf(app, w) != null) return it.fail("can't iconify \"{s}\": it is a transient", .{w.path});
+    if (iconOwner(app, w)) |o| return it.fail("can't iconify {s}: it is an icon for {s}", .{ w.path, o.path });
+}
+
+/// The words of each subcommand that stores a value, as `wm` of Tk 8.6
+/// checks them: the count, the type of each word, and the range.
+fn checkValue(app: *App, it: *ztcl.Interp, w: *Widget, name: []const u8, args: []const Value) ztcl.Error!void {
+    const Usage = struct { name: []const u8, usage: []const u8, max: usize };
+    const usages = [_]Usage{
+        .{ .name = "aspect", .usage = "?minNumer minDenom maxNumer maxDenom?", .max = 4 },
+        .{ .name = "grid", .usage = "?baseWidth baseHeight widthInc heightInc?", .max = 4 },
+        .{ .name = "iconposition", .usage = "?x y?", .max = 2 },
+        .{ .name = "client", .usage = "?name?", .max = 1 },
+        .{ .name = "colormapwindows", .usage = "?windowList?", .max = 1 },
+        .{ .name = "command", .usage = "?value?", .max = 1 },
+        .{ .name = "group", .usage = "?pathName?", .max = 1 },
+        .{ .name = "iconbitmap", .usage = "?bitmap?", .max = 1 },
+        .{ .name = "iconmask", .usage = "?bitmap?", .max = 1 },
+        .{ .name = "iconname", .usage = "?newName?", .max = 1 },
+        .{ .name = "iconwindow", .usage = "?pathName?", .max = 1 },
+        .{ .name = "positionfrom", .usage = "?user/program?", .max = 1 },
+        .{ .name = "sizefrom", .usage = "?user|program?", .max = 1 },
+    };
+    for (usages) |u| {
+        if (!eq(u.name, name)) continue;
+        if (args.len != 0 and args.len != u.max) return it.fail("wrong # args: should be \"wm {s} window {s}\"", .{ name, u.usage });
+        break;
+    }
+    if (args.len == 0) return;
+    if (eq(name, "aspect") or eq(name, "grid") or eq(name, "iconposition")) {
+        var nums: [4]i64 = undefined;
+        var empty = true;
+        for (args) |word| if ((try it.str(word)).len > 0) {
+            empty = false;
+        };
+        if (empty) return;
+        for (args, 0..) |word, i| nums[i] = try it.int(word);
+        if (eq(name, "aspect")) {
+            for (nums) |n| if (n <= 0) return it.fail("aspect number can't be <= 0", .{});
+        } else if (eq(name, "grid")) {
+            if (nums[0] < 0) return it.fail("baseWidth can't be < 0", .{});
+            if (nums[1] < 0) return it.fail("baseHeight can't be < 0", .{});
+            if (nums[2] <= 0) return it.fail("widthInc can't be <= 0", .{});
+            if (nums[3] <= 0) return it.fail("heightInc can't be <= 0", .{});
+        }
+        return;
+    }
+    const text = try it.str(args[0]);
+    if (eq(name, "colormapwindows") or eq(name, "command")) {
+        const items = try it.list(args[0]);
+        if (eq(name, "colormapwindows")) for (items) |item| {
+            const p = try it.str(item);
+            if (app.find(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+        };
+    } else if (eq(name, "group") and text.len > 0) {
+        if (app.find(text) == null) return it.fail("bad window path name \"{s}\"", .{text});
+    } else if ((eq(name, "iconbitmap") or eq(name, "iconmask")) and text.len > 0) {
+        if (!options.isBitmap(text)) return it.fail("bitmap \"{s}\" not defined", .{text});
+    } else if ((eq(name, "positionfrom") or eq(name, "sizefrom")) and text.len > 0) {
+        if (!std.mem.startsWith(u8, "user", text) and !std.mem.startsWith(u8, "program", text))
+            return it.fail("bad argument \"{s}\": must be program or user", .{text});
+    } else if (eq(name, "iconwindow") and text.len > 0) {
+        const icon = app.find(text) orelse return it.fail("bad window path name \"{s}\"", .{text});
+        if (!icon.isToplevel()) return it.fail("can't use {s} as icon window: not at top level", .{text});
+        if (iconOwner(app, icon)) |o| if (o != w) return it.fail("{s} is already an icon for {s}", .{ text, o.path });
+    }
 }
 
 /// Minimizes the window of a toplevel, or puts it back (ztk#1096). The
