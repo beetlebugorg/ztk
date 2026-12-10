@@ -274,7 +274,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("winfo option ?arg?");
     const sub = try it.str(argv[1]);
-    const which = winfoSub(sub) catch |e| return it.fail("{s} option \"{s}\": must be " ++ winfo_options, .{ if (e == error.Ambiguous) "ambiguous" else "bad", sub });
+    const which = winfoSub(sub) catch |e| return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be " ++ winfo_options, .{ if (e == error.Ambiguous) "ambiguous" else "bad", sub });
     if (which == .rgb) {
         // `winfo rgb window color`: the color as three 16-bit values.
         if (argv.len != 4) return it.fail("wrong # args: should be \"winfo rgb window colorName\"", .{});
