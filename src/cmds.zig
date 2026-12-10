@@ -306,19 +306,8 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
             const rx = try it.int(rest[0]);
             const ry = try it.int(rest[1]);
-            // The toplevels from the top of the stack (`wm stackorder`
-            // gives the root, then app.tops from the bottom), as
-            // Tk_CoordsToWindow of tkWindow.c finds the top window first.
-            var i = app.tops.items.len;
-            while (i > 0) {
-                i -= 1;
-                const t = app.tops.items[i];
-                if (app.wmOf(t).withdrawn or !t.mapped) continue;
-                if (try containingIn(app, t, rx, ry)) |path| return .{ .str = try a0.dupe(u8, path) };
-            }
-            const root = app.root orelse return Value.empty;
-            if (try containingIn(app, root, rx, ry)) |path| return .{ .str = try a0.dupe(u8, path) };
-            return Value.empty;
+            const h = dispatch.widgetAtRoot(app, rx, ry) orelse return Value.empty;
+            return .{ .str = try a0.dupe(u8, h.widget.path) };
         },
         .interps => {
             const rest = try afterDisplayof(it, argv[2..]);
@@ -495,12 +484,3 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     return Value.empty;
 }
 
-/// The path of the widget of the toplevel `top` at the root point
-/// (rx, ry) of `winfo containing`, or null when the point is outside it.
-fn containingIn(app: *App, top: *widget.Widget, rx: i64, ry: i64) !?[]const u8 {
-    const off = wm.rootOffset(app, top);
-    const x = rx - off.x;
-    const y = ry - off.y;
-    if (x < 0 or y < 0 or x >= top.geom.w or y >= top.geom.h) return null;
-    return dispatch.widgetAt(top, @intCast(x), @intCast(y)).path;
-}
