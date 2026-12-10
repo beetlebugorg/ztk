@@ -420,8 +420,11 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .toplevel => return if (w.parent == null and !w.isToplevel()) Value.empty else .{ .str = try a.dupe(u8, w.toplevel().path) },
         // On win32 a toplevel is at the place of its frame on the screen.
         .x, .y => {
-            if (w.isToplevel() and std.mem.eql(u8, wm.windowingOf(app), "win32")) {
-                const o = wm.screenOrigin(app, w, false);
+            // A toplevel is a child of the root window: its place is on the
+            // screen, as in Tk with no reparenting window manager. On
+            // Windows, it is the place of the frame.
+            if (w.isToplevel() and app.wmOf(w).embed == null) {
+                const o = wm.screenOrigin(app, w, !std.mem.eql(u8, wm.windowingOf(app), "win32"));
                 return .{ .int = if (which == .x) o.x else o.y };
             }
             return .{ .int = if (which == .x) w.geom.x else w.geom.y };
@@ -500,6 +503,11 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     // A toplevel goes to the top or the bottom of the stacking order of
     // the display.
     if (w.isToplevel()) {
+        // A reference in another toplevel stands for that toplevel.
+        if (ref) |r| if (r.toplevel() != w) {
+            wm.restackNextTo(app, w, r.toplevel(), up) catch return it.memError();
+            return Value.empty;
+        };
         wm.restackTop(app, w, up);
         return Value.empty;
     }

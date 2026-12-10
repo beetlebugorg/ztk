@@ -420,6 +420,13 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
             while (try app.loop.runIdle()) ran = true;
             if (round > 0 and !ran) break;
             if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+            // Each other toplevel gets its geometry too, as the idle
+            // geometry update of Tk does. A binding can add or remove one.
+            var k: usize = 0;
+            while (k < app.tops.items.len) : (k += 1) {
+                const t = app.tops.items[k];
+                if (t.alive()) _ = app.frame(t) catch |e| app.frameError(e);
+            }
         }
         // The next frame reports the maps that wait.
         if (app.maps_held) {

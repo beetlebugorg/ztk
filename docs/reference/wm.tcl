@@ -188,7 +188,7 @@ command wm {
     subcommand colormapwindows {
         synopsis {wm colormapwindows WINDOW ?WINDOWLIST?}
         summary {Gives or sets the widgets with their own colormap, for the window manager.}
-        description {A property of X11. ztk has no colormap, and stores the list.}
+        description {A property of X11. ztk has no colormap, and stores the list. Until a script sets the list, it gives each widget of the toplevel with a `-colormap`, in the order of their creation, then the toplevel. A widget that is destroyed leaves the list.}
         returns {A list of widget names, or an empty string.}
         example {
             toplevel .t
@@ -410,7 +410,7 @@ command wm {
     subcommand iconwindow {
         synopsis {wm iconwindow WINDOW ?WINDOW2?}
         summary {Gives or sets a widget to show as the icon of a toplevel.}
-        description {In Tk, the window manager shows WINDOW2 in place of the icon. With WINDOW2, sets the value. With no WINDOW2, gives it. ztk stores the value with no effect on the window.}
+        description {In Tk, the window manager shows WINDOW2 in place of the icon. With WINDOW2, sets the value. With no WINDOW2, gives it. As in Tk on X11, WINDOW2 leaves the screen, and `wm state WINDOW2` gives `icon`. An icon window that another one replaces becomes withdrawn. ztk shows no icon window.}
         returns {The value, or an empty string.}
         example {
             toplevel .t
@@ -588,7 +588,7 @@ command wm {
     subcommand state {
         synopsis {wm state WINDOW ?STATE?}
         summary {Gives or sets the state of a toplevel: normal, iconic, withdrawn, or zoomed.}
-        description {`normal` shows the window, `iconic` makes it an icon, `withdrawn` removes it from the screen, and `zoomed` maximizes it on a backend that has the zoomed state. `icon` is the same as `iconic`. With no STATE, gives the current state.}
+        description {`normal` shows the window, `iconic` makes it an icon, `withdrawn` removes it from the screen, and `zoomed` maximizes it on a backend that has the zoomed state. `icon` is the same as `iconic`. With no STATE, gives the current state. The message of a bad STATE lists `zoomed` on Windows and macOS, and not on Linux, as in Tk.}
         returns {The state, or an empty string.}
         example {
             toplevel .t
@@ -597,7 +597,7 @@ command wm {
             wm state .t normal
             list $a [wm state .t]
         } {withdrawn normal}
-        error {wm state .t bad} {bad argument "bad": must be normal, iconic, withdrawn, or zoomed} NONE
+        error {wm state .t bad} {bad argument "bad": must be normal, iconic, or withdrawn} NONE
     }
 
     subcommand title {

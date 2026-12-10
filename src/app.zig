@@ -1631,15 +1631,21 @@ pub const App = struct {
     /// loop (`hold_maps`).
     fn reportGeometryIn(app: *App, w: *widget.Widget, held: bool) void {
         if (!w.alive()) return;
-        const hold = held or (app.hold_maps and w.isToplevel() and w.mapped and !w.cfg_mapped);
-        if (hold and w.mapped and !w.cfg_mapped) {
+        // A withdrawn or iconic toplevel is off the screen: it gets Unmap,
+        // and Map when it comes back.
+        const mapped = w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w)));
+        // Only the first map of a toplevel waits: a window that comes back
+        // from an icon maps in `update idletasks`.
+        const hold = held or (app.hold_maps and w.isToplevel() and mapped and !w.cfg_mapped and !app.wmOf(w).mapped_once);
+        if (w.isToplevel() and mapped and !hold) app.wmOf(w).mapped_once = true;
+        if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
-        } else if (w.mapped != w.cfg_mapped) {
-            w.cfg_mapped = w.mapped;
-            var ev: bind.WidgetEvent = .{ .type = if (w.mapped) .map else .unmap, .widget = w };
+        } else if (mapped != w.cfg_mapped) {
+            w.cfg_mapped = mapped;
+            var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
             // A window that maps becomes visible, as X11 reports it.
-            if (w.mapped and w.alive()) {
+            if (mapped and w.alive()) {
                 var vis: bind.WidgetEvent = .{ .type = .visibility, .widget = w };
                 bind.deliver(app, &vis);
             }
@@ -1647,7 +1653,16 @@ pub const App = struct {
         if (!w.alive()) return;
         const g = w.geom;
         const c = w.cfg_geom;
-        if (g.x != c.x or g.y != c.y or g.w != c.w or g.h != c.h) {
+        // A toplevel that moves on the screen gets Configure too, as the
+        // window system reports the move.
+        var moved = false;
+        if (w.isToplevel() and w.mapped) {
+            const st = app.wmOf(w);
+            const o = wm_mod.screenOrigin(app, w, false);
+            if (st.cfg_pos) |old| moved = old.x != o.x or old.y != o.y;
+            st.cfg_pos = o;
+        }
+        if (moved or g.x != c.x or g.y != c.y or g.w != c.w or g.h != c.h) {
             w.cfg_geom = g;
             var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = g.x, .y = g.y, .width = g.w, .height = g.h };
             bind.deliver(app, &ev);
@@ -1697,7 +1712,10 @@ pub const App = struct {
             _ = layout.run(top);
             return;
         }
-        if (!layout.propagates(top)) {
+        // A toplevel with no content and a `-width` and `-height` above 1
+        // gets that size, as in Tk.
+        const own = !layout.hasContent(top) and top.req.w > 1 and top.req.h > 1;
+        if (!layout.propagates(top) and !own) {
             if (app.winOf(top) == null or top.geom.w <= 0) return;
             const bar = @import("titlebar.zig").height(top);
             const cur: geom.Size = .{ .w = top.geom.w, .h = top.geom.h - bar };
