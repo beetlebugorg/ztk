@@ -176,7 +176,7 @@ clipboard.test	fail	clipboard-4.4	1	message	wish gives an error and ztk does not
 clipboard.test	fail	clipboard-4.5	1	message	wish gives an error and ztk does not
 clipboard.test	fail	clipboard-5.1	1	feature	a subcommand or an option that ztk does not have
 clipboard.test	fail	clipboard-5.2	1	feature	a subcommand or an option that ztk does not have
-clipboard.test	fail	clipboard-6.2	1	bug	a difference from wish with no rule
+clipboard.test	skip	clipboard-6.2	1	feature	a constraint that is false in ztk and true in wish
 clipboard.test	fail	clipboard-6.3	1	message	wish gives an error and ztk does not
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -469,15 +469,18 @@ entry.test	fail	entry-19.20	1	bug	a difference from wish with no rule
 event.test	skip	event-8	1	tcl	tcltest skips it in wish too
 filebox.test	skip	filebox-1.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.1.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	fail	filebox-7.1-0	1	tcl	real wish fails it too
-filebox.test	skip	filebox-1.1.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-1.3.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.1.2-1	1	platform	a constraint of Windows or Aqua
-filebox.test	skip	filebox-4.3.2-1	1	platform	a constraint of Windows or Aqua
+filebox.test	blocked	*	80	bug	a difference from wish with no rule
+focus.test	skip	focus-1.1	1	feature	a constraint that is false in ztk and true in wish
 focus.test	skip	focus-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+focus.test	skip	focus-1.3	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.5	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.8	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.12	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.13	1	feature	a constraint that is false in ztk and true in wish
 focus.test	skip	focus-1.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+focus.test	skip	focus-1.19	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.23	1	feature	a constraint that is false in ztk and true in wish
+focus.test	skip	focus-1.24	1	feature	a constraint that is false in ztk and true in wish
 focus.test	skip	focus-2.1	1	tcl	tcltest skips it in wish too
 focus.test	skip	focus-2.2	1	tcl	tcltest skips it in wish too
 focus.test	skip	focus-2.3	1	tcl	tcltest skips it in wish too
@@ -632,8 +635,6 @@ fontchooser.test	skip	fontchooser-4.4	1	feature	a constraint that is false in zt
 fontchooser.test	skip	fontchooser-5.1	1	feature	a constraint that is false in ztk and true in wish
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
-frame.test	skip	frame-2.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-frame.test	skip	frame-2.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	fail	frame-2.17	1	message	wish gives an error and ztk does not
 frame.test	fail	frame-3.5	1	bug	a difference from wish with no rule
 frame.test	skip	frame-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -1236,76 +1237,112 @@ select.test	skip	select-1.7.2	1	platform	a constraint of Windows or Aqua
 select.test	skip	select-2.4	1	platform	a constraint of Windows or Aqua
 select.test	skip	select-2.5	1	platform	a constraint of Windows or Aqua
 select.test	skip	select-2.6	1	platform	a constraint of Windows or Aqua
+select.test	skip	select-3.7	1	feature	a constraint that is false in ztk and true in wish
 select.test	skip	select-3.10	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+select.test	skip	select-4.4	1	feature	a constraint that is false in ztk and true in wish
 select.test	skip	select-4.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-4.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+select.test	skip	select-5.9	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-5.10	1	feature	a constraint that is false in ztk and true in wish
 select.test	skip	select-5.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-5.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 select.test	skip	select-7.1	1	tcl	tcltest skips it in wish too
+select.test	skip	select-8.1	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-9.1	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-9.2	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-9.3	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-9.4	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-9.5	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-10.2	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-10.3	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-10.4	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-10.5	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-10.6	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-11.1	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-12.1	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-12.2	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-12.3	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-12.4	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-12.5	1	feature	a constraint that is false in ztk and true in wish
+select.test	skip	select-13.1	1	feature	a constraint that is false in ztk and true in wish
 select.test	skip	select-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-1.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-1.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-1.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-2.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-2.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-2.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-2.4	1	internals	a C test command of the Tk test binary
-send.test	skip	send-3.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-3.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-3.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-3.4	1	internals	a C test command of the Tk test binary
-send.test	skip	send-3.5	1	internals	a C test command of the Tk test binary
-send.test	skip	send-4.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-4.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-5.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-5.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-5.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-5.4	1	internals	a C test command of the Tk test binary
+send.test	skip	send-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-2.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-2.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-2.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-2.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-3.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-3.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-3.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-4.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-4.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-5.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-5.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-5.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-5.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-6.1	1	tcl	tcltest skips it in wish too
 send.test	skip	send-6.2	1	tcl	tcltest skips it in wish too
 send.test	skip	send-6.3	1	tcl	tcltest skips it in wish too
-send.test	skip	send-7.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-7.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-7.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-7.4	1	internals	a C test command of the Tk test binary
+send.test	skip	send-7.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-7.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-7.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-7.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-8.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-8.11	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.12	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.13	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.14	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.15	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.16	1	internals	a C test command of the Tk test binary
-send.test	skip	send-8.17	1	tcl	tcltest skips it in wish too
-send.test	skip	send-9.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-9.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-9.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.3	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.4	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.5	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.6	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.7	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.8	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.9	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.10	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.11	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.12	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.13	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.14	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.15	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.16	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.17	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.18	1	internals	a C test command of the Tk test binary
-send.test	skip	send-10.19	1	internals	a C test command of the Tk test binary
-send.test	skip	send-11.1	1	internals	a C test command of the Tk test binary
-send.test	skip	send-11.2	1	internals	a C test command of the Tk test binary
-send.test	skip	send-12.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-8.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.7	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.8	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.9	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.10	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.17	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.18	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-8.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-9.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-9.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-9.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.7	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.8	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.9	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.10	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.14	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.17	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.18	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-10.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-11.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-11.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-12.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-12.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-13.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+send.test	skip	send-13.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 send.test	skip	send-14.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-send.test	skip	send-15.1	1	internals	a C test command of the Tk test binary
+send.test	skip	send-15.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 spinbox.test	skip	spinbox-3.6	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.7	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-3.8	1	fonts	the metrics of the fonts of an X server
@@ -1555,41 +1592,7 @@ unixButton.test	skip	unixbutton-1.5	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.6	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.7	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.8	1	tcl	tcltest skips it in wish too
-unixEmbed.test	skip	unixEmbed-1.3	1	tcl	tcltest skips it in wish too
-unixEmbed.test	skip	unixEmbed-1.4	1	tcl	tcltest skips it in wish too
-unixEmbed.test	skip	unixEmbed-1.5	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-1.5a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-1.6	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-1.6a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-1.7	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.1	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.1a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.2	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.2a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.3	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-2.4	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-3.1	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-3.1a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	fail	unixEmbed-3.3	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.4	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.5	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.6	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-3.7	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-4.1	1	bug	a difference from wish with no rule
-unixEmbed.test	skip	unixEmbed-4.2	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-4.2a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	fail	unixEmbed-5.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-5.3	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-6.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-6.2	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-7.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-7.2	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-8.1	1	bug	a difference from wish with no rule
-unixEmbed.test	fail	unixEmbed-8.2	1	bug	a difference from wish with no rule
-unixEmbed.test	skip	unixEmbed-9.1	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-9.2a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	skip	unixEmbed-11.2	1	tcl	real wish skips it too
+unixEmbed.test	blocked	*	56	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-1.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.3	1	bug	a difference from wish with no rule
@@ -1609,7 +1612,24 @@ unixMenu.test	skip	unixMenu-24.1	1	internals	a C test command of the Tk test bin
 unixMenu.test	fail	unixMenu-25.5	1	feature	a procedure of the library of Tk that ztk does not have
 unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
 unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
-unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule
+unixSelect.test	skip	unixSelect-1.1	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.2	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.3	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.4	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.5	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.6	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.7	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.8	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.9	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.10	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.11	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.12	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.13	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.14	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.15	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.16	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.17	1	feature	a constraint that is false in ztk and true in wish
+unixSelect.test	skip	unixSelect-1.18	1	feature	a constraint that is false in ztk and true in wish
 unixWm.test	fail	unixWm-1.1	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.2	1	bug	a difference from wish with no rule
 unixWm.test	fail	unixWm-1.3	1	bug	a difference from wish with no rule
