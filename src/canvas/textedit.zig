@@ -105,6 +105,8 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     _ = itemBox(w, item);
     const e = item.ex().extent;
     if (tc.lines.len == 0) return 0;
+    // A point below the last line is past the last character.
+    if (y >= e[1] + @as(f64, @floatFromInt(tc.line_h)) * @as(f64, @floatFromInt(tc.lines.len))) return charLen(item.style.attr.text);
     const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
     const lx = x - e[0] - lineShift(item, tc, li);
     // The character under the point: the last character that starts at or

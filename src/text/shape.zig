@@ -149,6 +149,32 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     return r;
 }
 
+/// Shapes a line where a tab moves the pen to the next tab stop: a
+/// multiple of eight times the width of "0", as in Tk. A line with no tab,
+/// and a line with right-to-left text, stay as `shape` gives them.
+pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
+    var r = try shape(gpa, font, text);
+    errdefer r.deinit(gpa);
+    if (std.mem.indexOfScalar(u8, text, '\t') == null) return r;
+    const gs = r.glyphs;
+    for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return r;
+    var zero = try shape(gpa, font, "0");
+    defer zero.deinit(gpa);
+    const tw: f32 = @floatFromInt(@max(1, 8 * zero.width));
+    var shift: f32 = 0;
+    for (gs, 0..) |*g, k| {
+        const natural = (if (k + 1 < gs.len) gs[k + 1].x else r.end_x) - g.x;
+        g.x += shift;
+        if (g.cluster < text.len and text[g.cluster] == '\t') {
+            const stop = (@floor(g.x / font.scale / tw) + 1) * tw * font.scale;
+            shift += (stop - g.x) - natural;
+        }
+    }
+    r.end_x += shift;
+    r.width = ceilWidth(r.end_x, font.scale);
+    return r;
+}
+
 /// Gives each ASCII digit of a run the width of the widest digit
 /// (`Font.digitWidth`), as the OpenType feature `tnum` does, for each
 /// face: a narrower digit gets the rest of the width on its two sides,
