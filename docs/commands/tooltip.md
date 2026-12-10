@@ -51,5 +51,5 @@ ztk::tooltip .save
 
 ## See also
 
-- [`ztk::toast`](toast.md)
+- [`ztk::toast`](../reference/ztk-toast.tcl)
 - [Frames, labels, and buttons](../widgets/basic.md)

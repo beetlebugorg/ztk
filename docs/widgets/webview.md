@@ -15,7 +15,7 @@ pack .w -fill both -expand 1
 after 1000 {.w emit clock [clock format [clock seconds] -format %T]}
 ```
 
-[`ztk::webview`](../commands/webview.md) has each option, subcommand, and error.
+[`ztk::webview`](../reference/ztk-webview.tcl) has each option, subcommand, and error.
 
 The same view in the other languages of ztk ([the Zig API](../zig-api.md)). The native API loads pages, moves in the history, and sends events to the page; the calls of the page to the app are in Tcl.
 
@@ -114,7 +114,7 @@ package require ztcl::json
 
 With Chromium, the widget draws the open list of a `<select>` over the page, and the pointer takes the shape that the page asks for: a hand over a link, a text cursor over text. A `-cursor` of the widget comes first.
 
-The other platforms come in later releases. [`ztk::webview`](../commands/webview.md#platforms) has the state of each.
+The other platforms come in later releases. [`ztk::webview`](../reference/ztk-webview.tcl) has the state of each.
 
 The frame of an engine that draws offscreen has the size of the widget in device pixels, so a page on a Retina screen gets a `devicePixelRatio` of 2. On macOS, iOS, and the headless backend the frame has a texture of its own, up to 8192 pixels on a side, and a new frame of Chromium uploads only the part of the page that changed. The other backends hold the frame in the image page of the atlas, at most 1020 pixels on a side, so a larger widget there gets a frame at a smaller scale.
 

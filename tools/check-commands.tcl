@@ -59,6 +59,9 @@ lappend internal ztk::android::TabScreen ztk::android::TextView ztk::android::Te
 lappend internal ztk::canvas
 # The second names of a command: the page of the first name covers each.
 set aliases {ztk::flex flex}
+# The commands whose page is an entry of docs/reference (the widget
+# reference), not a page of docs/commands.
+lappend internal ztk::badge ztk::toast ztk::webview
 set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native::}
 
 # The files below DIR whose names match PATTERN.
@@ -222,7 +225,7 @@ if {$ztk ne ""} {
         set here [pwd]
         cd $dir
         # A command with a grant of ztk runs with that grant.
-        set grant [expr {$src eq "docs/commands/webview.md" ? {--allow webview} : {}}]
+        set grant {}
         set failed [catch {exec $ztk --headless {*}$grant $file 2>@1} out]
         cd $here
         if {$failed} { lappend bad "$src: the example fails: [string range [string trim $out] end-299 end]" }

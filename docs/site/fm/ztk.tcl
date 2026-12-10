@@ -68,6 +68,9 @@ namespace eval z {
         android/ platforms/android/
         mobile/ platforms/phones/
         commands/win/ commands/#windows
+        commands/badge/ reference/ztk-badge/
+        commands/toast/ reference/ztk-toast/
+        commands/webview/ reference/ztk-webview/
         wasm-apps/ other-languages/
         wasm/abi/ other-languages/window-api/
         wasm/native/ other-languages/phone-api/

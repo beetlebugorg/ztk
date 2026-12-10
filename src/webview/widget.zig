@@ -1,6 +1,6 @@
 //! The class `ztk::webview`: the web view of the system in a widget,
 //! with a bridge of calls and events between Tcl and the JavaScript of
-//! the page (ztk#1809, docs/commands/webview.md).
+//! the page (ztk#1809, docs/reference/ztk-webview.tcl).
 //!
 //! The engine of the platform (`engine` below) makes the view at the
 //! first paint of the widget, so a widget that never shows starts no

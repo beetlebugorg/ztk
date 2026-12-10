@@ -18,6 +18,6 @@ cd "$root"
 "$ztk" --headless --allow interp,exec tools/refdoc.tcl selftest
 "$ztk" --headless --allow interp,exec,env tools/refdoc.tcl check "$ztk"
 "$ztk" --headless --allow interp,exec tools/refdoc.tcl widgets "$work/widgets.txt"
-"$ztk" --headless --allow file,channels tools/ref-coverage.tcl "$work/widgets.txt"
+"$ztk" --headless --allow file,channels,webview tools/ref-coverage.tcl "$work/widgets.txt"
 # Each BSD-2-Clause header has its copyright line (tools/copyright.tcl).
 "$ztk" --headless --allow exec tools/copyright.tcl
