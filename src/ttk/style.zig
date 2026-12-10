@@ -30,6 +30,7 @@ const style_mod = @import("../style.zig");
 const App = @import("../app.zig").App;
 const widget = @import("../widget.zig");
 const Value = ztcl.Value;
+const layoutsize = @import("layoutsize.zig");
 
 /// The state names of `ttk`, in the order of `state` with no argument.
 pub const state_names = [_][]const u8{ "active", "disabled", "focus", "pressed", "selected", "background", "alternate", "invalid", "readonly", "hover", "user6", "user5", "user4", "user3", "user2", "user1" };
@@ -77,12 +78,19 @@ pub const Data = struct {
     sheet: u32 = 0,
     /// The names of `element create`.
     elements: std.ArrayListUnmanaged([]u8) = .empty,
+    /// The element and the image of each `element create NAME image`.
+    element_images: std.ArrayListUnmanaged([2][]u8) = .empty,
 
     pub fn deinit(d: *Data, gpa: std.mem.Allocator) void {
         for (d.themes.items) |*t| t.deinit(gpa);
         d.themes.deinit(gpa);
         for (d.elements.items) |e| gpa.free(e);
         d.elements.deinit(gpa);
+        for (d.element_images.items) |e| {
+            gpa.free(e[0]);
+            gpa.free(e[1]);
+        }
+        d.element_images.deinit(gpa);
     }
 
     fn find(d: *const Data, name: []const u8) ?usize {
@@ -598,6 +606,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const st = try it.str(argv[2]);
             const th = &d.themes.items[target(d)];
             if (argv.len == 4) {
+                _ = try layoutsize.parse(it, argv[3], pick);
                 const spec = try it.str(argv[3]);
                 for (th.layouts.items) |*l| if (std.mem.eql(u8, l.style, st)) {
                     const v = try app.gpa.dupe(u8, spec);
@@ -802,6 +811,18 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
             try d.elements.append(app.gpa, owned);
+            // The first word of the image spec is the image of each state
+            // that the map does not name.
+            if (std.mem.eql(u8, ty, "image") and argv.len > 5) {
+                const spec = try it.list(argv[5]);
+                if (spec.len > 0) {
+                    const e = try app.gpa.dupe(u8, name);
+                    errdefer app.gpa.free(e);
+                    const img = try app.gpa.dupe(u8, try it.str(spec[0]));
+                    errdefer app.gpa.free(img);
+                    try d.element_images.append(app.gpa, .{ e, img });
+                }
+            }
             return Value.empty;
         },
         1 => {
@@ -827,4 +848,53 @@ fn elementKnown(d: *const Data, name: []const u8) bool {
     for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
     for (d.elements.items) |e| if (std.mem.eql(u8, e, name)) return true;
     return false;
+}
+
+/// The requested size of a `ttk` widget from the layout of its style,
+/// when the script set that layout and ztk knows the size of each of its
+/// elements (layoutsize.zig), else null.
+pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
+    const d = data(app);
+    if (d.themes.items.len == 0) return null;
+    var st = w.ttkStyle();
+    if (st.len == 0) st = w.tk_class;
+    var spec: ?[]const u8 = null;
+    var t: ?usize = d.current;
+    while (t) |i| : (t = d.themes.items[i].parent) {
+        for (d.themes.items[i].layouts.items) |l| if (std.mem.eql(u8, l.style, st)) {
+            spec = l.spec;
+            break;
+        };
+        if (spec != null) break;
+    }
+    const nodes = layoutsize.parse(app.it, .{ .str = spec orelse return null }, pick) catch return null;
+    const Ctx = struct {
+        app: *App,
+        st: []const u8,
+        fn number(c: @This(), opt: []const u8) i32 {
+            const v = (lookup(c.app, c.st, opt, 0) catch null) orelse return 0;
+            return std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch 0;
+        }
+        pub fn element(c: @This(), name: []const u8) ?layoutsize.ElementSize {
+            const dd = data(c.app);
+            for (dd.element_images.items) |e| {
+                if (std.mem.eql(u8, e[0], name) or std.mem.eql(u8, e[0], layoutsize.baseName(name))) {
+                    const ph = c.app.images.find(e[1]) orelse return null;
+                    return .{ .w = @intCast(ph.width), .h = @intCast(ph.height) };
+                }
+            }
+            const base = layoutsize.baseName(name);
+            if (std.mem.eql(u8, base, "null")) return .{};
+            if (std.mem.eql(u8, base, "border")) {
+                const b = c.number("-borderwidth");
+                return .{ .pad_w = 2 * b, .pad_h = 2 * b };
+            }
+            if (std.mem.eql(u8, base, "padding")) {
+                const p = c.number("-padding");
+                return .{ .pad_w = 2 * p, .pad_h = 2 * p };
+            }
+            return null;
+        }
+    };
+    return layoutsize.sizeOf(nodes, Ctx{ .app = app, .st = st });
 }

@@ -462,6 +462,7 @@ test {
         _ = @import("tests/spinbox.zig");
         _ = @import("tests/ttk.zig");
         _ = @import("tests/ttk2.zig");
+        _ = @import("ttk/layoutsize.zig");
         _ = @import("tests/frame.zig");
         _ = @import("tests/grid.zig");
         _ = @import("tests/pack.zig");

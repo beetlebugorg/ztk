@@ -89,7 +89,7 @@ command ttk::style {
         synopsis {ttk::style layout STYLE ?LAYOUT?}
         summary {Gives or sets the layout of the elements of a style.}
         description {
-            A layout is a list of element names, each with options such as `-sticky`, `-side`, `-border`, and `-children`. With no LAYOUT, gives the layout of STYLE. With LAYOUT, stores it. In ztk, CSS draws each part of a widget, so a layout has no effect on the look. A script of Tk that reads or sets a layout runs.
+            A layout is a list of element names, each with options such as `-sticky`, `-side`, `-border`, and `-children`. With no LAYOUT, gives the layout of STYLE. With LAYOUT, checks it as Tk does and stores it. In ztk, CSS draws each part of a widget, so a layout has no effect on the look. A layout that the script sets gives the requested size of a widget of the style when ztk knows the size of each of its elements: an image element (the size of its image), `border` (the padding `-borderwidth`), `padding` (the padding `-padding`), and `null`. The sizes add as in Tk: the widths of the elements with `-side left` or `right`, and the heights of the elements with `-side top` or `bottom`.
         }
         returns {A layout, or an empty string.}
         see {{ttk::style element}}
@@ -98,6 +98,7 @@ command ttk::style {
             ttk::style layout Plain.TButton
         } {Button.label -sticky nswe}
         error {ttk::style layout Nosuch} {Layout Nosuch not found} NONE
+        error {ttk::style layout Empty.TEntry {Entry.field -children {}}} {Invalid -children value} NONE
         error {ttk::style layout} {wrong # args: should be "ttk::style layout name ?spec?"} {TCL WRONGARGS}
     }
     subcommand theme {

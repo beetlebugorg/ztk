@@ -218,6 +218,10 @@ fn measureNode(w: *Widget) void {
     const old_lw = widget.layoutWidth(w);
     var size: geom.Size = .{};
     if (w.class.measure) |f| size = f(w);
+    // A layout of the script on the style of a `ttk` widget sets its size.
+    if (w.class.ttk) {
+        if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| size = s;
+    }
     // As in Tk, a container with content, with propagation off, and with
     // no size of its own makes no request. It keeps the requested size
     // that it had when the propagation went off.

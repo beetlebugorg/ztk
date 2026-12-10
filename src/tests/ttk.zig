@@ -361,3 +361,26 @@ test "ttk: an app starts in ember" {
     try t.expect(std.meta.eql(C{ .r = 0xa3, .g = 0x36, .b = 0x0e, .a = 0xff }, h.app.find(".e").?.style.outline_color));
     for ([_]u32{ 1, 2, 3 }) |id| try t.expectEqual(@as(usize, 0), h.app.styles.diagnostics(id).len);
 }
+
+test "ttk::style layout: the size of a layout of the script, and its checks" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk's layout-1.1: borders of 1 around 10x10 images on the sides
+    // left, top, and bottom (Ttk_NodeListSize).
+    try expectAll(&h, &.{
+        .{ "ttk::style theme use default; set b [image create photo -width 10 -height 10]; ttk::style element create block image $b; " ++
+            "ttk::style layout Blocks {border -children {block} -side left border -children {block} -side top border -children {block} -side bottom}; " ++
+            "ttk::style configure Blocks -borderwidth 1 -relief raised; ttk::button .b -style Blocks; pack .b; list [winfo reqwidth .b] [winfo reqheight .b]", "24 24" },
+        .{ "ttk::style layout Pad {padding -side left -children {block}}; ttk::style configure Pad -padding 3; ttk::button .p -style Pad; list [winfo reqwidth .p] [winfo reqheight .p]", "16 16" },
+    });
+    try expectErrors(&h, &.{
+        .{ "ttk::style layout Test.TEntry {Entry.field -children {}}", "Invalid -children value" },
+        .{ "ttk::style layout X {a -children {b -side middle}}", "Invalid -children value" },
+        .{ "ttk::style layout X {a -side middle}", "bad side \"middle\": must be left, right, top, or bottom" },
+        .{ "ttk::style layout X {a -colour red}", "bad option \"-colour\": must be -side, -sticky, -expand, -border, -unit, or -children" },
+        .{ "ttk::style layout X {a -sticky q}", "Bad -sticky specification q" },
+        .{ "ttk::style layout X {a -expand maybe}", "expected boolean value but got \"maybe\"" },
+        .{ "ttk::style layout X {a -side}", "Missing value for option -side" },
+    });
+}
