@@ -267,6 +267,10 @@ pub const App = struct {
     /// order. `gen_mark` is the last one of `-when mark`.
     gen_queue: std.ArrayListUnmanaged([][]u8) = .empty,
     gen_mark: ?usize = null,
+    /// The FocusOut and FocusIn events of a change of the focus by a
+    /// command (`focus.set`): the next pass gives them, as the X server
+    /// gives them to Tk after the command returns. The paths are owned.
+    focus_queue: std.ArrayListUnmanaged(focus_mod.Queued) = .empty,
     /// The count of frames that were drawn.
     frames: u64 = 0,
     /// `run` returns after this count of frames.
@@ -854,6 +858,8 @@ pub const App = struct {
         app.events.deinit(app.gpa);
         for (app.gen_queue.items) |words| freeWords(app.gpa, words);
         app.gen_queue.deinit(app.gpa);
+        for (app.focus_queue.items) |e| app.gpa.free(e.path);
+        app.focus_queue.deinit(app.gpa);
         app.tops.deinit(app.gpa);
         @import("grab.zig").deinit(app);
         app.gpa.free(app.root_class);
@@ -2298,8 +2304,10 @@ pub const App = struct {
         // The events of `event generate -when`, as Tk puts them on the
         // queue of Tcl. An event that one of them queues waits for the
         // next pass.
+        const had_focus = app.focus_queue.items.len > 0;
+        focus_mod.runQueued(app);
         var queued = app.gen_queue.items.len;
-        const had_queued = queued > 0;
+        const had_queued = queued > 0 or had_focus;
         while (queued > 0 and app.gen_queue.items.len > 0) : (queued -= 1) app.runQueued();
         app.stats.end(.events, app.wall());
         const timers = try app.loop.runTimers();

@@ -1083,6 +1083,59 @@ fn evalGlobal(app: *App, script: []const u8) ?[]const u8 {
     return it.alloc().dupe(u8, s) catch null;
 }
 
+/// Sets or clears the state invalid of a ttk entry.
+fn setInvalid(w: *Widget, on: bool) void {
+    if (w.state.invalid == on) return;
+    w.state.invalid = on;
+    w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+}
+
+/// `validate` of a ttk entry, as in wish: runs `-validatecommand` in each
+/// mode, also `none`, and sets the state invalid when it gives false and
+/// clears it when it gives true. An error of the script, or a result that
+/// is not a boolean, is the error of `validate`, and the state stays.
+/// `-invalidcommand` runs after false.
+fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
+    const d = dataOf(w);
+    const app = w.app;
+    const a = it.alloc();
+    const vcmd = slot(w, "-validatecommand").?;
+    if (vcmd.text.len == 0) return true;
+    const text = try a.dupe(u8, d.edit.text());
+    const script = expand(w, a, vcmd.text, "", text, -1, .forced) catch return error.TclError;
+    d.validating = true;
+    const res = evalGlobalErr(app, script) catch |e| {
+        if (w.life != .dead) d.validating = false;
+        return e;
+    };
+    if (w.life == .dead) return false;
+    d.validating = false;
+    const ok = options.parseBool(res) orelse return it.fail("expected boolean value but got \"{s}\"", .{res});
+    setInvalid(w, !ok);
+    if (!ok) if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
+        const s2 = expand(w, a, inv.text, "", text, -1, .forced) catch return error.TclError;
+        _ = try evalGlobalErr(app, s2);
+    };
+    return ok;
+}
+
+/// `evalGlobal` that gives the error of the script to the caller.
+fn evalGlobalErr(app: *App, script: []const u8) ztcl.Error![]const u8 {
+    const it = app.it;
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    app.enter();
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+        app.leave();
+    }
+    const v = try it.eval(script);
+    return try it.alloc().dupe(u8, try it.str(v));
+}
+
 /// `EntryValidateChange` of Tk: runs `-validatecommand` for a change and
 /// `-invalidcommand` when the change is not valid.
 pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i64, r: Reason) Code {
@@ -1095,6 +1148,9 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
         return if (var_validate) .err else .ok;
     }
     if (d.validating) {
+        // An edit of a ttk entry in its own validation script is made
+        // with no validation, and validation stays on, as in wish.
+        if (w.class.ttk) return .ok;
         validateOff(w);
         // A classic entry keeps its text when the variable changes in a
         // validation, as in wish.
@@ -1383,6 +1439,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "validate")) {
         if (argv.len != 2) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} validate\"", .{w.path});
+        if (w.class.ttk) return .{ .int = @intFromBool(try ttkRevalidate(w, it)) };
         // Tk validates in the mode `all` and then gives the mode back.
         const saved = d.mode;
         d.mode = .all;
@@ -1775,7 +1832,12 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 .focusout => act == .focusout,
                 else => false,
             };
-            if (want) _ = validateChange(w, "", try a.dupe(u8, e.text()), -1, if (act == .focusin) .focusin else .focusout);
+            if (want) {
+                const code = validateChange(w, "", try a.dupe(u8, e.text()), -1, if (act == .focusin) .focusin else .focusout);
+                // A focus validation of a ttk entry sets or clears the
+                // state invalid, as in wish; a key validation leaves it.
+                if (w.class.ttk and w.life != .dead and code != .err) setInvalid(w, code == .brk);
+            }
             return Value.empty;
         },
         .nop => return Value.empty,
