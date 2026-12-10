@@ -261,7 +261,11 @@ fn resultList(a: std.mem.Allocator, r: platform.SharedResult) !Value {
 /// a proc of `::ztk::priv::display` that gives {0 VALUE} or {1 MESSAGE
 /// INFO CODE}.
 pub fn sharedHost(app: *App) platform.SharedHost {
-    return .{ .ctx = app, .get = hostGet, .lost = hostLost, .send = hostSend, .unfocus = hostUnfocus };
+    return .{ .ctx = app, .get = hostGet, .lost = hostLost, .send = hostSend, .unfocus = hostUnfocus, .embed = hostEmbed };
+}
+
+fn hostEmbed(ctx: *anyopaque, a: std.mem.Allocator, fields: []const []const u8) []const u8 {
+    return @import("xembed.zig").message(@ptrCast(@alignCast(ctx)), a, fields);
 }
 
 fn hostCall(app: *App, a: std.mem.Allocator, words: []const Value) platform.SharedResult {

@@ -864,6 +864,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // container as a sent event: Tk redirects it the same way
     // (`unixEmbed-7.1a`).
     if ((ev.type == .key_press or ev.type == .key_release) and !app.focus.window_focused) {
+        if (@import("xembed.zig").key(ev.widget.toplevel(), ev.type == .key_press, ev.keysym)) return Value.empty;
         if (app.wmOf(ev.widget.toplevel()).embed) |c| if (c.app != app and c.alive()) {
             ev.widget = c.app.keyTarget() orelse c;
             ev.send_event = true;

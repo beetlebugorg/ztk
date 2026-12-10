@@ -323,6 +323,35 @@ pub const Display = struct {
         if (!eql(old, d.sock)) _ = d.request(a, old, &.{ "clear", sel }, .timed) catch {};
     }
 
+    /// Adds the row of a window of the app, or drops it.
+    pub fn window(d: *Display, id: []const u8, on: bool) Error!void {
+        var arena = std.heap.ArenaAllocator.init(d.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var t = try d.lockTable(a);
+        if (t.find("win", id)) |i| _ = t.rows.orderedRemove(i);
+        if (on) try t.rows.append(a, .{ .kind = "win", .key = id, .sock = d.sock });
+        try writeTable(&t, a);
+    }
+
+    /// Sends `embed FIELDS...` to the app of the window, as an event of X
+    /// goes to the client of a window. With `wait`, gives the answer, in
+    /// memory of `a`; without, "". Null when no app has the window.
+    pub fn embed(d: *Display, a: std.mem.Allocator, id: []const u8, fields: []const []const u8, wait: bool) Error!?[]const u8 {
+        const s = blk: {
+            var t = try d.lockTable(a);
+            defer unlockTable(&t);
+            const i = t.find("win", id) orelse return null;
+            break :blk t.rows.items[i].sock;
+        };
+        if (!alive(s)) return null;
+        const all = try a.alloc([]const u8, fields.len + 1);
+        all[0] = "embed";
+        @memcpy(all[1..], fields);
+        const r = try d.request(a, s, all, if (wait) .timed else .no);
+        return r.data;
+    }
+
     /// The interface of the core, `platform.Shared`.
     pub fn shared(d: *Display) platform.Shared {
         return .{ .ctx = d, .vt = &vtable };
@@ -340,7 +369,15 @@ pub const Display = struct {
         .send = vSend,
         .peer = vPeer,
         .close = vClose,
+        .window = vWindow,
+        .embed = vEmbed,
     };
+    fn vWindow(ctx: *anyopaque, id: []const u8, on: bool) anyerror!void {
+        return self(ctx).window(id, on);
+    }
+    fn vEmbed(ctx: *anyopaque, a: std.mem.Allocator, id: []const u8, fields: []const []const u8, wait: bool) anyerror!?[]const u8 {
+        return self(ctx).embed(a, id, fields, wait);
+    }
     fn self(ctx: *anyopaque) *Display {
         return @ptrCast(@alignCast(ctx));
     }
@@ -504,6 +541,8 @@ pub const Display = struct {
             r = .{ .ok = true, .data = "" };
         } else if (eql(f[0], "send") and f.len == 2) {
             r = d.host.send(d.host.ctx, a, f[1]);
+        } else if (eql(f[0], "embed")) {
+            r = .{ .ok = true, .data = if (d.host.embed) |e| e(d.host.ctx, a, f[1..]) else "" };
         }
         const out: []const []const u8 = if (r.ok) &.{ "ok", r.data } else &.{ "err", r.data, r.info, r.code };
         writeFrame(a, fd, out) catch {};

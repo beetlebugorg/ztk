@@ -73,8 +73,9 @@ const visual_classes = [_]struct { []const u8, usize, bool }{
 /// Checks the values of `-colormap`, `-visual`, and `-use` of a frame,
 /// a labelframe, or a toplevel when it is made, with the messages and the
 /// error codes of `wish` 8.6. A value names a window, a class of visual
-/// with an optional depth, or a window of another program. ztk embeds no
-/// window of another program, so each `-use` other than "" is an error.
+/// with an optional depth, or a container: of this process (embed.zig),
+/// or of another ztk process on the shared headless display (xembed.zig).
+/// Any other `-use` is an error.
 pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
     const it = w.app.it;
     for (changed) |i| {
@@ -84,6 +85,8 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
         if (std.mem.eql(u8, name, "-colormap")) {
             if (std.mem.eql(u8, v, "new")) continue;
             if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
+        } else if (std.mem.eql(u8, name, "-container")) {
+            if (isContainer(w)) @import("../xembed.zig").container(w);
         } else if (std.mem.eql(u8, name, "-visual")) {
             try checkVisual(w, v);
         } else if (std.mem.eql(u8, name, "-use")) {
@@ -98,6 +101,10 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
                     @import("../embed.zig").attach(w, target) catch return error.OutOfMemory;
                     continue;
                 }
+            }
+            // A container of another process on the shared display.
+            if (w.isToplevel() and w.parent != null and !isContainer(w)) {
+                if (try @import("../xembed.zig").attach(w, id)) continue;
             }
             return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
         }
@@ -117,7 +124,7 @@ pub fn useRoot(root: *widget.Widget, id: i64) ztcl.Error!bool {
     return true;
 }
 
-fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
+pub fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
     for (w.app.hub.apps.items) |app| {
         var vi = app.widgets.valueIterator();
         while (vi.next()) |p| {
@@ -127,7 +134,7 @@ fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
     return null;
 }
 
-fn isContainer(w: *const widget.Widget) bool {
+pub fn isContainer(w: *const widget.Widget) bool {
     const s = options.maybe(w, "-container") orelse return false;
     return options.parseBool(s.text) orelse false;
 }

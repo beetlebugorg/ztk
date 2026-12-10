@@ -51,7 +51,7 @@ Each step is one PR. Before each PR, the full Tk suite must lose no test that pa
 2. **`load {} Tk child`.** Done, with step 3. Each child has its own `App` and `.`, and the events and timers of every app run in one loop. `interp delete` tears the app down. Tests: `winfo interps`, `send` to a child, and the `-name` of a child.
 3. **Embedding between apps.** Done: each test of `unixEmbed.test` with a child passes. `-use` finds a container in another app. Tests: the 15 tests of `unixEmbed.test` with a child.
 4. **Safe Tk.** Done: safe.test passes but safe-1.2, which needs the hidden commands of a safe interpreter of Tcl; a safe child of ztcl has no such commands at all. `safe::loadTk` and the hidden commands. Tests: `safe.test`.
-5. **Embedding between processes** on the shared headless display. Tests: the 13 tests of `unixEmbed.test` with `dobg`.
+5. **Embedding between processes** Done (`src/xembed.zig`). on the shared headless display. Tests: the 13 tests of `unixEmbed.test` with `dobg`.
 
 ## Risks
 

@@ -288,6 +288,12 @@ fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
         }
         if (n == 0) break;
         try cmd.appendSlice(app.gpa, buf[0..n]);
+        // An event that came while the poll waited came before the
+        // command: it runs first, as the event loop of wish takes its
+        // sources in turn.
+        n_events = 0;
+        while (n_events < 64 and try app.doOneEvent(false)) n_events += 1;
+        if (app.root == null) break;
         // Each line that ends a complete command runs it.
         var start: usize = 0;
         var i: usize = 0;
