@@ -311,7 +311,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .interps => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 0) return it.wrongArgs("winfo interps ?-displayof window?");
-            return try ztcl.value.newList(a0, &.{.{ .str = try a0.dupe(u8, app.app_name) }});
+            // The name of `tk appname`, which a script can change.
+            const name: ztcl.Value = it.eval("set ::ztk::priv::tkstate(appname)") catch .{ .str = try a0.dupe(u8, app.app_name) };
+            return try ztcl.value.newList(a0, &.{name});
         },
         .atom => {
             const rest = try afterDisplayof(it, argv[2..]);
