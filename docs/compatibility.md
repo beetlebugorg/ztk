@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `de2510cc`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,844 pass (98.5 %) and 131 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `de2510cc`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,848 pass (98.6 %) and 127 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,975 | 87.8 % |
-| Pass | 8,844 | 86.5 % |
-| Open | 131 | 1.3 % |
+| Pass | 8,848 | 86.6 % |
+| Open | 127 | 1.2 % |
 | Do not apply | 1,247 | 12.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,844 |
-| Bug | Yes | A bug in ztk. | 114 |
+| Pass | Yes | The test passes. | 8,848 |
+| Bug | Yes | A bug in ztk. | 110 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 16 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 1 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 440 |
@@ -36,7 +36,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 326 | 303 | 13 | 10 | 0 | 92.9 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
-| Text | 8 | 1,723 | 1,707 | 16 | 0 | 0 | 99.1 % |
+| Text | 8 | 1,723 | 1,711 | 12 | 0 | 0 | 99.3 % |
 | Clipboard and selection | 5 | 215 | 214 | 1 | 0 | 0 | 99.5 % |
 | ttk widgets | 17 | 488 | 486 | 0 | 2 | 0 | 99.6 % |
 | Canvas | 7 | 382 | 381 | 1 | 0 | 0 | 99.7 % |
@@ -60,14 +60,13 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `fontchooser.test` | Fonts | 19 | 9 | 0 | 10 | 0 | 47.4 % |
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 13 | 0 | 2 | 0 | 86.7 % |
-| `textDisp.test` | Text | 394 | 379 | 15 | 0 | 0 | 96.2 % |
+| `textDisp.test` | Text | 394 | 382 | 12 | 0 | 0 | 97.0 % |
 | `tk.test` | Core, options, and send | 36 | 35 | 0 | 0 | 1 | 97.2 % |
 | `clipboard.test` | Clipboard and selection | 41 | 40 | 1 | 0 | 0 | 97.6 % |
 | `canvText.test` | Canvas | 89 | 88 | 1 | 0 | 0 | 98.9 % |
 | `unixWm.test` | Window manager | 210 | 209 | 1 | 0 | 0 | 99.5 % |
 | `font.test` | Fonts | 258 | 257 | 1 | 0 | 0 | 99.6 % |
 | `menu.test` | Menus | 532 | 530 | 2 | 0 | 0 | 99.6 % |
-| `text.test` | Text | 685 | 684 | 1 | 0 | 0 | 99.9 % |
 | `bell.test` | Core, options, and send | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `bgerror.test` | Events and bindings | 3 | 3 | 0 | 0 | 0 | 100.0 % |
 | `bind.test` | Events and bindings | 537 | 537 | 0 | 0 | 0 | 100.0 % |
@@ -123,6 +122,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `select.test` | Clipboard and selection | 95 | 95 | 0 | 0 | 0 | 100.0 % |
 | `send.test` | Core, options, and send | 14 | 14 | 0 | 0 | 0 | 100.0 % |
 | `spinbox.test` | Entry and spinbox | 291 | 291 | 0 | 0 | 0 | 100.0 % |
+| `text.test` | Text | 685 | 685 | 0 | 0 | 0 | 100.0 % |
 | `textBTree.test` | Text | 138 | 138 | 0 | 0 | 0 | 100.0 % |
 | `textImage.test` | Text | 25 | 25 | 0 | 0 | 0 | 100.0 % |
 | `textIndex.test` | Text | 148 | 148 | 0 | 0 | 0 | 100.0 % |

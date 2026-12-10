@@ -663,13 +663,11 @@ spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-2.7	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-2.8	1	platform	a constraint of Windows or Aqua
-text.test	fail	text-11a.12	1	bug	a difference from wish with no rule
 text.test	skip	text-14.18	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-15.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
-textDisp.test	fail	textDisp-3.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.5	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.6	1	bug	a difference from wish with no rule
@@ -677,8 +675,6 @@ textDisp.test	skip	textDisp-6.10	1	platform	a constraint of Windows or Aqua
 textDisp.test	fail	textDisp-8.12	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-9.11	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-17.10	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.10.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.22	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule

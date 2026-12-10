@@ -9,7 +9,16 @@
 //! the width of the "0" character. A layout replaces the estimate with
 //! the height, and the sums are made again before the next use. An edit
 //! sets the lines that it changed back to estimates, so a key in a
-//! buffer of 10,000 lines lays out only the lines in the window.
+//! buffer of 10,000 lines lays out only the lines in the window. An insert
+//! or a delete of text at a line of more than one display line gives each
+//! line of the edit the old height of that line, as the B-tree of Tk gives
+//! a new line the pixel height of the line that it splits
+//! (TkBTreeInsertChars in tkTextBTree.c). These heights stay until a
+//! layout or the idle calls of `textsync.zig` replace them, as
+//! TkTextUpdateLineMetrics does in Tk. So `yview` before `sync` gives the
+//! fractions of the old heights, as in Tk. The boxes and `yview index`
+//! lay out the lines in the window and above the index first, as Tk finds
+//! them from its display lines.
 //!
 //! `yview` gives the fractions of the sum of the heights, so the view
 //! scrolls by pixels, and the offsets ease as the views of `scroll.zig`
@@ -42,11 +51,16 @@ const Pos = buffer.Pos;
 
 /// The heights of the lines and their sums.
 pub const Heights = struct {
-    /// The height of each line, or -1 for an estimate.
+    /// The height of each line. Below 0 is an estimate: -1 for the
+    /// estimate of `estimate`, and -2 - h for the height h that an edit
+    /// gave the line (`noteEdit`).
     h: std.ArrayListUnmanaged(i32) = .empty,
     /// The sum of the heights before each line, and the total at the end.
     ys: std.ArrayListUnmanaged(i64) = .empty,
     dirty: bool = true,
+    /// A line can have the height of an edit (-2 - h), which the boxes
+    /// and `yview index` lay out first (`settle`, `layoutWindowTo`).
+    stale: bool = false,
     /// The content width of the heights. A new width clears them.
     width: i32 = -1,
     /// The generation of the images at the last layout of the lines with
@@ -72,6 +86,8 @@ fn estMeasures(w: *Widget, avail: i32) Est {
 }
 
 fn estimate(w: *Widget, line: u32, m: Est) i32 {
+    const h = text.data(w).view.h.items[line];
+    if (h <= -2) return -2 - h;
     if (m.per == 0) return m.lh;
     const n: i32 = @intCast(@min(text.data(w).buf.lineChars(line), 1 << 24));
     return m.lh * @max(@divTrunc(n + m.per - 1, m.per), 1);
@@ -80,10 +96,20 @@ fn estimate(w: *Widget, line: u32, m: Est) i32 {
 /// Replaces `old` lines from `first` with `new` lines of estimates.
 pub fn noteEdit(w: *Widget, first: u32, old: u32, new: u32) void {
     // The peers show the same lines, so each one has the edit.
-    for (text.peers(w)) |p| noteEditOne(p, first, old, new);
+    for (text.peers(w)) |p| noteEditOne(p, first, old, new, false);
 }
 
-fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32) void {
+/// `noteEdit` for an insert or a delete of text. As the B-tree of Tk
+/// gives a new line the pixel height of the line that it splits, and a
+/// delete keeps the height of the first line, each line gets the old
+/// height of the line `first` when that line had more than one display
+/// line. A line of one display line gives the estimates of `estimate`,
+/// which are one display line for a short line too.
+pub fn noteTextEdit(w: *Widget, first: u32, old: u32, new: u32) void {
+    for (text.peers(w)) |p| noteEditOne(p, first, old, new, true);
+}
+
+fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32, keep_old: bool) void {
     const d = text.viewData(w);
     if (d.spell) |s| s.edited();
     textdebug.edited(w, first, old, new);
@@ -100,7 +126,17 @@ fn noteEditOne(w: *Widget, first: u32, old: u32, new: u32) void {
         return;
     };
     defer gpa.free(fill);
-    @memset(fill, -1);
+    var keep: i32 = -1;
+    if (keep_old and first < hs.h.items.len) {
+        // The height of the line before the edit, real or estimated. The
+        // sums are out of date only after an edit, so they give the
+        // height of an estimate too.
+        const h = hs.h.items[first];
+        const old_h: i32 = if (h >= 0) h else if (h <= -2) -2 - h else if (!hs.dirty and first + 1 < hs.ys.items.len) @intCast(@min(hs.ys.items[first + 1] - hs.ys.items[first], 1 << 30)) else -1;
+        if (old_h >= 2 * text.lineH(w)) keep = -2 - old_h;
+    }
+    if (keep != -1) hs.stale = true;
+    @memset(fill, keep);
     hs.h.replaceRange(gpa, first, old, fill) catch hs.h.clearRetainingCapacity();
     hs.dirty = true;
 }
@@ -116,6 +152,7 @@ fn ensureSize(w: *Widget) void {
         const old_width = hs.width;
         hs.h.resize(gpa, n) catch return;
         @memset(hs.h.items, -1);
+        hs.stale = false;
         hs.width = avail;
         hs.dirty = true;
         textsync.measureLater(w);
@@ -170,6 +207,7 @@ pub fn measureSome(w: *Widget, budget: usize) bool {
         _ = layoutLine(w, line, arena.allocator()) catch break;
         if (left % 256 == 0) _ = arena.reset(.retain_capacity);
     }
+    if (done) d.view.stale = false;
     // The scroll commands get the new fractions.
     if (left != budget) {
         sync(w);
@@ -340,9 +378,25 @@ fn paraAt(w: *Widget, p: Pos, a: std.mem.Allocator) !At {
 fn place(w: *Widget, p: Pos, a: std.mem.Allocator) ?Place {
     const d = text.data(w);
     if (p.line >= d.buf.lineCount()) return null;
+    layoutWindowTo(w, p.line, a);
     const at = paraAt(w, p, a) catch return null;
     const dl = at.para.lines[tl.lineOf(at.para, at.ch)];
     return .{ .line_y = lineY(w, at.para.head), .dl = dl, .x = tl.xOf(w, dl, at.ch, a), .ch = at.ch };
+}
+
+/// Lays out the lines from the top of the window to `line`, as far as
+/// the bottom of the window: Tk finds the boxes of the window from its
+/// display lines, so an estimate above a line in the window must not
+/// move its box.
+fn layoutWindowTo(w: *Widget, line: u32, a: std.mem.Allocator) void {
+    const d = text.data(w);
+    if (!d.view.stale) return;
+    const yoff: i64 = @intFromFloat(@round(d.vy.pos));
+    const bottom = yoff + text.content(w).h;
+    var l = lineAt(w, @max(yoff, 0));
+    while (l < line and lineY(w, l) < bottom) : (l += 1) {
+        _ = layoutLine(w, l, a) catch return;
+    }
 }
 
 /// The position that covers a point of the widget.
@@ -527,9 +581,12 @@ fn yviewIndex(w: *Widget, it: *ztcl.Interp, argv: []const Value, pick: bool) ztc
         return Value.empty;
     }
     textdebug.topSet(w, p);
+    settle(w, p.line);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const pl = place(w, p, arena.allocator()) orelse return Value.empty;
+    // The layouts above can change the end of the text.
+    sync(w);
     v.moveTo(w, v.clampPos(@floatFromInt(pl.line_y + pl.dl.y)), scroll.step_us);
     text.repaintView(w);
     report(w);
@@ -552,8 +609,40 @@ pub fn topIndex(w: *Widget, line: u32) ?Pos {
 pub fn setTop(w: *Widget, p: Pos) void {
     const d = text.data(w);
     w.app.ensureStyle(w);
+    // The start of the text is at 0 with no layout, so the first line
+    // keeps the height of an edit, as the B-tree of Tk does.
+    if (p.line <= d.buf.first and p.ch == 0) {
+        sync(w);
+        d.vy.jump(0);
+        return;
+    }
+    settle(w, p.line);
     sync(w);
     d.vy.jump(d.vy.clampPos(@floatFromInt(yOf(w, p))));
+}
+
+/// Lays out each line above `line` that has the height of an edit, and
+/// the lines from `line` down that fill the window. The view of Tk puts
+/// an index at the top; here the y of the line and the end of the text
+/// must not come from those heights.
+fn settle(w: *Widget, line: u32) void {
+    ensure(w);
+    const d = text.data(w);
+    if (!d.view.stale) return;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const n: u32 = @intCast(d.view.h.items.len);
+    var l: u32 = d.buf.first;
+    while (l < @min(line, n)) : (l += 1) {
+        if (d.view.h.items[l] <= -2) _ = layoutLine(w, l, a) catch return;
+    }
+    const want: i64 = text.content(w).h;
+    var got: i64 = 0;
+    l = @min(line, n);
+    while (l < n and got < want) : (l += 1) {
+        got += (layoutLine(w, l, a) catch return).h;
+    }
 }
 
 /// The y of the top of the display line of a position, from the top of
