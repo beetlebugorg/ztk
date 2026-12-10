@@ -996,6 +996,7 @@
        ["-borderwidth", "borderwidth", "Borderwidth", "?i32", "int64_t, set_borderwidth", "*int", "Option<i32>"],
        ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-devtools", "devtools", "Devtools", "?bool", "bool, set_devtools", "*bool", "Option<bool>"],
+       ["-engine", "engine", "Engine", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-height", "height", "Height", "?i32", "int64_t, set_height", "*int", "Option<i32>"],
        ["-html", "html", "Html", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-navigate", "navigate", "Navigate", "?Callback(Data)", "ztk_data_callback, navigate_data", "func(w Widget, text string)", "Option<DataCommand>"],

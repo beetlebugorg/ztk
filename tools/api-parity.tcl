@@ -158,6 +158,10 @@ foreach c $tkcmds {
 # The tab groups of the docs (`<!-- tabs -->` to `<!-- end tabs -->`)
 # with an example in Zig, Go, or Rust: each one needs all three, and
 # Tcl. A group with only other tabs, such as the platforms, is not one.
+# A line `<!-- tabs for: A, B -->` right before a group gives the
+# languages of a topic that only they have, such as the Tcl of a Go or
+# Rust app, or the languages of a WebAssembly module: the group needs
+# those.
 set langs {Tcl Zig Go Rust}
 set miss_tabs {}
 foreach file [lsort [split [exec git ls-files -- docs/*.md] \n]] {
@@ -165,22 +169,36 @@ foreach file [lsort [split [exec git ls-files -- docs/*.md] \n]] {
     if {[string match docs/dev/* $file]} continue
     set lines [split [readfile $file] \n]
     set in 0
+    set scope {}
     foreach l $lines {
         incr ln
-        if {[string trim $l] eq "<!-- tabs -->"} { set in 1; set tabs {}; set start $ln; continue }
+        if {[regexp {^<!-- tabs for: (.+?) -->$} [string trim $l] -> names]} {
+            set scope [lmap n [split $names ,] {string trim $n}]
+            continue
+        }
+        if {[string trim $l] eq "<!-- tabs -->"} { set in 1; set tabs {}; set start $ln; set need [expr {[llength $scope] ? $scope : $langs}]; set scope {}; continue }
+        if {[string trim $l] ne ""} { set scope {} }
         if {!$in} continue
         if {[regexp {^<!-- tab: (.+?) -->} $l -> name]} { lappend tabs $name }
         if {[string trim $l] eq "<!-- end tabs -->"} {
             set in 0
             if {[llength [lmap t $tabs {expr {$t in {Zig Go Rust} ? $t : [continue]}}]] == 0} continue
-            set lack [lmap t $langs {expr {$t ni $tabs ? $t : [continue]}}]
+            set lack [lmap t $need {expr {$t ni $tabs ? $t : [continue]}}]
             if {[llength $lack]} { lappend miss_tabs "$file:$start: no [join $lack {, }]" }
         }
     }
 
 }
 
-set counts [list widgets $miss_widgets options $miss_options commands [llength $miss_cmds] tabs [llength $miss_tabs]]
+# The ztk:: commands that are a Tcl proc. The owner rule of ztk#1547:
+# each ztk:: command has a Zig implementation, and Tcl is the thin
+# layer, so this count only falls.
+set tclprocs {}
+foreach c [lsort [info commands ::ztk::*]] {
+    if {[info procs $c] ne ""} { lappend tclprocs [string range $c 2 end] }
+}
+
+set counts [list widgets $miss_widgets options $miss_options commands [llength $miss_cmds] tabs [llength $miss_tabs] procs [llength $tclprocs]]
 
 if {$mode eq "report"} {
     puts "| Widget | Zig | Go | Rust | Options in Zig, Go, and Rust |"
@@ -198,15 +216,22 @@ if {$mode eq "report"} {
     puts "Tab groups of the docs with no example in a language:"
     puts ""
     foreach m $miss_tabs { puts "- $m" }
+    puts ""
+    puts "The ztk:: commands that are a Tcl proc ([llength $tclprocs]): [join [lmap c $tclprocs {format `%s` $c}] {, }]."
     exit 0
 }
 
 set old [dict create {*}[readfile tools/api-parity.txt]]
 set bad 0
 dict for {k v} $counts {
+    if {![dict exists $old $k]} { puts "FAIL: tools/api-parity.txt has no count of $k"; set bad 1; continue }
     set was [dict get $old $k]
     if {$v > $was} {
-        puts "FAIL: the gaps of $k grew from $was to $v: give the new $k a form in Zig, Go, and Rust (ztk#1547)"
+        if {$k eq "procs"} {
+            puts "FAIL: the ztk:: commands that are a Tcl proc grew from $was to $v: write the new command in Zig (ztk#1547)"
+        } else {
+            puts "FAIL: the gaps of $k grew from $was to $v: give the new $k a form in Zig, Go, and Rust (ztk#1547)"
+        }
         set bad 1
     } elseif {$v < $was} {
         puts "the gaps of $k fell from $was to $v: write $counts in tools/api-parity.txt"

@@ -73,6 +73,7 @@ typedef struct {
     const char *cursor;
     bool set_devtools;
     bool devtools;
+    const char *engine;
     bool set_height;
     int64_t height;
     const char *html;
@@ -96,6 +97,7 @@ int ztk_webview_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_
 int ztk_webview_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_webview_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_webview_get_devtools(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_webview_get_engine(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_webview_get_height(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_webview_get_html(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_webview_get_relief(ztk_ui *ui, ztk_widget w, int *out);

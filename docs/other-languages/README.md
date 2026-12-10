@@ -46,6 +46,7 @@ ztk itself also runs in a browser as WebAssembly, with an app in Tcl inside. [Th
 
 The hello app has a label, an entry, and a button. The button writes a greeting with the text of the entry into the label.
 
+<!-- tabs for: Rust, Go, JavaScript -->
 <!-- tabs -->
 
 <!-- tab: Rust -->
@@ -114,6 +115,7 @@ The bindings have the same examples: this hello app, a spreadsheet with formulas
 
 ## Set up a project
 
+<!-- tabs for: Rust, Go, JavaScript -->
 <!-- tabs -->
 
 <!-- tab: Rust -->
@@ -161,6 +163,7 @@ The module is the QuickJS engine with the script in it. `js/build.sh` of [ztk-wa
 
 ## Build and run
 
+<!-- tabs for: Rust, Go, JavaScript -->
 <!-- tabs -->
 
 <!-- tab: Rust -->

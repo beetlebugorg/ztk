@@ -21,6 +21,7 @@ pub struct WebviewOptions {
     pub borderwidth: Option<i32>,
     pub cursor: Option<String>,
     pub devtools: Option<bool>,
+    pub engine: Option<String>,
     pub height: Option<i32>,
     pub html: Option<String>,
     pub navigate: Option<DataCommand>,
@@ -42,6 +43,7 @@ struct CWebviewOptions {
     cursor: *const c_char,
     set_devtools: bool,
     devtools: bool,
+    engine: *const c_char,
     set_height: bool,
     height: i64,
     html: *const c_char,
@@ -67,6 +69,7 @@ impl WebviewOptions {
             cursor: keep.opt(&self.cursor),
             set_devtools: self.devtools.is_some(),
             devtools: self.devtools.unwrap_or(false),
+            engine: keep.opt(&self.engine),
             set_height: self.height.is_some(),
             height: self.height.map_or(0, i64::from),
             html: keep.opt(&self.html),
@@ -149,6 +152,16 @@ impl Webview {
         Ok(out)
     }
 
+    /// The option `engine` (`ztk_webview_get_engine`).
+    pub fn get_engine(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_webview_get_engine(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The option `height` (`ztk_webview_get_height`).
     pub fn get_height(&self) -> Result<i64> {
         let u = ui(&self.w);
@@ -216,6 +229,7 @@ extern "C" {
     fn ztk_webview_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_webview_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_webview_get_devtools(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_webview_get_engine(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_webview_get_height(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_webview_get_html(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_webview_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
