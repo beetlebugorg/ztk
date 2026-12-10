@@ -84,6 +84,8 @@ fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             // script added the entries of the menu, as Tk builds it at
             // idle (`App.frame`).
             w.app.wmOf(w).bar_pending = true;
+            // The clone tree of the menubar exists at once, as in wish.
+            try @import("menu.zig").setBarClone(w, w.opts[i].text);
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         }
     }

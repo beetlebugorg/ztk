@@ -1,0 +1,1 @@
+A toplevel with `-menu` now has the tree of menu clones that Tk makes, such as `.#menubar` and `.#menubar.#menubar#file`. A clone of a cascade menu follows a change of the entry, of its menu, and of `-menu`, as in wish.
