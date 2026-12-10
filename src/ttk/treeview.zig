@@ -1679,8 +1679,10 @@ const Painter = struct {
             // The block of the children shows its top part, and the rows
             // after it move up by the hidden part.
             const top = p.y;
-            const full = blockHeight(c) * p.rh;
-            const shown_h: i32 = @intFromFloat(@round(@as(f32, @floatFromInt(full)) * cf));
+            // A block of many rows of a huge -rowheight is past the range
+            // of i32, so its height is in i64 and clamped to the largest size.
+            const full: i64 = @as(i64, blockHeight(c)) * p.rh;
+            const shown_h = num.pxRound(@as(f64, @floatFromInt(full)) * cf);
             p.b.pushClip(.{ .x = p.r.x, .y = top, .w = p.r.w, .h = shown_h });
             try p.children(c, cf);
             p.b.popClip();

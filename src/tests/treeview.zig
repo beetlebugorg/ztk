@@ -265,3 +265,24 @@ test "treeview: a huge -rowheight or -indent does not overflow" {
     _ = try h.eval(".t bbox i200; .t identify element 5 5; .t identify region 5 40; update");
     _ = try h.eval("ttk::style configure Treeview -rowheight 20 -indent 20");
 }
+
+test "treeview: an open of a huge block in its animation does not overflow" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // 131,072 rows of 16,384 pixels are 2^31 pixels, past the range of i32.
+    _ = try h.eval(
+        \\ttk::style configure Treeview -rowheight 16384
+        \\ttk::treeview .t; pack .t
+        \\.t insert {} end -id p -text P
+        \\for {set i 0} {$i < 131072} {incr i} {.t insert p end -text x}
+        \\update
+    );
+    const w = h.app.find(".t").?;
+    _ = try h.eval(".t item p -open 1; update");
+    h.head.advance(80);
+    try h.update();
+    const mid = treeview.openShownOf(w, "p");
+    try t.expect(mid > 0 and mid < 1);
+    _ = try h.eval("ttk::style configure Treeview -rowheight 20");
+}
