@@ -83,6 +83,9 @@ pub const View = struct {
     visible: f64 = 0,
     /// The fractions that the scroll command got last.
     reported: [2]f64 = .{ -1, -1 },
+    /// Fractions that a widget counts in its own units, such as the
+    /// characters of an entry, in place of the pixels; null for pixels.
+    units: ?[2]f64 = null,
 
     /// The view stretches past an end (the elastic edge of AppKit).
     elastic: bool = false,
@@ -110,6 +113,7 @@ pub const View = struct {
 
     /// The first and the last fraction of the content in the window.
     pub fn fractions(v: *const View) [2]f64 {
+        if (v.units) |f| return f;
         if (v.total <= 0 or v.visible >= v.total) return .{ 0, 1 };
         const first = std.math.clamp(v.pos / v.total, 0, 1);
         const last = std.math.clamp((v.pos + v.visible) / v.total, 0, 1);

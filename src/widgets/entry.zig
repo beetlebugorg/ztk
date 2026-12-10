@@ -690,7 +690,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     const insw = insertWidth(w);
     const caret_byte = shownByte(w, shown, d.edit.caret);
     const caret_x = run1.caretX(shown, caret_byte);
-    d.view.setSize(@floatFromInt(run1.width + insw), @floatFromInt(content.w));
+    d.view.setSize(@floatFromInt(viewTotal(w, &run1, shown, content.w)), @floatFromInt(content.w));
     if (d.see) {
         // Keep the caret inside the content rectangle.
         d.see = false;
@@ -700,6 +700,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         if (caret_x - to < 0) to = caret_x;
         if (to != left) d.view.jump(@floatFromInt(to));
     }
+    setUnits(w, &run1, shown, content.w);
     scroll.report(w, &d.view, "-xscrollcommand");
     // The line box is in the middle of the field; the text moves up by
     // `Metrics.lift`, so that its capitals are in the middle. The caret
@@ -958,6 +959,13 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     }
     if (text.len > 1 and text[0] == '@') {
         const x = std.fmt.parseInt(i64, text[1..], 10) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
+        // A ttk entry gives the character under the point, and the first
+        // character in view for a point left of the text area, as in
+        // `wish`; its bindings find the nearest gap themselves.
+        if (w.class.ttk) {
+            w.app.ensureStyle(w);
+            return charAtX(w, @max(num.px(x), areas(w, &w.style).content.x));
+        }
         return indexAtX(w, num.px(x));
     }
     const n = std.fmt.parseInt(i64, text, 0) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
@@ -1466,28 +1474,169 @@ fn exportSel(w: *Widget) void {
     _ = it.eval(script) catch {};
 }
 
-/// `xview ?index?`, `xview moveto f`, and `xview scroll n units|pages`. A
-/// unit is the width of "0" and a page is the width of the window.
+/// `xview ?index?`, `xview moveto f`, and `xview scroll n units|pages`.
+/// As in Tk, the view goes by whole characters: a unit is a character,
+/// and the fractions count characters. `moveto` rounds to the nearest
+/// character. A page of a ttk entry is the characters in view; a page
+/// of a classic entry is 2 fewer (entry-3.73 and ttk entry-3.6 of Tk).
+/// `scroll N pixels` and a fraction of a unit, of a touchpad, go by
+/// pixels.
 fn xview(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
     w.app.ensureStyle(w);
     syncView(w);
     // A view that a script sets stays until the caret moves again.
     d.see = false;
+    if (argv.len >= 4) {
+        const op = scroll.viewOp(try it.str(argv[2]));
+        // While a thumb drags the view, the render thread moves the text
+        // with the pointer, so `moveto` goes by pixels.
+        if (std.mem.eql(u8, op, "moveto") and argv.len == 4 and !scroll.dragged(w)) {
+            const t = try it.str(argv[3]);
+            const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
+            if (!std.math.isFinite(f)) return it.fail("expected floating-point number but got \"{s}\"", .{t});
+            var cm = charMap(w) orelse return Value.empty;
+            defer cm.deinit(w.app.gpa);
+            const n: f64 = @floatFromInt(cm.count());
+            setLeft(w, &cm, @intFromFloat(@floor(std.math.clamp(f, 0, 1) * n + 0.5)));
+            return Value.empty;
+        }
+        if (std.mem.eql(u8, op, "scroll") and argv.len == 5) {
+            const t = try it.str(argv[3]);
+            const what = try it.str(argv[4]);
+            const units = what.len > 0 and std.mem.startsWith(u8, "units", what);
+            const pages = what.len > 0 and std.mem.startsWith(u8, "pages", what);
+            const k = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 10) catch null;
+            if ((units or pages) and k != null) {
+                var cm = charMap(w) orelse return Value.empty;
+                defer cm.deinit(w.app.gpa);
+                const left = cm.leftOf(d.view.pos);
+                const vis: i64 = @intCast(cm.visible(left));
+                const page: i64 = if (w.class.ttk) @max(vis, 1) else @max(vis - 2, 1);
+                const to = @as(i64, @intCast(left)) +| (k.? *| if (pages) page else 1);
+                setLeft(w, &cm, @intCast(@max(to, 0)));
+                return Value.empty;
+            }
+        }
+    }
     const content = areas(w, &w.style).content;
     const unit: f64 = @floatFromInt(@max(paint.zeroWidth(w.app, w.style.font), 1));
     const steps: scroll.Steps = .{ .unit = unit, .page = @max(@as(f64, @floatFromInt(content.w)) - unit, unit) };
     if (try scroll.command(w, it, argv, &d.view, steps, true)) |v| {
-        if (argv.len > 2) scroll.report(w, &d.view, "-xscrollcommand");
+        if (argv.len > 2) {
+            syncView(w);
+            scroll.report(w, &d.view, "-xscrollcommand");
+        }
         return v;
     }
     if (argv.len != 3) return it.fail("unknown option \"{s}\": must be moveto or scroll", .{try it.str(argv[2])});
     // `xview index`: the character goes to the left edge.
     const index = try parseIndex(w, it, argv[2]);
-    d.view.jump(@floatFromInt(indexX(w, index)));
+    var cm = charMap(w) orelse return Value.empty;
+    defer cm.deinit(w.app.gpa);
+    setLeft(w, &cm, index);
+    return Value.empty;
+}
+
+/// The caret stops of the shown text in the content area: the x of
+/// each character and of the end, from the start of the text, in
+/// logical pixels. The view of Tk counts in these characters.
+const CharMap = struct {
+    xs: []i32,
+    /// The width of the content area.
+    width: i32,
+    /// The room that the end keeps for the caret: a ttk entry scrolls
+    /// so that the caret after the last character shows (ttk entry-3.3).
+    room: i32,
+
+    fn deinit(m: *CharMap, gpa: std.mem.Allocator) void {
+        gpa.free(m.xs);
+    }
+
+    fn count(m: *const CharMap) usize {
+        return m.xs.len - 1;
+    }
+
+    /// The first character at or after the offset `pos` of the view.
+    fn leftOf(m: *const CharMap, pos: f64) usize {
+        const p: i32 = @intFromFloat(@round(pos));
+        var i: usize = 0;
+        while (i < m.count() and m.xs[i] < p) i += 1;
+        return i;
+    }
+
+    /// The characters from `left` that the content area shows whole.
+    fn visible(m: *const CharMap, left: usize) usize {
+        var k: usize = 0;
+        while (left + k < m.count() and m.xs[left + k + 1] - m.xs[left] <= m.width) k += 1;
+        return k;
+    }
+
+    /// The largest left character: the end of the text, with its room,
+    /// is in view.
+    fn maxLeft(m: *const CharMap) usize {
+        const n = m.count();
+        var l: usize = 0;
+        while (l < n and m.xs[n] - m.xs[l] + m.room > m.width) l += 1;
+        return l;
+    }
+
+    fn fractions(m: *const CharMap, pos: f64) [2]f64 {
+        const n = m.count();
+        if (n == 0) return .{ 0, 1 };
+        const left = m.leftOf(pos);
+        const nf: f64 = @floatFromInt(n);
+        return .{ @as(f64, @floatFromInt(left)) / nf, @as(f64, @floatFromInt(@min(left + m.visible(left), n))) / nf };
+    }
+};
+
+fn charMapOf(w: *Widget, run: *const shape.Run, shown: []const u8, width: i32) ?CharMap {
+    const gpa = w.app.gpa;
+    var n: usize = 0;
+    for (shown) |c| {
+        if (c & 0xC0 != 0x80) n += 1;
+    }
+    const xs = gpa.alloc(i32, n + 1) catch return null;
+    var rtl = false;
+    for (run.glyphs) |g| rtl = rtl or g.rtl;
+    var i: usize = 0;
+    var g: usize = 0;
+    for (shown, 0..) |c, b| {
+        if (c & 0xC0 == 0x80) continue;
+        if (rtl) {
+            xs[i] = run.caretX(shown, b);
+        } else {
+            // Left to right, the clusters go up: one walk of the glyphs.
+            while (g < run.glyphs.len and run.glyphs[g].cluster < b) g += 1;
+            xs[i] = if (g < run.glyphs.len) num.pxRound(run.glyphs[g].x / run.font.scale) else run.caretX(shown, shown.len);
+        }
+        i += 1;
+    }
+    xs[n] = run.caretX(shown, shown.len);
+    return .{ .xs = xs, .width = @max(width, 0), .room = if (w.class.ttk) insertWidth(w) else 0 };
+}
+
+/// The map of the entry as it is now, or null when it has no font.
+fn charMap(w: *Widget) ?CharMap {
+    const d = dataOf(w);
+    const a = w.app.gpa;
+    const shown = shownText(w, a) catch return null;
+    defer if (shown.ptr != d.edit.text().ptr) a.free(shown);
+    const mfont = scaleOne(w) orelse return null;
+    var run = shape.shape(a, mfont, shown) catch return null;
+    defer run.deinit(a);
+    return charMapOf(w, &run, shown, viewWidth(w));
+}
+
+/// Puts the character `left` at the left edge, within the characters
+/// that the view can start at, and reports the view.
+fn setLeft(w: *Widget, m: *const CharMap, left: usize) void {
+    const d = dataOf(w);
+    const l = @min(left, m.maxLeft());
+    d.view.jump(@floatFromInt(m.xs[l]));
+    d.view.units = m.fractions(d.view.pos);
     scroll.report(w, &d.view, "-xscrollcommand");
     changed(w);
-    return Value.empty;
 }
 
 /// The index of the first character in view; 0 when the view is at
@@ -1499,10 +1648,10 @@ fn leftIndex(w: *Widget) usize {
 
 /// Scrolls the view so that the character `index` is at the left edge.
 fn keepLeft(w: *Widget, index: usize) void {
-    const d = dataOf(w);
     syncView(w);
-    d.view.jump(@floatFromInt(indexX(w, index)));
-    changed(w);
+    var cm = charMap(w) orelse return;
+    defer cm.deinit(w.app.gpa);
+    setLeft(w, &cm, index);
 }
 
 /// The x of the character `index` in the text, from its start.
@@ -1526,11 +1675,40 @@ fn syncView(w: *Widget) void {
     const mfont = scaleOne(w) orelse return;
     var run = shape.shape(a, mfont, shown) catch return;
     defer run.deinit(a);
-    const insw = insertWidth(w);
-    // Before its first layout the entry has its requested width.
-    const ins = paint.insets(&w.style);
-    const vis = if (w.mapped) areas(w, &w.style).content.w else measure(w).w - ins.horizontal();
-    d.view.setSize(@floatFromInt(run.width + insw), @floatFromInt(@max(vis, 0)));
+    const vis = viewWidth(w);
+    d.view.setSize(@floatFromInt(viewTotal(w, &run, shown, vis)), @floatFromInt(@max(vis, 0)));
+    setUnits(w, &run, shown, vis);
+}
+
+/// The width of the content area. Before its first layout the entry has
+/// its requested width.
+fn viewWidth(w: *Widget) i32 {
+    if (w.mapped) return areas(w, &w.style).content.w;
+    return measure(w).w - paint.insets(&w.style).horizontal();
+}
+
+/// The length of the view: the text and the caret, or more, so that
+/// the view can start at the last left character of Tk (`maxLeft`).
+fn viewTotal(w: *Widget, run: *const shape.Run, shown: []const u8, width: i32) i32 {
+    const base = run.width + insertWidth(w);
+    var cm = charMapOf(w, run, shown, width) orelse return base;
+    defer cm.deinit(w.app.gpa);
+    if (cm.xs[cm.count()] + cm.room <= cm.width) return base;
+    return @max(base, cm.xs[cm.maxLeft()] + cm.width);
+}
+
+/// Sets the fractions of the view in characters, as Tk counts them.
+fn setUnits(w: *Widget, run: *const shape.Run, shown: []const u8, width: i32) void {
+    const d = dataOf(w);
+    // A drag of a thumb moves the view by pixels with the pointer, so the
+    // fractions stay in pixels until it ends.
+    if (scroll.dragged(w)) {
+        d.view.units = null;
+        return;
+    }
+    var cm = charMapOf(w, run, shown, width) orelse return;
+    defer cm.deinit(w.app.gpa);
+    d.view.units = cm.fractions(d.view.pos);
 }
 
 // ---- The class bindings ----
