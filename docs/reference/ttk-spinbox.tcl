@@ -749,7 +749,7 @@ command ttk::spinbox {
             .tsbsx3 state $undo
             .tsbsx3 instate readonly
         } 0
-        error {ttk::spinbox .tsbsx4; .tsbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::spinbox .tsbsx4; .tsbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::spinbox .tsbsx5; .tsbsx5 state a b} {wrong # args: should be ".tsbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -770,7 +770,7 @@ command ttk::spinbox {
             .tsbis2 instate !disabled {list ok}
         } ok
         error {ttk::spinbox .tsbis3; .tsbis3 instate} {wrong # args: should be ".tsbis3 instate state-spec ?script?"} NONE
-        error {ttk::spinbox .tsbis4; .tsbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::spinbox .tsbis4; .tsbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

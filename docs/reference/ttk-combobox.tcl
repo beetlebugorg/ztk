@@ -702,7 +702,7 @@ command ttk::combobox {
             .tcbsx3 state $undo
             .tcbsx3 instate readonly
         } 0
-        error {ttk::combobox .tcbsx4; .tcbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::combobox .tcbsx4; .tcbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::combobox .tcbsx5; .tcbsx5 state a b} {wrong # args: should be ".tcbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -723,7 +723,7 @@ command ttk::combobox {
             .tcbis2 instate !disabled {list ok}
         } ok
         error {ttk::combobox .tcbis3; .tcbis3 instate} {wrong # args: should be ".tcbis3 instate state-spec ?script?"} NONE
-        error {ttk::combobox .tcbis4; .tcbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::combobox .tcbis4; .tcbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

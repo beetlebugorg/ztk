@@ -296,7 +296,7 @@ command ttk::panedwindow {
             .tpwsx3 state $undo
             .tpwsx3 instate readonly
         } 0
-        error {ttk::panedwindow .tpwsx4; .tpwsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::panedwindow .tpwsx4; .tpwsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::panedwindow .tpwsx5; .tpwsx5 state a b} {wrong # args: should be ".tpwsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -317,7 +317,7 @@ command ttk::panedwindow {
             .tpwis2 instate !disabled {list ok}
         } ok
         error {ttk::panedwindow .tpwis3; .tpwis3 instate} {wrong # args: should be ".tpwis3 instate state-spec ?script?"} NONE
-        error {ttk::panedwindow .tpwis4; .tpwis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::panedwindow .tpwis4; .tpwis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

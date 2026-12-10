@@ -240,7 +240,7 @@ command ttk::scrollbar {
             .tsrsx3 state $undo
             .tsrsx3 instate readonly
         } 0
-        error {ttk::scrollbar .tsrsx4; .tsrsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::scrollbar .tsrsx4; .tsrsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::scrollbar .tsrsx5; .tsrsx5 state a b} {wrong # args: should be ".tsrsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -261,7 +261,7 @@ command ttk::scrollbar {
             .tsris2 instate !disabled {list ok}
         } ok
         error {ttk::scrollbar .tsris3; .tsris3 instate} {wrong # args: should be ".tsris3 instate state-spec ?script?"} NONE
-        error {ttk::scrollbar .tsris4; .tsris4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::scrollbar .tsris4; .tsris4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

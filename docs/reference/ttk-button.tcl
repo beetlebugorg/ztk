@@ -351,7 +351,7 @@ command ttk::button {
             .tbsx3 state $undo
             .tbsx3 instate readonly
         } 0
-        error {ttk::button .tbsx4; .tbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::button .tbsx4; .tbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::button .tbsx5; .tbsx5 state a b} {wrong # args: should be ".tbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -372,7 +372,7 @@ command ttk::button {
             .tbis2 instate !disabled {list ok}
         } ok
         error {ttk::button .tbis3; .tbis3 instate} {wrong # args: should be ".tbis3 instate state-spec ?script?"} NONE
-        error {ttk::button .tbis4; .tbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::button .tbis4; .tbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

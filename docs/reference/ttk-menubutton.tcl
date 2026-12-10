@@ -326,7 +326,7 @@ command ttk::menubutton {
             .tmbsx3 state $undo
             .tmbsx3 instate readonly
         } 0
-        error {ttk::menubutton .tmbsx4; .tmbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::menubutton .tmbsx4; .tmbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::menubutton .tmbsx5; .tmbsx5 state a b} {wrong # args: should be ".tmbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -347,7 +347,7 @@ command ttk::menubutton {
             .tmbis2 instate !disabled {list ok}
         } ok
         error {ttk::menubutton .tmbis3; .tmbis3 instate} {wrong # args: should be ".tmbis3 instate state-spec ?script?"} NONE
-        error {ttk::menubutton .tmbis4; .tmbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::menubutton .tmbis4; .tmbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

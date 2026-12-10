@@ -385,7 +385,7 @@ command ttk::checkbutton {
             .tcsx3 state $undo
             .tcsx3 instate readonly
         } 0
-        error {ttk::checkbutton .tcsx4; .tcsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::checkbutton .tcsx4; .tcsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::checkbutton .tcsx5; .tcsx5 state a b} {wrong # args: should be ".tcsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -406,7 +406,7 @@ command ttk::checkbutton {
             .tcis2 instate !disabled {list ok}
         } ok
         error {ttk::checkbutton .tcis3; .tcis3 instate} {wrong # args: should be ".tcis3 instate state-spec ?script?"} NONE
-        error {ttk::checkbutton .tcis4; .tcis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::checkbutton .tcis4; .tcis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

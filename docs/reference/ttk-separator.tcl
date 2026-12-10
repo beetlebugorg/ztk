@@ -143,7 +143,7 @@ command ttk::separator {
             .tspsx3 state $undo
             .tspsx3 instate readonly
         } 0
-        error {ttk::separator .tspsx4; .tspsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::separator .tspsx4; .tspsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::separator .tspsx5; .tspsx5 state a b} {wrong # args: should be ".tspsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -164,7 +164,7 @@ command ttk::separator {
             .tspis2 instate !disabled {list ok}
         } ok
         error {ttk::separator .tspis3; .tspis3 instate} {wrong # args: should be ".tspis3 instate state-spec ?script?"} NONE
-        error {ttk::separator .tspis4; .tspis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::separator .tspis4; .tspis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}
