@@ -43,6 +43,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
+| `tests/file-dialog.sh [ztk]` | Runs the file dialog that ztk draws headless in a temp folder: the order and the sort of the list, the hidden files, the completion of a name, the keys, the path bar, the names for a screen reader, and the answers of open, save, folder, and `-multiple`. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
 | `tclsh tools/crash-decode.tcl ztk.sym < report.txt` | Decodes the ztk frames of a crash report with the symbol file of a release (docs/dev/release.md). `--self-test` checks the tool. |
 | `tclsh tools/wiki-code.tcl PAGE.html N` | Prints the code block N of a page of the Tcler's Wiki, for a `wiki:` pin of `tests/apps/pins.txt`. `--self-test` checks the tool. |

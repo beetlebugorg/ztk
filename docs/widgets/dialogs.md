@@ -35,5 +35,16 @@ pack .close .color -side left -anchor n -padx {0 8}
 - `tk_chooseColor` has a grid of swatches, sliders for red, green, and blue, and a hex field. It gives a color such as `#2563eb`, or an empty string for a cancel. On Windows, macOS, and iOS it is the color dialog of the system. The color picker of iOS has no Cancel, so on iOS each close gives its color.
 - `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` list the folders and the files, with the filters of `-filetypes`. They need the file capability of the program. On Windows and macOS they are the dialogs of the system. On iOS, `tk_getOpenFile` is the document picker of the system, and it gives copies of the picked files in the folder `ztk-files` of `tk appdata`; `tk_getSaveFile` and `tk_chooseDirectory` are the dialogs that ztk draws. On Wayland they are the file chooser of the desktop portal when the session bus has `org.freedesktop.portal.Desktop`, and else the dialogs that ztk draws.
 - With `tk_strictMotif` set to 1, `tk_getOpenFile` and `tk_getSaveFile` are the dialog in the style of Motif, as in Tk: a filter entry with a folder and a pattern, the list of the folders, the list of the files, and the selection entry. Return in the filter entry or the Filter button lists the folder of the filter.
+- The file dialog that ztk draws has a path bar with a button for each folder, the places at the left (the home folder, its usual folders, and each volume), and a list with an icon, the size, and the time of the last change of each item. A click on a heading sorts the list, and a second click turns the order. Each part has a name for a screen reader, and each action has a key:
+
+  | Key | Action |
+  |---|---|
+  | Return in the list | Opens a folder, or takes the file. |
+  | BackSpace in the list, Alt-Up | Goes to the parent folder, with the folder that was open selected. |
+  | Tab in the name | Completes a name of the folder; with nothing to complete, moves the focus. |
+  | Return in the name | Takes the file, or opens the folder of a path such as `/tmp` or `../src`. |
+  | Control-L | Goes to the name. |
+  | Control-H | Shows or hides the hidden files. |
+  | Escape | Cancels. |
 - Each dialog is a toplevel of the class `Dialog` with a grab, and it fades in. In a browser, each dialog draws on a layer over the page, so it can be larger than the app, and the file dialogs use the pickers of the browser ([On the web](../web.md#dialogs-and-waits)).
 - `ztk::toast text ?-duration ms?` shows a short message at the bottom of the window. It slides in, stays for 2,500 ms by default, and slides out. The style class `banner` gives a frame the look of a message in the page.
