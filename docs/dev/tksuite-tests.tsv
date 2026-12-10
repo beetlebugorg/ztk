@@ -65,11 +65,11 @@ bind.test	pass	bind-13.6
 bind.test	pass	bind-13.7	
 bind.test	pass	bind-13.8	
 bind.test	pass	bind-13.9	
-bind.test	fail	bind-13.10	code 1/0,2: event generate option "-serial" is not supported in this stage | want: Enter100 Enter101 Leave102 Leave103
-bind.test	fail	bind-13.11	code 1/0,2: event generate option "-serial" is not supported in this stage | want: Motion100(100,200) Motion102(300,400)
-bind.test	fail	bind-13.12	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 
+bind.test	pass	bind-13.10	
+bind.test	fail	bind-13.11	code 2/0,2: Motion100(100,200) Motion101(200,300) Motion102(300,400) | want: Motion100(100,200) Motion102(300,400)
+bind.test	pass	bind-13.12	
 bind.test	pass	bind-13.13	
-bind.test	fail	bind-13.14	code 2/0,2: Key0 Release0 | want: Key?? Release??
+bind.test	pass	bind-13.14	
 bind.test	pass	bind-13.15	
 bind.test	pass	bind-13.16	
 bind.test	pass	bind-13.17	
@@ -120,7 +120,7 @@ bind.test	pass	bind-15.22
 bind.test	fail	bind-15.23	code 2/0,2: 1 | want: 0
 bind.test	pass	bind-15.24	
 bind.test	pass	bind-15.25	
-bind.test	fail	bind-15.26	code 1/0,2: event generate option "-serial" is not supported in this stage | want: V2102 V2103 V2105 Shift-Button-1
+bind.test	pass	bind-15.26	
 bind.test	pass	bind-15.27	
 bind.test	pass	bind-15.28	
 bind.test	pass	bind-15.29	
@@ -129,54 +129,54 @@ bind.test	pass	bind-15.31
 bind.test	pass	bind-15.32	
 bind.test	pass	bind-15.33	
 bind.test	pass	bind-16.1	
-bind.test	fail	bind-16.2	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 1234
-bind.test	fail	bind-16.3	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
+bind.test	pass	bind-16.2	
+bind.test	pass	bind-16.3	
 bind.test	pass	bind-16.4	
-bind.test	fail	bind-16.5	code 1/0,2: event generate option "-count" is not supported in this stage | want: 47
-bind.test	fail	bind-16.6	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyAncestor
-bind.test	fail	bind-16.7	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyVirtual
-bind.test	fail	bind-16.8	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyNonlinear
-bind.test	fail	bind-16.9	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyNonlinearVirtual
-bind.test	fail	bind-16.10	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyPointer
-bind.test	fail	bind-16.11	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyPointerRoot
-bind.test	fail	bind-16.12	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyDetailNone
-bind.test	fail	bind-16.13	code 1/0,2: event generate option "-focus" is not supported in this stage | want: 1
-bind.test	fail	bind-16.14	code 0/0,2: ?? ?? ?? ?? | want: 24 18 147 61
-bind.test	fail	bind-16.15	code 1/0,2: event generate option "-window" is not supported in this stage | want: 24 18 147 61
+bind.test	pass	bind-16.5	
+bind.test	pass	bind-16.6	
+bind.test	pass	bind-16.7	
+bind.test	pass	bind-16.8	
+bind.test	pass	bind-16.9	
+bind.test	pass	bind-16.10	
+bind.test	pass	bind-16.11	
+bind.test	pass	bind-16.12	
+bind.test	pass	bind-16.13	
+bind.test	pass	bind-16.14	
+bind.test	pass	bind-16.15	
 bind.test	pass	bind-16.16	
-bind.test	fail	bind-16.17	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
-bind.test	fail	bind-16.18	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyGrab
-bind.test	fail	bind-16.19	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyUngrab
-bind.test	fail	bind-16.20	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyWhileGrabbed
-bind.test	fail	bind-16.21	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-16.22	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-16.23	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-16.24	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnTop
-bind.test	fail	bind-16.25	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnBottom
+bind.test	pass	bind-16.17	
+bind.test	pass	bind-16.18	
+bind.test	pass	bind-16.19	
+bind.test	pass	bind-16.20	
+bind.test	pass	bind-16.21	
+bind.test	pass	bind-16.22	
+bind.test	pass	bind-16.23	
+bind.test	pass	bind-16.24	
+bind.test	pass	bind-16.25	
 bind.test	pass	bind-16.26	
 bind.test	pass	bind-16.27	
-bind.test	fail	bind-16.28	code 1/0,2: expected integer but got "VisibilityPartiallyObscured" | want: VisibilityPartiallyObscured
-bind.test	fail	bind-16.29	code 1/0,2: expected integer but got "VisibilityUnobscured" | want: VisibilityUnobscured
-bind.test	fail	bind-16.30	code 1/0,2: expected integer but got "VisibilityFullyObscured" | want: VisibilityFullyObscured
+bind.test	pass	bind-16.28	
+bind.test	pass	bind-16.29	
+bind.test	pass	bind-16.30	
 bind.test	pass	bind-16.31	
 bind.test	pass	bind-16.32	
-bind.test	fail	bind-16.33	code 1/0,2: event generate option "-window" is not supported in this stage | want: 882 431
+bind.test	pass	bind-16.33	
 bind.test	pass	bind-16.34	
 bind.test	skip	bind-16.35	nonPortable
-bind.test	fail	bind-16.36	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 24
-bind.test	fail	bind-16.37	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
+bind.test	pass	bind-16.36	
+bind.test	pass	bind-16.37	
 bind.test	skip	bind-16.38	nonPortable
 bind.test	pass	bind-16.39	
-bind.test	fail	bind-16.40	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 0x560800
+bind.test	pass	bind-16.40	
 bind.test	pass	bind-16.41	
 bind.test	pass	bind-16.42	
 bind.test	pass	bind-16.43	
-bind.test	fail	bind-16.44	code 0/0,2: R S | want: ?? ??
+bind.test	pass	bind-16.44	
 bind.test	fail	bind-16.45	code 0/0,2: M M M | want: 0 1 2
 bind.test	fail	bind-16.46	code 0/0,2: M M M | want: 0 1 2
-bind.test	fail	bind-17.1	code 1/1: wrong # args: should be "event option ?arg1 arg2 ...?" | want: wrong # args: should be "event option ?arg?"
+bind.test	pass	bind-17.1	
 bind.test	pass	bind-17.2	
-bind.test	fail	bind-17.3	code 1/1: wrong # args: should be "event add virtual ?sequence ...?" | want: wrong # args: should be "event add virtual sequence ?sequence ...?"
+bind.test	pass	bind-17.3	
 bind.test	pass	bind-17.4	
 bind.test	pass	bind-17.5	
 bind.test	pass	bind-17.6	
@@ -187,7 +187,7 @@ bind.test	pass	bind-17.10
 bind.test	pass	bind-17.11	
 bind.test	pass	bind-17.12	
 bind.test	pass	bind-17.13	
-bind.test	fail	bind-17.14	code 1/1: wrong # args: should be "event info ?<<virtual>>?" | want: wrong # args: should be "event info ?virtual?"
+bind.test	pass	bind-17.14	
 bind.test	pass	bind-17.15	
 bind.test	pass	bind-17.16	
 bind.test	pass	bind-17.17	
@@ -209,7 +209,7 @@ bind.test	pass	bind-19.7
 bind.test	pass	bind-19.8	
 bind.test	pass	bind-19.9	
 bind.test	pass	bind-19.10	
-bind.test	fail	bind-19.11	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 101
+bind.test	pass	bind-19.11	
 bind.test	pass	bind-19.12	
 bind.test	pass	bind-19.13	
 bind.test	pass	bind-19.14	
@@ -224,168 +224,168 @@ bind.test	pass	bind-21.1
 bind.test	pass	bind-21.2	
 bind.test	pass	bind-21.3	
 bind.test	pass	bind-22.1	
-bind.test	fail	bind-22.2	code 1/1: bad window path name "zzz" | want: bad window name/identifier "zzz"
-bind.test	fail	bind-22.3	code 1/1: bad window path name "47" | want: bad window name/identifier "47"
-bind.test	fail	bind-22.4	code 1/0,2: bad window path name "0x499000" | want: 260 1
+bind.test	pass	bind-22.2	
+bind.test	pass	bind-22.3	
+bind.test	pass	bind-22.4	
 bind.test	pass	bind-22.5	
 bind.test	pass	bind-22.6	
 bind.test	pass	bind-22.7	
 bind.test	pass	bind-22.8	
 bind.test	pass	bind-22.9	
 bind.test	pass	bind-22.10	
-bind.test	fail	bind-22.11	code 0/0,2: ?? | want: 1
+bind.test	pass	bind-22.11	
 bind.test	pass	bind-22.12	
-bind.test	fail	bind-22.13	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 100
-bind.test	fail	bind-22.14	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 102 101 100
-bind.test	fail	bind-22.15	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 100 101 102 99
-bind.test	fail	bind-22.16	code 1/0,2: event generate option "-when head" is not supported in this stage | want: foo 99 100 101 102
+bind.test	pass	bind-22.13	
+bind.test	pass	bind-22.14	
+bind.test	pass	bind-22.15	
+bind.test	pass	bind-22.16	
 bind.test	pass	bind-22.17	
-bind.test	fail	bind-22.18	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "98765"
-bind.test	fail	bind-22.19	code 1/1: event generate option "-above" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.20	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
-bind.test	fail	bind-22.21	code 1/1: event generate option "-above" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.22	code 1/0,2: event generate option "-above" is not supported in this stage | want: 0x560800
-bind.test	fail	bind-22.23	code 1/1: event generate option "-above" is not supported in this stage | want: <Key> event doesn't accept "-above" option
-bind.test	fail	bind-22.24	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: bad screen distance "xyz"
-bind.test	fail	bind-22.25	code 1/0,2: event generate option "-borderwidth" is not supported in this stage | want: 1
-bind.test	fail	bind-22.26	code 1/1: event generate option "-borderwidth" is not supported in this stage | want: <Key> event doesn't accept "-borderwidth" option
+bind.test	pass	bind-22.18	
+bind.test	pass	bind-22.19	
+bind.test	pass	bind-22.20	
+bind.test	pass	bind-22.21	
+bind.test	pass	bind-22.22	
+bind.test	pass	bind-22.23	
+bind.test	pass	bind-22.24	
+bind.test	pass	bind-22.25	
+bind.test	pass	bind-22.26	
 bind.test	pass	bind-22.27	
 bind.test	pass	bind-22.28	
 bind.test	pass	bind-22.29	
-bind.test	fail	bind-22.30	code 0/1:  | want: <Key> event doesn't accept "-button" option
-bind.test	fail	bind-22.31	code 1/1: event generate option "-count" is not supported in this stage | want: expected integer but got "xyz"
-bind.test	fail	bind-22.32	code 1/0,2: event generate option "-count" is not supported in this stage | want: 20
-bind.test	fail	bind-22.33	code 1/1: event generate option "-count" is not supported in this stage | want: <Key> event doesn't accept "-count" option
-bind.test	fail	bind-22.34	code 1/1: event generate option "-detail" is not supported in this stage | want: bad -detail value "xyz": must be NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, NotifyNonlinearVirtual, NotifyPointer, Noti
-bind.test	fail	bind-22.35	code 1/0,2: event generate option "-detail" is not supported in this stage | want: FocusIn NotifyVirtual
-bind.test	fail	bind-22.35.1	code 1/0,2: event generate option "-detail" is not supported in this stage | want: FocusOut NotifyVirtual
-bind.test	fail	bind-22.36	code 1/0,2: event generate option "-detail" is not supported in this stage | want: NotifyVirtual
-bind.test	fail	bind-22.37	code 1/1: event generate option "-detail" is not supported in this stage | want: <Key> event doesn't accept "-detail" option
-bind.test	fail	bind-22.38	code 1/1: event generate option "-focus" is not supported in this stage | want: expected boolean value but got "xyz"
-bind.test	fail	bind-22.39	code 1/0,2: event generate option "-focus" is not supported in this stage | want: 1
-bind.test	fail	bind-22.40	code 1/1: event generate option "-focus" is not supported in this stage | want: <Key> event doesn't accept "-focus" option
-bind.test	fail	bind-22.41	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.42	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.43	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.44	code 1/1: expected integer but got "2i" | want: <Key> event doesn't accept "-height" option
+bind.test	pass	bind-22.30	
+bind.test	pass	bind-22.31	
+bind.test	pass	bind-22.32	
+bind.test	pass	bind-22.33	
+bind.test	pass	bind-22.34	
+bind.test	pass	bind-22.35	
+bind.test	pass	bind-22.35.1	
+bind.test	pass	bind-22.36	
+bind.test	pass	bind-22.37	
+bind.test	pass	bind-22.38	
+bind.test	pass	bind-22.39	
+bind.test	pass	bind-22.40	
+bind.test	pass	bind-22.41	
+bind.test	pass	bind-22.42	
+bind.test	pass	bind-22.43	
+bind.test	pass	bind-22.44	
 bind.test	pass	bind-22.45	
 bind.test	pass	bind-22.46	
-bind.test	fail	bind-22.47	code 0/1:  | want: <Button> event doesn't accept "-keycode" option
-bind.test	fail	bind-22.48	code 0/1:  | want: unknown keysym "xyz"
+bind.test	pass	bind-22.47	
+bind.test	pass	bind-22.48	
 bind.test	pass	bind-22.49	
-bind.test	fail	bind-22.50	code 0/1:  | want: <Button> event doesn't accept "-keysym" option
-bind.test	fail	bind-22.51	code 1/1: event generate option "-mode" is not supported in this stage | want: bad -mode value "xyz": must be NotifyNormal, NotifyGrab, NotifyUngrab, or NotifyWhileGrabbed
-bind.test	fail	bind-22.52	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
-bind.test	fail	bind-22.53	code 1/0,2: event generate option "-mode" is not supported in this stage | want: NotifyNormal
-bind.test	fail	bind-22.54	code 1/1: event generate option "-mode" is not supported in this stage | want: <Key> event doesn't accept "-mode" option
-bind.test	fail	bind-22.55	code 1/1: event generate option "-override" is not supported in this stage | want: expected boolean value but got "xyz"
-bind.test	fail	bind-22.56	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-22.57	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-22.58	code 1/0,2: event generate option "-override" is not supported in this stage | want: 1
-bind.test	fail	bind-22.59	code 1/1: event generate option "-override" is not supported in this stage | want: <Key> event doesn't accept "-override" option
-bind.test	fail	bind-22.60	code 1/1: event generate option "-place" is not supported in this stage | want: bad -place value "xyz": must be PlaceOnTop, or PlaceOnBottom
-bind.test	fail	bind-22.61	code 1/0,2: event generate option "-place" is not supported in this stage | want: PlaceOnTop
-bind.test	fail	bind-22.62	code 1/1: event generate option "-place" is not supported in this stage | want: <Key> event doesn't accept "-place" option
-bind.test	fail	bind-22.63	code 1/1: event generate option "-root" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.64	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.65	code 1/1: event generate option "-root" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.66	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.67	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.68	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.69	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.70	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.71	code 1/0,2: event generate option "-root" is not supported in this stage | want: 1
-bind.test	fail	bind-22.72	code 1/1: event generate option "-root" is not supported in this stage | want: <Configure> event doesn't accept "-root" option
-bind.test	fail	bind-22.73	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.74	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.75	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.76	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.77	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.78	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.79	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.80	code 1/1: expected integer but got "2i" | want: <Configure> event doesn't accept "-rootx" option
-bind.test	fail	bind-22.81	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.82	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.83	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.84	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.85	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.86	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.87	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.88	code 1/1: expected integer but got "2i" | want: <Configure> event doesn't accept "-rooty" option
-bind.test	fail	bind-22.89	code 1/1: event generate option "-sendevent" is not supported in this stage | want: expected boolean value but got "xyz"
-bind.test	fail	bind-22.90	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
-bind.test	fail	bind-22.91	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
-bind.test	fail	bind-22.92	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: 1
-bind.test	fail	bind-22.93	code 1/1: event generate option "-serial" is not supported in this stage | want: expected integer but got "xyz"
-bind.test	fail	bind-22.94	code 1/0,2: event generate option "-serial" is not supported in this stage | want: 100
+bind.test	pass	bind-22.50	
+bind.test	pass	bind-22.51	
+bind.test	pass	bind-22.52	
+bind.test	pass	bind-22.53	
+bind.test	pass	bind-22.54	
+bind.test	pass	bind-22.55	
+bind.test	pass	bind-22.56	
+bind.test	pass	bind-22.57	
+bind.test	pass	bind-22.58	
+bind.test	pass	bind-22.59	
+bind.test	pass	bind-22.60	
+bind.test	pass	bind-22.61	
+bind.test	pass	bind-22.62	
+bind.test	pass	bind-22.63	
+bind.test	pass	bind-22.64	
+bind.test	pass	bind-22.65	
+bind.test	pass	bind-22.66	
+bind.test	pass	bind-22.67	
+bind.test	pass	bind-22.68	
+bind.test	pass	bind-22.69	
+bind.test	pass	bind-22.70	
+bind.test	pass	bind-22.71	
+bind.test	pass	bind-22.72	
+bind.test	pass	bind-22.73	
+bind.test	pass	bind-22.74	
+bind.test	pass	bind-22.75	
+bind.test	pass	bind-22.76	
+bind.test	pass	bind-22.77	
+bind.test	pass	bind-22.78	
+bind.test	pass	bind-22.79	
+bind.test	pass	bind-22.80	
+bind.test	pass	bind-22.81	
+bind.test	pass	bind-22.82	
+bind.test	pass	bind-22.83	
+bind.test	pass	bind-22.84	
+bind.test	pass	bind-22.85	
+bind.test	pass	bind-22.86	
+bind.test	pass	bind-22.87	
+bind.test	pass	bind-22.88	
+bind.test	pass	bind-22.89	
+bind.test	pass	bind-22.90	
+bind.test	pass	bind-22.91	
+bind.test	pass	bind-22.92	
+bind.test	pass	bind-22.93	
+bind.test	pass	bind-22.94	
 bind.test	pass	bind-22.95	
 bind.test	pass	bind-22.96	
 bind.test	pass	bind-22.97	
 bind.test	pass	bind-22.98	
 bind.test	pass	bind-22.99	
-bind.test	fail	bind-22.100	code 2/0,2: ?? | want: 1
+bind.test	pass	bind-22.100	
 bind.test	pass	bind-22.101	
-bind.test	fail	bind-22.102	code 1/1: expected integer but got "xyz" | want: bad -state value "xyz": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured
-bind.test	fail	bind-22.103	code 1/0,2: expected integer but got "VisibilityUnobscured" | want: VisibilityUnobscured
-bind.test	fail	bind-22.104	code 1/1: expected integer but got "xyz" | want: <Configure> event doesn't accept "-state" option
-bind.test	fail	bind-22.105	code 1/1: event generate option "-subwindow" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.106	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.107	code 1/1: event generate option "-subwindow" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.108	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.109	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.110	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.111	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.112	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.113	code 1/0,2: event generate option "-subwindow" is not supported in this stage | want: 1
-bind.test	fail	bind-22.114	code 1/1: event generate option "-subwindow" is not supported in this stage | want: <Configure> event doesn't accept "-subwindow" option
+bind.test	pass	bind-22.102	
+bind.test	pass	bind-22.103	
+bind.test	pass	bind-22.104	
+bind.test	pass	bind-22.105	
+bind.test	pass	bind-22.106	
+bind.test	pass	bind-22.107	
+bind.test	pass	bind-22.108	
+bind.test	pass	bind-22.109	
+bind.test	pass	bind-22.110	
+bind.test	pass	bind-22.111	
+bind.test	pass	bind-22.112	
+bind.test	pass	bind-22.113	
+bind.test	pass	bind-22.114	
 bind.test	pass	bind-22.115	
 bind.test	pass	bind-22.116	
 bind.test	pass	bind-22.117	
 bind.test	pass	bind-22.118	
 bind.test	pass	bind-22.119	
-bind.test	fail	bind-22.120	code 2/0,2: ?? | want: 100
+bind.test	pass	bind-22.120	
 bind.test	pass	bind-22.121	
-bind.test	fail	bind-22.122	code 2/0,2: ?? | want: 100
-bind.test	fail	bind-22.123	code 0/1:  | want: <Configure> event doesn't accept "-time" option
-bind.test	fail	bind-22.124	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.125	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.126	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.127	code 1/1: expected integer but got "2i" | want: <Key> event doesn't accept "-width" option
-bind.test	fail	bind-22.128	code 1/1: event generate option "-window" is not supported in this stage | want: bad window path name ".xyz"
-bind.test	fail	bind-22.129	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.130	code 1/1: event generate option "-window" is not supported in this stage | want: bad window name/identifier "xyz"
-bind.test	fail	bind-22.131	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.132	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.133	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.134	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.135	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.136	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.137	code 1/0,2: event generate option "-window" is not supported in this stage | want: .t.f
-bind.test	fail	bind-22.138	code 1/1: event generate option "-window" is not supported in this stage | want: <Key> event doesn't accept "-window" option
-bind.test	fail	bind-22.139	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.140	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.141	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.142	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.143	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.144	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.145	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.146	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.147	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.148	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.149	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.150	code 1/1: expected integer but got "2i" | want: <Map> event doesn't accept "-x" option
-bind.test	fail	bind-22.151	code 1/1: expected integer but got "xyz" | want: bad screen distance "xyz"
-bind.test	fail	bind-22.152	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.153	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.154	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.155	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.156	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.157	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.158	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.159	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.160	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.161	code 1/0,2: expected integer but got "2i" | want: 1
-bind.test	fail	bind-22.162	code 1/1: expected integer but got "2i" | want: <Map> event doesn't accept "-y" option
+bind.test	pass	bind-22.122	
+bind.test	pass	bind-22.123	
+bind.test	pass	bind-22.124	
+bind.test	pass	bind-22.125	
+bind.test	pass	bind-22.126	
+bind.test	pass	bind-22.127	
+bind.test	pass	bind-22.128	
+bind.test	pass	bind-22.129	
+bind.test	pass	bind-22.130	
+bind.test	pass	bind-22.131	
+bind.test	pass	bind-22.132	
+bind.test	pass	bind-22.133	
+bind.test	pass	bind-22.134	
+bind.test	pass	bind-22.135	
+bind.test	pass	bind-22.136	
+bind.test	pass	bind-22.137	
+bind.test	pass	bind-22.138	
+bind.test	pass	bind-22.139	
+bind.test	pass	bind-22.140	
+bind.test	pass	bind-22.141	
+bind.test	pass	bind-22.142	
+bind.test	pass	bind-22.143	
+bind.test	pass	bind-22.144	
+bind.test	pass	bind-22.145	
+bind.test	pass	bind-22.146	
+bind.test	pass	bind-22.147	
+bind.test	pass	bind-22.148	
+bind.test	pass	bind-22.149	
+bind.test	pass	bind-22.150	
+bind.test	pass	bind-22.151	
+bind.test	pass	bind-22.152	
+bind.test	pass	bind-22.153	
+bind.test	pass	bind-22.154	
+bind.test	pass	bind-22.155	
+bind.test	pass	bind-22.156	
+bind.test	pass	bind-22.157	
+bind.test	pass	bind-22.158	
+bind.test	pass	bind-22.159	
+bind.test	pass	bind-22.160	
+bind.test	pass	bind-22.161	
+bind.test	pass	bind-22.162	
 bind.test	pass	bind-22.163	
 bind.test	pass	bind-23.1	
 bind.test	pass	bind-23.2	
@@ -506,15 +506,15 @@ bind.test	fail	bind-31.1	code 0/1:  | want: <FocusIn> event doesn't accept "-dat
 bind.test	pass	bind-31.2	
 bind.test	fail	bind-31.3	code 0/0,2: TestUserData >{foo bar}< | want: TestUserData >foo bar<
 bind.test	pass	bind-31.4	
-bind.test	fail	bind-31.5	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >{}<}
-bind.test	fail	bind-31.6	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >foo bar<}
-bind.test	fail	bind-31.7	code 1/0,2: event generate option "-when head" is not supported in this stage | want: {} {} {TestUserData >b<}
+bind.test	pass	bind-31.5	
+bind.test	fail	bind-31.6	code 0/0,2: {} {} {TestUserData >{foo bar}<} | want: {} {} {TestUserData >foo bar<}
+bind.test	pass	bind-31.7	
 bind.test	pass	bind-32.1	
 bind.test	pass	bind-32.2	
 bind.test	fail	bind-32.3	code 0/0,2: Alt-Control | want: Shift-Control
-bind.test	fail	bind-32.4	code 1/0,2: expected integer but got "current" | want: 
+bind.test	pass	bind-32.4	
 bind.test	pass	bind-32.5	
-bind.test	fail	bind-32.6	code 1/0,2: event generate option "-sendevent" is not supported in this stage | want: sendevent=1
+bind.test	pass	bind-32.6	
 bind.test	pass	bind-32.7	
 bind.test	fail	bind-32.8	code 0/0,2:  | want: Double
 bind.test	pass	bind-32.9	
@@ -2217,7 +2217,7 @@ filebox.test	fail	filebox-2.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-0	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2397128
+filebox.test	fail	filebox-2.6-0	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2993416
 filebox.test	fail	filebox-3.1-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-0	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-0	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2244,7 +2244,7 @@ filebox.test	fail	filebox-5.2-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-0	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2397128795
+filebox.test	fail	filebox-5.6-0	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2993416839
 filebox.test	fail	filebox-6.1-0	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-0	code 0/0,2:  | want: TESTS/12x 455.txt
 filebox.test	fail	filebox-6.3-0	code 0/0,2:  | want: TESTS/12x 455.txt
@@ -2271,7 +2271,7 @@ filebox.test	fail	filebox-2.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.4-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-2.5-1	code 0/0,2:  | want: TESTS/filebox.tmp
-filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2397128
+filebox.test	fail	filebox-2.6-1	code 0/0,2: {} {} {} | want: TESTS/filebox.tmp TESTS/filebox.tmp /tmp/ztk-tksuite.2993416
 filebox.test	fail	filebox-3.1-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.2-1	code 0/0,2:  | want: TESTS/filebox.tmp
 filebox.test	fail	filebox-3.3-1	code 0/0,2:  | want: TESTS/filebox.tmp
@@ -2298,7 +2298,7 @@ filebox.test	fail	filebox-5.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.3-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.4-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-5.5-1	code 0/0,2:  | want: TESTS/12x 455
-filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2397128795
+filebox.test	fail	filebox-5.6-1	code 0/0,2: {} {} {} | want: {TESTS/12x 455} {TESTS/12x 455} {/tmp/ztk-tksuite.2993416839
 filebox.test	fail	filebox-6.1-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.2-1	code 0/0,2:  | want: TESTS/12x 455
 filebox.test	fail	filebox-6.3-1	code 0/0,2:  | want: TESTS/12x 455
@@ -2802,8 +2802,8 @@ frame.test	pass	frame-3.4
 frame.test	fail	frame-3.5	code 0/0,2: #000000 | want: #123456
 frame.test	pass	frame-3.7	
 frame.test	pass	frame-3.8	
-frame.test	fail	frame-3.9	code 1/0,2: couldn't create child of window "0x1c9800" | want: 0 0 140 300
-frame.test	fail	frame-3.10	code 0/0,2: 0 0 200 200 | want: 0 0 140 300
+frame.test	pass	frame-3.9	
+frame.test	pass	frame-3.10	
 frame.test	skip	frame-3.11	defaultPseudocolor8
 frame.test	skip	frame-3.12	defaultPseudocolor8
 frame.test	skip	frame-3.13	defaultPseudocolor8
@@ -3049,7 +3049,7 @@ grid.test	pass	grid-10.16
 grid.test	pass	grid-10.17	
 grid.test	pass	grid-10.18	
 grid.test	pass	grid-10.19	
-grid.test	fail	grid-10.20	code 0/0,2: ß | want: foo
+grid.test	fail	grid-10.20	code 0/0,2: æ | want: foo
 grid.test	pass	grid-10.21	
 grid.test	pass	grid-10.22	
 grid.test	pass	grid-10.23	
@@ -8410,7 +8410,7 @@ unixEmbed.test	skip	unixEmbed-2.3	testembed
 unixEmbed.test	skip	unixEmbed-2.4	testembed
 unixEmbed.test	skip	unixEmbed-3.1	testembed
 unixEmbed.test	skip	unixEmbed-3.1a	testembed
-unixEmbed.test	fail	unixEmbed-3.2	code 1/0,2: couldn't create child of window "0x7a3000" | want: 200x200+0+0
+unixEmbed.test	pass	unixEmbed-3.2	
 unixEmbed.test	fail	unixEmbed-3.3	code 0/0,2: bad window path name ".t1" | want: 200x200+0+0
 unixEmbed.test	fail	unixEmbed-3.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-3.4	code 0/0,2: bad window path name ".t1" | want: 300x100+0+0
@@ -8431,9 +8431,9 @@ unixEmbed.test	pass	unixEmbed-5.2
 unixEmbed.test	fail	unixEmbed-5.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-5.3	code 0/0,2: {can't read "x": no such variable} {can't read "x": no such variable} | want: {{focus in .t1}} {{focus in .t1} {focus out .t1}}
 unixEmbed.test	fail	unixEmbed-5.3a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0x7f3000" | want: {{configure .t1 300 120}} 300x120+0+0
+unixEmbed.test	fail	unixEmbed-6.1	code 0/0,2: couldn't create child of window "0x72b800" | want: {{configure .t1 300 120}} 300x120+0+0
 unixEmbed.test	fail	unixEmbed-6.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
-unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0x7f4000" | want: {{configure .t1 200 200}} 200x200+0+0
+unixEmbed.test	fail	unixEmbed-6.2	code 0/0,2: couldn't create child of window "0x727800" | want: {{configure .t1 200 200}} 200x200+0+0
 unixEmbed.test	fail	unixEmbed-6.2a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
 unixEmbed.test	fail	unixEmbed-7.1	code 0/0,2: {} {bad window path name ".t1"} | want: {{key a 1}} {}
 unixEmbed.test	fail	unixEmbed-7.1a	setup: couldn't load file "": ztk loads only its own package Tk, as load {} Tk
@@ -8445,9 +8445,9 @@ unixEmbed.test	fail	unixEmbed-8.2	code 1/0,2: ztk has no Tk in a child interpret
 unixEmbed.test	skip	unixEmbed-9.1	testembed
 unixEmbed.test	skip	unixEmbed-9.2	testembed
 unixEmbed.test	skip	unixEmbed-9.2a	testembed
-unixEmbed.test	fail	unixEmbed-10.1	code 1/0,2: couldn't create child of window "0x7f7800" | want: 150x80+0+0
-unixEmbed.test	fail	unixEmbed-10.2	code 1/0,2: couldn't create child of window "0x7f7800" | want: 70x300+0+0
-unixEmbed.test	fail	unixEmbed-11.1	code 1/0,2: couldn't create child of window "0x7f8800" | want: .embed
+unixEmbed.test	pass	unixEmbed-10.1	
+unixEmbed.test	pass	unixEmbed-10.2	
+unixEmbed.test	pass	unixEmbed-11.1	
 unixEmbed.test	skip	unixEmbed-11.2	pressbutton
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
@@ -8830,7 +8830,7 @@ unixWm.test	skip	unixWm-41.2	nonPortable
 unixWm.test	fail	unixWm-41.3	code 0/0,2: no event | want: configured: 400 150
 unixWm.test	pass	unixWm-41.4	
 unixWm.test	fail	unixWm-42.1	code 0/0,2: {no event} 0 {no event} 1 | want: unmapped 0 mapped 1
-unixWm.test	fail	unixWm-43.1	code 1/0,2: couldn't create child of window "0x9e8800" | want: 70 120 70 120
+unixWm.test	pass	unixWm-43.1	
 unixWm.test	skip	unixWm-43.2	nonPortable
 unixWm.test	fail	unixWm-44.1	code 0/0,2: 200 200 | want: 180 20
 unixWm.test	pass	unixWm-44.2	
@@ -8868,7 +8868,7 @@ unixWm.test	fail	unixWm-50.2	code 0/0,2: . . . . .t2 .t2 .t2 {} | want: {} {} .t
 unixWm.test	fail	unixWm-50.3	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .x .t .t.f
 unixWm.test	fail	unixWm-50.4	code 1/0,2: ztk has no Tk in a child interpreter yet | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
-unixWm.test	fail	unixWm-50.6	code 1/0,2: couldn't create child of window "0x4e0000" | want: .t .t2 .t2 .t
+unixWm.test	fail	unixWm-50.6	code 0/0,2: .t .t.f . . | want: .t .t2 .t2 .t
 unixWm.test	fail	unixWm-50.7	code 0/0,2: .t .t.f . . {} | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.8	code 0/0,2: .t .t.f . . . | want: .t .t.f .t.f.f .t {}
 unixWm.test	fail	unixWm-50.9	code 0/0,2: .t2 .t2 | want: .t2 .t
@@ -9419,10 +9419,10 @@ winfo.test	fail	winfo-11.5	code 0/0,2: 2 | want: 3
 winfo.test	fail	winfo-11.6	code 1/0,2: can't use empty string as operand of "+" | want: 2
 winfo.test	pass	winfo-12.1	
 winfo.test	fail	winfo-12.2	code 1/1: wrong # args: should be "winfo atom ?-displayof window? name" | want: bad window path name "bad_window"
-winfo.test	fail	winfo-13.1	code 1/0,2: couldn't create child of window "0xaeb000" | want: rootx 1 rooty 1
-winfo.test	fail	winfo-13.2	code 1/0,2: couldn't create child of window "0xaeb000" | want: embedded 0 container 0
-winfo.test	fail	winfo-13.3	code 1/0,2: couldn't create child of window "0xaeb000" | want: child 0 parent 0
-winfo.test	fail	winfo-13.4	code 1/0,2: couldn't create child of window "0xaeb000" | want: 0
+winfo.test	pass	winfo-13.1	
+winfo.test	fail	winfo-13.2	code 0/0,2: embedded 0 container 1 | want: embedded 0 container 0
+winfo.test	fail	winfo-13.3	code 0/0,2: child 1 parent 1 | want: child 0 parent 0
+winfo.test	pass	winfo-13.4	
 winfo.test	pass	winfo-14.1	
 winfo.test	pass	winfo-14.2	
 winfo.test	fail	winfo-14.3	code 0/0,2: 1 | want: 0
@@ -9490,7 +9490,7 @@ wm.test	pass	wm-deiconify-1.2
 wm.test	pass	wm-deiconify-1.3	
 wm.test	pass	wm-deiconify-1.4	
 wm.test	skip	wm-deiconify-1.5	win
-wm.test	fail	wm-deiconify-1.6	code 1/1: couldn't create child of window "0x97800" | want: can't deiconify .embed: it is an embedded window
+wm.test	fail	wm-deiconify-1.6	code 0/1:  | want: can't deiconify .embed: it is an embedded window
 wm.test	fail	wm-deiconify-2.1	code 0/0,2: 1 | want: 0
 wm.test	pass	wm-deiconify-2.2	
 wm.test	fail	wm-deiconify-2.3	code 0/0,2: 200x200+0+0 200x200+0+0 200x200 | want: 1x1+0+0 1x1+0+0 200x200
@@ -9534,7 +9534,7 @@ wm.test	pass	wm-iconify-2.1
 wm.test	pass	wm-iconify-2.2	
 wm.test	pass	wm-iconify-2.3	
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: couldn't create child of window "0x1e3800" | want: can't iconify .t2: it is an embedded window
+wm.test	fail	wm-iconify-2.4.2	code 0/1:  | want: can't iconify .t2: it is an embedded window
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	pass	wm-iconmask-1.2	
@@ -9641,7 +9641,7 @@ wm.test	pass	wm-stackorder-5.1
 wm.test	pass	wm-stackorder-5.2	
 wm.test	skip	wm-stackorder-5.2.1	aquaOrWin32
 wm.test	pass	wm-stackorder-5.3	
-wm.test	fail	wm-stackorder-6.1	code 1/0,2: couldn't create child of window "0xfd2000" | want: . .real
+wm.test	fail	wm-stackorder-6.1	code 0/0,2: . .real .embd | want: . .real
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	pass	wm-title-2.1	
