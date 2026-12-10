@@ -42,6 +42,7 @@ const textview = @import("textview.zig");
 const textbind = @import("textbind.zig");
 const textsearch = @import("textsearch.zig");
 const textembed = @import("textembed.zig");
+const textsync = @import("textsync.zig");
 const undo_mod = @import("../text_widget/undo.zig");
 const scroll = @import("../scroll.zig");
 const bind = @import("../bind.zig");
@@ -173,6 +174,8 @@ pub const Data = struct {
     /// The embedded windows and images, and the idle call of `-create`.
     embeds: *std.ArrayListUnmanaged(*textembed.Embed),
     create_idle: ?u64 = null,
+    /// The state of `sync` and `pendingsync`.
+    sync: textsync.State = .{},
     /// The script gave a line to `-startline` and to `-endline`, and the
     /// lines of the view when the options last showed them.
     lines_set: [2]bool = .{ false, false },
@@ -429,6 +432,7 @@ fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     spell_mod.set(w, &d.spell, false);
     textembed.deinit(w, sh.peers.items.len == 1);
+    textsync.deinit(w);
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
     if (std.mem.indexOfScalar(*buffer.Parked, sh.buf.parked.items, &d.parked)) |i| _ = sh.buf.parked.swapRemove(i);
     d.parked.sel.deinit(gpa);
@@ -583,6 +587,18 @@ fn atPoint(ptr: *anyopaque, x: i64, y: i64) Pos {
     return nearestChar(lk.w, x, y);
 }
 
+fn hiddenAt(ptr: *anyopaque, p: Pos, chars: bool) bool {
+    const lk: *Lookup = @ptrCast(@alignCast(ptr));
+    return hidden(lk.w, p, chars);
+}
+
+/// True when the character at `p` is elided, or, with `chars`, is an
+/// embed: a character that `display chars` does not count.
+fn hidden(w: *Widget, p: Pos, chars: bool) bool {
+    if (chars and textembed.isEmbed(w, p)) return true;
+    return data(w).buf.tags.elided(p);
+}
+
 fn displayMove(ptr: *anyopaque, op: index.Display, p: Pos, n: i64) Pos {
     const lk: *Lookup = @ptrCast(@alignCast(ptr));
     const w = lk.w;
@@ -619,7 +635,7 @@ fn clampMove(w: *Widget, p: Pos, m: i32, goal: i32) Pos {
 pub fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Pos {
     const s = try it.str(v);
     var lk: Lookup = .{ .w = w };
-    const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove };
+    const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove, .hidden = hiddenAt };
     return index.parse(c, s) catch |e| switch (e) {
         error.BadIndex => it.fail("bad text index \"{s}\"", .{s}),
         error.NoTag => it.fail("text doesn't contain any characters tagged with \"{s}\"", .{lk.tag}),
@@ -813,6 +829,7 @@ fn changed(w: *Widget) void {
         const stop = l.stop orelse d.buf.total();
         pd.top = std.math.clamp(pd.top, l.first, @max(stop, l.first + 1) - 1);
         pd.view.dirty = true;
+        textsync.outOfDate(p);
         syncLineOpts(p) catch {};
         repaint(p);
     }
@@ -967,8 +984,16 @@ fn countOne(w: *Widget, which: usize, p: Pos, z: Pos) i64 {
             const lo = if (z.lt(p)) z else p;
             const hi = if (z.lt(p)) p else z;
             var n: i64 = @intCast(d.buf.charsBetween(lo, hi));
-            // `-chars` and `-displaychars` leave out the embeds.
-            if (which < 2) for (d.embeds.items) |e| {
+            if ((which == 1 or which == 2) and d.buf.tags.anyElide()) {
+                // The display counts leave out the elided characters, and
+                // `-displaychars` the embeds.
+                n = 0;
+                var q = lo;
+                while (q.lt(hi)) : (q = d.buf.forward(q, 1)) {
+                    if (!hidden(w, q, which == 1)) n += 1;
+                }
+            } else if (which < 2) for (d.embeds.items) |e| {
+                // `-chars` and `-displaychars` leave out the embeds.
                 if (!e.pos.lt(lo) and e.pos.lt(hi)) n -= 1;
             };
             return if (z.lt(p)) -n else n;
@@ -1141,7 +1166,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} index\"", .{ w.path, sub });
         return try textview.cmdBox(w, it, try getIndex(w, it, argv[2]), sub[0] == 'd');
     }
-    if (eq(u8, sub, "sync")) return Value.empty;
+    if (eq(u8, sub, "sync")) return try textsync.cmdSync(w, it, argv);
     if (eq(u8, sub, "edit")) return try cmdEdit(w, it, argv);
     if (eq(u8, sub, "search")) {
         return try textsearch.cmdSearch(w, it, argv);
@@ -1156,7 +1181,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);
-    if (eq(u8, sub, "pendingsync")) return .{ .int = 0 };
+    if (eq(u8, sub, "pendingsync")) return try textsync.cmdPending(w, it, argv);
     if (eq(u8, sub, "window")) return try textembed.cmdEmbed(w, it, argv, .window);
     if (eq(u8, sub, "image")) return try textembed.cmdEmbed(w, it, argv, .image);
     if (eq(u8, sub, "peer")) return try cmdPeer(w, it, argv);

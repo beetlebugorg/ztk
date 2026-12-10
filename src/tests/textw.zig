@@ -502,6 +502,46 @@ test "textw: search of elided text, embeds, overlaps, and a backward search" {
     });
 }
 
+test "textw: display counts and moves skip elided text, and sync" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t
+        \\.t insert end "hello"
+        \\.t tag configure e1 -elide 0
+        \\.t tag configure e2 -elide 1
+        \\.t tag add e1 1.0 1.5
+        \\.t tag add e2 1.2 1.4
+        \\text .u
+        \\.u tag configure w -elide 1
+        \\.u tag configure s -elide 0
+        \\.u tag configure f -elide 1
+        \\.u insert end "\n" {s f}
+        \\.u insert end "\n" w
+    );
+    // The expected texts are from the tests of Tk 8.6.16 (text-11).
+    try expectEvals(&h, &.{
+        .{ ".t count -displaychars 1.0 1.5", "3" },
+        .{ ".t count -displayindices 1.1 1.5", "2" },
+        .{ ".t count -chars 1.0 1.5", "5" },
+        .{ ".u count -displaychars 1.0 end", "1" },
+        .{ ".u index {1.0 +1 display indices}", "4.0" },
+        .{ ".u index {end -1 display chars}", "3.0" },
+        .{ ".u index {end -2 display chars}", "1.0" },
+        .{ ".u index {end -2 indices}", "2.0" },
+        .{ ".t pendingsync", "1" },
+        .{ ".t sync; .t pendingsync", "0" },
+        .{ "set x 0; .t sync -command {set x 1}; set x", "0" },
+        .{ "update; set x", "1" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".t pendingsync x", "wrong # args: should be \".t pendingsync\"" },
+        .{ ".t sync x", "wrong # args: should be \".t sync ?-command command?\"" },
+        .{ ".t sync -comx foo", "wrong option \"-comx\": should be \"-command\"" },
+    });
+}
+
 test "textw: debug and scan" {
     var h: Harness = undefined;
     try h.init();
