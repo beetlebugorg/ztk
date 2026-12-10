@@ -612,7 +612,7 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
         if (!child.alive()) continue;
         _ = arena.reset(.retain_capacity);
         const r = placeOf(container, e, a) orelse {
-            _ = layout.setGeom(child, child.geom, false);
+            if (layout.setGeom(child, child.geom, false) and shown) container.app.paint_moved = true;
             continue;
         };
         const top = c.y + num.pxRound(@as(f64, @floatFromInt(r.y)) - yoff);
@@ -624,7 +624,7 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
         const tx = c.x + r.x - num.pxRound(d.vx.pos);
         const visible = (rect.x + rect.w > c.x and rect.y + rect.h > c.y and rect.x < c.x + c.w and rect.y < c.y + c.h) or
             (tx + r.w > c.x and ty + r.h > c.y and tx < c.x + c.w and ty < c.y + c.h);
-        _ = layout.setGeom(child, rect, visible and container.mapped);
+        if (layout.setGeom(child, rect, visible and container.mapped) and shown) container.app.paint_moved = true;
     }
 }
 
