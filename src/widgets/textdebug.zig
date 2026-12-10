@@ -39,6 +39,10 @@
 //!   space below the last one ("eof") if the area reaches it, and the
 //!   borders if the area reaches past the content, with no new layout.
 //!
+//! - Each display line of a line that got a new layout by an edit is
+//!   added to the list `tk_textHeightCalc`, as Tk adds the display lines
+//!   whose heights it computes again.
+//!
 //! As the redisplay of Tk, an idle call after a change of the text, the
 //! tags, the insert mark, the view, or the widget sets the variables, so
 //! they do not wait for a paint.
@@ -104,9 +108,9 @@ pub const Trace = struct {
     }
 };
 
-/// True after `debug on` of any text, as the flag of Tk is global: then a
-/// window that leaves the screen looks for the texts under it.
-pub var any: bool = false;
+/// The flag of `debug`. It is global, as in Tk: `debug` of any text sets
+/// it for each text.
+pub var enabled: bool = false;
 
 /// The place of `w` in its toplevel.
 fn inTop(w: *const Widget) geom.Point {
@@ -123,7 +127,7 @@ fn inTop(w: *const Widget) geom.Point {
 /// The window `gone` leaves the screen: the area that it had on the
 /// screen, at its last Configure, is exposed in each text under it.
 pub fn windowGone(gone: *Widget) void {
-    if (!any or !gone.cfg_mapped or gone.isToplevel()) return;
+    if (!enabled or !gone.cfg_mapped or gone.isToplevel()) return;
     const o = inTop(gone);
     const area: geom.Rect = .{ .x = o.x, .y = o.y, .w = gone.cfg_geom.w, .h = gone.cfg_geom.h };
     exposeIn(gone.toplevel(), gone, area);
@@ -131,7 +135,7 @@ pub fn windowGone(gone: *Widget) void {
 
 fn exposeIn(x: *Widget, gone: *Widget, area: geom.Rect) void {
     if (x == gone or !x.alive()) return;
-    if (x.class == &text.class and x.cfg_mapped and text.viewData(x).debug) {
+    if (x.class == &text.class and x.cfg_mapped) {
         const o = inTop(x);
         const r: geom.Rect = .{ .x = area.x - o.x, .y = area.y - o.y, .w = area.w, .h = area.h };
         const x0 = @max(r.x, 0);
@@ -159,7 +163,7 @@ fn exposedBand(t: *const Trace, c: geom.Rect, y0: i32, y1: i32) bool {
 
 fn on(w: *const Widget) ?*Trace {
     const d = text.viewData(w);
-    return if (d.debug) &d.trace else null;
+    return if (enabled) &d.trace else null;
 }
 
 /// A change to show: the idle call of the redisplay.
@@ -362,6 +366,31 @@ pub fn painted(w: *Widget, recs: []const Rec, content_h: i32, xoff: i64) void {
     if (eof < content_h and (t.full or !t.have_prev or eof < t.prev_eof or exposedBand(t, c, c.y + eof, c.y + content_h))) draw.append(a, "eof") catch return;
     setList(w, "::tk_textRelayout", fwd.items);
     setList(w, "::tk_textRedraw", draw.items);
+}
+
+/// The lines that an edit made dirty, for `tk_textHeightCalc`.
+pub fn dirtyRanges(w: *const Widget) []const [2]u32 {
+    const t = on(w) orelse return &.{};
+    return t.dirty.items;
+}
+
+/// Adds the display line at `p` to `tk_textHeightCalc`.
+pub fn heightCalc(w: *Widget, p: Pos) void {
+    var b: [32]u8 = undefined;
+    const it = w.app.it;
+    const name = index.format(&b, text.data(w).buf, p);
+    const cur = it.getVarQuiet("::tk_textHeightCalc") catch null;
+    var out: std.ArrayList(u8) = .empty;
+    const a = it.alloc();
+    if (cur) |v| {
+        const sv = it.str(v) catch return;
+        if (sv.len > 0) {
+            out.appendSlice(a, sv) catch return;
+            out.append(a, ' ') catch return;
+        }
+    }
+    out.appendSlice(a, name) catch return;
+    _ = it.setVar("::tk_textHeightCalc", .{ .str = out.items }) catch {};
 }
 
 fn setList(w: *Widget, name: []const u8, items: []const []const u8) void {

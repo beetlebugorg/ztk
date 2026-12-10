@@ -1,0 +1,1 @@
+`see` of a text puts a character more than half the window away across in the middle of the window, as Tk does, and a wrapped line with an embedded window wider than the window scrolls across. The flag of `text debug` is one flag for each text, as in Tk, and the trace has `tk_textHeightCalc`.

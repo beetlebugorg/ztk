@@ -177,8 +177,7 @@ pub const Data = struct {
     /// True while a typed text replaces the selection, so the delete and
     /// the insert are one compound action.
     compound: bool = false,
-    /// The flag of `debug`, and the point and the offsets of `scan mark`.
-    debug: bool = false,
+    /// The trace of `debug`, and the point and the offsets of `scan mark`.
     trace: textdebug.Trace = .{},
     scan_xy: [2]i64 = .{ 0, 0 },
     scan_pos: [2]f64 = .{ 0, 0 },
@@ -1416,12 +1415,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "dump")) return try textsearch.cmdDump(w, it, argv);
     if (eq(u8, sub, "debug")) {
-        const d = data(w);
         if (argv.len > 3) return it.fail("wrong # args: should be \"{s} debug boolean\"", .{w.path});
-        if (argv.len == 2) return .{ .int = @intFromBool(d.debug) };
+        // The flag is global, as in Tk: each text traces.
+        if (argv.len == 2) return .{ .int = @intFromBool(textdebug.enabled) };
         const t = try it.str(argv[2]);
-        d.debug = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
-        if (d.debug) textdebug.any = true;
+        textdebug.enabled = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
         return Value.empty;
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);
