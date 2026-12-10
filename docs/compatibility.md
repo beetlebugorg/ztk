@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,363 of the tests do not apply to ztk. Of the 8,863 tests that apply, 6,987 pass (78.8 %) and 1,876 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,226 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `04e94b75`. 1,363 of the tests do not apply to ztk. Of the 8,863 tests that apply, 6,995 pass (78.9 %) and 1,868 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,17 +10,17 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,226 | 100.0 % |
 | Tests that apply | 8,863 | 86.7 % |
-| Pass | 6,987 | 68.3 % |
-| Open | 1,876 | 18.3 % |
+| Pass | 6,995 | 68.4 % |
+| Open | 1,868 | 18.3 % |
 | Do not apply | 1,363 | 13.3 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 6,987 |
+| Pass | Yes | The test passes. | 6,995 |
 | Bug | Yes | A bug in ztk. | 1,118 |
-| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 395 |
+| Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 387 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 363 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 558 |
 | Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 548 |
@@ -35,7 +35,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Clipboard and selection | 5 | 215 | 79 | 39 | 68 | 29 | 36.7 % |
 | Window manager | 6 | 534 | 213 | 178 | 73 | 70 | 39.9 % |
-| Dialogs | 8 | 203 | 87 | 98 | 8 | 10 | 42.9 % |
+| Dialogs | 8 | 203 | 95 | 98 | 0 | 10 | 46.8 % |
 | Images | 6 | 269 | 139 | 31 | 27 | 72 | 51.7 % |
 | Events and bindings | 6 | 686 | 371 | 109 | 165 | 41 | 54.1 % |
 | Core, options, and send | 20 | 482 | 332 | 62 | 36 | 52 | 68.9 % |
@@ -58,7 +58,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `focus.test` | Events and bindings | 58 | 0 | 0 | 58 | 0 | 0.0 % |
 | `unixEmbed.test` | Window manager | 56 | 0 | 0 | 56 | 0 | 0.0 % |
 | `safe.test` | Core, options, and send | 16 | 0 | 1 | 14 | 1 | 0.0 % |
-| `xmfbox.test` | Dialogs | 8 | 0 | 0 | 8 | 0 | 0.0 % |
 | `unixButton.test` | Buttons, scales, and other classic widgets | 6 | 0 | 6 | 0 | 0 | 0.0 % |
 | `main.test` | Core, options, and send | 5 | 0 | 0 | 5 | 0 | 0.0 % |
 | `color.test` | Core, options, and send | 4 | 0 | 0 | 0 | 4 | 0.0 % |
@@ -155,6 +154,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `ttk/treetags.test` | ttk widgets | 23 | 23 | 0 | 0 | 0 | 100.0 % |
 | `util.test` | Core, options, and send | 12 | 12 | 0 | 0 | 0 | 100.0 % |
 | `winMenu.test` | Menus | 1 | 1 | 0 | 0 | 0 | 100.0 % |
+| `xmfbox.test` | Dialogs | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `ttk/vsapi.test` | ttk widgets | 0 | 0 | 0 | 0 | 0 | - |
 | `visual_bb.test` | Core, options, and send | 0 | 0 | 0 | 0 | 0 | - |
 | `winButton.test` | Buttons, scales, and other classic widgets | 0 | 0 | 0 | 0 | 0 | - |

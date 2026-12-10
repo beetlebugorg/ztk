@@ -22,6 +22,7 @@ const plat = @import("platform/platform.zig");
 const Value = ztcl.Value;
 
 const script = @embedFile("library/dialogs.tcl");
+const motif = @embedFile("library/xmfbox.tcl");
 
 pub fn register(app: *App) !void {
     const it = app.it;
@@ -41,6 +42,7 @@ pub fn register(app: *App) !void {
         };
     }
     _ = try it.eval(script);
+    _ = try it.eval(motif);
     try @import("toast.zig").register(it);
     for (names, keep) |n, k| if (k) {
         const s = try std.fmt.allocPrint(it.alloc(), "rename {s} {{}}; rename ::ztk::priv::native_{s} {s}", .{ n, n, n });

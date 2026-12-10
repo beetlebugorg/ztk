@@ -2975,14 +2975,6 @@ wm.test	fail	wm-state-1.2	1	message	the error message differs from wish
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	fail	wm-withdraw-2.1	1	message	wish gives an error and ztk does not
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-xmfbox.test	fail	xmfbox-1.1	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-1.2	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.1	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.2	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.3	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.4	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.5	1	feature	a procedure of the library of Tk that ztk does not have
-xmfbox.test	fail	xmfbox-2.6	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/checkbutton.test	fail	checkbutton-1.5	1	bug	a difference from wish with no rule
 ttk/combobox.test	fail	combobox-1.1	1	message	wish gives an error and ztk does not
 ttk/combobox.test	fail	combobox-2.8	1	message	the error message differs from wish

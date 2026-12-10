@@ -1,0 +1,1 @@
+- **Motif file dialog:** with `tk_strictMotif` set to 1, `tk_getOpenFile` and `tk_getSaveFile` are the dialog in the style of Motif, with a filter, the folders, the files, and the selection, as in Tk. The commands `tk::MotifFDialog_*` of Tk exist, and `xmfbox.test` passes.
