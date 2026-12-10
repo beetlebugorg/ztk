@@ -597,7 +597,7 @@ command wm {
             wm state .t normal
             list $a [wm state .t]
         } {withdrawn normal}
-        error {wm state .t bad} {bad argument "bad": must be normal, iconic, or withdrawn} NONE
+        error {wm state .t normal extra} {wrong # args: should be "wm state window ?state?"} NONE
     }
 
     subcommand title {
