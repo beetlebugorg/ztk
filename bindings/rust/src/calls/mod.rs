@@ -58,6 +58,7 @@ pub use event::*;
 pub use dialog::*;
 pub use items::*;
 pub use tree::*;
+pub use containers::*;
 pub use font::*;
 pub use image::*;
 pub use selection::*;

@@ -798,9 +798,10 @@ pub fn progressbarStep(w: Widget, amount: f64) Error!void {
     return w.run(calls.progressbar_step, types.Amount{ .amount = amount });
 }
 
-/// Adds a child widget as a pane of a panedwindow (add).
-pub fn panedwindowAdd(w: Widget, child: Widget) Error!void {
-    return w.run(calls.panedwindow_add, types.Child{ .child = child });
+/// Adds a child widget as a pane of a panedwindow, with the options of
+/// the pane (add).
+pub fn panedwindowAdd(w: Widget, pane: types.PaneAdd) Error!void {
+    return w.run(calls.panedwindow_add, pane);
 }
 
 /// The old name of `panedwindowAdd`, for one release.

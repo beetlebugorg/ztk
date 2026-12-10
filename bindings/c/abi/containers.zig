@@ -13,8 +13,44 @@ const path = words.path;
 const pad = words.pad;
 const tag = root.tag;
 
-export fn ztk_panedwindow_add(ui: *Ui, w: u64, child: u64) c_int {
-    panedwindow_addRun(ui, w, child) catch |e| return ui.fail(e);
+pub const ztk_pane_add_options = extern struct {
+    after: u64 = 0,
+    before: u64 = 0,
+    set_height: bool = false,
+    height: i64 = 0,
+    set_hide: bool = false,
+    hide: bool = false,
+    set_minsize: bool = false,
+    minsize: i64 = 0,
+    set_padx: bool = false,
+    padx: i64 = 0,
+    set_pady: bool = false,
+    pady: i64 = 0,
+    sticky: ?[*:0]const u8 = null,
+    set_stretch: bool = false,
+    stretch: c_int = 0,
+    set_width: bool = false,
+    width: i64 = 0,
+    set_weight: bool = false,
+    weight: i64 = 0,
+};
+
+pub fn pane_addPairs(ui: *Ui, o: *const ztk_pane_add_options, ws: *Words) ztk.abi.Error!void {
+    if (o.after != 0) try ws.pair("-after", try path(ui, o.after));
+    if (o.before != 0) try ws.pair("-before", try path(ui, o.before));
+    if (o.set_height) try ws.pair("-height", .{ .int = o.height });
+    if (o.set_hide) try ws.pair("-hide", .{ .int = @intFromBool(o.hide) });
+    if (o.set_minsize) try ws.pair("-minsize", .{ .int = o.minsize });
+    if (o.set_padx) try ws.pair("-padx", .{ .int = o.padx });
+    if (o.set_pady) try ws.pair("-pady", .{ .int = o.pady });
+    if (o.sticky) |s| try ws.pair("-sticky", try words.own(ui, s));
+    if (o.set_stretch) try ws.pair("-stretch", .{ .str = try tag(ztk.Stretch, o.stretch) });
+    if (o.set_width) try ws.pair("-width", .{ .int = o.width });
+    if (o.set_weight) try ws.pair("-weight", .{ .int = o.weight });
+}
+
+export fn ztk_panedwindow_add(ui: *Ui, w: u64, child: u64, o: *const ztk_pane_add_options) c_int {
+    panedwindow_addRun(ui, w, child, o) catch |e| return ui.fail(e);
     return 0;
 }
 
@@ -22,11 +58,12 @@ comptime {
     @export(&ztk_panedwindow_add, .{ .name = "ztk_pane_add" });
 }
 
-fn panedwindow_addRun(ui: *Ui, w: u64, child: u64) ztk.abi.Error!void {
+fn panedwindow_addRun(ui: *Ui, w: u64, child: u64, o: *const ztk_pane_add_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(try path(ui, w));
     try out.add(.{ .str = "add" });
     try out.add(try path(ui, child));
+    try pane_addPairs(ui, o, &out);
     try ui.runWidget(w, out.items());
 }
 

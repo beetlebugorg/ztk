@@ -190,6 +190,29 @@ pub const TreeItem = struct {
 pub const TreeCell = struct { item: []const u8, column: []const u8, value: []const u8 };
 /// A child widget of a container, such as a page of a notebook.
 pub const Child = struct { child: Widget };
+/// Which panes of a panedwindow get the extra space (`-stretch`).
+pub const Stretch = enum { always, first, last, middle, never };
+/// A child widget and its options as a pane (`panedwindow add`). A
+/// panedwindow has each option but `weight`; a ttk::panedwindow has only
+/// `weight`.
+pub const PaneAdd = struct {
+    child: Widget,
+    /// The pane goes after this pane, or before it.
+    after: ?Widget = null,
+    before: ?Widget = null,
+    height: ?i32 = null,
+    hide: ?bool = null,
+    /// The smallest size along the orient of the panedwindow.
+    minsize: ?i32 = null,
+    padx: ?i32 = null,
+    pady: ?i32 = null,
+    /// The sides that the child sticks to, such as "nsew".
+    sticky: ?[]const u8 = null,
+    stretch: ?Stretch = null,
+    width: ?i32 = null,
+    /// The share of the pane in a change of the size (ttk).
+    weight: ?i32 = null,
+};
 /// A time in milliseconds.
 pub const Interval = struct { interval: i32 };
 /// An amount, as of `ttk::progressbar step`.

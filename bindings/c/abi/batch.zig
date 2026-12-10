@@ -94,7 +94,7 @@ extern fn ztk_treeview_delete(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_set_cell(ui: *Ui, u64, *const anyopaque, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_treeview_set_selection(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_treeview_see(ui: *Ui, u64, *const anyopaque) c_int;
-extern fn ztk_panedwindow_add(ui: *Ui, u64, u64) c_int;
+extern fn ztk_panedwindow_add(ui: *Ui, u64, u64, *const anyopaque) c_int;
 extern fn ztk_combobox_set_current(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_progressbar_start(ui: *Ui, u64, i64) c_int;
 extern fn ztk_progressbar_stop(ui: *Ui, u64) c_int;
@@ -1045,9 +1045,9 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 break :r ztk_treeview_see(ui, a[0], @ptrFromInt(a[1]));
             },
             87 => r: {
-                if (a.len < 2) return ui.fail(error.BadArgument);
-                i += 3;
-                break :r ztk_panedwindow_add(ui, a[0], a[1]);
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                break :r ztk_panedwindow_add(ui, a[0], a[1], @ptrFromInt(a[2]));
             },
             88 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);

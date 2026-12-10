@@ -37,6 +37,7 @@ type (
 	Wrap                  = ztk.Wrap
 	ViewAction            = ztk.ViewAction
 	ScrollUnit            = ztk.ScrollUnit
+	Stretch               = ztk.Stretch
 	Frame                 = ztk.Frame
 	FrameOptions          = ztk.FrameOptions
 	Label                 = ztk.Label
@@ -182,4 +183,9 @@ const (
 	ViewActionScroll   = ztk.ViewActionScroll
 	ScrollUnitUnits    = ztk.ScrollUnitUnits
 	ScrollUnitPages    = ztk.ScrollUnitPages
+	StretchAlways      = ztk.StretchAlways
+	StretchFirst       = ztk.StretchFirst
+	StretchLast        = ztk.StretchLast
+	StretchMiddle      = ztk.StretchMiddle
+	StretchNever       = ztk.StretchNever
 )

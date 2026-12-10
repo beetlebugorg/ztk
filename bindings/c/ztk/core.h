@@ -219,6 +219,13 @@ enum {
     ZTK_SCROLL_UNIT_UNITS = 0,
     ZTK_SCROLL_UNIT_PAGES = 1,
 };
+enum {
+    ZTK_STRETCH_ALWAYS = 0,
+    ZTK_STRETCH_FIRST = 1,
+    ZTK_STRETCH_LAST = 2,
+    ZTK_STRETCH_MIDDLE = 3,
+    ZTK_STRETCH_NEVER = 4,
+};
 
 #ifdef __cplusplus
 }

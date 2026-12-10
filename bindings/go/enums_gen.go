@@ -634,3 +634,50 @@ func scrollUnitOf(i int) ScrollUnit {
 	}
 	return ""
 }
+
+// Stretch is a value of the option of the same name. The empty value keeps
+// the option as it is.
+type Stretch string
+
+// The values of Stretch.
+const (
+	StretchAlways Stretch = "always"
+	StretchFirst  Stretch = "first"
+	StretchLast   Stretch = "last"
+	StretchMiddle Stretch = "middle"
+	StretchNever  Stretch = "never"
+)
+
+// index is the number of v in the C ABI (ZTK_*), and false for
+// the empty value.
+func (v Stretch) index() (int, bool) {
+	switch v {
+	case StretchAlways:
+		return 0, true
+	case StretchFirst:
+		return 1, true
+	case StretchLast:
+		return 2, true
+	case StretchMiddle:
+		return 3, true
+	case StretchNever:
+		return 4, true
+	}
+	return 0, false
+}
+
+func stretchOf(i int) Stretch {
+	switch i {
+	case 0:
+		return StretchAlways
+	case 1:
+		return StretchFirst
+	case 2:
+		return StretchLast
+	case 3:
+		return StretchMiddle
+	case 4:
+		return StretchNever
+	}
+	return ""
+}
