@@ -253,7 +253,7 @@ fn forgetWidget(s: *Widget) void {
         e.managed = false;
     }
     if (s.manager == &manager) s.manager = null;
-    s.mapped = false;
+    layout.setMapped(s, false);
 }
 
 fn forgetAtDelete(s: *Widget) void {
@@ -274,7 +274,7 @@ fn release(w: *Widget) void {
     for (c.list.items) |s| {
         entryOf(s).?.managed = false;
         s.manager = null;
-        s.mapped = false;
+        layout.setMapped(s, false);
     }
     c.list.deinit(w.app.gpa);
     w.app.gpa.destroy(c);

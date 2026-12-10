@@ -64,7 +64,7 @@ pub const specs = [_]Spec{
     .{ .name = "-opaqueresize", .db_name = "opaqueResize", .db_class = "OpaqueResize", .type = .boolean, .default = "1" },
     .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "horizontal", .words = &orient_words },
     .{ .name = "-proxybackground", .db_name = "proxyBackground", .db_class = "ProxyBackground", .type = .color, .allow_empty = true },
-    .{ .name = "-proxyborderwidth", .db_name = "proxyBorderWidth", .db_class = "ProxyBorderWidth", .type = .pixels, .default = "2" },
+    .{ .name = "-proxyborderwidth", .db_name = "proxyBorderWidth", .db_class = "ProxyBorderWidth", .type = .pixels, .keep_text = true, .default = "2" },
     .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-sashcursor", .db_name = "sashCursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
@@ -121,6 +121,10 @@ const Pane = struct {
     width_text: []u8 = &.{},
     height_text: []u8 = &.{},
     hide: bool = false,
+    /// `-after` and `-before`: a pane of the same window, or null. Stored as in
+    /// tkPanedWindow.c, ConfigurePanes, so that `paneconfigure` reports them.
+    after: ?*Widget = null,
+    before: ?*Widget = null,
     /// `-weight` of `ttk::panedwindow`.
     weight: i64 = 0,
     /// The size along the axis after a sash move, without the padding, or null.
@@ -245,7 +249,7 @@ fn baseDim(w: *const Widget, p: *const Pane) i32 {
     const hz = horizontal(w);
     if (w.class.ttk) return p.size orelse (if (hz) p.w.req.w else p.w.req.h);
     const content = p.size orelse (if (hz) (p.width orelse p.w.req.w) else (p.height orelse p.w.req.h));
-    return content + 2 * (if (hz) p.padx else p.pady);
+    return @max(content + 2 * (if (hz) p.padx else p.pady), p.minsize);
 }
 
 fn crossDim(w: *const Widget, p: *const Pane) i32 {
@@ -468,6 +472,11 @@ fn forgetPane(w: *Widget, i: usize) void {
     const d = data(w);
     const p = d.panes.orderedRemove(i);
     const c = p.w;
+    // tkPanedWindow.c, Unlink (bug 928413): no pane keeps a -after or -before of a window that leaves.
+    for (d.panes.items) |q| {
+        if (q.after == c) q.after = null;
+        if (q.before == c) q.before = null;
+    }
     if (c.manager == &manager) {
         c.manager = null;
         c.manager_data = null;
@@ -675,6 +684,16 @@ fn hitAt(w: *const Widget, x: i32, y: i32) ?Hit {
     const g = sashGeo(w);
     const hz = horizontal(w);
     if (d.panes.items.len < 2) return null;
+    if (!w.class.ttk) {
+        // tkPanedWindow.c, PanedWindowIdentifyCoords: along the sash the point
+        // lies in [bd, size - bd], both ends in. The range along the axis
+        // is the slot of the sash; Tk ends it at the handle, which differs
+        // only when -handlesize is larger than -sashwidth.
+        const size = if (w.mapped) w.geom else geom.Rect{ .x = 0, .y = 0, .w = w.req.w, .h = w.req.h };
+        const cross = if (hz) y else x;
+        const b = bw(w);
+        if (cross < b or cross > (if (hz) size.h else size.w) - b) return null;
+    }
     for (d.panes.items[0 .. d.panes.items.len - 1], 0..) |p, i| {
         if (p.hide) continue;
         if (w.class.ttk) {
@@ -683,10 +702,15 @@ fn hitAt(w: *const Widget, x: i32, y: i32) ?Hit {
             if (v >= at and v < at + ttkSash(w)) return .{ .index = i, .handle = false };
             continue;
         }
-        if (flag(w, "-showhandle") and x >= p.handle[0] and x <= p.handle[0] + g.handle and y >= p.handle[1] and y <= p.handle[1] + g.handle) return .{ .index = i, .handle = true };
+        // The sash and its padding fill the slot. Inside it, the handle is
+        // a range of the other axis.
         const v = if (hz) x else y;
-        const at = if (hz) p.sash[0] else p.sash[1];
-        if (v >= at and v <= at + @max(g.width, if (flag(w, "-showhandle")) g.handle else 0)) return .{ .index = i, .handle = false };
+        const cross = if (hz) y else x;
+        const start = (if (hz) p.sash[0] else p.sash[1]) - g.sash_off;
+        if (v < start or v > start + g.slot) continue;
+        const hc = if (hz) p.handle[1] else p.handle[0];
+        const on_handle = flag(w, "-showhandle") and cross >= hc and cross <= hc + g.handle;
+        return .{ .index = i, .handle = on_handle };
     }
     return null;
 }
@@ -853,6 +877,8 @@ fn parsePix(it: *ztcl.Interp, app: *App, text: []const u8) ztcl.Error!i32 {
 const PaneOpts = struct {
     after: ?*Widget = null,
     before: ?*Widget = null,
+    after_set: bool = false,
+    before_set: bool = false,
     height: ?[]const u8 = null,
     width: ?[]const u8 = null,
     hide: ?bool = null,
@@ -873,6 +899,17 @@ fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     return found orelse it.fail("unknown option \"{s}\"", .{name});
 }
 
+/// The stretch word for a text: a full word or a unique prefix.
+fn stretchWord(text: []const u8) ?Stretch {
+    if (text.len == 0) return null;
+    var found: ?Stretch = null;
+    for (stretch_words) |wd| if (std.mem.startsWith(u8, wd, text)) {
+        if (found != null) return null;
+        found = std.meta.stringToEnum(Stretch, wd);
+    };
+    return found;
+}
+
 fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!PaneOpts {
     const app = w.app;
     var o: PaneOpts = .{};
@@ -885,7 +922,15 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
         switch (k) {
             0, 1 => {
                 const ref: ?*Widget = if (text.len == 0) null else app.find(text) orelse return it.fail("bad window path name \"{s}\"", .{text});
-                if (k == 0) o.after = ref else o.before = ref;
+                // tkPanedWindow.c, ConfigurePanes: a -after or -before window must be a pane.
+                if (ref) |r| if (indexOf(data(w), r) == null) return options.failCode(it, "TK PANEDWINDOW UNMANAGED", null, "window \"{s}\" is not managed by {s}", .{ text, w.path });
+                if (k == 0) {
+                    o.after = ref;
+                    o.after_set = true;
+                } else {
+                    o.before = ref;
+                    o.before_set = true;
+                }
             },
             2 => o.height = text,
             3 => o.hide = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text}),
@@ -893,7 +938,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
             5 => o.padx = try parsePix(it, app, text),
             6 => o.pady = try parsePix(it, app, text),
             7 => o.sticky = try parseSticky(it, text),
-            8 => o.stretch = std.meta.stringToEnum(Stretch, text) orelse return it.fail("bad stretch \"{s}\": must be always, first, last, middle, or never", .{text}),
+            8 => o.stretch = stretchWord(text) orelse return it.fail("bad stretch \"{s}\": must be always, first, last, middle, or never", .{text}),
             9 => o.width = text,
             else => unreachable,
         }
@@ -921,6 +966,8 @@ fn applyPaneOpts(w: *Widget, p: *Pane, o: PaneOpts) !void {
     if (o.pady) |v| p.pady = @max(v, 0);
     if (o.sticky) |v| p.sticky = v;
     if (o.stretch) |v| p.stretch = v;
+    if (o.after_set) p.after = o.after;
+    if (o.before_set) p.before = o.before;
     if (o.hide) |v| p.hide = v;
     if (o.width) |t| {
         try setText(app, &p.width_text, &p.width, t);
@@ -948,7 +995,8 @@ fn reorder(w: *Widget, p: *Pane, o: PaneOpts) void {
 
 fn paneText(a: std.mem.Allocator, p: *const Pane, k: usize) ![]const u8 {
     return switch (k) {
-        0, 1 => "",
+        0 => if (p.after) |r| r.path else "",
+        1 => if (p.before) |r| r.path else "",
         2 => p.height_text,
         3 => if (p.hide) "1" else "0",
         4 => try std.fmt.allocPrint(a, "{d}", .{p.minsize}),
@@ -1008,8 +1056,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
                 try checkPane(it, w, c);
             }
             var last: ?*Widget = null;
-            for (argv[2..n]) |v| {
+            for (argv[2..n], 0..) |v, vi| {
                 const c = app.find(try it.str(v)).?;
+                // tkPanedWindow.c, ConfigurePanes: a window that the command names again is set one time.
+                var dup = false;
+                for (argv[2..][0..vi]) |u| if (app.find(try it.str(u)).? == c) {
+                    dup = true;
+                };
+                if (dup) continue;
                 var opts = o;
                 // The windows of one command go in order after the first.
                 if (last) |l| {
@@ -1020,7 +1074,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
                     const at = d.panes.items.len;
                     break :blk try manage(w, c, at);
                 };
-                try applyPaneOpts(w, p, opts);
+                try applyPaneOpts(w, p, o);
                 try d.panes.ensureUnusedCapacity(app.gpa, 1);
                 reorder(w, p, opts);
                 last = c;
@@ -1043,6 +1097,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         4 => {
             if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});
             _ = layout.run(w.toplevel());
+            // An unmapped panedwindow shows the sashes of the sizes that its panes ask for.
+            // Lay out at the requested size, the size that hitAt uses, and restore the size.
+            if (!w.mapped) {
+                const saved = w.geom;
+                measure(w);
+                w.geom = .{ .x = 0, .y = 0, .w = w.req.w, .h = w.req.h };
+                arrange(w);
+                w.geom = saved;
+            }
             const hit = hitAt(w, @intCast(std.math.clamp(try it.int(argv[2]), -1 << 24, 1 << 24)), @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24))) orelse return Value.empty;
             const items = [_]Value{ .{ .int = @intCast(hit.index) }, .{ .str = if (hit.handle) "handle" else "sash" } };
             return try ztcl.value.newList(a, &items);
@@ -1060,15 +1123,19 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             if (argv.len < 3) return it.fail("wrong # args: should be \"{s} paneconfigure pane ?option? ?value option value ...?\"", .{w.path});
             const path = try it.str(argv[2]);
             const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-            const i = indexOf(d, c) orelse return it.fail("not managed by this window", .{});
-            const p = d.panes.items[i];
+            // tkPanedWindow.c, PanedWindowWidgetObjCmd: a query of a window that
+            // this panedwindow does not manage is empty. A set takes the window.
+            const found = indexOf(d, c);
+            if (found == null and argv.len <= 4) return Value.empty;
+            const o = if (argv.len > 4) try parsePaneOpts(it, w, argv[3..]) else PaneOpts{};
+            if (found == null) try checkPane(it, w, c);
+            const p = if (found) |i| d.panes.items[i] else try manage(w, c, d.panes.items.len);
             if (argv.len == 3) {
                 var out: [pane_opts.len]Value = undefined;
                 for (&out, 0..) |*slot, j| slot.* = try paneEntry(it, p, j);
                 return try ztcl.value.newList(a, &out);
             }
             if (argv.len == 4) return try paneEntry(it, p, try optIndex(it, try it.str(argv[3])));
-            const o = try parsePaneOpts(it, w, argv[3..]);
             try applyPaneOpts(w, p, o);
             try d.panes.ensureUnusedCapacity(app.gpa, 1);
             reorder(w, p, o);

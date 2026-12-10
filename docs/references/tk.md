@@ -83,3 +83,6 @@ The tests of `ttk/ttk.test` give the messages. The order of the checks and the `
 ## The combobox
 
 The command `current` of `ttk::combobox` follows `ComboboxCurrentCommand` in `generic/ttk/ttkEntry.c` of Tk 8.6.16: the name `end`, or a unique prefix of it, is the last index; an empty list gives `index "end" out of range`; the codes are `TTK COMBOBOX IDX_VALUE` and `TTK COMBOBOX IDX_RANGE`. The option `-values` is checked as a list when it is set, as Tk does with `Tcl_ListObjLength`; a bad text leaves the old value.
+## panedwindow
+
+The pane order, the `-after` and `-before` options, the check of a duplicate window in `add`, the error code `TK PANEDWINDOW UNMANAGED`, and the hit test of `identify` follow the C code of Tk at `core-8-6-16`: `tkPanedWindow.c` (`ConfigurePanes`, `Unlink`, and `PanedWindowIdentifyCoords`). ztk writes the same rules in Zig; it does not copy the code.
