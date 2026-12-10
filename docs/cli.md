@@ -9,6 +9,7 @@ This page has each form of the command line of `ztk`: the flags of a run, `ztk b
 ```text
 usage: ztk [flags] script.tcl [arguments]
        ztk [flags]                                         on a terminal: an empty window and the shell of ztcl, with Tk
+       ztk [flags] < commands                              with no terminal: the commands come on stdin, as in wish
        ztk [flags] app.wasm                                a WebAssembly app with the interface tk
        ztk [flags] https://HOST/app.wasm                   the same from a URL, in a sandbox with no capability
        ztk bundle -o Name.app [options] main.tcl [files]   (ztk bundle for its options)
@@ -23,7 +24,8 @@ usage: ztk [flags] script.tcl [arguments]
        ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
        ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
        ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
-  --headless               use the headless backend and the CPU renderer
+  --headless               use the headless backend and the CPU renderer; on Linux, the apps with the same
+                           folder in ZTK_HEADLESS_DISPLAY share one display: selections, send, and winfo interps
   --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
   --mcp-window             show the window (empty with no script) and serve the same tools on stdin and stdout
   --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
@@ -68,6 +70,8 @@ usage: ztk [flags] script.tcl [arguments]
   --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
   version, --version       print the version, the Tcl release, the target, the build mode, and the commit
   --help, -h               print this text
+  -name NAME               the name of the app (tk appname) and of the class of ".", as in wish
+  -geometry GEOMETRY       the geometry of ".", as in wish
   -help                    print the options of Tk's command line and stop, as wish does
 ```
 

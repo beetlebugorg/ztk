@@ -233,8 +233,8 @@ proc tcltest::configure {args} {}
 proc tcltest::verbose {args} {}
 proc tcltest::DebugPuts {level string} {}
 # constraints.tcl starts a second wish through a pipeline to test the
-# display (`setupbg`). The runs start no child process, so that step
-# runs in a catch, and a test that calls `setupbg` fails.
+# display (`setupbg`). With no program for it, that step runs in a
+# catch, and a test that calls `setupbg` fails.
 proc tcltest::loadTestedCommands {args} {
     set f [open [file join [pwd] constraints.tcl]]
     set text [read $f]
@@ -245,10 +245,13 @@ proc tcltest::loadTestedCommands {args} {
     }
     uplevel #0 $text
 }
-# The interpreter of a child process: the ztk program of the run, as
-# `exec [interpreter] -help` of main.test needs. The constraint stdio is
-# false: no test runs a script in a child ztk through a pipe.
-proc tcltest::interpreter {args} { return [info nameofexecutable] }
+# The interpreter of a child process: the program of tksuite.tcl, ztk
+# with the flags of the run on the same headless display. The constraint
+# stdio is false.
+proc tcltest::interpreter {args} {
+    if {[info exists ::env(ZTK_TEST_INTERPRETER)]} {return $::env(ZTK_TEST_INTERPRETER)}
+    return [info nameofexecutable]
+}
 proc tcltest::temporaryDirectory {args} { return [pwd] }
 proc tcltest::testsDirectory {args} { return [pwd] }
 proc tcltest::workingDirectory {args} { return [pwd] }

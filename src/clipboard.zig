@@ -200,3 +200,95 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
     }
 }
+
+// ---- A shared display (platform.Shared) ----
+
+const platform = @import("platform/platform.zig");
+
+/// `ztk::priv::display SUB ...`: the parts of `selection`, `send`, `tk
+/// appname`, and `winfo interps` that ask the other apps of a shared
+/// display (src/library/tk.tcl). `on` gives 0 with no shared display.
+pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len < 2) return it.wrongArgs("ztk::priv::display sub ?arg ...?");
+    const app = App.of(it);
+    const sub = try it.str(argv[1]);
+    if (std.mem.eql(u8, sub, "on")) return .{ .int = @intFromBool(app.shared_display != null) };
+    const sh = app.shared_display orelse return it.fail("no shared display", .{});
+    const a = it.alloc();
+    var args: [3][]const u8 = undefined;
+    for (argv[2..@min(argv.len, 5)], 0..) |v, i| args[i] = try it.str(v);
+    const n = argv.len - 2;
+    if (std.mem.eql(u8, sub, "register") and n == 1) {
+        const name = sh.vt.register(sh.ctx, args[0]) catch |e| return it.fail("{s}", .{@errorName(e)});
+        return .{ .str = try a.dupe(u8, name) };
+    } else if (std.mem.eql(u8, sub, "names") and n == 0) {
+        const names = sh.vt.names(sh.ctx, a) catch |e| return it.fail("{s}", .{@errorName(e)});
+        const vs = try a.alloc(Value, names.len);
+        for (names, vs) |s, *v| v.* = .{ .str = s };
+        return ztcl.value.newList(a, vs);
+    } else if ((std.mem.eql(u8, sub, "own") or std.mem.eql(u8, sub, "clear")) and n == 1) {
+        const f = if (sub[0] == 'o') sh.vt.own else sh.vt.clear;
+        f(sh.ctx, args[0]) catch |e| return it.fail("{s}", .{@errorName(e)});
+        return Value.empty;
+    } else if (std.mem.eql(u8, sub, "get") and n == 2) {
+        const r = (sh.vt.get(sh.ctx, a, args[0], args[1]) catch return Value.empty) orelse return Value.empty;
+        return resultList(a, r);
+    } else if (std.mem.eql(u8, sub, "send") and n == 3) {
+        const wait = !std.mem.eql(u8, args[2], "0");
+        const r = (sh.vt.send(sh.ctx, a, args[0], args[1], wait) catch |e| return it.fail("{s}", .{@errorName(e)})) orelse return Value.empty;
+        return resultList(a, r);
+    }
+    return it.fail("bad call of ztk::priv::display {s}", .{sub});
+}
+
+/// {0 VALUE} or {1 MESSAGE INFO CODE}.
+fn resultList(a: std.mem.Allocator, r: platform.SharedResult) !Value {
+    if (r.ok) return ztcl.value.newList(a, &.{ .{ .int = 0 }, .{ .str = r.data } });
+    return ztcl.value.newList(a, &.{ .{ .int = 1 }, .{ .str = r.data }, .{ .str = r.info }, .{ .str = r.code } });
+}
+
+/// The callbacks of the app for the requests of the other apps. Each runs
+/// a proc of `::ztk::priv::display` that gives {0 VALUE} or {1 MESSAGE
+/// INFO CODE}.
+pub fn sharedHost(app: *App) platform.SharedHost {
+    return .{ .ctx = app, .get = hostGet, .lost = hostLost, .send = hostSend };
+}
+
+fn hostCall(app: *App, a: std.mem.Allocator, words: []const Value) platform.SharedResult {
+    const it = app.it;
+    const fail: platform.SharedResult = .{ .ok = false, .data = "the app gave no answer" };
+    const call = ztcl.value.newList(it.alloc(), words) catch return fail;
+    const v = it.eval(it.str(call) catch return fail) catch return fail;
+    const l = it.list(v) catch return fail;
+    if (l.len < 2) return fail;
+    const dup = struct {
+        fn f(it2: *ztcl.Interp, a2: std.mem.Allocator, x: Value) []const u8 {
+            return a2.dupe(u8, it2.str(x) catch "") catch "";
+        }
+    }.f;
+    const ok = std.mem.eql(u8, it.str(l[0]) catch "1", "0");
+    if (ok) return .{ .ok = true, .data = dup(it, a, l[1]) };
+    return .{
+        .ok = false,
+        .data = dup(it, a, l[1]),
+        .info = if (l.len > 2) dup(it, a, l[2]) else "",
+        .code = if (l.len > 3) dup(it, a, l[3]) else "",
+    };
+}
+
+fn hostGet(ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) platform.SharedResult {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    return hostCall(app, a, &.{ .{ .str = "::ztk::priv::display::Get" }, .{ .str = sel }, .{ .str = typ } });
+}
+
+fn hostLost(ctx: *anyopaque, sel: []const u8) void {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    var arena = std.heap.ArenaAllocator.init(app.gpa);
+    defer arena.deinit();
+    _ = hostCall(app, arena.allocator(), &.{ .{ .str = "::ztk::priv::display::Lost" }, .{ .str = sel } });
+}
+
+fn hostSend(ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) platform.SharedResult {
+    const app: *App = @ptrCast(@alignCast(ctx));
+    return hostCall(app, a, &.{ .{ .str = "::ztk::priv::display::Send" }, .{ .str = script } });
+}

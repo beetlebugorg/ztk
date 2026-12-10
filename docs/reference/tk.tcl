@@ -41,7 +41,7 @@ command tk {
             At the start the name is the name of the script file, as in wish: the last name of its path, with no extension on Windows (`editor` for `C:\apps\editor.tcl`, `editor.tcl` on Linux and macOS). With no script, it is `ztk`. With NEWNAME, sets the name and gives it.
         }
         returns {The name of the app.}
-        difference {ztk does not make the name unique among the apps of the display, and `send` reaches only the app of the caller.}
+        difference {Only on a shared headless display (`ZTK_HEADLESS_DISPLAY`, Linux) does ztk make the name unique among the apps, with ` #2` and so on, and does `send` reach the other apps. On each other display `send` reaches only the app of the caller.}
         example {tk appname editor} editor
         example {tk appname editor; tk appname} editor
         error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} NONE

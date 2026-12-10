@@ -578,7 +578,13 @@ namespace eval ::tk {
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
     if {[llength $args] > 1} {return -code error "wrong # args: should be \"tk appname ?newName?\""}
-    if {[llength $args] == 1} {set tkstate(appname) [lindex $args 0]}
+    if {[llength $args] == 1} {
+        set name [lindex $args 0]
+        # On a shared display the name is ` #2` and so on when another
+        # app has it, as in Tk.
+        if {[::ztk::priv::display on]} {set name [::ztk::priv::display register $name]}
+        set tkstate(appname) $name
+    }
     return $tkstate(appname)
 }
 
@@ -795,6 +801,7 @@ proc ::ztk::priv::writebinary {path data} {
 # message of wish for an application that is not on the display. An
 # option can have a short form of two or more characters, as in wish.
 proc ::send {args} {
+    set async 0
     set n [llength $args]
     set i 0
     while {$i < $n} {
@@ -804,6 +811,7 @@ proc ::send {args} {
             incr i
             break
         } elseif {$len >= 2 && [string equal -length $len $a -async]} {
+            set async 1
             incr i
         } elseif {$len >= 2 && [string equal -length $len $a -displayof] && $i + 1 < $n} {
             set w [lindex $args $i+1]
@@ -821,6 +829,16 @@ proc ::send {args} {
             "wrong # args: should be \"send ?-option value ...? interpName arg ?arg ...?\""
     }
     set name [lindex $args $i]
+    if {$name ne [tk appname] && [::ztk::priv::display on]} {
+        set r [::ztk::priv::display send $name [concat {*}[lrange $args $i+1 end]] [expr {!$async}]]
+        if {[llength $r] == 0} {
+            return -code error -errorcode [list TK LOOKUP APPLICATION $name] \
+                "no application named \"$name\""
+        }
+        lassign $r code value info ecode
+        if {$code} {return -code error -errorinfo $info -errorcode $ecode $value}
+        return $value
+    }
     if {$name ne [tk appname]} {
         return -code error -errorcode [list TK LOOKUP APPLICATION $name] \
             "no application named \"$name\""
@@ -1108,6 +1126,36 @@ proc ::ztk::priv::sel::entryLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }
 
+# The answers to the other apps of a shared display (`sharedHost` of
+# src/clipboard.zig): {0 VALUE} or {1 MESSAGE INFO CODE}.
+namespace eval ::ztk::priv::display {}
+proc ::ztk::priv::display::Get {s t} {
+    set w [::ztk::priv::sel::Owner $s]
+    if {$w eq ""} {return [list 1 "$s selection doesn't exist" {} {TK SELECTION NONE}]}
+    if {[catch {::ztk::priv::sel::Fetch $w $s $t} r o]} {
+        return [list 1 $r [dict get $o -errorinfo] [dict get $o -errorcode]]
+    }
+    return [list 0 $r]
+}
+proc ::ztk::priv::display::Lost {s} {
+    variable ::ztk::priv::sel::owner
+    variable ::ztk::priv::sel::lost
+    if {![info exists owner($s)]} {return {0 {}}}
+    unset owner($s)
+    if {[info exists lost($s)] && $lost($s) ne ""} {
+        set cmd $lost($s)
+        unset lost($s)
+        catch {uplevel #0 $cmd}
+    }
+    return {0 {}}
+}
+proc ::ztk::priv::display::Send {script} {
+    if {[catch {uplevel #0 $script} r o]} {
+        return [list 1 $r [dict get $o -errorinfo] [dict get $o -errorcode]]
+    }
+    return [list 0 $r]
+}
+
 proc ::selection {args} {
     variable ::ztk::priv::sel::owner
     variable ::ztk::priv::sel::lost
@@ -1143,6 +1191,7 @@ proc ::selection {args} {
             set owner($s) $w
             set ::ztk::priv::sel::oserial($s) [::ztk::priv::sel::serial $w]
             set lost($s) [dict get $o -command]
+            if {[::ztk::priv::display on]} {::ztk::priv::display own $s}
             return
         }
         clear {
@@ -1153,6 +1202,7 @@ proc ::selection {args} {
             if {[llength $args] == 1} {dict set o -displayof [lindex $args 0]}
             ::ztk::priv::sel::Window [dict get $o -displayof]
             set s [dict get $o -selection]
+            if {[::ztk::priv::display on]} {::ztk::priv::display clear $s}
             if {[info exists owner($s)]} {
                 unset owner($s)
                 if {[info exists lost($s)] && $lost($s) ne ""} {
@@ -1193,6 +1243,13 @@ proc ::selection {args} {
             if {$t eq ""} {set t STRING}
             set w [::ztk::priv::sel::Owner $s]
             if {$w ne ""} {return [::ztk::priv::sel::Fetch $w $s $t]}
+            if {[::ztk::priv::display on]} {
+                set r [::ztk::priv::display get $s $t]
+                if {[llength $r] && [lindex $r 0] == 0} {return [lindex $r 1]}
+                if {[llength $r]} {
+                    return -code error -errorcode {TK SELECTION NONE} "$s selection doesn't exist or form \"$t\" not defined"
+                }
+            }
             if {$s eq "CLIPBOARD"} {return [clipboard get -type $t]}
             return -code error -errorcode {TK SELECTION NONE} "$s selection doesn't exist or form \"$t\" not defined"
         }

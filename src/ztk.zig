@@ -17,6 +17,8 @@ pub const event = @import("base/event.zig");
 pub const keysym = @import("base/keysym.zig");
 pub const platform = @import("platform/platform.zig");
 pub const headless = @import("platform/headless.zig");
+/// The shared display of headless apps on Linux (ZTK_HEADLESS_DISPLAY).
+pub const hdisplay = @import("platform/hdisplay.zig");
 /// True on the one system that has the framebuffer and the event devices.
 pub const direct_enabled = @import("builtin").os.tag == .linux;
 pub const fbdev = if (direct_enabled) @import("platform/fbdev.zig") else struct {};
@@ -442,6 +444,7 @@ test {
         if (@import("builtin").os.tag == .linux) {
             _ = @import("platform/dbus.zig");
             _ = @import("platform/portal.zig");
+            _ = @import("platform/hdisplay.zig");
             _ = @import("platform/sni.zig");
             _ = @import("platform/dbusmenu.zig");
             _ = @import("platform/launcher.zig");

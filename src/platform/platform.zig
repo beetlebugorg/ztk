@@ -1361,3 +1361,53 @@ pub const Platform = struct {
         return .{ .ctx = @constCast(p), .now = clockNow, .wait = clockWait };
     }
 };
+
+/// The answer of a request to another app of a shared display, in memory
+/// of the allocator that the caller gives: the value, or the message, the
+/// error info, and the error code of an error.
+pub const SharedResult = struct {
+    ok: bool,
+    data: []const u8,
+    info: []const u8 = "",
+    code: []const u8 = "",
+};
+
+/// The callbacks of the app on a shared display, for the requests of the
+/// other apps.
+pub const SharedHost = struct {
+    ctx: *anyopaque,
+    /// The value of the type TYPE of the selection SELECTION, which the
+    /// app owns.
+    get: *const fn (ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) SharedResult,
+    /// Another app took the selection, or cleared it.
+    lost: *const fn (ctx: *anyopaque, sel: []const u8) void,
+    /// The result of a script that another app sends.
+    send: *const fn (ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) SharedResult,
+};
+
+/// A display that several apps share, as apps share an X server: the
+/// names of the apps for `send` and `winfo interps`, and the owners of
+/// the selections. The headless backend has one on Linux when
+/// ZTK_HEADLESS_DISPLAY names a folder (platform/hdisplay.zig).
+pub const Shared = struct {
+    ctx: *anyopaque,
+    vt: *const VTable,
+
+    pub const VTable = struct {
+        /// Answers the requests that wait.
+        serve: *const fn (ctx: *anyopaque) void,
+        /// Gives the app the name, or the name with ` #2`, ` #3`, and so on.
+        register: *const fn (ctx: *anyopaque, want: []const u8) anyerror![]const u8,
+        names: *const fn (ctx: *anyopaque, a: std.mem.Allocator) anyerror![]const []const u8,
+        /// Makes the app the owner of the selection.
+        own: *const fn (ctx: *anyopaque, sel: []const u8) anyerror!void,
+        /// The selection has no owner after it. Another app that owned it
+        /// hears of it.
+        clear: *const fn (ctx: *anyopaque, sel: []const u8) anyerror!void,
+        /// The value of a selection that another app owns, or null.
+        get: *const fn (ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) anyerror!?SharedResult,
+        /// The result of a script in the app with the name, or null when
+        /// no app has it. With `wait` false, an empty result at once.
+        send: *const fn (ctx: *anyopaque, a: std.mem.Allocator, app: []const u8, script: []const u8, wait: bool) anyerror!?SharedResult,
+    };
+};

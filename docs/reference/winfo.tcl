@@ -206,7 +206,7 @@ command winfo {
     subcommand interps {
         synopsis {winfo interps ?-displayof WINDOW?}
         summary {Gives the names of the applications on the display.}
-        description {ztk has no `send`, so the list has only the name of this application.}
+        description {On the headless backend of Linux, the apps with the same folder in `ZTK_HEADLESS_DISPLAY` share one display, and the list has the name of each of them. On each other display the list has only the name of this application.}
         returns {A list of names.}
         example {expr {[winfo name .] in [winfo interps]}} {1}
         error {winfo interps a b} {wrong # args: should be "winfo interps ?-displayof window?"} {TCL WRONGARGS}
