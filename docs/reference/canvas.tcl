@@ -861,7 +861,8 @@ command canvas {
         synopsis {PATHNAME path reverse TAGORID}
         synopsis {PATHNAME path point TAGORID FRACTION ?-canvas?}
         synopsis {PATHNAME path outline TAGORID}
-        summary {Gives the path data of an item, a point along it, or a new path of its outline.}
+        synopsis {PATHNAME path fromtext TAGORID}
+        summary {Gives the path data of an item, a point along it, or a new path of its outline or of its text.}
         description {
             Works on the path data of a `path` item, and on the outline of a `line`, `polygon`, `rectangle`, `oval`, or `arc` item as path data.
 
@@ -870,6 +871,7 @@ command canvas {
             - `reverse` turns each path, line, and polygon of TAGORID the other way. A path keeps its curves.
             - `point` gives the point and the direction, in degrees from the x axis, at the FRACTION of the length of the first item: 0 is its start and 1 its end. With `-canvas`, the point is in canvas space.
             - `outline` makes a new path item for each item of TAGORID with a stroke: the shape of the stroke, filled with its color, and gives the new IDs. The dashes of the stroke are not in it.
+            - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
 
             A text, an image, a bitmap, or a window item has no path data: `data`, `flatten`, and `point` give an empty string.
         }
@@ -885,8 +887,14 @@ command canvas {
             .pd2 create path {M 0 0 h 20 v 20}
             list [.pd2 path point 1 0.25] [.pd2 path point 1 0.75]
         } {{10.0 0.0 0.0} {20.0 10.0 90.0}}
+        example {
+            canvas .pd5
+            .pd5 create text 10 10 -text Hi -anchor nw -fill blue
+            set id [.pd5 path fromtext 1]
+            list [.pd5 type $id] [.pd5 itemcget $id -fill]
+        } {path blue}
         error {canvas .pd3; .pd3 create path {L 1 1}} {bad path data "L 1 1"} {NONE}
-        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, outline, point, or reverse} {NONE}
+        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, fromtext, outline, point, or reverse} {NONE}
     }
 
     subcommand paint {

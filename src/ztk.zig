@@ -520,6 +520,7 @@ test {
         _ = @import("draw/pathdata.zig");
         _ = @import("draw/svg.zig");
         _ = @import("draw/pdf.zig");
+        _ = @import("draw/glyphs.zig");
         _ = @import("draw/draw.zig");
         _ = @import("render/meshgpu.zig");
         _ = @import("canvas/paints.zig");

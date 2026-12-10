@@ -8,7 +8,9 @@
 //! `point` walks the flattened outline to a fraction of its length.
 //! `outline` makes a new path item of the stroke of each item: the
 //! pieces of `strokeInto` of the painter, each one turned the same way,
-//! so the nonzero rule fills their union.
+//! so the nonzero rule fills their union. `fromtext` makes a new path
+//! item of the glyph outlines of each text item (`draw/glyphs.zig`), at
+//! the places of the paint, turned by `-angle`.
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -37,7 +39,7 @@ const strokeInto = @import("painter.zig").strokeInto;
 const default_tolerance = 0.25;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 2) return it.fail("wrong # args: should be \"{s} path data|flatten|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
+    if (args.len < 2) return it.fail("wrong # args: should be \"{s} path data|flatten|fromtext|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     const rest = args[2..];
     const a = it.alloc();
@@ -79,13 +81,19 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             .{ .str = try options.formatDouble(a, r.angle) },
         });
     }
+    if (std.mem.eql(u8, sub, "fromtext")) {
+        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path fromtext tagOrId\"", .{w.path});
+        var ids: std.ArrayListUnmanaged(Value) = .empty;
+        for (try matching(w, it, args[1])) |item| if (try fromText(w, it, item)) |id| try ids.append(a, id);
+        return try ztcl.value.wrapList(a, ids.items);
+    }
     if (std.mem.eql(u8, sub, "outline")) {
         if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path outline tagOrId\"", .{w.path});
         var ids: std.ArrayListUnmanaged(Value) = .empty;
         for (try matching(w, it, args[1])) |item| if (try outline(w, it, item)) |id| try ids.append(a, id);
         return try ztcl.value.wrapList(a, ids.items);
     }
-    return it.fail("bad path command \"{s}\": must be data, flatten, outline, point, or reverse", .{sub});
+    return it.fail("bad path command \"{s}\": must be data, flatten, fromtext, outline, point, or reverse", .{sub});
 }
 
 fn canvasFlag(it: *ztcl.Interp, rest: []const Value) ztcl.Error!bool {
@@ -200,4 +208,47 @@ fn outline(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
         .{ .str = "-fillrule" },   .{ .str = "nonzero" },
     });
     return id;
+}
+
+/// A new path item of the glyph outlines of a text item, in canvas
+/// coordinates, with the fill of the text and no outline. Null for an
+/// item that is not a text, a text with no fill, or a text with no glyph
+/// with an outline (a font of the system).
+fn fromText(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
+    if (item.type != .text) return null;
+    const a = it.alloc();
+    const create = @import("create.zig");
+    const color = try create.itemOptText(item, it, try create.findOpt(it, items.optsOf(item.type), "-fill"));
+    if (color.len == 0) return null;
+    const extent = @import("extent.zig");
+    const draw = @import("../draw/draw.zig");
+    const glyphs = @import("../draw/glyphs.zig");
+    // The layout at the scale 1: a device pixel is a canvas unit.
+    const tc = extent.textLayout(w, item, 1) catch return error.OutOfMemory;
+    _ = extent.itemBox(w, item);
+    const e = item.ex().extent;
+    const c = item.coords();
+    // The turn of `-angle` about the anchor point, as the paint turns it,
+    // then the transform of the item.
+    const r = std.math.degreesToRadians(item.style.attr.angle);
+    const turn = draw.Mat.translate(c[0], c[1]).mul(draw.Mat.rotate(-r)).mul(draw.Mat.translate(-c[0], -c[1]));
+    const t = item.style.attr.transform orelse xform.identity;
+    const m = (draw.Mat{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] }).mul(turn);
+    var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
+    const lh: f64 = @floatFromInt(tc.line_h);
+    const shift = @import("textedit.zig").lineShift;
+    for (tc.runs, 0..) |*run, li| {
+        const ox = e[0] + shift(item, tc, li);
+        const oy = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
+        glyphs.runSegs(a, &out, run, ox, oy, m) catch return error.OutOfMemory;
+    }
+    if (out.items.len == 0) return null;
+    const data = pathdata.format(a, out.items) catch return error.OutOfMemory;
+    return try createItem(w, it, &.{
+        .{ .str = w.path },      .{ .str = "create" },
+        .{ .str = "path" },      .{ .str = data },
+        .{ .str = "-fill" },     .{ .str = color },
+        .{ .str = "-outline" },  .{ .str = "" },
+        .{ .str = "-fillrule" }, .{ .str = "nonzero" },
+    });
 }
