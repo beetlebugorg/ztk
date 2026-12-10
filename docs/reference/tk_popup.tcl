@@ -12,13 +12,11 @@ command tk_popup {
 
         A binding of `<Button-3>` usually calls it with the coordinates of the pointer, `%X` and `%Y`. On a touch screen a long press is a `<Button-3>` event, so the same binding opens the menu.
 
-        With ENTRY, ztk passes the entry to the `post` command of the menu.
+        With ENTRY, ztk passes the entry to the `post` command of the menu, which places ENTRY at X Y, and ENTRY becomes the active entry.
 
         On Windows and macOS, the menu is the popup menu of the platform. The other backends draw the menu with the widgets of ztk.
     }
     returns {An empty string.}
-    difference {With ENTRY, the entry does not become active: `MENU index active` gives `none`. Tk 8.6.16 places the menu so that ENTRY is at X Y, and makes ENTRY active.}
-    difference {A drawn menu after `tk_popup` gives 0 for `winfo ismapped`. In Tk 8.6.16 the posted menu gives 1.}
     difference {An X or a Y that is not an integer gives the `-errorcode` `TCL VALUE NUMBER`. Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     argument MENU {
         type window
