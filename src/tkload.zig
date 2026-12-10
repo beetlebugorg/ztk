@@ -60,11 +60,37 @@ fn loadTk(it: *ztcl.Interp, argv: []const Value, safe_ok: bool) ztcl.Error!Value
     if (file.len != 0 or !(std.ascii.eqlIgnoreCase(pkg, "tk") or std.ascii.eqlIgnoreCase(pkg, "tktest"))) {
         return it.fail("couldn't load file \"{s}\": ztk loads only its own package Tk, as load {{}} Tk", .{file});
     }
-    if (argv.len < 4 or (try it.str(argv[3])).len == 0) return Value.empty;
+    if (argv.len < 4 or (try it.str(argv[3])).len == 0) return loadSelf(it);
     // The argv of the child: an error of `interp eval` (no such child,
     // or no argv) counts as an empty argv.
     const words = [_]Value{ .{ .str = "interp" }, .{ .str = "eval" }, argv[3], .{ .str = "if {[info exists argv]} {set argv}" } };
     const args = it.callWords(&words) catch Value.empty;
+    return loadInto(it, argv[3], args, safe_ok);
+}
+
+/// `load {} Tk` in a child interpreter with no app of its own: the child
+/// gets Tk, as in Tcl, through the app of its parent, so it has no
+/// capability that the parent lacks. In the main interpreter, or in a
+/// child that has Tk, the load does nothing. A safe child gets Tk only
+/// through safe::loadTk.
+fn loadSelf(it: *ztcl.Interp) ztcl.Error!Value {
+    const p = it.parent orelse return Value.empty;
+    if (it.user == null or it.user != p.user) return Value.empty;
+    var it_name: ?[]const u8 = null;
+    var ci = p.children.iterator();
+    while (ci.next()) |e| if (e.value_ptr.*.it == it) {
+        it_name = e.key_ptr.*;
+    };
+    const name = it_name orelse return Value.empty;
+    if (it.is_safe) return it.fail("loading Tk into the safe interpreter \"{s}\" without safe::loadTk is not allowed", .{name});
+    const args = (it.getVarQuiet("::argv") catch null) orelse Value.empty;
+    return loadInto(p, .{ .str = name }, args, false);
+}
+
+/// Loads Tk into the child `target` (a path of interpreters from `it`)
+/// with `args`, the argv of the child.
+fn loadInto(it: *ztcl.Interp, target: Value, args: Value, safe_ok: bool) ztcl.Error!Value {
+    const argv = [_]Value{ .empty, .empty, .empty, target };
     for (try it.list(args)) |w| {
         const s = try it.str(w);
         if (std.mem.eql(u8, s, "--")) break;
