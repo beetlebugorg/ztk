@@ -6,7 +6,9 @@
 //! the close request, the fractional scale, the focus, the clipboard, and
 //! the text of an input method all become events. The color scheme and
 //! the accent color come from the Settings portal on the session bus, and
-//! a `SettingChanged` signal of them gives an `appearance` event.
+//! a `SettingChanged` signal of them gives an `appearance` event. The
+//! font keys of GNOME in the portal give the font render settings
+//! (`fontRender`, ztk#2170); a window gets gray glyphs with no subpixels.
 //!
 //! The main window renders with Vulkan when the compositor lists
 //! XBGR8888 in `zwp_linux_dmabuf_v1` (the events of version 3, or the
@@ -583,6 +585,7 @@ pub const Wayland = struct {
         .windowAction = vWindowAction,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
+        .fontRender = vFontRender,
         .dropTypes = vDropTypes,
         .dragStart = vDragStart,
         .trayCreate = vTrayCreate,
@@ -2476,6 +2479,7 @@ pub const Wayland = struct {
                     .accent => |a| look.accent = a,
                     .contrast => |v| look.contrast = v,
                     .text_scale => |v| look.text_scale = v,
+                    .font => |f| look.font = f.over(look.font),
                 }
                 w.look = look;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
@@ -2635,13 +2639,7 @@ pub const Wayland = struct {
     /// or no key, the light scheme, no accent, and the defaults.
     fn vAppearance(ptr: *anyopaque) plat.Appearance {
         const w = self(ptr);
-        if (!w.look_read) {
-            w.look_read = true;
-            if (w.sessionBus()) |bus| {
-                w.look = portal.appearance(w.gpa, bus);
-                bus.addMatch(portal.setting_rule) catch {};
-            }
-        }
+        w.readLook();
         const l = w.look orelse return .{ .dark = false };
         return .{
             .dark = l.dark,
@@ -2650,6 +2648,24 @@ pub const Wayland = struct {
             .font_scale = @floatCast(l.text_scale orelse 1),
             .reads = .{ .contrast = l.contrast != null, .text_scale = l.text_scale != null },
         };
+    }
+
+    /// Reads the settings of the portal once, and listens for changes.
+    fn readLook(w: *Wayland) void {
+        if (w.look_read) return;
+        w.look_read = true;
+        if (w.sessionBus()) |bus| {
+            w.look = portal.appearance(w.gpa, bus);
+            bus.addMatch(portal.setting_rule) catch {};
+        }
+    }
+
+    /// The font render settings of the font keys of GNOME in the portal.
+    fn vFontRender(ptr: *anyopaque) @import("../text/fontrender.zig").Settings {
+        const w = self(ptr);
+        w.readLook();
+        const l = w.look orelse return .{};
+        return l.font.settings();
     }
 
     // ---- Global shortcuts ----

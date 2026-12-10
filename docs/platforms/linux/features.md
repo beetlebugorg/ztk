@@ -19,7 +19,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Windows | One window for each toplevel | One window for each toplevel |
 | Renderer | Vulkan, or the CPU renderer | The CPU renderer |
 | Scale | The scale of the output, also fractional | `Xft.dpi` of the X resources divided by 96, also fractional |
-| Font anti-aliasing and hinting | No | `Xft/` of XSETTINGS, then `Xft.` of the X resources |
+| Font anti-aliasing and hinting | The font keys of GNOME in the Settings portal | `Xft/` of XSETTINGS, then `Xft.` of the X resources |
 | Menus | Popup surfaces that can go past the window | Inside the window |
 | Clipboard | Yes | Text (`CLIPBOARD`) |
 | Input methods | Yes (`text-input-v3`) | No |
@@ -41,6 +41,14 @@ On X11, ztk follows the font settings of the desktop, also while the app runs. T
 | `Xft/RGBA` | `Xft.rgba` | `rgb`, `bgr`, `vrgb`, or `vbgr`: subpixel glyphs for the order of the stripes of the screen. `none`: gray glyphs. |
 | `Xft/Lcdfilter` | `Xft.lcdfilter` | The filter of the subpixel glyphs: `lcddefault` (when not set), `lcdlight`, `lcdlegacy`, or `lcdnone`. |
 | | `Xft.autohint` | Read, with no effect: each hint of ztk is an autohint. |
+
+In a Wayland session, the same settings come from the Settings portal, with the keys of `org.gnome.desktop.interface`. A change applies at once:
+
+| Key | Effect |
+|---|---|
+| `font-antialiasing` | `none`: no anti-aliasing. `grayscale`: gray glyphs. `rgba`: subpixel glyphs where the window can show them, else gray glyphs. |
+| `font-hinting` | `none`, `slight`, `medium`, or `full`: the hint styles above. |
+| `font-rgba-order` | The order of the subpixels for `rgba`: `rgb` (when not set), `bgr`, `vrgb`, or `vbgr`. |
 
 With no setting, ztk draws the glyphs with anti-aliasing and with no hinting. For example, run `xrdb -merge` with the line `Xft.hintstyle: hintslight` and the text of each window changes at once.
 
