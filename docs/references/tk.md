@@ -8,7 +8,7 @@ Tk, John Ousterhout and the Tcl Core Team. https://www.tcl-lang.org/ and https:/
 
 **License:** Tcl/Tk License (BSD style), in the file `license.terms` of the Tk source.
 
-**How ztk uses it:** the manual pages `doc/*.n` define the commands, the options, the algorithms of the geometry managers, and the rules of `bind`. The authors run `wish` 8.6.16 to get the exact results and error messages. The authors do not read the C source or the Tcl library scripts of Tk for an implementation, and copy no code and no default binding script.
+**How ztk uses it:** the manual pages `doc/*.n` define the commands, the options, the algorithms of the geometry managers, and the rules of `bind`. The authors run `wish` 8.6.16 to get the exact results and error messages. The authors read the C source of Tk only for a rule that the tests and the manual pages leave open, and the sections below name each file and function that they read. They copy no code and no default binding script.
 
 ## Tk 9.1: the manual pages and the test results
 
@@ -52,7 +52,7 @@ ztcl. https://github.com/beetlebugorg/ztcl
 
 ## The grid algorithm
 
-The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the rules for weights, uniform groups, and the minimum size. The rules that the page leaves open (the rounding of space, the order of spans, the pad of an empty line) come from runs of `wish` 8.6.16 and from `tools/oracle-grid.tcl`. The authors did not read `tkGrid.c`.
+The section "THE GRID ALGORITHM" of `doc/grid.n` gives the three steps and the rules for weights, uniform groups, and the minimum size. The rules that the page leaves open (the rounding of space, the order of spans, the pad of an empty line) come from runs of `wish` 8.6.16 and from `tools/oracle-grid.tcl`. For the algorithm the authors did not read `tkGrid.c`. They read its function `ConfigureContent` for the check of a management loop (the table below).
 
 ## The spinbox step and the -values check
 
@@ -87,6 +87,8 @@ For some fixes of the Tk suite, the authors read functions of the C source of Tk
 | `generic/ttk/ttkLayout.c`: `Ttk_ParseLayoutTemplate`, `Ttk_NodeSize`, `Ttk_NodeListSize` | The options and errors of a layout, and the sums of the sizes of its nodes by side | `src/ttk/layoutsize.zig` (#2045) |
 | `macosx/tkMacOSXDialog.c`: `FontchooserConfigureCmd` | The order of the options of `tk fontchooser configure` and its errors | `src/library/tk.tcl` (#2050) |
 | `generic/ttk/ttkFrame.c`: `LabelframePlaceContent`, `RaiseLabelWidget`, `LabelframeConfigure`; `generic/ttk/ttkManager.c`: `Ttk_Maintainable` | The label widget of a labelframe as managed content, its place in the stacking order, and the check of `-labelwidget` | `src/widgets/labelframe.zig`, `src/options.zig` |
+| `generic/tkPlace.c`: `ConfigureContent`; `generic/tkPack.c`: `PackAfter`; `generic/tkGrid.c`: `ConfigureContent`; `generic/tkInt.h`: `TkGetContainer` | The chain of containers that the check of a management loop walks for `place`, `pack`, and `grid`: the container of `-in`, or else the parent, up to a toplevel | `src/layout.zig` (`wouldLoop`), `src/tests/pack.zig` |
+| `generic/tkFrame.c`: `ComputeFrameGeometry` | The border of a labelframe beside its label widget, from the size of the label widget | `src/widgets/labelframe.zig` |
 | `unix/tkUnixEmbed.c`: `TkpUseWindow`; `generic/tkFrame.c`: `CreateFrame` | The checks of the window of `-use` and their order | `src/widgets/frame.zig` |
 | `generic/ttk/ttkNotebook.c`: `FindTabIndex`, `GetTabIndex`, `NotebookInsertCommand`, `SelectTab`; `generic/ttk/ttkManager.c`: `Ttk_GetContentIndexFromObj`, `Ttk_PlaceContent` | The forms of a tab index and their errors, `insert` with an index, and the page that `select` maps at once | `src/ttk/notebook.zig` |
 ## ttk widget checks at construction and configure
