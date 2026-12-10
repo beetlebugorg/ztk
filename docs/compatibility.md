@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,248 of the tests do not apply to ztk. Of the 8,974 tests that apply, 8,778 pass (97.8 %) and 196 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `e17a1c8b`. 1,248 of the tests do not apply to ztk. Of the 8,974 tests that apply, 8,779 pass (97.8 %) and 195 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,974 | 87.8 % |
-| Pass | 8,778 | 85.9 % |
-| Open | 196 | 1.9 % |
+| Pass | 8,779 | 85.9 % |
+| Open | 195 | 1.9 % |
 | Do not apply | 1,248 | 12.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,778 |
-| Bug | Yes | A bug in ztk. | 178 |
+| Pass | Yes | The test passes. | 8,779 |
+| Bug | Yes | A bug in ztk. | 177 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 17 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 1 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 453 |
@@ -35,7 +35,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 326 | 302 | 14 | 10 | 0 | 92.6 % |
-| Text | 8 | 1,723 | 1,668 | 55 | 0 | 0 | 96.8 % |
+| Text | 8 | 1,723 | 1,669 | 54 | 0 | 0 | 96.9 % |
 | Menus | 5 | 815 | 803 | 11 | 1 | 0 | 98.5 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
 | ttk widgets | 17 | 488 | 483 | 3 | 2 | 0 | 99.0 % |
@@ -73,7 +73,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `ttk/notebook.test` | ttk widgets | 58 | 57 | 1 | 0 | 0 | 98.3 % |
 | `canvImg.test` | Canvas | 84 | 83 | 1 | 0 | 0 | 98.8 % |
 | `font.test` | Fonts | 258 | 256 | 2 | 0 | 0 | 99.2 % |
-| `textIndex.test` | Text | 148 | 147 | 1 | 0 | 0 | 99.3 % |
 | `frame.test` | Buttons, scales, and other classic widgets | 173 | 172 | 1 | 0 | 0 | 99.4 % |
 | `textTag.test` | Text | 175 | 174 | 1 | 0 | 0 | 99.4 % |
 | `pack.test` | Geometry managers | 192 | 191 | 1 | 0 | 0 | 99.5 % |
@@ -133,6 +132,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `spinbox.test` | Entry and spinbox | 291 | 291 | 0 | 0 | 0 | 100.0 % |
 | `textBTree.test` | Text | 138 | 138 | 0 | 0 | 0 | 100.0 % |
 | `textImage.test` | Text | 25 | 25 | 0 | 0 | 0 | 100.0 % |
+| `textIndex.test` | Text | 148 | 148 | 0 | 0 | 0 | 100.0 % |
 | `ttk/checkbutton.test` | ttk widgets | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `ttk/entry.test` | ttk widgets | 37 | 37 | 0 | 0 | 0 | 100.0 % |
 | `ttk/image.test` | ttk widgets | 5 | 5 | 0 | 0 | 0 | 100.0 % |
