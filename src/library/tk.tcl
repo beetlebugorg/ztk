@@ -1370,21 +1370,25 @@ proc ::ztk::priv::sel::textLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
 }
 
-# The selected elements of a listbox, one on each line, as the handler
-# of PRIMARY (exportSel of src/widgets/listbox.zig).
+# The PRIMARY selection of a listbox with -exportselection: the selected
+# rows, one for each line.
 proc ::ztk::priv::sel::listboxFetch {w offset max} {
-    if {![winfo exists $w] || ![$w cget -exportselection] || [set sel [$w curselection]] eq ""} {
+    set rows {}
+    if {[winfo exists $w] && [$w cget -exportselection]} {
+        foreach i [$w curselection] {lappend rows [$w get $i]}
+    }
+    if {$rows eq ""} {
         return -code error "PRIMARY selection doesn't exist or form \"STRING\" not defined"
     }
-    set items {}
-    foreach i $sel {lappend items [$w get $i]}
-    set s [join $items \n]
-    return [string range $s $offset [expr {$offset + $max - 1}]]
+    return [string range [join $rows \n] $offset [expr {$offset + $max - 1}]]
 }
 
-# The loss of PRIMARY clears the selection of the listbox, as in Tk.
+# The loss of PRIMARY clears the rows and sends <<ListboxSelect>>, as in Tk.
 proc ::ztk::priv::sel::listboxLost {w} {
-    if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear 0 end}
+    if {[winfo exists $w] && [$w cget -exportselection] && [$w size] > 0} {
+        $w selection clear 0 end
+        event generate $w <<ListboxSelect>>
+    }
 }
 
 proc ::ztk::priv::sel::entryLost {w} {

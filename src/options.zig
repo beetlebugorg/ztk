@@ -750,6 +750,17 @@ pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error
 
 const Pending = struct { index: usize, text: []const u8, parsed: Parsed };
 
+/// Gives the first `n` slots back, last first, and frees the new texts.
+fn rollback(w: *Widget, pend: []const Pending, olds: []const Slot, sames: []const bool, n: usize) void {
+    var j = n;
+    while (j > 0) {
+        j -= 1;
+        const slot = &w.opts[pend[j].index];
+        if (!sames[j]) w.app.gpa.free(slot.text);
+        slot.* = olds[j];
+    }
+}
+
 /// Like `apply`. With `creating` set, a create-only option is allowed.
 pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating: bool) ztcl.Error!void {
     const specs = w.class.specs;
@@ -800,14 +811,23 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     var changed_buf: [16]usize = undefined;
     const changed = if (pending.items.len <= changed_buf.len) changed_buf[0..pending.items.len] else try a.alloc(usize, pending.items.len);
     const rec = w.app.dbg.sources;
-    for (pending.items, changed) |p, *c| {
+    // The old slots stay until `configured` succeeds. An error gives them back.
+    var old_buf: [16]Slot = undefined;
+    const olds = if (pending.items.len <= old_buf.len) old_buf[0..pending.items.len] else try a.alloc(Slot, pending.items.len);
+    var same_buf: [16]bool = undefined;
+    const sames = if (pending.items.len <= same_buf.len) same_buf[0..pending.items.len] else try a.alloc(bool, pending.items.len);
+    var done: usize = 0;
+    // An error of memory gives back the slots that this loop changed.
+    errdefer rollback(w, pending.items, olds, sames, done);
+    for (pending.items, changed, olds, sames) |p, *c, *old, *sm| {
         const gpa = w.app.gpa;
         const slot = &w.opts[p.index];
         // The same text keeps the copy that the slot owns.
         const same = slot.set and std.mem.eql(u8, slot.text, p.text);
-        const owned = if (same) slot.text else try gpa.dupe(u8, p.text);
         const prev = if (rec) try a.dupe(u8, try textOf(w, it, p.index)) else "";
-        if (slot.set and !same) gpa.free(slot.text);
+        const owned = if (same) slot.text else try gpa.dupe(u8, p.text);
+        old.* = slot.*;
+        sm.* = same;
         // A text that changes once the widget shows gets tabular digits
         // (`style.autoNumeric`).
         if (!same and w.mapped and std.mem.eql(u8, w.class.specs[p.index].name, "-text")) w.text_changed = true;
@@ -815,10 +835,26 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };
         c.* = p.index;
+        done += 1;
         if (rec) debug.note(w, it, p.index, if (w.app.dbg.from_db) .optiondb else if (creating) .create else .configure, pairs, prev);
     }
+    // The loop is done: the error path below does its own rollback.
+    done = 0;
     defer w.app.dbg.trace.reason = 0;
-    w.afterConfigure(changed) catch |e| return e;
+    w.afterConfigure(changed) catch |e| {
+        if (w.life == .alive) {
+            rollback(w, pending.items, olds, sames, pending.items.len);
+            // Tk_RestoreSavedOptions, then ConfigureListbox (listbox.c) runs
+            // again with the old values, so that the state matches the options.
+            w.afterConfigure(changed) catch {};
+        } else for (olds, sames) |old, same| {
+            if (old.set and !same) w.app.gpa.free(old.text);
+        }
+        return e;
+    };
+    for (olds, sames) |old, same| {
+        if (old.set and !same) w.app.gpa.free(old.text);
+    }
     // A trace of a variable can delete a `ttk` widget in its own configure.
     // TtkWidgetConfigureCommand (ttkWidget.c) gives "widget has been destroyed" then.
     if (w.class.ttk and w.life == .dead) return it.fail("widget has been destroyed", .{});
