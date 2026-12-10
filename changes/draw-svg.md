@@ -1,0 +1,1 @@
+- **`ztk::draw svg`:** `ztk::draw svg NAME WIDTH HEIGHT` gives a picture of the drawing API as an SVG document of vectors: paths, strokes with their caps, joins, and dashes, boxes, text with its font, images as PNG, and the transforms, opacities, and clips of the states. The canvas uses the same writer for its export next.

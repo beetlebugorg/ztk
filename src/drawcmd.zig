@@ -15,6 +15,7 @@ const Value = ztcl.Value;
 const App = @import("app.zig").App;
 const draw = @import("draw/draw.zig");
 const pathdata = @import("draw/pathdata.zig");
+const svg = @import("draw/svg.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const shape = @import("text/shape.zig");
@@ -45,8 +46,8 @@ fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
     return app.picture(name);
 }
 
-const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|names|info ?arg ...?";
-const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, names, or info";
+const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|names|info ?arg ...?";
+const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, names, or info";
 
 pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -60,7 +61,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (app.pictures.keys(), out) |k, *o| o.* = .{ .str = try al.dupe(u8, k) };
         return ztcl.value.newList(al, out);
     }
-    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "info" };
+    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "svg", "info" };
     for (subs) |x| {
         if (std.mem.eql(u8, sub, x)) break;
     } else return it.fail(bad_sub, .{sub});
@@ -102,6 +103,14 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return ztcl.value.newList(al, &items);
     }
     if (std.mem.eql(u8, sub, "render")) return cmdRender(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "svg")) {
+        if (argv.len != 5) return it.wrongArgs("ztk::draw svg NAME WIDTH HEIGHT");
+        const wd = try it.real(argv[3]);
+        const ht = try it.real(argv[4]);
+        if (!(wd > 0 and ht > 0)) return it.fail("the size must be more than 0", .{});
+        const text = try svgText(app, it.alloc(), pic, wd, ht);
+        return .{ .str = text };
+    }
     if (std.mem.eql(u8, sub, "rect")) return cmdRect(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "text")) return cmdText(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "image")) return cmdImage(it, app, pic, argv);
@@ -271,6 +280,38 @@ fn cmdText(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value)
     try pic.text(app.gpa, x, y, text, st);
     repaint(app);
     return Value.empty;
+}
+
+/// The look-ups of `draw/svg.zig` in the app: the pictures by name, the
+/// photos as PNG, and the fonts of Tk.
+pub fn svgResolve(app: *App) svg.Resolve {
+    const R = struct {
+        fn picture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
+            const a: *App = @ptrCast(@alignCast(ctx));
+            return a.picture(name);
+        }
+        fn png(ctx: *anyopaque, gpa: std.mem.Allocator, name: []const u8) ?[]u8 {
+            const a: *App = @ptrCast(@alignCast(ctx));
+            const ph = a.images.find(name) orelse return null;
+            if (!ph.isPhoto() or ph.width == 0 or ph.height == 0) return null;
+            return @import("base/png.zig").encode(gpa, .{ .width = ph.width, .height = ph.height, .pixels = ph.pixels }) catch null;
+        }
+        fn font(ctx: *anyopaque, desc: []const u8) svg.Font {
+            const a: *App = @ptrCast(@alignCast(ctx));
+            const fc = @import("fontcmd.zig");
+            const d = fc.parse(a, desc, fc.baseDesc(a)) orelse fc.baseDesc(a);
+            return .{ .family = d.family, .size = d.size, .weight = d.weight, .italic = d.italic };
+        }
+    };
+    return .{ .ctx = app, .picture = R.picture, .png = R.png, .font = R.font };
+}
+
+/// The SVG document of `pic`, `w` by `h` units, from `a`.
+pub fn svgText(app: *App, a: std.mem.Allocator, pic: *const draw.Picture, w: f64, h: f64) error{OutOfMemory}![]u8 {
+    var out: std.Io.Writer.Allocating = .init(a);
+    errdefer out.deinit();
+    svg.write(app.gpa, &out.writer, pic, w, h, svgResolve(app)) catch return error.OutOfMemory;
+    return out.toOwnedSlice();
 }
 
 /// Draws `pic` with the CPU renderer into an image of `w` by `h` units at

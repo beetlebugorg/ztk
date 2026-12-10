@@ -60,7 +60,7 @@ test "draw: the errors of ztk::draw" {
     try t.expectEqualStrings("bad path data \"L 1 1\"", try h.evalError("ztk::draw fill a {L 1 1}"));
     try t.expectEqualStrings("bad option \"-width\": must be -color or -opacity", try h.evalError("ztk::draw fill a {M 0 0 L 1 0 L 0 1 Z} -width 2"));
     try t.expectEqualStrings("bad join \"x\": must be miter, round, or bevel", try h.evalError("ztk::draw stroke a {M 0 0 L 1 1} -join x"));
-    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, names, or info", try h.evalError("ztk::draw bogus a"));
     try t.expectEqualStrings("bad radius \"1 2\": must be 1 or 4 numbers", try h.evalError("ztk::draw rect a 0 0 10 10 -radius {1 2}"));
     try t.expectEqualStrings("bad transform \"1 0 0\": must be a list of 6 numbers", try h.evalError("ztk::draw push a -transform {1 0 0}"));
     try t.expectEqualStrings("bad option \"-font\": must be -opacity or -nearest", try h.evalError("ztk::draw image a ph 0 0 4 4 -font x"));
@@ -111,4 +111,16 @@ test "draw: a picture item shows the rects, the states, the images, and the pict
     try t.expect(dark);
     // The box takes the moved rect before its clip, and no picture by name.
     try t.expectEqualStrings("commands 7 bbox {0.0 0.0 90.0 70.0}", try h.eval("ztk::draw info p"));
+}
+
+test "draw: svg gives the vectors of a picture" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::draw create p; ztk::draw fill p {M0 0 L4 0 L4 4 Z} -color red; ztk::draw text p 1 2 {a&b} -font {Helvetica 12}");
+    const out = try h.eval("ztk::draw svg p 10 20");
+    try t.expect(std.mem.startsWith(u8, out, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"20\""));
+    try t.expect(std.mem.indexOf(u8, out, "<path d=\"M0 0 L4 0 L4 4 Z\" fill=\"#ff0000\" fill-rule=\"evenodd\"/>") != null);
+    try t.expect(std.mem.indexOf(u8, out, ">a&amp;b</text>") != null);
+    try t.expectEqualStrings("the size must be more than 0", try h.evalError("ztk::draw svg p 0 10"));
 }

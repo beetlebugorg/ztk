@@ -209,7 +209,7 @@ pub fn check(app: *App, text: []const u8) ztcl.Error!void {
 }
 
 /// The font of the root, for a font value with no widget.
-fn baseDesc(app: *App) FontDesc {
+pub fn baseDesc(app: *App) FontDesc {
     if (app.root) |r| if (r.styled) return r.style.font;
     return .{};
 }
