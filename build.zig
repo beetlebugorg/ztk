@@ -450,6 +450,10 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
     // The pixel font of the theme Pixel (src/themes/themes.zig).
     ztk.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
+    // The faces of Courier, Helvetica, and Times in the Tk themes
+    // (src/text/font.zig): Liberation, from the package of build.zig.zon.
+    const liberation = b.dependency("liberation_fonts", .{});
+    for (tk_font_files) |tf| ztk.addAnonymousImport(tf[0], .{ .root_source_file = liberation.path(tf[1]) });
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
     const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();
@@ -1068,3 +1072,14 @@ fn commitOption(b: *std.Build) []const u8 {
     if (commit_value == null) commit_value = b.option([]const u8, "commit", "The commit that `ztk version` prints (default: none)") orelse "";
     return commit_value.?;
 }
+
+/// The import name and the file of each face of Liberation 2.1.5 that the
+/// Tk themes use: the regular and the bold face of Mono, Sans, and Serif.
+const tk_font_files = [_][2][]const u8{
+    .{ "tk_mono_regular", "liberation-fonts-ttf-2.1.5/LiberationMono-Regular.ttf" },
+    .{ "tk_mono_bold", "liberation-fonts-ttf-2.1.5/LiberationMono-Bold.ttf" },
+    .{ "tk_sans_regular", "liberation-fonts-ttf-2.1.5/LiberationSans-Regular.ttf" },
+    .{ "tk_sans_bold", "liberation-fonts-ttf-2.1.5/LiberationSans-Bold.ttf" },
+    .{ "tk_serif_regular", "liberation-fonts-ttf-2.1.5/LiberationSerif-Regular.ttf" },
+    .{ "tk_serif_bold", "liberation-fonts-ttf-2.1.5/LiberationSerif-Bold.ttf" },
+};

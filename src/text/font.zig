@@ -14,6 +14,13 @@
 //! the system for the description, and the methods of `Font` ask the
 //! system for its glyphs and metrics. The names Inter and JetBrains Mono
 //! keep the faces of the package there too.
+//! In the Tk themes (`setTkFaces`), with no text engine of the system,
+//! the families of Courier, Helvetica, and Times, their aliases, and the
+//! generic names go to Liberation Mono, Sans, and Serif: fonts with the
+//! advance widths of those families, so text has the sizes of Tk on X11.
+//! Another family that no face has goes to Liberation Sans, as Tk gives
+//! its default family to an unknown name. A Tk face has no line gap: the
+//! linespace of Tk is ascent + descent.
 //! `parseTk` reads the font values of Tk.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -205,6 +212,12 @@ pub const Fonts = struct {
     /// call measured with no face; `loadMissing` reads the face later.
     missing: [builtin_count]bool = @splat(false),
     loader: ?Loader = null,
+    /// The Tk themes are on: `get` gives the families of Tk the faces
+    /// of `tk_files`. `setTkFaces` sets it.
+    tk_faces: bool = false,
+    /// The number in `faces` of each face of `tk_files`, after its first
+    /// use.
+    tk_idx: [tk_files.len]?u8 = @splat(null),
     /// The faces of the font files of the app (`font load`), by family.
     app_faces: std.ArrayListUnmanaged(AppFace) = .empty,
     /// The bytes of the font files of the app, owned.
@@ -223,6 +236,13 @@ pub const Fonts = struct {
     pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
     const inter = if (embedded) @embedFile("inter_variable") else "";
     const mono = if (embedded) @embedFile("mono_variable") else "";
+    /// The faces of the Tk themes (Liberation 2.1.5): the regular and the
+    /// bold face of Mono, Sans, and Serif, in the order of `TkFamily`.
+    const tk_files = if (embedded) [_][]const u8{
+        @embedFile("tk_mono_regular"),  @embedFile("tk_mono_bold"),
+        @embedFile("tk_sans_regular"),  @embedFile("tk_sans_bold"),
+        @embedFile("tk_serif_regular"), @embedFile("tk_serif_bold"),
+    } else [_][]const u8{};
     /// The index of the monospace face in `faces`.
     pub const mono_face = 1;
     /// The count of built-in faces: Inter and monospace.
@@ -327,6 +347,60 @@ pub const Fonts = struct {
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
         f.clearRuns();
+    }
+
+    /// Turns the faces of the Tk themes on or off.
+    pub fn setTkFaces(f: *Fonts, on: bool) void {
+        if (f.tk_faces == on) return;
+        f.tk_faces = on;
+        f.clearWidths();
+    }
+
+    pub const TkFamily = enum(u8) { mono, sans, serif };
+
+    /// The family of Tk for a family name in the Tk themes, or null: the
+    /// alias sets of Courier, Helvetica, and Times (`alias_sets`), and the
+    /// generic names. With no family of its own, a font of a Tk theme
+    /// (system-ui) is Helvetica, as TkDefaultFont of Tk on X11.
+    pub fn tkFamily(family: []const u8) ?TkFamily {
+        const sets = [_]struct { TkFamily, []const []const u8 }{
+            .{ .mono, &.{ "courier", "courier new", "monospace", "mono", "ui-monospace", "fixed" } },
+            .{ .sans, &.{ "helvetica", "arial", "geneva", "system-ui", "sans-serif" } },
+            .{ .serif, &.{ "times", "times new roman", "new york", "serif" } },
+        };
+        for (sets) |set| for (set[1]) |n| if (std.ascii.eqlIgnoreCase(family, n)) return set[0];
+        return null;
+    }
+
+    /// The Tk family of a description when the Tk faces are on.
+    fn tkOf(f: *const Fonts, desc: FontDesc) ?TkFamily {
+        if (!f.tk_faces or tk_files.len == 0 or f.system != null) return null;
+        return tkFamily(desc.family);
+    }
+
+    /// The Tk family of a family that no face has, when the Tk faces are
+    /// on: Courier for a monospace family, else Helvetica, the default
+    /// family of Tk on X11. Inter and JetBrains Mono keep their faces.
+    fn tkOther(f: *const Fonts, desc: FontDesc) ?TkFamily {
+        if (!f.tk_faces or tk_files.len == 0 or f.system != null) return null;
+        if (isPackaged(desc.family)) return null;
+        return if (isMono(desc.family)) .mono else .sans;
+    }
+
+    /// The number in `faces` of the Tk face of a family and a weight. The
+    /// face is read at its first use.
+    fn tkFace(f: *Fonts, fam: TkFamily, weight: u16) !usize {
+        const k = @as(usize, @intFromEnum(fam)) * 2 + @intFromBool(weight >= 600);
+        if (f.tk_idx[k]) |i| return i;
+        if (f.faces.items.len >= fallback_base) return error.TooManyFonts;
+        const face = try f.gpa.create(ttf.Face);
+        errdefer f.gpa.destroy(face);
+        face.* = try ttf.Face.init(tk_files[k]);
+        face.line_gap = 0;
+        try f.faces.append(f.gpa, face);
+        const i: u8 = @intCast(f.faces.items.len - 1);
+        f.tk_idx[k] = i;
+        return i;
     }
 
     pub fn setWholeAdvances(f: *Fonts, on: bool) void {
@@ -560,8 +634,12 @@ pub const Fonts = struct {
         const app_face = f.appFace(desc);
         if (app_face) |af| {
             idx = af.idx;
+        } else if (f.tkOf(desc)) |fam| {
+            idx = f.tkFace(fam, desc.weight) catch idx;
         } else if (f.system == null) if (f.installed(desc)) |hit| {
             idx = f.faceOf(hit) catch idx;
+        } else if (f.tkOther(desc)) |fam| {
+            idx = f.tkFace(fam, desc.weight) catch idx;
         };
         if (f.faces.items.len == 0) return error.NoFont;
         // A built-in face is read at its first use, so no text is drawn
@@ -677,10 +755,20 @@ pub const Fonts = struct {
     /// `alias_sets`); else JetBrains Mono for a monospace family, else
     /// Inter.
     pub fn actualFamily(f: *Fonts, desc: FontDesc) []const u8 {
-        if (std.ascii.eqlIgnoreCase(desc.family, "system-ui")) return "Inter";
         if (f.appFace(desc)) |af| return af.family;
+        if (f.tkOf(desc)) |fam| return switch (fam) {
+            .mono => "Courier",
+            .sans => "Helvetica",
+            .serif => "Times",
+        };
+        if (std.ascii.eqlIgnoreCase(desc.family, "system-ui")) return "Inter";
         if (f.system != null) return desc.family;
         if (f.installed(desc)) |hit| return hit.family;
+        if (f.tkOther(desc)) |fam| return switch (fam) {
+            .mono => "Courier",
+            .sans => "Helvetica",
+            .serif => "Times",
+        };
         for (alias_sets) |set| {
             for (set) |n| if (std.ascii.eqlIgnoreCase(desc.family, n)) return set[0];
         }
@@ -779,4 +867,29 @@ test "a named font as the family of a font list" {
     try std.testing.expectEqual(@as(u16, 700), fixed.weight);
     try std.testing.expectEqualStrings("system-ui", Fonts.parseTk("{TkDefaultFont} 11", base, 1).?.family);
     try std.testing.expectEqualStrings("Helvetica", Fonts.parseTk("Helvetica 12", base, 1).?.family);
+}
+
+test "the Tk faces give the families of Tk their metrics" {
+    if (!Fonts.embedded) return;
+    var f = try Fonts.init(std.testing.allocator);
+    defer f.deinit();
+    const courier: FontDesc = .{ .family = "courier", .size = 12 };
+    const before = (try f.get(courier, 1)).face;
+    f.setTkFaces(true);
+    try std.testing.expect(before != (try f.get(courier, 1)).face);
+    try std.testing.expectEqualStrings("Courier", f.actualFamily(courier));
+    try std.testing.expectEqualStrings("Helvetica", f.actualFamily(.{ .family = "Arial" }));
+    try std.testing.expectEqualStrings("Helvetica", f.actualFamily(.{ .family = "snarky" }));
+    try std.testing.expectEqualStrings("Times", f.actualFamily(.{ .family = "Times New Roman" }));
+    try std.testing.expectEqualStrings("Inter", f.actualFamily(.{ .family = "Inter" }));
+    // Liberation Sans at 12 pixels: ascent 11 and descent 3, with no
+    // line gap, as Helvetica of Tk on X11.
+    const m = Fonts.metrics(try f.get(.{ .family = "Helvetica", .size = 12 }, 1));
+    try std.testing.expectEqual(@as(i32, 14), m.line_height);
+    // Courier has 0.6 em for each character, so 7.2 pixels at 12 pixels.
+    const mono = try f.get(courier, 1);
+    try std.testing.expectEqual(@as(i32, 1229), mono.advance(mono.glyph('m')));
+    // A bold Tk family has its own face.
+    const bold = try f.get(.{ .family = "Helvetica", .size = 12, .weight = 700 }, 1);
+    try std.testing.expect(bold.face != (try f.get(.{ .family = "Helvetica", .size = 12 }, 1)).face);
 }

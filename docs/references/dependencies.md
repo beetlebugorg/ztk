@@ -32,12 +32,24 @@ The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and t
 | Inter 4.1 (in `assets/fonts/`) | The fallback font and the font of the tests | SIL Open Font License 1.1 | 1 |
 | JetBrains Mono 2.304 (in `assets/fonts/`) | The fallback font of `monospace` and `TkFixedFont`, and of the terminal | SIL Open Font License 1.1 | 1 |
 | Press Start 2P (in `assets/fonts/`) | The pixel font of the theme Pixel | SIL Open Font License 1.1 | 1 |
+| Liberation 2.1.5 (pinned package of `build.zig.zon`) | The fonts of Courier, Helvetica, and Times in the Tk themes | SIL Open Font License 1.1 | 1 |
 
 The license of Inter was read in `LICENSE.txt` of its release archive 4.1, and the file is `assets/fonts/LICENSE-Inter.txt`. The files `Inter-Regular.ttf` and `Inter-Bold.ttf` come from `extras/ttf/` of that archive. The file `InterVariable.ttf` comes from the root of that archive, with no change (SHA-256 `4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf`). The program has `InterVariable.ttf`, and only the tests read the two static faces, to compare (docs/dev/variable-fonts.md). https://github.com/rsms/inter
 
 The license of JetBrains Mono was read in `OFL.txt` of its release archive 2.304, and the file is `assets/fonts/LICENSE-JetBrainsMono.txt`. The file `JetBrainsMonoVariable.ttf` is `fonts/variable/JetBrainsMono[wght].ttf` of that archive, with a new name. Its axis `wght` gives each weight of the monospace text, bold included. The tests also read `JetBrainsMono-Regular.ttf` of `fonts/ttf/` of that archive. https://github.com/JetBrains/JetBrainsMono
 
 The license of Press Start 2P was read in `ofl/pressstart2p/OFL.txt` of the repository of Google Fonts (https://github.com/google/fonts), on 2026-12-08, and the file is `assets/fonts/LICENSE-PressStart2P.txt`. The file `PressStart2P-Regular.ttf` comes from the same folder, with no change (SHA-256 `034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d`). Its Reserved Font Name is "Press Start 2P", so ztk ships the file with no change. The authors are The Press Start 2P Project Authors.
+
+The license of Liberation was read in `LICENSE` of its release archive 2.1.5, and the file is `assets/fonts/LICENSE-Liberation.txt`. The repository has no font file of Liberation. `build.zig.zon` pins the archive `liberation-fonts-ttf-2.1.5.tar.gz` of the release (https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5) by its hash, and `zig build` downloads it once into the cache of Zig. The program has six files of that archive, with no change: the regular and the bold face of Liberation Mono, Sans, and Serif. Liberation has the advance widths of Courier New, Arial, and Times New Roman, which have the widths of Courier, Helvetica, and Times. The Tk themes (default, clam, alt, and classic) give these faces to the families of Tk on Linux and in the headless backend, so text has the sizes of Tk on X11 (ztk#2175). Its Reserved Font Name is "Liberation", so ztk ships the files with no change. The authors are Red Hat, Inc., and Google Corporation (the data of Arimo, Tinos, and Cousine).
+
+| File | SHA-256 |
+|---|---|
+| `LiberationMono-Regular.ttf` | `f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1` |
+| `LiberationMono-Bold.ttf` | `bd62a0672d0b9b6710b01df434c80ad54fa5f0835207eb7b17b7a761463067bb` |
+| `LiberationSans-Regular.ttf` | `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8` |
+| `LiberationSans-Bold.ttf` | `788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173` |
+| `LiberationSerif-Regular.ttf` | `058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74` |
+| `LiberationSerif-Bold.ttf` | `d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce` |
 
 ## Build tools and headers
 
