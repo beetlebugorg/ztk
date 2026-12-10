@@ -100,7 +100,7 @@ proc runFile {f} {
     # The tests of a second app (setupbg of constraints.tcl) start the
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
-    set flags [list --headless --windowingsystem x11 --tcl 8.6 --allow package,clock,event,env,interp,exec]
+    set flags [list --headless --clock real --windowingsystem x11 --tcl 8.6 --allow package,clock,event,env,interp,exec]
     set disp [file join $work disp $n]
     file mkdir $disp
     set bg [file join $work disp $n.sh]

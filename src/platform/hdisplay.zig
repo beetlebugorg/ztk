@@ -28,7 +28,7 @@ const linux = std.os.linux;
 
 pub const supported = builtin.os.tag == .linux;
 
-pub const Error = error{ OutOfMemory, Unsupported, PathTooLong, SystemFailed, NoAnswer, BadFrame };
+pub const Error = error{ OutOfMemory, Unsupported, PathTooLong, SystemFailed, NoAnswer, BadFrame, Died };
 
 const platform = @import("platform.zig");
 pub const Result = platform.SharedResult;
@@ -216,6 +216,22 @@ pub const Display = struct {
         return owned;
     }
 
+    /// Removes the name of the app from the display, as the delete of the
+    /// command `send` does in Tk. `register` gives it a name again.
+    pub fn unregister(d: *Display) Error!void {
+        const old = d.name orelse return;
+        var arena = std.heap.ArenaAllocator.init(d.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var t = try d.lockTable(a);
+        if (t.find("app", old)) |i| {
+            if (eql(t.rows.items[i].sock, d.sock)) _ = t.rows.orderedRemove(i);
+        }
+        try writeTable(&t, a);
+        d.gpa.free(old);
+        d.name = null;
+    }
+
     /// The names of the apps that answer, in memory of `a`.
     pub fn names(d: *Display, a: std.mem.Allocator) Error![]const []const u8 {
         var t = try d.lockTable(a);
@@ -249,7 +265,7 @@ pub const Display = struct {
         } else try t.rows.append(a, .{ .kind = "sel", .key = sel, .sock = d.sock });
         try writeTable(&t, a);
         if (old) |o| if (!eql(o, d.sock)) {
-            _ = d.request(a, o, &.{ "clear", sel }, true) catch {};
+            _ = d.request(a, o, &.{ "clear", sel }, .timed) catch {};
         };
     }
 
@@ -266,8 +282,10 @@ pub const Display = struct {
             t.rows.items[i].sock = d.sock;
         } else try t.rows.append(a, .{ .kind = "focus", .key = "", .sock = d.sock });
         try writeTable(&t, a);
+        // The other app hears of it later, as of a FocusOut event of X11:
+        // an app that is busy does not stop this one.
         if (old) |o| if (!eql(o, d.sock)) {
-            _ = d.request(a, o, &.{"unfocus"}, true) catch {};
+            _ = d.request(a, o, &.{"unfocus"}, .no) catch {};
         };
     }
 
@@ -282,7 +300,7 @@ pub const Display = struct {
         const old = t.rows.items[i].sock;
         _ = t.rows.orderedRemove(i);
         try writeTable(&t, a);
-        if (!eql(old, d.sock)) _ = d.request(a, old, &.{ "clear", sel }, true) catch {};
+        if (!eql(old, d.sock)) _ = d.request(a, old, &.{ "clear", sel }, .timed) catch {};
     }
 
     /// The interface of the core, `platform.Shared`.
@@ -293,6 +311,7 @@ pub const Display = struct {
     const vtable: platform.Shared.VTable = .{
         .serve = vServe,
         .register = vRegister,
+        .unregister = vUnregister,
         .names = vNames,
         .own = vOwn,
         .clear = vClear,
@@ -308,6 +327,9 @@ pub const Display = struct {
     }
     fn vRegister(ctx: *anyopaque, want: []const u8) anyerror![]const u8 {
         return self(ctx).register(want);
+    }
+    fn vUnregister(ctx: *anyopaque) anyerror!void {
+        return self(ctx).unregister();
     }
     fn vNames(ctx: *anyopaque, a: std.mem.Allocator) anyerror![]const []const u8 {
         return self(ctx).names(a);
@@ -344,7 +366,7 @@ pub const Display = struct {
     pub fn get(d: *Display, a: std.mem.Allocator, sel: []const u8, typ: []const u8) Error!?Result {
         const s = (try d.otherOwner(a, sel)) orelse return null;
         if (!alive(s)) return null;
-        return try d.request(a, s, &.{ "get", sel, typ }, true);
+        return try d.request(a, s, &.{ "get", sel, typ }, .timed);
     }
 
     /// Sends a script to the app with the name. With `wait` false, it gives
@@ -352,14 +374,20 @@ pub const Display = struct {
     pub fn send(d: *Display, a: std.mem.Allocator, app: []const u8, script: []const u8, wait: bool) Error!?Result {
         const s = (try d.appSocket(a, app)) orelse return null;
         if (!alive(s)) return null;
-        return try d.request(a, s, &.{ "send", script }, wait);
+        // As in Tk, a send waits until the app answers or ends.
+        return try d.request(a, s, &.{ "send", script }, if (wait) .forever else .no);
     }
 
     // ---- The wire ----
 
+    /// How long `request` waits for the answer: not at all, up to
+    /// `request_timeout_ms`, or until the app answers or ends.
+    const Wait = enum { no, timed, forever };
+
     /// Connects to the socket, writes the frame of the fields, and with
-    /// `wait` reads the answer while it serves its own socket.
-    fn request(d: *Display, a: std.mem.Allocator, sock: []const u8, fields: []const []const u8, wait: bool) Error!Result {
+    /// `wait` reads the answer while it serves its own socket. An app that
+    /// ends before it answers gives `error.Died`.
+    fn request(d: *Display, a: std.mem.Allocator, sock: []const u8, fields: []const []const u8, wait: Wait) Error!Result {
         // A full queue empties when the other app serves: this one
         // serves its own socket meanwhile.
         var tries: i32 = 0;
@@ -377,9 +405,9 @@ pub const Display = struct {
         };
         defer _ = linux.close(fd);
         try writeFrame(a, fd, fields);
-        if (!wait) return .{ .ok = true, .data = "" };
+        if (wait == .no) return .{ .ok = true, .data = "" };
         var waited: i32 = 0;
-        while (waited < request_timeout_ms) {
+        while (wait == .forever or waited < request_timeout_ms) {
             var pfd = [2]linux.pollfd{
                 .{ .fd = fd, .events = linux.POLL.IN, .revents = 0 },
                 .{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 },
@@ -521,9 +549,12 @@ fn readExact(fd: i32, out: []u8, timeout_ms: i32) Error!void {
         const rc = linux.read(fd, out[off..].ptr, out.len - off);
         if (isErr(rc)) {
             if (linux.errno(rc) == .INTR) continue;
+            // An app that ends with the request unread resets the socket.
+            if (linux.errno(rc) == .CONNRESET) return error.Died;
             return error.SystemFailed;
         }
-        if (rc == 0) return error.BadFrame;
+        // The other end closed: before the frame, the app ended.
+        if (rc == 0) return if (off == 0) error.Died else error.BadFrame;
         off += rc;
     }
 }
@@ -628,10 +659,11 @@ test "hdisplay: names, a selection, and a send between two displays" {
     };
     var stop = std.atomic.Value(bool).init(false);
     const th = try std.Thread.spawn(.{}, Server.run, .{ b, &stop });
-    defer {
+    var joined = false;
+    defer if (!joined) {
         stop.store(true, .release);
         th.join();
-    }
+    };
     try b.own("PRIMARY");
     try std.testing.expect((try b.get(ar, "PRIMARY", "STRING")) == null);
     const r = (try a.get(ar, "PRIMARY", "STRING")).?;
@@ -646,9 +678,18 @@ test "hdisplay: names, a selection, and a send between two displays" {
     try a.own("PRIMARY");
     try std.testing.expectEqual(@as(u32, 1), hb.lost);
     try std.testing.expect((try a.get(ar, "PRIMARY", "STRING")) == null);
-    // B gets the keyboard, then A: B hears that it lost it.
+    // B gets the keyboard, then A: B hears that it lost it. B serves on
+    // this thread from here.
+    stop.store(true, .release);
+    th.join();
+    joined = true;
     try b.takeFocus();
     try a.takeFocus();
+    // B hears of it when it serves.
+    b.serve();
     try std.testing.expectEqual(@as(u32, 1), hb.unfocused);
     try std.testing.expectEqual(@as(u32, 0), ha.unfocused);
+    // With no name, B gets no script.
+    try b.unregister();
+    try std.testing.expect((try a.send(ar, "app #2", "x", true)) == null);
 }

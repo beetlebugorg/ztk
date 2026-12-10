@@ -322,6 +322,23 @@ fn startsWith(word: []const u8, text: []const u8) bool {
     return text.len > 0 and std.mem.startsWith(u8, word, text);
 }
 
+/// `after MS`: waits until MS milliseconds passed on the clock of the
+/// loop. A real clock can end a wait early (the longest sleep of the
+/// headless backend is 10 ms), so it waits again for the rest, with a
+/// sleep of 1 ms when the backend has an event. A virtual clock that does
+/// not move ends the wait, as before.
+fn sleepMs(l: *Loop, ms: i64) void {
+    var now = l.clock.now(l.clock.ctx);
+    const end = now +| @max(ms, 0) *| 1000;
+    while (now < end) {
+        l.clock.wait(l.clock.ctx, end - now);
+        const next = l.clock.now(l.clock.ctx);
+        if (next == now) break;
+        if (next - now < 1000 and next < end) host.sleepUs(@min(1000, end - next));
+        now = l.clock.now(l.clock.ctx);
+    }
+}
+
 fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const l = &app.loop;
@@ -329,7 +346,7 @@ fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const first = try it.str(argv[1]);
     if (argv[1].asInt() orelse std.fmt.parseInt(i64, std.mem.trim(u8, first, " "), 0) catch null) |ms| {
         if (argv.len == 2) {
-            l.clock.wait(l.clock.ctx, @max(ms, 0) *| 1000);
+            sleepMs(l, ms);
             return Value.empty;
         }
         const script = try joinScripts(it, argv[2..]);

@@ -38,7 +38,7 @@ command tk {
         synopsis {tk appname ?NEWNAME?}
         summary {Gives or sets the name of the app.}
         description {
-            At the start the name is the name of the script file, as in wish: the last name of its path, with no extension on Windows (`editor` for `C:\apps\editor.tcl`, `editor.tcl` on Linux and macOS). With no script, it is `ztk`. With NEWNAME, sets the name and gives it.
+            At the start the name is the name of the script file, as in wish: the last name of its path, with no extension on Windows (`editor` for `C:\apps\editor.tcl`, `editor.tcl` on Linux and macOS). With no script, it is `ztk`. With NEWNAME, sets the name and gives it. `winfo name .` gives the same name. A delete of the command `send` removes the app from a shared display, and NEWNAME makes the command again, as in Tk.
         }
         returns {The name of the app.}
         difference {Only on a shared headless display (`ZTK_HEADLESS_DISPLAY`, Linux) does ztk make the name unique among the apps, with ` #2` and so on, and does `send` reach the other apps. On each other display `send` reaches only the app of the caller.}

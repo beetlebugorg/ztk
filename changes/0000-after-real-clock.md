@@ -1,0 +1,1 @@
+- **`after MS` waits the full time with the real clock**: with `--clock real` (or in the shell and stdin modes), `after 2000` in headless mode returned after 10 ms. It now waits two seconds. `tools/tksuite.tcl` runs the Tk suite with the real clock.

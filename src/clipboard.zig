@@ -221,6 +221,9 @@ pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     if (std.mem.eql(u8, sub, "register") and n == 1) {
         const name = sh.vt.register(sh.ctx, args[0]) catch |e| return it.fail("{s}", .{@errorName(e)});
         return .{ .str = try a.dupe(u8, name) };
+    } else if (std.mem.eql(u8, sub, "unregister") and n == 0) {
+        sh.vt.unregister(sh.ctx) catch |e| return it.fail("{s}", .{@errorName(e)});
+        return Value.empty;
     } else if (std.mem.eql(u8, sub, "names") and n == 0) {
         const names = sh.vt.names(sh.ctx, a) catch |e| return it.fail("{s}", .{@errorName(e)});
         const vs = try a.alloc(Value, names.len);
@@ -231,11 +234,18 @@ pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
         f(sh.ctx, args[0]) catch |e| return it.fail("{s}", .{@errorName(e)});
         return Value.empty;
     } else if (std.mem.eql(u8, sub, "get") and n == 2) {
-        const r = (sh.vt.get(sh.ctx, a, args[0], args[1]) catch return Value.empty) orelse return Value.empty;
+        // An owner that does not answer in time gives the message of Tk.
+        const r = (sh.vt.get(sh.ctx, a, args[0], args[1]) catch |e| {
+            if (e != error.NoAnswer) return Value.empty;
+            return resultList(a, .{ .ok = false, .data = "selection owner didn't respond", .info = "", .code = "TK SELECTION TIMEOUT" });
+        }) orelse return Value.empty;
         return resultList(a, r);
     } else if (std.mem.eql(u8, sub, "send") and n == 3) {
         const wait = !std.mem.eql(u8, args[2], "0");
-        const r = (sh.vt.send(sh.ctx, a, args[0], args[1], wait) catch |e| return it.fail("{s}", .{@errorName(e)})) orelse return Value.empty;
+        const r = (sh.vt.send(sh.ctx, a, args[0], args[1], wait) catch |e| {
+            if (e == error.Died) return it.fail("target application died", .{});
+            return it.fail("{s}", .{@errorName(e)});
+        }) orelse return Value.empty;
         return resultList(a, r);
     }
     return it.fail("bad call of ztk::priv::display {s}", .{sub});
