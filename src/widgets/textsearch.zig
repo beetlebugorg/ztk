@@ -32,7 +32,6 @@ const buffer = @import("../text_widget/buffer.zig");
 const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textembed = @import("textembed.zig");
-const tags_mod = @import("../text_widget/tags.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
@@ -49,11 +48,7 @@ const Flat = struct {
 
     fn make(w: *Widget, a: std.mem.Allocator, with_elided: bool) !Flat {
         const d = text.data(w);
-        const order = d.buf.tags.order.items;
-        var any_elide = false;
-        if (!with_elided) for (order) |t| {
-            if (t.get(tags_mod.Opt.elide) == .boolean) any_elide = true;
-        };
+        const any_elide = !with_elided and d.buf.tags.anyElide();
         var s: std.ArrayList(u8) = .empty;
         var pos: std.ArrayList(Pos) = .empty;
         const n = d.buf.lineCount();
@@ -68,7 +63,7 @@ const Flat = struct {
                 const bytes = if (b == line.len) "\n" else line[b..@min(b + len, line.len)];
                 b += len;
                 if (bytes.len == 3 and buffer.decodeAt(bytes, 0) == textembed.codepoint) continue;
-                if (any_elide and elided(order, p)) continue;
+                if (any_elide and d.buf.tags.elided(p)) continue;
                 try s.appendSlice(a, bytes);
                 for (bytes) |_| try pos.append(a, p);
             }
@@ -101,17 +96,6 @@ const Flat = struct {
         return std.unicode.utf8ByteSequenceLength(f.s[b]) catch 1;
     }
 };
-
-/// True when the tag of the highest priority with an `-elide` at `p`
-/// elides it.
-fn elided(order: []const *tags_mod.Tag, p: Pos) bool {
-    var e = false;
-    for (order) |t| {
-        const v = t.get(tags_mod.Opt.elide);
-        if (v == .boolean and t.has(p)) e = v.boolean;
-    }
-    return e;
-}
 
 const Match = struct { lo: usize, hi: usize };
 

@@ -43,7 +43,32 @@ pub const Ctx = struct {
     /// The display forms: `n` display lines from `p`, or the start or the
     /// end of the display line of `p`.
     display: ?*const fn (ptr: *anyopaque, op: Display, p: Pos, n: i64) Pos = null,
+    /// True when the character at `p` does not count in a move by
+    /// `display chars` (`chars` true) or `display indices`: an elided
+    /// character, or an embed for `display chars`.
+    hidden: ?*const fn (ptr: *anyopaque, p: Pos, chars: bool) bool = null,
 };
+
+/// Moves `n` characters that count from `p`, forwards for a positive
+/// `n`: past each character that `hidden` leaves out.
+fn displayStep(c: Ctx, p0: Pos, n: i64, chars: bool) Pos {
+    const buf = c.buf;
+    var p = p0;
+    var k: u64 = @abs(n);
+    if (n >= 0) {
+        while (k > 0 and p.lt(buf.end())) {
+            if (!c.hidden.?(c.ptr, p, chars)) k -= 1;
+            p = buf.forward(p, 1);
+        }
+    } else {
+        while (k > 0 and buf.start().lt(p)) {
+            const q = buf.backward(p, 1);
+            if (!c.hidden.?(c.ptr, q, chars)) k -= 1;
+            p = q;
+        }
+    }
+    return p;
+}
 
 pub const Display = enum { lines, linestart, lineend };
 
@@ -181,7 +206,9 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             }
             if (unit.len == 0) return error.BadIndex;
             const count: i64 = if (neg) -n.v else n.v;
-            if (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1)) {
+            if (disp and c.hidden != null and (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1))) {
+                p = displayStep(c, p, count, prefixOf(unit, "chars", 1));
+            } else if (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1)) {
                 p = if (count >= 0) buf.forward(p, @intCast(count)) else buf.backward(p, @abs(count));
             } else if (prefixOf(unit, "graphemes", 1)) {
                 var k: u64 = @abs(count);

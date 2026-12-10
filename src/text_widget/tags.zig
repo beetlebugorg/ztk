@@ -180,6 +180,23 @@ pub const TagSet = struct {
         s.order.deinit(gpa);
     }
 
+    /// True when a tag has a value of `-elide`.
+    pub fn anyElide(s: *const TagSet) bool {
+        for (s.order.items) |t| if (t.get(.elide) == .boolean) return true;
+        return false;
+    }
+
+    /// True when the tag of the highest priority with a value of `-elide`
+    /// at `p` elides it.
+    pub fn elided(s: *const TagSet, p: Pos) bool {
+        var e = false;
+        for (s.order.items) |t| {
+            const v = t.get(.elide);
+            if (v == .boolean and t.has(p)) e = v.boolean;
+        }
+        return e;
+    }
+
     pub fn find(s: *const TagSet, name: []const u8) ?*Tag {
         for (s.order.items) |t| if (std.mem.eql(u8, t.name, name)) return t;
         return null;
