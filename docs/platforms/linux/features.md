@@ -19,6 +19,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Windows | One window for each toplevel | One window for each toplevel |
 | Renderer | Vulkan, or the CPU renderer | The CPU renderer |
 | Scale | The scale of the output, also fractional | `Xft.dpi` of the X resources divided by 96, also fractional |
+| Font anti-aliasing and hinting | No | `Xft/` of XSETTINGS, then `Xft.` of the X resources |
 | Menus | Popup surfaces that can go past the window | Inside the window |
 | Clipboard | Yes | Text (`CLIPBOARD`) |
 | Input methods | Yes (`text-input-v3`) | No |
@@ -28,6 +29,20 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
 
 On X11, set the scale with `Xft.dpi` in the X resources. For example, put `Xft.dpi: 144` in `~/.Xresources` for the scale 1.5, and load the file with `xrdb -merge ~/.Xresources`.
+
+On X11, ztk follows the font settings of the desktop, also while the app runs. The settings come from XSETTINGS (the settings daemon of GNOME, Xfce, or `xsettingsd`) and then from the X resources:
+
+| XSETTINGS | X resource | Effect |
+|---|---|---|
+| `Xft/DPI` | `Xft.dpi` | The scale: the dpi divided by 96. A change keeps the logical size of each window. |
+| `Xft/Antialias` | `Xft.antialias` | 0: each pixel of a glyph is full or empty. |
+| `Xft/Hinting` | `Xft.hinting` | 0: no hinting. 1 with no hint style: `hintslight`. |
+| `Xft/HintStyle` | `Xft.hintstyle` | `hintslight` puts the horizontal edges of the glyphs on whole pixels. `hintmedium` and `hintfull` also put the vertical edges and the start of each glyph on whole pixels. |
+| `Xft/RGBA` | `Xft.rgba` | Read, with no effect yet. |
+| `Xft/Lcdfilter` | `Xft.lcdfilter` | Read, with no effect yet. |
+| | `Xft.autohint` | Read, with no effect: each hint of ztk is an autohint. |
+
+With no setting, ztk draws the glyphs with anti-aliasing and with no hinting. For example, run `xrdb -merge` with the line `Xft.hintstyle: hintslight` and the text of each window changes at once.
 
 ztk uses Wayland when `WAYLAND_DISPLAY` is set, and X11 when only `DISPLAY` is set. To use X11 in a Wayland session, for example through XWayland, unset the variable:
 
