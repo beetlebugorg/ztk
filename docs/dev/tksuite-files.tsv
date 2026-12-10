@@ -70,7 +70,7 @@ textImage.test	26	25	0	1	0	ok
 textIndex.test	190	146	2	42	0	ok
 textMark.test	46	45	1	0	0	ok
 textTag.test	175	174	1	0	0	ok
-textWind.test	112	92	20	0	0	ok
+textWind.test	112	107	5	0	0	ok
 tk.test	37	34	2	1	0	ok
 unixButton.test	12	6	0	6	0	ok
 unixEmbed.test	56	35	0	21	0	ok

@@ -90,6 +90,8 @@ pub const Client = struct {
     win: ?*Widget = null,
     /// True after `-create` ran in the peer with no window.
     created: bool = false,
+    /// True after a second run of `-create` that failed.
+    retried: bool = false,
 };
 
 /// The client of the peer `w`, or null.
@@ -283,14 +285,19 @@ pub fn contentSize(w: *Widget, e: *const Embed) geom.Size {
 pub fn box(w: *Widget, e: *const Embed, dl: tl.DLine, pc: tl.Piece) geom.Rect {
     const s = contentSize(w, e);
     var h = s.h;
-    if (e.kind == .window and e.stretch) h = @max(dl.h - 2 * e.pady, h);
+    // With `-stretch`, a window reaches from the pad at the top of the line
+    // to the pad at the bottom, or to the baseline with `-align baseline`.
+    const stretch = e.kind == .window and e.stretch;
+    if (stretch) h = @max(if (e.valign == .baseline) dl.ascent - e.pady else dl.h - 2 * e.pady, h);
+    // With `-align baseline` the bottom of the embed is on the baseline,
+    // and its pad at the bottom goes below it, as in Tk.
     const y: i32 = switch (e.valign) {
         .top => e.pady,
         .bottom => dl.h - h - e.pady,
         .center => @divTrunc(dl.h - h, 2),
-        .baseline => dl.ascent - h - e.pady,
+        .baseline => dl.ascent - h,
     };
-    return .{ .x = pc.x + e.padx, .y = if (e.kind == .window and e.stretch) e.pady else y, .w = s.w, .h = h };
+    return .{ .x = pc.x + e.padx, .y = if (stretch) e.pady else y, .w = s.w, .h = h };
 }
 
 // ---- The subcommands ----
@@ -431,7 +438,10 @@ fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     if (p.stretch) |v| e.stretch = v;
     if (p.create) |v| {
         setText(gpa, &e.create, v) catch return error.OutOfMemory;
-        for (e.clients.items) |*cl| cl.created = false;
+        for (e.clients.items) |*cl| {
+            cl.created = false;
+            cl.retried = false;
+        }
     }
     if (p.image) |v| setText(gpa, &e.image, v) catch return error.OutOfMemory;
     if (p.name) |v| setText(gpa, &e.name, v) catch return error.OutOfMemory;
@@ -529,19 +539,48 @@ fn runCreate(ctx: ?*anyopaque) void {
             break :blk true;
         };
         if (!ok) return;
+        const before = app.widgets.count();
         const r = app.it.eval(script.items) catch |err| {
             app.backgroundError(err);
             if (!w.alive()) return;
+            retryCreate(w, e, before);
             continue;
         };
         if (!w.alive()) return;
         const name = app.it.str(r) catch continue;
         // The embed list can change in the script: find the embed again.
         if (std.mem.indexOfScalar(*Embed, d.embeds.items, e) == null) continue;
-        const c = app.find(name) orelse continue;
-        if (c == w or c.isToplevel() or !inside(w, c)) continue;
+        if (name.len == 0) continue;
+        // A result that is no window, or a window that the text cannot
+        // hold, is a background error, as in Tk.
+        const c = app.find(name) orelse {
+            app.backgroundError(app.it.fail("bad window path name \"{s}\"", .{name}));
+            if (!w.alive()) return;
+            retryCreate(w, e, before);
+            continue;
+        };
+        if (c == w or c.isToplevel() or !inside(w, c)) {
+            app.backgroundError(app.it.fail("can't embed {s} relative to {s}", .{ c.path, w.path }));
+            if (!w.alive()) return;
+            retryCreate(w, e, before);
+            continue;
+        }
         setWindow(w, e, name) catch {};
     }
+}
+
+/// Tk runs `-create` again at the next layout of the line when it gave no
+/// window. The windows that a script makes lay the text out again, so a
+/// script that failed after it made a window runs once more; a script
+/// that made no window waits for a new `-create`.
+fn retryCreate(w: *Widget, e: *Embed, before: usize) void {
+    if (w.app.widgets.count() <= before) return;
+    if (std.mem.indexOfScalar(*Embed, text.data(w).embeds.items, e) == null) return;
+    const cl = clientOf(e, w) orelse return;
+    if (cl.win != null or cl.retried) return;
+    cl.retried = true;
+    cl.created = false;
+    scheduleCreate(w);
 }
 
 // ---- The geometry manager of the embedded windows ----
@@ -630,7 +669,17 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
         const tx = c.x + r.x - num.pxRound(d.vx.pos);
         const visible = (rect.x + rect.w > c.x and rect.y + rect.h > c.y and rect.x < c.x + c.w and rect.y < c.y + c.h) or
             (tx + r.w > c.x and ty + r.h > c.y and tx < c.x + c.w and ty < c.y + c.h);
-        if (layout.setGeom(child, rect, visible and container.mapped) and shown) container.app.paint_moved = true;
+        // A window of another parent gets its place in that parent, and
+        // shows while each widget between the text and the parent shows.
+        var shows = visible and container.mapped;
+        if (child.parent) |parent| {
+            var p = container.parent;
+            while (p) |q| : (p = q.parent) {
+                if (q == parent) break;
+                shows = shows and q.mapped;
+            }
+        }
+        if (layout.setGeomIn(container, child, rect, shows) and shown) container.app.paint_moved = true;
     }
 }
 
@@ -654,6 +703,11 @@ fn forget(c: *Widget) void {
     for (text.viewData(w).embeds.items) |e| if (clientOf(e, w)) |cl| if (cl.win == c) {
         cl.win = null;
         textview.noteEdit(w, e.pos.line, 1, 1);
+        // An embed with `-create` makes a new window at the next layout,
+        // as in Tk.
+        cl.created = false;
+        cl.retried = false;
+        if (e.create.len > 0 and w.alive()) scheduleCreate(w);
     };
     c.manager = null;
     c.manager_data = null;
