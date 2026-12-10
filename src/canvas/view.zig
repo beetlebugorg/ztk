@@ -56,6 +56,10 @@ pub fn syncViews(w: *Widget) void {
     const s = winSize(w);
     const i: f64 = @floatFromInt(inset(w));
     const z = zoom(w);
+    // Tk keeps the origin on a multiple of the scroll increment, so the
+    // view can stay a part of an increment past an end of the region.
+    d.vx.slack = @floatFromInt(@max(optInt(w, "-xscrollincrement"), 1) - 1);
+    d.vy.slack = @floatFromInt(@max(optInt(w, "-yscrollincrement"), 1) - 1);
     d.vx.setSize(r[2] - r[0], (s[0] - 2 * i) / z);
     d.vy.setSize(r[3] - r[1], (s[1] - 2 * i) / z);
 }
@@ -113,6 +117,46 @@ fn snap(w: *Widget, y: bool, pos: f64) f64 {
     return inc * @round((lo + pos) / inc) - lo;
 }
 
+/// The offset of the view after a command of the script, as
+/// CanvasSetOrigin of generic/tkCanvas.c: the canvas point at the inner
+/// edge of the window goes to the nearest multiple of the scroll
+/// increment, and then, with `-confine`, the view moves back into the
+/// region by whole increments, so that it can stay a part of an increment
+/// past the edge.
+fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
+    const d = dataOf(w);
+    const r = d.region orelse return pos;
+    const inc: i64 = @max(if (y) optInt(w, "-yscrollincrement") else optInt(w, "-xscrollincrement"), 0);
+    const in: i64 = @intFromFloat(@round(insetUnits(w)));
+    const lo: i64 = @intFromFloat(@round(r[if (y) 1 else 0]));
+    const hi: i64 = @intFromFloat(@round(r[if (y) 3 else 2]));
+    const size: i64 = @intFromFloat(@round((if (y) winSize(w)[1] else winSize(w)[0]) / zoom(w)));
+    var o: i64 = lo - in + @as(i64, @intFromFloat(@round(pos)));
+    if (inc > 0) {
+        if (o >= 0) {
+            o += @divTrunc(inc, 2);
+            o -= @rem(o + in, inc);
+        } else {
+            o = -o + @divTrunc(inc, 2);
+            o = -(o - @rem(o - in, inc));
+        }
+    }
+    if (@import("../options.zig").get(w, "-confine").value.boolean) {
+        const left = o + in - lo;
+        const right = hi - (o + size - in);
+        if (left < 0 and right > 0) {
+            var delta = if (right > -left) -left else right;
+            if (inc > 0) delta -= @rem(delta, inc);
+            o += delta;
+        } else if (right < 0 and left > 0) {
+            var delta = if (left > -right) -right else left;
+            if (inc > 0) delta -= @rem(delta, inc);
+            o -= delta;
+        }
+    }
+    return @floatFromInt(o - lo + in);
+}
+
 pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!Value {
     const d = dataOf(w);
     const st = steps(w, y);
@@ -139,15 +183,24 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
     }
     syncViews(w);
     const v = if (y) &d.vy else &d.vx;
+    // `moveto` puts the origin at the fraction of the region before the
+    // snap and the limits, as Tk does.
+    var raw: ?f64 = null;
+    if (argv.len == 4 and std.mem.eql(u8, try it.str(argv[2]), "moveto")) {
+        if (std.fmt.parseFloat(f64, std.mem.trim(u8, try it.str(argv[3]), " ")) catch null) |f| {
+            if (std.math.isFinite(f)) raw = f * v.total;
+        }
+    }
     const r = try scroll.command(w, it, argv, v, st, false);
     // With window items, a scroll of the script goes to its end at once,
     // as in Tk: `winfo y` and `winfo ismapped` of a window give its new
     // place right after `update`.
     if (d.windows > 0 and v.moving) v.jump(v.pos);
     if (argv.len > 2) {
-        const p = v.clampPos(snap(w, y, v.pos));
+        const p = tkPos(w, y, raw orelse v.pos);
         if (p != v.pos) {
-            if (v.moving) v.pos = p else v.jump(p);
+            v.pos = p;
+            if (!v.moving) v.glide = 0;
         }
         reportViews(w, true);
         scrolled(w);
