@@ -1,0 +1,1 @@
+- The C, Zig, Go, and Rust APIs have the subcommands of a photo image: `image_put`, `image_get_pixel`, `image_data`, `image_write`, `image_read`, `image_blank`, `image_copy`, `image_set` (`configure`), and `image_get_option` (`cget`). Each page of the command reference shows a native call now (ztk#1762).

@@ -231,10 +231,15 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     var buf: [64]Value = undefined;
     var n: usize = 0;
     comptime var has_w = C.target == .ui;
+    // A word `$1` of the head is the first positional field.
+    comptime var skip = 0;
     inline for (C.head) |hw| {
         if (comptime std.mem.eql(u8, hw, "$w")) {
             has_w = true;
             buf[n] = .{ .str = w.path };
+        } else if (comptime std.mem.eql(u8, hw, "$1")) {
+            skip = 1;
+            buf[n] = try w.word(@field(args, @typeInfo(C.Options).@"struct".field_names[0]));
         } else buf[n] = .{ .str = hw };
         n += 1;
     }
@@ -244,7 +249,7 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     }
     if (C.Options != void) {
         const info = @typeInfo(C.Options).@"struct";
-        inline for (info.field_names[0..C.positional]) |f| {
+        inline for (info.field_names[skip..C.positional]) |f| {
             buf[n] = if (comptime C.once and @import("event.zig").isCallback(@TypeOf(@field(args, f))))
                 try w.ui.holdOnce(w, @field(args, f))
             else

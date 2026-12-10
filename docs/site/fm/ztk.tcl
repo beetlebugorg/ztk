@@ -2020,7 +2020,7 @@ proc z::langSub {p slug sub body} {
         set head [dict get $d head]
         set ok [expr {[lindex $head 0] eq $cmd && ([lindex $head 1] eq $sub ||
             ([lindex $head 1] eq {$w} && [lindex $head 2] eq $sub))}]
-        if {!$ok && [lindex $head 0] eq {$w} && [lindex $head 1] eq $sub} {
+        if {!$ok && [lindex $head 0] in {$w $1} && [lindex $head 1] eq $sub} {
             if {$cmd in [dict get $d on]} { set ok 1 }
             foreach pre $pres { if {[string match $pre* $name]} { set ok 1 } }
         }

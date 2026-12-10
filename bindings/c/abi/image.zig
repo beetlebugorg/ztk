@@ -49,6 +49,50 @@ pub fn iconPairs(ui: *Ui, o: *const ztk_icon_options, ws: *Words) ztk.abi.Error!
     if (o.foreground) |s| try ws.pair("-foreground", try words.own(ui, s));
 }
 
+pub const ztk_image_put_options = extern struct {
+    format: ?[*:0]const u8 = null,
+};
+
+pub fn image_putPairs(ui: *Ui, o: *const ztk_image_put_options, ws: *Words) ztk.abi.Error!void {
+    if (o.format) |s| try ws.pair("-format", try words.own(ui, s));
+}
+
+pub const ztk_image_data_options_options = extern struct {
+    format: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+};
+
+pub fn image_data_optionsPairs(ui: *Ui, o: *const ztk_image_data_options_options, ws: *Words) ztk.abi.Error!void {
+    if (o.format) |s| try ws.pair("-format", try words.own(ui, s));
+    if (o.background) |s| try ws.pair("-background", try words.own(ui, s));
+}
+
+pub const ztk_image_write_options = extern struct {
+    format: ?[*:0]const u8 = null,
+    background: ?[*:0]const u8 = null,
+};
+
+pub fn image_writePairs(ui: *Ui, o: *const ztk_image_write_options, ws: *Words) ztk.abi.Error!void {
+    if (o.format) |s| try ws.pair("-format", try words.own(ui, s));
+    if (o.background) |s| try ws.pair("-background", try words.own(ui, s));
+}
+
+pub const ztk_image_read_options = extern struct {
+    format: ?[*:0]const u8 = null,
+};
+
+pub fn image_readPairs(ui: *Ui, o: *const ztk_image_read_options, ws: *Words) ztk.abi.Error!void {
+    if (o.format) |s| try ws.pair("-format", try words.own(ui, s));
+}
+
+pub const ztk_image_copy_options = extern struct {
+    compositingrule: ?[*:0]const u8 = null,
+};
+
+pub fn image_copyPairs(ui: *Ui, o: *const ztk_image_copy_options, ws: *Words) ztk.abi.Error!void {
+    if (o.compositingrule) |s| try ws.pair("-compositingrule", try words.own(ui, s));
+}
+
 export fn ztk_image_create_photo(ui: *Ui, name: [*:0]const u8, o: *const ztk_photo_options, out: *[*]const u8, out_len: *usize) c_int {
     const r = image_create_photoRun(ui, name, o) catch |e| return ui.fail(e);
     out.* = r.ptr;
@@ -148,5 +192,132 @@ fn image_namesRun(ui: *Ui) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "image" });
     try out.add(.{ .str = "names" });
+    return ui.runText(out.items());
+}
+
+export fn ztk_image_put(ui: *Ui, name: [*:0]const u8, data: [*:0]const u8, o: *const ztk_image_put_options) c_int {
+    image_putRun(ui, name, data, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_putRun(ui: *Ui, name: [*:0]const u8, data: [*:0]const u8, o: *const ztk_image_put_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "put" });
+    try out.add(try words.own(ui, data));
+    try image_putPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_image_get_pixel(ui: *Ui, name: [*:0]const u8, x: i64, y: i64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = image_get_pixelRun(ui, name, x, y) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn image_get_pixelRun(ui: *Ui, name: [*:0]const u8, x: i64, y: i64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "get" });
+    try out.add(.{ .int = x });
+    try out.add(.{ .int = y });
+    return ui.runText(out.items());
+}
+
+export fn ztk_image_data(ui: *Ui, name: [*:0]const u8, o: *const ztk_image_data_options_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = image_dataRun(ui, name, o) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn image_dataRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_image_data_options_options) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "data" });
+    try image_data_optionsPairs(ui, o, &out);
+    return ui.runText(out.items());
+}
+
+export fn ztk_image_write(ui: *Ui, name: [*:0]const u8, file: [*:0]const u8, o: *const ztk_image_write_options) c_int {
+    image_writeRun(ui, name, file, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_writeRun(ui: *Ui, name: [*:0]const u8, file: [*:0]const u8, o: *const ztk_image_write_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "write" });
+    try out.add(try words.own(ui, file));
+    try image_writePairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_image_read(ui: *Ui, name: [*:0]const u8, file: [*:0]const u8, o: *const ztk_image_read_options) c_int {
+    image_readRun(ui, name, file, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_readRun(ui: *Ui, name: [*:0]const u8, file: [*:0]const u8, o: *const ztk_image_read_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "read" });
+    try out.add(try words.own(ui, file));
+    try image_readPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_image_blank(ui: *Ui, name: [*:0]const u8) c_int {
+    image_blankRun(ui, name) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_blankRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "blank" });
+    try ui.run(out.items());
+}
+
+export fn ztk_image_copy(ui: *Ui, name: [*:0]const u8, source: [*:0]const u8, o: *const ztk_image_copy_options) c_int {
+    image_copyRun(ui, name, source, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_copyRun(ui: *Ui, name: [*:0]const u8, source: [*:0]const u8, o: *const ztk_image_copy_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "copy" });
+    try out.add(try words.own(ui, source));
+    try image_copyPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_image_set(ui: *Ui, name: [*:0]const u8, o: *const ztk_photo_options) c_int {
+    image_setRun(ui, name, o) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_setRun(ui: *Ui, name: [*:0]const u8, o: *const ztk_photo_options) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "configure" });
+    try photoPairs(ui, o, &out);
+    try ui.run(out.items());
+}
+
+export fn ztk_image_get_option(ui: *Ui, name: [*:0]const u8, option: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = image_get_optionRun(ui, name, option) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn image_get_optionRun(ui: *Ui, name: [*:0]const u8, option: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "cget" });
+    try out.add(try words.own(ui, option));
     return ui.runText(out.items());
 }

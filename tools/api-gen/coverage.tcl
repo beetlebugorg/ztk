@@ -16,6 +16,9 @@
 #   of a widget match its `set` and `get` of the kind. A native method of
 #   the kind (bindings/c/ztk/KIND.h), such as ztk_notebook_add, matches
 #   the subcommand of its name: SUB, SUB_X, X_SUB, or SUBed.
+# - A call with the head {$1 SUB}, the command of an object such as an
+#   image, matches the subcommand SUB of the command that its name starts
+#   with: image_put is `image put`.
 #
 # It prints the count, and with -list each page. It exits with 1 when
 # more than N pages have no call (0 with no -max). CI runs it with the
@@ -80,7 +83,7 @@ proc covered {cmd sub} {
     foreach c $calls {
         lassign $c name head on
         if {[lindex $head 0] eq $cmd && ([lindex $head 1] eq $sub || ([lindex $head 1] eq {$w} && [lindex $head 2] eq $sub))} { return 1 }
-        if {[lindex $head 0] eq {$w} && [lindex $head 1] eq $sub} {
+        if {[lindex $head 0] in {$w $1} && [lindex $head 1] eq $sub} {
             if {$cmd in $on} { return 1 }
             foreach p $pres { if {[string match $p* $name]} { return 1 } }
         }

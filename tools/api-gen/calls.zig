@@ -433,15 +433,21 @@ fn glue(w: *Writer, comptime G: type) !void {
         }
         try w.writeAll("    var out: Words = .{};\n");
         comptime var has_w = !onWidget(c);
+        // A word `$1` of the head is the first positional field, a string.
+        comptime var skip = 0;
         inline for (c.head) |hw| {
             if (comptime std.mem.eql(u8, hw, "$w")) {
                 has_w = true;
                 try w.writeAll("    try out.add(try path(ui, w));\n");
+            } else if (comptime std.mem.eql(u8, hw, "$1")) {
+                if (comptime posKind(c, posNames(c)[0]) != .string) @compileError(c.name ++ ": $1 needs a string");
+                skip = 1;
+                try w.print("    try out.add(try words.own(ui, {s}));\n", .{posNames(c)[0]});
             } else try w.print("    try out.add(.{{ .str = \"{s}\" }});\n", .{hw});
         }
         if (!has_w) try w.writeAll("    try out.add(try path(ui, w));\n");
         if (c.index) try w.writeAll("    try out.add(.{ .int = index });\n");
-        inline for (comptime posNames(c)) |n| {
+        inline for (comptime posNames(c)[skip..]) |n| {
             const FT = @FieldType(c.Options, n);
             switch (comptime kindOf(FT)) {
                 .string => try w.print("    try out.add(try words.own(ui, {s}));\n", .{n}),

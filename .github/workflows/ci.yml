@@ -201,7 +201,7 @@ jobs:
       # grow. The names of the native API keep their rules in
       # `zig build bindings` (tools/api-gen/style.zig).
       - name: The pages with no native call do not grow
-        run: zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels tools/api-gen/coverage.tcl -max 9
+        run: zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels tools/api-gen/coverage.tcl -max 0
       # The contrast, the names of the controls, the language, and the
       # alt texts of each page, in the light and the dark theme.
       - run: node tools/site-a11y.mjs site /usr/bin/google-chrome

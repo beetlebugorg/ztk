@@ -848,6 +848,55 @@ pub fn imageNames(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.image_names, .{});
 }
 
+/// Puts image data, a color, or a list of rows of colors into a photo
+/// (`IMAGENAME put`).
+pub fn imagePut(ui: *Ui, put: types.ImagePut) Error!void {
+    return ui.runCall(calls.image_put, put);
+}
+
+/// The red, green, and blue of a pixel of a photo, as a Tcl list
+/// (`IMAGENAME get`).
+pub fn imageGetPixel(ui: *Ui, name: []const u8, x: i64, y: i64) Error![]const u8 {
+    return ui.runCall(calls.image_get_pixel, types.ImagePixel{ .name = name, .x = x, .y = y });
+}
+
+/// The data of a photo as text: with no format, the rows of colors as a
+/// Tcl list. A format of bytes, such as png, needs `imageWrite`
+/// (`IMAGENAME data`).
+pub fn imageData(ui: *Ui, data: types.ImageDataOptions) Error![]const u8 {
+    return ui.runCall(calls.image_data, data);
+}
+
+/// Writes a photo to a file (`IMAGENAME write`).
+pub fn imageWrite(ui: *Ui, write: types.ImageWrite) Error!void {
+    return ui.runCall(calls.image_write, write);
+}
+
+/// Reads a file into a photo (`IMAGENAME read`).
+pub fn imageRead(ui: *Ui, read: types.ImageRead) Error!void {
+    return ui.runCall(calls.image_read, read);
+}
+
+/// Makes each pixel of a photo transparent (`IMAGENAME blank`).
+pub fn imageBlank(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.image_blank, types.Name{ .name = name });
+}
+
+/// Copies a photo into a photo (`IMAGENAME copy`).
+pub fn imageCopy(ui: *Ui, copy: types.ImageCopy) Error!void {
+    return ui.runCall(calls.image_copy, copy);
+}
+
+/// Changes the options of a photo (`IMAGENAME configure`).
+pub fn imageSet(ui: *Ui, photo: types.Photo) Error!void {
+    return ui.runCall(calls.image_set, photo);
+}
+
+/// The value of an option of an image, such as "-width" (`IMAGENAME cget`).
+pub fn imageGetOption(ui: *Ui, name: []const u8, option: []const u8) Error![]const u8 {
+    return ui.runCall(calls.image_get_option, types.ImageOption{ .name = name, .option = option });
+}
+
 /// Adds an entry to the option database (`option add`).
 pub fn optionAdd(ui: *Ui, pattern: []const u8, value: []const u8) Error!void {
     return ui.runCall(calls.option_add, types.OptionAdd{ .pattern = pattern, .value = value });

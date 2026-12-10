@@ -10,7 +10,9 @@
 //! its function in each language (`name`, in snake case), and the options
 //! struct of its pairs (`Options`, or void for none). The call is on a
 //! widget, or on the app (`target = .ui`). On a widget, a word `$w` of
-//! `head` is the path; with none, the path follows `head`. With `index`,
+//! `head` is the path; with none, the path follows `head`. A word `$1`
+//! of `head` is the first positional field, a string, in that place: the
+//! name of an image is the command of the image (`IMAGENAME put`). With `index`,
 //! an int follows the path (the column of `grid columnconfigure`). The
 //! first `positional` fields of the options are words after that, and
 //! arguments of the function in each language (the sequence and the
@@ -163,6 +165,15 @@ pub const image_delete = Call(.{ .name = "image_delete", .head = &.{ "image", "d
 pub const image_width = Call(.{ .name = "image_width", .head = &.{ "image", "width" }, .Options = t.Name, .positional = 1, .Result = i64, .target = .ui, .doc = "The width of an image in pixels (image width)." });
 pub const image_height = Call(.{ .name = "image_height", .head = &.{ "image", "height" }, .Options = t.Name, .positional = 1, .Result = i64, .target = .ui, .doc = "The height of an image in pixels (image height)." });
 pub const image_type = Call(.{ .name = "image_type", .head = &.{ "image", "type" }, .Options = t.Name, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The type of an image, such as photo or bitmap (image type)." });
+pub const image_put = Call(.{ .name = "image_put", .head = &.{ "$1", "put" }, .Options = t.ImagePut, .positional = 2, .target = .ui, .doc = "Puts image data, or a color or a list of rows of colors, into a photo at 0 0 (IMAGENAME put)." });
+pub const image_get_pixel = Call(.{ .name = "image_get_pixel", .head = &.{ "$1", "get" }, .Options = t.ImagePixel, .positional = 3, .Result = []const u8, .target = .ui, .doc = "The red, green, and blue of the pixel at x y of a photo, as a Tcl list (IMAGENAME get)." });
+pub const image_data = Call(.{ .name = "image_data", .head = &.{ "$1", "data" }, .Options = t.ImageDataOptions, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The data of a photo as text: with no format, the rows of colors as a Tcl list. The result is text, so a format of bytes, such as png, needs image_write (IMAGENAME data)." });
+pub const image_write = Call(.{ .name = "image_write", .head = &.{ "$1", "write" }, .Options = t.ImageWrite, .positional = 2, .target = .ui, .doc = "Writes a photo to a file in a format, such as png (IMAGENAME write)." });
+pub const image_read = Call(.{ .name = "image_read", .head = &.{ "$1", "read" }, .Options = t.ImageRead, .positional = 2, .target = .ui, .doc = "Reads a file into a photo at 0 0 (IMAGENAME read)." });
+pub const image_blank = Call(.{ .name = "image_blank", .head = &.{ "$1", "blank" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Makes each pixel of a photo transparent (IMAGENAME blank)." });
+pub const image_copy = Call(.{ .name = "image_copy", .head = &.{ "$1", "copy" }, .Options = t.ImageCopy, .positional = 2, .target = .ui, .doc = "Copies the photo source into a photo at 0 0 (IMAGENAME copy)." });
+pub const image_set = Call(.{ .name = "image_set", .head = &.{ "$1", "configure" }, .Options = t.Photo, .positional = 1, .target = .ui, .doc = "Changes the options of a photo: its data, its file, its format, or its size (IMAGENAME configure)." });
+pub const image_get_option = Call(.{ .name = "image_get_option", .head = &.{ "$1", "cget" }, .Options = t.ImageOption, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The value of an option of an image, such as -width (IMAGENAME cget)." });
 pub const image_names = Call(.{ .name = "image_names", .head = &.{ "image", "names" }, .Result = []const u8, .target = .ui, .doc = "The names of the images, as a Tcl list (image names)." });
 
 // option
@@ -718,7 +729,7 @@ pub const groups = .{
     Group("tree", "The methods of a treeview: its items, their columns, and the selection.", .{ treeview_insert, treeview_delete, treeview_children, treeview_set_cell, treeview_get_selection, treeview_set_selection, treeview_see }),
     Group("containers", "The methods of a panedwindow, a combobox, and a progressbar.", .{ panedwindow_add, combobox_get_current, combobox_set_current, progressbar_start, progressbar_stop, progressbar_step }),
     Group("font", "Named fonts, the size of a text in a font, and the fonts of the system.", .{ font_create, font_set, font_delete, font_measure, font_families, font_actual, font_metrics }),
-    Group("image", "Photo images from a file or from data, which the option image of a widget names.", .{ image_create_photo, image_create_icon, image_delete, image_width, image_height, image_type, image_names }),
+    Group("image", "Photo images from a file or from data, which the option image of a widget names.", .{ image_create_photo, image_create_icon, image_delete, image_width, image_height, image_type, image_names, image_put, image_get_pixel, image_data, image_write, image_read, image_blank, image_copy, image_set, image_get_option }),
     Group("option", "The option database: the defaults of the options of the widgets by a pattern.", .{ option_add, option_get, option_clear }),
     Group("selection", "The selections of the display, such as PRIMARY.", .{ selection_get, selection_clear }),
     Group("tk", "The name of the app, the scale of the screen, the window system, and the waits of tkwait.", .{ tk_get_appname, tk_set_appname, tk_get_scaling, tk_set_scaling, tk_windowingsystem, tkwait_variable, tkwait_window, tkwait_visibility }),

@@ -68,6 +68,12 @@ fn partOf(comptime p: []const u8) []const u8 {
 /// namespace of another word goes (`ztk::ios::Button` is `ios_button`,
 /// `tkdnd::drop_target` is `drop_target`), and `tk_` goes
 /// (`tk_messageBox` is `message_box`).
+/// The group of a call of the form `NAME SUB`, whose command is an object
+/// of the app (an image): the first word of its name.
+fn firstWord(comptime name: []const u8) []const u8 {
+    return name[0 .. std.mem.indexOfScalar(u8, name, '_') orelse name.len];
+}
+
 fn groupOf(comptime word: []const u8) []const u8 {
     comptime {
         if (std.mem.startsWith(u8, word, "tk_")) return partOf(word[3..]);
@@ -96,7 +102,7 @@ fn names() []const Name {
                 // A deprecated call keeps its name for one release.
                 if (c.deprecated.len > 0) continue;
                 const method = std.mem.eql(u8, c.head[0], "$w");
-                out = out ++ .{Name{ .name = c.name, .method = method, .group = if (method) "" else groupOf(c.head[0]) }};
+                out = out ++ .{Name{ .name = c.name, .method = method, .group = if (method) "" else if (std.mem.eql(u8, c.head[0], "$1")) firstWord(c.name) else groupOf(c.head[0]) }};
             }
         }
         for (common.cKinds()) |k| {

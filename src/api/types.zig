@@ -414,6 +414,48 @@ pub const RotateArgs = struct { src: []const u8, dst: []const u8, degrees: i64, 
 /// The bytes of a JPEG as base64 (`ztk::photo orientation`).
 pub const ImageData = struct { data: []const u8 };
 
+/// A photo and the data to put into it: image data, a color, or a list
+/// of rows of colors (`IMAGENAME put`).
+pub const ImagePut = struct {
+    name: []const u8,
+    data: []const u8,
+    /// The format of the data, such as "png".
+    format: ?[]const u8 = null,
+};
+/// A photo and a pixel of it (`IMAGENAME get`).
+pub const ImagePixel = struct { name: []const u8, x: i64, y: i64 };
+/// A photo and the form of its data (`IMAGENAME data`).
+pub const ImageDataOptions = struct {
+    name: []const u8,
+    /// The format, such as "png".
+    format: ?[]const u8 = null,
+    /// The color of the transparent pixels.
+    background: ?[]const u8 = null,
+};
+/// A photo, a file, and its format (`IMAGENAME write`).
+pub const ImageWrite = struct {
+    name: []const u8,
+    file: []const u8,
+    format: ?[]const u8 = null,
+    /// The color of the transparent pixels.
+    background: ?[]const u8 = null,
+};
+/// A photo and a file to read into it (`IMAGENAME read`).
+pub const ImageRead = struct {
+    name: []const u8,
+    file: []const u8,
+    format: ?[]const u8 = null,
+};
+/// A photo and the photo to copy into it (`IMAGENAME copy`).
+pub const ImageCopy = struct {
+    name: []const u8,
+    source: []const u8,
+    /// overlay, the default, or set.
+    compositingrule: ?[]const u8 = null,
+};
+/// An image and the name of an option, such as "-width" (`IMAGENAME cget`).
+pub const ImageOption = struct { name: []const u8, option: []const u8 };
+
 /// An animation of one option of a widget to a value, such as
 /// "-background" to "red" (`ztk::animate`).
 pub const AnimateArgs = struct {
