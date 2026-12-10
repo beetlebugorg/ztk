@@ -2493,7 +2493,7 @@ font.test	pass	font-24.7
 font.test	fail	font-24.8	code 0/0,2: 0 1 | want: 1 1
 font.test	fail	font-24.9	code 2/0,2: 0 1 0 1 | want: 1 1 1 1
 font.test	fail	font-24.10	code 2/0,2: 0 1 0 0 | want: 1 1 1 1
-font.test	fail	font-24.11	code 2/0,2: 0 0 0 0 | want: 1 1 1 1
+font.test	pass	font-24.11	
 font.test	fail	font-24.12	code 2/0,2: 1 0 0 1 | want: 1 1 1 1
 font.test	pass	font-24.13	
 font.test	pass	font-24.14	
@@ -2569,9 +2569,9 @@ font.test	pass	font-37.4
 font.test	pass	font-37.5	
 font.test	pass	font-37.6	
 font.test	pass	font-37.7	
-font.test	fail	font-38.1	code 1/0,2: font "-xyz-times-*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: times
-font.test	fail	font-38.2	code 1/0,2: font "-*-times-xyz-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: times
-font.test	fail	font-38.3	code 1/0,2: font "-xyz-times-*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: times
+font.test	pass	font-38.1	
+font.test	pass	font-38.2	
+font.test	pass	font-38.3	
 font.test	pass	font-38.4	
 font.test	fail	font-38.5	code 0/0,2: *-times-xyz-*-*-*-*-*-*-*-*-*-*-* | want: times
 font.test	fail	font-38.6	code 0/0,2: *-times-xyz | want: times
@@ -2584,18 +2584,18 @@ font.test	fail	font-38.12	code 1/1: font "times 12 bold xyz" doesn't exist | wan
 font.test	fail	font-38.13	code 0/0: -family sans-serif -size 12 -weight bold -slant roman -underline 1 -overstrike 1 | want: -family sans-serif -size 12 -weight bold -slant roman -underline 0 -overstrike 0
 font.test	fail	font-38.14	code 1/1: font "-invalidfont 8 bold" doesn't exist | want: bad option "-invalidfont": *
 font.test	pass	font-39.1	
-font.test	fail	font-40.1	code 1/0,2: font "-xyz-times-*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: times
+font.test	pass	font-40.1	
 font.test	fail	font-40.2	code 0/0,2: *-times-*-*-*-*-*-*-*-*-*-*-*-xyz | want: times
-font.test	fail	font-40.3	code 1/0,2: font "-xyz-times-*-*-*" doesn't exist | want: times
-font.test	fail	font-40.4	code 1/0,2: font "-xyz-*-*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: -family
-font.test	fail	font-40.5	code 1/0,2: font "-foundry-times-weight-slant-setwidth-addstyle-10-10-10-10-spacing-avgwidth-registry-encoding" doesn't exist | want: times
-font.test	fail	font-41.1	code 1/0,2: font "-*-*-*-*-*-*-xyz-*-*-*-*-*-*-*" doesn't exist | want: 
-font.test	fail	font-42.1	code 1/0,2: font "-*-*-*-*-*-*-*-xyz-*-*-*-*-*-*" doesn't exist | want: 
-font.test	fail	font-42.2	code 1/0,2: font "-xyz-times-*-*-*-*-12-*-*-*-*-*-*-*" doesn't exist | want: 
+font.test	pass	font-40.3	
+font.test	pass	font-40.4	
+font.test	pass	font-40.5	
+font.test	pass	font-41.1	
+font.test	pass	font-42.1	
+font.test	pass	font-42.2	
 font.test	fail	font-42.3	code 1/0,2: font "-xyz-times-*-*-*-*-[ 12.0 0 12.0 0]-*-*-*-*-*-*-*" doesn't exist | want: 
-font.test	fail	font-42.4	code 1/0,2: font "-xyz-times-*-*-*-*-*-120-*-*-*-*-*-*" doesn't exist | want: 
+font.test	pass	font-42.4	
 font.test	fail	font-42.5	code 1/0,2: font "-xyz-times-*-*-*-*-*-[ 12.0 0 12.0 0]-*-*-*-*-*-*" doesn't exist | want: 
-font.test	fail	font-43.1	code 1/0,2: font "-xyz--*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: times
+font.test	pass	font-43.1	
 font.test	pass	font-44.1	
 font.test	pass	font-44.2	
 font.test	pass	font-44.3	
@@ -8315,7 +8315,7 @@ unixFont.test	pass	unixfont-2.1
 unixFont.test	fail	unixfont-2.2	code 0/0,2: {Times New Roman} {New York} Times | want: times times times
 unixFont.test	fail	unixfont-2.3	code 0/0,2: {Courier New} Monaco Courier | want: courier courier courier
 unixFont.test	fail	unixfont-2.4	code 0/0,2: Arial Geneva Helvetica | want: helvetica helvetica helvetica
-unixFont.test	fail	unixfont-2.5	code 1/0,2: font "-xyz-xyz-*-*-*-*-*-*-*-*-*-*-*-*" doesn't exist | want: 
+unixFont.test	pass	unixfont-2.5	
 unixFont.test	pass	unixfont-2.6	
 unixFont.test	pass	unixfont-2.7	
 unixFont.test	pass	unixfont-2.8	
@@ -8330,11 +8330,11 @@ unixFont.test	pass	unixfont-5.3
 unixFont.test	pass	unixfont-5.4	
 unixFont.test	pass	unixfont-5.5	
 unixFont.test	pass	unixfont-5.6	
-unixFont.test	fail	unixfont-5.7	code 0/0,2: 63 34 | want: 42 34
-unixFont.test	fail	unixfont-5.8	code 0/0,2: 63 34 | want: 49 34
+unixFont.test	pass	unixfont-5.7	
+unixFont.test	pass	unixfont-5.8	
 unixFont.test	pass	unixfont-5.9	
 unixFont.test	pass	unixfont-5.10	
-unixFont.test	fail	unixfont-5.11	code 0/0,2: 7 119 | want: 7 102
+unixFont.test	pass	unixfont-5.11	
 unixFont.test	pass	unixfont-5.12	
 unixFont.test	pass	unixfont-6.1	
 unixFont.test	pass	unixfont-6.2	

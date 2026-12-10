@@ -564,7 +564,6 @@ font.test	fail	font-24.5	1	bug	a difference from wish with no rule
 font.test	fail	font-24.8	1	bug	a difference from wish with no rule
 font.test	fail	font-24.9	1	bug	a difference from wish with no rule
 font.test	fail	font-24.10	1	bug	a difference from wish with no rule
-font.test	fail	font-24.11	1	bug	a difference from wish with no rule
 font.test	fail	font-24.12	1	bug	a difference from wish with no rule
 font.test	fail	font-28.8	1	bug	a difference from wish with no rule
 font.test	fail	font-28.9	1	bug	a difference from wish with no rule
@@ -584,9 +583,6 @@ font.test	fail	font-32.1	1	bug	a difference from wish with no rule
 font.test	fail	font-34.1	1	message	the error message differs from wish
 font.test	fail	font-34.2	1	message	the error message differs from wish
 font.test	fail	font-37.1	1	bug	a difference from wish with no rule
-font.test	fail	font-38.1	1	bug	a difference from wish with no rule
-font.test	fail	font-38.2	1	bug	a difference from wish with no rule
-font.test	fail	font-38.3	1	bug	a difference from wish with no rule
 font.test	fail	font-38.5	1	bug	a difference from wish with no rule
 font.test	fail	font-38.6	1	bug	a difference from wish with no rule
 font.test	fail	font-38.9	1	message	the error message differs from wish
@@ -594,18 +590,9 @@ font.test	fail	font-38.10	1	message	the error message differs from wish
 font.test	fail	font-38.12	1	message	the error message differs from wish
 font.test	fail	font-38.13	1	bug	a difference from wish with no rule
 font.test	fail	font-38.14	1	message	the error message differs from wish
-font.test	fail	font-40.1	1	bug	a difference from wish with no rule
 font.test	fail	font-40.2	1	bug	a difference from wish with no rule
-font.test	fail	font-40.3	1	bug	a difference from wish with no rule
-font.test	fail	font-40.4	1	bug	a difference from wish with no rule
-font.test	fail	font-40.5	1	bug	a difference from wish with no rule
-font.test	fail	font-41.1	1	bug	a difference from wish with no rule
-font.test	fail	font-42.1	1	bug	a difference from wish with no rule
-font.test	fail	font-42.2	1	bug	a difference from wish with no rule
 font.test	fail	font-42.3	1	bug	a difference from wish with no rule
-font.test	fail	font-42.4	1	bug	a difference from wish with no rule
 font.test	fail	font-42.5	1	bug	a difference from wish with no rule
-font.test	fail	font-43.1	1	bug	a difference from wish with no rule
 font.test	fail	font-45.1	1	bug	a difference from wish with no rule
 font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
 font.test	fail	font-45.3	1	bug	a difference from wish with no rule
@@ -1516,10 +1503,6 @@ unixFont.test	fail	unixfont-1.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.2	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.3	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-2.4	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.5	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-5.7	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-5.8	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-5.11	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-8.4	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-8.6	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-9.1	1	bug	a difference from wish with no rule

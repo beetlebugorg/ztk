@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `48925590`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,040 pass (91.1 %) and 781 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `48925590`. 1,401 of the tests do not apply to ztk. Of the 8,821 tests that apply, 8,057 pass (91.3 %) and 764 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,821 | 86.3 % |
-| Pass | 8,040 | 78.7 % |
-| Open | 781 | 7.6 % |
+| Pass | 8,057 | 78.8 % |
+| Open | 764 | 7.5 % |
 | Do not apply | 1,401 | 13.7 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,040 |
-| Bug | Yes | A bug in ztk. | 548 |
+| Pass | Yes | The test passes. | 8,057 |
+| Bug | Yes | A bug in ztk. | 531 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 73 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 160 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 594 |
@@ -34,7 +34,7 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Images | 6 | 270 | 139 | 34 | 25 | 72 | 51.5 % |
-| Fonts | 4 | 324 | 234 | 68 | 11 | 11 | 72.2 % |
+| Fonts | 4 | 324 | 251 | 51 | 11 | 11 | 77.5 % |
 | Clipboard and selection | 5 | 215 | 173 | 10 | 26 | 6 | 80.5 % |
 | ttk widgets | 17 | 488 | 421 | 42 | 2 | 23 | 86.3 % |
 | Listbox | 1 | 340 | 303 | 35 | 0 | 2 | 89.1 % |
@@ -65,18 +65,18 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `textDisp.test` | Text | 394 | 280 | 114 | 0 | 0 | 71.1 % |
 | `clipboard.test` | Clipboard and selection | 41 | 30 | 3 | 2 | 6 | 73.2 % |
 | `ttk/combobox.test` | ttk widgets | 15 | 11 | 0 | 2 | 2 | 73.3 % |
-| `font.test` | Fonts | 256 | 188 | 56 | 1 | 11 | 73.4 % |
 | `winfo.test` | Core, options, and send | 65 | 49 | 9 | 0 | 7 | 75.4 % |
-| `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
 | `ttk/ttk.test` | ttk widgets | 97 | 74 | 12 | 0 | 11 | 76.3 % |
 | `textWind.test` | Text | 112 | 87 | 25 | 0 | 0 | 77.7 % |
 | `image.test` | Images | 23 | 18 | 4 | 0 | 1 | 78.3 % |
+| `font.test` | Fonts | 256 | 201 | 43 | 1 | 11 | 78.5 % |
 | `ttk/treeview.test` | ttk widgets | 106 | 84 | 17 | 0 | 5 | 79.2 % |
 | `ttk/image.test` | ttk widgets | 5 | 4 | 0 | 0 | 1 | 80.0 % |
 | `ttk/panedwindow.test` | ttk widgets | 38 | 31 | 5 | 0 | 2 | 81.6 % |
 | `grid.test` | Geometry managers | 193 | 160 | 28 | 0 | 5 | 82.9 % |
 | `focusTcl.test` | Events and bindings | 42 | 35 | 7 | 0 | 0 | 83.3 % |
 | `ttk/scrollbar.test` | ttk widgets | 6 | 5 | 0 | 0 | 1 | 83.3 % |
+| `unixFont.test` | Fonts | 49 | 41 | 8 | 0 | 0 | 83.7 % |
 | `ttk/spinbox.test` | ttk widgets | 26 | 22 | 3 | 0 | 1 | 84.6 % |
 | `scrollbar.test` | Buttons, scales, and other classic widgets | 145 | 123 | 22 | 0 | 0 | 84.8 % |
 | `ttk/progressbar.test` | ttk widgets | 14 | 12 | 2 | 0 | 0 | 85.7 % |

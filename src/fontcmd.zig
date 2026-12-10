@@ -91,10 +91,39 @@ pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
         return d;
     }
     if (t.len > 0 and t[0] == '-') {
-        const a = parseOptions(app, t) orelse return null;
+        const a = parseOptions(app, t) orelse parseXlfd(app, t) orelse return null;
         return apply(app, a, false, base);
     }
     return font_mod.Fonts.parseTk(t, base, app.scaling);
+}
+
+/// Parses an X font name (font.n):
+/// `-foundry-family-weight-slant-setwidth-addstyle-pixel-point-...`, one
+/// word with three dashes or more. A `*` field keeps the default, and a
+/// family that the system lacks falls back as any other family does.
+fn parseXlfd(app: *App, text: []const u8) ?Attrs {
+    if (std.mem.indexOfAny(u8, text, " \t") != null or std.mem.count(u8, text, "-") < 3) return null;
+    var a: Attrs = .{};
+    var fields = std.mem.splitScalar(u8, text[1..], '-');
+    var k: usize = 0;
+    while (fields.next()) |f| : (k += 1) {
+        if (f.len == 0 or eq(f, "*")) continue;
+        switch (k) {
+            1 => a.family = app.named_fonts.keep(app.gpa, f) catch return null,
+            2 => a.bold = std.ascii.eqlIgnoreCase(f, "bold"),
+            3 => a.italic = std.ascii.eqlIgnoreCase(f, "i") or std.ascii.eqlIgnoreCase(f, "o"),
+            // A size in pixels is a negative size of Tk, and a size in
+            // tenths of points a positive one.
+            6 => if (std.fmt.parseInt(i32, f, 10) catch null) |px| {
+                if (px > 0) a.size = -@as(f64, @floatFromInt(px));
+            },
+            7 => if (a.size == null) if (std.fmt.parseInt(i32, f, 10) catch null) |pt| {
+                if (pt > 0) a.size = @as(f64, @floatFromInt(pt)) / 10.0;
+            },
+            else => {},
+        }
+    }
+    return a;
 }
 
 /// Parses `-family f -size n -weight w -slant s -underline b -overstrike b`
