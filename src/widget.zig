@@ -394,6 +394,10 @@ pub const Class = struct {
     /// example the title of a labelframe. The geometry managers keep their
     /// content out of it.
     extra_insets: ?*const fn (w: *Widget) geom.Insets = null,
+    /// Places the widgets that the class manages beside the manager of its
+    /// content, for example the `-labelwidget` of a labelframe. The layout
+    /// pass calls it after the manager of the content.
+    arrange_extra: ?*const fn (w: *Widget) void = null,
     /// The accessibility role of the class (section 4.9 of the plan).
     role: []const u8 = "",
     /// True for a `ttk` class: it has `-style`, `state`, and `instate`.

@@ -385,3 +385,22 @@ test "ttk::style layout: the size of a layout of the script, and its checks" {
         .{ "ttk::style layout X {a -side}", "Missing value for option -side" },
     });
 }
+
+test "ttk::labelframe: the frame manages the widget of -labelwidget" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk's ttk/labelframe.test, series 2 to 4 and 6.1.
+    try expectAll(&h, &.{
+        .{ "pack [ttk::labelframe .lf]; checkbutton .lf.cb -text abc; .lf configure -labelwidget .lf.cb; update; list [winfo ismapped .lf.cb] [winfo manager .lf.cb]", "1 labelframe" },
+        .{ ".lf configure -labelwidget {}; update; list [winfo ismapped .lf.cb] [winfo manager .lf.cb]", "0 {}" },
+        .{ ".lf configure -labelwidget .lf.cb; pack .lf.cb; list [winfo manager .lf.cb] [.lf cget -labelwidget]", "pack {}" },
+        .{ "checkbutton .cb; .lf configure -labelwidget .cb; destroy .cb; .lf cget -labelwidget", "" },
+        .{ "toplevel .t; pack [ttk::checkbutton .t.x1]; pack [ttk::labelframe .t.lf -labelwidget [ttk::label .t.lb]]; pack [ttk::checkbutton .t.x2]; winfo children .t", ".t.x1 .t.lf .t.lb .t.x2" },
+    });
+    try expectErrors(&h, &.{
+        .{ "ttk::frame .lf.f; ttk::checkbutton .lf.f.cb; .lf configure -labelwidget .lf.f.cb", "can't add .lf.f.cb as slave of .lf" },
+        .{ "toplevel .lf.top; .lf configure -labelwidget .lf.top", "can't add .lf.top as slave of .lf" },
+        .{ ".lf configure -labelwidget .nosuchwindow", "bad window path name \".nosuchwindow\"" },
+    });
+}

@@ -117,7 +117,11 @@ const labelframe_specs = options.withHidden(&([_]Spec{
     pickFrom(&labelframe.specs, "-labelanchor"),
     s("-text", "text", "Text", .string, ""),
     s("-underline", "underline", "Underline", .int, "-1"),
-    s("-labelwidget", "labelWidget", "LabelWidget", .string, ""),
+    blk: {
+        var x = s("-labelwidget", "labelWidget", "LabelWidget", .string, "");
+        x.check = options.checkTtkLabelWidget;
+        break :blk x;
+    },
 } ++ frame_common), &labelframe.specs);
 
 pub fn pickFrom(comptime list: []const Spec, comptime name: []const u8) Spec {
