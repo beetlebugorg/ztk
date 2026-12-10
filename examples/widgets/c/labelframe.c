@@ -26,8 +26,7 @@ int main(void) {
     ztk_labelframe_create(ui, root, &(ztk_labelframe_options){.text = "Before you print", .set_padx = true, .padx = 12,
         .set_pady = true, .pady = 8}, &tip);
     ztk_message_create(ui, tip, &(ztk_message_options){.set_width = true, .width = 280,
-        .text = "Clean the bed with alcohol, and check that the filament turns freely on its spool. "
-                "A first layer that sticks well saves the whole print."}, &m);
+        .text = "Clean the bed, and check that the filament turns freely."}, &m);
     ztk_button_create(ui, root, &(ztk_button_options){.text = "Got it", .command = tip_read}, &ok);
     ztk_pack(ui, m, &(ztk_pack_options){.set_anchor = true, .anchor = ZTK_ANCHOR_W});
     ztk_pack(ui, tip, &(ztk_pack_options){.set_fill = true, .fill = ZTK_FILL_X, .set_padx = true, .padx = 16,

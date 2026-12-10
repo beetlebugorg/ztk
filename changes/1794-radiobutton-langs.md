@@ -1,0 +1,1 @@
+- The radiobutton example of the toggles page has a program in C, Zig, Go, and Rust. The labelframe and tooltip programs have the text of the page again, and the C programs read the text of a variable with its length: `ztk_var_get` gives no NUL at the end (ztk#1794).

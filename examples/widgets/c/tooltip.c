@@ -33,7 +33,7 @@ int main(void) {
     ztk_widget_of(ui, ".", &root);
     ztk_wm_set_title(ui, root, "Editor");
     ztk_style_add(ui, "Label.muted { color: var(--muted); }", &id, &id_len);
-    ztk_var_new(ui, "Rest the pointer on a button to see its tip.", &status);
+    ztk_var_new(ui, "Point at a button to see its tip.", &status);
     ztk_frame_create(ui, root, &(ztk_frame_options){0}, &bar);
     for (int i = 0; i < 3; i++) {
         ztk_widget b;

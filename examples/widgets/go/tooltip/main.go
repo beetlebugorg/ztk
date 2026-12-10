@@ -12,7 +12,7 @@ func main() {
 	root := ztk.Root()
 	ztk.Title("Editor")
 	ztk.StyleAdd("Label.muted { color: var(--muted); }")
-	status, _ := ztk.Variable("Rest the pointer on a button to see its tip.")
+	status, _ := ztk.Variable("Point at a button to see its tip.")
 	tools, _ := ztk.NewFrame(root, ztk.FrameOptions{})
 	for _, t := range []struct{ text, tip, done string }{
 		{"Save", "Save the document (Ctrl+S)", "Saved"},

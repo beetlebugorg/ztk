@@ -9,7 +9,7 @@ fn main() -> Result<()> {
     let tip = ztk.labelframe(&root, LabelframeOptions { text: Some("Before you print".into()),
         padx: Some(12), pady: Some(8), ..Default::default() })?;
     let m = ztk.message(&tip.w, MessageOptions { width: Some(280),
-        text: Some("Clean the bed with alcohol, and check that the filament turns freely on its spool. A first layer that sticks well saves the whole print.".into()),
+        text: Some("Clean the bed, and check that the filament turns freely.".into()),
         ..Default::default() })?;
     let t2 = tip.clone();
     let ok = ztk.button(&root, ButtonOptions { text: Some("Got it".into()), command: Some(Box::new(move |_| {
