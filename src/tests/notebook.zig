@@ -60,6 +60,9 @@ test "notebook: the options, the subcommands, and the messages of wish" {
         .{ ".n insert", "wrong # args: should be \".n insert index slave ?-option value ...?\"" },
         .{ ".n insert 9 .n.c", "Slave index 9 out of bounds" },
         .{ ".n select 9", "Slave index 9 out of bounds" },
+        .{ ".n insert 2 .n.c", "Slave index 2 out of bounds" },
+        .{ ".n insert 0 2", "Slave index 2 out of bounds" },
+        .{ ".n select @6000,6000", "tab '@6000,6000' not found" },
         .{ ".n tab", "wrong # args: should be \".n tab tab ?-option ?value??...\"" },
         .{ ".n tab 0 -bogus", "unknown option \"-bogus\"" },
         .{ ".n tabs x", "wrong # args: should be \".n tabs \"" },
@@ -266,4 +269,17 @@ test "notebook: the Login dialog of tkchat has room at each edge (ztk#1070)" {
         std.debug.print("case: {s}\n", .{c[0]});
         return e;
     };
+}
+
+test "notebook: insert moves a tab by index, select maps its page at once, and destroy goes in order" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk's ttk/notebook.test, series 6, 7, and 1343984.
+    try expectEvals(&h, &.{
+        .{ "pack [ttk::notebook .n]; update; foreach i {0 1 2 3} {.n add [ttk::frame .n.f$i]}; .n select 2; list [winfo ismapped .n.f2] [winfo ismapped .n.f0]", "1 0" },
+        .{ ".n insert 1 3; list [.n index current] [.n tabs]", "3 {.n.f0 .n.f3 .n.f1 .n.f2}" },
+        .{ ".n insert end 0; .n tabs", ".n.f3 .n.f1 .n.f2 .n.f0" },
+        .{ "set ::h {}; foreach i {0 1 2 3} {bind .n.f$i <Destroy> {lappend ::h %W}}; destroy .n; set ::h", ".n.f0 .n.f1 .n.f2 .n.f3" },
+    });
 }
