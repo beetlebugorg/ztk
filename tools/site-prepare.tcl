@@ -11,6 +11,7 @@
 # OUT is zig-out/fm by default. It gets:
 #
 # - pages.json: the pages of the widget reference (tools/refdoc.tcl pages);
+# - changes.tsv: the time of each entry of changes/ (git log);
 # - looks.txt and looks/: the list and the pictures of the widget
 #   reference, light and dark, at a scale of 2 (tools/ref-looks.tcl);
 # - samples/: the sample of each widget in each look of ztk, light and
@@ -77,6 +78,23 @@ foreach scheme {light dark} {
         tools/ref-looks.tcl [file join $out looks.txt] [file join $out looks] $scheme
 }
 puts "site-prepare: pages.json, looks/"
+
+# changes.tsv: the name of each entry of changes/, the time (ISO-8601
+# UTC) of the commit that added it, or now when git has none. The site
+# groups the unreleased entries by it (docs/site/fm/ztk.tcl, z::changelog).
+set rows {}
+foreach f [lsort [glob -nocomplain -tails -directory changes *.md]] {
+    if {$f eq "README.md"} { continue }
+    set sec ""
+    catch { set sec [string trim [exec git log --diff-filter=A --format=%ct -1 -- changes/$f]] }
+    if {![string is integer -strict $sec]} { set sec [clock seconds] }
+    # The third column is the text to show: the plugin has no clock.
+    set show "[clock format $sec -format %b -gmt 1] [string trimleft [clock format $sec -format %d -gmt 1] 0], [clock format $sec -format %H:%M -gmt 1] UTC"
+    lappend rows "$f\t[clock format $sec -format %Y-%m-%dT%H:%M:%SZ -gmt 1]\t$show"
+}
+set fh [open [file join $out changes.tsv] w]
+puts $fh [join $rows \n]
+close $fh
 
 # The samples, in each look.
 puts [ztk --allow exec,file,channels,event,interp tools/samples.tcl [file join $out samples]]
