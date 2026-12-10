@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The input of a page of ztk::webview on iOS (src/webview/wk.zig). iOS
 // has no API that makes a touch or a key of the system, so the engine

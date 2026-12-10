@@ -24,6 +24,7 @@
 //! - `emit(view: Id, actions: []const textdoc.Action) void`
 //! - `newline(view: Id) void`, the key Return.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

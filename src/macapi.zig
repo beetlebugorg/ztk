@@ -13,6 +13,7 @@
 //!
 //! The services menu is in the application menu of the backend, and a
 //! file dialog with `-parent` is a sheet of its window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

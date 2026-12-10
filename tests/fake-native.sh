@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/fake-native.tcl in ztk --headless --fake-native ios and
 # android: the native UI of an app with no Simulator and no emulator

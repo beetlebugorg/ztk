@@ -18,6 +18,7 @@
 //! last glyph. A machine that does not advance stops after a bound of
 //! steps. Each read checks its offset against the table, so a bad table
 //! gives `error.BadFont` or no ligature.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

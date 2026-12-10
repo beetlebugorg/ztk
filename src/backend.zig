@@ -7,6 +7,7 @@
 //! `WAYLAND_DISPLAY`, else X11 with `DISPLAY`. The environment comes
 //! from the caller as an `Env`, so the choice reads no global state.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

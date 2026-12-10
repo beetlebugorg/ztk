@@ -1,5 +1,6 @@
 //! Tests of `ztk::taskbar` with the headless backend, which records the
 //! last state of the button and counts the requests for attention.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

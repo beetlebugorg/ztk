@@ -4,6 +4,7 @@
 //! The space key and the virtual event `<<Invoke>>` run it at once. The
 //! class bindings are on the tag `Button`, and each one is a call of
 //! `::ztk::priv::button`. The script runs at the global level.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

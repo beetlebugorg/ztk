@@ -2,6 +2,7 @@
 //! keyboard and pointer paths through the class bindings, the caret
 //! timer, and the golden images. The expected texts are from `wish`
 //! 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

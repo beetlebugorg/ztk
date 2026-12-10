@@ -8,6 +8,7 @@
 //! When two patterns match, the higher priority wins. With the same
 //! priority, the pattern with more tight bindings and more names (not
 //! classes) wins, and then the pattern that came last.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

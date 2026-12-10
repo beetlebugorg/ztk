@@ -14,6 +14,7 @@
 //! `actool` is in `usr/bin` of the developer folder: `DEVELOPER_DIR`, else
 //! the folder of `xcode-select -p`, else Xcode in /Applications. A path
 //! of the command line tools has no `actool`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

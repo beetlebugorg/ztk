@@ -19,6 +19,7 @@
 //! of more than one character has no form in the actions: the cursor goes
 //! to its start.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

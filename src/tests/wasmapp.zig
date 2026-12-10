@@ -3,6 +3,7 @@
 //! widget calls the module. A module that imports a family of the device
 //! APIs gets it with the capability of the app, and its readings call
 //! app_event.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the games of the site on a phone, in a headless Chromium with
 // touch emulation and the touch events of the DevTools protocol

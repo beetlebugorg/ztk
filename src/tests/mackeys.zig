@@ -2,6 +2,7 @@
 //! (ztk#1075): Command is Mod1 and Option is Mod2, as in Tk on macOS. The
 //! tests send the keys with `event generate` to an entry and a text, and
 //! read the insert cursor, the selection, and the text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

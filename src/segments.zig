@@ -18,6 +18,7 @@
 //! `Widget.segment_off` (after `ztk::class PATH remove segmented`) is
 //! never changed, and a class from `ztk::class PATH add segmented` has no
 //! `segment_auto`, so the check never removes it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! search. The values were read from a published copy of the table and
 //! checked for the count (148) and for a sample (rebeccapurple is
 //! #663399, gray is #808080, green is #008000).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

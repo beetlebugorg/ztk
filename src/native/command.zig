@@ -33,6 +33,7 @@
 //! checks `namespace exists ztk::ios`. The target gives the namespace. On
 //! a desktop, the fake native views of the headless backend give it for a
 //! test (`Platform.fake_native`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

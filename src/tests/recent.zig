@@ -1,5 +1,6 @@
 //! Tests of `ztk::recent` with the headless backend, which records the
 //! paths of `recentAdd` and counts the clears.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

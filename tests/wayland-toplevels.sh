@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Opens two toplevels of ztk on a private headless sway: each one is a
 # window of the compositor with its title, the keys go to the window with

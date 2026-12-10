@@ -13,6 +13,7 @@
 //! `bundle.zig` reads the other files and writes the zip. The name of the
 //! app is a file name, so it has only letters, digits, `.`, `_`, and `-`
 //! (`validName`), and goes into the page and the script with no escape.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

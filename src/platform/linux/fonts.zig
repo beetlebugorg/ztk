@@ -9,6 +9,7 @@
 //! later folder. A lookup maps the file of the chosen face, and the map
 //! stays until `deinit`, so a run reads only the pages of the glyphs
 //! that it draws.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

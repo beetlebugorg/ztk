@@ -10,6 +10,7 @@
 //! of ztcl) and the program (with `ztcl.features.table.Feature`) use
 //! the same entries.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 pub fn table(comptime Feature: type) [names.len]Feature {

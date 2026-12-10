@@ -20,6 +20,7 @@
 //! functions, declared here with opaque pointers, so the build needs no
 //! header of the SDK. On macOS the link goes through the stubs of
 //! `src/sys/macos-stubs`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

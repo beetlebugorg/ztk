@@ -9,6 +9,7 @@
 //! install` downloads it, and build.rs finds it (docs/zig-api.md). The
 //! feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::fmt;

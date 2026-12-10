@@ -2,6 +2,7 @@
 //! the controls in light and dark, written to
 //! .zig-cache/fluent-look-light.png and -dark.png when ZTK_FLUENT_LOOK
 //! is set. It runs on the headless backend, so no window opens.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

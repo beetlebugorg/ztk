@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the checks of tests/browser-example.tcl on examples/browser/main.tcl
 # in ztk --headless, in the light and in the dark scheme, with the layout

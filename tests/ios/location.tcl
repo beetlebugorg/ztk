@@ -2,6 +2,7 @@
 # ZTK_LOCATION_TEST of the environment picks the test: `get`, `watch`,
 # or `motion`. Each line starts with "location ", and the last one is
 # "location: done".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 label .l -text "location test"
 pack .l

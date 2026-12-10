@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The page of an app that fills the window (`APPS` of docs/site/fm/ztk.tcl,
 // #965): the bundle apps/NAME/NAME.wasm of the site build, with the text

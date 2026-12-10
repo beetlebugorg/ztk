@@ -2,6 +2,7 @@
 //! headless backend: the options, `info`, `forget`, the messages, the
 //! geometry, the precedence of an explicit manager, and the items that a
 //! style rule manages. The solver has its table tests in `flex_solve.zig`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

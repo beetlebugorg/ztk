@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Prints the id of the largest window on screen of the app with the name
 // OWNER, or of the process PID, for `screencapture -l ID`, or nothing when

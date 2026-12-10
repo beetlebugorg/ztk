@@ -3,6 +3,7 @@
 # the window, in a binding of <Configure>, as the games of the Toys page
 # do. Each change of the size writes a line "rotate: size", and each tap
 # on the canvas a line "rotate: tap".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 wm attributes . -orientation any

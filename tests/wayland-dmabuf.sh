@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the GPU path of Wayland with a compositor that lists only a
 # modifier that is not linear: ztk runs on the small server of

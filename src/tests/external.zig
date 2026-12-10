@@ -3,6 +3,7 @@
 //! Retina screen, goes from the atlas of the UI to the atlas of the
 //! render side as patches, and the CPU renderer shows each of its pixels
 //! at full resolution. Then a patch of a part changes only that part.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -2,6 +2,7 @@
 # the coverage map, runs the simulation, and writes snapshots of the
 # windows. libztk sources it with ZTK_SCRIPT=shots.tcl. SHOTS is the
 # folder of the images, and SAVI_FILE the constellation (a file of data/).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set shots $env(SHOTS)
 proc snap {w name} {

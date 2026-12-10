@@ -4,6 +4,7 @@
 # a double click on the folder row shows the content of the folder.
 # Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env tests/apps/tablelist.tcl SRC NAME ?SHOTS?
 # SRC is the folder of the Tablelist release (tablelist7.12).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

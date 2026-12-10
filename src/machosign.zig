@@ -21,6 +21,7 @@
 //! `ztcl build` (docs/references/macos-signature.md). The numbers of a
 //! signature are big endian, and the numbers of the load commands are
 //! little endian. The code uses byte slices only.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

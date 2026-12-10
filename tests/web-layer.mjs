@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the option `transparent` of ztk.mount in a headless Chromium,
 // with tests/web-layer.html: a ztk layer over the whole page, with a

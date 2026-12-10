@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The cost of the record of option sources: 200,000 configure calls.
 # Use: perf stat -e instructions:u ztk --headless --allow clock bench/debug-configure.tcl ?on?

@@ -7,6 +7,7 @@
 //      node tests/web-bundle.mjs --app BUNDLE.wasm EXPECTED-OUTPUT
 // The second form runs an app of several files (a sourced file and a
 // style sheet of the bundle) and checks its output.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";

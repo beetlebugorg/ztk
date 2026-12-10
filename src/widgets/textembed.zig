@@ -23,6 +23,7 @@
 //! The peers of a text share the list of embeds. The window of an embed
 //! shows in the peer that set it (`owner`), and the other peers keep its
 //! space.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

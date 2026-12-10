@@ -37,6 +37,7 @@
 //! toplevel draws with the CPU renderer, and the page shows its image in
 //! a canvas of its own above the page (`ztk_layer_*`). So a dialog that
 //! is larger than the frame of the app shows in full.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

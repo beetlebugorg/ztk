@@ -12,6 +12,7 @@
 //! The slots, the IDs, and the property key follow `ShObjIdl_core.h`,
 //! `ObjectArray.h`, `propsys.h`, and `propkey.h` of the Windows SDK
 //! 10.0.26100.0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

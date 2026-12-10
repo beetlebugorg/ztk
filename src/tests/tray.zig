@@ -1,5 +1,6 @@
 //! Tests of `ztk::tray` and `ztk::has` with the tray of the headless
 //! backend, which records the calls and queues the actions of a test.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

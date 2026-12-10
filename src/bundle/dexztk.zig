@@ -38,6 +38,7 @@
 //!
 //! The runtime finds the classes through the class loader of the
 //! activity and registers the native methods with `RegisterNatives`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

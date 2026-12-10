@@ -6,6 +6,7 @@
 //! angle. An image or a bitmap is one image quad of the image page of the
 //! atlas, with the nearest texel; one that the page cannot hold is one box
 //! quad for each run of equal pixels in a row.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

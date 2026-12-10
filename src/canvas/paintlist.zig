@@ -9,6 +9,7 @@
 //! braces with nested braces, or a word in double quotes. The option
 //! check reads each entry, and the painter reads the text again at each
 //! paint of the item.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -7,6 +7,7 @@
 #   ztk --headless --scale 2 ?--dark? --allow file,channels,event tools/ref-looks.tcl LOOKS OUT SCHEME
 #
 # tools/site-prepare.tcl runs it two times, for light and for dark.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 lassign $argv looks out scheme

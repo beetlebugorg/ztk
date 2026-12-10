@@ -1,5 +1,6 @@
 //! Button: a click, or Enter or Space with the focus, runs `command`.
 //! `widget.invoke()` runs it as a click would.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

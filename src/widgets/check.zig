@@ -9,6 +9,7 @@
 //! `switch`, a track with a knob. A radiobutton with the style class
 //! `segmented` has no indicator, and the radiobuttons of a row join into
 //! one control. The part moves with the `transition` of the part.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

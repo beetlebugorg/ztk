@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Compares a label with color emoji in a window and in ztk --headless
 # (ztk#773): the same width and the same pixels. In a window of macOS the

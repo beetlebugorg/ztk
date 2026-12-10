@@ -14,6 +14,7 @@
 //! height at each layout (`Views.layoutChildren`). With `height 0` the
 //! view adjusts its bounds to the shape of the photo, so the photo fills
 //! the width of the column with no bars.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

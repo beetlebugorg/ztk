@@ -7,6 +7,7 @@
 //! of `UIApplication`: Safari or the app of the link, or Mail. iOS has no
 //! default app for a file, so a file gives false, and `ztcl::open` its
 //! error.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

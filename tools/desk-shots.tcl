@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Makes the pictures of the row "On the desktop" of the home page and of
 # the README, with ztk only:

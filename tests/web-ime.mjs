@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the input method in the browser, in a headless Chromium with
 // tests/web-ime.html: CDP Input.imeSetComposition and Input.insertText

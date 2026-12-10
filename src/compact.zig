@@ -19,6 +19,7 @@
 //!
 //! A garbage collector in ztcl replaces this file and the call sites of
 //! `maybe` in `App`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

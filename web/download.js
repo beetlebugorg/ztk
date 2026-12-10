@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // "Download your app" (docs/dev/interactive-docs.md): the page makes a
 // native binary of a script, with no server. The site serves a runtime

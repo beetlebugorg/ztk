@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # `ztk --mcp-window`: the window of ztk with the MCP tools of ztk::debug on
 # stdin and stdout, as `ztk code claude` gives it to Claude Code. The test

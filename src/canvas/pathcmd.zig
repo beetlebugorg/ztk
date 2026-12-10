@@ -11,6 +11,7 @@
 //! so the nonzero rule fills their union. `fromtext` makes a new path
 //! item of the glyph outlines of each text item (`draw/glyphs.zig`), at
 //! the places of the paint, turned by `-angle`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

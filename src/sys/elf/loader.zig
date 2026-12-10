@@ -42,6 +42,7 @@
 //! The code follows the System V gABI (the ELF format), the x86-64 psABI
 //! and the AArch64 ELF ABI (the relocations), and the paper "ELF Handling For Thread-Local
 //! Storage" (docs/references/elf-loader.md). A library is never unloaded.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

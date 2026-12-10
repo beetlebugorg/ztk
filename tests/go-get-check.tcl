@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks that `go get github.com/beetlebugorg/ztk/bindings/go@VERSION`
 # downloads only the Go module of the binding, and not the whole

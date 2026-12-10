@@ -1,6 +1,7 @@
 //! Tests of the render thread: the hand-over of frames, the replaced
 //! frames, the atlas patches, the resize, the shutdown, and equal pixels
 //! in both modes. A test target stands in for the display.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

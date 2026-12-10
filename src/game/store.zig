@@ -11,6 +11,7 @@
 //! `ztk-game-save 1` and then the text of the dict. With no `io` (the web
 //! build, an app with no file system, and an embedder that gives no
 //! folder), the saves stay in memory for the run.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -31,6 +31,7 @@
 //! compute what they did before. A new size of the scene,
 //! VK_ERROR_OUT_OF_DATE_KHR, or a new transform after VK_SUBOPTIMAL_KHR
 //! makes a new swapchain.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

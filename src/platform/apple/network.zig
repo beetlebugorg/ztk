@@ -8,6 +8,7 @@
 //! on that queue (`dispatch_sync_f`), so it needs no lock.
 //!
 //! Network.framework loads with `dlopen` at the first call.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

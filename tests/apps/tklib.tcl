@@ -4,6 +4,7 @@
 # typed date. An example must draw on its canvases with no error.
 # Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env tests/apps/tklib.tcl SRC NAME|widgets ?SHOTS?
 # SRC is the folder of the tklib release (tklib-0.9).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

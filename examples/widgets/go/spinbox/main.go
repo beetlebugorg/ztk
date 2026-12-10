@@ -1,4 +1,5 @@
 // The spinbox example of docs/widgets/entry.md in Go.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 package main
 

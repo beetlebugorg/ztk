@@ -13,6 +13,7 @@
 //! frees the copy, or puts the copy in the table. So items with equal
 //! options cost one pointer each for them, and a style goes away with its
 //! last item.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

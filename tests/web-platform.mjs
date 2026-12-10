@@ -6,6 +6,7 @@
 //
 //   node tests/web-platform.mjs zig-out/web/ztk.wasm
 //
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 

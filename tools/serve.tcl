@@ -6,6 +6,7 @@
 #
 #   zig-out/bin/ztk --headless --allow socket,event tools/serve.tcl PORT DIR
 #
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 set port [lindex $argv 0]

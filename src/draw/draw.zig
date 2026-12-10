@@ -37,6 +37,7 @@
 //! `scene.zig` (`Builder.picture`) puts each mesh in the scene as one
 //! quad of the kind mesh. A rect, a text, and an image stay quads, the
 //! fast path of the renderers, while the transform has no rotation.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

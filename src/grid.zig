@@ -11,6 +11,7 @@
 //! `tools/oracle-grid.tcl` compares both on random layouts.
 //! The command code keeps one `Container` for each container widget and
 //! one `Cell` for each widget that grid manages or has managed.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

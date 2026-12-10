@@ -24,6 +24,7 @@
 //!
 //! CoreMotion loads with `dlopen` at the first call. The Simulator has no
 //! motion sensors, so each `has` gives false there.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The icons of the window: one image of the type icon for each name, a
 #! path of SVG on a grid of 24 units, stroked with round ends. An icon

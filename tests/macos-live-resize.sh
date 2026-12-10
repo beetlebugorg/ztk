@@ -13,6 +13,7 @@
 # The drag moves the real mouse and needs the permission of Accessibility
 # for the terminal, so the test runs by hand, as tests/macos-a11y.sh does.
 # Usage: tests/macos-live-resize.sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 zig build ${ZTK_FORK:+--fork="$ZTK_FORK"}

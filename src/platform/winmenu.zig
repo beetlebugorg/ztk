@@ -16,6 +16,7 @@
 //!
 //! The system draws the menus, with the light look also in the dark
 //! scheme: Win32 has no documented dark mode for menus.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

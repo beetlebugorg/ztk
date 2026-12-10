@@ -8,6 +8,7 @@
 //! bindings/go, and finds each method by its line `func (u *App) NAME(`:
 //! the signature of a method of the binding is on one line.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
@@ -49,7 +50,7 @@ pub fn write(g: *common.Gen, io: std.Io, bindings: std.Io.Dir) !void {
 
     var made: std.ArrayList([]const u8) = .empty;
     const w = try g.file("go/default_gen.go", .{});
-    try w.print("// {s}\n// SPDX-License-Identifier: BSD-2-Clause\n\npackage ztk\n\n", .{common.marker});
+    try w.print("// {s}\n// Copyright (c) 2026 Jeremy Collins\n// SPDX-License-Identifier: BSD-2-Clause\n\npackage ztk\n\n", .{common.marker});
     try w.writeAll("// The functions of the package: each calls the method of the same name,\n// or of KIND for NewKIND, on the default app of Init.\n");
     for (texts.items) |text| {
         var lines = std.mem.splitScalar(u8, text, '\n');
@@ -113,7 +114,7 @@ pub fn write(g: *common.Gen, io: std.Io, bindings: std.Io.Dir) !void {
 
     // The same functions in the package tk, as its other names.
     const t = try g.file("go/tk/default_gen.go", .{});
-    try t.print("// {s}\n// SPDX-License-Identifier: BSD-2-Clause\n\npackage tk\n\nimport ztk \"github.com/beetlebugorg/ztk/bindings/go\"\n\n", .{common.marker});
+    try t.print("// {s}\n// Copyright (c) 2026 Jeremy Collins\n// SPDX-License-Identifier: BSD-2-Clause\n\npackage tk\n\nimport ztk \"github.com/beetlebugorg/ztk/bindings/go\"\n\n", .{common.marker});
     try t.writeAll("// The functions of the package ztk over the default app of Init.\nvar (\n    Init = ztk.Init\n    Default = ztk.Default\n");
     for (made.items) |n| try t.print("    {s} = ztk.{s}\n", .{ n, n });
     try t.writeAll(")\n");

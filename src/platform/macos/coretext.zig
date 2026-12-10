@@ -10,6 +10,7 @@
 //! of the point size, as AppKit draws it: the image and the shaper scale
 //! the drawing, never the font. Glyph images are gray-scale coverage with
 //! no font smoothing, as macOS draws text since 10.14.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

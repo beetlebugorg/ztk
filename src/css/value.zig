@@ -3,6 +3,7 @@
 //! hsla(), `transparent`, and the 148 named colors of CSS Color Level 4.
 //! `currentColor` and `var()` are not colors here. The style system
 //! resolves them before it calls `parseColor`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -4,6 +4,7 @@
 //! starts no other token is a `delim`. A string with escapes needs memory
 //! for its resolved text, so the tokenizer has an optional allocator. With
 //! no allocator, a string keeps its raw text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

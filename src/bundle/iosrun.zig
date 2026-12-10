@@ -19,6 +19,7 @@
 //! The commands of `xcrun simctl` need Xcode. When `DEVELOPER_DIR` is
 //! not set and `xcode-select` gives the command line tools, the commands
 //! get `DEVELOPER_DIR` of `/Applications/Xcode.app`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

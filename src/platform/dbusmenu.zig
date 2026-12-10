@@ -27,6 +27,7 @@
 //!
 //! The source of the protocol is the DBusMenu interface of libdbusmenu.
 //! docs/references/dbus.md has the list.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

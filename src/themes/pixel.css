@@ -5,6 +5,7 @@
    SIL Open Font License 1.1). No gradient and no anti-aliased edge.
    The panels, the menus, and the dialogs are boxes with a light line
    and a dark edge, as the text boxes of the games of that time.
+   Copyright (c) 2026 Jeremy Collins
    SPDX-License-Identifier: BSD-2-Clause */
 @font-face { font-family: "Press Start 2P"; src: url(ztk:PressStart2P-Regular.ttf); font-smooth: never; }
 :root {

@@ -3,6 +3,7 @@
 //! pipelines fill. Each quad has the pipeline of `pipelineOf`. A renderer
 //! with only the main pipeline gives `split = false`. The pieces give the
 //! bytes of the main shader: the Vulkan tests compare them.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

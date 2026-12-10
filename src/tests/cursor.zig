@@ -2,6 +2,7 @@
 //! under the pointer to the backend after a motion, when it changed. The
 //! headless backend records the shape. The `-cursor` option of the widget
 //! or an ancestor comes first, as in Tk, and then the CSS `cursor`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

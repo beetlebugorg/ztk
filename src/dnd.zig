@@ -45,6 +45,7 @@
 //! paints the photo in place of the items. The source has the class
 //! `dnd-source` until the end, and the pointer has the shape `grabbing`
 //! over a target that accepts the data and `not-allowed` elsewhere.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

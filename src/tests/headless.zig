@@ -1,4 +1,5 @@
 //! Tests of the headless backend and the pass of the App.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

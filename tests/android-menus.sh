@@ -13,6 +13,7 @@
 #
 # It needs the runtime of the target (`zig build android -Dtarget=...`)
 # next to the ztk program, and adb on the PATH, or ADB.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

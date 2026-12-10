@@ -1,5 +1,6 @@
 //! Tests of `tkdnd::drop_target` with the headless backend, which
 //! records the types of the window and queues the phases of a drag.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

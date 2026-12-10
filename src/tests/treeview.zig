@@ -1,5 +1,6 @@
 //! Tests of `ttk::treeview`: the subcommands, the events, the keys, a
 //! column resize, and the messages of `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

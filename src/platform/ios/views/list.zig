@@ -35,6 +35,7 @@
 //! configuration (`UIListContentConfiguration`) while the script runs,
 //! and the requests `cell HANDLE PROP VALUE` change them (`setCell`).
 //! After the script, the cell gets the configuration.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

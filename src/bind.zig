@@ -23,6 +23,7 @@
 //! `break`. A script with no `%` field gets its compiled script from the
 //! text cache of the interpreter at each run, so it compiles once while
 //! the cache has it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

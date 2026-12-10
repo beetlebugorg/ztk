@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A notepad: open a text file, edit it, and save it. On the desktop it
 # uses the file dialogs of the system. On the web (ztk bundle --target

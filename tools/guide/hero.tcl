@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Draws the sample settings window of the cover, light and dark, into
 # GUIDEDIR/out/hero-light.png and hero-dark.png.

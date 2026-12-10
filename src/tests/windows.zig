@@ -4,6 +4,7 @@
 //! messages to the window procedure with `SendMessageW` and read the
 //! events of `poll`. The App tests draw a label with the CPU output and
 //! with Direct3D 12 into the swapchain of a hidden window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

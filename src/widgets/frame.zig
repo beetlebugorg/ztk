@@ -2,6 +2,7 @@
 //! `frame` makes the widget, then applies the options of the command line.
 //! The option `-class` sets the class name at creation. The table of
 //! specs gives `configure` and `cget`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

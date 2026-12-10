@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Reads the JSON of tests/flicker.mjs and fails on a layout shift or on a
 # wrong frame in the box of a picture or of a live demo. In the box of a

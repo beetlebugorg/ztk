@@ -12,6 +12,7 @@
 //! `EntrySetValue` of Tk with the validation of `-validate`. The class
 //! bindings keep an undo history of the changes by the user (ztk). The
 //! spinbox (`spinbox.zig`) uses this code with the flag `spin`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

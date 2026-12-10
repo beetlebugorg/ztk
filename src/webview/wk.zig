@@ -49,6 +49,7 @@
 //!     default action: the focus of a field, a click, a scroll, an edit.
 //!   - The image of a snapshot is a `UIImage`, and the scale is the scale
 //!     of the screen.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

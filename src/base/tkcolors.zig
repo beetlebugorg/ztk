@@ -5,6 +5,7 @@
 //! page spells two names wrong: "agua" and "crymson". `winfo rgb` of
 //! wish 8.6.16 accepts "aqua" and "crimson", so the table has those names.
 //! tools/oracle-colors.tcl compares each name with wish.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

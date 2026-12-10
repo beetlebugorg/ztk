@@ -28,6 +28,7 @@
 //! entry under the pointer, and handles the keys of Tk: `Up`, `Down`,
 //! `Left`, `Right`, `Return`, `space`, `Escape`, and the letter of
 //! `-underline`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

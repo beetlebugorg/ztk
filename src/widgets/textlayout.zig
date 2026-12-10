@@ -33,6 +33,7 @@
 //! and else from the widget. `-spacing1` goes above the first display
 //! line, `-spacing2` between display lines, and `-spacing3` below the
 //! last one.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

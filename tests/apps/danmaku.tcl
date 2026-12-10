@@ -6,6 +6,7 @@
 # first 100 frames, which are its time of invulnerability.
 # Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env,exec tests/apps/danmaku.tcl SRC ?SHOTS?
 # SRC is the folder of the pinned commit of danmaku.tcl.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

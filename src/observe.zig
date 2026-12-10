@@ -15,6 +15,7 @@
 //! the service copies it under its own lock (`Service.publish`). The
 //! service reads no state of ztk and calls no code of ztk.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

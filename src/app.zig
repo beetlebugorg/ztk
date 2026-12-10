@@ -2,6 +2,7 @@
 //! the table of widget paths. `init` adds the commands of ztk to the
 //! interpreter and makes the root widget ".". The field `user` of the
 //! interpreter holds the App, so a native command can find it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

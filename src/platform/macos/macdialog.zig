@@ -11,6 +11,7 @@
 //! panel, the union of each filter. A pattern `*` or `*.*` allows each
 //! file. A save with a default extension and no filter allows that
 //! extension and others, so the panel adds it to a name with none.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

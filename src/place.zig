@@ -6,6 +6,7 @@
 //! a container with `grid` or `pack`. The container keeps the list of its
 //! placed widgets in `Widget.placed`. The layout pass arranges them after
 //! the other manager of the container.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

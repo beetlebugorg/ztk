@@ -11,6 +11,7 @@
 //! buffers, so a caller can hold up to four lines at one time. Line 0
 //! of the view is the oldest line of the scrollback, and the rows of
 //! the active area come after the scrollback.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

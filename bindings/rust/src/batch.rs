@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
 //! A prepared batch: a list of calls of the C ABI, made once, that `run`

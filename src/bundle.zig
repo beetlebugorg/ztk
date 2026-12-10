@@ -22,6 +22,7 @@
 //! (`IconSource`). Each image of the set is a PNG.
 //! `--menu-bar-only` sets `LSUIElement`: the app has no Dock icon and no
 //! menu bar of its own, for an app that lives in a tray.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

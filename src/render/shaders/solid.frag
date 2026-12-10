@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The fragment shader of the solid pipeline: the premultiplied color of
 // the quad (solid.vert). The blend is as in quad.frag.

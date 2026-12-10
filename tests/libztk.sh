@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs a C program and the Python programs of tkinter on libztk with the
 # headless backend, and compares their output with the files .want

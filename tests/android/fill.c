@@ -5,6 +5,7 @@
  * manager of the activity. It checks the APK of `ztk bundle -o Name.apk`
  * before ztk has an Android runtime.
  *
+ * Copyright (c) 2026 Jeremy Collins
  * SPDX-License-Identifier: BSD-2-Clause
  */
 #include <android/asset_manager.h>

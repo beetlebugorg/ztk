@@ -4,6 +4,7 @@
 //! scrollbar, the ease of `xview moveto`, the momentum of fine steps, and
 //! the drag of the thumb on the render thread. The messages are from
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

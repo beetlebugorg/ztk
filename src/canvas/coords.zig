@@ -11,6 +11,7 @@
 //! the old room as waste; a change of the values only writes them in
 //! place. When the waste passes one half of the room in use, the canvas
 //! copies the coordinates of each item into one new page (`compact`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

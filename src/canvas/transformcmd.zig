@@ -7,6 +7,7 @@
 //! new matrix as the text of the option. `translate`, `rotate`, `scale`,
 //! and `skew` multiply the new matrix before the old one: they work in
 //! the space of the parent, which is canvas space until groups come.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

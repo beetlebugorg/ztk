@@ -16,6 +16,7 @@
 //! the last one. `stop` sets a flag and joins the thread, which ends its
 //! queue.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
 const ztcl = @import("ztcl");

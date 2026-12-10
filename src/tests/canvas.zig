@@ -4,6 +4,7 @@
 //! region and increments, window items, the stand-in `image` command,
 //! and `ztk::animate` on canvas items. The expected values come from
 //! `wish` 8.6.16 under `xvfb-run`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

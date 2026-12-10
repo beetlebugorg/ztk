@@ -1,4 +1,5 @@
 //! Tests of the CSS tokenizer, the parser, and the value parsers.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

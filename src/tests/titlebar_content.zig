@@ -4,6 +4,7 @@
 //! their boxes inside it, the content goes below it, the backend gets the
 //! boxes of the children as the holes of the area that moves the window,
 //! and destroy gives the bar back.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The runtimes of a release (src/bundle/runtimes.zig, `ztk runtime`).
 #

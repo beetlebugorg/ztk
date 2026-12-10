@@ -2,6 +2,7 @@
 //! a list of three plants, a detail screen with a switch and a button,
 //! and an alert. `native.rs` is the import layer of the module `native`,
 //! from tools/wasm-tk-gen.py of ztk.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 mod native;

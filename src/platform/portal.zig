@@ -12,6 +12,7 @@
 //! less-motion keys of GNOME and KDE, the keys `color-scheme`,
 //! `accent-color`, and `contrast` of `org.freedesktop.appearance`, and the
 //! `text-scaling-factor` of GNOME become values of the backend. A `SettingChanged` signal gives the new value of one key.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

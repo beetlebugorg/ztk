@@ -4,6 +4,7 @@
 //! tries widths from the narrowest to the widest and keeps the first one
 //! whose wrapped text has a ratio at least `-aspect` / 100. The text
 //! comes from `-text` or from `-textvariable`, as for a label.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

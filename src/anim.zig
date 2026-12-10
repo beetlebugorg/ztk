@@ -16,6 +16,7 @@
 //! value into the style of the widget and marks it for a measure, so the
 //! layout follows at each frame. The time comes from the caller, so a
 //! test with a manual clock gets exact results.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

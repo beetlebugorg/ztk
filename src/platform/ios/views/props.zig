@@ -4,6 +4,7 @@
 //! `hidden`, `accessibilityLabel`, and `accessibilityHint`; of each
 //! control: `enabled`. A button keeps its title in its configuration, so
 //! a change of the title or the style makes a new configuration.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

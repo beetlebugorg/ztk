@@ -1,4 +1,5 @@
 // Types of ztk.js: Tk widgets in a browser, drawn by ztk.wasm.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
 /** A renderer. "auto" selects the first one that the browser has, in the order of {@link renderers}. */

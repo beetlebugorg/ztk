@@ -11,6 +11,7 @@
 //! `network.zig` (iOS and macOS), `ios/battery.zig`, and
 //! `ios/haptics.zig`. macOS has the network state of `ztcl::device` only,
 //! so far.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

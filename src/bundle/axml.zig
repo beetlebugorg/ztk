@@ -19,6 +19,7 @@
 //! of the system. The attributes of an element go in the order of their
 //! resource IDs, as aapt2 writes them, and an attribute with no ID
 //! (`package`) goes last.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes the spec as JSON for other tools: ember.tokens.json in the format
 # of the Design Tokens Community Group ($type, $value, $description), and

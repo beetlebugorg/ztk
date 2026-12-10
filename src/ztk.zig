@@ -1,4 +1,5 @@
 //! The root of the ztk module. It names the parts of the toolkit.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 /// The version of ztk, from build.zig.zon.

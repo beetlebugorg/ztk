@@ -7,6 +7,7 @@
 //! endian, and a big-endian message from the bus gives `error.BadMessage`.
 //! The code follows the D-Bus specification (docs/references/dbus.md):
 //! the marshaling of each type, the header fields, and the SASL lines.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

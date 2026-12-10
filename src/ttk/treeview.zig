@@ -25,6 +25,7 @@
 //! its children grows or shrinks in 200 ms, and its arrow turns. The
 //! script sees the end state at once. The views of `scroll.zig` scroll
 //! the rows by pixels.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

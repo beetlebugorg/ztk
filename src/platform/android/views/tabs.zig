@@ -11,6 +11,7 @@
 //! host of the selected tab, each with its icon over its title, in the
 //! accent of the theme for the selected tab and in the secondary color
 //! for the others.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

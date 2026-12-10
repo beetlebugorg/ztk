@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the form of docs/debug-a-form.md in ztk --headless, with the bugs
 # and with the fixes of the page, and checks the answers that the page

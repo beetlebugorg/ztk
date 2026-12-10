@@ -4,6 +4,7 @@
 //! generate`, and focus. The seeds are fixed, so a failure repeats. After
 //! each seed the test checks the invariants of the widget tree. The
 //! testing allocator reports a leak or a double free.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

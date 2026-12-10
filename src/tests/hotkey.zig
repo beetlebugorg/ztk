@@ -1,5 +1,6 @@
 //! Tests of `ztk::hotkey` with the headless backend, which records the
 //! shortcuts and queues a press for a test.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

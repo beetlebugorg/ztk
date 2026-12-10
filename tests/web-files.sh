@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-files.mjs on a page of the web build: the capability
 # file, the save and the load of tk appdata in IndexedDB, the picker of

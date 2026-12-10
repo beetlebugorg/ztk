@@ -3,6 +3,7 @@
 //! wrap, the cells of `ztk::terminal`, and screenshots of tricky strings
 //! in light and dark. The boundaries come from `ztcl.text`, which passes
 //! the full GraphemeBreakTest and WordBreakTest files of Unicode 18.0.0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

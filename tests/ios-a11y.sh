@@ -5,6 +5,7 @@
 # one as a double tap of VoiceOver does (ZTK_TEST_A11Y_ACTIVATE). It needs
 # Xcode.
 # Usage: tests/ios-a11y.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

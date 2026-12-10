@@ -2,6 +2,7 @@
 //! widget code from a callback. The testing allocator reports a use of
 //! freed memory in Debug, a double free, and a leak. The expected texts
 //! are the output of `wish` 8.6.16 for the same script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

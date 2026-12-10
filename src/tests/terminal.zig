@@ -1,6 +1,7 @@
 //! Tests of `ztk::terminal`: the options, `write` and `get`, the keys
 //! and the replies through `-inputcommand`, the selection, the view of
 //! the scrollback, and a frame with colors. The tests start no program.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

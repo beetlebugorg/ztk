@@ -21,6 +21,7 @@
 //!
 //! The list of the targets is the one of runtimes.zig; a target with no
 //! file in RUNTIMES is not in the manifest.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

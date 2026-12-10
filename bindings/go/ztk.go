@@ -18,6 +18,7 @@
 // that `zig build bindings` writes. The build tag tcl9 gives the ABI of
 // Tcl 9 (ztcl#1904).
 //
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 package ztk
 

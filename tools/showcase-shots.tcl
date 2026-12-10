@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Takes the pictures of the gallery of the home page, with ztk::snapshot and
 # the screen of a phone, in the light and the dark scheme, into

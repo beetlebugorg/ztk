@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Maximizes a window of ztk on a private headless weston with
 # `wm state . zoomed`, and puts it back with `wm state . normal`.

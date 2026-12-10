@@ -29,6 +29,7 @@
 //! The debug key: `debugPem` makes a P-256 key and a self-signed
 //! certificate (CN=ztk Android Debug, from 2026 to 2056) as one PEM text.
 //! Android does not check the dates of an APK certificate.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

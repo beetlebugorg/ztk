@@ -3,6 +3,7 @@
    dark scheme is white lines on the blue of a blueprint. Square
    corners, lines of 1 pixel, and the monospace font for the fields and
    lists, as the lettering of a drawing. No gradient and no blur.
+   Copyright (c) 2026 Jeremy Collins
    SPDX-License-Identifier: BSD-2-Clause */
 :root {
   --bg: #f3f5f8;

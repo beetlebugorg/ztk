@@ -25,6 +25,7 @@
 # the screen, the renderer that ztk logged, and whether the app ran to
 # the end with no crash and no ANR. The serial of the device goes to no
 # file. ADB names the adb program (default: adb on the PATH).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 serial=""

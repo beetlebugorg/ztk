@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Writes docs/cli.md, the page of the ztk program, from the help texts
 # that the program prints. The page and the program then give the same

@@ -16,6 +16,7 @@
 //! of its class. Its value has no resolution and shows as a Tcl double.
 //! Its option `-value` holds the value, and `get` gives the text of it.
 //! `set` runs `-command`, and `-variable` does not create the variable.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

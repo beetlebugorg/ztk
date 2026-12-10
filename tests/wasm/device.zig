@@ -6,6 +6,7 @@
 //!   zig build-exe tests/wasm/device.zig -target wasm32-freestanding \
 //!     -fno-entry -rdynamic -O ReleaseSmall -femit-bin=tests/wasm/device.wasm
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 extern "info" fn watch(what: i32, cb: i32) i32;

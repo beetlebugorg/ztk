@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds the wheel of ztk-tkinter (ztk#886, ztk#890): the package of
 # packaging/python and the Tcl and Tk libraries of libztk of each level.

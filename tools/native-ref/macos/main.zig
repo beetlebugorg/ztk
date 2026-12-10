@@ -30,6 +30,7 @@
 //! The renders are references for the pixel harness and the measures are
 //! the sources of `aqua-macos.css`; neither goes into the repository. The
 //! accent is the accent of the machine (blue on a CI runner).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

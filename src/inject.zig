@@ -32,6 +32,7 @@
 //! it: the core makes the pointer of the first finger, a tap, a pan of a
 //! view, and the events `<<TouchBegan>>`, `<<TouchMoved>>`, and
 //! `<<TouchEnded>>` from it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

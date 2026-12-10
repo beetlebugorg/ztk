@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Downloads one release of the Tk source into the ignored folder
 # .tk-src/<tag>. The repository has no copy of Tk. It needs git.

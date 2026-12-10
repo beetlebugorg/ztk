@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the check script of skills/ztk-app/SKILL.md and of docs/agents.md
 # in ztk --headless. Each must print "n = 1".

@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the command line of the ztk program on the headless backend.
 # Use: tests/cli.sh      (after: zig build)

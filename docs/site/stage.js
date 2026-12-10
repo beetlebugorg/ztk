@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The stage of a build replay of a toy (docs/build/*.md). A replay is the
 // JSON of docs/site/replays: steps of a person and of an agent, and each

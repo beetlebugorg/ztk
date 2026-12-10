@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the Output panel of the playground in a headless Chromium: the
 // empty state, the lines of puts in order, the class of an error line,

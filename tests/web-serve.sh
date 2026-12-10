@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks ztk bundle --target web --serve (ztk#1025): the server of the
 # folder of the zip on 127.0.0.1. It serves the page with the bridge of

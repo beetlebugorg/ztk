@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks `wm iconphoto` on X11: ztk runs on a private Xvfb, and the test
 # reads `_NET_WM_ICON` with xprop. A photo of 256 by 300 pixels has more

@@ -8,6 +8,7 @@
 //! macOS build with the headless backend alone, a name is a file of `/usr/share/zoneinfo`, and the zone
 //! of the system is `/etc/localtime`. Windows has neither, so its local
 //! zone is UTC.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

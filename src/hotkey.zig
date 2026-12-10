@@ -16,6 +16,7 @@
 //! the modifiers and the keysym to `hotkeyAdd` of the platform, which
 //! gives an id, and a `hotkey` event with that id runs the script at
 //! the global level.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

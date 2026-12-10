@@ -31,6 +31,7 @@
 //!
 //! `ztk` is empty when the snapshot has no section of ztk.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

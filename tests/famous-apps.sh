@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the famous Tcl/Tk apps of tests/apps on the headless backend: the
 # widget demo of Tk, tkcon, the BWidget demo, the Tablelist demos, the

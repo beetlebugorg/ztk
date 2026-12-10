@@ -3,6 +3,7 @@
 //! uses direct system calls, so the static build links no library. The
 //! browser build calls the functions of its page. Each other system goes
 //! through `std.Io`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

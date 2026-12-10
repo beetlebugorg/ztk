@@ -6,6 +6,7 @@
 # test. It checks an install of a version, `list`, `path`, a second
 # version, a changed zip, a changed signature, and `remove`.
 # Usage: tests/get-download.sh      (ZTK_FORK=DIR builds with a checkout of ztcl)
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

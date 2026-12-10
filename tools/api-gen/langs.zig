@@ -9,6 +9,7 @@
 //! names and the types follow the writers of each language (go.zig,
 //! rust.zig, c.zig): a change there needs the same change here.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

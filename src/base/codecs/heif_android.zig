@@ -13,6 +13,7 @@
 //! sides after it. The output is RGBA_8888 with straight alpha
 //! (`setUnpremultipliedRequired`) in sRGB (`setDataSpace`), so a photo in
 //! Display P3 comes out in sRGB, with rows of 4 bytes for each pixel.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

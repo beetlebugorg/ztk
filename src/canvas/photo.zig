@@ -7,6 +7,7 @@
 //! the canvas in place of the scroll region, and `-zoom SCALE` paints the
 //! items at that scale, so the vectors and the text stay sharp. The photo
 //! is the box times the scale, at most 8192 pixels on each side.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

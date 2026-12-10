@@ -14,6 +14,7 @@
 //! the app (`files/app`), with the name that the provider gives, and the
 //! open is that path. A `file:` URI gives its path, and any other scheme
 //! is a URL.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

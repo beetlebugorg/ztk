@@ -28,6 +28,7 @@
 //! release, with the history on, it closes a step ("Move" or "Scale").
 //! `-command` runs with the path after each change of the selection.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

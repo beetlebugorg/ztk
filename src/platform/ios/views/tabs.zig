@@ -7,6 +7,7 @@
 //! with a `target.Target` as its data, gives a `changed` event at each
 //! tap on a tab. A change of `selectedIndex` by the script gives no event,
 //! as in UIKit.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

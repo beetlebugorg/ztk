@@ -42,6 +42,7 @@
 //! the point between the fingers in that widget and `%d` the distance of
 //! the fingers over their distance at the start (1.0 at the start). A
 //! third finger has no part in it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

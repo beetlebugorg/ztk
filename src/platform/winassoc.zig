@@ -25,6 +25,7 @@
 //!
 //! The functions and the constants follow `winreg.h` and `ShlObj_core.h`
 //! of the Windows SDK 10.0.26100.0.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

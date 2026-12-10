@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The human language of the live examples of the widget pages. Each
 // live window there shows the labels, buttons, titles, and text of its

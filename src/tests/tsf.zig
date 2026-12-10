@@ -4,6 +4,7 @@
 //! through its COM tables, so the slots and the calling convention are
 //! the ones that TSF uses. The last test makes the thread manager of
 //! Windows, and prints SKIP when the session has no TSF.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

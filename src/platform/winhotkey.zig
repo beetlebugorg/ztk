@@ -9,6 +9,7 @@
 //! come from a search of the map. Another Latin-1 character gets its key
 //! and its Shift state from `VkKeyScanW` on the keyboard layout of the
 //! thread.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

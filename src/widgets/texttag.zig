@@ -15,6 +15,7 @@
 //! that the old character has and the new one does not, and `<Enter>`
 //! to the new tags. A button, key, wheel, or virtual event runs the
 //! bindings of the tags of `current`, the lowest priority first.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

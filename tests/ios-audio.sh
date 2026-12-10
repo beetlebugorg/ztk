@@ -6,6 +6,7 @@
 # the engine must advance with the clock. The Info.plist of the app must
 # have UIBackgroundModes audio, from --background audio.
 # Usage: tests/ios-audio.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

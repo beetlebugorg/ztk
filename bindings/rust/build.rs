@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Gives libztk to the linker, from the SDK of `ztk sdk install`: the
 // folder of ZTK_LIB_DIR, else ZTK_SDK/lib, else lib/ of the SDK that

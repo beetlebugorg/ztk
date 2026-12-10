@@ -7,6 +7,7 @@
 //! view of the system, and `.w engine` says which one runs: an app runs
 //! with either engine with no change of its code. A `View` here holds
 //! the view of one engine, and each function passes the call to it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

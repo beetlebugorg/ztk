@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the examples of the use-case pages (examples/usecases/) in
 # ztk --headless and checks their output: the plugin host, the log

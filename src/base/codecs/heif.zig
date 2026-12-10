@@ -17,6 +17,7 @@
 //! decoders have the license LGPL. The decoder of the system has its
 //! own license for HEVC. Each decoder gives 8-bit RGBA with straight
 //! alpha in sRGB, with the rotation and the mirror of the file applied.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

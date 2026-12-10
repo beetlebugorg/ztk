@@ -18,6 +18,7 @@
 //! sheet of a combobox holds the grab and takes its events where it shows,
 //! so its lift moves no event. The backend gets the box of the focused
 //! text widget where it shows (`textinput.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

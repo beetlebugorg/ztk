@@ -1,6 +1,7 @@
 //! Radiobutton: one choice of a group. The buttons of a group share one
 //! `variable`; a click sets it to the `value` of the button, and the
 //! button whose value is in the variable shows as chosen.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

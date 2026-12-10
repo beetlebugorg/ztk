@@ -22,6 +22,7 @@
 //! button 3 shows the window menu of the compositor, and a button acts at
 //! the release over the same button. `pointer` handles each pointer event
 //! of the bar and the band before the widgets see it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

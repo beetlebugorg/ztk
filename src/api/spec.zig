@@ -22,6 +22,7 @@
 //! A synonym (`-bg`), a hidden option, and a script with no event (such
 //! as `-vcmd`, a synonym) have no field.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

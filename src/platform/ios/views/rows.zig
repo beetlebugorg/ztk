@@ -15,6 +15,7 @@
 //! of the table: its cache since the last load. A table that never
 //! showed has no cache and asks the data source, so its count is already
 //! the new one, and it loads with no animation, as nobody sees it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

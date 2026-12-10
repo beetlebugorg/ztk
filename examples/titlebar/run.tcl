@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs one of the title bar examples of this folder: sidebar (the
 # default), tall, or toolbar, so that `ztk run NAME` in this folder

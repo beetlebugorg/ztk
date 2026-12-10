@@ -4,6 +4,7 @@
 // (tests/web-clock.mjs has the clock of the page). Runs ztk.wasm in
 // Node.js with a fake clock that moves 10 us at each read.
 // Use: node tests/web-time.mjs zig-out/web/ztk.wasm
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
 import fs from "node:fs";

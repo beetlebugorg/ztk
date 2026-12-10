@@ -12,6 +12,7 @@
 //! The hooks ask the widget through its own subcommands (`bbox`,
 //! `curselection`, `selection`, `identify`, `tag ranges`, `find`), so
 //! the boxes are the boxes that a script gets.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

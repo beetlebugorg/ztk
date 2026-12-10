@@ -10,6 +10,7 @@
 //! `ttk::spinbox` (in `ttk/range.zig`) uses this code with the flag `ttk`
 //! of its class. A change of `-values`, `-from`, or `-to` keeps its text,
 //! `set` needs a value, and `<<Increment>>` and `<<Decrement>>` step it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

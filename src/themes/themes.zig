@@ -4,6 +4,7 @@
 //! are the other two themes, outside this list. A theme can name the
 //! font files of this list in its `@font-face` rules with a url
 //! `ztk:NAME`, and a sheet of an app can name them in the same way.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! `toplevel`, and gives an error for another widget. A size that the script sets with `wm geometry` stops the
 //! automatic window size from the layout. A `close` event runs the script
 //! of `wm protocol . WM_DELETE_WINDOW`, or deletes `.`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

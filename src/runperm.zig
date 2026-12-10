@@ -14,6 +14,7 @@
 //! window, it asks the question of ztcl on the terminal
 //! (`consent.askProject`).
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

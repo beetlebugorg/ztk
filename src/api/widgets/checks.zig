@@ -3,6 +3,7 @@
 //! the third state of a check box, such as "All folders" above folders of
 //! which some are on. The calls go to `src/widgets/check.zig`, with no Tcl
 //! words.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const Widget = @import("../Widget.zig");

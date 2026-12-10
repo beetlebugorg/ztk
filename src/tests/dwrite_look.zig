@@ -1,6 +1,7 @@
 //! A look at the text of DirectWrite: the type ramp of Fluent as ztk lays
 //! it out with the system backend, written to .zig-cache/dwrite-look.png
 //! when ZTK_DWRITE_LOOK is set.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -16,6 +16,7 @@
 //! The items come as one word with an item on each line, as the Tcl
 //! classes join `-items`. A new list keeps the selected index when it is
 //! still an index of the list, and otherwise selects the first item.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

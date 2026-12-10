@@ -4,6 +4,7 @@
 //! gives one line at once, and at most one line in each second. The
 //! caller gives the time, so a test with a manual clock gets exact
 //! results.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

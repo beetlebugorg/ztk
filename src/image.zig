@@ -6,6 +6,7 @@
 //! equal pixels in a row, so the renderers need no image kind. Each
 //! change counts up `generation`, and the widgets that draw images paint
 //! again.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

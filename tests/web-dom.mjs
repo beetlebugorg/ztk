@@ -6,6 +6,7 @@
 //
 //   zig build wasm && node tests/web-dom.mjs zig-out/web/ztk.js
 //
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";

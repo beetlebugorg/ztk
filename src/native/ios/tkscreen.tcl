@@ -1,4 +1,5 @@
 # ztk::ios: the Tk window as a screen.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # A Tk screen holds the Tk window of the app, with its widgets, as one

@@ -60,6 +60,7 @@
 //! (`auto`, `cpu`, or `metal`) forces a renderer, and the log gets the
 //! renderer and the cause of the CPU path. With `ZTK_STATS` at 1, the log
 //! gets the time of the draw for each 120 frames.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

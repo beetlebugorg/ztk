@@ -6,6 +6,7 @@
 //! shows below a widget after the pointer rests on it for 600 ms. It is
 //! drawn in the window of the widget, over the other widgets, and fades
 //! in. A press or a leave hides it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

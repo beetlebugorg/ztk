@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the layers of the web build (ztk#1397) in a headless Chromium
 # with ztcl::browser. The page tests/web-windows.html has a ztk app in a

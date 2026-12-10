@@ -2,6 +2,7 @@
 //! and the digits, `coords` and `identify`, the variable, `-command`, the
 //! keys, a press on the track, and a drag. The expected texts are from
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -2,6 +2,7 @@
 //! backend keeps the text of the last `clipboardSet`, and a test puts a
 //! text there in the place of another program. `clipboard get` and the paste of
 //! an entry read that text, and a new append of the App replaces it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

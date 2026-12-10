@@ -1,6 +1,7 @@
 //! The calls of a text. A place in the text is an index of Tk: "1.0" is
 //! the first character, "end" the end, "end-1c" the last character, and
 //! "insert" the cursor.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 use crate::{Result, Text};
 

@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the web check of ztk bundle (ztk#1025). The app of tests/webcheck
 # gives the finding of the scan at line 8 of main.tcl, no finding for

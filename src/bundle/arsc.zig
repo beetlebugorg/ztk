@@ -22,6 +22,7 @@
 //!
 //! A configuration (`ResTable_config`) is 64 bytes, of which ztk sets the
 //! density (0xfffe for any density) and the minimum version of Android.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

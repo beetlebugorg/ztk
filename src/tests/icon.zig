@@ -2,6 +2,7 @@
 //! errors, the clear pixels, and the color of the path, which is the
 //! color of the text of the widget, a disabled one included, unless the
 //! icon has its own.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

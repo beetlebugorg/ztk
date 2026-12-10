@@ -25,6 +25,7 @@
 //! cap at each open end (butt, round, or square): the cover of the union
 //! is the most cover of its pieces at each pixel. The colors mix with
 //! premultiplied alpha, and the result is straight RGBA.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

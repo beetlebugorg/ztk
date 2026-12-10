@@ -27,6 +27,7 @@
 //! (default "."), in the order of a depth-first walk: the path, the
 //! class, the x and y in the toplevel, the width, the height, and 1 when
 //! the widget is mapped. The numbers are logical pixels.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

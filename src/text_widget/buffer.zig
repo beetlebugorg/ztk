@@ -30,6 +30,7 @@
 //! has its own `insert`, `current`, and `sel`. The buffer holds those of
 //! one peer; each other peer keeps them in a `Parked`, and an edit
 //! moves the marks and the ranges of each `Parked` as it moves the others.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

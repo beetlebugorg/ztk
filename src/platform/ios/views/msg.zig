@@ -1,5 +1,6 @@
 //! The small helpers of the native views of UIKit: a message with no
 //! result, a comparison of words, and an error message for a request.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

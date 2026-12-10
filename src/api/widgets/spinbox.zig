@@ -1,5 +1,6 @@
 //! Spinbox: an entry of a number with an up arrow and a down arrow. Its
 //! `textvariable` holds the text of the number.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

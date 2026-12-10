@@ -2,6 +2,7 @@
 // as web/ztk.js does with no JSPI: the module has no font of its own
 // (ztk#845). A module of a build before that has no ztk_font_set and
 // gets nothing.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 

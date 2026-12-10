@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! gen-log: writes the lines of a fake service log, for the dashboard.
 #! Each line is: TIME LEVEL SERVICE MESSAGE, with TIME in ISO 8601 form.

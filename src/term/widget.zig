@@ -40,6 +40,7 @@
 //! `paste` send the clipboard with the bracketed paste mode. When the
 //! program asks for mouse reports, a click without Shift goes to the
 //! program in the SGR or the X10 form.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

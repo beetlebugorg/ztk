@@ -22,6 +22,7 @@ Run it from the top folder: python3 -I tools/wasm-tk-gen.py. The first
 two files of each interface are in the repository. The binding repositories take their
 files from zig-out/wasm-tk. The parser reads the subset of WIT that
 the two files use: type, enum, flags, and func.
+Copyright (c) 2026 Jeremy Collins
 SPDX-License-Identifier: BSD-2-Clause
 """
 import re

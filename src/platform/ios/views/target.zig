@@ -16,6 +16,7 @@
 //!
 //! `sendAction` sends the action of a control as a tap does, for the
 //! method `invoke` and the tests.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

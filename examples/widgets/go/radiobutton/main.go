@@ -1,4 +1,5 @@
 // The radiobutton example of docs/widgets/toggles.md in Go.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 package main
 

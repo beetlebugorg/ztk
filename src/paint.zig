@@ -4,6 +4,7 @@
 //! anchor and a justification. A line is positioned by its measured width
 //! at the scale 1, so the layout does not depend on the scale of the
 //! window. `textSize` gives the size of lines of text for `measure`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

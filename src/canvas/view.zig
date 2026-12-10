@@ -4,6 +4,7 @@
 //! axis. The view keeps to `-scrollregion` when `-confine` is on, steps by
 //! `-xscrollincrement` and `-yscrollincrement`, and reports each change to
 //! the `-xscrollcommand` and `-yscrollcommand` of the script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

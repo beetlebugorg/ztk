@@ -9,6 +9,7 @@
 //! tranche with no device. `modifiers` gives the modifiers of one format
 //! in the first tranche that lists it, and `dump` writes the whole list
 //! for a report.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -22,6 +22,7 @@
 //!
 //! `call` runs a block of the system, such as the completion handler of a
 //! swipe action, through its `invoke`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

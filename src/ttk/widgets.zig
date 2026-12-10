@@ -13,6 +13,7 @@
 //! themes of Tk keep room for the focus ring (ztk#1070): the request
 //! size grows by the margin, and the box is drawn inside it. In a flex
 //! container the margin stays outside, as flex places it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

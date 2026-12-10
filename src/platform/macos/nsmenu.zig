@@ -17,6 +17,7 @@
 //! item, so the menu shows it as macOS does. In Tk a binding of the script
 //! handles the key, so when a key equivalent chooses an item, the key goes
 //! to the core as a key event and the entry is not invoked.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

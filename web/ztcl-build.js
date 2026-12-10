@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The build core of "Download your app" (download.js): a copy of the ztk
 // program of a target with the app in its slot (src/appbin.zig). It runs

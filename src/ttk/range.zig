@@ -11,6 +11,7 @@
 //! frame for it. Without `start`, the place of the bar follows the value.
 //! `start` and `stop` are the procedures of `ttk::progressbar` of Tk: a
 //! timer of `after` runs `step` at each interval.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

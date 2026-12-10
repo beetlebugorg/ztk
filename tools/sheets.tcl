@@ -16,6 +16,7 @@
 #   ztk --headless --scale 2 ?--dark? --allow file,channels tools/sheets.tcl CURSORS OUT SCHEME
 #
 # tools/site-prepare.tcl runs it two times, for light and for dark.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 lassign $argv cursors out scheme

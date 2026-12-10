@@ -1,6 +1,7 @@
 //! Tests of the `menu` widget: the entries, the indexes, `invoke` with
 //! the variables, the messages of `wish` 8.6.16, and the native menus of
 //! the headless backend.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

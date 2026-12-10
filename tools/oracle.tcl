@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs a script in wish 8.6.16 and in ztk, and prints the difference.
 # Use: tclsh tools/oracle.tcl script.tcl [args...]

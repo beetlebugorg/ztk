@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/dnd-web.mjs on the playground of the web build: drags
 # inside the app by mouse and by touch, and drops of text and of a file

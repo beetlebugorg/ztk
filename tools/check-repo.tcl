@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Fails when a tracked file or a file name has a local path or the name
 # of an AI model or vendor. The name list is base64, so that this script

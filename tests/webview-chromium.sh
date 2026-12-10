@@ -7,6 +7,7 @@
 # with libcef.so, or with Chromium Embedded Framework.framework on
 # macOS), which a home folder of the test gets. With neither, the test skips.
 # Use: tests/webview-chromium.sh [ztk]      (after: zig build)
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

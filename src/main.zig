@@ -8,6 +8,7 @@
 //! `ztk [flags] code claude ...` runs the script of
 //! `library/code_claude.tcl` in place of a file: Claude Code in the
 //! harness of ztcl, with the capabilities of `claude_caps`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

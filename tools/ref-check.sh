@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the widget reference with the ztk program: the shape of each
 # entry, the self test of tools/refdoc.tcl, the examples and the errors
@@ -18,3 +19,5 @@ cd "$root"
 "$ztk" --headless --allow interp,exec,env tools/refdoc.tcl check "$ztk"
 "$ztk" --headless --allow interp,exec tools/refdoc.tcl widgets "$work/widgets.txt"
 "$ztk" --headless --allow file,channels tools/ref-coverage.tcl "$work/widgets.txt"
+# Each BSD-2-Clause header has its copyright line (tools/copyright.tcl).
+"$ztk" --headless --allow exec tools/copyright.tcl

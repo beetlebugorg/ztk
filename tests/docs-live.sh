@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the live snippets of the docs pages (docs/site/live.js) in a
 # headless browser. It builds the site with the web build and opens each

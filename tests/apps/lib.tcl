@@ -3,6 +3,7 @@
 # ztk::inject as a person does, and checks the result. A check prints
 # "ok: text" or "FAIL: text". At the end, `app::done` prints the count
 # of failures and exits with status 1 when a check failed.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 # The real exit, kept before an app replaces the command `exit`.

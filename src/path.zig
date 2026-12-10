@@ -8,6 +8,7 @@
 //! form and the CPU and GPU renderers need no new kind. Section D4 of the
 //! plan has the reason. A stroke is the union of one quad for each
 //! segment and a disc at each joint.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

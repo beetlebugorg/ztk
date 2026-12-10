@@ -10,6 +10,7 @@
 //! `present` shows the alert over the top controller of the window: the
 //! Tk view or a native screen. An action sheet on an iPad is a popover,
 //! so it points at the middle of the view under it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

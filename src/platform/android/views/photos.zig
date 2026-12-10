@@ -25,6 +25,7 @@
 //! PNG, which `image create photo` reads; else the item is copied with
 //! the extension of its type. A video is always a copy. An item that
 //! fails gives no path.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

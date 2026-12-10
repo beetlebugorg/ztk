@@ -36,6 +36,7 @@
 //! meters, meters per second, and milliseconds of the epoch, with a
 //! value that CoreLocation marks as not valid (a negative accuracy,
 //! speed, or course) left out.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

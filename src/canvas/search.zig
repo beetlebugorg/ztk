@@ -4,6 +4,7 @@
 //! `closest` takes the top item with the least distance to the point within
 //! the halo; the distance of each item type is that of Tk: 0 inside a filled
 //! shape, else the distance to its outline.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

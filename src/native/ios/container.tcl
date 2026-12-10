@@ -1,4 +1,5 @@
 # ztk::ios: a container of views, and the stack.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Container is a mixin: add makes a view, puts it in the stack view of

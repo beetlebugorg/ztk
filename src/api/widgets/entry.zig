@@ -1,5 +1,6 @@
 //! Entry: one line of text that the user edits. Its `textvariable` holds
 //! the text.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("../types.zig");

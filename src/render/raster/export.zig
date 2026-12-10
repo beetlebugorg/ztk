@@ -6,6 +6,7 @@
 //! ztk_raster_render when the build option raster_lib is set. A native
 //! Debug build links it in ReleaseFast too, so the CPU renderer of a
 //! Debug build draws at the speed of a release build.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const raster = @import("raster.zig");

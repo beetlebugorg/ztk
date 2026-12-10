@@ -1,4 +1,5 @@
 # ztk::ios: the tab screen.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # A tab screen shows one of its tabs at a time, with a tab bar at the

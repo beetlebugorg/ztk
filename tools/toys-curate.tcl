@@ -16,6 +16,7 @@
 # of the way of the solver at the pace of a person, and more tries on a
 # hard level. The numbers of each game are in `pace` and in its curate
 # proc. It is an estimate: no person played the levels to measure it.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 set game [lindex $argv 0]

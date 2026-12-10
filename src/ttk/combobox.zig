@@ -33,6 +33,7 @@
 //! `.ztk_combo_list` with a radio entry for each value, the current one
 //! selected, and posts it below the combobox with `tk_popup`. A tap on an
 //! entry selects its row as a click on a drawn row does.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

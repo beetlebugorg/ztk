@@ -9,6 +9,7 @@
 # SRC is the folder of the pinned commit of Featherweight, TCLLIB the
 # folder of the pinned release of Tcllib, and WORK an empty folder for
 # the state files of the app.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

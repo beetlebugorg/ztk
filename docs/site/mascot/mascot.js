@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The downloads of the mascot page (docs/mascot.md): each card has an SVG
 // file, a list of sizes, and a button that makes a PNG of that size in the

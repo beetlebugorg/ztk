@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A taller title bar: the padding of the flex container makes the bar
 # taller than the title bar of the system, and the window buttons go to the middle of it. ztk::flex puts a

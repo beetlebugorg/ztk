@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Widgets in the title bar of the window, as the unified toolbar of macOS:
 # ztk::titlebar gives a frame in the bar, and pack, grid, and flex work in

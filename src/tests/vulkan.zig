@@ -3,6 +3,7 @@
 //! test returns. The scenes are the golden scenes of the CPU renderer.
 //! The two images may differ by at most 2 levels in a channel, in at most
 //! 0.1 % of the pixels. Validation is on, and any message fails a test.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -7,6 +7,7 @@
 # Use: ztk --headless --windowingsystem x11 --tcl 8.6 --allow package,clock,event,env,exec tests/apps/tkdiff.tcl SRC WORK ?SHOTS?
 # SRC is the folder of the TkDiff release (tkdiff-5-7). WORK is an empty
 # folder for the two files.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

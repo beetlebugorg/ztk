@@ -26,6 +26,7 @@
 //! iOS keeps the sound of the app in the background (ztcl#1141). App
 //! Review rejects the key for an app that plays no sound there, so
 //! `ztk bundle` writes it only when the project asks.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

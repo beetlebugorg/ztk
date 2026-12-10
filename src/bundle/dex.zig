@@ -19,6 +19,7 @@
 //! the map. The header ends with the Adler-32 checksum of the file after
 //! the checksum field, and before it the SHA-1 of the file after the
 //! signature field.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

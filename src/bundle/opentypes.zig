@@ -18,6 +18,7 @@
 //!   copy of a file in `Documents/Inbox`.
 //!
 //! The manifest of Android is in `apk.zig`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

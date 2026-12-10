@@ -9,6 +9,7 @@
 //! flattened first: each quad moves by the translation of its node. A pixel in the solid core of a box
 //! (farther from each edge than the largest radius and border) skips the
 //! distance math.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

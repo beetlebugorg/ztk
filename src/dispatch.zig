@@ -8,6 +8,7 @@
 //! button down. A motion or a press with no button down ends a hold whose
 //! release never came.
 //! `event generate` builds a widget event and delivers it at once.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

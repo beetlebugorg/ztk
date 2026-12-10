@@ -4,6 +4,7 @@
 # Simulator must then have (simctl pbpaste), and opens a URL, which starts
 # Safari. It needs Xcode.
 # Usage: tests/ios-services.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

@@ -7,6 +7,7 @@
 //! headless backend sleeps on a pipe instead, so the engine sets `loop`
 //! at its open, and the wait of the headless backend runs it in place
 //! of the sleep, and its wake ends it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 pub const Loop = struct {

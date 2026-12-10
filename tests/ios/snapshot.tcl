@@ -4,6 +4,7 @@
 # the native views, in device pixels. The app prints the checks as
 # "ztk-ios: ok NAME" or "ztk-ios: FAIL NAME: DETAIL", then the PNG as
 # lines "ztk-png: BASE64" for the shell, then "ztk-ios: ready".
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 proc say {text} { puts "ztk-ios: $text"; flush stdout }

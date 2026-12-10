@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Prints the value of each color name of src/base/tkcolors.zig, with
 # `winfo rgb`, in the case of the table and in upper case. The same

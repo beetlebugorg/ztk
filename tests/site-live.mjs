@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the live widgets of the search panel of a site build with the
 // web build (tools/site.tcl OUT after `zig build wasm`, ztk#1404) in a

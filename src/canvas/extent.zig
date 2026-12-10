@@ -3,6 +3,7 @@
 //! justify, and angle; the size of an image or a bitmap; and the place of a
 //! window item. `itemBox` gives the bounding box of each item in canvas
 //! points, with the turn of a text at an angle.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

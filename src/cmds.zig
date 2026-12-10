@@ -1,5 +1,6 @@
 //! The registration of all commands of ztk, and the commands `destroy`
 //! and `winfo`. Only this file and the widget constructors call `register`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const menu_w = @import("widgets/menu.zig");

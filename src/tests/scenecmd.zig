@@ -1,6 +1,7 @@
 //! Tests of `ztk::scene` on the headless backend: the backdrop becomes
 //! one image item, a resize draws it again, paint changes its pixels, and
 //! an animation ends, waits while hidden, and counts slow frames.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

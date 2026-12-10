@@ -13,6 +13,7 @@
 //!
 //! One picker is open at a time, as the core allows one sheet. The
 //! picker and its delegate live until the choice.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

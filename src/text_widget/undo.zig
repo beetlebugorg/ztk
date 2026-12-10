@@ -8,6 +8,7 @@
 //! With `-autoseparators`, a separator goes in when the kind of edit
 //! changes from insert to delete or back, as in `wish`. `-maxundo`
 //! bounds the count of compound actions, and the oldest go first.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

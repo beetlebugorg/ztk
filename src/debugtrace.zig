@@ -13,6 +13,7 @@
 //! The records are in a ring of a fixed size. A new record replaces the
 //! oldest one and counts it as dropped. Each hook first tests the bit of
 //! its kind in `mask`, so a hook of a trace that is off costs one test.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

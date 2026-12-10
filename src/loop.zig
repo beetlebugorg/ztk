@@ -9,6 +9,7 @@
 //! call started, so a timer that a timer makes waits for the next call.
 //! A script entry has the id `after#N`. Native entries have ids from
 //! 2^32, so they do not change the numbers of script entries.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

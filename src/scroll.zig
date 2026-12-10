@@ -27,6 +27,7 @@
 //! its quads to the frame as a drag (`scene.FrameDrag`) with a negative
 //! gain, so the render thread moves the content against the thumb with
 //! the pointer.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -9,6 +9,7 @@
 //! of `none` removes the view, and the Dock shows the icon alone. An
 //! `indeterminate` progress is a bar with no value. `paused` and `failed`
 //! show the value, as the Dock has no colors for them.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

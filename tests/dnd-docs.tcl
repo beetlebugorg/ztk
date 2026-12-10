@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs each example of docs/drag-and-drop.md and checks what it does, with
 # ztk::inject and event generate. tests/dnd-docs.sh writes the examples

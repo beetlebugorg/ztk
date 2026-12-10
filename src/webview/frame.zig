@@ -1,6 +1,7 @@
 //! The pixels of a frame of an engine that draws offscreen (ztk#1809):
 //! the premultiplied BGRA of cairo (WebKitGTK) and of a Direct3D texture
 //! (WebView2) to the straight RGBA of the image page.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

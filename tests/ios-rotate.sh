@@ -8,6 +8,7 @@
 # canvas at the point of the tap. A picture of each turn goes to
 # zig-out/ios-sim/rotate-N.png. It needs Xcode.
 # Usage: tests/ios-rotate.sh [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

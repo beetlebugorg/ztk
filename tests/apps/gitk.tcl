@@ -6,6 +6,7 @@
 # Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env,exec tests/apps/gitk.tcl SRC REPO ?SHOTS?
 # SRC is the folder of the git release (git-2.56.0). REPO is an empty
 # folder for the test repository.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

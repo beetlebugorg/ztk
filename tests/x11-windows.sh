@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Opens two toplevels of ztk on a private Xvfb server with the X11 client
 # of ztk: each one is an X window with its title, the keys go to the

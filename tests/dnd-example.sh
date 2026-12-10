@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the checks of tests/dnd-example.tcl on examples/dnd.tcl in
 # ztk --headless, in the light and in the dark scheme, and keeps a picture

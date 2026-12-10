@@ -21,6 +21,7 @@
 //! key, and an execution trace runs a script before the command. The
 //! handle has a nullable widget and lives until `App.deinit`, so each
 //! such call finds null and gives `invalid command name`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

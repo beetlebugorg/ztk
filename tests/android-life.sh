@@ -17,6 +17,7 @@
 # The steps change settings of the system (font_scale, the night mode, the
 # rotation), so the script runs only on an emulator (ro.kernel.qemu), and
 # it puts each setting back. sh on macOS and Linux; Git Bash on Windows.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

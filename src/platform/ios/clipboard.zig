@@ -8,6 +8,7 @@
 //! needs no read of the text. So an app that reads its own text shows no
 //! prompt of iOS. A read of the text of another app shows the prompt
 //! "Allow Paste" of iOS, as in each app that reads the pasteboard in code.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

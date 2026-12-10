@@ -25,6 +25,7 @@
 //! copy at once, as the input method reads it again before the core runs
 //! the edit, and the next `textContext` replaces it.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

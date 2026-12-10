@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A drag by ztk::inject from one listbox to another, in an after script
 # with update. On a backend with the drag of the system (AppKit), the drag

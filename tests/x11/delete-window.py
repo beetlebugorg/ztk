@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Sends the WM_DELETE_WINDOW message of the ICCCM to an X window, as a
 # window manager does for its close button. The display has no

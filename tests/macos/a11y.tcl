@@ -1,4 +1,5 @@
 # The test app of tests/macos-a11y.sh: Tk widgets for VoiceOver.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 wm title . "Plants"

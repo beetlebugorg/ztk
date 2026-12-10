@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs examples/platform-gallery.tcl in ztk --headless in each state of
 # its pictures, and checks the tab, the focus, and the columns of each

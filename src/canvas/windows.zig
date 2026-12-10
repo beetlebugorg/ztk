@@ -2,6 +2,7 @@
 //! child of each window item. It places the child at the coordinates of the
 //! item, with its anchor, width, and height, in the view of the canvas, and
 //! does not propagate the size of the children to the canvas.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const ztcl = @import("ztcl");

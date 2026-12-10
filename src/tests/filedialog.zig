@@ -1,6 +1,7 @@
 //! Tests of `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory`
 //! on the fake dialog of the headless backend, which records the options
 //! and gives the answer of the test.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

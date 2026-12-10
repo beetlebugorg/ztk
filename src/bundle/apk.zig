@@ -25,6 +25,7 @@
 //! The activity keeps itself on a change of the orientation, the size,
 //! the keyboard, the density, and the night mode (`configChanges`), so
 //! ztk gets each change as an event and the window stays.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks a live resize on Wayland: ztk runs on the small server of
 # tests/wayland/icon-server.py with RESIZE set, which sends a run of

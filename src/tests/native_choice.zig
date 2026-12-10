@@ -3,6 +3,7 @@
 //! backend: the requests of the classes, the order of `-items` and
 //! `-selected`, and the kinds of `add`. Also the insert and the delete of
 //! rows of a list screen (ztk#915).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

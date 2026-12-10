@@ -22,6 +22,7 @@
 //! mirrored axis swapped first, so that each margin stays on its side.
 //! The math is in `f64`, and each edge rounds to a whole logical pixel,
 //! so two neighbor items have no gap and no overlap.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! the PPM, PNG, or GIF format. The options, the region of `-from`, the gray of
 //! `-grayscale`, and the messages follow the manual page of photo and
 //! runs of wish 8.6.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

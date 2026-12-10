@@ -34,6 +34,7 @@
 //! console are not handled. `Direct.init` stays off unless the caller
 //! sets `unsafe_test_device`.
 //! Every system call goes through a `Host`, so a test uses a fake.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

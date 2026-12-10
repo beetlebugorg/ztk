@@ -5,6 +5,7 @@
 //! `Store` has the bitmaps of the `@file` names. The canvas reads the XBM
 //! file at the first use of a name and keeps the bits until the
 //! application ends, so a later change of the file has no effect.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

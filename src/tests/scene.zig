@@ -1,6 +1,7 @@
 //! Tests of the scene, the CPU renderer, PNG, and the golden images.
 //! The golden files are in tests/golden/. Each scene is 200 by 120
 //! logical pixels. A tolerance of zero applies to all of them.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

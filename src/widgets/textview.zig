@@ -15,6 +15,7 @@
 //! scrolls by pixels, and the offsets ease as the views of `scroll.zig`
 //! do. The paint finds the first line in the window with a binary search
 //! of the sums, and lays out and draws only the lines in the window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

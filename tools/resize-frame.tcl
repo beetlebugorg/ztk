@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Times the frames of a window during a resize. It makes the window of
 # bench/resize.tcl with N widgets for each mode, gives the window a new

@@ -1,6 +1,7 @@
 //! The numbers and the structures of the Linux kernel that the direct
 //! backend uses. Each one names its kernel header. The backend calls the
 //! kernel with system calls only, so these values replace the headers.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

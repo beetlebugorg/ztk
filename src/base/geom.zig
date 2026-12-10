@@ -2,6 +2,7 @@
 //! Rectangles use half-open ranges: the right and bottom edges are outside.
 //! Color parsing follows the forms of Tk: #rgb, #rrggbb, #rrrrggggbbbb, and a name.
 //! The 16-bit form keeps the high byte of each part.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

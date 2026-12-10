@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # `ztk::scene`: a canvas for a scene that stays cheap (src/scenecmd.zig

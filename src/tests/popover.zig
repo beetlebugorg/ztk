@@ -2,6 +2,7 @@
 //! `Platform.popovers`, as in the web build: the list of a combobox and
 //! a tooltip go in popup windows that can extend past the window, and
 //! the events of the popup of the list go to the combobox.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

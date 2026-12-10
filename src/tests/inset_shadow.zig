@@ -2,6 +2,7 @@
 //! box inward and follows its round corners. The CSS value sets the flag,
 //! the painter adds the quad after the fill, and the raster draws the
 //! shadow only inside the box, strongest at the edge.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

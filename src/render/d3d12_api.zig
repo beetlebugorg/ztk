@@ -9,6 +9,7 @@
 //! The DLLs open at run time with `LoadLibraryExW` from the folder of the
 //! system, so a machine without Direct3D 12 gives an error from `load`
 //! and the program uses the CPU renderer.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -13,6 +13,7 @@
 //! `required` tag of the program, the one with the smallest set. The
 //! search then tests each item of that set and sorts the result by the
 //! display order (`search.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

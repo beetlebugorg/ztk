@@ -13,6 +13,7 @@
 //! Each command is a command of the user, so it asks no question, and
 //! `--yes` has no effect, as for `ztk runtime`. Only the install and
 //! `update` reach the network.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

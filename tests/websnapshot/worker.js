@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The web build in a web worker, with no page and no canvas: the module
 // runs app.tcl and gives its answers (tests/web-snapshot.sh).

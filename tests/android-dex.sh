@@ -12,6 +12,7 @@
 #   tests/android-dex.sh [ztk] [target]
 #
 # The screenshot goes to zig-out/android-dex.png.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

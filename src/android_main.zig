@@ -14,6 +14,7 @@
 //!
 //! `puts` and the errors go to the log of the system with the tag `ztk`.
 //! The callbacks send commands to the backend (`platform/android.zig`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

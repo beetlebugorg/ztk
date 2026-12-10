@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the D-Bus tests on a private session bus of dbus-run-session:
 # the SASL lines, Hello, a call, a match, and an error reply.

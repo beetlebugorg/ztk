@@ -8,6 +8,7 @@
 //   screencapture -x -o -l NUMBER out.png
 //
 // The window shows only made-up text and quits after 6 seconds.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import AppKit
 

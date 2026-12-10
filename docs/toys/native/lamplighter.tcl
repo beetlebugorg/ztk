@@ -3,6 +3,7 @@
 #
 #     ztk bundle -o App.apk --target aarch64-linux-android \
 #         docs/toys/native/lamplighter.tcl docs/toys/lamplighter.tcl docs/toys/native/toyhost.tcl
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 set here [file dirname [info script]]

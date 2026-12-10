@@ -30,6 +30,7 @@
 //! moves the background, the outline, and the colors together. The
 //! parts are `::item`, `::selection`, `::active`, and `::empty` (the
 //! text of `-emptytext`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

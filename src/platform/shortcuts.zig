@@ -26,6 +26,7 @@
 //! starts the new session. The messages go out from `add` and `remove`,
 //! and the backend polls the connection and calls `onReadable`.
 //! The interface comes from the XML of the portal (docs/references/dbus.md).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

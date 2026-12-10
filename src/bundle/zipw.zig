@@ -13,6 +13,7 @@
 //!
 //! Each entry has the time of 1980-01-01 00:00, so the bytes of an APK
 //! depend only on the entries.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

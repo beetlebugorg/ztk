@@ -1,6 +1,7 @@
 //! Tests of photo images on the screen: a photo goes in the image page of
 //! the atlas, the scene has one image quad for it, and the CPU renderer
 //! draws its pixels, at the size of the photo and stretched.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

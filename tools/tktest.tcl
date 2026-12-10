@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A small stand-in for the tcltest package, for the test files of Tk.
 # tools/tksuite.tcl runs it in ztk with the folder of the Tk tests as the

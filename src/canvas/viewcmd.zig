@@ -3,6 +3,7 @@
 //! the map between window pixels and canvas units. Window points are in
 //! logical pixels from the top-left corner of the window, as `%x` and `%y`
 //! of an event; canvas points are in canvas units.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

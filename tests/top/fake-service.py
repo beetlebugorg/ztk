@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # A fake observe service for tests/top.sh: a socket of the user at ADDR,
 # with the token file ADDR.token (mode 0600). After the token line it

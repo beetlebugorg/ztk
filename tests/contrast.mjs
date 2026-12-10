@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the contrast of the text in the head of a table of the docs site
 // (docs/site/site.css) in a headless Chromium. It adds a table to the

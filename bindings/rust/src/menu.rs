@@ -1,4 +1,5 @@
 //! The calls of a menu: its entries, and the menu bar of a window.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 use crate::{Error, Menu, Result, Var, Widget};
 

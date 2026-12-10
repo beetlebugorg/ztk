@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Checks the zip of ztk bundle --target web (ztk#1025). The app of
 # tests/webzip gives a zip with the folder Hangar/: the module, the page,

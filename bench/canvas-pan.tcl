@@ -6,6 +6,7 @@
 # Use: ztk --headless bench/canvas-pan.tcl ?count? ?paint?
 # paint: solid (the default), gradient, pattern, or stipple: the fill of
 # each polygon.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set n [expr {$argc > 0 ? [lindex $argv 0] : 100000}]
 set paint [expr {$argc > 1 ? [lindex $argv 1] : "solid"}]

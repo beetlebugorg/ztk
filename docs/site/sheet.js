@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The live cells of the contact sheet of a page of the widget reference
 // (z::sheet of docs/site/fm/ztk.tcl). A cell with data-live shows its

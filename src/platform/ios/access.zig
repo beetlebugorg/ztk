@@ -24,6 +24,7 @@
 //! VoiceOver follows the keyboard focus of Tk (`focus`), and after a frame
 //! with a change of the nodes it reads the screen again (`afterFrame`),
 //! only while it runs.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

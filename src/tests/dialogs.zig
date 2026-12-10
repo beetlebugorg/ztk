@@ -1,6 +1,7 @@
 //! Tests of the dialogs that ztk draws (`src/library/dialogs.tcl`): each
 //! dialog with keys and the pointer through `event generate`, the
 //! results, a cancel, and the messages of `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

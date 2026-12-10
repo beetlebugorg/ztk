@@ -15,6 +15,7 @@
 //! arc goes to its center form (the steps of appendix B.2.4 of SVG 1.1)
 //! and then to points. `reverse`, `length`, and `pointAt` work on the
 //! flattened points; `reverse` keeps the curves.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

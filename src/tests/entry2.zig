@@ -4,6 +4,7 @@
 //! virtual events of the clipboard, undo, the placeholder and its fade,
 //! and the clear button of the search style. The expected texts are from
 //! `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -7,6 +7,7 @@
 #   ztk --headless --allow file,channels tools/ref-coverage.tcl WIDGETS
 #
 # It prints each problem and exits with 1 when there is one.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 set fh [open [lindex $argv 0] r]

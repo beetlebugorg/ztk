@@ -3,6 +3,7 @@
 # each entry and `-postcommand` print a line. A change of the tooltip of
 # the first icon comes after 300 ms.
 # The script ends after 4 seconds.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 image create photo dot -width 4 -height 4
 dot put red -to 0 0 4 4

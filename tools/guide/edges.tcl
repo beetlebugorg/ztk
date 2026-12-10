@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The pixel part of the print check of build.tcl. For each page picture
 # it reads the 1 px column inside the left margin, the 1 px column inside

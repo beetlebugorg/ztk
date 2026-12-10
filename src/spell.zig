@@ -8,6 +8,7 @@
 //! a key does not wait for a check, and the line under the insert cursor
 //! gets its underline once the typing stops. A change of the option or of
 //! the language clears the cache.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The made-up web of the example: the pages, the bookmarks, and the
 #! history that the address bar suggests from. Each site has the

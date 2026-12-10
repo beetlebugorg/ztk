@@ -58,6 +58,7 @@
 //!
 //! A handle is an index into `entries` plus one, and a freed handle stays
 //! empty, so a handle names one view for the life of the app.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

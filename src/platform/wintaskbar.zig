@@ -18,6 +18,7 @@
 //! Attention is `FlashWindowEx` on the button: three flashes, or with
 //! `critical` a flash until the window comes to the front.
 //! The COM slots are from `shobjidl_core.h` of the Windows SDK.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

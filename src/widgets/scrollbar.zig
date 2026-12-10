@@ -17,6 +17,7 @@
 //! `ttk::scrollbar` (in `ttk/range.zig`) uses this code with the flag
 //! `ttk` of its class. It has the two-fraction `set` only, and the
 //! element names of `ttk` (`thumb`, `trough`, and the arrows).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

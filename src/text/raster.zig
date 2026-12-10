@@ -11,6 +11,7 @@
 //! Quadratic curves split into at most 32 segments with an error under
 //! 0.1 device pixels. The y axis of a font goes up, and the image has
 //! rows from the top.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

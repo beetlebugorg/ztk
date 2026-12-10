@@ -12,6 +12,7 @@
 //! the icon of an application of the system. The shell forgets each icon
 //! when Explorer starts again, and sends the message "TaskbarCreated" to
 //! each top window. `addAll` adds the icons again then.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

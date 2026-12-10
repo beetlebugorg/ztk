@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The showcases of a page (`<!-- showcase: WxH; narrow: WxH -->` in the
 // Markdown): a ztk app in the page itself, with no example card and no

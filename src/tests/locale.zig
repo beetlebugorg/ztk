@@ -1,4 +1,5 @@
 //! Tests of the locale of the system for msgcat (`locale.zig`, ztk#1068).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

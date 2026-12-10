@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Tests the wheel of ztk-tkinter (ztk#886, ztk#890) with each Python: a
 # new venv, pip install of the wheel with no network, then

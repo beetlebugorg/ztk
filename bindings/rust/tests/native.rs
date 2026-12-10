@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The widgets go through the C ABI: create, set, the getters, a
 // callback, a variable, and the message of a refusal.

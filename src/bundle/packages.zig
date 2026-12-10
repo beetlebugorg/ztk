@@ -17,6 +17,7 @@
 //! The key of the signature is the key of the runtimes of ztk: one key for
 //! the projects of beetlebugorg. `ZTK_PACKAGE_URL` gives another folder of
 //! the release, for a mirror or the tests; the signature still checks.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

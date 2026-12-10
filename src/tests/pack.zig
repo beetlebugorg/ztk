@@ -1,6 +1,7 @@
 //! Tests of `pack` and `place`: the options, `info`, `forget`,
 //! `propagate`, the messages, and the geometry. The expected texts and
 //! numbers are from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

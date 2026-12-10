@@ -1,6 +1,7 @@
 //! Tests of the frame pipeline, `label`, and `wm`, with golden images.
 //! The expected texts are from `wish` 8.6.16. The images are 240 by 120
 //! logical pixels, drawn with the modern theme.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

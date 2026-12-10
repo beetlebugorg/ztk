@@ -35,6 +35,7 @@
 //!
 //! `pick HANDLE PATH ...` (the method `invoke` and the tests) closes the
 //! picker and runs the same steps on providers of the files `PATH`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! and `map` with `lookup`, the layouts and the elements, `theme use
 //! classic` and back, and a state change through a transition of the
 //! theme. The expected texts are from `wish` 8.6.16.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

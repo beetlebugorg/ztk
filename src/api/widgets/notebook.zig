@@ -6,6 +6,7 @@
 //! The calls go to the native calls of the notebook
 //! (`src/ttk/notebook.zig`), the same calls as its Tcl subcommands: no
 //! Tcl words, the values of Zig, and an error for each case.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

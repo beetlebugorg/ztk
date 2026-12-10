@@ -2,6 +2,7 @@
 //! Windows look (ztk#1080). The tests send the keys with `event generate`
 //! to an entry and a text, and read the insert cursor, the selection, the
 //! text, and the entries of the menu.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

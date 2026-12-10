@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The vertex shader of the meshes of the drawing API (render/meshgpu.zig):
 // a position in device pixels to clip space, with the turn of the target

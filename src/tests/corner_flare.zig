@@ -2,6 +2,7 @@
 //! curve. The CSS value sets the radius and the offset, the flare counts
 //! in the overflow, and the raster draws each band at its distance from
 //! the center of the curve.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

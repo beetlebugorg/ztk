@@ -3,6 +3,7 @@
 //! of a step, the pause of the background, the actions of keys and of
 //! fingers, and the fit of the view. The saves have their tests in
 //! `store.zig`, so no test writes a file here.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

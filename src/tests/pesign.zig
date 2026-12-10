@@ -8,6 +8,7 @@
 //! trusts no test certificate, so the answer for a good signature is
 //! CERT_E_UNTRUSTEDROOT. A bad hash gives TRUST_E_BAD_DIGEST, and a file
 //! with no signature gives TRUST_E_NOSIGNATURE.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

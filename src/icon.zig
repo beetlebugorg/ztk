@@ -16,6 +16,7 @@
 //! second image. The photo of an icon has clear pixels of its size, so
 //! code that reads pixels (a tray icon, `wm iconphoto`) sees a clear
 //! image and never fails.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

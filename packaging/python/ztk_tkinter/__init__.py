@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 """The stock _tkinter of this Python on libztk (ztk#886, ztk#890).
 

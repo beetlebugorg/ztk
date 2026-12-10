@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // axdump PID [LABEL]: prints the accessibility tree of the first window of
 // a process, one line per element: depth, role, label, value, frame. With

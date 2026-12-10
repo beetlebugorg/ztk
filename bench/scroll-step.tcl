@@ -2,6 +2,7 @@
 # the workaround of ztk#767, a canvas with a window item that holds a flex
 # column of 500 rows, moved 40 pixels by yview, 60 times.
 # Use: ztk --headless bench/scroll-step.tcl
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 wm geometry . 400x600
 canvas .c -yscrollincrement 1 -highlightthickness 0

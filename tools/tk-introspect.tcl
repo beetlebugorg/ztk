@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Counts the commands, options, and subcommands of a real Tk.
 # Use: xvfb-run -a wish tools/tk-introspect.tcl

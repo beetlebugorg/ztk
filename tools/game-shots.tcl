@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Helpers for the pictures of the game tutorials (tools/pictures.py). The
 # script of a game runs first, then this file, then the script of the

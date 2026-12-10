@@ -21,6 +21,7 @@
 //! calls a C function with the handle of its widget. A variable
 //! (`ztk_var`) is a Tcl variable `::ztk::abi::vN`, and its handle is N.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

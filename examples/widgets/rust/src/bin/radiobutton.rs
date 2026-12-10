@@ -1,4 +1,5 @@
 // The radiobutton example of docs/widgets/toggles.md in Rust.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 use std::rc::Rc;
 use ztk::*;

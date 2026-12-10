@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The rules of Ember as code. Each rule reads spec.tcl, ember.css,
 # guide.css, or the measures of shots.tcl, and gives the list of values

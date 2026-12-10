@@ -15,6 +15,7 @@
 //! `sync -command` keeps the script and runs it at the global level when
 //! the view is in sync: at the idle call when the view is pending, or at
 //! the next idle call when it is in sync.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

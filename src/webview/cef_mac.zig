@@ -18,6 +18,7 @@
 //! The functions of CoreFoundation and dispatch come from `dlsym`: the
 //! stubs of the macOS SDK of the build list only the symbols that ztk
 //! links.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

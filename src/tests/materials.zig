@@ -2,6 +2,7 @@
 //! pixels, the CSS property `backdrop` gives a hole on a backend with
 //! materials and the background on the others, and the hole is in the
 //! list of backdrops that the backend gets.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

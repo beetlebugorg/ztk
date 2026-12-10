@@ -18,6 +18,7 @@
 //! A widget with `wants_text` of its class (a web view on iOS) turns the
 //! input method on while the hook says so; it has no text, caret, or
 //! selection for the backend.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

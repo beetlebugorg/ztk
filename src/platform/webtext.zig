@@ -14,6 +14,7 @@
 //! with `measureText`. The image of a glyph is the alpha of `fillText`
 //! in white on an `OffscreenCanvas`. A glyph of an emoji is in color:
 //! its image is the RGBA of `fillText` in the box of `colorBox`.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

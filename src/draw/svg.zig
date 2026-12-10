@@ -27,6 +27,7 @@
 //! pictures by name, the PNG of a photo, and the face of a font. Numbers
 //! have at most 3 decimals.
 //!
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

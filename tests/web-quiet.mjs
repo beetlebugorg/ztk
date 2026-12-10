@@ -4,6 +4,7 @@
 // any other export wakes the loop, so a frame that makes one asks for
 // the next, and the page draws 60 frames a second with no change.
 // Use: node tests/web-quiet.mjs
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import fs from "node:fs";
 

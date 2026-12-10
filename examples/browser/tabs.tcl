@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The tab strip: the tabs in a row, a + button after the last tab, and a
 #! list of all the tabs at the right end when they do not fit.

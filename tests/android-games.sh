@@ -13,6 +13,7 @@
 # (default, for the emulator on an x86-64 computer) or
 # aarch64-linux-android (an arm64 device). The screenshots and the logs
 # go to zig-out/android-games/.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."

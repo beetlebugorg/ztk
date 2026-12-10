@@ -20,6 +20,7 @@
 //! `ext` holds the external images: an image with a texture of its own,
 //! too large for the image page, such as the frame of a web view
 //! (`external.zig`). Their patches go with the patches of the pages.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

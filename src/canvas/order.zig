@@ -11,6 +11,7 @@
 //! A full chunk splits in two halves. An empty chunk leaves the list, and
 //! its id goes to a free list. A restack of many items builds the list
 //! again from a list of all the items in the new order (`rebuild`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

@@ -3,6 +3,7 @@
 //! `insert`, `dchars`, `icursor`, `index`, `focus`, and `select`. An index of
 //! a text counts characters; an index of a line or a polygon counts
 //! coordinates. `@x,y` takes the character nearest to the point.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

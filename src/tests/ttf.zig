@@ -1,6 +1,7 @@
 //! Tests of the font parser on small fonts that this file builds byte by
 //! byte from the OpenType specification. Each expected value is a number
 //! that the test states, so no expected value comes from the parser.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

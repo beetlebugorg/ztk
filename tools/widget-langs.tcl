@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds and checks the C, Zig, Go, and Rust versions of the examples of
 # the widget pages (examples/widgets/, docs/site/fm/ztk.tcl

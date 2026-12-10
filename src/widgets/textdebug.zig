@@ -30,6 +30,7 @@
 //! As the redisplay of Tk, an idle call after a change of the text, the
 //! tags, the insert mark, the view, or the widget sets the variables, so
 //! they do not wait for a paint.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

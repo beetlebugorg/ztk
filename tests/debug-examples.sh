@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the examples of the debugging pages (examples/debug/) in
 # ztk --headless, with their bugs and with their fixes, and checks the

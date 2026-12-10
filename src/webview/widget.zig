@@ -31,6 +31,7 @@
 //! answer comes, its time ends, or the widget is destroyed. The app owes
 //! an answer while a request waits (`App.inbox_owed`), so a headless run
 //! does not end before it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

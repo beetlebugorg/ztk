@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The WebGPU renderer of the web build. It draws the scene of a frame in
 // one render pass: the quads go into a storage buffer, and one instanced

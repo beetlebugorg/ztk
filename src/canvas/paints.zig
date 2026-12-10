@@ -15,6 +15,7 @@
 //! fractions of the box of the item: 0 0 is its top left corner and 1 1
 //! its bottom right corner. With `-units canvas` they are canvas points.
 //! `-transform` maps the space of the paint to that space.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

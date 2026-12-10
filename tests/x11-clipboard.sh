@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Copies text from one ztk to another through the CLIPBOARD selection of
 # a private Xvfb server: a short text in one property, and a text of

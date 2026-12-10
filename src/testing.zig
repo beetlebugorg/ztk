@@ -4,6 +4,7 @@
 //! each test passed. A note (a time, a count, the reason of a skip)
 //! prints only with `ZTK_TEST_VERBOSE=1`, and a skipped test returns
 //! `error.SkipZigTest`, so the runner counts it.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

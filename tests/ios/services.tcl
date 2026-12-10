@@ -2,6 +2,7 @@
 # (src/platform/ios/clipboard.zig) and ztcl::open
 # (src/platform/ios/openurl.zig). It writes each result, then
 # "services: done". The script checks the pasteboard of the Simulator.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 ttk::label .l -text "Services"

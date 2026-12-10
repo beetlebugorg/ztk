@@ -19,6 +19,7 @@
 //!
 //! Each number of a file is checked against its length, so a broken file
 //! gives no cursor and the caller tries its next choice.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

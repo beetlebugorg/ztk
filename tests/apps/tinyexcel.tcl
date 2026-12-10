@@ -6,6 +6,7 @@
 # and a formula of other formulas follows them.
 # Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env,exec tests/apps/tinyexcel.tcl FILE ?SHOTS?
 # FILE is the extracted code of the page (tools/fetch-apps.tcl).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]

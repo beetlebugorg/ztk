@@ -25,6 +25,7 @@
 // ZTK_RUNTIME_URL gives another folder of the release, such as a mirror;
 // the signature still checks.
 //
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 package main
 

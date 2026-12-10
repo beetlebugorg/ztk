@@ -44,6 +44,7 @@
 # and a release when the last one lets it go, so a key and a finger on
 # the same button give one press. toy(sfx) and toy(music) have no sound
 # yet.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 namespace eval ::toyhost {

@@ -5,6 +5,7 @@
 # when each check of the app is ok and the PNG has the size of a
 # screenshot of the Simulator, in device pixels. It keeps the PNG.
 # Usage: tests/ios-snapshot.sh [picture.png] [simulator name or UDID]
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 : "${DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"

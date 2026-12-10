@@ -19,6 +19,7 @@
 //! animation and a drag move while the UI thread is busy. A backend can
 //! call `pointer` from any thread. In `inline_draw` mode `advance` draws
 //! the last frame again for a new time on the calling thread.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

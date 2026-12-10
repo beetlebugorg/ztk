@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The vertex shader of the gradient boxes (src/render/vulkan.zig, `isGradient`):
 // a box with square corners, no border, and a linear gradient, whose

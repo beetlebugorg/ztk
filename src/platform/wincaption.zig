@@ -13,6 +13,7 @@
 //! bar outside the boxes of its widgets, so a press there moves the
 //! window, a double click maximizes it, and a right click opens the
 //! menu of the window, and `HTTOP` on the top border.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

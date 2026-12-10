@@ -13,6 +13,7 @@
 //! the right edge. Each item has its index as its tag. A tap reaches an
 //! object of the run-time class `ZtkAccessoryTarget`, which asks the
 //! script `accessory INDEX` (`Platform.nativeQuery`) at once.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

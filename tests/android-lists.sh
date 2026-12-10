@@ -11,6 +11,7 @@
 #
 # It needs the runtime of the target (`zig build android -Dtarget=...`)
 # next to the ztk program, and adb on the PATH, or ADB.
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -eu
 cd "$(dirname "$0")/.."
@@ -62,7 +63,8 @@ wait_for 'ztk-test: e '
 # A point of a widget in pixels of the screen: logical pixels times the
 # density / 160. center gives its center, and arrow the middle of its
 # right 12 logical pixels, where a combobox has its arrow.
-density=$("$adb" shell wm density | tr -d '' | sed -n 's/.*density: //p' | tail -1)
+density=$("$adb" shell wm density | tr -d '
+' | sed -n 's/.*density: //p' | tail -1)
 center() {
     set -- $(log | sed -n "s/.*ztk-test: $1 //p" | tail -1)
     echo $((($1 + $3 / 2) * density / 160)) $((($2 + $4 / 2) * density / 160))

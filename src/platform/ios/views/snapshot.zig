@@ -10,6 +10,7 @@
 //! as base64 text: the size is the window in device pixels. When the Tk
 //! view is the root, it gives an empty result, and `ztk::snapshot` draws
 //! the scene as before.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

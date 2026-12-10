@@ -9,6 +9,7 @@
 //! `UINavigationController` with large titles. The controls use the
 //! text styles of Dynamic Type and the colors of the system, so they
 //! follow the size of text and the dark mode with no script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

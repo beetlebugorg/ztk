@@ -1,6 +1,7 @@
 //! Regression tests of the third review of the code. Each test runs the
 //! exact input of its finding. The expected error texts are the output
 //! of `wish` 8.6.16 for the same script.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

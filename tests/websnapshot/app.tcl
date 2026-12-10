@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #! The app of tests/web-snapshot.sh: a few widgets, then the answers of
 #! ztk::snapshot, ztk::tree, ztk::debug geometry, and a mark and a diff of

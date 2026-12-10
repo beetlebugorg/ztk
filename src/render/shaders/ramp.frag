@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 // The fragment shader of the ramp pipeline (ramp.vert). Each pixel has full
 // coverage, so the color is that of `quad.frag` for a ramp with coverage 1:

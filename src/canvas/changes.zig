@@ -12,6 +12,7 @@
 //! and `order` (raise, lower). `layer` and `group` come with those
 //! subcommands. A change of a paint (`CANVAS paint configure`) names no
 //! item.
+// Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

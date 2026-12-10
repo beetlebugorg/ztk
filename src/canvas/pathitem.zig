@@ -6,6 +6,7 @@
 //! paint flatten the segments to points at a tolerance. A point is
 //! inside by the fill rule of the item: the winding number of its
 //! subpaths, each one closed, is not 0 (`nonzero`) or is odd (`evenodd`).
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

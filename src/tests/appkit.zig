@@ -2,6 +2,7 @@
 //! ZTK_TEST_WINDOWS=1, which CI sets, because rule 12 of AGENTS.md keeps
 //! windows off the live desktop session of a development machine. Without
 //! it, or off the main thread, the test prints a `SKIP:` line and returns.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

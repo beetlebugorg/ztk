@@ -10,6 +10,7 @@
 //! (`::ztk::priv::menu`): a drag from the button to an entry and a
 //! release there invokes the entry. `space` and `Return` post the menu
 //! with its first entry active.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

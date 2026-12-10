@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The shell of ztk: `ztk` with no script on a terminal opens a window and
 # the shell of ztcl. The test runs `ztk --headless --allow notify` on a

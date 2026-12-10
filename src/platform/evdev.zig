@@ -10,6 +10,7 @@
 //! a device goes away, the reader sends the release of each one, so no key
 //! repeats forever and no pointer hold stays. The clock has 64 bits and
 //! does not wrap. An event has the low 32 bits of the time.
+//! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");

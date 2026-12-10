@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Builds Python's _tkinter against libztk, for a python3 with no _tkinter
 # or one that links another Tk, such as Homebrew's python on macOS. It

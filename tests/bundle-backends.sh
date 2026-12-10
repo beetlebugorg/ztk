@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Bundles a script for each target that has a runtime in
 # zig-out/lib/ztk/runtime (`zig build runtimes`), and checks that each
