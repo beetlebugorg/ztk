@@ -1,13 +1,13 @@
 # The result of each test file of Tk 8.6.16 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-10 at commit 407a63e9, on Linux x86_64.
+# 2026-12-10 at commit dc283ebb, on Linux x86_64.
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
 bind.test	544	537	0	7	0	ok
 bitmap.test	7	2	0	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	56	51	0	5	0	ok
-button.test	402	347	41	14	0	ok
+button.test	402	358	30	14	0	ok
 canvImg.test	84	11	0	73	0	ok
 canvMoveto.test	8	8	0	0	0	ok
 canvPs.test	11	10	0	1	0	ok
@@ -26,7 +26,7 @@ dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
 entry.test	294	260	1	33	0	ok
 event.test	19	18	0	1	0	ok
-filebox.test	104	22	0	2	80	exit 1
+filebox.test	104	95	1	8	0	ok
 focus.test	58	25	0	33	0	ok
 focusTcl.test	42	35	7	0	0	ok
 font.test	292	201	58	33	0	ok
@@ -51,9 +51,9 @@ msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
 oldpack.test	105	105	0	0	0	ok
 option.test	104	104	0	0	0	ok
-pack.test	193	184	8	1	0	ok
+pack.test	193	185	7	1	0	ok
 packgrid.test	18	18	0	0	0	ok
-panedwindow.test	427	403	22	2	0	ok
+panedwindow.test	427	423	2	2	0	ok
 place.test	55	46	8	1	0	ok
 raise.test	34	21	0	13	0	ok
 safe.test	16	16	0	0	0	ok
@@ -94,19 +94,19 @@ winfo.test	71	64	1	6	0	ok
 wm.test	285	246	6	33	0	ok
 xmfbox.test	8	8	0	0	0	ok
 ttk/checkbutton.test	8	7	1	0	0	ok
-ttk/combobox.test	15	11	4	0	0	ok
+ttk/combobox.test	15	13	2	0	0	ok
 ttk/entry.test	37	37	0	0	0	ok
 ttk/image.test	5	4	1	0	0	ok
 ttk/labelframe.test	19	19	0	0	0	ok
 ttk/layout.test	2	2	0	0	0	ok
 ttk/notebook.test	58	57	1	0	0	ok
-ttk/panedwindow.test	38	31	7	0	0	ok
+ttk/panedwindow.test	38	32	6	0	0	ok
 ttk/progressbar.test	14	12	2	0	0	ok
 ttk/radiobutton.test	8	7	1	0	0	ok
 ttk/scrollbar.test	9	5	1	3	0	ok
-ttk/spinbox.test	31	22	4	5	0	ok
+ttk/spinbox.test	31	26	0	5	0	ok
 ttk/treetags.test	23	23	0	0	0	ok
 ttk/treeview.test	106	84	22	0	0	ok
-ttk/ttk.test	97	74	23	0	0	ok
+ttk/ttk.test	97	97	0	0	0	ok
 ttk/validate.test	32	26	0	6	0	ok
 ttk/vsapi.test	3	0	0	3	0	ok
