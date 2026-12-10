@@ -156,8 +156,15 @@ pub fn itemEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             if (!buttonsDown(ev.mods)) repick(w, ev);
         },
         .button_press => {
+            // A press finds the item under it first: a press with no motion
+            // before it (such as `event generate`) goes to that item.
+            d.pointer_in = true;
             d.last_x = ev.x;
             d.last_y = ev.y;
+            var m = ev.*;
+            m.mods = .{};
+            repick(w, &m);
+            if (!w.alive()) return;
             if (d.current) |c| runItem(w, c, ev);
         },
         .button_release, .mouse_wheel => {

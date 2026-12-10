@@ -1,0 +1,1 @@
+- **Canvas press:** a button press finds the item under it before the item bindings run, so a press with no motion before it (such as `event generate`) goes to that item.
