@@ -24,7 +24,7 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	83	1	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
-entry.test	294	257	4	33	0	ok
+entry.test	294	260	1	33	0	ok
 event.test	19	18	0	1	0	ok
 filebox.test	104	95	1	8	0	ok
 focus.test	58	25	0	33	0	ok
@@ -62,10 +62,10 @@ scale.test	208	180	10	18	0	ok
 scrollbar.test	178	145	0	33	0	ok
 select.test	111	95	0	16	0	ok
 send.test	74	14	0	60	0	ok
-spinbox.test	318	282	9	27	0	ok
+spinbox.test	318	284	7	27	0	ok
 text.test	692	681	4	7	0	ok
 textBTree.test	138	138	0	0	0	ok
-textDisp.test	397	320	74	3	0	ok
+textDisp.test	397	322	72	3	0	ok
 textImage.test	26	25	0	1	0	ok
 textIndex.test	190	146	2	42	0	ok
 textMark.test	46	45	1	0	0	ok

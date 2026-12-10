@@ -2085,7 +2085,7 @@ entry.test	pass	entry-8.14
 entry.test	pass	entry-8.15	
 entry.test	pass	entry-8.16	
 entry.test	pass	entry-8.17	
-entry.test	fail	entry-8.18	code 0/0,2: 0 | want: 1
+entry.test	pass	entry-8.18	
 entry.test	pass	entry-9.1	
 entry.test	skip	entry-10.1	fonts
 entry.test	pass	entry-10.2	
@@ -2137,7 +2137,7 @@ entry.test	pass	entry-16.4
 entry.test	pass	entry-17.1	
 entry.test	pass	entry-17.2	
 entry.test	pass	entry-17.3	
-entry.test	fail	entry-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
+entry.test	pass	entry-17.4	
 entry.test	pass	entry-18.1	
 entry.test	pass	entry-19.1	
 entry.test	pass	entry-19.2	
@@ -2158,7 +2158,7 @@ entry.test	pass	entry-19.16
 entry.test	pass	entry-19.17	
 entry.test	pass	entry-19.18	
 entry.test	pass	entry-19.19	
-entry.test	fail	entry-19.20	code 0/0,2: all testdata mydata {.e -1 -1 testdata nextdata {} all forced} | want: all testdata mydata {.e -1 -1 testdata mydata {} all forced}
+entry.test	pass	entry-19.20	
 entry.test	pass	entry-19.21	
 entry.test	pass	entry-20.1	
 entry.test	pass	entry-20.2	
@@ -6441,7 +6441,7 @@ spinbox.test	pass	spinbox-16.2
 spinbox.test	pass	spinbox-17.1	
 spinbox.test	pass	spinbox-17.2	
 spinbox.test	pass	spinbox-17.3	
-spinbox.test	fail	spinbox-17.4	code 0/0,2: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"} | want: {invalid command name "thisisnotacommand"} {invalid command name "thisisnotacommand"     while executing "thisisnotacommand 0.0 1.0"     (ho
+spinbox.test	pass	spinbox-17.4	
 spinbox.test	pass	spinbox-18.1	
 spinbox.test	pass	spinbox-19.1	
 spinbox.test	pass	spinbox-19.2	
@@ -6462,7 +6462,7 @@ spinbox.test	pass	spinbox-19.16
 spinbox.test	pass	spinbox-19.17	
 spinbox.test	pass	spinbox-19.18	
 spinbox.test	pass	spinbox-19.19	
-spinbox.test	fail	spinbox-19.20	code 0/0,2: all testdata mydata {.e -1 -1 testdata nextdata {} all forced} | want: all testdata mydata {.e -1 -1 testdata mydata {} all forced}
+spinbox.test	pass	spinbox-19.20	
 spinbox.test	pass	spinbox-19.21	
 spinbox.test	pass	spinbox-20.1	
 spinbox.test	pass	spinbox-20.2	
@@ -7549,7 +7549,7 @@ textDisp.test	pass	textDisp-18.4
 textDisp.test	pass	textDisp-18.5	
 textDisp.test	pass	textDisp-18.6	
 textDisp.test	pass	textDisp-18.7	
-textDisp.test	fail	textDisp-18.8	code 0/0,2: {0.22142857142857142 0.36428571428571427} {0.0 1.0} {0.0 1.0} {0.0 0.14285714285714285} | want: {scrolling error} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from withi
+textDisp.test	pass	textDisp-18.8	
 textDisp.test	fail	textDisp-19.1	code 0/0,2: unchanged | want: 0.0 1.0
 textDisp.test	pass	textDisp-19.2	
 textDisp.test	pass	textDisp-19.3	
@@ -7590,7 +7590,7 @@ textDisp.test	pass	textDisp-19.11.24
 textDisp.test	pass	textDisp-19.12	
 textDisp.test	pass	textDisp-19.13	
 textDisp.test	pass	textDisp-19.14	
-textDisp.test	fail	textDisp-19.15	code 0/0,2: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wit | want: {{scrolling error}} {scrolling error     while executing "error "scrolling error""     (procedure "scrollError" line 2)     invoked from wi
+textDisp.test	pass	textDisp-19.15	
 textDisp.test	pass	textDisp-19.16	
 textDisp.test	fail	textDisp-19.17	code 0/0,2: 85 85 51 0 204 34 255 0 340 -340 34 51 340 | want: 68 51 0 0 0 0 0 0 85 -85 34 51 85
 textDisp.test	fail	textDisp-19.18	code 0/0,2: 340 340 | want: 85 85

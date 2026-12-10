@@ -521,7 +521,7 @@ command entry {
         dbclass Variable
         summary {A global variable whose value is the text of the entry.}
         description {
-            The entry shows the value of the global variable VAR, and changes its text when the variable changes. A change of the text sets the variable.
+            The entry shows the value of the global variable VAR, and changes its text when the variable changes. A change of the text sets the variable. Each `configure` of an entry reads the variable again, as in Tk, so a write that the entry ignored during its `-validatecommand` shows then.
         }
         example {
             set user ada

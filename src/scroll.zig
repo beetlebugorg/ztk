@@ -370,12 +370,30 @@ pub fn report(w: *Widget, v: *View, comptime opt: []const u8) void {
     const first = options.formatDouble(a, f[0]) catch return;
     const last = options.formatDouble(a, f[1]) catch return;
     // A command that fails marks the widget for a new try; the error
-    // still goes to bgerror.
+    // still goes to bgerror, with the line of Tk at the end of its
+    // errorInfo.
     var path: std.ArrayList(u8) = .empty;
     ztcl.value.appendElement(a, &path, w.path, false) catch return;
-    const script = std.fmt.allocPrint(w.app.gpa, "if {{[catch {{{s} {s} {s}}} ztk_m ztk_o]}} {{::ztk::priv::scroll_retry {s}; return -options $ztk_o $ztk_m}}", .{ cmd, first, last, path.items }) catch return;
+    var extra: std.ArrayList(u8) = .empty;
+    if (errorLine(a, w, opt)) |t| {
+        extra.appendSlice(a, "dict append ztk_o -errorinfo ") catch return;
+        ztcl.value.appendElement(a, &extra, t, false) catch return;
+        extra.appendSlice(a, "; ") catch return;
+    }
+    const script = std.fmt.allocPrint(w.app.gpa, "if {{[catch {{{s} {s} {s}}} ztk_m ztk_o]}} {{::ztk::priv::scroll_retry {s}; {s}return -options $ztk_o $ztk_m}}", .{ cmd, first, last, path.items, extra.items }) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.loop.addIdle(script) catch {};
+}
+
+/// The line that Tk adds to the errorInfo of a scroll command that
+/// fails: an entry and a spinbox name their path, a text, a listbox, and
+/// a canvas their class. The widgets of ttk add no line.
+fn errorLine(a: std.mem.Allocator, w: *const Widget, comptime opt: []const u8) ?[]const u8 {
+    if (w.class.ttk) return null;
+    const axis = if (comptime std.mem.eql(u8, opt, "-xscrollcommand")) "horizontal" else "vertical";
+    const cmd = w.class.command;
+    const who = if (std.mem.eql(u8, cmd, "entry") or std.mem.eql(u8, cmd, "spinbox")) w.path else cmd;
+    return std.fmt.allocPrint(a, "\n    ({s} scrolling command executed by {s})", .{ axis, who }) catch null;
 }
 
 /// In the paint of `w`: when a thumb drags the view of `w` on `axis`,

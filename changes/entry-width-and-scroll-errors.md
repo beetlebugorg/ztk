@@ -1,0 +1,3 @@
+- **An entry of a `-width` of 0 fits its text**: an `entry` or a `spinbox` with a `-width` of 0 or less is as wide as the text it shows, and a new text gives it a new size, as in Tk.
+- **Each `configure` of an entry reads its `-textvariable` again**: a write to the variable that the entry ignored during its `-validatecommand` shows at the next `configure`, as in Tk.
+- **A scroll command that fails names its widget in errorInfo**: the errorInfo of a failed `-xscrollcommand` or `-yscrollcommand` ends with the line of Tk, such as `(horizontal scrolling command executed by .e)` for an entry or a spinbox and `(vertical scrolling command executed by text)` for a text. entry.test passes 260 of its tests (257 before), spinbox.test 284 (282), and textDisp.test 322 (320).
