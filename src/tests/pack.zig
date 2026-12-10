@@ -79,6 +79,18 @@ test "pack: the messages of wish" {
     try t.expectEqualStrings("cannot use geometry manager grid inside .h which already has slaves managed by pack", try h.evalError("grid .a -in .h"));
 }
 
+test "pack: pack and grid share a container that one of them does not propagate" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .s; label .s.p -text P; label .s.g -text G; grid propagate .s 0; pack .s.p; grid .s.g");
+    try t.expectEqualStrings(".s.p", try h.eval("pack content .s"));
+    try t.expectEqualStrings(".s.g", try h.eval("grid content .s"));
+    // Turning the propagation on with content in both is an error.
+    try t.expectEqualStrings("cannot use geometry manager grid inside .s which already has slaves managed by pack", try h.evalError("grid propagate .s 1"));
+    _ = try h.eval("destroy .s.p .s.g; destroy .s");
+}
+
 test "pack: the geometry of fixed layouts" {
     var h: Harness = undefined;
     try setup(&h);

@@ -193,10 +193,8 @@ pub fn sync(w: *Widget) void {
     }
     const c = c0 orelse blk: {
         // Another manager with content keeps the container.
-        if (w.container_manager) |m| {
-            if (layout.hasContent(w)) return;
-            m.release(w);
-        }
+        if (layout.hasContent(w)) return;
+        while (w.container_manager) |m| m.release(w);
         break :blk newContainer(w) catch return;
     };
     for (w.children.items) |s| {

@@ -206,6 +206,10 @@ pub const Widget = struct {
     /// The manager that places the content of this widget, and its data.
     container_manager: ?*const layout.Manager = null,
     container_data: ?*anyopaque = null,
+    /// A second manager of the content and its data: pack and grid share
+    /// a container while one of them does not propagate (layout.claim).
+    shared_manager: ?*const layout.Manager = null,
+    shared_data: ?*anyopaque = null,
     /// The data of `pack` for this widget (`*pack.Entry`), and of `place` (`*place.Entry`).
     pack_data: ?*anyopaque = null,
     /// The data of `flex` for this widget (`*flex.Entry`).

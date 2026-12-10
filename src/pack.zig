@@ -66,8 +66,7 @@ fn entryOf(w: *const Widget) ?*Entry {
 }
 
 fn containerOf(w: *const Widget) ?*Container {
-    if (w.container_manager != &manager) return null;
-    return @ptrCast(@alignCast(w.container_data orelse return null));
+    return @ptrCast(@alignCast(layout.dataOf(w, &manager) orelse return null));
 }
 
 /// The packing list of a container, oldest first, or empty.
@@ -88,8 +87,7 @@ fn ensureContainer(w: *Widget) !*Container {
     try layout.claim(w, &manager);
     const c = try w.app.gpa.create(Container);
     c.* = .{};
-    w.container_data = c;
-    w.container_manager = &manager;
+    layout.setData(w, &manager, c);
     return c;
 }
 
@@ -280,11 +278,10 @@ fn release(w: *Widget) void {
     }
     c.list.deinit(w.app.gpa);
     w.app.gpa.destroy(c);
-    w.container_data = null;
-    w.container_manager = null;
+    layout.dropData(w, &manager);
 }
 
-pub const manager: layout.Manager = .{ .name = "pack", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
+pub const manager: layout.Manager = .{ .name = "pack", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .shares = true };
 
 fn containerWidget(w: *const Widget) ?*Widget {
     const e = entryOf(w) orelse return null;
@@ -355,6 +352,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (rest.len == 1) return .{ .int = @intFromBool(if (containerOf(w)) |c| c.propagate else true) };
             const b = try grid.boolArg(it, rest[1]);
             const c = try ensureContainer(w);
+            if (b and !c.propagate) try layout.checkShare(w, &manager, false, true);
             if (c.propagate != b) {
                 c.propagate = b;
                 w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -619,6 +617,7 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
     // The old manager lets go first, so a container that it leaves empty can change its manager.
     if (w.manager) |m| if (m != &manager) m.forget(w);
     const cont = try ensureContainer(container);
+    try layout.checkShare(container, &manager, true, cont.propagate);
     const e = entryOf(w) orelse blk: {
         const ne = try gpa.create(Entry);
         ne.* = .{ .in = container };

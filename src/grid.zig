@@ -320,8 +320,7 @@ fn cellOf(w: *const Widget) ?*Cell {
 }
 
 fn containerOf(w: *const Widget) ?*Container {
-    if (w.container_manager != &manager) return null;
-    return @ptrCast(@alignCast(w.container_data orelse return null));
+    return @ptrCast(@alignCast(layout.dataOf(w, &manager) orelse return null));
 }
 
 /// The widgets that grid manages in a container, oldest first, or empty.
@@ -342,8 +341,7 @@ fn ensureContainer(w: *Widget) !*Container {
     try layout.claim(w, &manager);
     const c = try w.app.gpa.create(Container);
     c.* = .{ .gpa = w.app.gpa };
-    w.container_data = c;
-    w.container_manager = &manager;
+    layout.setData(w, &manager, c);
     return c;
 }
 
@@ -533,8 +531,7 @@ fn release(w: *Widget) void {
     }
     c.deinit();
     w.app.gpa.destroy(c);
-    w.container_data = null;
-    w.container_manager = null;
+    layout.dropData(w, &manager);
 }
 
 /// Ends the management of a widget and frees its cell.
@@ -551,7 +548,7 @@ pub fn dropCell(s: *Widget) void {
     }
 }
 
-pub const manager: layout.Manager = .{ .name = "grid", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
+pub const manager: layout.Manager = .{ .name = "grid", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .shares = true };
 
 fn containerWidget(w: *const Widget) ?*Widget {
     const c = cellOf(w) orelse return null;
@@ -823,6 +820,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         if (w.manager) |m| if (m != &manager) m.forget(w);
     }
     const cont = try ensureContainer(container);
+    try layout.checkShare(container, &manager, true, cont.propagate);
     const gpa = app.gpa;
     var col: i64 = 0;
     const row_default: i64 = o.row orelse nextRow(cont);
@@ -1022,6 +1020,7 @@ fn propagateCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     }
     const b = try boolArg(it, args[1]);
     const c = try ensureContainer(w);
+    if (b and !c.propagate) try layout.checkShare(w, &manager, false, true);
     if (c.propagate != b) {
         c.propagate = b;
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
