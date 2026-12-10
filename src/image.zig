@@ -556,7 +556,12 @@ fn dropCommand(it: *ztcl.Interp, p: *Photo) void {
 /// A script deleted the command of an image (`rename i {}`): the image
 /// goes too, as ImgBmapCmdDeletedProc of Tk does.
 fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
+    // A delete of an import key, such as `rename ::ns::i1 {}` after
+    // `namespace import ::i1`, removes only that key: the image stays, as
+    // in Tk (widget.zig commandGone has the same rule).
+    if (c.imported) return;
     const p: *Photo = @ptrCast(@alignCast(c.ctx orelse return));
+    c.ctx = null;
     p.command = null;
     const app = App.of(it);
     const reg = &app.images;
