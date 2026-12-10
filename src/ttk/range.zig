@@ -442,8 +442,13 @@ pub fn register(app: *App) !void {
         \\unset ttk_event
         \\bind TSpinbox <Key-Up> {event generate %W <<Increment>>}
         \\bind TSpinbox <Key-Down> {event generate %W <<Decrement>>}
-        \\bind TSpinbox <<Increment>> {::ztk::priv::spin %W up}
-        \\bind TSpinbox <<Decrement>> {::ztk::priv::spin %W down}
+        \\bind TSpinbox <<Increment>> {::ttk::spinbox::Spin %W +1}
+        \\bind TSpinbox <<Decrement>> {::ttk::spinbox::Spin %W -1}
+        \\namespace eval ::ttk::spinbox {}
+        \\proc ::ttk::spinbox::Spin {w dir} {
+        \\    ::ztk::priv::spin $w [expr {$dir > 0 ? "up" : "down"}]
+        \\    if {[winfo exists $w]} {$w selection range 0 end}
+        \\}
         \\namespace eval ::ttk::progressbar {variable Timers; array set Timers {}}
         \\proc ::ttk::progressbar::start {pb {steptime 50} {stepsize 1}} {
         \\    variable Timers

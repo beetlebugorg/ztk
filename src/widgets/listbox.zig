@@ -653,6 +653,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (!on and !std.mem.eql(u8, op, "clear")) return it.fail("bad option \"{s}\": must be anchor, clear, includes, or set", .{op});
         const last = if (argv.len == 5) try getIndex(w, it, argv[4], false) else first;
         if (!disabled(w)) selectRange(w, first, last, on);
+        if (on) exportSel(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "size")) {
@@ -661,6 +662,26 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     return null;
+}
+
+/// A selection of a listbox with `-exportselection` makes it the owner
+/// of PRIMARY (`selection own` of src/library/tk.tcl), with
+/// `::ztk::priv::sel::listboxFetch` as its handler and `listboxLost` (it
+/// clears the selection) as the command of the loss, as in Tk.
+fn exportSel(w: *Widget) void {
+    const ex = options.get(w, "-exportselection");
+    if (!(ex.value == .boolean and ex.value.boolean)) return;
+    var any = false;
+    var i: i64 = 0;
+    while (i < count(w)) : (i += 1) if (includes(w, i)) {
+        any = true;
+        break;
+    };
+    if (!any or @import("../clipboard.zig").ownsPrimary(w)) return;
+    const a = w.app.gpa;
+    const script = std.fmt.allocPrint(a, "selection own -command {{::ztk::priv::sel::listboxLost {{{s}}}}} {{{s}}}; selection handle {{{s}}} {{::ztk::priv::sel::listboxFetch {{{s}}}}}", .{ w.path, w.path, w.path, w.path }) catch return;
+    defer a.free(script);
+    _ = w.app.it.eval(script) catch {};
 }
 
 fn itemAt(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Item {

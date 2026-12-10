@@ -1370,6 +1370,23 @@ proc ::ztk::priv::sel::textLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
 }
 
+# The selected elements of a listbox, one on each line, as the handler
+# of PRIMARY (exportSel of src/widgets/listbox.zig).
+proc ::ztk::priv::sel::listboxFetch {w offset max} {
+    if {![winfo exists $w] || ![$w cget -exportselection] || [set sel [$w curselection]] eq ""} {
+        return -code error "PRIMARY selection doesn't exist or form \"STRING\" not defined"
+    }
+    set items {}
+    foreach i $sel {lappend items [$w get $i]}
+    set s [join $items \n]
+    return [string range $s $offset [expr {$offset + $max - 1}]]
+}
+
+# The loss of PRIMARY clears the selection of the listbox, as in Tk.
+proc ::ztk::priv::sel::listboxLost {w} {
+    if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear 0 end}
+}
+
 proc ::ztk::priv::sel::entryLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }
@@ -1436,6 +1453,8 @@ proc ::selection {args} {
                 unset lost($s)
                 uplevel #0 $cmd
             }
+            # The clipboard loses its data to a window that owns CLIPBOARD.
+            if {$s eq "CLIPBOARD"} {::ztk::priv::sel::clipboardLost}
             set owner($s) $w
             set ::ztk::priv::sel::oserial($s) [::ztk::priv::sel::serial $w]
             set lost($s) [dict get $o -command]
@@ -1451,6 +1470,7 @@ proc ::selection {args} {
             ::ztk::priv::sel::Window [dict get $o -displayof]
             set s [dict get $o -selection]
             if {[::ztk::priv::display on]} {::ztk::priv::display clear $s}
+            if {$s eq "CLIPBOARD" && ![info exists owner($s)]} {::ztk::priv::sel::clipboardLost}
             if {[info exists owner($s)]} {
                 unset owner($s)
                 if {[info exists lost($s)] && $lost($s) ne ""} {
@@ -1717,6 +1737,27 @@ proc ::tk::MenuDup {src dst type} {
 # commands that reach the host or the other windows of the process, as
 # the Safe Base of Tk does: the list is the one that safe.test of Tk
 # 8.6.16 checks. A load of Tk from the safe child itself fails.
+# `info loaded` lists Tk as a static package, `{{} Tk}`, in an interpreter
+# with Tk, as a wish with a static Tk does. A script finds there the
+# command `load {} Tk` that gives Tk to a child.
+# ztcl runs `info loaded` itself unless the map of the ensemble names
+# another command, so the map points the word at this proc.
+proc ::ztk::priv::infoLoaded {args} {
+    set list [uplevel 1 [list ::tcl::info::loaded {*}$args]]
+    if {[llength $args] > 1} {return $list}
+    if {[llength $args] == 1} {
+        set i [lindex $args 0]
+        if {[catch {interp eval $i {package provide Tk}} v] || $v eq ""} {return $list}
+    }
+    if {[lsearch -exact -index 1 $list Tk] < 0} {lappend list [list {} Tk]}
+    return $list
+}
+if {![catch {namespace ensemble configure ::info -map} ::ztk::priv::m]} {
+    dict set ::ztk::priv::m loaded ::ztk::priv::infoLoaded
+    namespace ensemble configure ::info -map $::ztk::priv::m
+}
+unset -nocomplain ::ztk::priv::m
+
 namespace eval ::safe {}
 proc ::safe::loadTk {child args} {
     set use {}

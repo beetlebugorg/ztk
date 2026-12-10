@@ -129,6 +129,7 @@ pub fn register(app: *App) !void {
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
+    try it.register("ztk::priv::sel::clipboardLost", @import("clipboard.zig").cmdLost);
     try it.register("ztk::priv::display", @import("clipboard.zig").cmdDisplay);
     if (comptime features.on("canvas")) {
         try @import("canvas/canvas.zig").register(app);
