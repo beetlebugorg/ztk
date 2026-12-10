@@ -1,0 +1,2 @@
+- `bgerror` calls the command `tkerror` of the script when it exists, as Tk does, and gives its result.
+- A `break` of the handler of a background error drops the other background errors of the same pass of the event loop, as in Tcl.
