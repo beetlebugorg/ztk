@@ -344,10 +344,16 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     try varlink.write(w, d.var_name, try format(w, w.app.it.alloc(), d.value));
 }
 
+fn goneResult(w: *Widget) ztcl.Error!void {
+    if (w.class.ttk) return w.app.it.fail("{s}", .{""});
+}
+
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     const d = data(w);
+    // ttkScale.c, ScalePostConfigure: a trace may destroy the widget (WidgetDestroyed).
+    // A ttk configure then fails with an empty result.
     for (changed) |i| {
-        if (!w.alive()) return;
+        if (!w.alive()) return goneResult(w);
         const name = w.class.specs[i].name;
         if (std.mem.eql(u8, name, "-variable")) {
             try linkVariable(w, w.opts[i].text);
@@ -360,7 +366,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
         }
     }
-    if (!w.alive()) return;
+    if (!w.alive()) return goneResult(w);
     if (!w.class.ttk) try roundEnds(w);
     d.value = round(w, d.value);
 }
@@ -728,7 +734,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const t = try it.str(argv[2]);
         const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
+        // ttkScale.c, ScaleSetCommand: ttk always writes the variable, also
+        // for an equal value. A trace may destroy the widget (WidgetDestroyed).
+        // The call then fails, and the result stays empty.
+        if (w.class.ttk and round(w, v) == data(w).value and data(w).var_name.len > 0) {
+            const text = try format(w, it.alloc(), data(w).value);
+            try varlink.write(w, data(w).var_name, text);
+        }
         try setValue(w, v, w.class.ttk, false);
+        if (w.class.ttk and !w.alive()) return it.fail("{s}", .{""});
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "coords")) {
