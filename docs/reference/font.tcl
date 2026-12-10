@@ -8,7 +8,7 @@ command font {
     synopsis {font SUBCOMMAND ?ARG ...?}
     summary {Makes named fonts, changes them, and measures text in a font.}
     description {
-        A font is a font description or the name of a named font. A description is a list: a family, a size, and style words, such as `{Helvetica 12 bold}`. It can also be a list of options and values, such as `{-family Times -size 10}`. The style words are `normal`, `bold`, `roman`, `italic`, `underline`, and `overstrike`.
+        A font is a font description or the name of a named font. A description is a list: a family, a size, and style words, such as `{Helvetica 12 bold}`. It can also be a list of options and values, such as `{-family Times -size 10}`. The style words are `normal`, `bold`, `roman`, `italic`, `underline`, and `overstrike`. A name of X, such as `-adobe-times-medium-i-*-*-*-120-*`, gives the family, the weight, the slant, and the size in pixels or in tenths of points of its fields, and a `*` keeps the default.
 
         A size above 0 is in points, and a size below 0 is in pixels. [`tk scaling`](cmd:tk scaling) gives the count of pixels in one point.
 
@@ -176,6 +176,7 @@ command font {
         see {{font configure} {font metrics}}
         example {font actual {Courier 10 bold}} {-family Courier -size 10 -weight bold -slant roman -underline 0 -overstrike 0}
         example {font actual {Helvetica 12} -size} 12
+        example {font actual -adobe-times-medium-i-*-*-*-120-*} {-family times -size 12 -weight normal -slant italic -underline 0 -overstrike 0}
         example {font actual TkFixedFont -family} {JetBrains Mono}
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS}
         error {font actual {Helvetica 12 bogus}} {font "Helvetica 12 bogus" doesn't exist} NONE

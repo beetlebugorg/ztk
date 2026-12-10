@@ -343,7 +343,10 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
 
 /// The text with a line break where a line gets wider than `limit`
 /// logical pixels. A break goes at a space when the line has one, and
-/// else between two characters. The caller frees the result with `gpa`.
+/// else between two characters. As in Tk, a break at a space drops the
+/// spaces around it, so a line ends with its last word and the next line
+/// starts with its first word, and a break at the end of the text adds
+/// no empty line. The caller frees the result with `gpa`.
 pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_mod.FontDesc, limit: i32) ![]u8 {
     var out: std.ArrayListUnmanaged(u8) = .empty;
     errdefer out.deinit(gpa);
@@ -368,17 +371,24 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
                 cut = i;
             }
             if (last_space) |sp| {
-                if (sp > 0) {
-                    try out.appendSlice(gpa, line[0..sp]);
+                // The run of spaces around the last space that fits.
+                var start = sp;
+                while (start > 0 and line[start - 1] == ' ') start -= 1;
+                if (start > 0) {
+                    var end = sp;
+                    while (end < line.len and line[end] == ' ') end += 1;
+                    try out.appendSlice(gpa, line[0..start]);
+                    line = line[end..];
+                    if (line.len == 0) break;
                     try out.append(gpa, '\n');
-                    line = line[sp + 1 ..];
                     continue;
                 }
             }
             if (cut == 0) cut = @min(line.len, std.unicode.utf8ByteSequenceLength(line[0]) catch 1);
             try out.appendSlice(gpa, line[0..cut]);
-            try out.append(gpa, '\n');
             line = line[cut..];
+            if (line.len == 0) break;
+            try out.append(gpa, '\n');
         }
         try out.appendSlice(gpa, line);
     }

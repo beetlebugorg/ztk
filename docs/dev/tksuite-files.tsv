@@ -29,7 +29,7 @@ event.test	19	18	0	1	0	ok
 filebox.test	104	95	1	8	0	ok
 focus.test	58	25	0	33	0	ok
 focusTcl.test	42	35	7	0	0	ok
-font.test	292	188	71	33	0	ok
+font.test	292	201	58	33	0	ok
 fontchooser.test	19	9	0	10	0	ok
 frame.test	186	162	11	13	0	ok
 geometry.test	14	14	0	0	0	ok
@@ -74,7 +74,7 @@ textWind.test	112	87	25	0	0	ok
 tk.test	37	34	2	1	0	ok
 unixButton.test	12	6	0	6	0	ok
 unixEmbed.test	56	35	0	21	0	ok
-unixFont.test	49	37	12	0	0	ok
+unixFont.test	49	41	8	0	0	ok
 unixMenu.test	122	115	2	5	0	ok
 unixSelect.test	19	18	1	0	0	ok
 unixWm.test	281	205	6	70	0	ok
