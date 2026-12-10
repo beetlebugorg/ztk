@@ -366,9 +366,14 @@ pub const Data = struct {
     /// The focus item, for keys and the insert cursor.
     focus_item: ?*ItemT = null,
     sel_item: ?*ItemT = null,
-    sel_first: usize = 0,
-    sel_last: usize = 0,
-    sel_anchor: usize = 0,
+    /// The selected characters, `sel_first` to `sel_last` with both
+    /// ends in it, as in Tk: `sel_last` is `sel_first - 1` for none.
+    sel_first: isize = 0,
+    sel_last: isize = 0,
+    /// The end that stays when `select to` moves the other one, in the
+    /// text of `anchor_item`.
+    sel_anchor: isize = 0,
+    anchor_item: ?*ItemT = null,
     /// The view of each axis when a scroll region is set.
     vx: scroll.View = .{ .fit_inside = true },
     vy: scroll.View = .{ .fit_inside = true, .elastic = true },

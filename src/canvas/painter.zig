@@ -1354,8 +1354,8 @@ pub const Painter = struct {
             const line = tc.lines[li];
             const start = tc.starts[li];
             if (d.sel_item == it) {
-                const a0 = byteOf(it.style.attr.text, d.sel_first);
-                const a1 = byteOf(it.style.attr.text, d.sel_last);
+                const a0 = byteOf(it.style.attr.text, @intCast(@max(d.sel_first, 0)));
+                const a1 = byteOf(it.style.attr.text, @intCast(@max(d.sel_last + 1, 0)));
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {
@@ -1504,8 +1504,8 @@ pub const Painter = struct {
             const start = tc.starts[li];
             // The selection, behind the text.
             if (d.sel_item == it) {
-                const a0 = byteOf(it.style.attr.text, d.sel_first);
-                const a1 = byteOf(it.style.attr.text, d.sel_last);
+                const a0 = byteOf(it.style.attr.text, @intCast(@max(d.sel_first, 0)));
+                const a1 = byteOf(it.style.attr.text, @intCast(@max(d.sel_last + 1, 0)));
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {

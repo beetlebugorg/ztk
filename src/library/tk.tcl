@@ -885,6 +885,18 @@ proc ::ztk::priv::sel::entryFetch {w offset max} {
 }
 
 # The loss of PRIMARY clears the selection of the entry, as in Tk.
+proc ::ztk::priv::sel::canvasFetch {w offset max} {
+    if {![winfo exists $w] || [set id [$w select item]] eq ""} {
+        return -code error "PRIMARY selection doesn't exist or form \"STRING\" not defined"
+    }
+    set s [string range [$w itemcget $id -text] [$w index $id sel.first] [$w index $id sel.last]]
+    return [string range $s $offset [expr {$offset + $max - 1}]]
+}
+
+proc ::ztk::priv::sel::canvasLost {w} {
+    if {[winfo exists $w]} {$w select clear}
+}
+
 proc ::ztk::priv::sel::entryLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }

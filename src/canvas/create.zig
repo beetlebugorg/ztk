@@ -517,6 +517,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     if (d.current == item) d.current = null;
     if (d.focus_item == item) d.focus_item = null;
     if (d.sel_item == item) d.sel_item = null;
+    if (d.anchor_item == item) d.anchor_item = null;
     if (item.type == .window) {
         if (item.ex().win) |c| unmanage(c);
         d.windows -|= 1;
