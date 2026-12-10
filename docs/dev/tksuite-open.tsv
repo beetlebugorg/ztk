@@ -36,7 +36,6 @@ canvText.test	skip	canvText-6.7	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.8	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.9	1	fonts	the metrics of the fonts of an X server
 canvText.test	fail	canvText-17.1	1	bug	a difference from wish with no rule
-canvText.test	fail	canvText-19.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
@@ -369,7 +368,6 @@ font.test	skip	font-15.2	1	internals	a C test command of the Tk test binary
 font.test	skip	font-15.3	1	internals	a C test command of the Tk test binary
 font.test	skip	font-15.8	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-17.1	1	internals	a C test command of the Tk test binary
-font.test	fail	font-17.5	1	bug	a difference from wish with no rule
 font.test	skip	font-18.1	1	internals	a C test command of the Tk test binary
 font.test	skip	font-21.2	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.3	1	platform	a constraint of Windows or Aqua
@@ -423,17 +421,13 @@ frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second
 frame.test	fail	frame-12.3	1	bug	a difference from wish with no rule
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
-grid.test	fail	grid-16.13	1	bug	a difference from wish with no rule
-grid.test	fail	grid-16.15	1	bug	a difference from wish with no rule
-grid.test	fail	grid-16.16	1	bug	a difference from wish with no rule
-grid.test	fail	grid-16.18	1	bug	a difference from wish with no rule
 grid.test	skip	grid-16.19	1	tcl	tcltest skips it in wish too
-image.test	skip	image-12.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.3	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.5	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.6	1	internals	a C test command of the Tk test binary
+image.test	skip	image-12.1	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.2	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.3	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.4	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.5	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.6	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.7	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.8	1	tcl	tcltest skips it in wish too
@@ -478,20 +472,11 @@ main.test	skip	main-1.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.2	1	feature	a second wish through a pipe
 main.test	skip	main-2.3	1	feature	a second wish through a pipe
-menu.test	fail	menu-2.3	1	bug	a difference from wish with no rule
-menu.test	fail	menu-2.11	1	bug	a difference from wish with no rule
-menu.test	fail	menu-3.66a	1	bug	a difference from wish with no rule
 menu.test	fail	menu-3.66b	1	bug	a difference from wish with no rule
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
 menu.test	fail	menu-16.19	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.3	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.4	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.5	1	bug	a difference from wish with no rule
-menu.test	fail	menu-22.10	1	bug	a difference from wish with no rule
 menu.test	fail	menu-32.9	1	bug	a difference from wish with no rule
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-menu.test	fail	menu-35.1	1	feature	a procedure of the library of Tk that ztk does not have
-menu.test	fail	menu-38.1	1	bug	a difference from wish with no rule
 menu.test	skip	menu-40.1	1	tcl	real wish skips it too
 menu.test	skip	menu-40.2	1	tcl	real wish skips it too
 menuDraw.test	skip	menuDraw-8.1	1	platform	a constraint of Windows or Aqua
@@ -503,14 +488,12 @@ menubut.test	skip	menubutton-7.10	1	fonts	the metrics of the fonts of an X serve
 menubut.test	skip	menubutton-7.11	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.12	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.13	1	tcl	tcltest skips it in wish too
-menubut.test	skip	menubutton-7.14	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.15	1	internals	a C test command of the Tk test binary
+menubut.test	skip	menubutton-7.14	1	tcl	tcltest skips it in wish too
+menubut.test	skip	menubutton-7.15	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
-pack.test	fail	pack-15.1	1	bug	a difference from wish with no rule
 pack.test	skip	pack-18.1.2	1	platform	a constraint of Windows or Aqua
 panedwindow.test	fail	panedwindow-23.30	1	bug	a difference from wish with no rule
-panedwindow.test	fail	panedwindow-23.30a	1	bug	a difference from wish with no rule
 panedwindow.test	skip	panedwindow-29.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 panedwindow.test	skip	panedwindow-29.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 place.test	skip	place-14.1	1	tcl	tcltest skips it in wish too
@@ -690,52 +673,21 @@ text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
 textDisp.test	fail	textDisp-3.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-4.20	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-4.21	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.5	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-6.6	1	bug	a difference from wish with no rule
 textDisp.test	skip	textDisp-6.10	1	platform	a constraint of Windows or Aqua
-textDisp.test	fail	textDisp-7.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.4	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.5	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.6	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.7	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-7.8	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-8.12	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-9.11	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-9.12	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-11.4	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-11.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-13.7	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-13.8	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-13.9	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-17.10	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.10.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.14	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.15a	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.20	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-19.11.22	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-26.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-26.13	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-26.13.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-26.14	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-27.1	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-27.7	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-27.8	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-29.1	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.3	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.3	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-32.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-33.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-33.3	1	bug	a difference from wish with no rule
 textDisp.test	skip	textDisp-33.5	1	platform	a constraint of Windows or Aqua
 textDisp.test	skip	textDisp-36.1	1	tcl	tcltest skips it in wish too
 textImage.test	skip	textImage-4.3	1	fonts	the metrics of the fonts of an X server
@@ -781,13 +733,7 @@ textIndex.test	skip	textIndex-13.3	1	internals	a C test command of the Tk test b
 textIndex.test	skip	textIndex-13.4	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.5	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-13.6	1	internals	a C test command of the Tk test binary
-textMark.test	fail	textMark-6.6	1	bug	a difference from wish with no rule
 textTag.test	fail	textTag-16.2	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-2.19	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-7.1	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-7.2	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-14.1	1	bug	a difference from wish with no rule
-textWind.test	fail	textWind-16.4	1	bug	a difference from wish with no rule
 tk.test	fail	tk-1.2	1	message	the error message differs from wish
 tk.test	skip	tk-4.7	1	platform	a constraint of Windows or Aqua
 unixButton.test	skip	unixbutton-1.4	1	tcl	tcltest skips it in wish too
@@ -828,7 +774,6 @@ unixFont.test	fail	unixfont-8.4	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-8.6	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-9.1	1	bug	a difference from wish with no rule
 unixFont.test	fail	unixfont-9.2	1	bug	a difference from wish with no rule
-unixSelect.test	fail	unixSelect-1.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-5.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.3	1	tcl	tcltest skips it in wish too
@@ -931,7 +876,7 @@ visual.test	skip	visual-7.5	1	platform	a property of a real X11 display: a secon
 visual.test	skip	visual-7.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-8.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual_bb.test	skip	1.1	1	tcl	tcltest skips it in wish too
-winButton.test	skip	winbutton-1.1	1	internals	a C test command of the Tk test binary
+winButton.test	skip	winbutton-1.1	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.2	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.3	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.4	1	platform	a constraint of Windows or Aqua
@@ -1061,7 +1006,7 @@ winMenu.test	skip	winMenu-4.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-4.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-5.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.1	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-6.2	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-6.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.3	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.4	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.5	1	platform	a constraint of Windows or Aqua
@@ -1168,7 +1113,7 @@ winMenu.test	skip	winMenu-29.19	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.20	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.21	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.22	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-30.1	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-30.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.3	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.4	1	platform	a constraint of Windows or Aqua
@@ -1186,8 +1131,7 @@ winMenu.test	skip	winMenu-32.10	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.11	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.12	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.13	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-32.14	1	internals	a C test command of the Tk test binary
-winMenu.test	skip	winMenu-32.15	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-32.14	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.16	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.17	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.18	1	platform	a constraint of Windows or Aqua
@@ -1336,15 +1280,11 @@ wm.test	skip	wm-iconbitmap-1.2.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-iconbitmap-1.3	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-iconify-2.4.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-iconphoto-1.5.1	1	platform	a constraint of Windows or Aqua
-wm.test	fail	wm-iconphoto-1.5.2	1	bug	a difference from wish with no rule
 wm.test	skip	wm-stackorder-5.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/notebook.test	fail	notebook-198376af5a	1	bug	a difference from wish with no rule
-ttk/progressbar.test	fail	progressbar-1.6	1	bug	a difference from wish with no rule
-ttk/progressbar.test	fail	progressbar-2.3	1	bug	a difference from wish with no rule
 ttk/scrollbar.test	skip	scrollbar-swapout-1	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-2	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-3	1	tcl	real wish skips it too
