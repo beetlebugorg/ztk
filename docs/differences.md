@@ -28,7 +28,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 | Feature of Tk | State in ztk | Issue |
 |---|---|---|
-| Tk in a child interpreter (`load {} Tk child`) | Not in ztk. One app has one Tk. | |
+| Tk in a child interpreter (`load {} Tk child`) | Each child gets its own Tk app in the same process, and a safe child gets Tk with `safe::loadTk`. A child cannot embed a window of another process (`-use` with the id of a window of another program). A safe child has no hidden commands of Tcl (`exec`, `open`, and so on): ztcl leaves them out of a safe interpreter. | |
 | `selection` with other apps | The selection works inside the app only. The clipboard is the clipboard of the system on Windows, macOS, Wayland, and X11, and local to the app on the web for the `clipboard` command. On the web, the Copy, Cut, and Paste keys and menu items of the browser reach the clipboard of the system. | |
 | `tk busy` | Keeps the busy mark of a window and does not block its input. | |
 | `tk fontchooser` | On Windows, `show` runs the font dialog of the system to its end, then sets `-font`, calls `-command` with the font, and sends `<<TkFontchooserFontChanged>>`. On the other platforms it keeps its options and shows no dialog. | [#57](https://github.com/beetlebugorg/ztk/issues/57) |

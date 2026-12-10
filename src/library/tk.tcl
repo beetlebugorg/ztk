@@ -590,6 +590,7 @@ namespace eval ::tk {
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
     if {[llength $args] > 1} {return -code error "wrong # args: should be \"tk appname ?newName?\""}
+    if {[info exists tkstate(safe)]} {return -code error "appname not accessible in a safe interpreter"}
     if {[llength $args] == 1} {
         set name [lindex $args 0]
         # On a shared display the name is ` #2` and so on when another
@@ -1706,4 +1707,84 @@ proc ::tk::MenuDup {src dst type} {
     set x [lsearch -exact $tags $src]
     if {$x >= 0} {lset tags $x $dst}
     bindtags $dst $tags
+}
+
+# safe::loadTk, the one way to give a safe child Tk. Its app hides the
+# commands that reach the host or the other windows of the process, as
+# the Safe Base of Tk does: the list is the one that safe.test of Tk
+# 8.6.16 checks. A load of Tk from the safe child itself fails.
+namespace eval ::safe {}
+proc ::safe::loadTk {child args} {
+    set use {}
+    set display {}
+    foreach {opt value} $args {
+        switch -- $opt {
+            -use {set use $value}
+            -display {set display $value}
+            default {return -code error "bad option \"$opt\": must be -use or -display"}
+        }
+    }
+    if {[llength $args] % 2} {return -code error "value for \"[lindex $args end]\" missing"}
+    if {$use ne ""} {
+        # A path of a window of the parent stands for its id.
+        if {[string match .* $use]} {
+            if {![winfo exists $use]} {return -code error "bad window path name \"$use\""}
+            set dpy [winfo screen $use]
+            set use [winfo id $use]
+        } else {
+            set dpy [winfo screen .]
+        }
+        if {$display ne "" && $display ne $dpy} {
+            return -code error "conflicting -display $display and -use $use predicted display $dpy"
+        }
+        interp eval $child [list set argv [list -use $use]]
+    }
+    # The app registers its own exit: the alias of the Safe Base stays.
+    set exit [interp alias $child exit]
+    ::ztk::priv::safeload $child
+    if {$exit ne ""} {interp alias $child exit {} {*}$exit}
+    set hide {bell clipboard grab menu selection send toplevel wm}
+    if {[tk windowingsystem] ne "x11"} {
+        lappend hide tk_chooseColor tk_chooseDirectory tk_getOpenFile tk_getSaveFile tk_messageBox
+    }
+    foreach cmd $hide {
+        if {[interp eval $child [list info commands ::$cmd]] ne ""} {interp hide $child $cmd}
+    }
+    # The commands of ztk that reach the host go.
+    foreach cmd {ztk::tray ztk::taskbar ztk::recent ztk::share::sheet ztk::hotkey ztk::dnd tkdnd::drop_target} {
+        interp eval $child [list catch [list rename ::$cmd {}]]
+    }
+    interp eval $child {set ::ztk::priv::tkstate(safe) 1}
+    return $child
+}
+
+# A load of Tk from a safe child, through the alias load of the Safe
+# Base, is not allowed: the parent gives Tk with safe::loadTk.
+# The commands of the Safe Base load it on their first call, as the index
+# of the Tcl library does, and then the alias is wrapped.
+foreach ::ztk::priv::c {interpCreate interpInit interpConfigure interpDelete
+        interpAddToAccessPath interpFindInAccessPath setLogCmd} {
+    proc ::safe::$::ztk::priv::c {args} [list ::ztk::priv::safeBoot $::ztk::priv::c]
+}
+unset ::ztk::priv::c
+proc ::ztk::priv::safeBoot {cmd} {
+    foreach c {interpCreate interpInit interpConfigure interpDelete
+            interpAddToAccessPath interpFindInAccessPath setLogCmd} {
+        rename ::safe::$c {}
+    }
+    package forget safe
+    package require safe
+    ::ztk::priv::safeLoadAlias
+    upvar 1 args args
+    tailcall ::safe::$cmd {*}$args
+}
+proc ::ztk::priv::safeLoadAlias {} {
+    if {[info commands ::ztk::priv::AliasLoad] ne ""} return
+    rename ::safe::AliasLoad ::ztk::priv::AliasLoad
+    proc ::safe::AliasLoad {child file args} {
+        if {$file eq "" && [string equal -nocase [lindex $args 0] tk]} {
+            return -code error "loading Tk into the safe interpreter \"$child\" without safe::loadTk is not allowed"
+        }
+        tailcall ::ztk::priv::AliasLoad $child $file {*}$args
+    }
 }

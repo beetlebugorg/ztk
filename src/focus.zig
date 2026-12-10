@@ -26,7 +26,24 @@ pub const Focus = struct {
     current: ?*Widget = null,
     /// True when the platform window has the keyboard.
     window_focused: bool = true,
+    /// A toplevel embedded in a container of another app asked for the
+    /// focus while this app had no keyboard: the next pass of the loop
+    /// gives the focus to the container (`claimPass`).
+    claim: bool = false,
 };
+
+/// The pass of the loop after a focus in an embedded toplevel: the app of
+/// the container gives it the focus, as the window system moves the
+/// keyboard in Tk.
+pub fn claimPass(app: *App) void {
+    if (!app.focus.claim) return;
+    app.focus.claim = false;
+    if (app.focus.window_focused) return;
+    const n = app.focus.current orelse return;
+    if (!n.alive()) return;
+    const c = app.wmOf(n.toplevel()).embed orelse return;
+    if (c.app != app and c.alive() and c.app.focus.window_focused) set(c.app, c);
+}
 
 fn markStyle(w: *Widget) void {
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
@@ -54,7 +71,7 @@ pub fn set(app: *App, w: ?*Widget) void {
         // moves the focus of that app to the container, as the keyboard
         // of the window of Tk goes to the embedded window.
         if (w) |n| if (n.alive()) if (app.wmOf(n.toplevel()).embed) |c| {
-            if (c.app != app and c.alive() and c.app.focus.window_focused) set(c.app, c);
+            if (c.app != app) app.focus.claim = true;
         };
         return;
     }

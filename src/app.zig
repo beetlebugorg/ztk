@@ -2281,6 +2281,7 @@ pub const App = struct {
         defer app.leave();
         app.platform.poll(app.gpa, &app.events) catch return error.OutOfMemory;
         app.hub.route(app);
+        @import("focus.zig").claimPass(app);
         dispatch.collapse(&app.events, app.event_head);
         // The requests of the other apps of a shared display.
         if (app.shared_display) |sh| sh.vt.serve(sh.ctx);

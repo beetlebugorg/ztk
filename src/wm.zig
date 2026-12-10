@@ -1029,6 +1029,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         }
         if (rest.len == 0) return .{ .double = app.scaling };
         if (rest.len != 1) return it.wrongArgs("tk scaling ?-displayof window? ?factor?");
+        if (it.is_safe) return it.fail("setting the scaling not accessible in a safe interpreter", .{});
         const text = try it.str(rest[0]);
         const v = std.fmt.parseFloat(f64, text) catch return it.fail("expected floating-point number but got \"{s}\"", .{text});
         if (std.math.isNan(v)) return it.fail("expected floating-point number but got \"{s}\"", .{text});

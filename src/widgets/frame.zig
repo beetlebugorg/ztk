@@ -107,6 +107,16 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
 /// The window whose `winfo id` is `id`, or null.
 /// The ids are unique in the process, so the window can be in another
 /// app of the hub, such as the Tk of a child interpreter.
+/// `-use ID` in the argv of a child interpreter (childapp.zig): the `.`
+/// of the app of the child goes in the container ID of another app of
+/// the hub. Gives false when ID is no such container.
+pub fn useRoot(root: *widget.Widget, id: i64) ztcl.Error!bool {
+    const target = windowOfId(root, id) orelse return false;
+    if (target.app == root.app or !isContainer(target)) return false;
+    try @import("../embed.zig").attach(root, target);
+    return true;
+}
+
 fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
     for (w.app.hub.apps.items) |app| {
         var vi = app.widgets.valueIterator();

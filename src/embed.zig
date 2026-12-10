@@ -78,7 +78,7 @@ pub fn attach(top: *Widget, c: *Widget) !void {
 /// The embedded toplevel is deleted: its container lets go of it.
 pub fn destroyed(top: *Widget) void {
     const app = top.app;
-    if (app.topOf(top) == null) return;
+    if (!top.isToplevel()) return;
     const st = app.wmOf(top);
     const c = st.embed orelse return;
     st.embed = null;
