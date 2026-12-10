@@ -18,7 +18,7 @@ command scrollbar {
         The modern scrollbar has a trough and a slider, and no arrows. The theme `classic` has the look of Tk on X11.
     }
     returns {PATHNAME.}
-    difference {The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough.}
+    difference {The modern scrollbar has no arrows, so `identify` never gives `arrow1` or `arrow2`, and `fraction` and `delta` count from the ends of the trough. As in Tk, they divide by the length of the trough less 1.}
     difference {A new scrollbar gives `0.0 1.0` for `get`. Tk 8.6.16 gives `0 0 0 0`, the form of four numbers.}
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a widget command has the `-errorcode` `NONE`, and the error of a bad value of `-orient`, `-relief`, `-activerelief`, `-jump`, or a distance has another code than in Tk 8.6.16, such as `TCL LOOKUP INDEX orientation bogus` for `TK VALUE ORIENTATION`.}
@@ -447,7 +447,7 @@ command scrollbar {
         description {
             FIRST and LAST are the fractions from 0 to 1 of the first and the last visible part of the content of the scrolled widget. The scrollbar limits each value to the range 0 to 1, and a LAST before FIRST becomes FIRST. A scrollable widget calls `set` through its `-xscrollcommand` or `-yscrollcommand`.
 
-            The old form of four integers gives the count of units of the content, the count of visible units, and the first and the last visible unit.
+            The old form of four integers gives the count of units of the content, the count of visible units, and the first and the last visible unit. As in Tk, a count below 0 becomes 0, the first unit goes from 0 to the count of units, and the last unit from the first unit to the count of units.
         }
         returns {An empty string.}
         see {{scrollbar get}}

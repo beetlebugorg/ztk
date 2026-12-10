@@ -62,9 +62,10 @@ test "scrollbar: identify, fraction, delta, and the text of -command" {
     try t.expectEqualStrings("slider", try h.eval(".s identify 5 80"));
     try t.expectEqualStrings("trough2", try h.eval(".s identify 5 150"));
     try t.expectEqualStrings("", try h.eval(".s identify 50 80"));
-    try t.expectEqualStrings("0.5", try h.eval(".s fraction 5 100"));
+    // Tk divides by the length of the trough less 1: 100 / 199.
+    try t.expectEqualStrings("0.5025", try h.eval("format %.4f [.s fraction 5 100]"));
     try t.expectEqualStrings("0.0", try h.eval(".s fraction 5 -10"));
-    try t.expectEqualStrings("0.05", try h.eval(".s delta 0 10"));
+    try t.expectEqualStrings("0.0503", try h.eval("format %.4f [.s delta 0 10]"));
     // A press on the trough scrolls one page, and the wheel scrolls units.
     h.head.click(h.win, 5, 150);
     try h.update();
