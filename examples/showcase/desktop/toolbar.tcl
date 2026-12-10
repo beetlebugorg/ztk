@@ -1,7 +1,7 @@
 # Toolbar: the actions on the left and the search field on the right.
 oo::class create Toolbar {
     constructor {w} {
-        ttk::frame $w -padding {10 8}
+        ttk::frame $w -padding {16 12}
         ttk::button $w.new -text Compose -style Primary.TButton
         ttk::button $w.reply -text Reply
         ttk::button $w.archive -text Archive
