@@ -789,9 +789,15 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             var buf: [8192]u8 = undefined;
             var fba = std.heap.FixedBufferAllocator.init(&buf);
             arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
+            // Each point counts with the pixel that holds it (its floor);
+            // the margin below covers the rest of that pixel.
             var b: Box = .{ fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2), fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2) };
             if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ fl(pts.items[0].x), fl(pts.items[0].y), fl(pts.items[0].x), fl(pts.items[0].y) };
-            for (pts.items) |p| include(&b, p.x, p.y);
+            for (pts.items) |p| {
+                const px = fl(p.x);
+                const py = fl(p.y);
+                b = .{ @min(b[0], px), @min(b[1], py), @max(b[2], px), @max(b[3], py) };
+            }
             const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((width + 1) / 2));
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
