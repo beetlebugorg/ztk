@@ -87,8 +87,14 @@ pub const Data = struct {
     elements: std.ArrayListUnmanaged([]u8) = .empty,
     /// The element and the image of each `element create NAME image`.
     element_images: std.ArrayListUnmanaged([2][]u8) = .empty,
+    /// The bad settings (style, option, and value) that a background error
+    /// reported already, owned, so a frame reports each one only once.
+    reported: std.StringHashMapUnmanaged(void) = .empty,
 
     pub fn deinit(d: *Data, gpa: std.mem.Allocator) void {
+        var ki = d.reported.keyIterator();
+        while (ki.next()) |k| gpa.free(k.*);
+        d.reported.deinit(gpa);
         for (d.themes.items) |*t| t.deinit(gpa);
         d.themes.deinit(gpa);
         for (d.elements.items) |e| gpa.free(e);
@@ -461,6 +467,73 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
     return null;
 }
 
+/// True when the option of a style holds a color. Tk reads such an option
+/// with Ttk_GetColorFromObj (ttkTheme.c) and Tk_GetColorFromObj (tkColor.c),
+/// so the name of an option says it: `-foreground`, `-bordercolor`, and so on.
+fn isColorOption(opt: []const u8) bool {
+    const e = std.mem.endsWith;
+    return e(u8, opt, "color") or e(u8, opt, "background") or e(u8, opt, "foreground") or std.mem.eql(u8, opt, "-focusfill");
+}
+
+/// The message of Tk for a bad color or font value, or null when it is good.
+fn badMessage(app: *App, opt: []const u8, v: []const u8) ?[]const u8 {
+    if (v.len == 0) return null;
+    const it = app.it;
+    if (isColorOption(opt)) {
+        if (geom.Color.parseTk(v) == null) return std.fmt.allocPrint(it.alloc(), "unknown color name \"{s}\"", .{v}) catch null;
+    } else if (std.mem.eql(u8, opt, "-font")) {
+        const saved = it.result;
+        defer it.result = saved;
+        @import("../fontcmd.zig").check(app, v) catch return it.str(it.result) catch null;
+    }
+    return null;
+}
+
+/// True when a widget that is mapped uses a setting of the style `st`:
+/// Ttk_GetStyle and Ttk_QueryStyle (ttkTheme.c) look a setting up in the
+/// style of the widget, then in each parent style (`A.B.TButton`, then
+/// `B.TButton`, then `TButton`), then in `.`.
+fn styleUsed(w: *const widget.Widget, st: []const u8) bool {
+    if (w.class.ttk and w.mapped) {
+        const ws = if (w.ttkStyle().len > 0) w.ttkStyle() else w.tk_class;
+        if (std.mem.eql(u8, st, ".") or std.mem.eql(u8, ws, st)) return true;
+        if (ws.len > st.len and ws[ws.len - st.len - 1] == '.' and std.mem.endsWith(u8, ws, st)) return true;
+    }
+    for (w.children.items) |c| if (styleUsed(c, st)) return true;
+    return false;
+}
+
+/// Gives each bad color or font of a style that a mapped widget uses to
+/// the handler of background errors, once. Tk finds a bad value only when
+/// it draws an element of such a widget (the element draw procs of
+/// ttkDefaultTheme.c call Ttk_QueryStyle), so a style that no widget uses
+/// gives no error. A frame calls it.
+pub fn reportBad(app: *App) void {
+    const d = data(app);
+    const root = app.root orelse return;
+    var t: ?usize = d.current;
+    var depth: usize = 0;
+    while (t) |i| : (t = d.themes.items[i].parent) {
+        depth += 1;
+        if (depth > 16) break;
+        for (d.themes.items[i].conf.items) |s| {
+            if (s.seed) continue;
+            const m = badMessage(app, s.option, s.value) orelse continue;
+            const key = std.fmt.allocPrint(app.gpa, "{s}\x00{s}\x00{s}", .{ s.style, s.option, s.value }) catch return;
+            if (d.reported.contains(key) or !styleUsed(root, s.style)) {
+                app.gpa.free(key);
+                continue;
+            }
+            d.reported.put(app.gpa, key, {}) catch {
+                app.gpa.free(key);
+                return;
+            };
+            _ = app.it.fail("{s}", .{m}) catch {};
+            app.backgroundError(error.TclError);
+        }
+    }
+}
+
 /// The settings of the current theme and its parents, as CSS.
 fn sheetText(app: *App, a: std.mem.Allocator) ![]const u8 {
     const d = data(app);
@@ -741,6 +814,15 @@ fn layoutOf(d: *const Data, st: []const u8) ?[]const u8 {
     }
 }
 
+/// True when a widget of the ttk class `tk_class` can use the style `st`:
+/// a layout of the theme or its parents has the name, or the last part of
+/// the name is the style of the class.
+pub fn styleKnown(app: *App, st: []const u8, tk_class: []const u8) bool {
+    if (layoutOf(data(app), st) != null) return true;
+    const last = if (std.mem.lastIndexOfScalar(u8, st, '.')) |i| st[i + 1 ..] else st;
+    return std.mem.eql(u8, last, tk_class);
+}
+
 /// Selects a theme by name for `theme use` and `ztk::style theme`.
 pub fn useTheme(app: *App, name: []const u8) !bool {
     const d = data(app);
@@ -820,6 +902,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             if (argv.len < 5) return it.wrongArgs("ttk::style element create name type ?-option value ...?");
             const name = try it.str(argv[3]);
             const ty = try it.str(argv[4]);
+            if (std.mem.eql(u8, ty, "from") and argv.len < 6) return it.wrongArgs("theme ?element?");
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             if (elementKnown(d, name)) return it.fail("Duplicate element {s}", .{name});
             const owned = try app.gpa.dupe(u8, name);

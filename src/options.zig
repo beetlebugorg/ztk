@@ -704,6 +704,7 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         };
         var norm: []const u8 = text;
         const parsed = try parseValue(w, it, specs[i], text, &norm);
+        if (w.class.ttk) try checkTtk(w, it, specs[i].name, norm);
         if (pending.items.len == pending.capacity) {
             // Past the buffer, the list moves to the allocator of the call.
             var more: std.ArrayList(Pending) = try .initCapacity(a, pending.capacity * 2);
@@ -735,7 +736,25 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     }
     defer w.app.dbg.trace.reason = 0;
     w.afterConfigure(changed) catch |e| return e;
+    // A trace of a variable can delete a `ttk` widget in its own configure.
+    // TtkWidgetConfigureCommand (ttkWidget.c) gives "widget has been destroyed" then.
+    if (w.class.ttk and w.life == .dead) return it.fail("widget has been destroyed", .{});
     w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+}
+
+/// The checks of a `ttk` option before it is set: the style needs a
+/// layout (Ttk_CreateLayout in ttkLayout.c, code `TTK LOOKUP LAYOUT`),
+/// and a variable needs a namespace that exists (Ttk_TraceVariable in
+/// ttkTrace.c, which fails in Tcl_TraceVar2 with `TCL LOOKUP VARNAME`).
+fn checkTtk(w: *Widget, it: *ztcl.Interp, name: []const u8, text: []const u8) ztcl.Error!void {
+    if (text.len == 0) return;
+    if (std.mem.eql(u8, name, "-style")) {
+        if (!@import("ttk/style.zig").styleKnown(w.app, text, w.tk_class)) return it.failWords(&.{ "TTK", "LOOKUP", "LAYOUT", text }, "Layout {s} not found", .{text});
+    } else if (std.mem.eql(u8, name, "-variable") or std.mem.eql(u8, name, "-textvariable")) {
+        const full = try widget_mod.globalVar(it.alloc(), text);
+        const base = full[0 .. std.mem.indexOfScalar(u8, full, '(') orelse full.len];
+        if (!it.parentNsExists(base)) return it.failWords(&.{ "TCL", "LOOKUP", "VARNAME", text }, "can't trace \"{s}\": parent namespace doesn't exist", .{text});
+    }
 }
 
 /// Sets one option with the given dirty flags, for an animation step. A

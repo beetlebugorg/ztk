@@ -116,7 +116,9 @@ test "life: the -text that a missing -textvariable gets lives after the widget" 
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    for ([_][]const u8{ "label", "radiobutton", "ttk::label" }) |class| {
+    // A `ttk::label` leaves a missing variable missing and shows empty text:
+    // TextVariableChanged in ttkButton.c.
+    for ([_][]const u8{ "label", "radiobutton" }) |class| {
         var buf: [300]u8 = undefined;
         const script = try std.fmt.bufPrint(&buf, "unset -nocomplain tv; {s} .x -text {{Review saved}} -textvariable tv; destroy .x; button .y -text {{other text here}}; destroy .y; {s} .x -textvariable tv; set r [.x cget -textvariable]; destroy .x; set tv", .{ class, class });
         const v = try h.it.eval(script);

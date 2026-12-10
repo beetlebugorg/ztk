@@ -53,7 +53,9 @@ pub const State = packed struct(u16) {
     placeholder: bool = false,
     /// A button with `-default active` (`:default`).
     default_button: bool = false,
-    _pad: u4 = 0,
+    /// A `ttk` widget has the state `active` that a script set, and no `hover`.
+    active_only: bool = false,
+    _pad: u3 = 0,
 };
 
 pub const Dirty = packed struct(u8) {
@@ -482,7 +484,15 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
             if (sp.type == .synonym or sp.db_name.len == 0) continue;
             const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
             const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
-            options.applyEx(w, it, &pair, true) catch {};
+            options.applyEx(w, it, &pair, true) catch |e| {
+                // A bad value of a `ttk` widget fails its construction:
+                // TtkWidgetConstructorObjCmd (ttkWidget.c) gives up when Tk_InitOptions
+                // or the configure of the option database values fails.
+                if (class.ttk) {
+                    destroy(w);
+                    return e;
+                }
+            };
         }
     }
     options.applyEx(w, it, pairs, true) catch |e| {
@@ -493,7 +503,11 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
         destroy(w);
         return e;
     };
-    if (!w.alive()) return it.fail("can't create window: it was deleted", .{});
+    if (!w.alive()) {
+        // TtkWidgetConstructorObjCmd (ttkWidget.c) checks the widget after its configure.
+        if (class.ttk) return it.fail("widget has been destroyed", .{});
+        return it.fail("can't create window: it was deleted", .{});
+    }
     return w;
 }
 
