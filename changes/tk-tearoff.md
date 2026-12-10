@@ -1,0 +1,1 @@
+- **Menus:** `tk::TearOffMenu` and `tk::MenuDup`, as in Tk 8.6: a tearoff entry of a menu makes a copy of the menu in a toplevel of its own. The Tk test files of the menus pass 72 more tests.
