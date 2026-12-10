@@ -7,8 +7,10 @@
 //! timer, and schedules the idle call. The idle call, or `sync` with no
 //! `-command`, makes the view in sync again and sends the event with `%d`
 //! 1. The timer sends the events of `sync` too, so a script that waits
-//! for the event after `sync` gets it. The layout of ztk needs no line
-//! metrics, so the idle call only changes the state.
+//! for the event after `sync` gets it. The idle call, and a change of
+//! the width, also lay out the lines that have an estimate of their
+//! height (textview.zig), a part of them in each idle call, so the
+//! fractions of `yview` become exact.
 //!
 //! `sync -command` keeps the script and runs it at the global level when
 //! the view is in sync: at the idle call when the view is pending, or at
@@ -19,6 +21,7 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const text = @import("text.zig");
+const textview = @import("textview.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
@@ -92,9 +95,19 @@ fn runCmds(w: *Widget) void {
     }
 }
 
+/// The heights of the lines need a layout: an idle call lays them out.
+pub fn measureLater(w: *Widget) void {
+    scheduleIdle(w);
+}
+
+/// Lines that the idle call lays out before it gives the loop a turn.
+const idle_lines = 2000;
+
 fn runIdle(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     state(w).idle = null;
+    if (!textview.measureSome(w, idle_lines)) return scheduleIdle(w);
+    if (!w.alive()) return;
     finish(w, false);
     if (w.alive()) runCmds(w);
 }
@@ -104,6 +117,7 @@ pub fn cmdSync(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         const s = state(w);
         if (s.idle) |id| _ = w.app.loop.cancel(id);
         s.idle = null;
+        _ = textview.measureSome(w, std.math.maxInt(usize));
         finish(w, true);
         runCmds(w);
         return Value.empty;
