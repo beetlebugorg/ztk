@@ -189,7 +189,7 @@ pub fn setOption(gpa: std.mem.Allocator, p: *Paint, i: usize, text: []const u8, 
             var k: usize = 0;
             while (k < list.len) : (k += 2) {
                 const off = num(list[k]) orelse return bad(buf, name, text, "a list of offset and color pairs");
-                const c = geom.Color.parseTkAlpha(list[k + 1]) orelse return std.fmt.bufPrint(buf, "unknown color name \"{s}\"", .{list[k + 1]}) catch "bad color";
+                const c = geom.Color.parseTkAlpha(list[k + 1]) orelse return @import("../options.zig").colorMessage(buf, list[k + 1]);
                 st[k / 2] = .{ .offset = std.math.clamp(off, 0, 1), .color = .{
                     @as(f32, @floatFromInt(c.r)) / 255,
                     @as(f32, @floatFromInt(c.g)) / 255,

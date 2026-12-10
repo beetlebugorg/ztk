@@ -66,7 +66,7 @@ pub fn configure(app: *App, it: *ztcl.Interp, p: *image.Photo, args: []const Val
             gpa.free(ic.data);
             ic.data = try gpa.dupe(u8, text);
         } else if (std.mem.eql(u8, name, "-foreground")) {
-            const c: ?geom.Color = if (text.len == 0) null else geom.Color.parseTkAlpha(text) orelse return it.fail("unknown color name \"{s}\"", .{text});
+            const c: ?geom.Color = if (text.len == 0) null else geom.Color.parseTkAlpha(text) orelse return @import("options.zig").colorError(it, text);
             gpa.free(ic.foreground);
             ic.foreground = try gpa.dupe(u8, text);
             ic.fg = c;

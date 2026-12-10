@@ -65,7 +65,7 @@ fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8) ztcl.Error!Op
             k += 1;
             const v = try it.str(args[k]);
             if (name[1] == 'b') {
-                o.background = geom.Color.parseTk(v) orelse return it.fail("unknown color name \"{s}\"", .{v});
+                o.background = geom.Color.parseTk(v) orelse return @import("options.zig").colorError(it, v);
             } else o.format = v;
         }
     }
