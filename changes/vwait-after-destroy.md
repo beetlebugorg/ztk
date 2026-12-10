@@ -1,0 +1,1 @@
+- **destroy .:** after the main window is destroyed, `vwait` and the timers go on, and each command of Tk gives "application has been destroyed", as in wish. A script that ends with `vwait forever` now runs on after its last window closes, as in wish: give `wm protocol . WM_DELETE_WINDOW exit`, or set the variable, to end it.

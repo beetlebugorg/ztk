@@ -105,7 +105,6 @@ test "widget: destroy . removes all widgets" {
     _ = try h.eval("frame .a; frame .a.b");
     _ = try h.eval("destroy .");
     try t.expect(h.app.root == null);
-    try t.expectEqualStrings("0", try h.eval("winfo exists ."));
 }
 
 test "widget: a widget that a command deletes in its own callback stays valid until sweep" {

@@ -44,7 +44,7 @@ test "headless: close deletes . and run returns" {
     h.head.close(h.win);
     try h.app.run();
     try t.expect(h.app.root == null);
-    try t.expectEqualStrings("0", try h.eval("winfo exists .a"));
+    try t.expect(h.app.find(".a") == null);
 }
 
 test "headless: two frame requests give one frame event" {

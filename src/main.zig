@@ -1657,7 +1657,8 @@ fn mainHost(init: std.process.Init) !void {
     // the image of the window. The screenshot reads that image, so the
     // draws stop first: a copy during a draw has a part of the old image.
     if (screenshot != null) app.stopRenders();
-    if (own_app == null and !shell_mode and !stdin_mode and !mcp_window) try err.print("frames: {d}\n", .{app.frames});
+    // After `destroy .` the app ends with no line, as wish (window.test 2.12).
+    if (own_app == null and !shell_mode and !stdin_mode and !mcp_window and app.root != null) try err.print("frames: {d}\n", .{app.frames});
     if (want_stats) {
         app.stats.report(err) catch {};
         const rt = app.render;

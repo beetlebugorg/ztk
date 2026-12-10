@@ -811,7 +811,10 @@ fn finish(w: *Widget) void {
         }
         p.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     }
-    if (app.root == w) app.root = null;
+    if (app.root == w) {
+        app.root = null;
+        @import("cmds.zig").appDestroyed(app);
+    }
     w.parent = null;
     w.life = .dead;
     w.next_dead = app.dead.head;
