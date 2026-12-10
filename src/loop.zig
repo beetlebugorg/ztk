@@ -246,7 +246,8 @@ pub const Loop = struct {
                 l.parked_lost = false;
                 return it.fail("can't wait for variable \"{s}\": its trace was lost", .{p.variable.name});
             }
-            if (app.root == null) return false;
+            // After `destroy .` the wait goes on, with the timers and the
+            // files, as in Tk (window.test 2.12).
             if (app.max_frames) |m| if (app.frames >= m) return false;
             _ = app.maybeCompact();
             const worked = try app.doOneEvent(true);

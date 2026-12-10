@@ -108,7 +108,7 @@ test "demo: Escape, the Quit button, and the close event delete ." {
         defer h.deinit();
         try h.head.press(h.win, "Escape");
         try h.update();
-        try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+        try t.expect(h.app.root == null);
         try h.app.run();
     }
     {
@@ -118,7 +118,7 @@ test "demo: Escape, the Quit button, and the close event delete ." {
         const c = center(&h, ".quit");
         h.head.click(h.win, c[0], c[1]);
         try h.update();
-        try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+        try t.expect(h.app.root == null);
     }
     {
         var h: Harness = undefined;
@@ -126,7 +126,7 @@ test "demo: Escape, the Quit button, and the close event delete ." {
         defer h.deinit();
         h.head.close(h.win);
         try h.update();
-        try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+        try t.expect(h.app.root == null);
     }
 }
 

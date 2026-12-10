@@ -218,6 +218,22 @@ fn cmdInterp(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
 }
 
 /// `exit ?code?`: ends the program through the hook that the program gave.
+/// The commands of Tk that fail once the main window is gone. Tk puts a
+/// command in place of each, which gives the message below; the commands
+/// of Tcl, `update` among them, go on (window.test 2.12).
+const dead_names = [_][]const u8{ "bell", "bind", "bindtags", "clipboard", "destroy", "event", "focus", "font", "grab", "grid", "image", "lower", "option", "pack", "place", "raise", "selection", "send", "tk", "tkwait", "winfo", "wm", "button", "canvas", "checkbutton", "entry", "frame", "label", "labelframe", "listbox", "menu", "menubutton", "message", "panedwindow", "radiobutton", "scale", "scrollbar", "spinbox", "text", "toplevel" };
+
+/// The main window is destroyed: the commands of Tk fail from now on.
+pub fn appDestroyed(app: *App) void {
+    for (dead_names) |n| {
+        if (app.it.findCommand(n) != null) app.it.register(n, cmdDead) catch {};
+    }
+}
+
+fn cmdDead(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    return it.fail("can't invoke \"{s}\" command: application has been destroyed", .{try it.str(argv[0])});
+}
+
 fn cmdExit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len > 2) return it.wrongArgs("exit ?returnCode?");

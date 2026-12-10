@@ -134,7 +134,8 @@ test "review B5: deleting . while the render thread draws a large frame" {
     h.head.draw_delay_ms = 60;
     _ = try h.eval("after 0 {destroy .}; wm geometry . 3000x3000; label .l -text hello; grid .l");
     try h.update();
-    try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+    // winfo fails once . is gone, as in Tk.
+    try t.expect(h.app.root == null);
 }
 
 test "review B5: closing the App waits for a frame in flight" {

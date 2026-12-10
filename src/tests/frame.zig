@@ -132,7 +132,8 @@ test "wm: a close event runs the protocol script, or deletes ." {
     _ = try h.eval("wm protocol . WM_DELETE_WINDOW {}");
     h.head.close(h.win);
     try h.update();
-    try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+    // winfo fails once . is gone, as in Tk.
+    try t.expect(h.app.root == null);
 }
 
 test "frame: a withdrawn toplevel draws nothing, and an idle frame does no work" {

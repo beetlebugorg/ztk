@@ -32,8 +32,8 @@ test "life B-A: a Destroy binding that deletes the root during a parent delete e
     try h.init();
     defer h.deinit();
     _ = try h.eval("frame .p; frame .p.c; bind .p.c <Destroy> {destroy .}; destroy .p");
-    try t.expectEqualStrings("0", try h.eval("winfo exists .p"));
-    try t.expectEqualStrings("0", try h.eval("winfo exists ."));
+    // winfo fails once . is gone, as in Tk.
+    try t.expect(h.app.find(".p") == null);
     try t.expect(h.app.root == null);
 }
 
