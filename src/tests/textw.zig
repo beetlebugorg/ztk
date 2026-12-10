@@ -740,10 +740,10 @@ test "textw: peers share the text, the tags, and the marks, and each has its own
     try t.expectEqualStrings("1.5 {1.2 1.7} 1.2", try h.eval("list [.t index insert] [.t tag ranges sel] [.p index insert]"));
     try t.expectEqualStrings("mark insert 1.2 mark current 1.2", try h.eval(".p dump -mark 1.0 1.end"));
     try t.expectEqualStrings(".p .t", try h.eval("list [.t peer names] [.p peer names]"));
-    // The undo stack and the flag of `edit modified` are shared, and the
-    // -undo of the last peer configured records the edits.
+    // The undo stack, the flag of `edit modified`, and the undo options
+    // are shared, as in Tk (text.test 27.16a).
     _ = try h.eval(".t configure -undo 1; .t insert end x");
-    try t.expectEqualStrings("0 1 1", try h.eval("list [.p cget -undo] [.p edit canundo] [.p edit modified]"));
+    try t.expectEqualStrings("1 1 1", try h.eval("list [.p cget -undo] [.p edit canundo] [.p edit modified]"));
     // The text stays with the last peer.
     _ = try h.eval("destroy .t");
     try t.expectEqualStrings("{ABhello world} {}", try h.eval("list [.p get 1.0 1.end] [.p peer names]"));

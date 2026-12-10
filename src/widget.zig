@@ -570,11 +570,14 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
         return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} option ?arg ...?\"", .{w.path});
     }
     const sub = try it.str(argv[1]);
-    if (sub.len >= 2 and std.mem.startsWith(u8, "configure", sub)) {
+    // A start of `configure` or `cget` names it when no other subcommand
+    // starts with it: `.t co` is ambiguous with `compare` and `count`.
+    const short_ok = sub.len >= 2 and (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "cget") or !(try startsMany(w, it, sub)));
+    if (short_ok and std.mem.startsWith(u8, "configure", sub)) {
         if (app.dbg.sources) app.dbg.site = cmd;
         return own(it, try options.configure(w, it, argv[2..]));
     }
-    if (sub.len >= 2 and std.mem.startsWith(u8, "cget", sub)) {
+    if (short_ok and std.mem.startsWith(u8, "cget", sub)) {
         if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} cget option\"", .{w.path});
         return own(it, try options.cget(w, it, argv[2]));
     }
