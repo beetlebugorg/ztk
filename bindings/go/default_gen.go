@@ -421,6 +421,51 @@ func ImageNames() (string, error) {
 	return Default().ImageNames()
 }
 
+// NewImagePut puts image data, or a color or a list of rows of colors, into a photo at 0 0 (IMAGENAME put).
+func NewImagePut(name string, data string, o ImagePut) error {
+	return Default().ImagePut(name, data, o)
+}
+
+// ImageGetPixel the red, green, and blue of the pixel at x y of a photo, as a Tcl list (IMAGENAME get).
+func ImageGetPixel(name string, x int, y int) (string, error) {
+	return Default().ImageGetPixel(name, x, y)
+}
+
+// ImageData the data of a photo as text: with no format, the rows of colors as a Tcl list. The result is text, so a format of bytes, such as png, needs image_write (IMAGENAME data).
+func ImageData(name string, o ImageDataOptions) (string, error) {
+	return Default().ImageData(name, o)
+}
+
+// NewImageWrite writes a photo to a file in a format, such as png (IMAGENAME write).
+func NewImageWrite(name string, file string, o ImageWrite) error {
+	return Default().ImageWrite(name, file, o)
+}
+
+// NewImageRead reads a file into a photo at 0 0 (IMAGENAME read).
+func NewImageRead(name string, file string, o ImageRead) error {
+	return Default().ImageRead(name, file, o)
+}
+
+// ImageBlank makes each pixel of a photo transparent (IMAGENAME blank).
+func ImageBlank(name string) error {
+	return Default().ImageBlank(name)
+}
+
+// NewImageCopy copies the photo source into a photo at 0 0 (IMAGENAME copy).
+func NewImageCopy(name string, source string, o ImageCopy) error {
+	return Default().ImageCopy(name, source, o)
+}
+
+// ImageSet changes the options of a photo: its data, its file, its format, or its size (IMAGENAME configure).
+func ImageSet(name string, o Photo) error {
+	return Default().ImageSet(name, o)
+}
+
+// ImageGetOption the value of an option of an image, such as -width (IMAGENAME cget).
+func ImageGetOption(name string, option string) (string, error) {
+	return Default().ImageGetOption(name, option)
+}
+
 // OptionAdd adds an entry to the option database, the default of an option for each widget that the pattern names, such as *Button.background (option add).
 func OptionAdd(pattern string, value string) error {
 	return Default().OptionAdd(pattern, value)

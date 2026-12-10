@@ -1350,3 +1350,22 @@ test "api: the option webview of the Ui grants the web view" {
     const w = try api.Webview.create(&on, on.root(), .{ .width = 120, .height = 80 });
     try t.expectEqual(120, try w.get(.width));
 }
+
+test "api: the calls of a photo image (IMAGENAME SUB)" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const p = try ui.imageCreatePhoto(.{ .name = "dot", .width = 2, .height = 2 });
+    try ui.imagePut(.{ .name = p, .data = "red" });
+    try t.expectEqualStrings("255 0 0", try ui.imageGetPixel(p, 0, 0));
+    try t.expectEqualStrings("2", try ui.imageGetOption(p, "-width"));
+    try ui.imageSet(.{ .name = p, .width = 3 });
+    try t.expectEqual(3, try ui.imageWidth(p));
+    try t.expectEqualStrings("{#ff0000 #000000 #000000} {#000000 #000000 #000000}", try ui.imageData(.{ .name = p }));
+    const q = try ui.imageCreatePhoto(.{ .name = "copy" });
+    try ui.imageCopy(.{ .name = q, .source = p });
+    try t.expectEqualStrings("255 0 0", try ui.imageGetPixel(q, 0, 0));
+    try ui.imageBlank(q);
+    try t.expectEqualStrings("0 0 0", try ui.imageGetPixel(q, 0, 0));
+    try t.expectError(error.Refused, ui.imageGetPixel(p, 9, 9));
+}

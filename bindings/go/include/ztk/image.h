@@ -35,6 +35,34 @@ typedef struct {
     const char *foreground;
 } ztk_icon_options;
 
+/* A photo and the data to put into it: image data, a color, or a list
+ * of rows of colors (`IMAGENAME put`). */
+typedef struct {
+    const char *format;
+} ztk_image_put_options;
+
+/* A photo and the form of its data (`IMAGENAME data`). */
+typedef struct {
+    const char *format;
+    const char *background;
+} ztk_image_data_options_options;
+
+/* A photo, a file, and its format (`IMAGENAME write`). */
+typedef struct {
+    const char *format;
+    const char *background;
+} ztk_image_write_options;
+
+/* A photo and a file to read into it (`IMAGENAME read`). */
+typedef struct {
+    const char *format;
+} ztk_image_read_options;
+
+/* A photo and the photo to copy into it (`IMAGENAME copy`). */
+typedef struct {
+    const char *compositingrule;
+} ztk_image_copy_options;
+
 /* Makes a photo image from a file or from data, which the option image of a
  * widget can name, and gives its name (image create photo). */
 int ztk_image_create_photo(ztk_ui *ui, const char *name, const ztk_photo_options *opts, const char **out, size_t *out_len);
@@ -57,6 +85,38 @@ int ztk_image_type(ztk_ui *ui, const char *name, const char **out, size_t *out_l
 
 /* The names of the images, as a Tcl list (image names). */
 int ztk_image_names(ztk_ui *ui, const char **out, size_t *out_len);
+
+/* Puts image data, or a color or a list of rows of colors, into a photo at
+ * 0 0 (IMAGENAME put). */
+int ztk_image_put(ztk_ui *ui, const char *name, const char *data, const ztk_image_put_options *opts);
+
+/* The red, green, and blue of the pixel at x y of a photo, as a Tcl list
+ * (IMAGENAME get). */
+int ztk_image_get_pixel(ztk_ui *ui, const char *name, int64_t x, int64_t y, const char **out, size_t *out_len);
+
+/* The data of a photo as text: with no format, the rows of colors as a Tcl
+ * list. The result is text, so a format of bytes, such as png, needs
+ * image_write (IMAGENAME data). */
+int ztk_image_data(ztk_ui *ui, const char *name, const ztk_image_data_options_options *opts, const char **out, size_t *out_len);
+
+/* Writes a photo to a file in a format, such as png (IMAGENAME write). */
+int ztk_image_write(ztk_ui *ui, const char *name, const char *file, const ztk_image_write_options *opts);
+
+/* Reads a file into a photo at 0 0 (IMAGENAME read). */
+int ztk_image_read(ztk_ui *ui, const char *name, const char *file, const ztk_image_read_options *opts);
+
+/* Makes each pixel of a photo transparent (IMAGENAME blank). */
+int ztk_image_blank(ztk_ui *ui, const char *name);
+
+/* Copies the photo source into a photo at 0 0 (IMAGENAME copy). */
+int ztk_image_copy(ztk_ui *ui, const char *name, const char *source, const ztk_image_copy_options *opts);
+
+/* Changes the options of a photo: its data, its file, its format, or its
+ * size (IMAGENAME configure). */
+int ztk_image_set(ztk_ui *ui, const char *name, const ztk_photo_options *opts);
+
+/* The value of an option of an image, such as -width (IMAGENAME cget). */
+int ztk_image_get_option(ztk_ui *ui, const char *name, const char *option, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

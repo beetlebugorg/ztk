@@ -83,6 +83,118 @@ impl Icon {
     }
 }
 
+/// A photo and the data to put into it: image data, a color, or a list
+/// of rows of colors (`IMAGENAME put`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct ImagePut {
+    pub format: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CImagePut {
+    format: *const c_char,
+}
+
+impl ImagePut {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CImagePut> {
+        let _ = u;
+        Ok(CImagePut {
+            format: keep.opt(&self.format),
+        })
+    }
+}
+
+/// A photo and the form of its data (`IMAGENAME data`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct ImageDataOptions {
+    pub format: Option<String>,
+    pub background: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CImageDataOptions {
+    format: *const c_char,
+    background: *const c_char,
+}
+
+impl ImageDataOptions {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CImageDataOptions> {
+        let _ = u;
+        Ok(CImageDataOptions {
+            format: keep.opt(&self.format),
+            background: keep.opt(&self.background),
+        })
+    }
+}
+
+/// A photo, a file, and its format (`IMAGENAME write`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct ImageWrite {
+    pub format: Option<String>,
+    pub background: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CImageWrite {
+    format: *const c_char,
+    background: *const c_char,
+}
+
+impl ImageWrite {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CImageWrite> {
+        let _ = u;
+        Ok(CImageWrite {
+            format: keep.opt(&self.format),
+            background: keep.opt(&self.background),
+        })
+    }
+}
+
+/// A photo and a file to read into it (`IMAGENAME read`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct ImageRead {
+    pub format: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CImageRead {
+    format: *const c_char,
+}
+
+impl ImageRead {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CImageRead> {
+        let _ = u;
+        Ok(CImageRead {
+            format: keep.opt(&self.format),
+        })
+    }
+}
+
+/// A photo and the photo to copy into it (`IMAGENAME copy`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct ImageCopy {
+    pub compositingrule: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CImageCopy {
+    compositingrule: *const c_char,
+}
+
+impl ImageCopy {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CImageCopy> {
+        let _ = u;
+        Ok(CImageCopy {
+            compositingrule: keep.opt(&self.compositingrule),
+        })
+    }
+}
+
 impl Ztk {
     /// Makes a photo image from a file or from data, which the option image of a widget can name, and gives its name (image create photo).
     pub fn image_create_photo(&self, name: &str, o: Photo) -> Result<String> {
@@ -155,6 +267,98 @@ impl Ztk {
         check(u, unsafe { ztk_image_names(u, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
+
+    /// Puts image data, or a color or a list of rows of colors, into a photo at 0 0 (IMAGENAME put).
+    pub fn image_put(&self, name: &str, data: &str, o: ImagePut) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let data = keep.arg(data);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_image_put(u, name, data, &c) })
+    }
+
+    /// The red, green, and blue of the pixel at x y of a photo, as a Tcl list (IMAGENAME get).
+    pub fn image_get_pixel(&self, name: &str, x: i32, y: i32) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_image_get_pixel(u, name, i64::from(x), i64::from(y), &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The data of a photo as text: with no format, the rows of colors as a Tcl list. The result is text, so a format of bytes, such as png, needs image_write (IMAGENAME data).
+    pub fn image_data(&self, name: &str, o: ImageDataOptions) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let c = o.c(u, &mut keep)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_image_data(u, name, &c, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Writes a photo to a file in a format, such as png (IMAGENAME write).
+    pub fn image_write(&self, name: &str, file: &str, o: ImageWrite) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let file = keep.arg(file);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_image_write(u, name, file, &c) })
+    }
+
+    /// Reads a file into a photo at 0 0 (IMAGENAME read).
+    pub fn image_read(&self, name: &str, file: &str, o: ImageRead) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let file = keep.arg(file);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_image_read(u, name, file, &c) })
+    }
+
+    /// Makes each pixel of a photo transparent (IMAGENAME blank).
+    pub fn image_blank(&self, name: &str) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_image_blank(u, name) })
+    }
+
+    /// Copies the photo source into a photo at 0 0 (IMAGENAME copy).
+    pub fn image_copy(&self, name: &str, source: &str, o: ImageCopy) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let source = keep.arg(source);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_image_copy(u, name, source, &c) })
+    }
+
+    /// Changes the options of a photo: its data, its file, its format, or its size (IMAGENAME configure).
+    pub fn image_set(&self, name: &str, o: Photo) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_image_set(u, name, &c) })
+    }
+
+    /// The value of an option of an image, such as -width (IMAGENAME cget).
+    pub fn image_get_option(&self, name: &str, option: &str) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let option = keep.arg(option);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_image_get_option(u, name, option, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -165,4 +369,13 @@ extern "C" {
     fn ztk_image_height(ui: *mut ZtkUi, name: *const c_char, out: *mut i64) -> c_int;
     fn ztk_image_type(ui: *mut ZtkUi, name: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_image_names(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_image_put(ui: *mut ZtkUi, name: *const c_char, data: *const c_char, o: *const CImagePut) -> c_int;
+    fn ztk_image_get_pixel(ui: *mut ZtkUi, name: *const c_char, x: i64, y: i64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_image_data(ui: *mut ZtkUi, name: *const c_char, o: *const CImageDataOptions, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_image_write(ui: *mut ZtkUi, name: *const c_char, file: *const c_char, o: *const CImageWrite) -> c_int;
+    fn ztk_image_read(ui: *mut ZtkUi, name: *const c_char, file: *const c_char, o: *const CImageRead) -> c_int;
+    fn ztk_image_blank(ui: *mut ZtkUi, name: *const c_char) -> c_int;
+    fn ztk_image_copy(ui: *mut ZtkUi, name: *const c_char, source: *const c_char, o: *const CImageCopy) -> c_int;
+    fn ztk_image_set(ui: *mut ZtkUi, name: *const c_char, o: *const CPhoto) -> c_int;
+    fn ztk_image_get_option(ui: *mut ZtkUi, name: *const c_char, option: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

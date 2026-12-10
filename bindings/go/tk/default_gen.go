@@ -90,6 +90,15 @@ var (
 	ImageHeight               = ztk.ImageHeight
 	ImageType                 = ztk.ImageType
 	ImageNames                = ztk.ImageNames
+	NewImagePut               = ztk.NewImagePut
+	ImageGetPixel             = ztk.ImageGetPixel
+	ImageData                 = ztk.ImageData
+	NewImageWrite             = ztk.NewImageWrite
+	NewImageRead              = ztk.NewImageRead
+	ImageBlank                = ztk.ImageBlank
+	NewImageCopy              = ztk.NewImageCopy
+	ImageSet                  = ztk.ImageSet
+	ImageGetOption            = ztk.ImageGetOption
 	OptionAdd                 = ztk.OptionAdd
 	OptionClear               = ztk.OptionClear
 	TkGetAppname              = ztk.TkGetAppname
