@@ -1,0 +1,1 @@
+The keyboard traversal (`tk_focusNext`, `tk_focusPrev`, and Tab) follows the option `-takefocus` as Tk does: a toplevel with `-takefocus 1` gets the focus, the answer 1 of a script counts for a window that is not mapped, and a key binding of the class of a widget makes it a stop of the traversal.
