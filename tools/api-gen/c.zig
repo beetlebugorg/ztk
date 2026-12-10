@@ -230,6 +230,9 @@ fn coreHeader(w: *Writer) !void {
         \\ * frees nothing of the data. */
         \\typedef void (*ztk_release)(void *data);
         \\void ztk_set_release(ztk_ui *ui, ztk_release release);
+        \\/* Turns on ztk::webview for the app, a grant of the embedder: a page
+        \\ * can reach the network and the files of its origin. */
+        \\int ztk_allow_webview(ztk_ui *ui);
         \\/* A variable of a widget, such as the text of an entry. 0 is none. */
         \\typedef uint64_t ztk_var;
         \\
@@ -453,6 +456,11 @@ fn rootGlue(w: *Writer) !void {
         \\
         \\export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
         \\    ui.release = release;
+        \\}
+        \\
+        \\export fn ztk_allow_webview(ui: *Ui) c_int {
+        \\    ui.app.webview_allowed = true;
+        \\    return 0;
         \\}
         \\
         \\export fn ztk_var_new(ui: *Ui, initial: ?[*:0]const u8, out: *u64) c_int {

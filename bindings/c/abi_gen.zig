@@ -69,6 +69,11 @@ export fn ztk_set_release(ui: *Ui, release: Ui.Release) void {
     ui.release = release;
 }
 
+export fn ztk_allow_webview(ui: *Ui) c_int {
+    ui.app.webview_allowed = true;
+    return 0;
+}
+
 export fn ztk_var_new(ui: *Ui, initial: ?[*:0]const u8, out: *u64) c_int {
     out.* = ui.varNew(if (initial) |s| std.mem.span(s) else "") catch |e| return ui.fail(e);
     return 0;

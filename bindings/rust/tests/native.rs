@@ -7,7 +7,7 @@ use ztk::*;
 
 #[test]
 fn native_calls() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let n = Rc::new(Cell::new(0));
     let m = n.clone();
     let b = ztk
@@ -39,7 +39,7 @@ fn native_calls() {
 
 #[test]
 fn new_kinds() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let top = ztk.toplevel(&ztk.root(), ToplevelOptions { class_: Some("Tool".into()), ..Default::default() }).unwrap();
     assert_eq!(top.get_class().unwrap(), "Tool");
     let p = ztk.progressbar(&top.w, ProgressbarOptions { maximum: Some(50.0), value: Some(20.0), ..Default::default() }).unwrap();
@@ -52,7 +52,7 @@ fn new_kinds() {
 
 #[test]
 fn word_callbacks() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let last = Rc::new(Cell::new(-1.0));
     let l2 = last.clone();
     let lb = ztk
@@ -82,7 +82,7 @@ fn word_callbacks() {
 
 #[test]
 fn scrollbar_view() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let lb = ztk.listbox(&ztk.root(), ListboxOptions { height: Some(2), ..Default::default() }).unwrap();
     lb.w.pack(Pack::default()).unwrap();
     ztk.eval(&[&lb.w.path, "insert", "end", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]).unwrap();
@@ -118,7 +118,7 @@ fn scrollbar_view() {
 
 #[test]
 fn checkbutton_tristate() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let all = ztk
         .checkbutton(&ztk.root(), CheckbuttonOptions { text: Some("All folders".into()), tristatevalue: Some("some".into()), ..Default::default() })
         .unwrap();
@@ -135,7 +135,7 @@ fn checkbutton_tristate() {
 
 #[test]
 fn geometry() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let f = ztk.frame(&ztk.root(), FrameOptions::default()).unwrap();
     let l = ztk.label(&ztk.root(), LabelOptions { text: Some("a".into()), ..Default::default() }).unwrap();
     l.w.pack(Pack { side: Some(Side::Left), padx: Some(16), padx_right: Some(0), in_: Some(f.w.clone()), ..Default::default() }).unwrap();
@@ -154,7 +154,7 @@ fn geometry() {
 
 #[test]
 fn bind() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let l = ztk.label(&ztk.root(), LabelOptions { text: Some("click".into()), width: Some(20), height: Some(4), ..Default::default() }).unwrap();
     l.w.pack(Pack::default()).unwrap();
     ztk.update().unwrap();
@@ -167,7 +167,7 @@ fn bind() {
 
 #[test]
 fn commands() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let root = ztk.root();
     let e = ztk.entry(&root, EntryOptions { width: Some(12), ..Default::default() }).unwrap();
     e.w.pack(Pack::default()).unwrap();
@@ -186,7 +186,7 @@ fn commands() {
 
 #[test]
 fn app_calls() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let p = ztk.toast("Saved", Toast { duration: Some(50) }).unwrap();
     assert_eq!(ztk.eval(&["winfo", "class", &p]).unwrap(), "Label");
     ztk.has("tray").unwrap();
@@ -203,7 +203,7 @@ fn app_calls() {
 fn after() {
     use std::cell::Cell;
     use std::rc::Rc;
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let n = Rc::new(Cell::new(0));
     let (a, b, c) = (n.clone(), n.clone(), n.clone());
     ztk.after(0, Box::new(move |_| a.set(a.get() + 1))).unwrap();
@@ -221,7 +221,7 @@ fn after() {
 
 #[test]
 fn style_calls() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let id = ztk.style_add(".big { font-size: 30px; }").unwrap();
     assert!(id.starts_with("style"));
     ztk.style_remove(&id).unwrap();
@@ -240,7 +240,7 @@ fn style_calls() {
 fn var_watch() {
     use std::cell::Cell;
     use std::rc::Rc;
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let v = ztk.variable(String::from("a")).unwrap();
     let n = Rc::new(Cell::new(0));
     let m = n.clone();
@@ -255,7 +255,7 @@ fn var_watch() {
 
 #[test]
 fn widget_methods() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let e = ztk.ttk_entry(&ztk.root(), Default::default()).unwrap();
     e.w.entry_insert("end", "hello world").unwrap();
     e.w.entry_delete("5", "end").unwrap();

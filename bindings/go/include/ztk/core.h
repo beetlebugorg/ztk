@@ -109,6 +109,9 @@ typedef void (*ztk_event_callback)(void *data, ztk_widget w, const ztk_event *ev
  * frees nothing of the data. */
 typedef void (*ztk_release)(void *data);
 void ztk_set_release(ztk_ui *ui, ztk_release release);
+/* Turns on ztk::webview for the app, a grant of the embedder: a page
+ * can reach the network and the files of its origin. */
+int ztk_allow_webview(ztk_ui *ui);
 /* A variable of a widget, such as the text of an entry. 0 is none. */
 typedef uint64_t ztk_var;
 

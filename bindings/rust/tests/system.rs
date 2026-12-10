@@ -3,7 +3,7 @@ use ztk::*;
 /// The ztk:: calls of the clock, the pictures, and the limits.
 #[test]
 fn system_calls() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let l = ztk.label(&ztk.root(), LabelOptions { text: Some("pic".into()), ..Default::default() }).unwrap();
     l.w.pack(Pack::default()).unwrap();
     ztk.update().unwrap();

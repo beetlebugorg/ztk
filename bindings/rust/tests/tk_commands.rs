@@ -3,7 +3,7 @@ use ztk::*;
 /// The calls of font, image, option, bindtags, and tk.
 #[test]
 fn tk_commands() {
-    let ztk = Ztk::new(Options { headless: true }).unwrap();
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
     let spec = FontSpec { size: Some(20), weight: Some("bold".into()), ..Default::default() };
     assert_eq!(ztk.font_create("big", spec).unwrap(), "big");
     assert_eq!(ztk.font_actual("big", "-weight").unwrap(), "bold");

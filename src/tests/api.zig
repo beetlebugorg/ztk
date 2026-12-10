@@ -1338,3 +1338,15 @@ test "api: a checkbutton has three values: on, off, and mixed" {
     try all.destroy();
     try t.expectError(error.Destroyed, all.value());
 }
+
+test "api: the option webview of the Ui grants the web view" {
+    var off: api.Ui = undefined;
+    try start(&off);
+    defer off.deinit();
+    try t.expectError(error.Refused, api.Webview.create(&off, off.root(), .{}));
+    var on: api.Ui = undefined;
+    try on.init(t.allocator, .{ .headless = true, .io = t.io, .webview = true });
+    defer on.deinit();
+    const w = try api.Webview.create(&on, on.root(), .{ .width = 120, .height = 80 });
+    try t.expectEqual(120, try w.get(.width));
+}

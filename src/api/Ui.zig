@@ -74,6 +74,9 @@ pub const Options = struct {
     /// A backend that the caller made.
     platform: ?Platform = null,
     dark: bool = false,
+    /// Turns on `ztk::webview`, a capability of the embedder: a page can
+    /// reach the network and the files of its origin.
+    webview: bool = false,
 };
 
 pub const InitError = error{ NoPlatform, OutOfMemory } || backend.Error || ztcl.Error;
@@ -91,7 +94,7 @@ pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
         break :blk ui.own.?.platform();
     };
     errdefer if (ui.own) |b| b.deinit();
-    ui.app = try App.init(gpa, &ui.it, .{ .platform = platform, .dark = opts.dark, .io = opts.io, .render_mode = .inline_draw, .animations = false });
+    ui.app = try App.init(gpa, &ui.it, .{ .platform = platform, .dark = opts.dark, .io = opts.io, .render_mode = .inline_draw, .animations = false, .webview = opts.webview });
     ui.io = opts.io;
     if (opts.environ_map) |m| if (m.get("ZTK_SCREENSHOT")) |file| {
         ui.screenshot = try ui.arena.allocator().dupe(u8, file);

@@ -38,6 +38,10 @@ typedef struct Tcl_Interp Tcl_Interp;
 typedef struct Tcl_Obj Tcl_Obj;
 typedef int (Tcl_ObjCmdProc)(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[]);
 extern void Tcl_FindExecutable(const char *argv0);
+typedef struct ztk_ui ztk_ui;
+extern ztk_ui *ztk_ui_of(Tcl_Interp *interp);
+extern int ztk_allow_webview(ztk_ui *ui);
+static void ztkAllowWebview(Tcl_Interp *in) { ztk_allow_webview(ztk_ui_of(in)); }
 extern Tcl_Interp *Tcl_CreateInterp(void);
 extern void Tcl_DeleteInterp(Tcl_Interp *in);
 extern int Tcl_Init(Tcl_Interp *in);
@@ -132,6 +136,9 @@ type A11y struct {
 type Options struct {
 	// Headless gives an app with no window on the screen, for tests.
 	Headless bool
+	// Webview turns on the web view (NewWebview), a capability of the
+	// embedder: a page can reach the network and the files of its origin.
+	Webview bool
 }
 
 // App is the app: one interpreter of Tcl with Tk. Most programs have one
@@ -176,6 +183,9 @@ func New(o Options) (*App, error) {
 		msg := C.GoString(C.Tcl_GetStringResult(in))
 		C.Tcl_DeleteInterp(in)
 		return nil, fmt.Errorf("%w: %s", ErrNoDisplay, msg)
+	}
+	if o.Webview {
+		C.ztkAllowWebview(in)
 	}
 	return u, nil
 }
