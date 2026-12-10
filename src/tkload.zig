@@ -5,14 +5,15 @@
 //! of the child as Tk_ParseArgv of tkArgv.c does: a `-help` before `--`
 //! (or a start of it of 3 characters or more) stops the load with the
 //! summary of the options.
-//! ztk has no Tk in a child interpreter yet, so each other load into a
-//! child is an error that says so.
+//! Then the child gets a Tk app of its own (childapp.zig).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
+const childapp = @import("childapp.zig");
+const App = @import("app.zig").App;
 
 /// The summary of the options of Tk's command line, as `wish -help`
 /// prints it after "application-specific initialization failed: "
@@ -42,7 +43,9 @@ pub fn cmdLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (argv.len < 2 or argv.len > 4) return it.wrongArgs("load ?-global? ?-lazy? ?--? fileName ?packageName? ?interp?");
     const file = try it.str(argv[1]);
     const pkg = if (argv.len > 2) try it.str(argv[2]) else "";
-    if (file.len != 0 or !std.ascii.eqlIgnoreCase(pkg, "tk")) {
+    // Tktest, the package of the test commands of Tk, needs Tk: a load of
+    // it loads Tk, and the test commands of ztk are in Tk.
+    if (file.len != 0 or !(std.ascii.eqlIgnoreCase(pkg, "tk") or std.ascii.eqlIgnoreCase(pkg, "tktest"))) {
         return it.fail("couldn't load file \"{s}\": ztk loads only its own package Tk, as load {{}} Tk", .{file});
     }
     if (argv.len < 4 or (try it.str(argv[3])).len == 0) return Value.empty;
@@ -55,7 +58,22 @@ pub fn cmdLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (std.mem.eql(u8, s, "--")) break;
         if (isHelp(s)) return it.fail("{s}", .{options_help});
     }
-    return it.fail("ztk has no Tk in a child interpreter yet", .{});
+    const path = try it.list(argv[3]);
+    const child = (try childapp.childOf(it, path)) orelse
+        return it.fail("could not find interpreter \"{s}\"", .{try it.str(argv[3])});
+    if (child == it or child.user != it.user) return Value.empty;
+    // A safe child gets only the commands of safe::loadTk, which ztk does
+    // not have yet: it gets no Tk.
+    if (child.is_safe) return it.fail("can't load Tk into the safe interpreter \"{s}\"", .{try it.str(argv[3])});
+    // The name of the app: -name of the argv of the child, or the last
+    // word of the path of the interpreter, as Tk gives.
+    var name: []const u8 = try it.str(path[path.len - 1]);
+    const ws = try it.list(args);
+    for (ws, 0..) |w, i| {
+        if (std.mem.eql(u8, try it.str(w), "-name") and i + 1 < ws.len) name = try it.str(ws[i + 1]);
+    }
+    try childapp.load(App.of(it), child, name);
+    return Value.empty;
 }
 
 test "isHelp takes -help and its starts" {

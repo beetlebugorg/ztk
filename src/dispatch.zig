@@ -848,6 +848,20 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         ev.count_any = anyCount(app, ev.widget, ev.type, bind.isModifierKey(ev.keysym), ev.time_ms);
         if (ev.count == 0) ev.count = 1;
     }
+    // A key for a toplevel embedded in a container of another app, while
+    // this app has no keyboard, goes to the focus of the app of the
+    // container as a sent event: Tk redirects it the same way
+    // (`unixEmbed-7.1a`).
+    if ((ev.type == .key_press or ev.type == .key_release) and !app.focus.window_focused) {
+        if (app.wmOf(ev.widget.toplevel()).embed) |c| if (c.app != app and c.alive()) {
+            ev.widget = c.app.keyTarget() orelse c;
+            ev.send_event = true;
+            c.app.synthetic += 1;
+            defer c.app.synthetic -= 1;
+            bind.deliver(c.app, &ev);
+            return Value.empty;
+        };
+    }
     app.synthetic += 1;
     defer app.synthetic -= 1;
     bind.deliver(app, &ev);

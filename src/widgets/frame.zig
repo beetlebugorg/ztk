@@ -105,10 +105,14 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
 }
 
 /// The window whose `winfo id` is `id`, or null.
+/// The ids are unique in the process, so the window can be in another
+/// app of the hub, such as the Tk of a child interpreter.
 fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
-    var vi = w.app.widgets.valueIterator();
-    while (vi.next()) |p| {
-        if (@as(i64, @intCast(@intFromPtr(p.*) & 0xffffff)) == id) return p.*;
+    for (w.app.hub.apps.items) |app| {
+        var vi = app.widgets.valueIterator();
+        while (vi.next()) |p| {
+            if (@as(i64, @intCast(@intFromPtr(p.*) & 0xffffff)) == id) return p.*;
+        }
     }
     return null;
 }

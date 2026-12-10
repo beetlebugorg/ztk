@@ -1,0 +1,115 @@
+//! Tests of Tk in a child interpreter (childapp.zig): the app of the
+//! child, its end at `interp delete`, its capabilities, and its limits.
+//! The testing allocator finds each leak of an app that ends.
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const Harness = @import("../testing.zig").Harness;
+const childapp = @import("../childapp.zig");
+const t = std.testing;
+
+fn allowInterp(h: *Harness) !void {
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp));
+}
+
+test "child: load {} Tk child makes an app of its own" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid; load {} Tk kid");
+    try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("Kid", try h.eval("kid eval {winfo class .}"));
+    _ = try h.eval("kid eval {button .b -text hi}");
+    try t.expectEqualStrings("0", try h.eval("winfo exists .b"));
+    try t.expectEqualStrings("1", try h.eval("kid eval {winfo exists .b}"));
+}
+
+test "child: interp delete ends the app and its windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval(
+        \\interp create kid
+        \\load {} Tk kid
+        \\kid eval {toplevel .t; label .t.l -text x; pack .t.l; update}
+        \\update
+    );
+    try t.expectEqual(@as(usize, 2), h.app.hub.apps.items.len);
+    _ = try h.eval("interp delete kid; update");
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    // The testing allocator of the harness reports a leak at deinit.
+}
+
+test "child: the end of the parent ends the app of a live child" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid; load {} Tk kid; kid eval {toplevel .t}; update");
+}
+
+test "child: a safe child gets no Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create -safe kid");
+    try t.expectEqualStrings("1", try h.eval("catch {load {} Tk kid}"));
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("", try h.eval("kid eval {info commands button}"));
+}
+
+test "child: the app has no capability that its parent lacks" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid; load {} Tk kid");
+    const kid = (try childapp.childOf(&h.it, &.{.{ .str = "kid" }})).?;
+    const app: *@import("../app.zig").App = @ptrCast(@alignCast(kid.user.?));
+    try t.expectEqual(h.app.hotkeys_allowed, app.hotkeys_allowed);
+    try t.expectEqual(h.app.webview_allowed, app.webview_allowed);
+    try t.expectEqual(h.app.chromium_allowed, app.chromium_allowed);
+    // The child has no capability of ztcl that the parent lacks.
+    try t.expectEqualStrings("", try h.eval("kid eval {info commands exec}"));
+    try t.expectEqualStrings("", try h.eval("kid eval {info commands socket}"));
+}
+
+test "child: a memory limit of the child stops its app, not the parent" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid");
+    const kid = (try childapp.childOf(&h.it, &.{.{ .str = "kid" }})).?;
+    kid.mem_limit = kid.memUsed() + 64 * 1024;
+    try t.expectEqualStrings("1", try h.eval("catch {load {} Tk kid}"));
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    _ = try h.eval("label .l -text ok; pack .l; update; interp delete kid");
+    try t.expectEqualStrings("1", try h.eval("winfo exists .l"));
+}
+
+test "child: a compute limit of the child stops its script, not the parent" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval(
+        \\interp create kid
+        \\load {} Tk kid
+        \\kid eval {bind . <<Spin>> {while 1 {}}}
+        \\interp limit kid commands -value [expr {[kid eval {info cmdcount}] + 5000}]
+    );
+    // The error of the binding goes to bgerror of the child. The limit
+    // stays exceeded, so the next script of the child fails too.
+    _ = try h.eval("catch {kid eval {event generate . <<Spin>>}}");
+    try t.expectEqualStrings("1", try h.eval("catch {kid eval {set a 1}}"));
+    _ = try h.eval("label .l -text ok; pack .l; update");
+    try t.expectEqualStrings("1", try h.eval("winfo exists .l"));
+    _ = try h.eval("interp delete kid; update");
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+}

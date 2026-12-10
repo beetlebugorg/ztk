@@ -783,6 +783,8 @@ pub const App = struct {
     }
 
     pub fn deinit(app: *App) void {
+        // The apps of child interpreters end before the first app.
+        if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
         app.record_scratch.deinit(app.gpa);
         if (app.splash) |*sp| sp.deinit(app.gpa);
@@ -2334,7 +2336,7 @@ pub const App = struct {
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
-        if (try app.pass()) return true;
+        if (try app.passAll()) return true;
         if (!wait) return false;
         var timeout = if (app.hub.apps.items.len > 1) app.hub.nextTimeoutUs(app.loop.nextTimeoutUs()) else app.loop.nextTimeoutUs();
         // A channel with a handler can become ready at any time: the wait
@@ -2357,8 +2359,14 @@ pub const App = struct {
         }
         if (timeout == null and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
         app.platform.wait(timeout);
+        return app.passAll();
+    }
+
+    /// One pass of this app, then of the other apps of the hub: Tk has one
+    /// event loop for each thread, so an update in a child interp also
+    /// lays out and draws the windows of its parent.
+    fn passAll(app: *App) ztcl.Error!bool {
         var ran = try app.pass();
-        // The other apps of the process: their events and timers.
         if (app.hub.apps.items.len > 1) for (app.hub.apps.items) |a| if (a != app) {
             if (try a.pass()) ran = true;
         };

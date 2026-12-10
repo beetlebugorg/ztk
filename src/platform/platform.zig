@@ -1423,5 +1423,11 @@ pub const Shared = struct {
         /// The result of a script in the app with the name, or null when
         /// no app has it. With `wait` false, an empty result at once.
         send: *const fn (ctx: *anyopaque, a: std.mem.Allocator, app: []const u8, script: []const u8, wait: bool) anyerror!?SharedResult,
+        /// A new place on the same display for another app of the process,
+        /// as the app of a child interpreter, or null when the display
+        /// has none.
+        peer: ?*const fn (ctx: *anyopaque, gpa: std.mem.Allocator, host: SharedHost) anyerror!Shared = null,
+        /// Ends a place of `peer`.
+        close: ?*const fn (ctx: *anyopaque) void = null,
     };
 };
