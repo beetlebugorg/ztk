@@ -897,6 +897,21 @@ proc ::ztk::priv::sel::canvasLost {w} {
     if {[winfo exists $w]} {$w select clear}
 }
 
+# The text of the ranges of sel of a text, as the handler of PRIMARY.
+proc ::ztk::priv::sel::textFetch {w offset max} {
+    if {![winfo exists $w] || ![$w cget -exportselection] || [set r [$w tag ranges sel]] eq ""} {
+        return -code error "PRIMARY selection doesn't exist or form \"STRING\" not defined"
+    }
+    set s ""
+    foreach {a b} $r {append s [$w get $a $b]}
+    return [string range $s $offset [expr {$offset + $max - 1}]]
+}
+
+# The loss of PRIMARY removes sel of the text, as in Tk.
+proc ::ztk::priv::sel::textLost {w} {
+    if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
+}
+
 proc ::ztk::priv::sel::entryLost {w} {
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }

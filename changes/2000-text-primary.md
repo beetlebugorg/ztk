@@ -1,0 +1,1 @@
+- A text widget with `-exportselection 1` owns PRIMARY when its tag `sel` has characters, as in Tk 8.6: after `tag add sel`, a selection with the mouse or the keys, and `configure -exportselection 1`. `selection get` gives the text of the ranges of `sel`, and the loss of PRIMARY removes `sel`. The fails of `text.test` go from 57 to 44.
