@@ -278,10 +278,18 @@ pub const Pan = struct { x: *View, y: *View, layout: bool = false, own: bool = f
 /// `path xview|yview ?args?` for a widget with a view. An index form
 /// (`xview index`) is for the caller, and the function
 /// returns null for it. Returns the fractions for no argument.
+/// The subcommand of `xview` or `yview` that a word names: a start of
+/// `moveto` or `scroll` names it, as in Tk.
+pub fn viewOp(op: []const u8) []const u8 {
+    if (op.len > 0 and std.mem.startsWith(u8, "moveto", op)) return "moveto";
+    if (op.len > 0 and std.mem.startsWith(u8, "scroll", op)) return "scroll";
+    return op;
+}
+
 pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, steps: Steps, index_form: bool) ztcl.Error!?Value {
     const a = it.alloc();
     if (argv.len == 2) return try fractionsValue(a, v.fractions());
-    const op = try it.str(argv[2]);
+    const op = viewOp(try it.str(argv[2]));
     if (std.mem.eql(u8, op, "moveto")) {
         if (argv.len != 4) {
             if (index_form and argv.len == 3) return null;

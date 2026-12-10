@@ -293,7 +293,9 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     const v = if (axis == 0) &d.vx else &d.vy;
     const word = if (axis == 0) "xview" else "yview";
     if (argv.len == 2) return try scroll.fractionsValue(it.alloc(), v.fractions());
-    const op = try it.str(argv[2]);
+    // One word after `yview` is an index or a line number, as in Tk.
+    const raw = try it.str(argv[2]);
+    const op = if (axis == 1 and argv.len == 3) raw else scroll.viewOp(raw);
     const eq = std.mem.eql;
     if (eq(u8, op, "moveto") and (axis == 0 or argv.len != 3)) {
         _ = try scroll.command(w, it, argv, v, steps(w, axis), false);

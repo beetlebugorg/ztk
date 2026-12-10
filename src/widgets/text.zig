@@ -566,8 +566,9 @@ fn repaintOne(w: *Widget) void {
 
 pub fn content(w: *Widget) geom.Rect {
     const ins = paint.insets(&w.style);
-    const px = int(w, "-padx");
-    const py = int(w, "-pady");
+    // The style has a -padx or a -pady of the script in its padding.
+    const px = if (options.get(w, "-padx").set) 0 else int(w, "-padx");
+    const py = if (options.get(w, "-pady").set) 0 else int(w, "-pady");
     return .{ .x = ins.left + px, .y = ins.top + py, .w = @max(w.geom.w - ins.horizontal() - 2 * px, 0), .h = @max(w.geom.h - ins.vertical() - 2 * py, 0) };
 }
 
@@ -580,7 +581,10 @@ fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(&w.style);
     const cw = std.math.clamp(int(w, "-width"), 0, 1 << 14) * paint.zeroWidth(w.app, w.style.font);
     const ch = std.math.clamp(int(w, "-height"), 0, 1 << 14) * lineH(w);
-    return .{ .w = num.add(cw, ins.horizontal() + 2 * int(w, "-padx")), .h = num.add(ch, ins.vertical() + 2 * int(w, "-pady")) };
+    const c = content(w);
+    const px = c.x - ins.left;
+    const py = c.y - ins.top;
+    return .{ .w = num.add(cw, ins.horizontal() + 2 * px), .h = num.add(ch, ins.vertical() + 2 * py) };
 }
 
 /// The position that covers a point of the widget.
