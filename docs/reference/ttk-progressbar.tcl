@@ -288,7 +288,7 @@ command ttk::progressbar {
             .tpbsx3 state $undo
             .tpbsx3 instate readonly
         } 0
-        error {ttk::progressbar .tpbsx4; .tpbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::progressbar .tpbsx4; .tpbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::progressbar .tpbsx5; .tpbsx5 state a b} {wrong # args: should be ".tpbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -309,7 +309,7 @@ command ttk::progressbar {
             .tpbis2 instate !disabled {list ok}
         } ok
         error {ttk::progressbar .tpbis3; .tpbis3 instate} {wrong # args: should be ".tpbis3 instate state-spec ?script?"} NONE
-        error {ttk::progressbar .tpbis4; .tpbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::progressbar .tpbis4; .tpbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

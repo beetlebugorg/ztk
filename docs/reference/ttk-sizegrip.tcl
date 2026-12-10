@@ -133,7 +133,7 @@ command ttk::sizegrip {
             .tsgsx3 state $undo
             .tsgsx3 instate readonly
         } 0
-        error {ttk::sizegrip .tsgsx4; .tsgsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::sizegrip .tsgsx4; .tsgsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::sizegrip .tsgsx5; .tsgsx5 state a b} {wrong # args: should be ".tsgsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -154,7 +154,7 @@ command ttk::sizegrip {
             .tsgis2 instate !disabled {list ok}
         } ok
         error {ttk::sizegrip .tsgis3; .tsgis3 instate} {wrong # args: should be ".tsgis3 instate state-spec ?script?"} NONE
-        error {ttk::sizegrip .tsgis4; .tsgis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::sizegrip .tsgis4; .tsgis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

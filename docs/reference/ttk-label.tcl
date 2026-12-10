@@ -419,7 +419,7 @@ command ttk::label {
             .tlsx3 state $undo
             .tlsx3 instate readonly
         } 0
-        error {ttk::label .tlsx4; .tlsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::label .tlsx4; .tlsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::label .tlsx5; .tlsx5 state a b} {wrong # args: should be ".tlsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -440,7 +440,7 @@ command ttk::label {
             .tlis2 instate !disabled {list ok}
         } ok
         error {ttk::label .tlis3; .tlis3 instate} {wrong # args: should be ".tlis3 instate state-spec ?script?"} NONE
-        error {ttk::label .tlis4; .tlis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::label .tlis4; .tlis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

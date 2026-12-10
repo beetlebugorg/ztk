@@ -290,7 +290,7 @@ command ttk::labelframe {
             .tlfsx3 state $undo
             .tlfsx3 instate readonly
         } 0
-        error {ttk::labelframe .tlfsx4; .tlfsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::labelframe .tlfsx4; .tlfsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::labelframe .tlfsx5; .tlfsx5 state a b} {wrong # args: should be ".tlfsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -311,7 +311,7 @@ command ttk::labelframe {
             .tlfis2 instate !disabled {list ok}
         } ok
         error {ttk::labelframe .tlfis3; .tlfis3 instate} {wrong # args: should be ".tlfis3 instate state-spec ?script?"} NONE
-        error {ttk::labelframe .tlfis4; .tlfis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::labelframe .tlfis4; .tlfis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

@@ -633,7 +633,7 @@ command ttk::entry {
             .tesx3 state $undo
             .tesx3 instate readonly
         } 0
-        error {ttk::entry .tesx4; .tesx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::entry .tesx4; .tesx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::entry .tesx5; .tesx5 state a b} {wrong # args: should be ".tesx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -654,7 +654,7 @@ command ttk::entry {
             .teis2 instate !disabled {list ok}
         } ok
         error {ttk::entry .teis3; .teis3 instate} {wrong # args: should be ".teis3 instate state-spec ?script?"} NONE
-        error {ttk::entry .teis4; .teis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::entry .teis4; .teis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

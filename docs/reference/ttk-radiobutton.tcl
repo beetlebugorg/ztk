@@ -368,7 +368,7 @@ command ttk::radiobutton {
             .trsx3 state $undo
             .trsx3 instate readonly
         } 0
-        error {ttk::radiobutton .trsx4; .trsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::radiobutton .trsx4; .trsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::radiobutton .trsx5; .trsx5 state a b} {wrong # args: should be ".trsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -389,7 +389,7 @@ command ttk::radiobutton {
             .tris2 instate !disabled {list ok}
         } ok
         error {ttk::radiobutton .tris3; .tris3 instate} {wrong # args: should be ".tris3 instate state-spec ?script?"} NONE
-        error {ttk::radiobutton .tris4; .tris4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::radiobutton .tris4; .tris4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

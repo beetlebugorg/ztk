@@ -66,7 +66,7 @@ command ttk::style {
             ttk::style map Link.TButton -foreground {active blue disabled gray}
             list [ttk::style map Link.TButton -foreground] [ttk::style lookup Link.TButton -foreground disabled]
         } {{active blue disabled gray} gray}
-        error {ttk::style map Bad.TButton -foreground {bogus blue}} {Invalid state name bogus} NONE
+        error {ttk::style map Bad.TButton -foreground {bogus blue}} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::style map Bad.TButton -foreground {active}} {State map must have an even number of elements} NONE
     }
     subcommand lookup {

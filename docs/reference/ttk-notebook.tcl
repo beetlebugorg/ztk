@@ -357,7 +357,7 @@ command ttk::notebook {
             .tnbsx3 state $undo
             .tnbsx3 instate readonly
         } 0
-        error {ttk::notebook .tnbsx4; .tnbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::notebook .tnbsx4; .tnbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::notebook .tnbsx5; .tnbsx5 state a b} {wrong # args: should be ".tnbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -378,7 +378,7 @@ command ttk::notebook {
             .tnbis2 instate !disabled {list ok}
         } ok
         error {ttk::notebook .tnbis3; .tnbis3 instate} {wrong # args: should be ".tnbis3 instate state-spec ?script?"} NONE
-        error {ttk::notebook .tnbis4; .tnbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::notebook .tnbis4; .tnbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

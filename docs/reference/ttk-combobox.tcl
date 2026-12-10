@@ -505,8 +505,8 @@ command ttk::combobox {
             .tcbcu2 set purple
             .tcbcu2 current
         } -1
-        error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {Index 5 out of range} NONE
-        error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} NONE
+        error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {Index 5 out of range} {TTK COMBOBOX IDX_RANGE}
+        error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} {TTK COMBOBOX IDX_VALUE}
         error {ttk::combobox .tcbcu5; .tcbcu5 current 1 2} {wrong # args: should be ".tcbcu5 current ?newIndex?"} NONE
     }
     subcommand delete {
@@ -702,7 +702,7 @@ command ttk::combobox {
             .tcbsx3 state $undo
             .tcbsx3 instate readonly
         } 0
-        error {ttk::combobox .tcbsx4; .tcbsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::combobox .tcbsx4; .tcbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::combobox .tcbsx5; .tcbsx5 state a b} {wrong # args: should be ".tcbsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -723,7 +723,7 @@ command ttk::combobox {
             .tcbis2 instate !disabled {list ok}
         } ok
         error {ttk::combobox .tcbis3; .tcbis3 instate} {wrong # args: should be ".tcbis3 instate state-spec ?script?"} NONE
-        error {ttk::combobox .tcbis4; .tcbis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::combobox .tcbis4; .tcbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

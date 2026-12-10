@@ -217,7 +217,7 @@ command ttk::frame {
             .tfsx3 state $undo
             .tfsx3 instate readonly
         } 0
-        error {ttk::frame .tfsx4; .tfsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::frame .tfsx4; .tfsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::frame .tfsx5; .tfsx5 state a b} {wrong # args: should be ".tfsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -238,7 +238,7 @@ command ttk::frame {
             .tfis2 instate !disabled {list ok}
         } ok
         error {ttk::frame .tfis3; .tfis3 instate} {wrong # args: should be ".tfis3 instate state-spec ?script?"} NONE
-        error {ttk::frame .tfis4; .tfis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::frame .tfis4; .tfis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}

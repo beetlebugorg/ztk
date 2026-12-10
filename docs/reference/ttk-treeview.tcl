@@ -751,7 +751,7 @@ command ttk::treeview {
             .ttvsx3 state $undo
             .ttvsx3 instate readonly
         } 0
-        error {ttk::treeview .ttvsx4; .ttvsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::treeview .ttvsx4; .ttvsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::treeview .ttvsx5; .ttvsx5 state a b} {wrong # args: should be ".ttvsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -772,7 +772,7 @@ command ttk::treeview {
             .ttvis2 instate !disabled {list ok}
         } ok
         error {ttk::treeview .ttvis3; .ttvis3 instate} {wrong # args: should be ".ttvis3 instate state-spec ?script?"} NONE
-        error {ttk::treeview .ttvis4; .ttvis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::treeview .ttvis4; .ttvis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

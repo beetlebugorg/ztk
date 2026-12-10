@@ -324,7 +324,7 @@ command ttk::scale {
             .tscsx3 state $undo
             .tscsx3 instate readonly
         } 0
-        error {ttk::scale .tscsx4; .tscsx4 state bogus} {Invalid state name bogus} NONE
+        error {ttk::scale .tscsx4; .tscsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
         error {ttk::scale .tscsx5; .tscsx5 state a b} {wrong # args: should be ".tscsx5 state state-spec"} NONE
     }
     subcommand instate {
@@ -345,7 +345,7 @@ command ttk::scale {
             .tscis2 instate !disabled {list ok}
         } ok
         error {ttk::scale .tscis3; .tscis3 instate} {wrong # args: should be ".tscis3 instate state-spec ?script?"} NONE
-        error {ttk::scale .tscis4; .tscis4 instate bogus} {Invalid state name bogus} NONE
+        error {ttk::scale .tscis4; .tscis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}
