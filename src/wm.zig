@@ -670,12 +670,21 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         return .{ .str = windowingSystem() };
     }
     if (eq(sub, "scaling")) {
-        if (argv.len == 2) return .{ .double = app.scaling };
-        if (argv.len != 3) return it.wrongArgs("tk scaling ?-displayof window? ?factor?");
-        const text = try it.str(argv[2]);
+        // `tk scaling ?-displayof window? ?factor?`: a factor out of the
+        // range of a screen goes to the nearest end, as in wish.
+        var rest = argv[2..];
+        if (rest.len > 0 and eq(try it.str(rest[0]), "-displayof")) {
+            if (rest.len < 2) return it.fail("value for \"-displayof\" missing", .{});
+            const path = try it.str(rest[1]);
+            if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+            rest = rest[2..];
+        }
+        if (rest.len == 0) return .{ .double = app.scaling };
+        if (rest.len != 1) return it.wrongArgs("tk scaling ?-displayof window? ?factor?");
+        const text = try it.str(rest[0]);
         const v = std.fmt.parseFloat(f64, text) catch return it.fail("expected floating-point number but got \"{s}\"", .{text});
-        if (!(v > 0) or v > 100) return it.fail("expected floating-point number but got \"{s}\"", .{text});
-        app.scaling = v;
+        if (std.math.isNan(v)) return it.fail("expected floating-point number but got \"{s}\"", .{text});
+        app.scaling = std.math.clamp(v, 0.01, 100);
         app.styles.generation +%= 1;
         if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
         return Value.empty;

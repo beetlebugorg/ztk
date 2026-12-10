@@ -1,0 +1,1 @@
+- **`tk` subcommands as in Tk 8.6:** `tk scaling` takes `-displayof` and keeps a factor out of range at the nearest end; `tk useinputmethods` checks its boolean; `tk caret` checks its options and takes a short option name; `tk inactive` gives -1 and checks its words; `winfo interps` gives the name of `tk appname`. `tk.test` goes from 15 to 33 passes.

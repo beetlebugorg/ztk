@@ -555,6 +555,9 @@ proc ::ztk::priv::tk_windowingsystem {args} {
     return [uplevel 1 [list ::ztk::priv::tk_core windowingsystem {*}$args]]
 }
 namespace eval ::tk {
+    # The map has the subcommands of Tk and of ztk. An -unknown handler
+    # for the names of ztk alone would give the error text of wish, but
+    # it stops the compact of the interpreter (ztcl#2140).
     namespace ensemble create -command ::tk -map {
         accessible {::ztk::priv::tk_core accessible}
         appdata {::ztk::priv::tk_core appdata}
@@ -578,26 +581,73 @@ proc ::ztk::priv::tk_appname {args} {
     return $tkstate(appname)
 }
 
+# `?-displayof window?` at the front of ARGS: gives the other words.
+proc ::ztk::priv::tk_displayof {args} {
+    if {[lindex $args 0] ne "-displayof"} { return $args }
+    if {[llength $args] < 2} { return -code error "value for \"-displayof\" missing" }
+    if {![winfo exists [lindex $args 1]]} { return -code error "bad window path name \"[lindex $args 1]\"" }
+    return [lrange $args 2 end]
+}
+
+# `tk inactive`: ztk does not measure the time with no input, so it
+# gives -1, as wish on a system that does not have it.
 proc ::ztk::priv::tk_inactive {args} {
-    if {[lindex $args 0] eq "-displayof"} {set args [lrange $args 2 end]}
-    if {$args eq "reset"} return
-    return 0
+    set args [tk_displayof {*}$args]
+    if {[llength $args] > 1} {
+        return -code error "wrong # args: should be \"tk inactive ?-displayof window? ?reset?\""
+    }
+    if {[llength $args] == 1} {
+        if {[lindex $args 0] ne "reset"} {
+            return -code error "bad option \"[lindex $args 0]\": must be reset"
+        }
+        return
+    }
+    return -1
 }
 
 proc ::ztk::priv::tk_useinputmethods {args} {
     variable tkstate
-    if {[lindex $args 0] eq "-displayof"} {set args [lrange $args 2 end]}
-    if {[llength $args] == 1} {set tkstate(useinputmethods) [expr {!![lindex $args 0]}]}
+    set args [tk_displayof {*}$args]
+    if {[llength $args] > 1} {
+        return -code error "wrong # args: should be \"tk useinputmethods ?-displayof window? ?boolean?\""
+    }
+    if {[llength $args] == 1} {
+        set b [lindex $args 0]
+        if {![string is boolean -strict $b]} { return -code error "expected boolean value but got \"$b\"" }
+        set tkstate(useinputmethods) [expr {!!$b}]
+    }
     return $tkstate(useinputmethods)
 }
 
-proc ::ztk::priv::tk_caret {w args} {
+proc ::ztk::priv::tk_caret {args} {
     variable caret
+    set usage "wrong # args: should be \"tk caret window ?-x x? ?-y y? ?-height height?\""
+    if {[llength $args] == 0} { return -code error $usage }
+    set w [lindex $args 0]
     if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
     if {![info exists caret($w)]} {set caret($w) {-height 0 -x 0 -y 0}}
+    set args [lrange $args 1 end]
     if {[llength $args] == 0} {return $caret($w)}
-    if {[llength $args] == 1} {return [dict get $caret($w) [lindex $args 0]]}
-    foreach {k v} $args {dict set caret($w) $k $v}
+    set opts {}
+    foreach {k -} $args {
+        set full [lsearch -inline -all -glob {-x -y -height} $k*]
+        if {[llength $full] != 1} {
+            return -code error "bad caret option \"$k\": must be -x, -y, or -height"
+        }
+    }
+    # One option: its value.
+    if {[llength $args] == 1} {
+        return [dict get $caret($w) [lsearch -inline -glob {-x -y -height} [lindex $args 0]*]]
+    }
+    if {[llength $args] % 2} { return -code error $usage }
+    foreach {k v} $args { lappend opts [lsearch -inline -glob {-x -y -height} $k*] $v }
+    foreach {k v} $opts {
+        if {![string is integer -strict $v]} {
+            if {[catch {winfo pixels $w $v} px]} { return -code error $px }
+            set v $px
+        }
+        dict set caret($w) $k $v
+    }
     return
 }
 

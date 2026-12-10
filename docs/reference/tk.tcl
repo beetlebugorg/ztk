@@ -53,20 +53,18 @@ command tk {
         description {
             The factor converts points and other units of length to pixels, such as the size of a font in points and a distance such as `1i`. The default is 1.3333333333333333: 96 pixels for each inch. The pixels are logical pixels, and the backend draws each one with the scale of the screen.
 
-            With FACTOR, sets the factor and lays out each widget again. FACTOR must be more than 0 and at most 100.
+            With FACTOR, sets the factor and lays out each widget again. A FACTOR less than 0.01 becomes 0.01, and a FACTOR more than 100 becomes 100. `-displayof` names a window of the display.
         }
         returns {The factor, or an empty string after a change.}
-        difference {`tk scaling -displayof WINDOW` is an error. Tk 8.6.16 accepts the option.}
         difference {The default is 1.3333333333333333 on each platform. Tk 8.6.16 on X11 gets the factor from the size of the screen.}
-        difference {A FACTOR of 0 or less, or more than 100, is an error. Tk 8.6.16 accepts it.}
         example {
             set px [winfo pixels . 1i]
             tk scaling 2.0
             list $px [winfo pixels . 1i] [tk scaling]
         } {96 144 2.0}
         error {tk scaling big} {expected floating-point number but got "big"} NONE
-        error {tk scaling 0} {expected floating-point number but got "0"} NONE
-        error {tk scaling -displayof . 2} {wrong # args: should be "tk scaling ?-displayof window? ?factor?"} {TCL WRONGARGS}
+        error {tk scaling -displayof} {value for "-displayof" missing} NONE
+        error {tk scaling 1 2} {wrong # args: should be "tk scaling ?-displayof window? ?factor?"} {TCL WRONGARGS}
     }
 
     subcommand windowingsystem {
@@ -163,13 +161,14 @@ command tk {
         }
         returns {A dict, a value, or an empty string.}
         difference {The values are stored with no effect. On Tk 8.6.16 they place the window of the input method.}
-        difference {`tk caret` with no window gives a wrong # args message that names `::ztk::priv::tk_caret`. Tk 8.6.16 names `tk caret`.}
         example {tk caret .} {-height 0 -x 0 -y 0}
         example {
             tk caret . -x 10 -y 20 -height 16
             tk caret . -y
         } 20
         error {tk caret .nope} {bad window path name ".nope"} NONE
+        error {tk caret . -size 2} {bad caret option "-size": must be -x, -y, or -height} NONE
+        error {tk caret} {wrong # args: should be "tk caret window ?-x x? ?-y y? ?-height height?"} NONE
     }
 
     subcommand fontchooser {
@@ -205,14 +204,14 @@ command tk {
         synopsis {tk inactive ?-displayof WINDOW? reset}
         summary {Gives the time since the last input of the user.}
         description {
-            In ztk the result is always 0, and `reset` gives an empty string.
+            ztk does not track the time with no input, so the result is -1, as in Tk on a system that does not track it. `reset` gives an empty string.
         }
-        returns {0, or an empty string for `reset`.}
-        difference {The result is 0. Tk 8.6.16 on X11 gives the milliseconds since the last input, or -1 when the system does not track it.}
-        difference {A word other than `reset` is accepted. Tk 8.6.16 gives `bad option`.}
-        example {tk inactive} 0
+        returns {-1, or an empty string for `reset`.}
+        difference {The result is -1. Tk 8.6.16 on X11 gives the milliseconds since the last input.}
+        example {tk inactive} -1
         example {tk inactive reset} {}
-        noerrors {ztk accepts each word.}
+        error {tk inactive now} {bad option "now": must be reset} NONE
+        error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} NONE
     }
 
     subcommand useinputmethods {
@@ -225,8 +224,6 @@ command tk {
         difference {The flag is stored with no effect, and it is 0 at the start. On Tk 8.6.16 on X11 it is 1 when the display has an input method, and it turns the input method on and off.}
         example {tk useinputmethods} 0
         example {tk useinputmethods yes} 1
-        difference {A value that is not a boolean gives the error of an `expr` operator, such as `cannot use non-numeric string "maybe" as operand of "!"`. Tk 8.6.16 gives `expected boolean value but got "maybe"`.}
-        error {tk useinputmethods maybe} {cannot use non-numeric string "maybe" as operand of "!"} {ARITH DOMAIN {non-numeric string}} -tcl 9.1
-        error {tk useinputmethods maybe} {can't use non-numeric string as operand of "!"} {ARITH DOMAIN {non-numeric string}} -tcl 8.6
+        error {tk useinputmethods maybe} {expected boolean value but got "maybe"} NONE
     }
 }
