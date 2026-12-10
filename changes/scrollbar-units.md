@@ -1,0 +1,1 @@
+- **The scrollbar follows Tk in `set`, `fraction`, `delta`, and `identify`**: the four integers of the old `set` are clamped as in Tk, `fraction` and `delta` divide by the length of the trough less 1, and the border across the scrollbar is no element. scrollbar.test passes 128 of its tests (123 before).

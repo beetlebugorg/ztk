@@ -199,6 +199,9 @@ fn identify(w: *const Widget, x: i32, y: i32) Element {
     const d = data(w);
     const p: f64 = @floatFromInt(alongOf(w, x, y) - g.start);
     if (p < 0 or p >= @as(f64, @floatFromInt(g.len))) return .none;
+    // The border and the highlight across the scrollbar are no element.
+    const q = (if (horizontal(w)) y else x) - g.start;
+    if (q < 0 or q >= g.across) return .none;
     const t = thumb(g, d.first, d.last);
     if (p < t[0]) return .trough1;
     if (p < t[1]) return .slider;
@@ -209,7 +212,15 @@ fn fractionAt(w: *const Widget, x: i32, y: i32) f64 {
     const g = geo(w);
     if (g.len <= 0) return 0.5;
     const p: f64 = @floatFromInt(alongOf(w, x, y) - g.start);
-    return std.math.clamp(p / @as(f64, @floatFromInt(g.len)), 0, 1);
+    return std.math.clamp(p / troughSpan(w, g), 0, 1);
+}
+
+/// The pixels of the trough that a fraction of 1 spans: Tk divides by
+/// the length of the trough less 1 for the classic scrollbar, so the
+/// middle pixel of a trough of an odd length is at 0.5.
+fn troughSpan(w: *const Widget, g: Geo) f64 {
+    const n = if (w.class.ttk or g.len <= 1) g.len else g.len - 1;
+    return @floatFromInt(@max(n, 1));
 }
 
 // ---- Paint ----
@@ -422,6 +433,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 6) {
             var o: [4]i64 = undefined;
             for (0..4) |k| o[k] = try it.int(argv[2 + k]);
+            // As in Tk, the counts are 0 at least, the first unit is in the
+            // document, and the last unit is from the first to the end.
+            o[0] = @max(o[0], 0);
+            o[1] = @max(o[1], 0);
+            o[2] = std.math.clamp(o[2], 0, o[0]);
+            o[3] = std.math.clamp(o[3], o[2], o[0]);
             d.old = o;
             const total: f64 = @floatFromInt(@max(o[0], 1));
             setFractions(w, @as(f64, @floatFromInt(o[2])) / total, @as(f64, @floatFromInt(o[3] + 1)) / total, true);
@@ -452,7 +469,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const dy = try coord(it, argv[3]);
         const g = geo(w);
         const n: f64 = @floatFromInt(if (horizontal(w)) dx else dy);
-        return .{ .str = try options.formatDouble(a, if (g.len > 0) n / @as(f64, @floatFromInt(g.len)) else 0) };
+        return .{ .str = try options.formatDouble(a, if (g.len > 0) n / troughSpan(w, g) else 0) };
     }
     if (std.mem.eql(u8, sub, "identify")) {
         if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});

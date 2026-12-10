@@ -1134,16 +1134,11 @@ scrollbar.test	fail	scrollbar-3.36	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.37	1	internals	a C test command of the Tk test binary
 scrollbar.test	fail	scrollbar-3.38	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.39	1	internals	a C test command of the Tk test binary
-scrollbar.test	fail	scrollbar-3.41	1	bug	a difference from wish with no rule
 scrollbar.test	fail	scrollbar-3.42	1	bug	a difference from wish with no rule
 scrollbar.test	fail	scrollbar-3.50.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.50.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	fail	scrollbar-3.54.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-3.54.2	1	platform	a constraint of Windows or Aqua
-scrollbar.test	fail	scrollbar-3.68	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.69	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-3.70	1	bug	a difference from wish with no rule
-scrollbar.test	fail	scrollbar-6.4	1	bug	a difference from wish with no rule
 scrollbar.test	fail	scrollbar-6.11.1	1	bug	a difference from wish with no rule
 scrollbar.test	skip	scrollbar-6.11.2	1	platform	a constraint of Windows or Aqua
 scrollbar.test	fail	scrollbar-6.12.1	1	bug	a difference from wish with no rule

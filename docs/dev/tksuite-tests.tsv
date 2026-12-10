@@ -5890,7 +5890,7 @@ scrollbar.test	fail	scrollbar-3.36	code 0/0,2: 0.911458 | want: 0.976048
 scrollbar.test	skip	scrollbar-3.37	testmetrics
 scrollbar.test	fail	scrollbar-3.38	code 0/0,2: 0.90625 | want: 0.97006
 scrollbar.test	skip	scrollbar-3.39	testmetrics
-scrollbar.test	fail	scrollbar-3.41	code 0/0,2: 0.497462 | want: 0.5
+scrollbar.test	pass	scrollbar-3.41	
 scrollbar.test	fail	scrollbar-3.42	code 0/0,2: 1 | want: 0
 scrollbar.test	pass	scrollbar-3.43	
 scrollbar.test	pass	scrollbar-3.44	
@@ -5918,9 +5918,9 @@ scrollbar.test	pass	scrollbar-3.64
 scrollbar.test	pass	scrollbar-3.65	
 scrollbar.test	pass	scrollbar-3.66	
 scrollbar.test	pass	scrollbar-3.67	
-scrollbar.test	fail	scrollbar-3.68	code 0/0,2: -10 50 20 30 | want: 0 50 0 0
-scrollbar.test	fail	scrollbar-3.69	code 0/0,2: 100 -10 20 30 | want: 100 0 20 30
-scrollbar.test	fail	scrollbar-3.70	code 0/0,2: 100 50 30 20 | want: 100 50 30 30
+scrollbar.test	pass	scrollbar-3.68	
+scrollbar.test	pass	scrollbar-3.69	
+scrollbar.test	pass	scrollbar-3.70	
 scrollbar.test	pass	scrollbar-3.71	
 scrollbar.test	pass	scrollbar-3.72	
 scrollbar.test	pass	scrollbar-3.73	
@@ -5929,7 +5929,7 @@ scrollbar.test	pass	scrollbar-4.1
 scrollbar.test	pass	scrollbar-5.1	
 scrollbar.test	pass	scrollbar-6.1	
 scrollbar.test	pass	scrollbar-6.3	
-scrollbar.test	fail	scrollbar-6.4	code 0/0,2: trough2 | want: 
+scrollbar.test	pass	scrollbar-6.4	
 scrollbar.test	pass	scrollbar-6.6	
 scrollbar.test	pass	scrollbar-6.7	
 scrollbar.test	pass	scrollbar-6.8	
