@@ -233,6 +233,9 @@ pub const App = struct {
     wm: wm_mod.State = .{},
     /// The count of the moves of `wm.restackTop`.
     stack_count: i64 = 0,
+    /// The count of the scripts that ran before for the event of the
+    /// binding that runs now: `%M`.
+    bind_matched: u32 = 0,
     bindings: bind.Table,
     /// The last events, for the sequences of `bind`.
     history: bind.History = .{},

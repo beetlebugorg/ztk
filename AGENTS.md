@@ -71,7 +71,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/x11-clipboard.sh [ztk]` | Copies text between two `ztk` on a private Xvfb through the `CLIPBOARD` selection: a short text, and 1,000,000 characters with `INCR`. |
 | `tests/x11-icon.sh [ztk]` | Runs `wm iconphoto` on a private Xvfb and compares `_NET_WM_ICON` with the photos. It needs `xprop`. |
 | `ZTK_WAYLAND_DEBUG=1 zig-out/bin/ztk script.tcl` | Prints each Wayland event to stderr: the interface number, the object, and the opcode. |
-| `tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/platform/wl/keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
+| `tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/base/x11keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
 | `node tools/web-bench.mjs [--cpu] A.wasm [B.wasm ...]` | Times one frame of the web build in five scenes (hover, scroll, typing, canvas, resize), with the median, the 95th percentile, and the mean. Two files give the ratio of each to the first. |
 | `tclsh tools/flex-resize.tcl [ztk] [N ...]` | Times 300 resizes of a real X11 window on a private Xvfb with N widgets under `flex` and under `grid` (`bench/flex-resize.tcl`). `zig build bench -- flex` runs the same window headless. |
 | `tclsh tools/resize-frame.tcl BACKEND [ztk] [N ...]` | Times 300 resizes of the window of `bench/resize.tcl` with N widgets under `grid` and `pack`, on a private Xvfb (`x11`) or a private headless sway (`wayland-cpu`, `wayland-vulkan`). It prints the time of `update` and each stage of `ZTK_FRAME_STATS`, with the draw of the render thread. `PERF=1` records `perf record -e cycles:u`. |

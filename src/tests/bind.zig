@@ -89,11 +89,12 @@ test "bind-subst: the fields of a press" {
     const out2 = try bind.substitute(t.allocator, "%k %K %w %d %Z", &ev);
     defer t.allocator.free(out2);
     try t.expectEqualStrings("?? ?? ?? ?? Z", out2);
-    // A path with a space is quoted as a list element.
+    // A field with a space is one word with a backslash and no braces, as
+    // Tk quotes it, so it reads the same in a word in double quotes.
     var ev2: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .data = "a b" };
     const out3 = try bind.substitute(t.allocator, "%d", &ev2);
     defer t.allocator.free(out3);
-    try t.expectEqualStrings("{a b}", out3);
+    try t.expectEqualStrings("a\\ b", out3);
 }
 
 test "bind: the tags run in order, and break stops them" {
@@ -485,8 +486,10 @@ test "bind: the event TouchpadScroll of Tk 9.0 is a known event type" {
     try t.expectEqualStrings("<TouchpadScroll>", try h.eval("bind ."));
     try t.expectEqualStrings("", try h.eval("bind . <Shift-TouchpadScroll> {set x 1}; bind all <TouchpadScroll> {set y 1}"));
     try t.expectEqualStrings("<TouchpadScroll> <Shift-TouchpadScroll>", try h.eval("lsort -decreasing [bind .]"));
-    // A name that is no event type still has the error.
-    try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {}"));
+    // A name that is no event type still has the error. With an empty
+    // script, the delete of a bad pattern gives no error, as in Tk.
+    try t.expectEqualStrings("bad event type or keysym \"TouchpadScrol\"", try h.evalError("bind . <TouchpadScrol> {set x 1}"));
+    try t.expectEqualStrings("", try h.eval("bind . <TouchpadScrol> {}"));
 }
 
 test "bind-focus: the keyboard moves between toplevels and each keeps its focus" {

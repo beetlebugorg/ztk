@@ -21,7 +21,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
-const keysyms = @import("keysyms.zig");
+const keysyms = @import("../../base/x11keysyms.zig");
 
 /// The real modifiers, in the order of their bits.
 pub const real_names = [_][]const u8{ "Shift", "Lock", "Control", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5" };
