@@ -257,7 +257,7 @@ pub const UIKit = struct {
     }
 
     pub fn platform(a: *UIKit) Platform {
-        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data, .documents = a.documents, .file_dialogs = .{ .save = false, .folder = false } };
+        return .{ .ptr = a, .vtable = &vtable, .live = true, .thread_safe_draw = true, .touch = true, .app_data = a.app_data, .documents = a.documents, .file_dialogs = .{ .save = false } };
     }
 
     // ---- Zoom and orientation ----
@@ -389,8 +389,12 @@ pub const UIKit = struct {
 
     fn vFileDialog(ptr: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
         const a = self(ptr);
-        if (opts.kind != .open) return null;
-        return dialogs.openFiles(gpa, dialogWindow(a, opts.parent) orelse return null, a.app_data, opts);
+        const window = dialogWindow(a, opts.parent) orelse return null;
+        return switch (opts.kind) {
+            .open => dialogs.openFiles(gpa, window, a.app_data, opts),
+            .folder => dialogs.chooseFolder(gpa, window, a.app_data, opts),
+            .save => null,
+        };
     }
 
     fn vColorDialog(ptr: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?geom.Color {

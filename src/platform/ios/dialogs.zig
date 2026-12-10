@@ -26,15 +26,23 @@
 //!   Its delegate, of the class `ZtkDocDelegate`, hears the pick or the
 //!   cancel. Each file goes into a new folder of `ztk-files` of the app
 //!   data with its own name, so two files with one name stay apart. A
-//!   save needs a path before the script writes the file, and a folder
-//!   of the Files app is out of the root of the file commands, so
-//!   `tk_getSaveFile` and `tk_chooseDirectory` stay the dialogs that ztk
-//!   draws (`Platform.file_dialogs`).
+//!   save needs a path before the script writes the file, so
+//!   `tk_getSaveFile` stays the dialog that ztk draws
+//!   (`Platform.file_dialogs`).
+//! - `tk_chooseDirectory` is a `UIDocumentPickerViewController` for the
+//!   type `public.folder` (ztk#2150). iOS gives no copy of a folder, so
+//!   the picker opens the folder in place, and the app gets a
+//!   security-scoped URL. With that access open, `copyItemAtURL` copies
+//!   the folder, with its files and its subfolders and their names, into
+//!   a new folder of `ztk-files`, and the access closes. A folder of the
+//!   Files app is out of the root of the file commands, so the script
+//!   gets the path of the copy.
 //!
 //! `ZTK_TEST_MODAL` of the environment closes each dialog after a second
 //! with an answer, for the tests and the pictures: a button name such as
 //! `yes` for a message box, a color `#RRGGBB` for the color picker, and
-//! names of files of the app data, separated by commas, for an open.
+//! names of files of the app data, separated by commas, for an open, and
+//! the name of a folder of the app data for `tk_chooseDirectory`.
 //! `ZTK_TEST_MODAL_WAIT` sets the seconds, such as 4 for a picture.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -269,6 +277,63 @@ pub fn openFiles(gpa: std.mem.Allocator, window: Id, root: []const u8, opts: *co
         return null;
     }
     return .{ .paths = out.toOwnedSlice(gpa) catch return null };
+}
+
+/// Runs the document picker of a folder to its end. Gives the path of the
+/// host of the copy of the folder in `root`, or null for a cancel or a
+/// failed copy.
+pub fn chooseFolder(gpa: std.mem.Allocator, window: Id, root: []const u8, _: *const plat.FileDialog) ?plat.FileDialogResult {
+    const pool = objc.Pool.push();
+    defer pool.pop();
+    const cls = objc.class("UIDocumentPickerViewController") orelse return null;
+    const types = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableArray").?, "array", .{});
+    const folder_id = objc.nsString("public.folder");
+    defer objc.release(folder_id);
+    const folder_type = objc.call(fn (Class, Sel, Id) callconv(.c) ?Id, objc.class("UTType").?, "typeWithIdentifier:", .{folder_id}) orelse return null;
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, types, "addObject:", .{folder_type});
+    const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
+    // asCopy false: iOS copies no folder, and opens it in place.
+    const picker = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, alloc, "initForOpeningContentTypes:asCopy:", .{ types, false });
+    defer objc.release(picker);
+    objc.call(fn (Id, Sel, bool) callconv(.c) void, picker, "setAllowsMultipleSelection:", .{false});
+    var wait: Wait = .{};
+    const delegate = objc.new(docDelegateClass());
+    defer objc.release(delegate);
+    objc.setData(delegate, &wait);
+    objc.call(fn (Id, Sel, Id) callconv(.c) void, picker, "setDelegate:", .{delegate});
+    defer objc.call(fn (Id, Sel, ?Id) callconv(.c) void, picker, "setDelegate:", .{null});
+    alert.present(window, picker);
+    const test_answer = testAnswer();
+    run(&wait, test_answer != null, picker);
+    defer if (wait.urls) |u| objc.release(u);
+    const urls = if (test_answer) |name| blk: {
+        if (!wait.done) alert.dismiss(picker, false);
+        break :blk testURLs(root, name) orelse return null;
+    } else wait.urls orelse return null;
+    if (objc.call(fn (Id, Sel) callconv(.c) usize, urls, "count", .{}) == 0) return null;
+    const url = objc.call(fn (Id, Sel, usize) callconv(.c) Id, urls, "objectAtIndex:", .{0});
+    const dest = copyFolder(root, url) orelse return null;
+    const path = gpa.dupe(u8, objc.utf8(objc.call(fn (Id, Sel) callconv(.c) Id, dest, "path", .{}))) catch return null;
+    const list = gpa.alloc([]u8, 1) catch {
+        gpa.free(path);
+        return null;
+    };
+    list[0] = path;
+    return .{ .paths = list };
+}
+
+/// Copies the folder of `url`, with its files and subfolders, into a new
+/// folder of `ztk-files` in `root`, with the security-scoped access of
+/// the URL open during the copy. Gives the URL of the copy, or null.
+fn copyFolder(root: []const u8, url: Id) ?Id {
+    const scoped = objc.call(fn (Id, Sel) callconv(.c) bool, url, "startAccessingSecurityScopedResource", .{});
+    defer if (scoped) objc.call(fn (Id, Sel) callconv(.c) void, url, "stopAccessingSecurityScopedResource", .{});
+    const dir = newFolder(root) orelse return null;
+    const fm = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSFileManager").?, "defaultManager", .{});
+    const name = objc.call(fn (Id, Sel) callconv(.c) Id, url, "lastPathComponent", .{});
+    const dest = objc.call(fn (Id, Sel, Id, bool) callconv(.c) Id, dir, "URLByAppendingPathComponent:isDirectory:", .{ name, true });
+    if (!objc.call(fn (Id, Sel, Id, Id, ?*anyopaque) callconv(.c) bool, fm, "copyItemAtURL:toURL:error:", .{ url, dest, null })) return null;
+    return dest;
 }
 
 /// The types of the picker: the `UTType` of each extension of the
