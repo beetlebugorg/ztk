@@ -1,0 +1,2 @@
+- **A ttk entry sets the state `invalid` as in Tk:** `validate` runs `-validatecommand` in each mode, sets `invalid` when it gives false and clears it when it gives true, and gives the error of the script. A focus validation sets and clears `invalid` too. An edit of the entry in its own validation script makes no new validation, and `-validate` stays on.
+- **`focus` gives FocusIn and FocusOut at the next pass of the event loop, as in Tk:** a binding of `<FocusIn>` runs after the `focus` command returns, at `update` or `vwait`, not inside it.

@@ -1,6 +1,8 @@
 //! The keyboard focus. The App has one `Focus` for `.`. `current` is a
-//! pointer, so a key event does not search the tree. `set` sends
-//! FocusOut and FocusIn and changes the `focus` state bits. The window
+//! pointer, so a key event does not search the tree. `set` changes the
+//! `focus` state bits and puts FocusOut and FocusIn on a queue that the
+//! next pass of the loop gives, as the X server gives them to Tk after
+//! the command returns. The window
 //! that loses the keyboard keeps `current`, clears the `focus` bit, and
 //! gets the `background` bit on the toplevel. When the keyboard moves to
 //! the window of another toplevel, the focus goes to the last widget with
@@ -37,6 +39,34 @@ fn send(app: *App, t: bind.EventType, w: *Widget) void {
     bind.deliver(app, &ev);
 }
 
+/// A FocusOut or FocusIn for the next pass of the loop (`App.focus_queue`).
+pub const Queued = struct { type: bind.EventType, path: []u8 };
+
+/// Puts the event on the queue of the next pass. With no memory, it
+/// goes now.
+fn post(app: *App, t: bind.EventType, w: *Widget) void {
+    const path = app.gpa.dupe(u8, w.path) catch return send(app, t, w);
+    app.focus_queue.append(app.gpa, .{ .type = t, .path = path }) catch {
+        app.gpa.free(path);
+        send(app, t, w);
+    };
+}
+
+/// Gives the events of the queue, in order. An event of a widget that is
+/// gone is dropped. The events that a binding queues wait for the next
+/// pass.
+pub fn runQueued(app: *App) void {
+    const n = app.focus_queue.items.len;
+    if (n == 0) return;
+    const items = app.gpa.dupe(Queued, app.focus_queue.items) catch return;
+    defer app.gpa.free(items);
+    app.focus_queue.replaceRangeAssumeCapacity(0, n, &.{});
+    for (items) |e| {
+        defer app.gpa.free(e.path);
+        if (app.find(e.path)) |w| send(app, e.type, w);
+    }
+}
+
 /// Gives the focus to a widget. Sends FocusOut and FocusIn and changes
 /// the state bits. Without the keyboard it only stores the widget.
 pub fn set(app: *App, w: ?*Widget) void {
@@ -66,14 +96,14 @@ pub fn set(app: *App, w: ?*Widget) void {
         if (o.alive()) {
             o.state.focus = false;
             markStyle(o);
-            send(app, .focus_out, o);
+            post(app, .focus_out, o);
         }
     }
     if (w) |n| {
         if (n.alive() and f.current == n) {
             n.state.focus = true;
             markStyle(n);
-            send(app, .focus_in, n);
+            post(app, .focus_in, n);
             // The screen readers of the system follow the focus.
             if (n.alive()) if (app.winOf(n.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(n.path));
         }

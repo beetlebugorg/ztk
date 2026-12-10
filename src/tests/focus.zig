@@ -35,7 +35,8 @@ test "focus: events and the state bit" {
     try setup(&h);
     defer h.deinit();
     _ = try h.eval("bind .a <FocusOut> {lappend log out-a}; bind .a <FocusIn> {lappend log in-a}; bind .b <FocusIn> {lappend log in-b}");
-    _ = try h.eval("focus .a; focus .b");
+    // The events go at the next pass of the loop, as in Tk.
+    _ = try h.eval("focus .a; focus .b; update");
     try t.expectEqualStrings("in-a out-a in-b", try log(&h));
     _ = try h.eval("ztk::style add {Frame:focus { background-color: #123456 }}");
     var buf: [7]u8 = undefined;
@@ -96,7 +97,7 @@ test "focus: the window loses and gets the keyboard" {
     var h: Harness = undefined;
     try setup(&h);
     defer h.deinit();
-    _ = try h.eval("focus .b; bind .b <FocusIn> {lappend log in}");
+    _ = try h.eval("focus .b; update; bind .b <FocusIn> {lappend log in}");
     h.head.setFocused(h.win, false);
     try h.update();
     try t.expectEqualStrings("", try h.eval("focus"));
