@@ -29,6 +29,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
     const app = w.app;
     const name = try it.str(args[0]);
+    @import("../tkicons.zig").ensure(app, name);
     const photo = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
     const sub: u32 = if (args.len >= 2) try factor(it, args[1]) else 1;
     const zoom: u32 = if (args.len >= 3) try factor(it, args[2]) else 1;

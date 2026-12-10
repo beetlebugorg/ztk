@@ -1,0 +1,2 @@
+- **`ztk::draw render`:** `ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?` draws a picture into a photo image with the CPU renderer.
+- **Tk icon images:** the images `::tk::icons::error`, `information`, `question`, and `warning` exist for scripts that show them. ztk draws each one the first time a script names it, and `image names` lists all four, as in wish.

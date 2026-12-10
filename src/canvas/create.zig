@@ -44,7 +44,9 @@ const NameCheck = struct {
 
     fn image(ctx: *anyopaque, name: []const u8) bool {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
-        return c.any or c.w.app.images.find(name) != null;
+        if (c.any) return true;
+        @import("../tkicons.zig").ensure(c.w.app, name);
+        return c.w.app.images.find(name) != null;
     }
 
     /// A built-in name is good. An `@file` name is good when the store

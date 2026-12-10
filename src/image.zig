@@ -938,6 +938,27 @@ fn setPx(p: *Photo, x: i64, y: i64, c: geom.Color) void {
 }
 
 /// `image create|delete|height|inuse|names|type|types|width`.
+/// Adds a photo with the name `name` (from `app.gpa`) and the RGBA pixels
+/// `px` (from `pixelGpa`), `w` by `h`, and its command. The photo owns
+/// both. The name has no photo yet.
+pub fn addPhoto(app: *App, name: []u8, w: u32, h: u32, px: []u8) !void {
+    const gpa = app.gpa;
+    const it = app.it;
+    const reg = &app.images;
+    try reg.list.ensureUnusedCapacity(gpa, 1);
+    const cmd_name = try it.alloc().dupe(u8, key(name));
+    const p = try gpa.create(Photo);
+    reg.serials +%= 1;
+    p.* = .{ .name = name, .serial = reg.serials, .width = w, .height = h, .pixels = px };
+    reg.list.appendAssumeCapacity(p);
+    it.register(cmd_name, cmdPhoto) catch |e| {
+        _ = reg.list.pop();
+        gpa.destroy(p);
+        return e;
+    };
+    changed(app, p);
+}
+
 pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
@@ -1000,6 +1021,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (std.mem.eql(u8, sub, "delete")) {
         for (argv[2..]) |v| {
             const n = try it.str(v);
+            @import("tkicons.zig").ensure(app, n);
             const i = reg.index(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
             const p = reg.list.items[i];
             _ = it.commands.remove(key(p.name));
@@ -1013,6 +1035,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "names")) {
+        // The Tk icons are in the list, as in wish.
+        @import("tkicons.zig").ensureAll(app);
         if (argv.len != 2) return it.wrongArgs("image names");
         const items = try a.alloc(Value, reg.list.items.len);
         for (reg.list.items, items) |p, *s| s.* = .{ .str = try a.dupe(u8, p.name) };
@@ -1026,6 +1050,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     for (one) |o| if (std.mem.eql(u8, sub, o)) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"image {s} name\"", .{o});
         const n = try it.str(argv[2]);
+        @import("tkicons.zig").ensure(app, n);
         const p = reg.find(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };

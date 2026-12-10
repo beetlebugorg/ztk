@@ -45,8 +45,8 @@ fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
     return app.picture(name);
 }
 
-const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|names|info ?arg ...?";
-const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, names, or info";
+const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|names|info ?arg ...?";
+const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, names, or info";
 
 pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -60,7 +60,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (app.pictures.keys(), out) |k, *o| o.* = .{ .str = try al.dupe(u8, k) };
         return ztcl.value.newList(al, out);
     }
-    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "info" };
+    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "info" };
     for (subs) |x| {
         if (std.mem.eql(u8, sub, x)) break;
     } else return it.fail(bad_sub, .{sub});
@@ -101,6 +101,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         };
         return ztcl.value.newList(al, &items);
     }
+    if (std.mem.eql(u8, sub, "render")) return cmdRender(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "rect")) return cmdRect(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "text")) return cmdText(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "image")) return cmdImage(it, app, pic, argv);
@@ -269,6 +270,60 @@ fn cmdText(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value)
     }
     try pic.text(app.gpa, x, y, text, st);
     repaint(app);
+    return Value.empty;
+}
+
+/// Draws `pic` with the CPU renderer into an image of `w` by `h` units at
+/// `scale` pixels for each unit. Gives the pixels as straight RGBA, rows
+/// from the top, from `image.pixelGpa`; the caller owns them. The area is
+/// clear where the picture draws nothing.
+pub fn renderPixels(app: *App, pic: *draw.Picture, w: u32, h: u32, scale: f32) ![]u8 {
+    const wpx: u32 = @intFromFloat(@ceil(@as(f32, @floatFromInt(w)) * scale));
+    const hpx: u32 = @intFromFloat(@ceil(@as(f32, @floatFromInt(h)) * scale));
+    const gpa = app.gpa;
+    var sc: scene.Scene = .{};
+    defer sc.deinit(gpa);
+    sc.reset(wpx, hpx);
+    sc.clear = .{ 0, 0, 0, 0 };
+    var b = scene.Builder.init(gpa, &sc, 1);
+    const r = res(app);
+    try b.pictureWith(pic, draw.Mat.scale(scale, scale), &r);
+    const px = try @import("image.zig").pixelGpa(app).alloc(u8, @as(usize, wpx) * hpx * 4);
+    var img: @import("render/renderer.zig").Image = .{ .width = wpx, .height = hpx, .pixels = px };
+    @import("render/cpu.zig").render(&sc, &app.atlas, &img);
+    // The renderer gives premultiplied alpha on a clear target; a photo
+    // keeps straight alpha.
+    var i: usize = 0;
+    while (i < px.len) : (i += 4) {
+        const a = px[i + 3];
+        if (a == 0 or a == 255) continue;
+        for (0..3) |k| px[i + k] = @intCast(@min(255, (@as(u32, px[i + k]) * 255 + a / 2) / a));
+    }
+    return px;
+}
+
+/// `ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?`: puts the picture
+/// into the photo, which gets WIDTH by HEIGHT units at N pixels each.
+fn cmdRender(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?";
+    if (argv.len != 6 and argv.len != 8) return it.wrongArgs(use);
+    const image = @import("image.zig");
+    const name = try it.str(argv[3]);
+    const ph = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
+    if (!ph.isPhoto()) return it.fail("image \"{s}\" is not a photo", .{name});
+    const w = try it.int(argv[4]);
+    const h = try it.int(argv[5]);
+    if (w < 1 or h < 1 or w > 4096 or h > 4096) return it.fail("the size must be 1 to 4096 units", .{});
+    var scale: i64 = 1;
+    if (argv.len == 8) {
+        const opt = try it.str(argv[6]);
+        if (!std.mem.eql(u8, opt, "-scale")) return it.fail("bad option \"{s}\": must be -scale", .{opt});
+        scale = try it.int(argv[7]);
+        if (scale < 1 or scale > 3) return it.fail("the scale must be 1, 2, or 3", .{});
+    }
+    const s: u32 = @intCast(scale);
+    const px = renderPixels(app, pic, @intCast(w), @intCast(h), @floatFromInt(s)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the picture is too deep to draw", .{});
+    image.replacePixels(app, ph, @as(u32, @intCast(w)) * s, @as(u32, @intCast(h)) * s, px, @intCast(s));
     return Value.empty;
 }
 
