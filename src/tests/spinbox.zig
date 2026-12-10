@@ -232,3 +232,31 @@ test "spinbox: a range with -to below -from gives the error and keeps the old va
     // A good range after the errors.
     try t.expectEqualStrings("-5.0 -1.0", try h.eval(".sp configure -from -5 -to -1; list [.sp cget -from] [.sp cget -to]"));
 }
+
+test "spinbox: the hand over the arrows, the text cursor over the text" {
+    const Cursor = @import("../platform/platform.zig").Cursor;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("spinbox .s -from 0 -to 10; ttk::spinbox .t -from 0 -to 10; pack .s .t; update");
+    for ([_][]const u8{ ".s", ".t" }) |path| {
+        const w = h.app.find(path).?;
+        const x: f32 = @floatFromInt(w.geom.x);
+        const y: f32 = @floatFromInt(w.geom.y);
+        const wd: f32 = @floatFromInt(w.geom.w);
+        h.head.pointerMove(h.win, x + 8, y + 6);
+        try h.update();
+        try t.expectEqual(Cursor.text, h.head.cursor.?);
+        h.head.pointerMove(h.win, x + wd - 6, y + 6);
+        try h.update();
+        try t.expectEqual(Cursor.pointer, h.head.cursor.?);
+    }
+    // A -buttoncursor of the script wins.
+    _ = try h.eval(".s configure -buttoncursor crosshair");
+    const s = h.app.find(".s").?;
+    h.head.pointerMove(h.win, @floatFromInt(s.geom.x + 8), @floatFromInt(s.geom.y + 6));
+    try h.update();
+    h.head.pointerMove(h.win, @floatFromInt(s.geom.x + s.geom.w - 6), @floatFromInt(s.geom.y + 6));
+    try h.update();
+    try t.expectEqual(Cursor.crosshair, h.head.cursor.?);
+}

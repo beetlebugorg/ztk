@@ -101,6 +101,7 @@ pub const spell_specs = [_]Spec{
 const subcommand_list = "bbox, cget, configure, delete, get, icursor, index, insert, scan, selection, validate, or xview";
 
 pub const class: widget.Class = .{
+    .cursor = buttonCursor,
     .command = "entry",
     .tk_class = "Entry",
     .role = "text field",
@@ -277,6 +278,17 @@ fn setColor(w: *const Widget, name: []const u8) ?geom.Color {
 pub fn placeholderColor(w: *const Widget, c: geom.Color) geom.Color {
     if (setColor(w, "-background") == null or w.style.background.a != 255) return c;
     return @import("../style.zig").readableOn(w.style.background, c, 160, 4.5);
+}
+
+/// The pointer over a button of the field (the arrows of a spinbox, the
+/// arrow of a combobox, the clear button): the `-buttoncursor` of a
+/// spinbox when it is set, and else the hand, so that the button reads as
+/// a target to click or tap. Over the text, the `-cursor` option.
+pub fn buttonCursor(w: *const Widget) ?@import("../platform/platform.zig").Cursor {
+    const d = dataOf(@constCast(w));
+    if (d.hover == .none and !d.hover_clear) return null;
+    if (options.maybe(w, "-buttoncursor")) |bc| if (bc.text.len > 0) if (@import("../platform/platform.zig").Cursor.fromTk(bc.text)) |c| return c;
+    return .pointer;
 }
 
 pub fn isNormal(w: *const Widget) bool {
