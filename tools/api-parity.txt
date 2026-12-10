@@ -1,1 +1,1 @@
-widgets 0 options 0 commands 0 tabs 5
+widgets 0 options 0 commands 0 tabs 0 procs 1

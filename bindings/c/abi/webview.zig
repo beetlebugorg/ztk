@@ -133,6 +133,7 @@ pub const ztk_webview_options = extern struct {
     cursor: ?[*:0]const u8 = null,
     set_devtools: bool = false,
     devtools: bool = false,
+    engine: ?[*:0]const u8 = null,
     set_height: bool = false,
     height: i64 = 0,
     html: ?[*:0]const u8 = null,
@@ -171,6 +172,12 @@ fn webview_pairs(ui: *Ui, o: *const ztk_webview_options, h: u64, buf: []Value) z
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-devtools" };
         buf[n + 1] = .{ .int = @intFromBool(o.devtools) };
+        n += 2;
+    }
+    if (o.engine != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-engine" };
+        buf[n + 1] = .{ .str = std.mem.span(o.engine.?) };
         n += 2;
     }
     if (o.set_height) {
@@ -261,6 +268,13 @@ export fn ztk_webview_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 export fn ztk_webview_get_devtools(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-devtools") catch |e| return ui.fail(e);
     out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_webview_get_engine(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-engine") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }
 

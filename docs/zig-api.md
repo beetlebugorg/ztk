@@ -340,6 +340,7 @@ A call in the function that gives a result, such as `GetText`, first runs the ca
 
 The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:
 
+<!-- tabs for: Go, Rust -->
 <!-- tabs -->
 
 <!-- tab: Go -->
@@ -360,6 +361,7 @@ let v = ztk.eval(&["expr", "6 * 7"])?;
 
 `Command` adds a Tcl command that calls a function of the app. The function gets the words after the name, and gives the result or an error. A user script can then call the app, and a panic in the function becomes a Tcl error.
 
+<!-- tabs for: Go, Rust -->
 <!-- tabs -->
 
 <!-- tab: Go -->

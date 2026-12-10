@@ -11,6 +11,7 @@ static ztk_go_str ztk_go_webview_get_background(ztk_ui *ui, ztk_widget w) { ztk_
 static ztk_go_i64 ztk_go_webview_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_webview_get_borderwidth(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_webview_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_webview_get_cursor(ui, w, &r.p, &r.n); return r; }
 static ztk_go_bool ztk_go_webview_get_devtools(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_webview_get_devtools(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_webview_get_engine(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_webview_get_engine(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_webview_get_height(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_webview_get_height(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_webview_get_html(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_webview_get_html(ui, w, &r.p, &r.n); return r; }
 static ztk_go_int ztk_go_webview_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_webview_get_relief(ui, w, &r.v); return r; }
@@ -29,6 +30,7 @@ type WebviewOptions struct {
 	Borderwidth *int
 	Cursor      *string
 	Devtools    *bool
+	Engine      *string
 	Height      *int
 	Html        *string
 	Navigate    func(w Widget, text string)
@@ -63,6 +65,9 @@ func (o WebviewOptions) c(u *App) *C.ztk_webview_options {
 	if o.Devtools != nil {
 		c.set_devtools = true
 		c.devtools = C.bool(*o.Devtools)
+	}
+	if o.Engine != nil {
+		c.engine = ps.str(*o.Engine)
 	}
 	if o.Height != nil {
 		c.set_height = true
@@ -184,6 +189,20 @@ func (x Webview) GetDevtools() (bool, error) {
 	r := C.ztk_go_webview_get_devtools(u.abi(), a)
 	err = u.check(r.rc)
 	return bool(r.v), err
+}
+
+// GetEngine gives the option engine (ztk_webview_get_engine).
+func (x Webview) GetEngine() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_webview_get_engine(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetHeight gives the option height (ztk_webview_get_height).
