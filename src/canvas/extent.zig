@@ -82,6 +82,31 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     return c;
 }
 
+/// The distance from a point (in the frame of the item) to the shown
+/// characters of a text item, as the chunks of a layout in Tk: each line
+/// has a box from its left edge to the end of its last character that is
+/// not a space. A line with no such character has no box. The box holds
+/// pixels, so a point on its right or bottom edge is one pixel away.
+pub fn textDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
+    _ = itemBox(w, item) orelse return std.math.inf(f64);
+    const tc = textLayout(w, item, 1) catch return std.math.inf(f64);
+    const e = item.ex().extent;
+    var best: f64 = std.math.inf(f64);
+    const lh: f64 = @floatFromInt(tc.line_h);
+    for (tc.lines, 0..) |line, li| {
+        const shown = std.mem.trimEnd(u8, line, " ");
+        if (shown.len == 0) continue;
+        const left = e[0] + @import("textedit.zig").lineShift(item, tc, li);
+        const right = left + @as(f64, @floatFromInt(tc.runs[li].caretX(line, shown.len)));
+        const top = e[1] + lh * @as(f64, @floatFromInt(li));
+        // The box holds pixels: its right and bottom edges are outside it.
+        const dx = if (x < left) left - x else if (x >= right) x - right + 1 else 0;
+        const dy = if (y < top) top - y else if (y >= top + lh) y - (top + lh) + 1 else 0;
+        best = @min(best, std.math.hypot(dx, dy));
+    }
+    return best;
+}
+
 pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
     const a = &item.style.attr;
     switch (item.type) {

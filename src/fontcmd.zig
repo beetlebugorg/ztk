@@ -39,6 +39,8 @@ pub const Store = struct {
     /// they stay until the end of the App.
     strings: std.ArrayListUnmanaged([]u8) = .empty,
     next: u32 = 1,
+    /// True while an idle call to send `<<TkWorldChanged>>` waits.
+    world_pending: bool = false,
 
     pub fn deinit(s: *Store, gpa: std.mem.Allocator) void {
         for (s.fonts.keys()) |k| gpa.free(k);
@@ -560,6 +562,24 @@ fn load(app: *App, args: []const Value) ztcl.Error!Value {
 fn changed(app: *App) void {
     app.styles.generation += 1;
     app.requestFrame();
+    // Each widget gets `<<TkWorldChanged>>` with `FontChanged` once the app
+    // is idle, one time for a run of changes.
+    if (app.named_fonts.world_pending) return;
+    _ = app.loop.addNativeIdle(worldChanged, app) catch return;
+    app.named_fonts.world_pending = true;
+}
+
+fn worldChanged(ctx: ?*anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    app.named_fonts.world_pending = false;
+    app.enter();
+    defer app.leave();
+    var list: std.ArrayListUnmanaged(*@import("widget.zig").Widget) = .empty;
+    defer list.deinit(app.gpa);
+    list.ensureTotalCapacity(app.gpa, app.widgets.count()) catch return;
+    var iter = app.widgets.valueIterator();
+    while (iter.next()) |w| list.appendAssumeCapacity(w.*);
+    for (list.items) |w| app.virtualEventData(w, "TkWorldChanged", "FontChanged");
 }
 
 fn eq(a: []const u8, b: []const u8) bool {
