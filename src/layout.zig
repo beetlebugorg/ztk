@@ -48,6 +48,24 @@ pub const Manager = struct {
     shares: bool = false,
 };
 
+/// True when `c` is `w`, or when `c` is inside `w` through the chain of
+/// containers: the container of a window is its manager container
+/// (`-in`) or else its parent, up to a toplevel. Tk walks the same chain
+/// for pack, grid, and place (tkPlace.c ConfigureContent, tkPack.c
+/// PackAfter, tkGrid.c ConfigureContent, and TkGetContainer in tkInt.h).
+pub fn wouldLoop(w: *const Widget, c: *Widget) bool {
+    var x: *Widget = c;
+    while (true) {
+        if (x == w) return true;
+        if (x.isToplevel()) return false;
+        const via: ?*Widget = if (x.manager) |m|
+            (if (m == &place.manager) place.containerWidget(x) else if (m.container_of) |f| f(x) else null)
+        else
+            null;
+        x = via orelse (x.parent orelse return false);
+    }
+}
+
 /// The space that the border and the padding of a container take, in
 /// whole logical pixels. The content goes inside it.
 pub fn insets(c: *Widget) geom.Insets {

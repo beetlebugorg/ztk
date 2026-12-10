@@ -1,0 +1,1 @@
+Make more tests of place.test pass: loop check for pack, grid, and place along the chain of containers, error codes TK GEOMETRY LOOP and HIERARCHY, window lookup order, configure format, ismapped, labelwidget insets, classic labelframe padding.
