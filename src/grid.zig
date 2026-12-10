@@ -548,7 +548,7 @@ pub fn dropCell(s: *Widget) void {
     }
 }
 
-pub const manager: layout.Manager = .{ .name = "grid", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .shares = true };
+pub const manager: layout.Manager = .{ .name = "grid", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .has_foreign = hasForeign, .shares = true };
 
 fn containerWidget(w: *const Widget) ?*Widget {
     const c = cellOf(w) orelse return null;
@@ -1275,4 +1275,10 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
 fn addUnique(list: *std.ArrayListUnmanaged(usize), a: std.mem.Allocator, k: usize) !void {
     for (list.items) |x| if (x == k) return;
     try list.append(a, k);
+}
+
+/// True when the container manages a widget of another parent.
+fn hasForeign(w: *const Widget) bool {
+    for (slavesOf(w)) |s| if (s.parent != w) return true;
+    return false;
 }

@@ -281,7 +281,7 @@ fn release(w: *Widget) void {
     layout.dropData(w, &manager);
 }
 
-pub const manager: layout.Manager = .{ .name = "pack", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .shares = true };
+pub const manager: layout.Manager = .{ .name = "pack", .measure = measure, .arrange = arrange, .forget = forgetAtDelete, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .has_foreign = hasForeign, .shares = true };
 
 fn containerWidget(w: *const Widget) ?*Widget {
     const e = entryOf(w) orelse return null;
@@ -678,4 +678,10 @@ pub fn packWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts) ztcl.Error!v
     var anchor_widget: ?*Widget = o.after orelse o.before;
     var after = o.after != null;
     try placeWidget(it, app, w, o, &anchor_widget, &after);
+}
+
+/// True when the container manages a widget of another parent.
+fn hasForeign(w: *const Widget) bool {
+    for (order(w)) |s| if (s.parent != w) return true;
+    return false;
 }
