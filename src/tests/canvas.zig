@@ -2193,3 +2193,18 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
         .{ ".c bulk nothing", "bad option \"nothing\": must be create or configure" },
     });
 }
+
+test "canvas: svg writes the items as vectors in the area" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create rectangle 10 10 30 20 -fill red -outline blue -width 2; .c create line 0 0 5 0 -dash {4 2}; .c create text 5 5 -text {a<b} -state hidden");
+    const out = try h.eval(".c svg -x 0 -y 0 -width 40 -height 30");
+    try t.expect(std.mem.indexOf(u8, out, "width=\"40\" height=\"30\"") != null);
+    try t.expect(std.mem.indexOf(u8, out, "<path d=\"M10 10 L30 10 L30 20 L10 20 Z\" fill=\"#ff0000\"") != null);
+    try t.expect(std.mem.indexOf(u8, out, "stroke=\"#0000ff\" stroke-width=\"2\"") != null);
+    try t.expect(std.mem.indexOf(u8, out, "stroke-dasharray=\"4 2\"") != null);
+    // A hidden item is left out.
+    try t.expect(std.mem.indexOf(u8, out, "<text") == null);
+    try t.expectEqualStrings("bad option \"-dpi\": must be -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
+}

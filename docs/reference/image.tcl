@@ -25,7 +25,6 @@ command image {
     difference {The photo commands `redither` and `transparency` do not exist. The message of a bad subcommand of a photo lists them, but a call of them gives the same error.}
     difference {The PNG that `data` and `write` give has no `sBIT` or `tEXt` chunk, so its bytes differ from the PNG of Tk with the same pixels. The PPM and the GIF have the bytes of Tk 8.6.}
     difference {`image inuse` gives 0, also when a widget shows the image. Tk 8.6.16 gives 1 for an image that a widget shows.}
-    difference {`image names` does not give the icons `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning` of Tk 8.6.16.}
     difference {The `-foreground` of a bitmap is an empty string by default. Tk 8.6.16 gives `#000000`. A bitmap file that does not open gives the message of `open`, `couldn't open "FILE"`. Tk 8.6.16 gives `couldn't read bitmap file "FILE"`.}
     difference {`-density` and the SVG options of `-format` are part of ztk. Tk 8.6.16 has no `-density` and no SVG format.}
     difference {The type `icon` is part of ztk. Tk 8.6.16 has no vector image.}
@@ -379,14 +378,14 @@ command image {
         synopsis {image names}
         summary {Gives the names of the images.}
         description {
-            Gives the name of each image, in the order of creation.
+            Gives the name of each image, in the order of creation. The list has the icons of Tk dialogs too: `::tk::icons::error`, `::tk::icons::information`, `::tk::icons::question`, and `::tk::icons::warning`. ztk draws each one the first time a script names it or lists the images.
         }
         returns {A list of image names.}
         see {{image create}}
         example {
             image create photo n1
             image create photo n2
-            image names
+            lsearch -all -inline -not [image names] ::tk::icons::*
         } {n1 n2}
         error {image names x} {wrong # args: should be "image names"} {TCL WRONGARGS}
     }
