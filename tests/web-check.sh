@@ -16,8 +16,8 @@ out="$(cd tests/webcheck && "$ztk" bundle --target web --check main.tcl lib 2>&1
     exit 1
 }
 for want in \
-    'main.tcl:8    set f [open [file join $::here data.txt] w]' \
-    'lib/util.tcl:4  set where [$how normalize x]' \
+    'main.tcl:9    set f [open [file join $::here data.txt] w]' \
+    'lib/util.tcl:5  set where [$how normalize x]' \
     '    (procedure "go" line 3)' \
     '2 findings in 2 files; no zip written'; do
     printf '%s\n' "$out" | grep -qF -- "$want" || {
