@@ -36,10 +36,10 @@ const Data = tv.Data;
 
 const walk_flags = [_][]const u8{ "-hidden", "-nohidden", "-recurse", "-recursive", "-norecurse" };
 
-const Walk = struct { hidden: bool = false, recurse: bool = true };
+pub const Walk = struct { hidden: bool = false, recurse: bool = true };
 
 /// Reads the flags of a walk from `args`, which end before the items.
-fn flags(it: *ztcl.Interp, args: []const Value, start: Walk) ztcl.Error!Walk {
+pub fn flags(it: *ztcl.Interp, args: []const Value, start: Walk) ztcl.Error!Walk {
     var f = start;
     for (args) |v| switch (try ttk_style.pick(it, try it.str(v), &walk_flags, "bad option")) {
         0 => f.hidden = true,
@@ -50,7 +50,7 @@ fn flags(it: *ztcl.Interp, args: []const Value, start: Walk) ztcl.Error!Walk {
     return f;
 }
 
-fn usage(it: *ztcl.Interp, w: *Widget, name: []const u8, rest: []const u8) ztcl.Error {
+pub fn usage(it: *ztcl.Interp, w: *Widget, name: []const u8, rest: []const u8) ztcl.Error {
     return it.fail("wrong # args: should be \"{s} {s}{s}{s}\"", .{ w.path, name, if (rest.len > 0) " " else "", rest });
 }
 
@@ -140,18 +140,20 @@ pub fn before(d: *const Data, f: Walk, item: *Item) ?*Item {
     return if (p == d.root) null else p;
 }
 
-fn range(d: *const Data, f: Walk, a: std.mem.Allocator, first: *Item, last: *Item) ![]Value {
+/// The items from `first` to `last` in the order of the rows, or
+/// backward when `last` is above `first`.
+pub fn rangeItems(d: *const Data, f: Walk, a: std.mem.Allocator, first: *Item, last: *Item) ![]*Item {
     if (first == d.root or last == d.root or isDetached(d, first)) return &.{};
-    var fwd: std.ArrayList(Value) = .empty;
+    var fwd: std.ArrayList(*Item) = .empty;
     var x: ?*Item = first;
     while (x) |y| : (x = after(d, f, y)) {
-        try fwd.append(a, .{ .str = y.id });
+        try fwd.append(a, y);
         if (y == last) return fwd.items;
     }
-    var back: std.ArrayList(Value) = .empty;
+    var back: std.ArrayList(*Item) = .empty;
     x = first;
     while (x) |y| : (x = before(d, f, y)) {
-        try back.append(a, .{ .str = y.id });
+        try back.append(a, y);
         if (y == last) return back.items;
     }
     return fwd.items;
@@ -263,7 +265,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         const f = try flags(it, args[0 .. args.len - 2], .{});
         const first = try tv.find(w, it, args[args.len - 2]);
         const last = try tv.find(w, it, args[args.len - 1]);
-        return try ztcl.value.newList(a, try range(d, f, a, first, last));
+        const items = try rangeItems(d, f, a, first, last);
+        const out = try a.alloc(Value, items.len);
+        for (items, out) |x, *o| o.* = .{ .str = x.id };
+        return try ztcl.value.newList(a, out);
     }
     if (eq(u8, name, "size")) {
         if (args.len < 1 or args.len > 3) return usage(it, w, name, "?-hidden? ?-recurse? item");

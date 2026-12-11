@@ -40,6 +40,7 @@ const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
 const ttk_style = @import("style.zig");
 const tree9 = @import("treeview_tree.zig");
+const sel9 = @import("treeview_sel.zig");
 const focus = @import("../focus.zig");
 const bind = @import("../bind.zig");
 const path = @import("../path.zig");
@@ -115,7 +116,7 @@ const base: widget.Class = .{
 
 const subs = [_][]const u8{ "bbox", "children", "cget", "column", "configure", "delete", "detach", "drag", "drop", "exists", "focus", "heading", "identify", "index", "instate", "insert", "item", "move", "next", "parent", "prev", "see", "selection", "set", "state", "tag", "xview", "yview" };
 /// The subcommands of Tk 9.1, without `style`, which `widget.zig` runs.
-const subs9 = [_][]const u8{ "after", "bbox", "before", "cget", "children", "collapse", "column", "configure", "current", "delete", "depth", "detach", "detached", "drag", "drop", "exists", "expand", "focus", "haschildren", "heading", "hide", "identifier", "identify", "index", "insert", "instate", "item", "move", "next", "parent", "prev", "range", "see", "selection", "set", "size", "state", "tag", "unhide", "visible", "xview", "yview" };
+const subs9 = [_][]const u8{ "after", "bbox", "before", "cellfocus", "cellselection", "cget", "children", "collapse", "column", "configure", "current", "delete", "depth", "detach", "detached", "drag", "drop", "exists", "expand", "focus", "haschildren", "heading", "hide", "identifier", "identify", "index", "insert", "instate", "item", "move", "next", "parent", "prev", "range", "see", "selection", "set", "size", "state", "tag", "unhide", "visible", "xview", "yview" };
 pub const class = ttk_widgets.derive9(base, "ttk::treeview", "Treeview", &specs, &subs, &subs9, "*");
 
 /// The indent of a level of the tree when the style has no `-indent`.
@@ -182,6 +183,8 @@ const Tag = struct {
     font: []u8 = &.{},
 };
 
+pub const Cell = struct { item: *Item, col: usize };
+
 pub const Data = struct {
     root: *Item,
     items: std.StringHashMapUnmanaged(*Item) = .empty,
@@ -198,6 +201,14 @@ pub const Data = struct {
     hover: ?*Item = null,
     /// The column under the pointer, for `current`.
     hover_col: ?usize = null,
+    /// The cell selection, the cell focus, and the anchor of a cell range
+    /// of Tk 9.1 (`treeview_sel.zig`). A column is an index in `cols`.
+    cells: std.AutoArrayHashMapUnmanaged(Cell, void) = .empty,
+    cell_focus: ?Cell = null,
+    cell_anchor: ?Cell = null,
+    /// A command of Tcl 9 changed the selection: `flushSelect` sends one
+    /// `<<TreeviewSelect>>` for it.
+    sel_dirty: bool = false,
     vx: scroll.View = .{},
     vy: scroll.View = .{ .elastic = true },
     /// The column of a resize drag, and the heading of a press.
@@ -266,6 +277,7 @@ fn freeTag(gpa: std.mem.Allocator, t: *Tag) void {
 fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = data(w);
+    d.cells.deinit(gpa);
     var iter = d.items.valueIterator();
     while (iter.next()) |v| freeItem(gpa, v.*);
     d.items.deinit(gpa);
@@ -364,6 +376,13 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
         } else if (std.mem.eql(u8, name, "-columns")) {
             const words = try it.list(.{ .str = optText(w, "-columns") });
+            // A change of the columns clears the cell selection (Tk 9.1).
+            if (d.cells.count() > 0) {
+                d.cells.clearRetainingCapacity();
+                queueSelect(w);
+            }
+            d.cell_focus = null;
+            d.cell_anchor = null;
             // The columns with the same id keep their options.
             var next: std.ArrayListUnmanaged(*Column) = .empty;
             defer next.deinit(gpa);
@@ -550,7 +569,7 @@ fn rowsRect(w: *Widget) geom.Rect {
 }
 
 /// The columns that show, in order: the tree column first when it shows.
-fn shownCols(w: *Widget, a: std.mem.Allocator) ![]usize {
+pub fn shownCols(w: *Widget, a: std.mem.Allocator) ![]usize {
     const d = data(w);
     var out: std.ArrayList(usize) = .empty;
     if (showTree(w)) try out.append(a, 0);
@@ -928,6 +947,19 @@ fn removeItem(w: *Widget, item: *Item) void {
     if (d.focus == item) d.focus = null;
     if (d.anchor == item) d.anchor = null;
     if (d.hover == item) d.hover = null;
+    if (d.cell_focus) |c| if (c.item == item) {
+        d.cell_focus = null;
+    };
+    if (d.cell_anchor) |c| if (c.item == item) {
+        d.cell_anchor = null;
+    };
+    var k: usize = 0;
+    while (k < d.cells.count()) {
+        if (d.cells.keys()[k].item == item) {
+            d.cells.swapRemoveAt(k);
+            queueSelect(w);
+        } else k += 1;
+    }
     if (item.sel) queueSelect(w);
     _ = d.items.remove(item.id);
     freeItem(w.app.gpa, item);
@@ -943,8 +975,9 @@ fn indexArg(it: *ztcl.Interp, v: Value, n: usize) ztcl.Error!usize {
 
 // ---- The selection ----
 
-fn queueSelect(w: *Widget) void {
+pub fn queueSelect(w: *Widget) void {
     const d = data(w);
+    d.sel_dirty = true;
     if (d.select_pending) return;
     d.select_pending = true;
     _ = w.app.loop.addNativeIdle(fireSelect, w) catch {
@@ -974,12 +1007,25 @@ fn fireSelect(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     if (!w.alive() or w.data == null) return;
     data(w).select_pending = false;
+    if (!data(w).sel_dirty) return;
+    data(w).sel_dirty = false;
     const script = std.fmt.allocPrint(w.app.gpa, "event generate {{{s}}} <<TreeviewSelect>>", .{w.path}) catch return;
     defer w.app.gpa.free(script);
     _ = w.app.it.eval(script) catch |e| w.app.backgroundError(e);
 }
 
-fn setSel(w: *Widget, item: *Item, on: bool) void {
+/// Sends `<<TreeviewSelect>>` at the tail of the event queue for a
+/// change of the selection by a command of Tcl 9, one for each command.
+pub fn flushSelect(w: *Widget) void {
+    const d = data(w);
+    if (!d.sel_dirty) return;
+    d.sel_dirty = false;
+    const it = w.app.it;
+    const script = std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewSelect>> -when tail", .{w.path}) catch return;
+    _ = it.eval(script) catch |e| w.app.backgroundError(e);
+}
+
+pub fn setSel(w: *Widget, item: *Item, on: bool) void {
     if (item.sel == on or item == data(w).root) return;
     item.sel = on;
     queueSelect(w);
@@ -991,7 +1037,7 @@ fn clearSel(w: *Widget) void {
     while (iter.next()) |v| setSel(w, v.*, false);
 }
 
-fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) !void {
+pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) !void {
     for (item.children.items) |c| {
         if (c.sel) try out.append(a, .{ .str = c.id });
         try selection(w, out, c, a);
@@ -1173,6 +1219,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "column") or eq(u8, name, "heading")) return try cmdColumn(w, it, argv, name[0] == 'h');
+    if (eq(u8, name, "selection") and it.tcl9()) return try sel9.selection(w, it, argv);
+    if (eq(u8, name, "cellselection")) return try sel9.cellselection(w, it, argv);
+    if (eq(u8, name, "cellfocus")) return try sel9.cellfocus(w, it, argv);
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
         if (argv.len > 3) return it.fail("wrong # args: should be \"{s} focus ?item?\"", .{w.path});
@@ -2034,7 +2083,7 @@ fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
 }
 
 /// ` -data ID` for a virtual event of Tk 9.1, as a list word.
-fn dataArg(it: *ztcl.Interp, id: []const u8) ![]const u8 {
+pub fn dataArg(it: *ztcl.Interp, id: []const u8) ![]const u8 {
     if (!it.tcl9()) return "";
     const word = try it.str(try ztcl.value.newList(it.alloc(), &.{.{ .str = id }}));
     return try std.fmt.allocPrint(it.alloc(), " -data {s}", .{if (word.len == 0) "{}" else word});
@@ -2044,6 +2093,7 @@ fn dataArg(it: *ztcl.Interp, id: []const u8) ![]const u8 {
 /// with the item as its data, at the tail of the event queue.
 pub fn setFocus(w: *Widget, item: ?*Item) void {
     const d = data(w);
+    d.cell_focus = null;
     if (d.focus == item) return;
     d.focus = item;
     repaint(w);
@@ -2059,6 +2109,9 @@ pub fn dropDetachedFocus(w: *Widget) void {
     const d = data(w);
     if (!w.app.it.tcl9()) return;
     if (d.focus) |f| if (tree9.isDetached(d, f)) setFocus(w, null);
+    if (d.anchor) |f| if (tree9.isDetached(d, f)) {
+        d.anchor = null;
+    };
 }
 
 fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {

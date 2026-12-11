@@ -1,0 +1,1 @@
+- **ttk:** with `--tcl 9.1`, `ttk::treeview` has the `selection` of Tk 9.1, with ranges and the operations `anchor`, `has`, `includes`, `present`, and `size`, and the new `cellselection` and `cellfocus`. Each command that changes a selection sends one `<<TreeviewSelect>>`. ttk/treeview.test of Tk 9.1 passes 1193 of 1541 tests.

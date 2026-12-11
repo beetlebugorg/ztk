@@ -277,3 +277,27 @@ test "ttk: the tree view walks its rows with the subcommands of Tk 9.1" {
     try h.it.setTclVersion(.v8_6);
     try t.expectEqualStrings("Display column #0 cannot be set", try h.evalError(".t set x #0 Y"));
 }
+
+test "ttk: the tree view selects items and cells as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -columns {x y}; foreach {p c} {{} a a a1 {} b {} c} {.t insert $p end -id $c}");
+    _ = try h.eval(".t selection set a c");
+    try t.expectEqualStrings("a a1 b c", try h.eval(".t selection"));
+    _ = try h.eval(".t selection set -nohidden a c");
+    try t.expectEqualStrings("a b c 3 0", try h.eval("list {*}[.t selection] [.t selection size] [.t selection has {a a1}]"));
+    try t.expectEqualStrings("cannot select root item", try h.evalError(".t selection add {} a"));
+    _ = try h.eval(".t cellselection set {a #0} {b y}");
+    try t.expectEqualStrings("{a #0} {a x} {a y} {a1 #0} {a1 x} {a1 y} {b #0} {b x} {b y}", try h.eval(".t cellselection"));
+    _ = try h.eval(".t cellselection remove {{a1 #0} {a1 x} {a1 y}}; .t delete b");
+    try t.expectEqualStrings("3", try h.eval(".t cellselection size"));
+    _ = try h.eval(".t configure -columns {z}");
+    try t.expectEqualStrings("0", try h.eval(".t cellselection present"));
+    _ = try h.eval(".t cellfocus {c #0}");
+    try t.expectEqualStrings("{c #0} c", try h.eval("list [.t cellfocus] [.t focus]"));
+    _ = try h.eval(".t focus a");
+    try t.expectEqualStrings("", try h.eval(".t cellfocus"));
+    try t.expectEqualStrings("Cell id must be a list of two elements", try h.evalError(".t cellfocus x"));
+}
