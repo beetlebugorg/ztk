@@ -633,6 +633,52 @@ command ttk::treeview {
             set ::ttvsel
         } a
         error {ttk::treeview .ttvsl3; .ttvsl3 selection set nosuch} {Item nosuch not found} NONE
+        example {
+            ttk::treeview .ttvsl4
+            foreach id {a b c d} {.ttvsl4 insert {} end -id $id}
+            .ttvsl4 selection set b d
+            list [.ttvsl4 selection] [.ttvsl4 selection size] [.ttvsl4 selection has {b c}] [.ttvsl4 selection present]
+        } {{b c d} 3 1 1} -tcl 9.1 -note {With `--tcl 9.1`, as in Tk 9.1, `add`, `remove`, `set`, and `toggle` also take `?-hidden|-nohidden? ?-recurse|-norecurse? FIRST LAST` for the items of `range`, with the hidden items by default. `anchor ?ITEM?`, `has ITEMS`, `includes ITEMS`, `present`, and `size` are new, and each command that changes the selection sends one `<<TreeviewSelect>>` at the tail of the event queue.}
+        error {ttk::treeview .ttvsl5; .ttvsl5 selection bogus} {bad operation "bogus": must be add, anchor, has, includes, present, remove, set, size, or toggle} NONE -tcl 9.1
+        error {ttk::treeview .ttvsl6; .ttvsl6 insert {} end -id a; .ttvsl6 selection set {} a} {cannot select root item} NONE -tcl 9.1
+    }
+    subcommand cellselection {
+        tcl 9.1
+        synopsis {PATHNAME cellselection}
+        synopsis {PATHNAME cellselection add|remove|set|toggle CELLS}
+        synopsis {PATHNAME cellselection add|remove|set|toggle ?-hidden|-nohidden? ?-recurse|-norecurse? FIRST LAST}
+        synopsis {PATHNAME cellselection anchor|has|includes|present|size ?CELLS?}
+        summary {Gives or changes the selected cells.}
+        description {
+            A cell is a list of an item ID and a column, such as `{a size}` or `{a #0}`. CELLS is a list of cells, or one cell. The cell selection is apart from the item selection.
+
+            With no argument, gives the selected cells in the order of the tree, and in an item the tree column first. `set`, `add`, `remove`, and `toggle` change the cells of CELLS, or of the rectangle from the cell FIRST to the cell LAST: the rows of `range` and the shown columns between the two columns. `anchor` gives or sets the anchor cell, `has` and `includes` give 1 when each cell of CELLS is selected, `present` gives 1 when a cell is selected, and `size` gives the count. A change of `-columns` clears the cell selection. Each command that changes it sends one `<<TreeviewSelect>>`.
+        }
+        returns {A list of cells, a cell, 1 or 0, a count, or an empty string.}
+        see {{ttk::treeview selection} {ttk::treeview cellfocus}}
+        example {
+            ttk::treeview .ttvcs -columns {x y}
+            foreach id {a b c} {.ttvcs insert {} end -id $id}
+            .ttvcs cellselection set {a x} {b y}
+            list [.ttvcs cellselection] [.ttvcs cellselection size] [.ttvcs cellselection has {b x}]
+        } {{{a x} {a y} {b x} {b y}} 4 1}
+        error {ttk::treeview .ttvcs2; .ttvcs2 cellselection add bogus} {Cell id must be a list of two elements} NONE
+        error {ttk::treeview .ttvcs3 -columns {x y} -displaycolumns {x}; .ttvcs3 insert {} end -id a; .ttvcs3 cellselection set {a x} {a y}} {Cell id must be in a visible column} NONE
+    }
+    subcommand cellfocus {
+        tcl 9.1
+        synopsis {PATHNAME cellfocus ?CELL?}
+        summary {Gives or sets the focus cell.}
+        description {With no CELL, gives the focus cell, or an empty string. With CELL, sets the focus item and the focus cell, and an empty string clears them. A change sends `<<TreeviewFocus>>` with the cell as its data. `focus` clears the focus cell.}
+        returns {A cell, or an empty string.}
+        see {{ttk::treeview focus} {ttk::treeview cellselection}}
+        example {
+            ttk::treeview .ttvcf9 -columns {x}
+            .ttvcf9 insert {} end -id a
+            .ttvcf9 cellfocus {a #1}
+            list [.ttvcf9 cellfocus] [.ttvcf9 focus]
+        } {{a x} a}
+        error {ttk::treeview .ttvcf10; .ttvcf10 insert {} end -id a; .ttvcf10 detach a; .ttvcf10 cellfocus {a #0}} {detached item} NONE
     }
     subcommand see {
         synopsis {PATHNAME see ITEM}
