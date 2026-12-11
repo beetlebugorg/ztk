@@ -24,7 +24,7 @@ fn webview_callRun(ui: *Ui, w: u64, command: Ui.DataCallback, command_data: ?*an
     try out.add(try path(ui, w));
     try out.add(.{ .str = "call" });
     try out.add(.{ .str = "-command" });
-    try out.add(try ui.callbackOnce(command, command_data, w));
+    try out.add(try ui.callbackOnceOf(ztk.Data, command, command_data, w));
     try out.add(try words.own(ui, function));
     try ui.runWidget(w, out.items());
 }

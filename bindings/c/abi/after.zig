@@ -25,7 +25,7 @@ fn afterRun(ui: *Ui, ms: i64, command: Ui.Callback, command_data: ?*anyopaque) z
     var out: Words = .{};
     try out.add(.{ .str = "after" });
     try out.add(.{ .int = ms });
-    try out.add(try ui.callbackOnce(command, command_data, 0));
+    try out.add(try ui.callbackOnceOf(ztk.Press, command, command_data, 0));
     return ui.runText(out.items());
 }
 
@@ -40,7 +40,7 @@ fn after_idleRun(ui: *Ui, command: Ui.Callback, command_data: ?*anyopaque) ztk.a
     var out: Words = .{};
     try out.add(.{ .str = "after" });
     try out.add(.{ .str = "idle" });
-    try out.add(try ui.callbackOnce(command, command_data, 0));
+    try out.add(try ui.callbackOnceOf(ztk.Press, command, command_data, 0));
     return ui.runText(out.items());
 }
 
