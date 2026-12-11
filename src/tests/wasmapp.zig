@@ -42,7 +42,7 @@ test "wasm app: a module of a URL runs with no capability and without the host c
     defer t.allocator.free(bytes);
     wasmapp.remote = bytes;
     defer wasmapp.remote = null;
-    try t.expectEqual(@as(u32, 0), h.it.capabilities);
+    try t.expectEqual(@as(u64, 0), h.it.capabilities);
     _ = try h.eval("ztk::wasm::run -remote; update");
     // The app works: the click reads the entry and writes the label.
     _ = try h.eval("[ztk::wasm::widget name] insert end Tk; [ztk::wasm::widget greet] invoke; update");

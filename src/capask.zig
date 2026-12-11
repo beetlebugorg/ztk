@@ -75,7 +75,7 @@ pub const State = struct {
     name: []const u8,
     store: Store,
     /// The capabilities of "Don't allow" in this run.
-    denied: u32 = 0,
+    denied: u64 = 0,
     busy: bool = false,
     answer: ?Answer = null,
     top: ?*Widget = null,
@@ -115,15 +115,15 @@ pub fn deinit(app: *App) void {
 
 /// The capabilities of the lines of the store for the script of hash
 /// `key`, to turn on at the start of a run.
-pub fn storedScript(io: Io, a: std.mem.Allocator, home: ?[]const u8, key: []const u8) u32 {
+pub fn storedScript(io: Io, a: std.mem.Allocator, home: ?[]const u8, key: []const u8) u64 {
     const store = consent.readStore(runperm.asker(io, a, home));
     return linesOf(a, store.text, key, null);
 }
 
 /// The capabilities of the lines for `key` in `text`, and with `out`, the
 /// text with those lines left out.
-fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, out: ?*std.ArrayList(u8)) u32 {
-    var bits: u32 = 0;
+fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, out: ?*std.ArrayList(u8)) u64 {
+    var bits: u64 = 0;
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |line| {
         var f = std.mem.splitScalar(u8, line, '\t');
@@ -142,7 +142,7 @@ fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, out: ?*std.A
     return bits;
 }
 
-fn saveScript(st: *State, a: std.mem.Allocator, key: []const u8, bit: u32) bool {
+fn saveScript(st: *State, a: std.mem.Allocator, key: []const u8, bit: u64) bool {
     const q = runperm.asker(st.io, a, st.home);
     const store = consent.readStore(q);
     const path = store.path orelse return false;
@@ -153,7 +153,7 @@ fn saveScript(st: *State, a: std.mem.Allocator, key: []const u8, bit: u32) bool 
     return consent.saveStore(q, path, all);
 }
 
-fn save(st: *State, a: std.mem.Allocator, bit: u32) bool {
+fn save(st: *State, a: std.mem.Allocator, bit: u64) bool {
     switch (st.store) {
         .none => return false,
         .script => |k| return saveScript(st, a, &k, bit),

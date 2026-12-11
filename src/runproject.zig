@@ -29,7 +29,7 @@ pub const Prepared = struct {
     /// The name of the app: the key `name`, or the name of the folder.
     name: []const u8 = "",
     /// The capabilities of the key `allow`.
-    allow: u32 = 0,
+    allow: u64 = 0,
     /// The hash of the code (`runcmd.codeHash`), for the stored answer.
     code: [64]u8 = @splat('0'),
     /// The text of the key `net`, checked by `ztcl.sock.parsePolicy`,

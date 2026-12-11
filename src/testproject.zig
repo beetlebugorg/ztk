@@ -64,7 +64,7 @@ fn writeTo(ctx: ?*anyopaque, bytes: []const u8) void {
 /// Runs the test file `name` of the payload in a new interpreter and a
 /// new headless app, with the output to `out`. Gives the counts, or null
 /// after an error of the file, which goes to `out`.
-pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u32, out: *Io.Writer) !?Counts {
+pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u64, out: *Io.Writer) !?Counts {
     var it: ztcl.Interp = undefined;
     try it.init(gpa);
     defer it.deinit();
@@ -135,7 +135,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
         try err.writeAll("ztk test: the key allow of ztcl.project has an unknown capability\n");
         return 1;
     };
-    var given: u32 = 0;
+    var given: u64 = 0;
     var words: std.ArrayList([]const u8) = .empty;
     var k: usize = 0;
     while (k < args.len) : (k += 1) {
@@ -196,7 +196,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
         const data = for (entries.items) |e| {
             if (std.mem.eql(u8, e.name, name)) break e.data;
         } else "";
-        const lines: u32 = switch (try ztcl.scriptallow.parse(a, data)) {
+        const lines: u64 = switch (try ztcl.scriptallow.parse(a, data)) {
             .ok => |req| req.allow,
             .err => |e| {
                 try out.print("{s}:{d}: {s}\n", .{ name, e.line, e.msg });
@@ -226,20 +226,20 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
 }
 
 /// The bits of the names of the key allow, or null with an unknown name.
-fn bitsOf(allow: []const []const u8) ?u32 {
-    var bits: u32 = 0;
+fn bitsOf(allow: []const []const u8) ?u64 {
+    var bits: u64 = 0;
     for (allow) |n| bits |= ztcl.interp.Capability.parse(std.mem.trim(u8, n, " \t")) orelse return null;
     return bits;
 }
 
 /// True when each capability of `bits` is in `allowed`. Else it prints
 /// the others, with `what` (--allow or the name of the file).
-fn within(a: Allocator, w: *Io.Writer, what: []const u8, bits: u32, allowed: u32) !bool {
+fn within(a: Allocator, w: *Io.Writer, what: []const u8, bits: u64, allowed: u64) !bool {
     const extra = bits & ~allowed;
     if (extra == 0) return true;
     var names: std.ArrayList(u8) = .empty;
     inline for (comptime std.enums.values(ztcl.interp.Capability)) |c| {
-        const bit: u32 = @backingInt(c);
+        const bit: u64 = @backingInt(c);
         if (bit != 0 and std.math.isPowerOfTwo(bit) and extra & bit != 0) {
             if (names.items.len > 0) try names.append(a, ',');
             try names.appendSlice(a, @tagName(c));
@@ -254,7 +254,7 @@ fn counts(text: []const u8) !Counts {
     return countsWith(text, 0);
 }
 
-fn countsWith(text: []const u8, grants: u32) !Counts {
+fn countsWith(text: []const u8, grants: u64) !Counts {
     var out_buf: [8192]u8 = undefined;
     var out: Io.Writer = .fixed(&out_buf);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -300,8 +300,8 @@ test "ztk test: a grant gives the file the commands of a capability" {
 test "ztk test: a grant must be in the key allow of the project" {
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);
-    const audio: u32 = @backingInt(ztcl.interp.Capability.audio);
-    const exec: u32 = @backingInt(ztcl.interp.Capability.exec);
+    const audio: u64 = @backingInt(ztcl.interp.Capability.audio);
+    const exec: u64 = @backingInt(ztcl.interp.Capability.exec);
     try std.testing.expect(try within(std.testing.allocator, &w, "--allow", audio, audio | exec));
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

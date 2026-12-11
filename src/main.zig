@@ -770,7 +770,7 @@ fn mainHost(init: std.process.Init) !void {
     // The capabilities with no flag: the files and the channels, and the
     // clock, as a script of `wish` has them.
     var thread_limits: ztcl.thread.Limits = .{};
-    var allow_bits: u32 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
+    var allow_bits: u64 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
     // True after --allow or --root: an app from a URL takes neither.
     var grant_given = false;
@@ -1202,7 +1202,7 @@ fn mainHost(init: std.process.Init) !void {
     // `--allow` of `ztk run` answers the question of the capabilities in
     // advance, as in `ztcl run`. The run still gets only the `allow` of
     // the project file.
-    var run_given_allow: u32 = 0;
+    var run_given_allow: u64 = 0;
     if (run_payload) |bytes| {
         // The capabilities are the `allow` of the project file, and no other.
         if (allow_text) |t| {
