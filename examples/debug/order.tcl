@@ -1,6 +1,9 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # An order form: the window of the examples of the visual diff.
+# A widget that grid moves goes to its new place at once, with no slide
+# of 120 ms, so a picture after `update` shows the new layout.
+ztk::animate reduce 1
 wm title . Order
 frame .f -padx 12 -pady 10
 pack .f -fill both
