@@ -238,8 +238,6 @@ pub const App = struct {
     /// True after `render` is valid, until `deinit` frees it.
     render_ready: bool = false,
     wm: wm_mod.State = .{},
-    /// The count of the moves of `wm.restackTop`.
-    stack_count: i64 = 0,
     /// The count of the scripts that ran before for the event of the
     /// binding that runs now: `%M`.
     bind_matched: u32 = 0,
@@ -1228,8 +1226,8 @@ pub const App = struct {
     /// at the bottom (`wm stackorder`).
     pub fn restack(app: *App, top: *const Widget, up: bool) void {
         const st = app.wmOf(top);
-        app.stack_count += 1;
-        st.stack = if (up) app.stack_count else -app.stack_count;
+        app.hub.stack_count += 1;
+        st.stack = if (up) app.hub.stack_count else -app.hub.stack_count;
         st.lowered = !up;
     }
 

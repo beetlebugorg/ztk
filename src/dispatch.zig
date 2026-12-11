@@ -196,26 +196,61 @@ pub fn widgetAtRoot(app: *App, rx: i64, ry: i64) ?Hit {
     const wm = @import("wm.zig");
     var best: ?Hit = null;
     var best_top: ?*Widget = null;
-    const root: [1]*Widget = if (app.root) |r| .{r} else undefined;
-    const lists = [_][]const *Widget{ if (app.root != null) &root else &.{}, app.tops.items };
-    for (lists) |list| for (list) |t| {
-        if (!shown(app, t) or wm.embedded(app.wmOf(t))) continue;
-        if (best_top) |b| if (wm.stackLess(app, t, b)) continue;
-        if (hitIn(app, t, rx, ry)) |h| {
-            best = h;
-            best_top = t;
-        }
-    };
+    // The toplevels of each app of the hub share the screen: the top one
+    // at the point wins, and a window of another app, or the frame of
+    // the window manager, gives no widget.
+    const single = [1]*App{app};
+    const apps: []const *App = if (app.hub.apps.items.len > 0) app.hub.apps.items else &single;
+    for (apps) |a| {
+        const root: [1]*Widget = if (a.root) |r| .{r} else undefined;
+        const lists = [_][]const *Widget{ if (a.root != null) &root else &.{}, a.tops.items };
+        for (lists) |list| for (list) |t| {
+            if (!shown(a, t) or wm.embedded(a.wmOf(t))) continue;
+            if (best_top) |b| if (wm.stackLessAny(t, b)) continue;
+            if (hitIn(a, t, rx, ry)) |h| {
+                best = if (a == app) h else null;
+                best_top = t;
+            } else if (inFrame(a, t, rx, ry)) {
+                best = null;
+                best_top = t;
+            }
+        };
+    }
     // An embedded toplevel covers its container: it wins over the
     // toplevel of the container, or alone when its container is in
     // another app.
     for (app.tops.items) |t| {
         const c = app.wmOf(t).embed orelse continue;
         if (!shown(app, t)) continue;
-        if (best_top) |b| if (c.app != app or c.toplevel() != b) continue;
+        if (best_top) |b| if (c.toplevel() != b) continue;
         if (hitIn(app, t, rx, ry)) |h| return h;
     }
     return best;
+}
+
+/// The frame of the window manager of the headless screen around a
+/// toplevel without override-redirect, as an X11 window manager draws
+/// it: a border of `frame_border` pixels and a title bar of
+/// `frame_title` pixels above the client area. The client area stays at
+/// the place of `wm geometry`. A point on it is on no widget
+/// (unixWm-50.1 of the Tk suite).
+const frame_border = 1;
+const frame_title = 20;
+
+fn inFrame(app: *App, top: *Widget, rx: i64, ry: i64) bool {
+    if (!headless(app)) return false;
+    if (options.parseBool(app.wmOf(top).prop("overrideredirect")) orelse false) return false;
+    const off = @import("wm.zig").rootOffset(app, top);
+    const x = rx - off.x;
+    const y = ry - off.y;
+    const w: i64 = top.geom.w;
+    const h: i64 = top.geom.h;
+    return x >= -frame_border and x < w + frame_border and y >= -frame_border - frame_title and y < h + frame_border;
+}
+
+fn headless(app: *App) bool {
+    const n = app.platform.backendName();
+    return n.len == 0 or std.mem.eql(u8, n, "headless");
 }
 
 /// True when a toplevel is on the screen: alive, mapped, and neither

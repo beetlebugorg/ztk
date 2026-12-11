@@ -1,0 +1,1 @@
+The PostScript of a canvas names the standard PostScript families, such as New Century Schoolbook and Palatino, as Tk does. In the headless backend, a toplevel has the frame of a window manager for `winfo containing`, and the windows of a child app with Tk (`load {} Tk child`) share the stacking order of the screen with those of its parent.
