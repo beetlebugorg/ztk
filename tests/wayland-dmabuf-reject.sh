@@ -7,12 +7,13 @@
 # import of the modifiers of DMABUF_REJECT. A failed import of
 # create_immed is a protocol error there, as in mutter. Three cases:
 #   1. No rejects: ztk uses the first modifier other than linear.
-#   2. The first modifier fails: ztk uses the next one.
+#   2. The first modifier fails: ztk uses the next one, or linear when
+#      the device can make one modifier other than linear.
 #   3. Each modifier fails, linear too: ztk runs with the CPU renderer.
 # In each case ztk exits with status 0 and gets no protocol error.
 # Use: tests/wayland-dmabuf-reject.sh [ztk] [modifiers] [render node]
 # Exit status: 0 passed, 1 failed, 77 with no ztk, no render node, or no
-# Vulkan device that can make two of the modifiers.
+# Vulkan device that can make one of the modifiers other than linear.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="${1:-$root/zig-out/bin/ztk}"
@@ -51,9 +52,9 @@ run() {
 run order ""
 # The modifiers of the list that the device can make, from the line of
 # ZTK_RENDER_DEBUG. A device of another vendor makes none of the default
-# list, or linear alone: the test needs two that are not linear.
+# list, or linear alone: the test needs one that is not linear.
 can=$(sed -n 's/^ztk: the XBGR8888 modifiers that .* can make://p' "$rt/order.log" | tr ' ' '\n' | grep -v '^0*$' | grep -c .)
-if grep -q "can make none of the" "$rt/order.log" || [ "$can" -lt 2 ]; then
+if grep -q "can make none of the" "$rt/order.log" || [ "$can" -lt 1 ]; then
     echo "SKIP: the Vulkan device can make $can of $mods (linear aside); give its own modifiers as the second argument"
     exit 77
 fi
@@ -64,9 +65,9 @@ first=$(python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1]))["probes"]
 run next "$first"
 run cpu "$mods,0"
 
-python3 -I - "$rt" "$mods" "$first" <<'PY' || exit 1
+python3 -I - "$rt" "$mods" "$first" "$can" <<'PY' || exit 1
 import json, os, sys
-rt, mods, first = sys.argv[1], [int(m, 16) for m in sys.argv[2].split(",")], int(sys.argv[3], 16)
+rt, mods, first, can = sys.argv[1], [int(m, 16) for m in sys.argv[2].split(",")], int(sys.argv[3], 16), int(sys.argv[4])
 def load(name):
     return json.load(open(os.path.join(rt, name + ".json"))), open(os.path.join(rt, name + ".log")).read()
 def fail(log, msg):
@@ -80,7 +81,8 @@ p = out["probes"]
 if len(p) < 2 or p[0] != {"modifier": first, "ok": False} or not p[-1]["ok"]:
     fail(log, "next: probes %s" % p)
 second = p[-1]["modifier"]
-if second == first or not out["dmabufs"] or any(b["modifiers"] != [second] or b.get("error") for b in out["dmabufs"]):
+# With one modifier other than linear, the next one is linear.
+if second == first or (can == 1) != (second == 0) or not out["dmabufs"] or any(b["modifiers"] != [second] or b.get("error") for b in out["dmabufs"]):
     fail(log, "next: the buffers do not have modifier %x: %s" % (second, out["dmabufs"]))
 if "protocol error" in log:
     fail(log, "next: a protocol error")
