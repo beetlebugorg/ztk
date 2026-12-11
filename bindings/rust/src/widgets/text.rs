@@ -42,6 +42,7 @@ pub struct TextOptions {
     pub insertontime: Option<i32>,
     pub insertunfocussed: Option<String>,
     pub insertwidth: Option<i32>,
+    pub locale: Option<String>,
     pub maxundo: Option<i32>,
     pub padx: Option<i32>,
     pub pady: Option<i32>,
@@ -107,6 +108,7 @@ struct CTextOptions {
     insertunfocussed: *const c_char,
     set_insertwidth: bool,
     insertwidth: i64,
+    locale: *const c_char,
     set_maxundo: bool,
     maxundo: i64,
     set_padx: bool,
@@ -187,6 +189,7 @@ impl TextOptions {
             insertunfocussed: keep.opt(&self.insertunfocussed),
             set_insertwidth: self.insertwidth.is_some(),
             insertwidth: self.insertwidth.map_or(0, i64::from),
+            locale: keep.opt(&self.locale),
             set_maxundo: self.maxundo.is_some(),
             maxundo: self.maxundo.map_or(0, i64::from),
             set_padx: self.padx.is_some(),
@@ -483,6 +486,16 @@ impl Text {
         Ok(out)
     }
 
+    /// The option `locale` (`ztk_text_get_locale`).
+    pub fn get_locale(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_text_get_locale(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The option `maxundo` (`ztk_text_get_maxundo`).
     pub fn get_maxundo(&self) -> Result<i64> {
         let u = ui(&self.w);
@@ -670,6 +683,7 @@ extern "C" {
     fn ztk_text_get_insertontime(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_text_get_insertunfocussed(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_get_insertwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_text_get_locale(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_text_get_maxundo(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_text_get_padx(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_text_get_pady(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;

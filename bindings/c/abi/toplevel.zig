@@ -49,6 +49,9 @@ pub const ztk_toplevel_options = extern struct {
     visual: ?[*:0]const u8 = null,
     set_width: bool = false,
     width: i64 = 0,
+    backgroundimage: ?[*:0]const u8 = null,
+    set_tile: bool = false,
+    tile: bool = false,
 };
 
 fn toplevel_pairs(ui: *Ui, o: *const ztk_toplevel_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -166,6 +169,18 @@ fn toplevel_pairs(ui: *Ui, o: *const ztk_toplevel_options, h: u64, buf: []Value)
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-width" };
         buf[n + 1] = .{ .int = o.width };
+        n += 2;
+    }
+    if (o.backgroundimage != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-backgroundimage" };
+        buf[n + 1] = .{ .str = std.mem.span(o.backgroundimage.?) };
+        n += 2;
+    }
+    if (o.set_tile) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tile" };
+        buf[n + 1] = .{ .int = @intFromBool(o.tile) };
         n += 2;
     }
     return buf[0..n];
@@ -313,5 +328,18 @@ export fn ztk_toplevel_get_visual(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 export fn ztk_toplevel_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
     out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_toplevel_get_backgroundimage(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-backgroundimage") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_toplevel_get_tile(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-tile") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
     return 0;
 }

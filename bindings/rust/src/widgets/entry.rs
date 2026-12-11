@@ -39,6 +39,7 @@ pub struct EntryOptions {
     pub insertontime: Option<i32>,
     pub insertwidth: Option<i32>,
     pub invalidcommand: Option<ValidateCommand>,
+    pub locale: Option<String>,
     pub readonlybackground: Option<String>,
     pub relief: Option<Relief>,
     pub selectbackground: Option<String>,
@@ -92,6 +93,7 @@ struct CEntryOptions {
     insertwidth: i64,
     invalidcommand: CValidateCallback,
     invalidcommand_data: *mut c_void,
+    locale: *const c_char,
     readonlybackground: *const c_char,
     set_relief: bool,
     relief: c_int,
@@ -153,6 +155,7 @@ impl EntryOptions {
             insertwidth: self.insertwidth.map_or(0, i64::from),
             invalidcommand,
             invalidcommand_data,
+            locale: keep.opt(&self.locale),
             readonlybackground: keep.opt(&self.readonlybackground),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
@@ -399,6 +402,16 @@ impl Entry {
         Ok(out)
     }
 
+    /// The option `locale` (`ztk_entry_get_locale`).
+    pub fn get_locale(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_entry_get_locale(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The option `readonlybackground` (`ztk_entry_get_readonlybackground`).
     pub fn get_readonlybackground(&self) -> Result<String> {
         let u = ui(&self.w);
@@ -530,6 +543,7 @@ extern "C" {
     fn ztk_entry_get_insertofftime(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_entry_get_insertontime(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_entry_get_insertwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_entry_get_locale(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_entry_get_readonlybackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_entry_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_entry_get_selectbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;

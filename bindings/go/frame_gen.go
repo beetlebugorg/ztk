@@ -24,6 +24,8 @@ static ztk_go_i64 ztk_go_frame_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r
 static ztk_go_i64 ztk_go_frame_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_frame_get_pady(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_frame_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_takefocus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_frame_get_visual(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_visual(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_frame_get_backgroundimage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_frame_get_backgroundimage(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_frame_get_tile(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_frame_get_tile(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -48,6 +50,8 @@ type FrameOptions struct {
 	Pady                *int
 	Takefocus           *string
 	Visual              *string
+	Backgroundimage     *string
+	Tile                *bool
 }
 
 func (o FrameOptions) c(u *App) *C.ztk_frame_options {
@@ -116,6 +120,13 @@ func (o FrameOptions) c(u *App) *C.ztk_frame_options {
 	}
 	if o.Visual != nil {
 		c.visual = ps.str(*o.Visual)
+	}
+	if o.Backgroundimage != nil {
+		c.backgroundimage = ps.str(*o.Backgroundimage)
+	}
+	if o.Tile != nil {
+		c.set_tile = true
+		c.tile = C.bool(*o.Tile)
 	}
 	return c
 }
@@ -363,4 +374,30 @@ func (x Frame) GetVisual() (string, error) {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetBackgroundimage gives the option backgroundimage (ztk_frame_get_backgroundimage).
+func (x Frame) GetBackgroundimage() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_frame_get_backgroundimage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetTile gives the option tile (ztk_frame_get_tile).
+func (x Frame) GetTile() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	r := C.ztk_go_frame_get_tile(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }

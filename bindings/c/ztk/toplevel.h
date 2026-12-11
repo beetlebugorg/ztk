@@ -43,6 +43,9 @@ typedef struct {
     const char *visual;
     bool set_width;
     int64_t width;
+    const char *backgroundimage;
+    bool set_tile;
+    bool tile;
 } ztk_toplevel_options;
 
 /* Makes a toplevel under parent (0 for "."). opts may be NULL. */
@@ -69,6 +72,8 @@ int ztk_toplevel_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_toplevel_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_toplevel_get_visual(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_toplevel_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_toplevel_get_backgroundimage(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_toplevel_get_tile(ztk_ui *ui, ztk_widget w, bool *out);
 
 #ifdef __cplusplus
 }

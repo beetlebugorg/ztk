@@ -53,6 +53,7 @@ typedef struct {
     int64_t insertwidth;
     ztk_validate_callback invalidcommand;
     void *invalidcommand_data;
+    const char *locale;
     const char *readonlybackground;
     bool set_relief;
     int relief;
@@ -98,6 +99,7 @@ int ztk_entry_get_insertborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_entry_get_insertofftime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_entry_get_insertontime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_entry_get_insertwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_entry_get_locale(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_entry_get_readonlybackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_entry_get_relief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_entry_get_selectbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

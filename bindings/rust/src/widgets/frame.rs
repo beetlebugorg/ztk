@@ -28,6 +28,8 @@ pub struct FrameOptions {
     pub pady: Option<i32>,
     pub takefocus: Option<String>,
     pub visual: Option<String>,
+    pub backgroundimage: Option<String>,
+    pub tile: Option<bool>,
 }
 
 /// The options of a frame in the C ABI (`ztk_frame_options`).
@@ -59,6 +61,9 @@ struct CFrameOptions {
     pady: i64,
     takefocus: *const c_char,
     visual: *const c_char,
+    backgroundimage: *const c_char,
+    set_tile: bool,
+    tile: bool,
 }
 
 impl FrameOptions {
@@ -91,6 +96,9 @@ impl FrameOptions {
             pady: self.pady.map_or(0, i64::from),
             takefocus: keep.opt(&self.takefocus),
             visual: keep.opt(&self.visual),
+            backgroundimage: keep.opt(&self.backgroundimage),
+            set_tile: self.tile.is_some(),
+            tile: self.tile.unwrap_or(false),
         }
     }
 }
@@ -275,6 +283,25 @@ impl Frame {
         check(u, unsafe { ztk_frame_get_visual(u, a, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
+
+    /// The option `backgroundimage` (`ztk_frame_get_backgroundimage`).
+    pub fn get_backgroundimage(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_frame_get_backgroundimage(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `tile` (`ztk_frame_get_tile`).
+    pub fn get_tile(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_frame_get_tile(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -296,4 +323,6 @@ extern "C" {
     fn ztk_frame_get_pady(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_frame_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_frame_get_visual(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_backgroundimage(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_frame_get_tile(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
 }

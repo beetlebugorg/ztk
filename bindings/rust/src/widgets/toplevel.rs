@@ -32,6 +32,8 @@ pub struct ToplevelOptions {
     pub takefocus: Option<String>,
     pub visual: Option<String>,
     pub width: Option<i32>,
+    pub backgroundimage: Option<String>,
+    pub tile: Option<bool>,
 }
 
 /// The options of a toplevel in the C ABI (`ztk_toplevel_options`).
@@ -66,6 +68,9 @@ struct CToplevelOptions {
     visual: *const c_char,
     set_width: bool,
     width: i64,
+    backgroundimage: *const c_char,
+    set_tile: bool,
+    tile: bool,
 }
 
 impl ToplevelOptions {
@@ -101,6 +106,9 @@ impl ToplevelOptions {
             visual: keep.opt(&self.visual),
             set_width: self.width.is_some(),
             width: self.width.map_or(0, i64::from),
+            backgroundimage: keep.opt(&self.backgroundimage),
+            set_tile: self.tile.is_some(),
+            tile: self.tile.unwrap_or(false),
         }
     }
 }
@@ -315,6 +323,25 @@ impl Toplevel {
         check(u, unsafe { ztk_toplevel_get_width(u, a, &mut out) })?;
         Ok(out)
     }
+
+    /// The option `backgroundimage` (`ztk_toplevel_get_backgroundimage`).
+    pub fn get_backgroundimage(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_toplevel_get_backgroundimage(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `tile` (`ztk_toplevel_get_tile`).
+    pub fn get_tile(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_toplevel_get_tile(u, a, &mut out) })?;
+        Ok(out)
+    }
 }
 
 extern "C" {
@@ -339,4 +366,6 @@ extern "C" {
     fn ztk_toplevel_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_toplevel_get_visual(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_toplevel_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_toplevel_get_backgroundimage(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_toplevel_get_tile(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
 }
