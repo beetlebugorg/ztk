@@ -19,6 +19,10 @@ pub const Hub = struct {
     gpa: std.mem.Allocator,
     /// The apps, the owner first.
     apps: std.ArrayListUnmanaged(*App) = .empty,
+    /// The count of the moves in the stacking order of the toplevels of
+    /// all the apps, which share one screen: a window of a child app
+    /// (`load {} Tk child`) can cover a window of its parent.
+    stack_count: i64 = 0,
 
     pub fn create(gpa: std.mem.Allocator) !*Hub {
         const h = try gpa.create(Hub);

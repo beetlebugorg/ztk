@@ -1341,9 +1341,9 @@ pub fn restackNextTo(app: *App, w: *Widget, other: *Widget, up: bool) !void {
     try list.insert(app.gpa, if (up) k + 1 else k, w);
     const over = stackKey(app, other)[0] == 1;
     for (list.items) |t| {
-        app.stack_count += 1;
+        app.hub.stack_count += 1;
         const st = app.wmOf(t);
-        st.stack = app.stack_count;
+        st.stack = app.hub.stack_count;
         // W goes into the band of OTHER: above the windows with
         // override-redirect or among them.
         if (t == w) st.lowered = !over;
@@ -1370,6 +1370,13 @@ fn stackKey(app: *App, w: *Widget) struct { i64, i64 } {
     const st = app.wmOf(w);
     const over = !st.lowered and (options.parseBool(st.prop("overrideredirect")) orelse false);
     return .{ @intFromBool(over), st.stack };
+}
+
+/// `stackLess` for two toplevels of any apps of the hub.
+pub fn stackLessAny(x: *Widget, y: *Widget) bool {
+    const kx = stackKey(x.app, x);
+    const ky = stackKey(y.app, y);
+    return if (kx[0] != ky[0]) kx[0] < ky[0] else kx[1] < ky[1];
 }
 
 pub fn stackLess(app: *App, x: *Widget, y: *Widget) bool {

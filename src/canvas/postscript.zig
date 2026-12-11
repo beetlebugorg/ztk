@@ -708,9 +708,25 @@ const Pen = struct {
     }
 };
 
-/// A standard PostScript font for a font of ztk: Courier for a fixed
-/// family, Times for a serif family, else Helvetica, with the weight and
-/// the slant.
+/// The families of the standard PostScript fonts besides Courier, Times,
+/// and Helvetica, as the family of a font names them in lower case with
+/// no space (an `itc` before the name counts too), with their names for
+/// regular, bold, italic, and bold italic. A printer has these fonts, so
+/// the PostScript of a canvas names them as in Tk, also when the screen
+/// shows another family in their place.
+const ps_families = [_]struct { key: []const u8, names: [4][]const u8 }{
+    .{ .key = "avantgarde", .names = .{ "AvantGarde-Book", "AvantGarde-Demi", "AvantGarde-BookOblique", "AvantGarde-DemiOblique" } },
+    .{ .key = "bookman", .names = .{ "Bookman-Light", "Bookman-Demi", "Bookman-LightItalic", "Bookman-DemiItalic" } },
+    .{ .key = "newcenturyschoolbook", .names = .{ "NewCenturySchlbk-Roman", "NewCenturySchlbk-Bold", "NewCenturySchlbk-Italic", "NewCenturySchlbk-BoldItalic" } },
+    .{ .key = "palatino", .names = .{ "Palatino-Roman", "Palatino-Bold", "Palatino-Italic", "Palatino-BoldItalic" } },
+    .{ .key = "symbol", .names = .{ "Symbol", "Symbol", "Symbol", "Symbol" } },
+    .{ .key = "zapfchancery", .names = .{ "ZapfChancery-MediumItalic", "ZapfChancery-MediumItalic", "ZapfChancery-MediumItalic", "ZapfChancery-MediumItalic" } },
+    .{ .key = "zapfdingbats", .names = .{ "ZapfDingbats", "ZapfDingbats", "ZapfDingbats", "ZapfDingbats" } },
+};
+
+/// A standard PostScript font for a font of ztk: a family of
+/// `ps_families` by its name, Courier for a fixed family, Times for a
+/// serif family, else Helvetica, with the weight and the slant.
 pub fn guessFont(fd: @import("../text/font.zig").FontDesc) []const u8 {
     var low: [64]u8 = undefined;
     const fam = std.ascii.lowerString(low[0..@min(fd.family.len, low.len)], fd.family[0..@min(fd.family.len, low.len)]);
@@ -722,6 +738,17 @@ pub fn guessFont(fd: @import("../text/font.zig").FontDesc) []const u8 {
             return false;
         }
     }.f;
+    var key_buf: [64]u8 = undefined;
+    var key_len: usize = 0;
+    for (fam) |ch| if (ch != ' ' and key_len < key_buf.len) {
+        key_buf[key_len] = ch;
+        key_len += 1;
+    };
+    var key = key_buf[0..key_len];
+    if (std.mem.startsWith(u8, key, "itc")) key = key[3..];
+    for (ps_families) |f| if (std.mem.eql(u8, key, f.key)) {
+        return f.names[@as(usize, @intFromBool(bold)) + 2 * @as(usize, @intFromBool(it))];
+    };
     if (has(fam, &.{ "courier", "mono", "consol", "menlo", "fixed", "typewriter" })) {
         return if (bold and it) "Courier-BoldOblique" else if (bold) "Courier-Bold" else if (it) "Courier-Oblique" else "Courier";
     }
