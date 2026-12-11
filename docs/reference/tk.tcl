@@ -15,12 +15,12 @@ command tk {
         A short form of a subcommand works when it matches one subcommand only, such as `tk appn` for `tk appname`. `tk app` is an error, because it matches `appdata` and `appname`.
     }
     difference {`tk print`, `tk sysnotify`, and `tk systray` of Tk 9 do not exist, also with `--tcl 9.1`.}
-    difference {A short form of `scaling`, `windowingsystem`, `appdata`, `insets`, or `touchscreen`, such as `tk s`, is an error. A short form of the other subcommands works. Tk 8.6.16 accepts a unique short form of each subcommand.}
+    difference {A short form of a subcommand of ztk, such as `tk ins` for `tk insets`, is an error, and the error lists only the subcommands of Tk. A unique short form of a subcommand of Tk works, as in Tk 8.6.16.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be accessible, appdata, appname, busy, caret, documents, fontchooser, inactive, insets, scaling, touchscreen, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
 
     subcommand accessible {
         synopsis {tk accessible SUBCOMMAND PATHNAME ?VALUE?}
