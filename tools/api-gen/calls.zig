@@ -750,7 +750,7 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
         try w.writeAll("/// A `None` field keeps its value.\n");
         try w.print("#[derive(Default, Clone, Debug)]\npub struct {s} {{\n", .{T});
         inline for (info.field_names, info.field_types) |n, FT| {
-            try w.print("    pub {s}: ", .{n});
+            try w.print("    pub {s}: ", .{comptime rid(n)});
             try w.writeAll(switch (comptime kindOf(FT)) {
                 .string => "Option<String>,\n",
                 .int => "Option<i32>,\n",
@@ -764,12 +764,12 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
         try w.print("}}\n\n#[repr(C)]\npub(crate) struct C{s} {{\n", .{T});
         inline for (info.field_names, info.field_types) |n, FT| {
             switch (comptime kindOf(FT)) {
-                .string => try w.print("    {s}: *const c_char,\n", .{n}),
-                .int => try w.print("    set_{s}: bool,\n    {s}: i64,\n", .{ n, n }),
-                .float => try w.print("    set_{s}: bool,\n    {s}: f64,\n", .{ n, n }),
-                .boolean => try w.print("    set_{s}: bool,\n    {s}: bool,\n", .{ n, n }),
-                .enumeration => try w.print("    set_{s}: bool,\n    {s}: c_int,\n", .{ n, n }),
-                .widget => try w.print("    {s}: u64,\n", .{n}),
+                .string => try w.print("    {s}: *const c_char,\n", .{comptime rid(n)}),
+                .int => try w.print("    set_{s}: bool,\n    {s}: i64,\n", .{ n, comptime rid(n) }),
+                .float => try w.print("    set_{s}: bool,\n    {s}: f64,\n", .{ n, comptime rid(n) }),
+                .boolean => try w.print("    set_{s}: bool,\n    {s}: bool,\n", .{ n, comptime rid(n) }),
+                .enumeration => try w.print("    set_{s}: bool,\n    {s}: c_int,\n", .{ n, comptime rid(n) }),
+                .widget => try w.print("    {s}: u64,\n", .{comptime rid(n)}),
                 .callback => unreachable,
             }
         }
@@ -779,12 +779,12 @@ fn rustFile(g: *Gen, w: *Writer, comptime G: type) !void {
         try w.print("        Ok(C{s} {{\n", .{T});
         inline for (info.field_names, info.field_types) |n, FT| {
             switch (comptime kindOf(FT)) {
-                .string => try w.print("            {s}: keep.opt(&self.{s}),\n", .{ n, n }),
-                .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, i64::from),\n", .{ n, n, n, n }),
-                .float => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0.0),\n", .{ n, n, n, n }),
-                .boolean => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(false),\n", .{ n, n, n, n }),
-                .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v.c()),\n", .{ n, n, n, n }),
-                .widget => try w.print("            {s}: match &self.{s} {{\n                Some(w) => handle(u, w)?,\n                None => 0,\n            }},\n", .{ n, n }),
+                .string => try w.print("            {s}: keep.opt(&self.{s}),\n", .{ comptime rid(n), comptime rid(n) }),
+                .int => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, i64::from),\n", .{ n, comptime rid(n), comptime rid(n), comptime rid(n) }),
+                .float => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(0.0),\n", .{ n, comptime rid(n), comptime rid(n), comptime rid(n) }),
+                .boolean => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.unwrap_or(false),\n", .{ n, comptime rid(n), comptime rid(n), comptime rid(n) }),
+                .enumeration => try w.print("            set_{s}: self.{s}.is_some(),\n            {s}: self.{s}.map_or(0, |v| v.c()),\n", .{ n, comptime rid(n), comptime rid(n), comptime rid(n) }),
+                .widget => try w.print("            {s}: match &self.{s} {{\n                Some(w) => handle(u, w)?,\n                None => 0,\n            }},\n", .{ comptime rid(n), comptime rid(n) }),
                 .callback => unreachable,
             }
         }
@@ -962,4 +962,14 @@ pub fn hasPos(comptime c: type, comptime kind: anytype) bool {
         if (comptime kindOf(@FieldType(c.Options, n)) == kind) return true;
     }
     return false;
+}
+
+/// A field name as a Rust identifier: a keyword of Rust, such as box or
+/// override, gets the prefix r#.
+fn rid(comptime n: []const u8) []const u8 {
+    const words = [_][]const u8{ "as", "async", "await", "box", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "return", "static", "struct", "super", "trait", "true", "type", "typeof", "unsafe", "use", "where", "while", "yield", "abstract", "become", "do", "final", "macro", "unsized", "virtual", "try", "gen" };
+    inline for (words) |k| {
+        if (comptime std.mem.eql(u8, n, k)) return "r#" ++ n;
+    }
+    return n;
 }

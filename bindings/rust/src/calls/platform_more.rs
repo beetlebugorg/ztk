@@ -129,13 +129,13 @@ impl ShareSheet {
 /// A `None` field keeps its value.
 #[derive(Default, Clone, Debug)]
 pub struct WasmRun {
-    pub in: Option<String>,
+    pub r#in: Option<String>,
     pub compute: Option<i32>,
 }
 
 #[repr(C)]
 pub(crate) struct CWasmRun {
-    in: *const c_char,
+    r#in: *const c_char,
     set_compute: bool,
     compute: i64,
 }
@@ -144,7 +144,7 @@ impl WasmRun {
     pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CWasmRun> {
         let _ = u;
         Ok(CWasmRun {
-            in: keep.opt(&self.in),
+            r#in: keep.opt(&self.r#in),
             set_compute: self.compute.is_some(),
             compute: self.compute.map_or(0, i64::from),
         })
@@ -155,19 +155,19 @@ impl WasmRun {
 /// A `None` field keeps its value.
 #[derive(Default, Clone, Debug)]
 pub struct WasmId {
-    pub in: Option<String>,
+    pub r#in: Option<String>,
 }
 
 #[repr(C)]
 pub(crate) struct CWasmId {
-    in: *const c_char,
+    r#in: *const c_char,
 }
 
 impl WasmId {
     pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CWasmId> {
         let _ = u;
         Ok(CWasmId {
-            in: keep.opt(&self.in),
+            r#in: keep.opt(&self.r#in),
         })
     }
 }
