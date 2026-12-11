@@ -258,7 +258,8 @@ test "dialogs: the file dialogs list a folder and give paths" {
     defer h.deinit();
     try expectErrors(&h, &.{.{ "::ztk::dialog::FileDialog open", "the file dialogs need the file capability" }});
     try h.it.allow(@backingInt(ztcl.interp.Capability.file));
-    // The file commands see the folder examples/ as "/".
+    // The file commands see the folder examples/ as "/" (on Windows as
+    // the drive of the folder, such as "C:/").
     const root = try std.fmt.allocPrint(t.allocator, "{s}/examples", .{build_options.repo_root});
     defer t.allocator.free(root);
     try ztcl.fsroot.setRoot(&h.it, root);
@@ -272,7 +273,8 @@ test "dialogs: the file dialogs list a folder and give paths" {
         .{ "after 10 {set ::ztk::dialog::fd(name) new; .__tk_filedialog.bot.ok invoke}; file tail [::ztk::dialog::FileDialog save -initialdir $dir -defaultextension .tcl]", "new.tcl" },
         .{ "after 10 {after 20 {set q [winfo exists .__tk__messagebox]; event generate [focus] <Key-Escape>; after 10 {.__tk_filedialog.bot.cancel invoke}}; set ::ztk::dialog::fd(name) gallery.tcl; .__tk_filedialog.bot.ok invoke}; ::ztk::dialog::FileDialog save -initialdir $dir", "" },
         .{ "set q", "1" },
-        .{ "after 10 {.__tk_choosedir.bot.ok invoke}; ::ztk::dialog::FileDialog dir -initialdir $dir", "/" },
+        // The top of the root: "/", or on Windows its drive, such as "C:/".
+        .{ "after 10 {.__tk_choosedir.bot.ok invoke}; expr {[::ztk::dialog::FileDialog dir -initialdir $dir] eq [file normalize /]}", "1" },
     });
 }
 

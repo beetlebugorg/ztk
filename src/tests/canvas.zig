@@ -1742,7 +1742,11 @@ test "canvas: a rectangle with gradient fills is a few boxes and draws as its sp
         var x: usize = 13;
         while (x < 87) : (x += 1) {
             var buf: [64]u8 = undefined;
-            const a = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            // A copy: the next eval can reuse the text of a result.
+            var keep: [64]u8 = undefined;
+            const got = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            const a = keep[0..got.len];
+            @memcpy(a, got);
             const b = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x + 100, y }));
             var ia = std.mem.tokenizeScalar(u8, a, ' ');
             var ib = std.mem.tokenizeScalar(u8, b, ' ');
@@ -1796,7 +1800,11 @@ test "canvas: a path that is a rounded rect is one box and draws as its spans do
         var x: usize = 8;
         while (x < 112) : (x += 1) {
             var buf: [64]u8 = undefined;
-            const a = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            // A copy: the next eval can reuse the text of a result.
+            var keep: [64]u8 = undefined;
+            const got = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x, y }));
+            const a = keep[0..got.len];
+            @memcpy(a, got);
             const b = try h.eval(try std.fmt.bufPrint(&buf, "shot get {d} {d}", .{ x + 140, y }));
             var ia = std.mem.tokenizeScalar(u8, a, ' ');
             var ib = std.mem.tokenizeScalar(u8, b, ' ');
