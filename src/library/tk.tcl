@@ -843,21 +843,59 @@ proc ::ztk::priv::BusyPrune {} {
 # a backend (`::ztk::priv::nativefont`), `show` runs the dialog to its
 # end, as the font dialog of Tk on Windows does. A chosen font goes in
 # -font and at the end of the words of -command, and the parent gets
-# <<TkFontchooserFontChanged>>. With no font dialog, `show` shows the
+# <<TkFontchooserFontChanged>>. With the font panel of a backend that
+# stays open (`::ztk::priv::fontpanel`, macOS), `show` returns at once, as
+# in Tk on macOS: each choice in the panel sets -font, calls -command,
+# and sends <<TkFontchooserFontChanged>>, and a change of -font or
+# -title goes to the open panel. With no font dialog, `show` shows the
 # dialog that ztk draws (::ztk::dialog::FontShow of dialogs.tcl).
-proc ::ztk::priv::tk_fontshow {} {
+proc ::ztk::priv::tk_fontargs {} {
     variable fontchooser
     set f $fontchooser(-font)
     if {$f eq "" || [catch {font actual $f} a]} {set a [font actual TkDefaultFont]}
     set size [dict get $a -size]
     # A size below 0 is in pixels.
     if {$size < 0} {set size [expr {round(-$size * 72.0 / [winfo fpixels . 1i])}]}
+    list [dict get $a -family] $size [expr {[dict get $a -weight] eq "bold"}] \
+        [expr {[dict get $a -slant] eq "italic"}] [dict get $a -underline] [dict get $a -overstrike]
+}
+
+proc ::ztk::priv::tk_fontpanelshow {} {
+    variable fontchooser
+    ::ztk::priv::fontpanel show $fontchooser(-title) {*}[::ztk::priv::tk_fontargs] $fontchooser(-parent)
+}
+
+# An event of the font panel: `changed FONT` or `closed`.
+proc ::ztk::priv::tk_fontpanel {what {font ""}} {
+    variable fontchooser
+    set parent $fontchooser(-parent)
+    if {$what eq "closed"} {
+        if {!$fontchooser(-visible)} return
+        set fontchooser(-visible) 0
+        catch {event generate $parent <<TkFontchooserVisibility>>}
+        return
+    }
+    set fontchooser(-font) $font
+    if {$fontchooser(-command) ne ""} {uplevel #0 [linsert $fontchooser(-command) end $font]}
+    catch {event generate $parent <<TkFontchooserFontChanged>>}
+}
+
+proc ::ztk::priv::tk_fontshow {} {
+    variable fontchooser
+    if {[info commands ::ztk::priv::fontpanel] ne ""} {
+        ::ztk::priv::tk_fontpanelshow
+        if {!$fontchooser(-visible)} {
+            set fontchooser(-visible) 1
+            catch {event generate $fontchooser(-parent) <<TkFontchooserVisibility>>}
+        }
+        return
+    }
+    lassign [::ztk::priv::tk_fontargs] family size bold italic underline overstrike
     set parent $fontchooser(-parent)
     set fontchooser(-visible) 1
     catch {event generate $parent <<TkFontchooserVisibility>>}
-    set code [catch {::ztk::priv::nativefont $fontchooser(-title) [dict get $a -family] $size \
-        [expr {[dict get $a -weight] eq "bold"}] [expr {[dict get $a -slant] eq "italic"}] \
-        [dict get $a -underline] [dict get $a -overstrike] $parent} got opts]
+    set code [catch {::ztk::priv::nativefont $fontchooser(-title) $family $size \
+        $bold $italic $underline $overstrike $parent} got opts]
     set fontchooser(-visible) 0
     catch {event generate $parent <<TkFontchooserVisibility>>}
     if {$code} {return -options $opts $got}
@@ -900,11 +938,23 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
                 }
                 set fontchooser($k) $v
             }
+            if {$fontchooser(-visible) && [info commands ::ztk::priv::fontpanel] ne ""} {
+                ::ztk::priv::tk_fontpanelshow
+            }
             return
         }
         show - hide {
-            if {$sub eq "show" && [info commands ::ztk::priv::nativefont] ne ""} {
+            if {$sub eq "show" && ([info commands ::ztk::priv::nativefont] ne ""
+                    || [info commands ::ztk::priv::fontpanel] ne "")} {
                 return [::ztk::priv::tk_fontshow]
+            }
+            if {$sub eq "hide" && [info commands ::ztk::priv::fontpanel] ne ""} {
+                ::ztk::priv::fontpanel hide
+                if {$fontchooser(-visible)} {
+                    set fontchooser(-visible) 0
+                    catch {event generate $fontchooser(-parent) <<TkFontchooserVisibility>>}
+                }
+                return
             }
             # The dialog that ztk draws (dialogs.tcl).
             if {[info commands ::ztk::dialog::FontShow] ne ""} {

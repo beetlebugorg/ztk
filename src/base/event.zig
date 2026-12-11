@@ -178,6 +178,19 @@ pub const Event = union(enum) {
     /// or `cancelled`. The string lives until the next poll. It has no
     /// window.
     shared: struct { window: ?*Window = null, status: ShareStatus, service: []const u8 = "" },
+    /// A font that the user chose in the font panel of `fontPanel`, or
+    /// the close of the panel by the user (`closed`). The size is in
+    /// points. The family lives until the next poll. It has no window.
+    font_panel: struct {
+        window: ?*Window = null,
+        closed: bool = false,
+        family: []const u8 = "",
+        size: u16 = 0,
+        bold: bool = false,
+        italic: bool = false,
+        underline: bool = false,
+        overstrike: bool = false,
+    },
 
     /// The window of the event, or null for an `app_command` with no
     /// window. The pointer is never dereferenced by the caller when the

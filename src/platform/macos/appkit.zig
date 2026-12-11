@@ -350,7 +350,7 @@ pub const AppKit = struct {
         .fileDialog = vFileDialog,
         .messageBox = vMessageBox,
         .colorDialog = vColorDialog,
-        .fontDialog = vFontDialog,
+        .fontPanel = vFontPanel,
         .dragStart = vDragStart,
         .shareShow = vShareShow,
         .windowOrigin = vWindowOrigin,
@@ -784,8 +784,21 @@ pub const AppKit = struct {
         return macdialog.colorDialog(opts);
     }
 
-    fn vFontDialog(_: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FontDialog) ?plat.FontChoice {
-        return macdialog.fontDialog(gpa, opts);
+    fn vFontPanel(ptr: *anyopaque, opts: ?*const plat.FontDialog) void {
+        if (opts) |o| macdialog.fontPanelShow(o, .{ .ctx = ptr, .f = onFontPanel }) else macdialog.fontPanelHide();
+    }
+
+    /// A change of the font panel becomes a `font_panel` event. The family
+    /// lives in one buffer, so a new change takes the place of a change
+    /// that waits in the queue.
+    fn onFontPanel(ptr: *anyopaque, c: macdialog.PanelChange) void {
+        const a = self(ptr);
+        const e: Event = .{ .font_panel = .{ .closed = c.closed, .family = c.family, .size = c.size, .bold = c.bold, .italic = c.italic, .underline = c.underline, .overstrike = c.overstrike } };
+        if (!c.closed) for (a.events.items) |*q| if (q.* == .font_panel and !q.font_panel.closed) {
+            q.* = e;
+            return;
+        };
+        a.push(e);
     }
 
     fn vClipboardSet(ptr: *anyopaque, typ: []const u8, data: []const u8) void {

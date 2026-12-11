@@ -801,6 +801,12 @@ pub const Platform = struct {
         /// Runs a native font dialog to its end, as `tk fontchooser show`
         /// needs. Null: the dialog was canceled, or it could not show.
         fontDialog: ?*const fn (ptr: *anyopaque, gpa: std.mem.Allocator, opts: *const FontDialog) ?FontChoice = null,
+        /// Shows a native font panel that stays open, as the one of Tk on
+        /// macOS, with `opts.initial` as its font, or makes the font and
+        /// the title of the open panel new. Null hides the panel. Each
+        /// choice of the user, and a close by the user, come as a
+        /// `font_panel` event.
+        fontPanel: ?*const fn (ptr: *anyopaque, opts: ?*const FontDialog) void = null,
         /// Runs a drag of files or text out of a window to its end, in the
         /// modal loop of the system, and gives the action of the target.
         dragStart: ?*const fn (ptr: *anyopaque, w: *Window, d: DragData) DragAction = null,
@@ -1273,6 +1279,13 @@ pub const Platform = struct {
     pub fn fontDialog(p: Platform, gpa: std.mem.Allocator, opts: *const FontDialog) ?FontChoice {
         const f = p.vtable.fontDialog orelse return null;
         return f(p.ptr, gpa, opts);
+    }
+    pub fn hasFontPanel(p: Platform) bool {
+        return p.vtable.fontPanel != null;
+    }
+    pub fn fontPanel(p: Platform, opts: ?*const FontDialog) void {
+        const f = p.vtable.fontPanel orelse return;
+        f(p.ptr, opts);
     }
     pub fn hasFileDialog(p: Platform) bool {
         return p.vtable.fileDialog != null;

@@ -1,0 +1,1 @@
+- **`tk fontchooser` on macOS as in Tk (#57):** `show` shows the font panel of the system and returns at once. Each change in the panel sets `-font`, runs `-command` with the font, and sends `<<TkFontchooserFontChanged>>` to `-parent`. `hide` and a close of the panel send `<<TkFontchooserVisibility>>`, and a change of `-font` or `-title` goes to the open panel.

@@ -540,7 +540,7 @@ proc ::ztk::dialog::ColorDone {w} {
 
 # ---- tk fontchooser ----
 
-# Where the backend has no font dialog, `tk fontchooser show` shows the
+# Where the backend has no font dialog or panel, `tk fontchooser show` shows the
 # dialog that ztk draws, .__tk__fontdialog under -parent. The dialog does
 # not wait: `show` returns, and OK, Apply, and Cancel end its work. Each
 # change of the family, the style, the size, or an effect shows in the
@@ -553,7 +553,7 @@ namespace eval ::ztk::dialog {
     variable fontsizes {8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72}
     variable fontstyles {Regular Italic Bold {Bold Italic}}
 }
-if {[info commands ::ztk::priv::nativefont] eq ""} {
+if {[info commands ::ztk::priv::nativefont] eq "" && [info commands ::ztk::priv::fontpanel] eq ""} {
     namespace eval ::tk::fontchooser {}
     proc ::tk::fontchooser::Configure {args} {
         return [::ztk::priv::tk_fontchooser configure {*}$args]
