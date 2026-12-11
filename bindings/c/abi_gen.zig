@@ -149,6 +149,7 @@ comptime {
     _ = @import("abi/terminal.zig");
     _ = @import("abi/badge.zig");
     _ = @import("abi/webview.zig");
+    _ = @import("abi/toggleswitch.zig");
     _ = @import("abi/geometry.zig");
     _ = @import("abi/event.zig");
     _ = @import("abi/wm.zig");

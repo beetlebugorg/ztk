@@ -72,6 +72,7 @@ pub fn classOf(comptime command: []const u8) *const Class {
         .{ "ttk::panedwindow", &@import("../widgets/paned.zig").ttk_class },
         .{ "ttk::menubutton", &@import("../widgets/menubutton.zig").ttk_class },
         .{ "ttk::treeview", &@import("../ttk/treeview.zig").class },
+        .{ "ttk::toggleswitch", &@import("../ttk/toggleswitch.zig").class },
         .{ "ztk::terminal", &@import("../term/widget.zig").class },
         .{ "ztk::badge", &@import("../widgets/badge.zig").class },
         .{ "ztk::webview", &@import("../webview/widget.zig").class },

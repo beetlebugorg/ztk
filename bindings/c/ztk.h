@@ -46,6 +46,7 @@
 #include "ztk/terminal.h"
 #include "ztk/badge.h"
 #include "ztk/webview.h"
+#include "ztk/toggleswitch.h"
 #include "ztk/geometry.h"
 #include "ztk/event.h"
 #include "ztk/wm.h"

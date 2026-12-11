@@ -25,7 +25,7 @@ command ttk::scrollbar {
     binding <B1-Motion> {During a drag, the thumb follows the pointer, and the scrollbar runs `-command` with `moveto`.}
     binding <ButtonRelease-1> {Ends the drag.}
     binding <Button-2> {Moves the center of the thumb to the pointer.}
-    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar.}
+    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar. In Tcl 9.1, as in Tk 9.1, a step scrolls 3 units, and the wheel with or without Shift scrolls a scrollbar of either axis.}
     binding <Key-Up> {Scrolls a vertical scrollbar one unit up. Down scrolls one unit down, and Left and Right do the same for a horizontal scrollbar.}
     binding <Control-Key-Up> {Scrolls a vertical scrollbar one page up. Control-Down, Control-Left, and Control-Right scroll one page.}
     binding <Key-Prior> {Scrolls one page back. Next scrolls one page forward.}

@@ -117,6 +117,8 @@ type (
 	BadgeOptions          = ztk.BadgeOptions
 	Webview               = ztk.Webview
 	WebviewOptions        = ztk.WebviewOptions
+	Toggleswitch          = ztk.Toggleswitch
+	ToggleswitchOptions   = ztk.ToggleswitchOptions
 )
 
 // The functions and the errors.

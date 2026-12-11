@@ -28,7 +28,7 @@ command scrollbar {
     binding <B1-Motion> {During a drag, the thumb follows the pointer, and the scrollbar runs `-command` with `moveto`.}
     binding <ButtonRelease-1> {Ends the drag.}
     binding <Button-2> {Moves the center of the thumb to the pointer.}
-    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar.}
+    binding <MouseWheel> {Scrolls a vertical scrollbar, 4 units for each step of the wheel. With Shift, the wheel scrolls a horizontal scrollbar. In Tcl 9.1, as in Tk 9.1, a step scrolls 3 units, and the wheel with or without Shift scrolls a scrollbar of either axis.}
     binding <Key-Up> {Scrolls a vertical scrollbar one unit up. Down scrolls one unit down, and Left and Right do the same for a horizontal scrollbar.}
     binding <Control-Key-Up> {Scrolls a vertical scrollbar one page up. Control-Down, Control-Left, and Control-Right scroll one page.}
     binding <Key-Prior> {Scrolls one page back. Next scrolls one page forward.}
@@ -451,7 +451,7 @@ command scrollbar {
         description {
             FIRST and LAST are the fractions from 0 to 1 of the first and the last visible part of the content of the scrolled widget. The scrollbar limits each value to the range 0 to 1, and a LAST before FIRST becomes FIRST. A scrollable widget calls `set` through its `-xscrollcommand` or `-yscrollcommand`.
 
-            The old form of four integers gives the count of units of the content, the count of visible units, and the first and the last visible unit. As in Tk, a count below 0 becomes 0, the first unit goes from 0 to the count of units, and the last unit from the first unit to the count of units.
+            The old form of four integers gives the count of units of the content, the count of visible units, and the first and the last visible unit. As in Tk, a count below 0 becomes 0, the first unit goes from 0 to the count of units, and the last unit from the first unit to the count of units. Tcl 9.1 has no old form, as in Tk 9.1.
         }
         returns {An empty string.}
         see {{scrollbar get}}
@@ -465,7 +465,8 @@ command scrollbar {
             .se2 set 1.5 2
             .se2 get
         } {1.0 1.0}
-        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction" or ".se3 set totalUnits windowUnits firstUnit lastUnit"} {NONE}
+        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction" or ".se3 set totalUnits windowUnits firstUnit lastUnit"} {NONE} -tcl 8.6
+        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction"} {NONE} -tcl 9.1
         error {scrollbar .se4; .se4 set a b} {expected floating-point number but got "a"} {NONE}
     }
 

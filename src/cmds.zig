@@ -122,6 +122,7 @@ pub fn register(app: *App) !void {
     try @import("widgets/spinbox.zig").register(app);
     try @import("ttk/widgets.zig").register(app);
     try @import("ttk/range.zig").register(app);
+    try @import("ttk/toggleswitch.zig").register(app);
     try @import("ttk/combobox.zig").register(app);
     try @import("widgets/textmenu.zig").register(app);
     if (comptime features.on("notebook")) try @import("ttk/notebook.zig").register(app);

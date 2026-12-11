@@ -184,6 +184,73 @@ println!("{}", size.get()?);
 
 <!-- end tabs -->
 
+## ttk::toggleswitch
+
+`ttk::toggleswitch` is the switch of Tk 9.1: a track and a knob, on or off, with an optional text before the track. ztk has it in each release of Tcl.
+
+```tcl
+ttk::toggleswitch .wifi -text "Wi-Fi" -variable wifi -command {puts "Wi-Fi $wifi"}
+ttk::toggleswitch .small -size 1
+pack .wifi .small -anchor w -padx 16 -pady 8
+.wifi toggle
+```
+
+- `-size` 1, 2, or 3 sets the size of the track. The style follows the size and the text: `Toggleswitch2` for a switch with no text, `ToggleswitchEx2` for one with a `-text` or a `-width`, each after a prefix such as `My.` that the style had. A `-style` of that form sets `-size`.
+- `switchstate` gives or sets the state, and `toggle` changes it. Each runs `-command` when the state changed and gives its result. A write of the variable changes the state and runs no command.
+- The variable gets `-onvalue` or `-offvalue`. Its default is the path of the widget. While the variable does not exist, the switch has the state `invalid`.
+- A click toggles the switch, and so does the space key. A drag moves the knob, and the release turns the switch on or off by the side of the middle that the knob is on.
+- `get`, `set`, and `xcoord` give and set the place of the knob, from 0 at the left end to `get max` at the right end.
+- In CSS the type is `Toggleswitch`, with the style class `switch`. The rules of `Checkbutton.switch` apply to it too.
+
+### The toggleswitch in Zig, Go, and Rust
+
+The variable holds a text: `-onvalue` or `-offvalue`. `toggleswitchToggle` changes the state, and `toggleswitchSetState` and `toggleswitchGetState` set and give it ([the Zig API](../zig-api.md#variables)).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+set wifi 0
+ttk::toggleswitch .wifi -text "Wi-Fi" -variable wifi
+pack .wifi
+.wifi toggle
+puts $wifi
+```
+
+<!-- tab: Zig -->
+
+```zig
+const wifi = try ui.variable([]const u8, "0");
+const s = try ztk.Toggleswitch.create(&ui, ui.root(), .{ .text = "Wi-Fi", .variable = wifi });
+try s.pack(.{});
+_ = try s.widget.toggleswitchToggle();
+std.debug.print("{s}\n", .{try wifi.get()});
+```
+
+<!-- tab: Go -->
+
+```go
+wifi, _ := ztk.Variable("0")
+s, _ := ztk.NewToggleswitch(ztk.Root(), ztk.ToggleswitchOptions{Text: ztk.Ptr("Wi-Fi"), Variable: wifi})
+s.Pack(ztk.Pack{})
+s.ToggleswitchToggle()
+on, _ := wifi.Get()
+fmt.Println(on)
+```
+
+<!-- tab: Rust -->
+
+```rust
+let wifi = ztk.variable(String::from("0"))?;
+let s = ztk.toggleswitch(&ztk.root(), ToggleswitchOptions { text: Some("Wi-Fi".into()), variable: Some(wifi.clone()), ..Default::default() })?;
+s.w.pack(Pack::default())?;
+s.w.toggleswitch_toggle()?;
+println!("{}", wifi.get()?);
+```
+
+<!-- end tabs -->
+
 ## In CSS
 
 The indicator is the part `::indicator`, and the states are pseudo-classes:

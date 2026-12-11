@@ -195,6 +195,13 @@ const layouts = [_][3][]const u8{
     .{ "default", "Horizontal.TScrollbar", "Horizontal.Scrollbar.trough -sticky we -children {Horizontal.Scrollbar.leftarrow -side left -sticky {} Horizontal.Scrollbar.rightarrow -side right -sticky {} Horizontal.Scrollbar.thumb -sticky nswe}" },
     .{ "default", "Vertical.TScrollbar", "Vertical.Scrollbar.trough -sticky ns -children {Vertical.Scrollbar.uparrow -side top -sticky {} Vertical.Scrollbar.downarrow -side bottom -sticky {} Vertical.Scrollbar.thumb -sticky nswe}" },
     .{ "default", "Vertical.TScale", "Vertical.Scale.focus -sticky nswe -children {Vertical.Scale.padding -sticky nswe -children {Vertical.Scale.trough -sticky nswe -children {Vertical.Scale.slider -side top -sticky {}}}}" },
+    // The layouts of ttk::toggleswitch of Tk 9.1, with the elements of ztk.
+    .{ "default", "Toggleswitch1", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -sticky {} -children {Toggleswitch.slider -side left -sticky {}}}}" },
+    .{ "default", "Toggleswitch2", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -sticky {} -children {Toggleswitch.slider -side left -sticky {}}}}" },
+    .{ "default", "Toggleswitch3", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -sticky {} -children {Toggleswitch.slider -side left -sticky {}}}}" },
+    .{ "default", "ToggleswitchEx1", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -side right -sticky {} -children {Toggleswitch.slider -side left -sticky {}} Toggleswitch.label -side left -sticky {}}}" },
+    .{ "default", "ToggleswitchEx2", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -side right -sticky {} -children {Toggleswitch.slider -side left -sticky {}} Toggleswitch.label -side left -sticky {}}}" },
+    .{ "default", "ToggleswitchEx3", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -side right -sticky {} -children {Toggleswitch.slider -side left -sticky {}} Toggleswitch.label -side left -sticky {}}}" },
     .{ "classic", "TButton", "Button.highlight -sticky nswe -children {Button.border -sticky nswe -border 1 -children {Button.padding -sticky nswe -children {Button.label -sticky nswe}}}" },
 };
 

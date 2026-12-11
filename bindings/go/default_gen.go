@@ -202,6 +202,11 @@ func NewWebview(parent Widget, o WebviewOptions) (Webview, error) {
 	return Default().Webview(parent, o)
 }
 
+// NewToggleswitch makes a toggleswitch in parent (ztk_toggleswitch_create).
+func NewToggleswitch(parent Widget, o ToggleswitchOptions) (Toggleswitch, error) {
+	return Default().Toggleswitch(parent, o)
+}
+
 // NewMessageBox shows a message and waits for a button, and gives the name of the button, such as ok or yes (tk_messageBox).
 func NewMessageBox(o MessageBox) (string, error) {
 	return Default().MessageBox(o)

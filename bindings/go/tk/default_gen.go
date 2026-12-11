@@ -49,6 +49,7 @@ var (
 	NewTerminal               = ztk.NewTerminal
 	NewBadge                  = ztk.NewBadge
 	NewWebview                = ztk.NewWebview
+	NewToggleswitch           = ztk.NewToggleswitch
 	NewMessageBox             = ztk.NewMessageBox
 	NewChooseColor            = ztk.NewChooseColor
 	GetOpenFile               = ztk.GetOpenFile
