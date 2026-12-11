@@ -34,12 +34,13 @@ elif ! "$ztk" get path chromium >/dev/null 2>&1; then
     exit 77
 fi
 fail=0
-for t in contract input chromium-scroll; do
+for t in contract input chromium-scroll chromium-destroy; do
     printf 'option add *Webview.engine chromium\nsource {%s}\n' "$root/tests/webview/$t.tcl" > "$tmp/$t.tcl"
-    ZTK_WEBVIEW_ENGINE=1 "$ztk" --headless --clock real --allow chromium "$tmp/$t.tcl" > "$tmp/out" 2>&1 || fail=1
-    grep -v '^\[\|slow frame' "$tmp/out" | grep "FAIL\|webview \(contract\|input\)\|^engine"
+    # Freed memory gets a pattern, so a use after a free crashes (glibc).
+    MALLOC_PERTURB_=51 ZTK_WEBVIEW_ENGINE=1 "$ztk" --headless --clock real --allow chromium "$tmp/$t.tcl" > "$tmp/out" 2>&1 || fail=1
+    grep -v '^\[\|slow frame' "$tmp/out" | grep "FAIL\|webview \(contract\|input\|destroy\)\|^engine"
     grep -q "FAIL" "$tmp/out" && fail=1
-    grep -q "engine: chromium" "$tmp/out" || [ "$t" = input ] || { echo "FAIL: the engine is not chromium"; fail=1; }
+    grep -q "engine: chromium" "$tmp/out" || [ "$t" = input ] || [ "$t" = chromium-scroll ] || { echo "FAIL: the engine is not chromium"; fail=1; }
 done
 [ "$fail" -eq 0 ] && echo "PASS: ztk::webview with Chromium"
 exit "$fail"

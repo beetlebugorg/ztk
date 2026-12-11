@@ -412,6 +412,11 @@ pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
 /// CEF owns, and the last frame, which the lock guards.
 pub const View = struct {
     id: u32,
+    /// The references to the view: one of ztk until `on_before_close`,
+    /// and one for each reference of CEF to the client or a handler. CEF
+    /// calls the handlers after `on_before_close`, so the view is freed
+    /// only when the last reference goes.
+    refs: std.atomic.Value(u32) = .init(1),
     client: c.cef_client_t = .{},
     render: c.cef_render_handler_t = .{},
     life: c.cef_life_span_handler_t = .{},
@@ -482,17 +487,56 @@ fn viewOf(comptime field: []const u8, p: anytype) *View {
     return @alignCast(@fieldParentPtr(field, @as(*T, @ptrCast(p))));
 }
 
+/// The base of the client or a handler of a view: each reference counts
+/// on the view. The base is the first field of each struct of CEF, so a
+/// pointer to the base is a pointer to the struct.
+fn viewBase(comptime field: []const u8) c.cef_base_ref_counted_t {
+    const S = struct {
+        fn of(b: [*c]c.cef_base_ref_counted_t) *View {
+            return viewOf(field, b);
+        }
+        fn add(b: [*c]c.cef_base_ref_counted_t) callconv(.c) void {
+            _ = of(b).refs.fetchAdd(1, .monotonic);
+        }
+        fn rel(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+            return @intFromBool(unref(of(b)));
+        }
+        fn one(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+            return @intFromBool(of(b).refs.load(.acquire) == 1);
+        }
+        fn any(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+            return @intFromBool(of(b).refs.load(.acquire) >= 1);
+        }
+    };
+    return .{ .size = @sizeOf(@FieldType(View, field)), .add_ref = S.add, .release = S.rel, .has_one_ref = S.one, .has_at_least_one_ref = S.any };
+}
+
+/// Drops a reference to a view, and frees the view at the last one.
+fn unref(v: *View) bool {
+    if (v.refs.fetchSub(1, .acq_rel) != 1) return false;
+    gpa.destroy(v);
+    return true;
+}
+
+/// Adds a reference for CEF to the struct `field` of a view, and gives
+/// the struct: CEF releases the struct that a getter gives once more
+/// than it adds to it.
+fn share(v: *View, comptime field: []const u8) *@FieldType(View, field) {
+    _ = v.refs.fetchAdd(1, .monotonic);
+    return &@field(v, field);
+}
+
 pub fn create(id: u32, o: Options) !*View {
     if (comptime !supported) return error.Unavailable;
     if (state != .ready) return error.Unavailable;
     const v = try gpa.create(View);
     v.* = .{ .id = id, .intercept = o.intercept };
-    v.client = .{ .base = staticBase(c.cef_client_t), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .on_process_message_received = onMessage };
-    v.render = .{ .base = staticBase(c.cef_render_handler_t), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize };
-    v.life = .{ .base = staticBase(c.cef_life_span_handler_t), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
-    v.load = .{ .base = staticBase(c.cef_load_handler_t), .on_load_end = onLoadEnd };
-    v.display = .{ .base = staticBase(c.cef_display_handler_t), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
-    v.request = .{ .base = staticBase(c.cef_request_handler_t), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated };
+    v.client = .{ .base = viewBase("client"), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .on_process_message_received = onMessage };
+    v.render = .{ .base = viewBase("render"), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize };
+    v.life = .{ .base = viewBase("life"), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
+    v.load = .{ .base = viewBase("load"), .on_load_end = onLoadEnd };
+    v.display = .{ .base = viewBase("display"), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
+    v.request = .{ .base = viewBase("request"), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated };
     post(.{ .v = v, .op = .create, .bg = o.background });
     return v;
 }
@@ -567,6 +611,7 @@ fn runTask(p: [*c]c.cef_task_t) callconv(.c) void {
             bs.background_color = (@as(u32, 255) << 24) | (@as(u32, cmd.bg[0]) << 16) | (@as(u32, cmd.bg[1]) << 8) | cmd.bg[2];
             var url = str("about:blank");
             defer freeStr(&url);
+            // CEF adds its own references to the client.
             _ = f.cef_browser_host_create_browser(&wi, &v.client, &url, &bs, null, null);
             return;
         },
@@ -851,19 +896,19 @@ fn keyOn(v: *View, cmd: *const Cmd) void {
 // ---- The handlers of a view, on the UI thread ----
 
 fn getRender(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_render_handler_t {
-    return &viewOf("client", p).render;
+    return share(viewOf("client", p), "render");
 }
 fn getLife(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_life_span_handler_t {
-    return &viewOf("client", p).life;
+    return share(viewOf("client", p), "life");
 }
 fn getLoad(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_load_handler_t {
-    return &viewOf("client", p).load;
+    return share(viewOf("client", p), "load");
 }
 fn getDisplay(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_display_handler_t {
-    return &viewOf("client", p).display;
+    return share(viewOf("client", p), "display");
 }
 fn getRequest(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_request_handler_t {
-    return &viewOf("client", p).request;
+    return share(viewOf("client", p), "request");
 }
 
 fn onMessage(p: [*c]c.cef_client_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, _: c.cef_process_id_t, msg: [*c]c.cef_process_message_t) callconv(.c) c_int {
@@ -905,7 +950,12 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     gpa.free(v.frame);
     gpa.free(v.page);
     gpa.free(v.popup);
-    gpa.destroy(v);
+    v.frame = &.{};
+    v.page = &.{};
+    v.popup = &.{};
+    // CEF calls this inside `close_browser`, and calls the client and the
+    // handlers after it returns: the view stays until CEF releases them.
+    _ = unref(v);
 }
 
 /// A popup opens in the same view.
