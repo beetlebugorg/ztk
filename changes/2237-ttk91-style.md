@@ -1,0 +1,1 @@
+- **ttk:** in Tcl 9, `PATH style` gives the style of a ttk widget, as in Tk 9: `-style`, or else the class, with `Horizontal.` or `Vertical.` before it for a scale, a progressbar, and a scrollbar. `ttk::panedwindow` gives an error for `pane end` and `forget end`, where ztk failed, and the messages of Tk 9 in Tcl 9 mode. ttk/panedwindow.test of Tk 9.1 passes each test.
