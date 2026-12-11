@@ -29,11 +29,11 @@ While they are off, their cost is one test of a flag ([Cost](debug/sources.md#co
 
 | Option | Description |
 |---|---|
-| `--screenshot FILE.png` | Writes the last frame at the exit. |
+| `--screenshot FILE.png` | Writes the last frame at the exit. With no `--exit-after-frames`, the run also ends after 60 s of the clock with no change. |
 | `--scale N` | The scale of the window, for example 2 for a sharp picture. |
-| `--exit-after-frames N` | Exits with status 0 after N frames. |
+| `--exit-after-frames N` | Exits with status 0 after N frames. An idle window draws a frame again after each second of the clock, so a timer that draws nothing does not keep the run alive. |
 | `--time MS` | Draws the first frame, then moves the clock to MS, for a picture of an animation. |
-| `--clock virtual\|real` | The clock of the timers. `virtual`, the default, moves the clock to each timer at once, so a run with `after 1000` takes no second and gives the same result each time, as for a seeded run. `real` follows the clock of the system and waits, as a sound device of `ztcl::audio` or a network reply needs. |
+| `--clock virtual\|real` | The clock of the timers. `real`, the default, follows the clock of the system and waits, as in a window, so an app with a timer that sets itself again uses no full CPU. `virtual` moves the clock to each timer at once, so a run with `after 1000` takes no second and gives the same result each time, as for a seeded run. `--screenshot`, `--exit-after-frames`, `--time`, and `--mcp` use `virtual` by default. |
 
 A headless run ends when no event can come: no timer of `after`, no channel with a handler of `fileevent`, and no other thread. A thread that waits in `thread::wait` counts, so a script that makes a thread ends with `thread::release` of it, or the run waits (ztcl#1254). The blink of a caret does not keep a headless run alive. A run ends when only caret timers are left.
 

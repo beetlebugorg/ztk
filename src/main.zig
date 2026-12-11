@@ -52,10 +52,10 @@ const usage =
     \\  --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
     \\  --cpu                    use the CPU renderer on Wayland
     \\  --net POLICY             the network policy of socket: loopback (the default), any, or allow=LIST of hosts, ranges, and ports
-    \\  --exit-after-frames N    exit with status 0 after N frames
-    \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
+    \\  --exit-after-frames N    exit with status 0 after N frames; an idle window draws again after each second of the clock
+    \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`; with no --exit-after-frames, the run ends after 60 s of the clock with no change
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
-    \\  --clock virtual|real    with --headless: the clock of the timers. virtual (the default) fires each timer at once; real waits, as for a sound device
+    \\  --clock virtual|real    with --headless: the clock of the timers. real (the default) waits, as in a window; virtual (the default of --screenshot, --exit-after-frames, --time, and --mcp) fires each timer at once
     \\  --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
     \\  --touch                  with --headless: a touch screen (tk touchscreen gives 1)
     \\  --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests
@@ -842,7 +842,7 @@ fn mainHost(init: std.process.Init) !void {
     var scale: f32 = 1;
     var scale_set = false;
     var touch = false;
-    var real_clock = false;
+    var real_clock: ?bool = null;
     var fake_native: ?[]const u8 = null;
     var look: ?[]const u8 = null;
     var screen_size: ?ztk.geom.Size = null;
@@ -1446,10 +1446,15 @@ fn mainHost(init: std.process.Init) !void {
         platform = direct_be.?.platform();
     } else if (headless) {
         head = try ztk.headless.Headless.init(gpa);
-        // A thread works in real time, as the program of the harness of
-        // `ztk code claude` does, so the timers follow the real clock.
-        // --clock real gives a run that waits, as a sound device needs.
-        if (real_clock or thread_on or shell_mode or stdin_mode or mcp_window) head.?.real_clock = true;
+        // A headless app follows the real clock, so a timer that sets
+        // itself again sleeps as in a window (ztk#2258). A capture
+        // (--screenshot, --exit-after-frames, --time) and --mcp keep the
+        // virtual clock, which moves to each timer at once. A thread works
+        // in real time, as the program of the harness of `ztk code claude`
+        // does. --clock gives the clock by name.
+        const capture = screenshot != null or max_frames != null or time_ms != null or mcp;
+        const real = real_clock orelse !capture;
+        if (real or thread_on or shell_mode or stdin_mode or mcp_window) head.?.real_clock = true;
         head.?.touch_screen = touch;
         head.?.fake_native = fake_native;
         head.?.native_look = look;
@@ -1597,6 +1602,7 @@ fn mainHost(init: std.process.Init) !void {
     app.stats.slow_out = if (slow_off) null else err;
     defer app.deinit();
     app.max_frames = max_frames;
+    if (max_frames != null or screenshot != null) app.startCapture();
     if (want_stats) stopOnSignal(app, io);
     // Before `app.deinit`: the watcher thread leaves a freed app alone.
     defer stop_app.store(null, .release);
@@ -1743,6 +1749,7 @@ fn mainHost(init: std.process.Init) !void {
             h.now_us = ms * 1000;
             if (app.root) |r| r.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
             if (app.max_frames) |m| app.max_frames = m + app.frames;
+            if (app.capture) app.startCapture();
         };
         if (stdin_mode) {
             runStdin(app, &it, err) catch |e| {
