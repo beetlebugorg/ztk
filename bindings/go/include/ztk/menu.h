@@ -26,6 +26,8 @@ typedef struct {
     bool set_activeborderwidth;
     int64_t activeborderwidth;
     const char *activeforeground;
+    bool set_activerelief;
+    int activerelief;
     const char *background;
     bool set_borderwidth;
     int64_t borderwidth;
@@ -54,6 +56,7 @@ int ztk_menu_get_tearoff(ztk_ui *ui, ztk_widget w, bool *out);
 int ztk_menu_get_activebackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_menu_get_activeborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_menu_get_activeforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_menu_get_activerelief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_menu_get_background(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_menu_get_borderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_menu_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

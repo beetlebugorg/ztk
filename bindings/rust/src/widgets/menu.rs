@@ -21,6 +21,7 @@ pub struct MenuOptions {
     pub activebackground: Option<String>,
     pub activeborderwidth: Option<i32>,
     pub activeforeground: Option<String>,
+    pub activerelief: Option<Relief>,
     pub background: Option<String>,
     pub borderwidth: Option<i32>,
     pub cursor: Option<String>,
@@ -47,6 +48,8 @@ struct CMenuOptions {
     set_activeborderwidth: bool,
     activeborderwidth: i64,
     activeforeground: *const c_char,
+    set_activerelief: bool,
+    activerelief: c_int,
     background: *const c_char,
     set_borderwidth: bool,
     borderwidth: i64,
@@ -79,6 +82,8 @@ impl MenuOptions {
             set_activeborderwidth: self.activeborderwidth.is_some(),
             activeborderwidth: self.activeborderwidth.map_or(0, i64::from),
             activeforeground: keep.opt(&self.activeforeground),
+            set_activerelief: self.activerelief.is_some(),
+            activerelief: self.activerelief.map_or(0, |v| v.c()),
             background: keep.opt(&self.background),
             set_borderwidth: self.borderwidth.is_some(),
             borderwidth: self.borderwidth.map_or(0, i64::from),
@@ -168,6 +173,15 @@ impl Menu {
         let mut n = 0usize;
         check(u, unsafe { ztk_menu_get_activeforeground(u, a, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `activerelief` (`ztk_menu_get_activerelief`).
+    pub fn get_activerelief(&self) -> Result<Relief> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_menu_get_activerelief(u, a, &mut out) })?;
+        Relief::from_c(out)
     }
 
     /// The option `background` (`ztk_menu_get_background`).
@@ -286,6 +300,7 @@ extern "C" {
     fn ztk_menu_get_activebackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_menu_get_activeborderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_menu_get_activeforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_menu_get_activerelief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_menu_get_background(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_menu_get_borderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_menu_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;

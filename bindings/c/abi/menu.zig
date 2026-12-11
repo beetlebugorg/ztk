@@ -28,6 +28,8 @@ pub const ztk_menu_options = extern struct {
     set_activeborderwidth: bool = false,
     activeborderwidth: i64 = 0,
     activeforeground: ?[*:0]const u8 = null,
+    set_activerelief: bool = false,
+    activerelief: c_int = 0,
     background: ?[*:0]const u8 = null,
     set_borderwidth: bool = false,
     borderwidth: i64 = 0,
@@ -72,6 +74,12 @@ fn menu_pairs(ui: *Ui, o: *const ztk_menu_options, h: u64, buf: []Value) ztk.abi
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-activeforeground" };
         buf[n + 1] = .{ .str = std.mem.span(o.activeforeground.?) };
+        n += 2;
+    }
+    if (o.set_activerelief) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-activerelief" };
+        buf[n + 1] = .{ .str = try tag(F(menu_api, "activerelief"), o.activerelief) };
         n += 2;
     }
     if (o.background != null) {
@@ -198,6 +206,12 @@ export fn ztk_menu_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8, out_
     const r = ui.cget(w, "-activeforeground") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_menu_get_activerelief(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-activerelief") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "activerelief"), r) orelse return ui.fail(error.Refused));
     return 0;
 }
 
