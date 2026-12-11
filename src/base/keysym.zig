@@ -455,6 +455,37 @@ pub fn toName(sym: u32) ?[]const u8 {
     return found;
 }
 
+/// The name of a number as Tk 9.1 gives it: a printable character from
+/// U+0021 up is the character itself, and an other Unicode key symbol is
+/// Uxxxx (TkKeysymToString of generic/tkBind.c). Other numbers have the
+/// name of `toName`. The text of a character goes in `buf`.
+pub fn toName9(sym: u32, buf: *[12]u8) ?[]const u8 {
+    var s = sym;
+    if ((s >= 0x21 and s <= 0x7e) or (s >= 0xa1 and s <= 0xff) or s == 0x20ac) s += 0x0100_0000;
+    if (s >= 0x0100_0020 and s <= 0x0110_ffff and !(s >= 0x0100_007f and s <= 0x0100_009f)) {
+        const cp: u21 = @intCast(s - 0x0100_0000);
+        if (isPrint(cp)) {
+            const n = std.unicode.utf8Encode(cp, buf) catch return null;
+            return buf[0..n];
+        }
+        if (cp >= 0x10000) return std.fmt.bufPrint(buf, "U{X:0>8}", .{cp}) catch null;
+        return std.fmt.bufPrint(buf, "U{X:0>4}", .{cp}) catch null;
+    }
+    return toName(sym);
+}
+
+/// A rough test of Tcl_UniCharIsPrint: no control, format, surrogate, or
+/// noncharacter code point.
+fn isPrint(cp: u21) bool {
+    if (cp < 0x20 or (cp >= 0x7f and cp <= 0x9f)) return false;
+    if (cp >= 0xd800 and cp <= 0xdfff) return false;
+    if (cp & 0xfffe == 0xfffe or (cp >= 0xfdd0 and cp <= 0xfdef)) return false;
+    return switch (cp) {
+        0xad, 0x200b...0x200f, 0x2028...0x202e, 0x2060...0x2064, 0xfeff => false,
+        else => true,
+    };
+}
+
 /// The key symbol of a Unicode code point. A Latin-1 character has its
 /// code point. Another character has 0x01000000 plus its code point.
 pub fn fromCodepoint(cp: u21) u32 {
@@ -471,6 +502,11 @@ test "keysym: names and numbers" {
     try std.testing.expectEqualStrings("a", toName(0x61).?);
     try std.testing.expectEqualStrings("Return", toName(0xff0d).?);
     try std.testing.expectEqual(@as(?[]const u8, null), toName(0x12345678));
+    var buf: [12]u8 = undefined;
+    try std.testing.expectEqualStrings(":", toName9(0x3a, &buf).?);
+    try std.testing.expectEqualStrings("space", toName9(0x20, &buf).?);
+    try std.testing.expectEqualStrings("\u{20ac}", toName9(0x20ac, &buf).?);
+    try std.testing.expectEqualStrings("Return", toName9(0xff0d, &buf).?);
     // Names of the X11 table.
     try std.testing.expectEqual(@as(?u32, 0x3bb), fromName("gcedilla"));
     try std.testing.expectEqual(@as(?u32, 0x7a5), fromName("Greek_IOTAdiaeresis"));

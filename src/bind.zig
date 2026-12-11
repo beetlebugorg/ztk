@@ -86,13 +86,19 @@ pub const Pattern = struct {
     /// The modifier Extended of Tk on Windows, for a key of the extended
     /// keyboard. No backend reports it, so the pattern fits no event.
     extended: bool = false,
+    /// The modifiers Button6 to Button9 of Tk 9, bit 0 for Button6. No
+    /// backend reports them, so the pattern fits no event.
+    xbuttons: u4 = 0,
+    /// True when the interpreter of the pattern follows Tcl 9: the names
+    /// of keys and the order of the matches follow Tk 9.1.
+    tcl9: bool = false,
 
     fn eql(a: Pattern, b: Pattern) bool {
         if (a.prefix.len != b.prefix.len) return false;
         for (a.prefix, b.prefix) |x, y| if (!x.eql(y)) return false;
         return a.type == b.type and @as(u16, @bitCast(a.mods)) == @as(u16, @bitCast(b.mods)) and
             a.count == b.count and a.detail == b.detail and std.mem.eql(u8, a.virtual, b.virtual) and
-            (!a.mods.mod1 or a.mod1_name == b.mod1_name) and a.extended == b.extended;
+            (!a.mods.mod1 or a.mod1_name == b.mod1_name) and a.extended == b.extended and a.xbuttons == b.xbuttons;
     }
 
     /// A copy with its own name and prefix.
@@ -305,7 +311,15 @@ pub fn packTouch(dx: i32, dy: i32) i32 {
 
 pub const Mod1Name = enum { alt, meta, mod1 };
 
-const ModName = struct { name: []const u8, set: *const fn (*event.Mods, *u8) void, mod1: ?Mod1Name = null };
+const ModName = struct {
+    name: []const u8,
+    set: *const fn (*event.Mods, *u8) void,
+    mod1: ?Mod1Name = null,
+    /// A bit of `Pattern.xbuttons`: Button6 to Button9 of Tk 9.
+    xbutton: u4 = 0,
+    /// A name of Tk 9 only: B6 to B9, Num, and Fn.
+    tk9: bool = false,
+};
 
 fn setShift(m: *event.Mods, _: *u8) void {
     m.shift = true;
@@ -387,6 +401,16 @@ const mod_names = [_]ModName{
     .{ .name = "B4", .set = setB4 },
     .{ .name = "Button5", .set = setB5 },
     .{ .name = "B5", .set = setB5 },
+    .{ .name = "Button6", .set = setNone, .xbutton = 1, .tk9 = true },
+    .{ .name = "B6", .set = setNone, .xbutton = 1, .tk9 = true },
+    .{ .name = "Button7", .set = setNone, .xbutton = 2, .tk9 = true },
+    .{ .name = "B7", .set = setNone, .xbutton = 2, .tk9 = true },
+    .{ .name = "Button8", .set = setNone, .xbutton = 4, .tk9 = true },
+    .{ .name = "B8", .set = setNone, .xbutton = 4, .tk9 = true },
+    .{ .name = "Button9", .set = setNone, .xbutton = 8, .tk9 = true },
+    .{ .name = "B9", .set = setNone, .xbutton = 8, .tk9 = true },
+    .{ .name = "Num", .set = setMod3, .tk9 = true },
+    .{ .name = "Fn", .set = setMod4, .tk9 = true },
     .{ .name = "Double", .set = setDouble },
     .{ .name = "Triple", .set = setTriple },
     .{ .name = "Quadruple", .set = setQuad },
@@ -430,8 +454,8 @@ const type_names = [_]TypeName{
     .{ .name = "Deactivate", .t = .deactivate },
 };
 
-fn findMod(name: []const u8) ?ModName {
-    for (mod_names) |m| if (std.mem.eql(u8, m.name, name)) return m;
+fn findMod(name: []const u8, tcl9: bool) ?ModName {
+    for (mod_names) |m| if (std.mem.eql(u8, m.name, name) and (tcl9 or !m.tk9)) return m;
     return null;
 }
 
@@ -496,11 +520,11 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
         var cps = view.iterator();
         const first = cps.nextCodepoint() orelse return it.fail("no event type or button # or keysym", .{});
         if (first < 0x20 or first == 0x7f) return it.fail("bad ASCII character 0x{x}", .{first});
-        return .{ .type = .key_press, .detail = keysym.fromCodepoint(first) };
+        return .{ .type = .key_press, .detail = keysym.fromCodepoint(first), .tcl9 = it.tcl9() };
     }
     const close = text.len - 1;
     const body = text[1..close];
-    var p: Pattern = .{ .type = .key_press };
+    var p: Pattern = .{ .type = .key_press, .tcl9 = it.tcl9() };
     var have_type = false;
     var count: u8 = 1;
     // The fields are apart by runs of dashes and white space, as in Tk:
@@ -522,11 +546,12 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
             // A modifier name in the last place is a key: `<Control-M>`
             // is the key M, as in wish, where M alone is also Meta. With
             // a dash after it, it is a modifier with no event type.
-            if (findMod(tok)) |m| if (i < n - 1 or open_end or keysymOf(tok) == null) {
+            if (findMod(tok, p.tcl9)) |m| if (i < n - 1 or open_end or keysymOf(tok) == null) {
                 if (i == n - 1 and !open_end) return it.fail("bad event type or keysym \"{s}\"", .{tok});
                 m.set(&p.mods, &count);
                 if (m.mod1) |name| p.mod1_name = name;
                 if (std.mem.eql(u8, m.name, "Extended")) p.extended = true;
+                p.xbuttons |= m.xbutton;
                 continue;
             };
             if (findType(tok)) |t| {
@@ -545,7 +570,11 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
                 p.type = .button_press;
                 p.detail = tok[0] - '0';
             } else if (tok.len == 1 and tok[0] >= '6' and tok[0] <= '9') {
-                return it.fail("bad button number \"{s}\"", .{tok});
+                // Tk 9 has the buttons 6 to 9.
+                if (p.tcl9) {
+                    p.type = .button_press;
+                    p.detail = tok[0] - '0';
+                } else return it.fail("bad button number \"{s}\"", .{tok});
             } else {
                 p.type = .key_press;
                 p.detail = keysymOf(tok) orelse return it.fail("bad event type or keysym \"{s}\"", .{tok});
@@ -572,7 +601,7 @@ fn keysymOf(name: []const u8) ?u32 {
 fn parseDetail(it: *ztcl.Interp, p: *Pattern, tok: []const u8) ztcl.Error!void {
     if (isButtonType(p.type)) {
         const v = std.fmt.parseInt(u32, tok, 10) catch return it.fail("bad button number \"{s}\"", .{tok});
-        if (v < 1 or v > 5) return it.fail("bad button number \"{s}\"", .{tok});
+        if (v < 1 or v > @as(u32, if (p.tcl9) 9 else 5)) return it.fail("bad button number \"{s}\"", .{tok});
         p.detail = v;
     } else if (isKeyType(p.type)) {
         p.detail = keysymOf(tok) orelse return it.fail("bad event type or keysym \"{s}\"", .{tok});
@@ -597,9 +626,10 @@ fn writePattern(w: *std.Io.Writer, p: Pattern) !void {
         return;
     }
     const m = p.mods;
+    var name_buf: [12]u8 = undefined;
     // A plain printable key with no modifier and no count is the character alone.
     // Tk lists a printable ASCII key as the character, except "<".
-    if (p.type == .key_press and p.detail != 0 and p.count == 1 and @as(u16, @bitCast(m)) == 0 and !p.extended) {
+    if (p.type == .key_press and p.detail != 0 and p.count == 1 and @as(u16, @bitCast(m)) == 0 and !p.extended and p.xbuttons == 0) {
         if (p.detail >= 0x21 and p.detail <= 0x7e and p.detail != '<') {
             try w.writeByte(@intCast(p.detail));
             return;
@@ -624,6 +654,10 @@ fn writePattern(w: *std.Io.Writer, p: Pattern) !void {
     if (m.button3) try w.writeAll("B3-");
     if (m.button4) try w.writeAll("B4-");
     if (m.button5) try w.writeAll("B5-");
+    if (p.xbuttons & 1 != 0) try w.writeAll("B6-");
+    if (p.xbuttons & 2 != 0) try w.writeAll("B7-");
+    if (p.xbuttons & 4 != 0) try w.writeAll("B8-");
+    if (p.xbuttons & 8 != 0) try w.writeAll("B9-");
     if (m.mod1 and p.mod1_name == .mod1) try w.writeAll("Mod1-");
     if (m.mod2) try w.writeAll("Mod2-");
     if (m.mod3) try w.writeAll("Mod3-");
@@ -634,7 +668,7 @@ fn writePattern(w: *std.Io.Writer, p: Pattern) !void {
     if (p.detail != 0) {
         if (isButtonType(p.type)) {
             try w.print("-{d}", .{p.detail});
-        } else if (keysym.toName(p.detail)) |name| {
+        } else if (if (p.tcl9) keysym.toName9(p.detail, &name_buf) else keysym.toName(p.detail)) |name| {
             try w.print("-{s}", .{name});
         } else try w.print("-{d}", .{p.detail});
     }
@@ -724,7 +758,7 @@ pub const Table = struct {
     }
 
     fn fits(p: Pattern, ev: *const WidgetEvent) bool {
-        if (p.type != ev.type or p.extended) return false;
+        if (p.type != ev.type or p.extended or p.xbuttons != 0) return false;
         if (p.type == .virtual) return std.mem.eql(u8, p.virtual, ev.virtual);
         if (p.detail != 0) {
             const have: u32 = if (isButtonType(ev.type)) ev.button else if (isKeyType(ev.type)) ev.keysym else 0;
@@ -738,16 +772,16 @@ pub const Table = struct {
         return p.prefix.len == 0 or prefixFits(p, ev);
     }
 
-    fn virtualRank(p: Pattern, ev: *const WidgetEvent) ?u32 {
+    fn virtualRank(p: Pattern, ev: *const WidgetEvent) ?u64 {
         if (p.type != .virtual or ev.type == .virtual) return null;
         const app = ev.widget.app;
-        var best: ?u32 = null;
+        var best: ?u64 = null;
         for (app.virtual_events.items) |d| {
             // As in wish 8.6.16, a sequence of more than one event runs
             // no binding of its virtual event.
             if (d.pattern.prefix.len > 0) continue;
             if (!std.mem.eql(u8, d.name, p.virtual) or !fits(d.pattern, ev)) continue;
-            const r = rank(d.pattern) & ~@as(u32, 1);
+            const r = rank(d.pattern) & ~@as(u64, 1);
             if (best == null or r > best.?) best = r;
         }
         return best;
@@ -756,27 +790,40 @@ pub const Table = struct {
     /// The order of the patterns that fit an event, as the manual of bind
     /// gives it: more events with a button or a key, then the longer
     /// sequence in events, where Double is two events, then more
-    /// modifiers. Of two equal ranks the newer binding wins.
-    fn rank(p: Pattern) u32 {
-        var len: u32 = 0;
-        var det: u32 = 0;
-        var mods: u32 = 0;
-        for (p.prefix) |q| addRank(q, &len, &det, &mods);
-        addRank(p, &len, &det, &mods);
-        return (@as(u32, @min(det, 63)) << 20) | (@as(u32, @min(len, 63)) << 14) | (@as(u32, @min(mods, 1023)) << 4) | @as(u32, @intFromBool(p.type != .virtual));
+    /// modifiers. Tk 9.1 then prefers the sequence with more events of a
+    /// higher count: Quadruple, then Triple, then Double, then single
+    /// events (IsBetterMatch of generic/tkBind.c). Of two equal ranks the
+    /// newer binding wins.
+    fn rank(p: Pattern) u64 {
+        var len: u64 = 0;
+        var det: u64 = 0;
+        var mods: u64 = 0;
+        var counts: [4]u64 = @splat(0);
+        for (p.prefix) |q| addRank(q, &len, &det, &mods, &counts);
+        addRank(p, &len, &det, &mods, &counts);
+        var weight: u64 = 0;
+        if (p.tcl9) {
+            var i: usize = 4;
+            while (i > 0) {
+                i -= 1;
+                weight = (weight << 6) | @as(u64, @min(counts[i], 63));
+            }
+        }
+        return (@as(u64, @min(det, 63)) << 48) | (@as(u64, @min(len, 63)) << 42) | (@as(u64, @min(mods, 1023)) << 32) | (weight << 4) | @intFromBool(p.type != .virtual);
     }
 
-    fn addRank(q: Pattern, len: *u32, det: *u32, mods: *u32) void {
-        const c: u32 = @max(q.count, 1);
+    fn addRank(q: Pattern, len: *u64, det: *u64, mods: *u64, counts: *[4]u64) void {
+        const c: u64 = @max(q.count, 1);
         len.* += c;
         if (q.detail != 0) det.* += c;
         mods.* += @popCount(@as(u16, @bitCast(q.mods)));
+        counts[@min(c, 4) - 1] += 1;
     }
 
     fn matchEntry(t: *Table, tag: []const u8, ev: *const WidgetEvent) ?*Entry {
         const l = t.tags.getPtr(tag) orelse return null;
         var best: ?*Entry = null;
-        var best_rank: u32 = 0;
+        var best_rank: u64 = 0;
         for (l.items) |*e| {
             // A binding of a virtual event that `event add` defined matches
             // a physical event of one of its sequences, with the rank of
@@ -868,7 +915,9 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
             'k' => if (is_key) try out.print(gpa, "{d}", .{ev.keycode}) else try out.appendSlice(gpa, "??"),
             // A key with no key symbol, such as one of `-keycode -1`, is "??".
             'K' => if (is_key and ev.keysym == 0) try out.appendSlice(gpa, "??") else if (is_key) {
-                if (keysym.toName(ev.keysym)) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
+                var name_buf: [12]u8 = undefined;
+                const name = if (ev.widget.app.it.tcl9()) keysym.toName9(ev.keysym, &name_buf) else keysym.toName(ev.keysym);
+                if (name) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
             'A' => if (is_key) try appendField(gpa, &out, ev.text) else try out.appendSlice(gpa, "??"),
             's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
