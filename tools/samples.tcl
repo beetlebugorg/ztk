@@ -76,6 +76,7 @@ file mkdir $out $tmp
 
 # The samples: name, size, dialog, and body.
 set samples {}
+set skipped {}
 foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
     set name [file rootname [file tail $path]]
     if {[llength $only] && $name ni $only} continue
@@ -87,6 +88,14 @@ foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
     set dialog 0
     regexp -line {^# size: (\d+x\d+)$} $body -> size
     regexp -line {^# dialog: (1)$} $body -> dialog
+    # A ztk with no drawn file dialog on a fixed folder, such as the
+    # release that builds the site before it has `::ztk::dialog::Fs`,
+    # draws no sample of a file dialog.
+    if {$dialog && [regexp {tk_get(Open|Save)File|tk_chooseDirectory} $body]
+            && [info procs ::ztk::dialog::Fs] eq ""} {
+        lappend skipped $name
+        continue
+    }
     lappend samples [list $name $size $dialog $body]
 }
 
@@ -233,7 +242,7 @@ set names [lmap s $samples { lindex $s 0 }]
 set missing {}
 if {![llength $only]} {
     foreach w $widgets {
-        if {$w ni $names} { lappend missing "docs/samples/$w.tcl" }
+        if {$w ni $names && $w ni $skipped} { lappend missing "docs/samples/$w.tcl" }
     }
 }
 set bytes {}
