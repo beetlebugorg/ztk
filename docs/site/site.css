@@ -559,7 +559,9 @@ figure.chart { margin: 0; }
    controls of the bar do not move when the demo starts. */
 .live-demo[data-live="loading"] .ld-tag { animation: ld-pulse 1s ease-in-out infinite alternate; }
 @keyframes ld-pulse { to { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .live-demo[data-live="loading"] .ld-tag { animation: none; opacity: .6; } }
+/* With reduced motion the tag does not pulse, and it keeps its full
+   color: at an opacity of .6 its contrast is below 4.5 to 1. */
+@media (prefers-reduced-motion: reduce) { .live-demo[data-live="loading"] .ld-tag { animation: none; } }
 .live-demo .ld-tag { padding-right: 6px; }
 /* The line of the renderer and the frame time: a fixed width, so a new
    time does not move the bar or wrap it. */
@@ -793,10 +795,14 @@ details.more > :not(summary) { margin-left: 14px; margin-right: 14px; }
 /* The language switch of a page of the reference (z::langs): the tabs sit
    close over the synopsis and the table of options. */
 .tabs.ref-langs { margin: 8px 0 16px; }
-/* One language for the page (tabs.js): the menu Language of the top bar
-   opens the same tab in each group, so the bars of tabs go. */
-html.one-lang .tabs > label { display: none; }
-html.one-lang .tabs > .tab { border-top: 0; padding-top: 0; }
+/* With the script, the tab list of ARIA (tabs.js) takes the place of the
+   labels: a button for each tab, in the same look as a label. */
+.tabs > .tablist { order: 1; display: flex; flex-wrap: wrap; gap: 0 4px; width: 100%; }
+.tabs > .tablist > [role=tab] { cursor: pointer; padding: 7px 14px; font-size: 14px; font-weight: 600; color: var(--text-3); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; }
+.tabs > .tablist > [role=tab]:hover { color: var(--text); }
+.tabs > .tablist > [aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tabs > .tablist > [role=tab]:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--accent-soft); border-radius: 6px; }
+.tabs > [role=tabpanel]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lang-switch { flex: none; display: inline-flex; align-items: center; margin-left: 8px; }
 .lang-switch select { padding: 5px 26px 5px 10px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; color: var(--text); font: 500 13px/1.2 var(--head); appearance: none; cursor: pointer; }
 .lang-switch select:hover { background-color: var(--bg-soft); }
@@ -1057,7 +1063,7 @@ table.spec { border-collapse: collapse; width: 100%; }
 .ld-grip { border-bottom-right-radius: 3px; }
 .live-demo .ld-inspect, .live-demo .ld-console { border-radius: 0; }
 .stage .st-steps li, .stage .st-code, .stage .st-part, .stage .st-mark, .stage .st-mark span { border-radius: 0; }
-.tabs > label { font-family: var(--head); font-size: 15px; text-transform: uppercase; letter-spacing: .05em; }
+.tabs > label, .tabs > .tablist > [role=tab] { font-family: var(--head); font-size: 15px; text-transform: uppercase; letter-spacing: .05em; }
 
 .foot { font: 13px/1.5 var(--mono); border-top: 1px solid var(--text); }
 

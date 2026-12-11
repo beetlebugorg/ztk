@@ -1,0 +1,3 @@
+- **The language tabs of the docs are tabs of ARIA.** Each group of code examples is a tab list with a name such as "Code examples in Tcl, C, Zig, Go, and Rust". Left, Right, Home, and End move between the tabs, and a tab picks the language for the whole page. A screen reader gives the name and the place of each tab. With no script, the page shows the first language.
+- **A scale has the name of its `-label` for a screen reader.**
+- The site now has no accessibility fault: the tag Live of a demo keeps its full color, a live cell of a contact sheet is a group with a name, and the samples name their entries and their ttk scales with `tk accessible`.

@@ -33,10 +33,15 @@ pub fn idOf(path: []const u8) u64 {
     return std.hash.Wyhash.hash(0, path);
 }
 
+/// The name of a widget for a screen reader: the name of `tk accessible`,
+/// else the text (-text), else the label of a scale (-label).
 fn nameOf(w: *Widget) []const u8 {
     if (w.a11y) |t| if (t.get(.name).len > 0) return t.get(.name);
     for (w.class.specs, w.opts) |sp, slot| {
         if (std.mem.eql(u8, sp.name, "-text")) return if (w.class.variable_text) |f| (f(w) orelse slot.text) else slot.text;
+    }
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-label")) return slot.text;
     }
     return "";
 }
