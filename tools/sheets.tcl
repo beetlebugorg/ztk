@@ -172,6 +172,10 @@ proc glyph {c shape} {
         nwse_resize { dbl $c 8 8 28 28 }
         nesw_resize { dbl $c 28 8 8 28 }
         default_unknown {}
+        none {
+            # No pointer: a dashed box marks the empty place.
+            $c create rectangle 6 6 30 30 -outline #9ca3af -width 1.5 -dash {3 3}
+        }
     }
 }
 # The shapes in the order of the enum, each with the Tk names that give it.
@@ -180,7 +184,7 @@ foreach {name shape} $map {
     if {$name eq "*"} { lappend shapes $shape; continue }
     dict lappend tk $shape $name
 }
-set drawn {default pointer text wait progress crosshair move not_allowed help grab grabbing ew_resize ns_resize nwse_resize nesw_resize}
+set drawn {default pointer text wait progress crosshair move not_allowed help grab grabbing ew_resize ns_resize nwse_resize nesw_resize none}
 foreach shape $shapes {
     if {$shape ni $drawn} { error "the cursor shape $shape has no drawing in tools/sheets.tcl" }
     destroy .f
