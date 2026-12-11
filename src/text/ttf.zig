@@ -622,6 +622,9 @@ pub const Face = struct {
     /// null.
     pub fn ligature(f: *const Face, seq: []const u16) ?Ligature {
         if (seq.len < 2) return null;
+        // Apple Color Emoji keeps its sequences in `morx`, with no `GSUB`
+        // ligatures (ztk#774).
+        if (f.lig_count == 0) return f.morxLigature(seq);
         for (f.ligs[0..f.lig_count]) |sub| {
             const r = ligatureIn(f.gsub, sub, seq) catch continue;
             if (r) |x| return x;
