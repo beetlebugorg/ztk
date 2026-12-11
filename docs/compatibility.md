@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `5c8e5450`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `31c3eb56`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
 
 ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,376 pass (97.1 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
@@ -176,7 +176,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `5c8e5450`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,376 pass (97.1 %) and 307 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `31c3eb56`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,376 pass (97.1 %) and 307 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
