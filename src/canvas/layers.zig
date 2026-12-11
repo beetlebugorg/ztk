@@ -23,6 +23,11 @@
 //!   with `-state hidden` (`search.effState`). An item of a layer with
 //!   `-locked 1` is not picked and gets no events, as with `-state
 //!   disabled`, but it draws as `normal` (`locked`).
+//! - An item of a layer with `-space screen` (ztk#1266) has its
+//!   coordinates in window pixels: the view does not zoom or scroll it.
+//!   It paints over the items of the canvas each frame (`paintScreen` of
+//!   canvas.zig), the hit tests try it first at the window point, and the
+//!   snap takes no target from it (`onScreen`).
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -42,6 +47,9 @@ pub const Layer = struct {
     name: []u8,
     visible: bool = true,
     locked: bool = false,
+    /// `-space screen`: the coordinates of the items are window pixels,
+    /// with no zoom and no scroll (ztk#1266).
+    screen: bool = false,
 };
 
 pub const Set = struct {
@@ -52,6 +60,9 @@ pub const Set = struct {
     rank: std.ArrayListUnmanaged(u16) = .empty,
     hidden: std.ArrayListUnmanaged(bool) = .empty,
     lock: std.ArrayListUnmanaged(bool) = .empty,
+    screen: std.ArrayListUnmanaged(bool) = .empty,
+    /// A layer has `-space screen`.
+    any_screen: bool = false,
     current: u8 = 0,
 
     const none = std.math.maxInt(u16);
@@ -70,7 +81,10 @@ pub const Set = struct {
             s.rank.items[l.id] = @intCast(i);
             s.hidden.items[l.id] = !l.visible;
             s.lock.items[l.id] = l.locked;
+            s.screen.items[l.id] = l.screen;
         }
+        s.any_screen = false;
+        for (s.list.items) |l| s.any_screen = s.any_screen or l.screen;
     }
 
     fn newId(s: *Set, gpa: std.mem.Allocator) !u8 {
@@ -79,6 +93,7 @@ pub const Set = struct {
         try s.rank.append(gpa, none);
         try s.hidden.append(gpa, false);
         try s.lock.append(gpa, false);
+        try s.screen.append(gpa, false);
         return @intCast(s.rank.items.len - 1);
     }
 
@@ -88,6 +103,7 @@ pub const Set = struct {
         s.rank.deinit(gpa);
         s.hidden.deinit(gpa);
         s.lock.deinit(gpa);
+        s.screen.deinit(gpa);
     }
 };
 
@@ -101,6 +117,18 @@ pub fn hidden(w: *const Widget, item: *const ItemT) bool {
 pub fn locked(w: *const Widget, item: *const ItemT) bool {
     const s = canvas.dataOf(w).layers orelse return false;
     return s.lock.items[item.pos.layer];
+}
+
+/// True when `item` is in a layer with `-space screen`.
+pub fn onScreen(w: *const Widget, item: *const ItemT) bool {
+    const s = canvas.dataOf(w).layers orelse return false;
+    return s.any_screen and s.screen.items[item.pos.layer];
+}
+
+/// True when a layer has `-space screen`.
+pub fn anyScreen(w: *const Widget) bool {
+    const s = canvas.dataOf(w).layers orelse return false;
+    return s.any_screen;
 }
 
 /// The set of the canvas, made with the layer `default` at the first need.
@@ -118,6 +146,7 @@ fn setOf(w: *Widget) !*Set {
     try s.rank.append(gpa, 0);
     try s.hidden.append(gpa, false);
     try s.lock.append(gpa, false);
+    try s.screen.append(gpa, false);
     d.layers = s;
     return s;
 }
@@ -203,7 +232,7 @@ fn touchLayer(w: *Widget, id: u8) void {
 }
 
 const subs = "create, configure, cget, current, delete, items, move, names, of, rename, or set";
-const opt_names = "-locked or -visible";
+const opt_names = "-locked, -space, or -visible";
 
 fn layerArg(s: *Set, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const name = try it.str(v);
@@ -232,6 +261,14 @@ fn configure(w: *Widget, s: *Set, it: *ztcl.Interp, i: usize, pairs: []const Val
         } else if (std.mem.eql(u8, opt, "-locked")) {
             l.locked = try boolArg(it, pairs[k + 1]);
             s.index();
+        } else if (std.mem.eql(u8, opt, "-space")) {
+            const t = try it.str(pairs[k + 1]);
+            const v = if (std.mem.eql(u8, t, "screen")) true else if (std.mem.eql(u8, t, "canvas")) false else return it.fail("bad space \"{s}\": must be canvas or screen", .{t});
+            if (v != l.screen) {
+                l.screen = v;
+                s.index();
+                touchLayer(w, l.id);
+            }
         } else return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
     }
 }
@@ -239,6 +276,7 @@ fn configure(w: *Widget, s: *Set, it: *ztcl.Interp, i: usize, pairs: []const Val
 fn optValue(it: *ztcl.Interp, l: Layer, opt: []const u8) ztcl.Error!Value {
     if (std.mem.eql(u8, opt, "-visible")) return .{ .int = @intFromBool(l.visible) };
     if (std.mem.eql(u8, opt, "-locked")) return .{ .int = @intFromBool(l.locked) };
+    if (std.mem.eql(u8, opt, "-space")) return .{ .str = if (l.screen) "screen" else "canvas" };
     return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
 }
 
@@ -275,7 +313,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             } else if (std.mem.eql(u8, opt, "-below")) {
                 at = try layerArg(s, it, rest[k + 1]);
             } else {
-                if (!std.mem.eql(u8, opt, "-visible") and !std.mem.eql(u8, opt, "-locked")) return it.fail("bad option \"{s}\": must be -above, -below, " ++ opt_names, .{opt});
+                if (!std.mem.eql(u8, opt, "-visible") and !std.mem.eql(u8, opt, "-locked") and !std.mem.eql(u8, opt, "-space")) return it.fail("bad option \"{s}\": must be -above, -below, " ++ opt_names, .{opt});
                 try pairs.appendSlice(a, rest[k .. k + 2]);
             }
         }
@@ -296,7 +334,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (rest.len < 1) return it.fail("wrong # args: should be \"{s} layer configure name ?option value ...?\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         const l = s.list.items[i];
-        if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
+        if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-space" }, try optValue(it, l, "-space"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
         if (rest.len == 2) return optValue(it, l, try it.str(rest[1]));
         try configure(w, s, it, i, rest[1..]);
         return Value.empty;

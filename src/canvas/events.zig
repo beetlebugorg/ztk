@@ -46,6 +46,20 @@ pub const HitFlags = struct { hidden: bool = false, disabled: bool = false };
 /// hit and gives it; else it appends each hit to `out`.
 pub fn hits(w: *Widget, cx: f64, cy: f64, halo: f64, flags: HitFlags, gpa: std.mem.Allocator, out: ?*std.ArrayListUnmanaged(*ItemT)) !?*ItemT {
     const d = dataOf(w);
+    const layers = @import("layers.zig");
+    // The items of a screen layer paint over the others, so they come
+    // first, at the window point (ztk#1266).
+    if (layers.anyScreen(w)) {
+        const wp = @import("view.zig").toWindow(w, cx, cy);
+        const wh = halo * d.zoom;
+        var top_s = d.order.reverse();
+        while (top_s.next()) |item| {
+            if (!layers.onScreen(w, item)) continue;
+            if (hitOne(w, item, wp[0], wp[1], wh, flags)) {
+                if (out) |o| try o.append(gpa, item) else return item;
+            }
+        }
+    }
     const cands = @import("search.zig").near(w, gpa, .{ cx - halo, cy - halo, cx + halo, cy + halo }, .point);
     defer if (cands) |cs| gpa.free(cs);
     var top = d.order.reverse();
@@ -56,18 +70,25 @@ pub fn hits(w: *Widget, cx: f64, cy: f64, halo: f64, flags: HitFlags, gpa: std.m
             ci -= 1;
             break :blk cs[ci];
         } else top.next() orelse break;
-        const st = effState(w, item);
-        if (st == .hidden and !flags.hidden) continue;
-        if (st == .disabled and !flags.disabled) continue;
-        // A locked layer: no pick and no events, but it draws.
-        if (!flags.disabled and @import("layers.zig").locked(w, item)) continue;
-        if (item.type == .window) continue;
-        const b = itemBox(w, item) orelse continue;
-        if (cx < @as(f64, @floatFromInt(b[0])) - halo or cx > @as(f64, @floatFromInt(b[2])) + halo or cy < @as(f64, @floatFromInt(b[1])) - halo or cy > @as(f64, @floatFromInt(b[3])) + halo) continue;
-        if (itemDist(w, item, cx, cy) > halo) continue;
+        if (layers.onScreen(w, item)) continue;
+        if (!hitOne(w, item, cx, cy, halo, flags)) continue;
         if (out) |o| try o.append(gpa, item) else return item;
     }
     return null;
+}
+
+/// True when the true shape of `item` is within `halo` of (x, y), in the
+/// space of the item, and `flags` let it be picked.
+fn hitOne(w: *Widget, item: *ItemT, x: f64, y: f64, halo: f64, flags: HitFlags) bool {
+    const st = effState(w, item);
+    if (st == .hidden and !flags.hidden) return false;
+    if (st == .disabled and !flags.disabled) return false;
+    // A locked layer: no pick and no events, but it draws.
+    if (!flags.disabled and @import("layers.zig").locked(w, item)) return false;
+    if (item.type == .window) return false;
+    const b = itemBox(w, item) orelse return false;
+    if (x < @as(f64, @floatFromInt(b[0])) - halo or x > @as(f64, @floatFromInt(b[2])) + halo or y < @as(f64, @floatFromInt(b[1])) - halo or y > @as(f64, @floatFromInt(b[3])) + halo) return false;
+    return itemDist(w, item, x, y) <= halo;
 }
 
 /// The halo of `-closeenough` in canvas units: it is in window pixels,
@@ -108,7 +129,7 @@ fn pickNear(w: *Widget, cx: f64, cy: f64, reach: f64) ?*ItemT {
         } else all.next() orelse break;
         const st = effState(w, item);
         if (st == .hidden or st == .disabled) continue;
-        if (@import("layers.zig").locked(w, item)) continue;
+        if (@import("layers.zig").locked(w, item) or @import("layers.zig").onScreen(w, item)) continue;
         if (item.type == .window) continue;
         const b = itemBox(w, item) orelse continue;
         if (cx < @as(f64, @floatFromInt(b[0])) - reach or cx > @as(f64, @floatFromInt(b[2])) + reach or cy < @as(f64, @floatFromInt(b[1])) - reach or cy > @as(f64, @floatFromInt(b[3])) + reach) continue;

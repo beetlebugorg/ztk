@@ -260,6 +260,11 @@ pub fn setZoom(w: *Widget, z_in: f64, at: ?[2]f64) !void {
     try canvas.setZoomText(w, @import("../options.zig").index(w, "-zoom"), z);
     // The new origin keeps C at P.
     if (z != d.zoom) canvas.zoomMoved(w);
+    // The boxes of the items with `-strokescale 0` follow the zoom.
+    if (z != d.zoom and d.fixed_strokes) {
+        var oi = d.order.iterator();
+        while (oi.next()) |item| if (!item.style.attr.stroke_scale) @import("extent.zig").markStale(w, item);
+    }
     d.zoom = z;
     setOrigin(w, c[0] - p[0] / z, c[1] - p[1] / z, true);
 }

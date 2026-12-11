@@ -286,6 +286,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const st = search.effState(w, item);
         if (visible and st == .hidden) continue;
         if (unlocked and (st == .disabled or @import("layers.zig").locked(w, item))) continue;
+        // The marks of a screen layer are no target.
+        if (@import("layers.zig").onScreen(w, item)) continue;
         if (hasTagStr(item, "ztk::handle") or hasTagStr(item, "ztk::marquee")) continue;
         if (contains(exclude, item)) continue;
         if (only) |o| if (!contains(o, item)) continue;

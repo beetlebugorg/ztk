@@ -662,7 +662,7 @@ command canvas {
             - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
-            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); and `-miterlimit`. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -1325,7 +1325,7 @@ command canvas {
 
     subcommand layer {
         since 1.0.0-beta.17
-        synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN?}
+        synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}
         synopsis {PATHNAME layer configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
         synopsis {PATHNAME layer cget NAME OPTION}
         synopsis {PATHNAME layer names}
@@ -1343,7 +1343,7 @@ command canvas {
             - `create` makes a layer at the top, or just above or below another layer. The new layer becomes the current layer.
             - `current` gives the name of the current layer, or makes NAME current. A new item goes to the top of the current layer.
             - `names` gives the layers from the bottom. `move` puts a layer just above or below another one, with its items.
-            - `configure` gives the options of a layer as a list of pairs, gives one option, or sets options. `cget` gives one option. `-visible 0` hides the items of the layer for each command, as `-state hidden` does. `-locked 1` keeps the items of the layer from `pick`, the bindings, and the snap targets, as `-state disabled` does, but they draw as `normal`, and `find` still gives them. `pick -locked` gives them.
+            - `configure` gives the options of a layer as a list of pairs, gives one option, or sets options. `cget` gives one option. `-visible 0` hides the items of the layer for each command, as `-state hidden` does. `-locked 1` keeps the items of the layer from `pick`, the bindings, and the snap targets, as `-state disabled` does, but they draw as `normal`, and `find` still gives them. `pick -locked` gives them. `-space screen` makes a layer for the marks and the guides of an editor: the coordinates of its items are window pixels, as `%x` and `%y`, so the zoom and the scroll of the view do not move them. Its items draw over the items of the other layers, in their order, `pick` and the bindings try them first at the window point, and `snap` takes no target from them. `find` and `bbox` give their coordinates as they are. The default is `-space canvas`.
             - `rename` gives a layer a new name. `delete` deletes a layer and its items, or with `-into` moves its items to the top of OTHER in their order. The last layer can't go.
             - `of` gives the layer of the first item that matches, or an empty string. `items` gives the items of a layer in display order. `set` moves each item that matches to the top of a layer, in their display order.
 
@@ -1367,11 +1367,18 @@ command canvas {
             .ly2 layer configure top -locked 1
             list [.ly2 pick 5 5] [.ly2 pick 5 5 -locked] [.ly2 layer cget top -locked]
         } {{} 1 1}
+        example {
+            canvas .ly8 -width 200 -height 100 -highlightthickness 0 -borderwidth 0
+            .ly8 layer create marks -space screen
+            set m [.ly8 create rectangle 10 10 30 30 -fill red]
+            .ly8 configure -zoom 2
+            list [.ly8 layer cget marks -space] [.ly8 pick 15 15] [.ly8 pick 7 7]
+        } {screen 1 1}
         error {canvas .ly3; .ly3 layer create default} {layer "default" already exists} NONE
         error {canvas .ly4; .ly4 layer cget nosuch -visible} {layer "nosuch" doesn't exist} NONE
         error {canvas .ly5; .ly5 layer delete default} {can't delete the only layer} NONE
         error {canvas .ly6; .ly6 layer flip} {bad layer subcommand "flip": must be create, configure, cget, current, delete, items, move, names, of, rename, or set} NONE
-        error {canvas .ly7; .ly7 layer configure default -opacity 1} {bad option "-opacity": must be -locked or -visible} NONE
+        error {canvas .ly7; .ly7 layer configure default -opacity 1} {bad option "-opacity": must be -locked, -space, or -visible} NONE
     }
 
     subcommand postscript {
