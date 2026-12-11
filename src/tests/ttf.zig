@@ -455,3 +455,29 @@ test "ttf morx: a state machine that does not advance stops" {
     const m = try morx.Morx.parse(data);
     try t.expectEqual(@as(?morx.Ligature, null), m.ligature(&.{ 5, 6 }));
 }
+
+// Apple Color Emoji keeps its emoji sequences in `morx` and has no
+// `GSUB` ligatures, so `ligature` reads `morx` (ztk#774).
+test "ttf morx: Apple Color Emoji makes each emoji sequence one glyph" {
+    if (@import("builtin").os.tag != .macos) return error.SkipZigTest;
+    const path = "/System/Library/Fonts/Apple Color Emoji.ttc";
+    const data = std.Io.Dir.cwd().readFileAlloc(t.io, path, t.allocator, .limited(512 << 20)) catch return error.SkipZigTest;
+    defer t.allocator.free(data);
+    const f = try ttf.Face.initIndex(data, 0);
+    try t.expectEqual(@as(usize, 0), f.lig_count);
+    const seqs = [_][]const u21{
+        &.{ 0x1F44B, 0x1F3FD }, // a skin tone
+        &.{ 0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467 }, // a ZWJ family
+        &.{ 0x1F1FA, 0x1F1F8 }, // a flag
+        &.{ '1', 0x20E3 }, // a keycap: the shaper drops the selector FE0F
+    };
+    for (seqs) |cps| {
+        var gl: [8]u16 = undefined;
+        for (cps, 0..) |c, i| gl[i] = f.glyphIndex(c);
+        const l = f.ligature(gl[0..cps.len]) orelse return error.NoLigature;
+        try t.expectEqual(cps.len, l.len);
+        try t.expect(l.glyph != gl[0]);
+    }
+    var two = [_]u16{ f.glyphIndex(0x1F44B), f.glyphIndex('a') };
+    try t.expectEqual(@as(?ttf.Face.Ligature, null), f.ligature(&two));
+}
