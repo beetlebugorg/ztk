@@ -784,6 +784,7 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
 pub fn cget(w: *Widget, it: *ztcl.Interp, name: ztcl.Value) ztcl.Error!ztcl.Value {
     const specs = w.class.specs;
     const i = try findFor(w, it, try it.str(name));
+    if (w.class.cget_value) |f| if (f(w, specs[i].name)) |v| return v;
     const text = try textOf(w, it, i);
     if (!w.class.ttk and textClass(w.class.tk_class)) return .{ .str = try it.alloc().dupe(u8, text) };
     return typed(it, specs[i].type, text) orelse .{ .str = try it.alloc().dupe(u8, text) };

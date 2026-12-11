@@ -446,8 +446,8 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
         if (words.len < 2) {
             // One word is a named font, such as `TkDefaultFont` or a font
             // of `font create`: `font actual` gives its family, size, and
-            // weight. A later `font configure` shows after the next
-            // change of a style.
+            // weight. A later `font configure` makes the sheet again
+            // (`fontChanged`).
             const script = try std.fmt.allocPrint(a, "font actual {s}", .{try it.str(try ztcl.value.newList(a, &.{.{ .str = v }}))});
             const actual = it.eval(script) catch return null;
             const pairs = it.list(actual) catch return null;
@@ -596,6 +596,20 @@ fn sheetText(app: *App, a: std.mem.Allocator) ![]const u8 {
         }
     }
     return out.items;
+}
+
+/// Makes the sheet again after a change of a named font, when a `-font`
+/// setting of a style names a font: the sheet has the size and the
+/// family that the font had when the sheet was made.
+pub fn fontChanged(app: *App) void {
+    const d = data(app);
+    for (d.themes.items) |t| for (t.conf.items) |s| {
+        if (std.mem.eql(u8, s.option, "-font") and std.mem.indexOfAny(u8, s.value, " \t{") == null) {
+            d.gen +%= 1;
+            rebuild(app) catch {};
+            return;
+        }
+    };
 }
 
 /// Makes the sheet of the settings again, and the theme sheets when the look changed.
@@ -835,6 +849,8 @@ fn layoutOf(d: *const Data, st: []const u8) ?[]const u8 {
 pub fn styleKnown(app: *App, st: []const u8, tk_class: []const u8) bool {
     if (layoutOf(data(app), st) != null) return true;
     const last = if (std.mem.lastIndexOfScalar(u8, st, '.')) |i| st[i + 1 ..] else st;
+    // Tk 9.1 has the style CheckTreeview for a tree view with check boxes.
+    if (app.it.tcl9() and std.mem.eql(u8, tk_class, "Treeview") and std.mem.eql(u8, last, "CheckTreeview")) return true;
     return std.mem.eql(u8, last, tk_class);
 }
 

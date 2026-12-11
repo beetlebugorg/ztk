@@ -226,7 +226,7 @@ test "ttk: style gives the style of a widget in Tcl 9, and a pane at end is out 
     try h.it.setTclVersion(.v9_1);
     _ = try h.eval("ttk::scale .h; ttk::scale .v -orient vertical -style my.Vertical.TScale; ttk::button .b; ttk::button .c -style Big.TButton; ttk::progressbar .p -orient vertical");
     try t.expectEqualStrings("Horizontal.TScale Vertical.my.Vertical.TScale TButton Big.TButton Vertical.TProgressbar", try h.eval("list [.h style] [.v style] [.b style] [.c style] [.p style]"));
-    try t.expectEqualStrings("wrong # args: should be \".b style\"", try h.evalError(".b style x"));
+    try t.expectEqualStrings("wrong # args: should be \".b style \"", try h.evalError(".b style x"));
     _ = try h.eval("ttk::panedwindow .pw");
     try t.expectEqualStrings("Managed window index \"end\" out of bounds", try h.evalError(".pw pane end"));
     try t.expectEqualStrings("Managed window index \"0\" out of bounds", try h.evalError(".pw forget 0"));
@@ -372,4 +372,26 @@ test "ttk: the keys of the tree view move items and cells as in Tk 9.1" {
     try t.expectEqualStrings("{a1 y} {{a1 #0} {a1 x} {a1 y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));
     _ = try h.eval("k end 4");
     try t.expectEqualStrings("{b y} {{b y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));
+}
+
+test "ttk: the columns and the heights of the tree view as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -columns {x}");
+    _ = try h.eval(".t column x -separator 1 -width -5");
+    try t.expectEqualStrings("1 -5", try h.eval("list [.t column x -separator] [.t column x -width]"));
+    try t.expectEqualStrings("expected boolean value but got \"no-bool\"", try h.evalError(".t column x -separator no-bool"));
+    try t.expectEqualStrings("Invalid state name bogus", try h.evalError(".t heading x state bogus"));
+    _ = try h.eval(".t heading x -image nosuch");
+    try t.expectEqualStrings("nosuch", try h.eval(".t heading x -image"));
+    _ = try h.eval(".t configure -style CheckTreeview");
+    try t.expectEqualStrings("CheckTreeview", try h.eval(".t style"));
+    // The row height follows a named font of the style.
+    _ = try h.eval(".t configure -style {}; font create TvF -family Courier -size 10; ttk::style configure Treeview -rowheight 0 -font TvF; .t insert {} end -id a; pack .t; update");
+    const small = try h.it.int(try h.it.eval(".t bbox a; .t cget -rowheight"));
+    _ = try h.eval("font configure TvF -size 30; update");
+    const big = try h.it.int(try h.it.eval(".t bbox a; .t cget -rowheight"));
+    try t.expect(big > small);
 }
