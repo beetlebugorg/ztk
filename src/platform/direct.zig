@@ -131,6 +131,9 @@ pub const Direct = struct {
     /// Where the last frame drew the pointer, or -1: the scene under it
     /// draws again when the pointer moves.
     ptr_drawn: [2]i32 = .{ -1, -1 },
+    /// The cursor of the window is `none` (a kiosk on a touch panel): the
+    /// frames draw no pointer.
+    ptr_hidden: bool = false,
     touch_only: bool = true,
     memory_mode: bool = false,
     /// The Vulkan renderer and its offscreen image, for `Renderer.vulkan`. The render thread uses them.
@@ -382,6 +385,7 @@ pub const Direct = struct {
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
+        .setCursor = vSetCursor,
         .wait = vWait,
         .poll = vPoll,
         .nowUs = vNowUs,
@@ -430,6 +434,27 @@ pub const Direct = struct {
         self(ptr).frame_wanted = true;
     }
 
+    /// The cursor `none` hides the pointer: the next frame draws the scene
+    /// in its box. Each other shape shows the arrow.
+    fn vSetCursor(ptr: *anyopaque, _: *Window, shape: plat.Cursor) void {
+        const d = self(ptr);
+        const hide = shape == .none;
+        if (hide == d.ptr_hidden) return;
+        d.ptr_hidden = hide;
+        if (hide) {
+            d.ptr_x.store(-1, .monotonic);
+            d.ptr_y.store(-1, .monotonic);
+        } else d.storePointer();
+        d.frame_wanted = true;
+    }
+
+    /// Gives the render thread the place of the mouse, or none.
+    fn storePointer(d: *Direct) void {
+        if (!d.input.has_mouse or d.ptr_hidden) return;
+        d.ptr_x.store(num.pxFloor(@as(f64, d.input.px) * d.scale), .monotonic);
+        d.ptr_y.store(num.pxFloor(@as(f64, d.input.py) * d.scale), .monotonic);
+    }
+
     /// The time of the next frame. With KMS and a known blank, `lead_us`
     /// before the next blank that it can reach; else 16 666 us after the last.
     fn frameAt(d: *const Direct, now: i64) i64 {
@@ -472,10 +497,7 @@ pub const Direct = struct {
         const win = d.window orelse return;
         try d.input.read(nowMs(), &d.events, win);
         try d.input.tick(nowMs(), &d.events, win);
-        if (d.input.has_mouse) {
-            d.ptr_x.store(num.pxFloor(@as(f64, d.input.px) * d.scale), .monotonic);
-            d.ptr_y.store(num.pxFloor(@as(f64, d.input.py) * d.scale), .monotonic);
-        }
+        d.storePointer();
         const now = vNowUs(undefined);
         if (d.frame_wanted and now >= d.dueAt(now)) {
             d.frame_wanted = false;
@@ -600,6 +622,7 @@ pub const Direct = struct {
             if (v.draw(s, &d.atlas)) {
                 const t1 = vNowUs(undefined);
                 try k.showFb(d.scan_fb[i], frame.input_us);
+                d.ptr_drawn = .{ -1, -1 };
                 d.scan_back ^= 1;
                 d.scan_frames += 1;
                 d.noteLead(k, frame);
@@ -656,6 +679,10 @@ pub const Direct = struct {
             drawPointer(d.image.?, px, py);
             moved = d.ptr_drawn[0] != px or d.ptr_drawn[1] != py;
             d.ptr_drawn = .{ px, py };
+        } else if (d.ptr_drawn[0] >= 0) {
+            // The pointer was hidden: the damage drew its old box again.
+            moved = true;
+            d.ptr_drawn = .{ -1, -1 };
         }
         if (damage.n == 0 and !moved and d.frames >= 2) {
             // Nothing changed: no write and no flip. An input of this frame showed nothing.

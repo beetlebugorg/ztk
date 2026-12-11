@@ -1356,7 +1356,7 @@ pub const X11 = struct {
     /// The glyph of the cursor font for a shape. Its mask is the next glyph.
     fn glyphOf(shape: plat.Cursor) u16 {
         return switch (shape) {
-            .default => 68, // left_ptr
+            .default, .none => 68, // left_ptr
             .pointer => 60, // hand2
             .text => 152, // xterm
             .wait, .progress => 150, // watch

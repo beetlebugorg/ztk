@@ -153,6 +153,35 @@ test "direct: a moved pointer leaves no copy where it was" {
     }
 }
 
+test "direct: the cursor none hides the pointer, and its box draws again (ztk#2259)" {
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    w.be.ptr_x.store(200, .monotonic);
+    w.be.ptr_y.store(100, .monotonic);
+    _ = try w.eval("set msg {Hello, Ada!}; update");
+    try t.expect(try fbDiff(&w) > 0);
+    // The core sends `none` when the pointer is over a window with the cursor none.
+    // The core sends `none` when the pointer is over a window with the
+    // cursor none, and paints the window again (dispatch.syncCursor).
+    const paint: @import("../widget.zig").Dirty = .{ .style = false, .measure = false, .layout = false, .paint = true };
+    w.be.platform().setCursor(w.be.window.?, .none);
+    w.app.root.?.invalidate(paint);
+    _ = try w.eval("update");
+    try t.expectEqual(@as(u8, 0), try fbDiff(&w));
+    // A move of the mouse while hidden draws no pointer.
+    w.be.input.has_mouse = true;
+    w.be.input.px = 50;
+    w.be.input.py = 50;
+    _ = try w.eval("set msg {Good night, Ada.}; update");
+    try t.expectEqual(@as(u8, 0), try fbDiff(&w));
+    // Another shape shows the arrow again.
+    w.be.platform().setCursor(w.be.window.?, .default);
+    w.app.root.?.invalidate(paint);
+    _ = try w.eval("update");
+    try t.expect(try fbDiff(&w) > 0);
+}
+
 test "direct: typing Ada and Return through a pipe greets" {
     var w: World = undefined;
     try w.init();

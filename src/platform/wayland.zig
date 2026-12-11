@@ -1656,7 +1656,7 @@ pub const Wayland = struct {
 
     fn shapeNumber(c: plat.Cursor) u32 {
         return switch (c) {
-            .default => 1,
+            .default, .none => 1,
             .help => 3,
             .pointer => 4,
             .progress => 5,

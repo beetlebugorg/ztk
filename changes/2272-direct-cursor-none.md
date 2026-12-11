@@ -1,0 +1,1 @@
+- In `--direct`, the cursor `none` hides the pointer arrow, as on a kiosk with a touch panel (ztk#2259).

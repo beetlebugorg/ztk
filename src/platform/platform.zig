@@ -602,6 +602,9 @@ pub const Cursor = enum {
     ns_resize,
     nwse_resize,
     nesw_resize,
+    /// No pointer: the Tk name `none` and the CSS name `none`. The direct
+    /// backend draws no arrow; the backends of a desktop show the arrow.
+    none,
 
     /// The shape of a CSS name. A name with no shape gives `default`.
     pub fn fromCss(name: []const u8) Cursor {
@@ -631,6 +634,7 @@ pub const Cursor = enum {
             .{ "top_right_corner", .nesw_resize }, .{ "bottom_left_corner", .nesw_resize }, .{ "ibeam", .text },
             .{ "pointinghand", .pointer },         .{ "openhand", .grab },                  .{ "closedhand", .grabbing },
             .{ "resizeleftright", .ew_resize },    .{ "resizeupdown", .ns_resize },         .{ "spinning", .wait },
+            .{ "none", .none },
         };
         for (map) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
         return null;
