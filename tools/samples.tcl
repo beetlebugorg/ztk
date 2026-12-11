@@ -101,14 +101,14 @@ foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
 
 # The folder of the file dialogs in the samples: a home folder with the
 # usual folders and a few files, each with a fixed size and time.
-set fakefs [dict create home /home/ada items {}]
+set fakefs [dict create home /u/ada items {}]
 foreach {path v} {
-    /home {d 1796536000} /home/ada {d 1796536000}
-    /home/ada/Desktop {d 1796536000} /home/ada/Documents {d 1796626000}
-    /home/ada/Downloads {d 1796716000} /home/ada/Pictures {d 1796436000}
-    /home/ada/budget.csv {f 18432 1796346000} /home/ada/notes.txt {f 2310 1796656000}
-    /home/ada/report.md {f 7420 1796706000} /home/ada/todo.txt {f 512 1796736000}
-    /home/ada/Documents/letter.txt {f 1204 1796626000}
+    /u {d 1796536000} /u/ada {d 1796536000}
+    /u/ada/Desktop {d 1796536000} /u/ada/Documents {d 1796626000}
+    /u/ada/Downloads {d 1796716000} /u/ada/Pictures {d 1796436000}
+    /u/ada/budget.csv {f 18432 1796346000} /u/ada/notes.txt {f 2310 1796656000}
+    /u/ada/report.md {f 7420 1796706000} /u/ada/todo.txt {f 512 1796736000}
+    /u/ada/Documents/letter.txt {f 1204 1796626000}
 } {
     dict set fakefs items $path $v
 }
