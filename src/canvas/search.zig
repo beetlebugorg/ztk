@@ -475,9 +475,12 @@ fn ovalToArea(o: [4]f64, r: [4]f64) i32 {
 pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
     const a = &item.style.attr;
     const st = effState(w, item);
-    if (st == .disabled and a.disabled_width > 0) return a.disabled_width;
-    if (st == .normal and dataOf(w).current == item and a.active_width > 0) return a.active_width;
-    return a.width;
+    const v = if (st == .disabled and a.disabled_width > 0) a.disabled_width else if (st == .normal and dataOf(w).current == item and a.active_width > 0) a.active_width else a.width;
+    // `-strokescale 0`: the width is in logical pixels at each zoom, so
+    // in canvas units it divides by the zoom (ztk#1266). An item of a
+    // screen layer has no zoom.
+    if (a.stroke_scale or @import("layers.zig").onScreen(w, item)) return v;
+    return v / dataOf(w).zoom;
 }
 
 /// The distance from a point to an item, 0 inside. With a transform, the

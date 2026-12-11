@@ -61,6 +61,7 @@ const bitmapName = @import("extent.zig").bitmapName;
 const colorsOf = @import("painter.zig").colorsOf;
 const dropAnims = @import("anims.zig").dropAnims;
 pub const effState = @import("search.zig").effState;
+const layers_mod = @import("layers.zig");
 const findBitmap = @import("create.zig").findBitmap;
 const findItemAnim = @import("anims.zig").findItemAnim;
 const imageName = @import("extent.zig").imageName;
@@ -350,6 +351,9 @@ pub const Data = struct {
     order: order_mod.Order(ItemT) = .{},
     /// The layers, from the first change of a layer (`layers.zig`).
     layers: ?*@import("layers.zig").Set = null,
+    /// An item had `-strokescale 0`: a zoom marks the boxes of those items
+    /// stale, as their width in canvas units follows the zoom.
+    fixed_strokes: bool = false,
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
@@ -472,8 +476,9 @@ const rest_us: i64 = 150_000;
 const max_level_scale: f64 = std.math.sqrt2;
 
 /// A text, an image, or a bitmap: its pixels do not scale in a node.
+/// A shape with `-strokescale 0` does not scale either: its width stays.
 fn isLoose(item: *const ItemT) bool {
-    return item.type == .text or item.type == .image or item.type == .bitmap;
+    return item.type == .text or item.type == .image or item.type == .bitmap or !item.style.attr.stroke_scale;
 }
 
 /// Notes a change of the zoom: the retained paint draws scaled until the
@@ -771,9 +776,23 @@ fn paintLoose(w: *Widget, b: *scene.Builder, fg: geom.Color, xf: anytype, view: 
             ci += 1;
             break :blk cs[ci - 1];
         } else oi.next() orelse break;
-        if (!isLoose(item) or effState(w, item) == .hidden) continue;
+        if (!isLoose(item) or effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < view[0] or @as(f64, @floatFromInt(bx[0])) > view[2] or @as(f64, @floatFromInt(bx[3])) < view[1] or @as(f64, @floatFromInt(bx[1])) > view[3]) continue;
+        try pt.item(item);
+    }
+}
+
+/// The items of the layers with `-space screen` (ztk#1266): their
+/// coordinates are window pixels, so they paint each frame over the
+/// items of the canvas, with no zoom and no scroll, in their order.
+fn paintScreen(w: *Widget, b: *scene.Builder, fg: geom.Color, clip: [4]f32) !void {
+    if (!layers_mod.anyScreen(w)) return;
+    const d = dataOf(w);
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = @floatFromInt(b.off.x), .oy = @floatFromInt(b.off.y), .s = b.scale, .clip = clip }, .fg = fg, .gpa = w.app.gpa };
+    var oi = d.order.iterator();
+    while (oi.next()) |item| {
+        if (!layers_mod.onScreen(w, item) or effState(w, item) == .hidden) continue;
         try pt.item(item);
     }
 }
@@ -856,6 +875,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
                 ret.scaled +%= 1;
                 try paintLoose(w, b, st.color, .{ .ox = ox, .oy = oy, .s = s, .clip = world_clip }, .{ vx0, vy0, vx1, vy1 });
             }
+            try paintScreen(w, b, st.color, world_clip);
             if (app.part_move != .blocked) app.part_move = .mixed;
             try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
             try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
@@ -902,7 +922,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             ci += 1;
             break :blk cs[ci - 1];
         } else oi2.next() orelse break;
-        if (effState(w, item) == .hidden) continue;
+        if (effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < region[0] or @as(f64, @floatFromInt(bx[0])) > region[2] or @as(f64, @floatFromInt(bx[3])) < region[1] or @as(f64, @floatFromInt(bx[1])) > region[3]) continue;
         in_view += 1;
@@ -954,6 +974,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             ret.idx.clearAndFree(app.gpa);
         }
     }
+    try paintScreen(w, b, st.color, world_clip);
     if (d.windows > 0 and (d.vx.moving or d.vy.moving)) w.dirty.layout = true;
     // The items in the window differ at the start and at the end of a smooth
     // scroll, so the canvas paints once and the UI thread moves the view.

@@ -102,6 +102,7 @@ pub const Field = enum {
     opacity,
     fill_opacity,
     stroke_opacity,
+    stroke_scale,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -182,7 +183,7 @@ fn xo(name: []const u8, default: []const u8, field: Field) Opt {
 const paint_ext = [_]Opt{
     xo("-fillopacity", "1", .fill_opacity), xo("-fills", "", .fills),
     xo("-opacity", "1", .opacity),          xo("-strokeopacity", "1", .stroke_opacity),
-    xo("-strokes", "", .strokes),
+    xo("-strokes", "", .strokes),           xo("-strokescale", "1", .stroke_scale),
 };
 
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
@@ -378,6 +379,9 @@ pub const Attr = struct {
     opacity: f64 = 1,
     fill_opacity: f64 = 1,
     stroke_opacity: f64 = 1,
+    /// `-strokescale`: false keeps the width of the outline in logical
+    /// pixels at each zoom (ztk#1266).
+    stroke_scale: bool = true,
 };
 
 /// True when `text` is good path data.
@@ -541,6 +545,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
             if (field == .fills) a.fills = text else a.strokes = text;
         },
+        .stroke_scale => a.stroke_scale = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad",
         .opacity, .fill_opacity, .stroke_opacity => {
             const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";
             if (!std.math.isFinite(v)) return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";

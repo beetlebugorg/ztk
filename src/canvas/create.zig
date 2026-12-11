@@ -235,6 +235,9 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         image_mod.testUse(w.app, old_image, "free");
         image_mod.testUse(w.app, item.style.attr.image, "get");
     };
+    defer {
+        if (!item.style.attr.stroke_scale) dataOf(w).fixed_strokes = true;
+    }
     const opts = items.optsOf(item.type);
     var nc: NameCheck = .{ .w = w, .load = true };
     var buf: [256]u8 = undefined;

@@ -252,7 +252,7 @@ Layers are no items: they have no id and no tags, so `find` and the tag search n
 | Subcommand | Description |
 |---|---|
 | `CANVAS layer create NAME ?-above L? ?-below L? ?option value ...?` | A new layer, at the top by default. It becomes the current layer. |
-| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked` (ztk#1245); `-opacity` and `-blend` come with B7, `-space canvas\|screen` with E2, and `-cache on\|off` later. |
+| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked` (ztk#1245); `-opacity` and `-blend` come with B7, `-space canvas\|screen` (ztk#1266), and `-cache on\|off` later. |
 | `CANVAS layer cget NAME option` | |
 | `CANVAS layer names` | The layers from the bottom. |
 | `CANVAS layer move NAME above\|below OTHER` | |
@@ -276,7 +276,7 @@ The old commands with layers:
 | An item in a layer with `-locked 1` | It is not picked and gets no events, as with `-state disabled`, and it draws as `normal`. `find` gives it. |
 | `postscript` | Each visible layer in order. |
 
-`-space screen` makes a layer that the view does not zoom or pan, for the marks and the guides of an editor (see the view).
+`-space screen` makes a layer that the view does not zoom or pan, for the marks and the guides of an editor (see the view). Built in ztk#1266: the items of a screen layer paint each frame after the retained node, so they draw over the items of the canvas layers whatever the place of their layer, and the hit tests try them first.
 
 Cost: none until `layer create`.
 
@@ -459,7 +459,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 3. A zoom inside the scale of the level, and a pan, change the node: no item paints and no shape tessellates. The paint covers the view and half a view on each side, so a zoom out by up to √2 still has the edges.
 4. At rest (no change of the zoom for 150 ms, `rest_us`), the items paint at the zoom, so the frame at rest is the same as a first paint at that zoom, in the order of the items.
 5. A stroke width scales with the zoom, so the triangles of a scaled mesh are the shape at that zoom. The band of the anti-aliasing of an edge scales with them, up to √2 times one pixel, until the paint at rest.
-6. Text, images, and bitmaps do not scale in a node: a glyph is the texels of the atlas at one size. While the zoom moves, their items paint each frame at the zoom, outside the node and over it, in their order (`Retained.loose` has their quads, which the scaled node leaves out). `-strokescale 0` (ticket E2) will paint the same way, as its width does not scale.
+6. Text, images, and bitmaps do not scale in a node: a glyph is the texels of the atlas at one size. While the zoom moves, their items paint each frame at the zoom, outside the node and over it, in their order (`Retained.loose` has their quads, which the scaled node leaves out). An item with `-strokescale 0` (ztk#1266) paints the same way, as its width does not scale.
 7. The width of a stroke of an odd width in logical pixels moves by half a logical pixel, as in Tk: at a zoom, half a pixel of the window.
 
 `bench/canvas-pan.tcl` with 100,000 items (half polylines, half polygons) on a Raspberry Pi 5, ReleaseFast, `ztk --headless` (the CPU renderer), 2026-12-08: a step of 5% of `view zoom` takes a median of 4.9 ms a frame (8.2 ms with a gradient fill), where a step of `scale all` takes 95 ms (99 ms); the frame at rest takes 9.1 ms (12.5 ms).
