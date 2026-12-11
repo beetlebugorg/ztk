@@ -87,7 +87,9 @@ const usage =
     \\  --help, -h               print this text
     \\  -name NAME               the name of the app (tk appname) and of the class of ".", as in wish
     \\  -geometry GEOMETRY       the geometry of ".", as in wish
+    \\  -encoding NAME FILE      read the script FILE in the encoding NAME, as in wish
     \\  -help                    print the options of Tk's command line and stop, as wish does
+    \\  -WORD [ARG...]           another word with one dash: no script, and the words go to $argv, as in wish
     \\
 ;
 
@@ -794,6 +796,8 @@ fn mainHost(init: std.process.Init) !void {
     var screen_size: ?ztk.geom.Size = null;
     var script: ?[]const u8 = null;
     var rest: []const [:0]const u8 = &.{};
+    // `-encoding NAME FILE`, as in wish: the encoding of the main script.
+    var source_encoding: ?[]const u8 = null;
     var harness = false;
     var top_mode = false;
     // A program with an app in its slot (`ztk bundle` with a target) runs
@@ -1139,11 +1143,24 @@ fn mainHost(init: std.process.Init) !void {
             // of the script, such as -demo.
             rest = args[i..];
             break;
+        } else if (script == null and std.mem.eql(u8, a, "-encoding") and i + 2 < args.len and !std.mem.startsWith(u8, args[i + 2], "-")) {
+            // `-encoding NAME FILE`, as in Tk_MainEx: the script is read
+            // in the encoding NAME.
+            source_encoding = args[i + 1];
+            script = args[i + 2];
+            rest = args[i + 3 ..];
+            break;
         } else if (script == null and ztk.tkload.isHelp(a)) {
             // `-help`, as in wish: the options of Tk, then the end.
             err.print("application-specific initialization failed: {s}\n", .{ztk.tkload.options_help}) catch {};
             err.flush() catch {};
             std.process.exit(1);
+        } else if (a.len > 1 and a[0] == '-' and a[1] != '-' and script == null and !std.mem.eql(u8, a, "-h")) {
+            // A word with one dash that ztk and Tk do not know, as in
+            // wish: there is no script, and the word and the words after
+            // it are the arguments, in $argv.
+            rest = args[i..];
+            break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
             err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
@@ -1266,6 +1283,8 @@ fn mainHost(init: std.process.Init) !void {
         try webCheckDriver(arena, path, ms)
     else if (own_app != null or run_payload != null)
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
+    else if (source_encoding) |e|
+        try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = "-encoding" }, .{ .str = e }, .{ .str = path } }))
     else if (from_url)
         ztk.wasmapp.launch_remote
     else if (!shell_mode and path.len > 0 and ztk.wasmapp.isModule(path))

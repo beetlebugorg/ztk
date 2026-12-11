@@ -376,3 +376,14 @@ test "label: text-overflow ellipsis shortens a line to the box" {
     _ = try h.eval("ztk::style add {Label.cut { text-overflow: ellipsis; }}; ztk::class .a add cut; update");
     try t.expect(h.app.lastScene().quads.items.len < q0);
 }
+
+test "frame: -visual chooses the TrueColor or the DirectColor visual of the screen" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("{truecolor 24} {directcolor 24}", try h.eval("winfo visualsavailable ."));
+    try t.expectEqualStrings("{truecolor 24 0x21} {directcolor 24 0x22}", try h.eval("winfo visualsavailable . includeids"));
+    _ = try h.eval("toplevel .d -visual {directcolor 24}; frame .d.f; toplevel .c -visual .d; toplevel .b -visual best; toplevel .i -visual 0x22; frame .d.t -visual truecolor");
+    try t.expectEqualStrings("directcolor 0x22 directcolor directcolor truecolor directcolor truecolor truecolor", try h.eval("list [winfo visual .d] [winfo visualid .d] [winfo visual .d.f] [winfo visual .c] [winfo visual .b] [winfo visual .i] [winfo visual .d.t] [winfo visual .]"));
+    try t.expectEqualStrings("couldn't find an appropriate visual", try h.evalError("toplevel .x -visual 0x23"));
+}

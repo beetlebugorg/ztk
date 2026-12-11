@@ -124,6 +124,9 @@ pub const Slide = struct {
     start_us: i64,
 };
 
+/// The visuals of the headless screen, as on an Xvfb screen of 24 bits.
+pub const Visual = enum(u2) { inherit, true_color, direct_color };
+
 pub const Widget = struct {
     app: *App,
     /// Owned by the App allocator, for example ".f.ok".
@@ -163,6 +166,10 @@ pub const Widget = struct {
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,
+    /// The visual of `-visual` of a frame or a toplevel: inherit (the
+    /// visual of the parent), the TrueColor visual of the screen, or the
+    /// DirectColor visual (`winfo visualsavailable`).
+    visual: Visual = .inherit,
     dirty: Dirty = .{},
     /// Counts up at each change of the content of the widget: each
     /// `invalidate` that is not a scroll (`Dirty.scroll`).
