@@ -2398,8 +2398,8 @@ focusTcl.test	pass	focusTcl-5.8
 focusTcl.test	pass	focusTcl-5.9	
 focusTcl.test	pass	focusTcl-5.10	
 focusTcl.test	pass	focusTcl-5.11	
-font.test	pass	font-1.1	
-font.test	pass	font-2.1	
+font.test	fail	font-1.1	code 1/0,2: package "Tk" isn't loaded statically | want: 
+font.test	fail	font-2.1	code 1/0,2: package "Tk" isn't loaded statically | want: {named font "wiggles" doesn't exist} {can't invoke "font" command: application has been destroyed}
 font.test	pass	font-3.1	
 font.test	pass	font-3.2	
 font.test	pass	font-4.1	
@@ -2687,7 +2687,7 @@ font.test	pass	font-46.2
 font.test	pass	font-46.3	
 font.test	pass	font-46.4	
 font.test	pass	font-46.5	
-font.test	pass	font-47.1	
+font.test	fail	font-47.1	code 1/0,2: package "Tk" isn't loaded statically | want: 
 font.test	pass	font-47.2	
 font.test	pass	font-47.3	
 fontchooser.test	pass	fontchooser-1.1	
@@ -3158,8 +3158,8 @@ image.test	pass	image-1.7
 image.test	pass	image-1.8	
 image.test	pass	image-1.9	
 image.test	pass	image-1.10	
-image.test	pass	image-1.11	
-image.test	pass	image-1.12	
+image.test	fail	image-1.11	code 1/0,2: 1 {images may not be named the same as the main window} package "Tk" isn't loaded statically | want: 1 {images may not be named the same as the main window}
+image.test	fail	image-1.12	code 1/0,2: 1 {images may not be named the same as the main window} package "Tk" isn't loaded statically | want: 1 {images may not be named the same as the main window}
 image.test	pass	image-1.13	
 image.test	pass	image-2.1	
 image.test	pass	image-2.2	
@@ -3170,8 +3170,8 @@ image.test	pass	image-3.2
 image.test	pass	image-3.3	
 image.test	pass	image-3.4	
 image.test	pass	image-4.1	
-image.test	pass	image-4.2	
-image.test	pass	image-4.3	
+image.test	fail	image-4.2	code 1/0,2: package "Tk" isn't loaded statically | want: 24613 img2 myimage
+image.test	fail	image-4.3	code 1/0,2: package "Tk" isn't loaded statically | want: 
 image.test	pass	image-5.1	
 image.test	pass	image-5.2	
 image.test	pass	image-5.3	
@@ -3416,7 +3416,7 @@ imgPhoto.test	pass	imgPhoto-12.2
 imgPhoto.test	pass	imgPhoto-12.3	
 imgPhoto.test	pass	imgPhoto-12.4	
 imgPhoto.test	pass	imgPhoto-12.5	
-imgPhoto.test	pass	imgPhoto-13.1	
+imgPhoto.test	fail	imgPhoto-13.1	setup: package "Tk" isn't loaded statically
 imgPhoto.test	pass	imgPhoto-14.1	
 imgPhoto.test	pass	imgPhoto-14.2	
 imgPhoto.test	pass	imgPhoto-14.3	
@@ -3835,8 +3835,8 @@ main.test	skip	main-2.1	stdio
 main.test	skip	main-2.2	stdio
 main.test	skip	main-2.3	stdio
 main.test	pass	main-3.1	
-main.test	pass	main-3.2	
-main.test	pass	main-3.3	
+main.test	fail	main-3.2	code 1/1: package "Tk" isn't loaded statically | want: Command-specific options:*
+main.test	fail	main-3.3	code 1/1: package "Tk" isn't loaded statically | want: Command-specific options:*
 menu.test	pass	menu-1.1	
 menu.test	pass	menu-1.2	
 menu.test	pass	menu-1.3	
@@ -4345,8 +4345,8 @@ menu.test	pass	menu-25.13
 menu.test	pass	menu-25.14	
 menu.test	pass	menu-25.15	
 menu.test	pass	menu-25.16	
-menu.test	pass	menu-26.1	
-menu.test	pass	menu-27.1	
+menu.test	fail	menu-26.1	code 1/0: package "Tk" isn't loaded statically | want: 
+menu.test	fail	menu-27.1	code 1/0,2: package "Tk" isn't loaded statically | want: 0 .m1 {}
 menu.test	pass	menu-28.1	
 menu.test	pass	menu-28.2	
 menu.test	pass	menu-29.1	
@@ -5625,16 +5625,16 @@ safePrimarySelection.test	pass	safePrimarySelection-1.7
 safePrimarySelection.test	pass	safePrimarySelection-1.8	
 safePrimarySelection.test	pass	safePrimarySelection-1.9	
 safePrimarySelection.test	pass	safePrimarySelection-1.10	
-safePrimarySelection.test	pass	safePrimarySelection-2.1	
-safePrimarySelection.test	pass	safePrimarySelection-2.2	
-safePrimarySelection.test	pass	safePrimarySelection-2.3	
-safePrimarySelection.test	pass	safePrimarySelection-2.4	
-safePrimarySelection.test	pass	safePrimarySelection-2.5	
-safePrimarySelection.test	pass	safePrimarySelection-2.6	
-safePrimarySelection.test	pass	safePrimarySelection-2.7	
-safePrimarySelection.test	pass	safePrimarySelection-2.8	
-safePrimarySelection.test	pass	safePrimarySelection-2.9	
-safePrimarySelection.test	pass	safePrimarySelection-2.10	
+safePrimarySelection.test	fail	safePrimarySelection-2.1	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.2	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.3	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.4	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.5	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.6	code 1/0,2: invalid command name "child2" | want: 2
+safePrimarySelection.test	fail	safePrimarySelection-2.7	code 1/0,2: invalid command name "child2" | want: 3
+safePrimarySelection.test	fail	safePrimarySelection-2.8	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-2.9	code 1/0,2: invalid command name "child2" | want: 2
+safePrimarySelection.test	fail	safePrimarySelection-2.10	code 1/0,2: invalid command name "child2" | want: 3
 safePrimarySelection.test	pass	safePrimarySelection-3.1	
 safePrimarySelection.test	pass	safePrimarySelection-3.2	
 safePrimarySelection.test	pass	safePrimarySelection-3.3	
@@ -5655,16 +5655,16 @@ safePrimarySelection.test	pass	safePrimarySelection-4.7
 safePrimarySelection.test	pass	safePrimarySelection-4.8	
 safePrimarySelection.test	pass	safePrimarySelection-4.9	
 safePrimarySelection.test	pass	safePrimarySelection-4.10	
-safePrimarySelection.test	pass	safePrimarySelection-5.1	
-safePrimarySelection.test	pass	safePrimarySelection-5.2	
-safePrimarySelection.test	pass	safePrimarySelection-5.3	
-safePrimarySelection.test	pass	safePrimarySelection-5.4	
-safePrimarySelection.test	pass	safePrimarySelection-5.5	
-safePrimarySelection.test	pass	safePrimarySelection-5.6	
-safePrimarySelection.test	pass	safePrimarySelection-5.7	
-safePrimarySelection.test	pass	safePrimarySelection-5.8	
-safePrimarySelection.test	pass	safePrimarySelection-5.9	
-safePrimarySelection.test	pass	safePrimarySelection-5.10	
+safePrimarySelection.test	fail	safePrimarySelection-5.1	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.2	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.3	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.4	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.5	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.6	code 1/0,2: invalid command name "child2" | want: 2
+safePrimarySelection.test	fail	safePrimarySelection-5.7	code 1/0,2: invalid command name "child2" | want: 3
+safePrimarySelection.test	fail	safePrimarySelection-5.8	code 1/0,2: invalid command name "child2" | want: PAYLOAD
+safePrimarySelection.test	fail	safePrimarySelection-5.9	code 1/0,2: invalid command name "child2" | want: 2
+safePrimarySelection.test	fail	safePrimarySelection-5.10	code 1/0,2: invalid command name "child2" | want: 3
 safePrimarySelection.test	pass	safePrimarySelection-6.1	
 safePrimarySelection.test	pass	safePrimarySelection-6.2	
 safePrimarySelection.test	pass	safePrimarySelection-6.3	
@@ -8408,36 +8408,36 @@ unixEmbed.test	skip	unixEmbed-3.1	testembed
 unixEmbed.test	skip	unixEmbed-3.1a	testembed
 unixEmbed.test	pass	unixEmbed-3.2	
 unixEmbed.test	pass	unixEmbed-3.3	
-unixEmbed.test	pass	unixEmbed-3.3a	
+unixEmbed.test	fail	unixEmbed-3.3a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-3.4	
-unixEmbed.test	pass	unixEmbed-3.4a	
+unixEmbed.test	fail	unixEmbed-3.4a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-3.5	
-unixEmbed.test	pass	unixEmbed-3.5a	
+unixEmbed.test	fail	unixEmbed-3.5a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-3.6	
-unixEmbed.test	pass	unixEmbed-3.6a	
+unixEmbed.test	fail	unixEmbed-3.6a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-3.7	
-unixEmbed.test	pass	unixEmbed-3.7a	
+unixEmbed.test	fail	unixEmbed-3.7a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-4.1	
-unixEmbed.test	pass	unixEmbed-4.1a	
+unixEmbed.test	fail	unixEmbed-4.1a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	skip	unixEmbed-4.2	testembed
 unixEmbed.test	skip	unixEmbed-4.2a	testembed
 unixEmbed.test	pass	unixEmbed-5.1	
-unixEmbed.test	pass	unixEmbed-5.1a	
+unixEmbed.test	fail	unixEmbed-5.1a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-5.2	
-unixEmbed.test	pass	unixEmbed-5.2a	
+unixEmbed.test	fail	unixEmbed-5.2a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-5.3	
-unixEmbed.test	pass	unixEmbed-5.3a	
+unixEmbed.test	fail	unixEmbed-5.3a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-6.1	
-unixEmbed.test	pass	unixEmbed-6.1a	
+unixEmbed.test	fail	unixEmbed-6.1a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-6.2	
-unixEmbed.test	pass	unixEmbed-6.2a	
+unixEmbed.test	fail	unixEmbed-6.2a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-7.1	
-unixEmbed.test	pass	unixEmbed-7.1a	
+unixEmbed.test	fail	unixEmbed-7.1a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-7.2	
-unixEmbed.test	pass	unixEmbed-7.2a	
+unixEmbed.test	fail	unixEmbed-7.2a	setup: package "Tktest" isn't loaded statically
 unixEmbed.test	pass	unixEmbed-8.1	
-unixEmbed.test	pass	unixEmbed-8.1a	
-unixEmbed.test	pass	unixEmbed-8.2	
+unixEmbed.test	fail	unixEmbed-8.1a	setup: package "Tktest" isn't loaded statically
+unixEmbed.test	fail	unixEmbed-8.2	code 1/0,2: package "Tk" isn't loaded statically | want: {{} .} .f1
 unixEmbed.test	skip	unixEmbed-9.1	testembed
 unixEmbed.test	skip	unixEmbed-9.2	testembed
 unixEmbed.test	skip	unixEmbed-9.2a	testembed
@@ -8861,8 +8861,8 @@ unixWm.test	pass	unixWm-49.1
 unixWm.test	skip	unixWm-49.2	testmenubar
 unixWm.test	pass	unixWm-50.1	
 unixWm.test	pass	unixWm-50.2	
-unixWm.test	pass	unixWm-50.3	
-unixWm.test	pass	unixWm-50.4	
+unixWm.test	fail	unixWm-50.3	code 1/0,2: package "Tk" isn't loaded statically | want: {} .x .t .t.f
+unixWm.test	fail	unixWm-50.4	code 1/0,2: package "Tk" isn't loaded statically | want: {} .
 unixWm.test	skip	unixWm-50.5	testmenubar
 unixWm.test	pass	unixWm-50.6	
 unixWm.test	pass	unixWm-50.7	
@@ -8902,8 +8902,8 @@ unixWm.test	skip	unixWm-57.1	testmenubar
 unixWm.test	skip	unixWm-57.2	testmenubar
 unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
-unixWm.test	pass	unixWm-59.2	
-unixWm.test	pass	unixWm-59.3	
+unixWm.test	fail	unixWm-59.2	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+unixWm.test	fail	unixWm-59.3	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
 unixWm.test	pass	unixWm-60.1	
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
@@ -9338,15 +9338,15 @@ window.test	pass	window-1.1
 window.test	pass	window-2.1	
 window.test	pass	window-2.2	
 window.test	pass	window-2.3	
-window.test	pass	window-2.4	
-window.test	pass	window-2.5	
-window.test	pass	window-2.6	
-window.test	pass	window-2.7	
-window.test	pass	window-2.8	
-window.test	pass	window-2.9	
-window.test	pass	window-2.10	
-window.test	pass	window-2.11	
-window.test	pass	window-2.12	
+window.test	fail	window-2.4	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+window.test	fail	window-2.5	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+window.test	fail	window-2.6	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+window.test	fail	window-2.7	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+window.test	fail	window-2.8	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {}
+window.test	fail	window-2.9	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {Destroy .t2 Destroy .t1}
+window.test	fail	window-2.10	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {Destroy .}
+window.test	fail	window-2.11	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 YES
+window.test	fail	window-2.12	code 0/0,2: 1 {error: package "Tk" isn't loaded statically    at   TESTS/script        load {} Tk frames: 0} | want: 0 {waiting ringing the bell -> can't invoke "bell" command: application has been destroyed done waiting bell -> can't invoke "bell" command:
 window.test	skip	window-3.1	testmenubar
 window.test	skip	window-3.2	testmenubar
 window.test	skip	window-4.1	testmenubar
