@@ -524,7 +524,10 @@ fn unlink(c: *Container, s: *Widget) void {
 fn forgetWidget(s: *Widget) void {
     const cell = cellOf(s) orelse return;
     if (cell.managed) {
-        if (containerOf(cell.in)) |c| unlink(c, s);
+        if (containerOf(cell.in)) |c| {
+            unlink(c, s);
+            if (c.slaves.items.len == 0 and c.propagate) layout.noManagedChild(cell.in);
+        }
         cell.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         cell.managed = false;
     }
@@ -575,6 +578,8 @@ fn propagates(w: *const Widget) bool {
 
 const subcommands = [_][]const u8{ "anchor", "bbox", "columnconfigure", "configure", "content", "forget", "info", "location", "propagate", "remove", "rowconfigure", "size", "slaves" };
 const sub_list = "anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves";
+/// Tk 9 leaves the old name `slaves` out of its messages, and still takes it.
+const sub_list9 = "anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size";
 
 const Sub = enum { anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, slaves };
 
@@ -597,6 +602,11 @@ fn strOf(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
     return try it.str(v);
 }
 
+/// The word of the container in a usage text: `window` in Tk 9.
+fn masterWord(it: *ztcl.Interp) []const u8 {
+    return if (it.tcl9()) "window" else "master";
+}
+
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
     return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
 }
@@ -614,8 +624,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     if (argv.len < 3) return it.wrongArgs("grid option arg ?arg ...?");
     const found = findPrefix(Sub, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
+        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const sub: Sub = @fromBackingInt(@intCast(found.idx));
     const rest = argv[2..];
     return switch (sub) {
@@ -792,7 +802,10 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     const o = try parseOpts(it, app, opt_args);
     // With `-in`, a line of `^` and `x` needs no window.
     if (first_window == null) if (o.in) |c| if (caret) return place(it, app, words, c, o);
-    if (first_window == null) return it.fail("{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
+    if (first_window == null) {
+        if (it.tcl9()) return it.fail("{s}", .{if (caret) "can't use '^', can't find container window" else "can't determine container window"});
+        return it.fail("{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
+    }
     // Check each window name before the options.
     for (words) |wd| {
         const s = try strOf(it, wd);
@@ -815,9 +828,12 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         if (s[0] != '.') continue;
         const w = app.find(s).?;
         if (w == container) return it.fail("window can't be managed in itself", .{});
-        if (!isDescendant(container, w.parent.?) or container.toplevel() != w.toplevel()) return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
+        if (!isDescendant(container, w.parent.?) or container.toplevel() != w.toplevel()) {
+            if (it.tcl9()) return it.fail("can't put \"{s}\" inside \"{s}\"", .{ w.path, container.path });
+            return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
+        }
         // A management loop: the container is placed by this widget.
-        if (layout.wouldLoop(w, container)) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
+        if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
     }
 
     // The old manager of each window lets go first, so a container that it leaves empty can change its manager.
@@ -856,7 +872,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                     if (cell.column <= col and col < @as(i64, cell.column) + cell.columnspan and
                         cell.row < r and r - 1 < @as(i64, cell.row) + cell.rowspan) above = sl;
                 }
-                const a = above orelse return it.fail("can't find slave to extend with \"^\"", .{});
+                const a = above orelse return it.fail("can't find {s} to extend with \"^\"", .{if (it.tcl9()) "content" else "slave"});
                 const cell = cellOf(a).?;
                 cell.rowspan = @intCast(@min(r - cell.row + 1, 10000));
                 try checkBounds(it, cell);
@@ -877,7 +893,10 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                     fresh = true;
                 }
                 if (cell.managed and cell.in != container) {
-                    if (containerOf(cell.in)) |old| unlink(old, w);
+                    if (containerOf(cell.in)) |old| {
+                        unlink(old, w);
+                        if (old.slaves.items.len == 0 and old.propagate) layout.noManagedChild(cell.in);
+                    }
                     cell.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
                     cell.managed = false;
                     fresh = true;
@@ -987,7 +1006,8 @@ fn infoCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     const items = try a.alloc(Value, 20);
     const names = [_][]const u8{ "-in", "-column", "-row", "-columnspan", "-rowspan", "-ipadx", "-ipady", "-padx", "-pady", "-sticky" };
     for (names, 0..) |n, i| items[i * 2] = .{ .str = n };
-    items[1] = .{ .str = cell.in.path };
+    // A copy: the result outlives a destroy of the container.
+    items[1] = .{ .str = try a.dupe(u8, cell.in.path) };
     items[3] = .{ .int = cell.column };
     items[5] = .{ .int = cell.row };
     items[7] = .{ .int = cell.columnspan };
@@ -1097,7 +1117,7 @@ fn clampIdx(v: i64, n: usize) usize {
 }
 
 fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 1 and args.len != 3 and args.len != 5) return it.fail("wrong # args: should be \"grid bbox master ?column row ?column row??\"", .{});
+    if (args.len != 1 and args.len != 3 and args.len != 5) return it.fail("wrong # args: should be \"grid bbox {s} ?column row ?column row??\"", .{masterWord(it)});
     const w = try containerArg(it, app, args[0]);
     var c1: ?i64 = null;
     var r1: ?i64 = null;
@@ -1138,7 +1158,7 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 3) return it.fail("wrong # args: should be \"grid location master x y\"", .{});
+    if (args.len != 3) return it.fail("wrong # args: should be \"grid location {s} x y\"", .{masterWord(it)});
     const w = try containerArg(it, app, args[0]);
     const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[1]), false);
     const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[2]), false);
@@ -1185,7 +1205,7 @@ fn lineValue(it: *ztcl.Interp, l: Line, which: usize) ztcl.Error!Value {
 
 fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Error!Value {
     const cmdname = if (axis == .x) "columnconfigure" else "rowconfigure";
-    if (args.len < 2) return it.fail("wrong # args: should be \"grid {s} master index ?-option value ...?\"", .{cmdname});
+    if (args.len < 2) return it.fail("wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
     const w = try containerArg(it, app, args[0]);
     // The index: a list of numbers, `all`, or widget paths.
     const idx_items = try it.list(args[1]);
@@ -1239,7 +1259,7 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
         }
         return ztcl.value.wrapList(a, items);
     }
-    if (opt_args.len % 2 != 0) return it.fail("wrong # args: should be \"grid {s} master index ?-option value ...?\"", .{cmdname});
+    if (opt_args.len % 2 != 0) return it.fail("wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
     // Parse all the options first, then apply.
     var set_minsize: ?i32 = null;
     var set_pad: ?i32 = null;

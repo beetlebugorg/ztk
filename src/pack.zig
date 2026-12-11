@@ -238,7 +238,10 @@ fn unlink(c: *Container, s: *Widget) void {
 }
 
 fn unlinkManaged(e: *Entry, s: *Widget) void {
-    if (containerOf(e.in)) |c| unlink(c, s);
+    if (containerOf(e.in)) |c| {
+        unlink(c, s);
+        if (c.list.items.len == 0 and c.propagate) layout.noManagedChild(e.in);
+    }
     e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     e.managed = false;
 }
@@ -248,7 +251,10 @@ fn unlinkManaged(e: *Entry, s: *Widget) void {
 fn forgetWidget(s: *Widget) void {
     const e = entryOf(s) orelse return;
     if (e.managed) {
-        if (containerOf(e.in)) |c| unlink(c, s);
+        if (containerOf(e.in)) |c| {
+            unlink(c, s);
+            if (c.list.items.len == 0 and c.propagate) layout.noManagedChild(e.in);
+        }
         e.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         e.managed = false;
     }
@@ -291,6 +297,8 @@ fn containerWidget(w: *const Widget) ?*Widget {
 // ---- The command ----
 
 const sub_list = "configure, content, forget, info, propagate, or slaves";
+/// Tk 9 leaves the old name `slaves` out of its messages, and still takes it.
+const sub_list9 = "configure, content, forget, info, or propagate";
 const subcommands = [_][]const u8{ "configure", "content", "forget", "info", "propagate", "slaves" };
 const opt_names = [_][]const u8{ "-after", "-anchor", "-before", "-expand", "-fill", "-in", "-ipadx", "-ipady", "-padx", "-pady", "-side" };
 const opt_list = "-after, -anchor, -before, -expand, -fill, -in, -ipadx, -ipady, -padx, -pady, or -side";
@@ -314,8 +322,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (first.len > 0 and first[0] == '.') return configure(it, app, argv[1..]);
     if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
     const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
+        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const rest = argv[2..];
     switch (found.idx) {
         0 => {
@@ -575,7 +583,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
             10 => {
                 const k = for (side_words, 0..) |wd, k| {
                     if (std.mem.eql(u8, wd, text)) break k;
-                } else return it.fail("bad side \"{s}\": must be top, bottom, left, or right", .{text});
+                } else return it.fail("bad side \"{s}\": must be {s}", .{ text, if (it.tcl9()) "bottom, left, right, or top" else "top, bottom, left, or right" });
                 o.side = @fromBackingInt(@intCast(k));
             },
             else => unreachable,
@@ -613,9 +621,13 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
 fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: *?*Widget, after: *bool) ztcl.Error!void {
     const gpa = app.gpa;
     const container = o.in orelse if (anchor_widget.*) |aw| entryOf(aw).?.in else if (entryOf(w)) |e| (if (e.managed and w.manager == &manager) e.in else w.parent.?) else w.parent.?;
+    if (it.tcl9()) {
+        if (container == w) return it.fail("can't pack \"{s}\" inside itself", .{w.path});
+        if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack \"{s}\" inside \"{s}\"", .{ w.path, container.path });
+    }
     if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
     if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
-    if (layout.wouldLoop(w, container)) return it.fail("can't put {s} inside {s}, would cause management loop", .{ w.path, container.path });
+    if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
     // The old manager lets go first, so a container that it leaves empty can change its manager.
     if (w.manager) |m| if (m != &manager) m.forget(w);
     const cont = try ensureContainer(container);

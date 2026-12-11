@@ -434,7 +434,8 @@ command grid {
             update
             list [grid bbox .bb] [grid bbox .bb 1 0] [grid bbox .bb 0 0 1 1]
         } {{0 0 40 20} {20 0 20 10} {0 0 40 20}}
-        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} NONE
+        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} NONE -tcl 8.6
+        error {grid bbox .bb 0} {wrong # args: should be "grid bbox window ?column row ?column row??"} NONE -tcl 9.1
         error {grid bbox .bb.none} {bad window path name ".bb.none"} NONE
     }
 

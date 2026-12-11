@@ -179,6 +179,8 @@ pub const manager: layout.Manager = .{ .name = "place", .measure = noop, .arrang
 
 const subcommands = [_][]const u8{ "configure", "content", "forget", "info", "slaves" };
 const sub_list = "configure, content, forget, info, or slaves";
+/// Tk 9 leaves the old name `slaves` out of its messages, and still takes it.
+const sub_list9 = "configure, content, forget, or info";
 const opt_names = [_][]const u8{ "-anchor", "-bordermode", "-height", "-in", "-relheight", "-relwidth", "-relx", "-rely", "-width", "-x", "-y" };
 const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 const mode_words = [_][]const u8{ "inside", "outside", "ignore" };
@@ -201,8 +203,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     // Tk looks up the window before it checks the option name.
     const w = try findWidget(it, app, try it.str(argv[2]));
     const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be " ++ sub_list, .{first});
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ sub_list, .{first});
+        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const rest = argv[3..];
     switch (found.idx) {
         0 => {
@@ -273,7 +275,11 @@ fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
 /// The configuration list of `place configure window ?option?`.
 fn describe(it: *ztcl.Interp, e: *const Entry, one: ?[]const u8) ztcl.Error!Value {
     const a = it.alloc();
-    const defaults = [_][]const u8{ "nw", "inside", "", "", "", "", "0", "0", "", "0", "0" };
+    // Tk 9 gives the default of -relx and -rely as a double.
+    const defaults = if (it.tcl9())
+        [_][]const u8{ "nw", "inside", "", "", "", "", "0.0", "0.0", "", "0", "0" }
+    else
+        [_][]const u8{ "nw", "inside", "", "", "", "", "0", "0", "", "0", "0" };
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (opt_names, 0..) |n, i| {
         if (one) |o| if (!std.mem.eql(u8, o, n)) continue;
@@ -300,9 +306,12 @@ fn describe(it: *ztcl.Interp, e: *const Entry, one: ?[]const u8) ztcl.Error!Valu
 }
 
 fn parseDouble(it: *ztcl.Interp, text: []const u8) ztcl.Error!f64 {
-    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch
-        return it.fail("expected floating-point number but got \"{s}\"", .{text});
-    if (std.math.isNan(v) or std.math.isInf(v)) return it.fail("expected floating-point number but got \"{s}\"", .{text});
+    return parseFloat(text) orelse it.fail("expected floating-point number but got \"{s}\"", .{text});
+}
+
+fn parseFloat(text: []const u8) ?f64 {
+    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return null;
+    if (std.math.isNan(v) or std.math.isInf(v)) return null;
     return v;
 }
 
@@ -325,23 +334,28 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             1 => {
                 const k = for (mode_words, 0..) |wd, k| {
                     if (std.mem.startsWith(u8, wd, text) and text.len > 0) break k;
-                } else return it.fail("bad bordermode \"{s}\": must be inside, outside, or ignore", .{text});
+                } else return it.fail("bad bordermode \"{s}\": must be {s}", .{ text, if (it.tcl9()) "inside, ignore, or outside" else "inside, outside, or ignore" });
                 e.border_mode = @fromBackingInt(@intCast(k));
             },
             2, 8 => {
-                const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false);
+                const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, true);
                 if (found.?.idx == 2) e.height = v else e.width = v;
             },
             3 => {
                 const c = try findWidget(it, app, text);
+                if (it.tcl9()) {
+                    if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place \"{s}\" relative to itself", .{w.path});
+                    if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place \"{s}\" relative to \"{s}\"", .{ w.path, c.path });
+                }
                 if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
                 if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
                 // A management loop: the container is placed by this widget.
-                if (layout.wouldLoop(w, c)) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't put {s} inside {s}, would cause management loop", .{ w.path, c.path });
+                if (layout.wouldLoop(w, c)) return layout.failLoop(it, w, c);
                 e.in = c;
             },
             4, 5 => {
-                const v: ?f64 = if (text.len == 0) null else try parseDouble(it, text);
+                const v: ?f64 = if (text.len == 0) null else parseFloat(text) orelse
+                    return it.fail("expected floating-point number{s} but got \"{s}\"", .{ if (it.tcl9()) " or \"\"" else "", text });
                 if (found.?.idx == 4) e.relheight = v else e.relwidth = v;
             },
             6 => e.relx = try parseDouble(it, text),
