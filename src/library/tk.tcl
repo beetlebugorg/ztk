@@ -765,31 +765,50 @@ proc ::ztk::priv::tk_caret {args} {
 
 # `tk busy`: the window keeps a busy mark that `status` and `current`
 # give. The cover, its class Busy, and the order of the errors follow
-# tkBusy.c, Tk_BusyObjCmd, core-8-6-16.
+# tkBusy.c, Tk_BusyObjCmd, core-8-6-16. In Tcl 9 mode, the texts, the
+# result of hold, and the subcommand busywindow follow core-9-1-0.
 # ztk does not block the input of a busy window.
 proc ::ztk::priv::tk_busy {args} {
     variable busy
+    set tk9 [string match 9.* [info tclversion]]
     if {![llength $args]} {
+        if {$tk9} {return -code error {wrong # args: should be "tk busy options ?arg ...?"}}
         return -code error {wrong # args: should be "tk busy options ?arg arg ...?"}
     }
     BusyPrune
     set sub [lindex $args 0]
     # `tk busy WINDOW ?option value ...?` is `tk busy hold`.
     if {[string index $sub 0] eq "."} {
+        if {$tk9 && [llength $args] % 2 == 0} {
+            return -code error {wrong # args: should be "tk busy window ?-option value ...?"}
+        }
         set args [linsert $args 0 hold]
         set sub hold
     }
     set subs {cget configure current forget hold status}
+    if {$tk9} {set subs [linsert $subs 0 busywindow]}
     set m [lsearch -all -inline -glob $subs $sub*]
     if {$sub in $subs} {set m [list $sub]}
     if {[llength $m] != 1} {
-        return -code error "bad option \"$sub\": must be cget, configure, current, forget, hold, or status"
+        set last [lindex $subs end]
+        return -code error "bad option \"$sub\": must be [join [lrange $subs 0 end-1] {, }], or $last"
     }
     set sub [lindex $m 0]
     set rest [lrange $args 1 end]
     set w [lindex $rest 0]
     switch -- $sub {
+        busywindow {
+            if {[llength $rest] != 1} {
+                return -code error {wrong # args: should be "tk busy busywindow window"}
+            }
+            # A window that is not busy, or no window, gives "".
+            if {![winfo exists $w] || ![dict exists $busy $w]} {return}
+            return [BusyName $w]
+        }
         hold {
+            if {$tk9 && ([llength $rest] == 0 || [llength $rest] % 2 == 0)} {
+                return -code error {wrong # args: should be "tk busy hold window ?-option value ...?"}
+            }
             if {![llength $rest]} {
                 return -code error {wrong # args: should be "tk busy hold window ?option value ...?"}
             }
@@ -799,6 +818,7 @@ proc ::ztk::priv::tk_busy {args} {
                 BusyCover $w
             }
             BusyConfigure $w [lrange $rest 1 end]
+            if {$tk9} {return [BusyName $w]}
             return
         }
         cget {
@@ -812,6 +832,7 @@ proc ::ztk::priv::tk_busy {args} {
         }
         configure {
             if {![llength $rest]} {
+                if {$tk9} {return -code error {wrong # args: should be "tk busy configure window ?-option value ...?"}}
                 return -code error {wrong # args: should be "tk busy configure window ?option? ?value ...?"}
             }
             BusyFind $w
@@ -864,7 +885,10 @@ proc ::ztk::priv::BusyWindow {w} {
 proc ::ztk::priv::BusyFind {w} {
     variable busy
     BusyWindow $w
-    if {![dict exists $busy $w]} {return -code error "can't find busy window \"$w\""}
+    if {![dict exists $busy $w]} {
+        if {[string match 9.* [info tclversion]]} {return -code error "cannot find busy window \"$w\""}
+        return -code error "can't find busy window \"$w\""
+    }
 }
 
 # The cover of a busy window, as Tk names it: a toplevel gets the child

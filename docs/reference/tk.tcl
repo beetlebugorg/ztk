@@ -141,13 +141,16 @@ command tk {
         synopsis {tk busy current ?PATTERN?}
         synopsis {tk busy cget WINDOW OPTION}
         synopsis {tk busy configure WINDOW ?OPTION VALUE ...?}
+        synopsis {tk busy busywindow WINDOW}
         summary {Marks a window as busy, and gives the busy windows.}
         description {
             `hold` marks WINDOW as busy, and `tk busy WINDOW` is the same. `forget` removes the mark. `status` gives 1 for a busy window and 0 for another. `current` gives the busy windows whose path matches the glob PATTERN, each window by default.
 
+            In Tcl 9.1 mode, `hold` gives the path of the cover window, as Tk 9 does: `._Busy` for `.`, `.top._Busy` for a toplevel `.top`, and `.f_Busy` for another window `.f`. `busywindow` gives the same path for a busy window, and an empty string for another window.
+
             In ztk the mark is a state for scripts only. A busy window and its children still get the input of the user, and the pointer keeps its cursor. `cget` and `configure` accept their words and give an empty string.
         }
-        returns {1 or 0 for `status`, a list of windows for `current`, and else an empty string.}
+        returns {1 or 0 for `status`, a list of windows for `current`, the path of the cover for `busywindow` and, in Tcl 9.1 mode, for `hold`, and else an empty string.}
         difference {A busy window gets the input of the user, and the cursor does not change. Tk 8.6.16 puts a transparent window over it that gets the input and shows the cursor `watch`.}
         difference {`hold`, `forget`, and `status` do not check that WINDOW exists. Tk 8.6.16 gives `bad window path name`.}
         difference {`tk busy cget WINDOW -cursor` gives an empty string. Tk 8.6.16 gives `watch`.}
@@ -162,7 +165,12 @@ command tk {
             tk busy forget .w2
             tk busy status .w2
         } 0
-        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} NONE
+        example {
+            frame .w3
+            list [tk busy hold .w3] [tk busy busywindow .w3] [tk busy busywindow .]
+        } {.w3_Busy .w3_Busy {}} -tcl 9.1
+        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} NONE -tcl 8.6
+        error {tk busy stop .} {bad option "stop": must be busywindow, cget, configure, current, forget, hold, or status} NONE -tcl 9.1
     }
 
     subcommand caret {
