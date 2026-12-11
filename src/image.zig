@@ -840,6 +840,28 @@ fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Opt
     return o;
 }
 
+/// Adds the metadata of a GIF to -metadata of the photo, with the keys
+/// and the values of FileReadGIF of tkImgGIF.c at core-9-1-0.
+fn mergeMeta(it: *ztcl.Interp, p: *Photo, m: imagefile.gif.Meta) ztcl.Error!void {
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{ .{ .str = "dict" }, .{ .str = "replace" }, .{ .str = try a.dupe(u8, p.metadata) } });
+    if (m.comment) |c| try words.appendSlice(a, &.{ .{ .str = "comment" }, try ztcl.value.newBytes(a, c) });
+    if (m.region) |r| try words.appendSlice(a, &.{ .{ .str = "update region" }, try ztcl.value.newList(a, &.{ .{ .int = r[0] }, .{ .int = r[1] }, .{ .int = r[2] }, .{ .int = r[3] } }) });
+    if (m.control) {
+        if (m.delay != 0) try words.appendSlice(a, &.{ .{ .str = "delay time" }, .{ .int = m.delay } });
+        const names = [_][]const u8{ "", "do not dispose", "restore to background color", "restore to previous" };
+        if (m.disposal >= 1 and m.disposal <= 3) try words.appendSlice(a, &.{ .{ .str = "disposal method" }, .{ .str = names[m.disposal] } });
+        if (m.user) try words.appendSlice(a, &.{ .{ .str = "user interaction" }, .{ .int = 1 } });
+    }
+    if (words.items.len == 3) return;
+    const v = try it.evalWords(words.items);
+    const gpa = App.of(it).gpa;
+    const text = try gpa.dupe(u8, try it.str(v));
+    gpa.free(p.metadata);
+    p.metadata = text;
+}
+
 /// Where the bytes of an image come from, for the messages of Tk: a file
 /// by its name, or data.
 const Source = union(enum) { file: []const u8, data };
@@ -863,7 +885,7 @@ fn gifIndex(it: *ztcl.Interp, format: []const u8) ztcl.Error!u32 {
 /// The image of bytes, with the messages of Tk 8.6: those of
 /// tkImgPPM.c for a PPM file, of tkImgGIF.c for a GIF, and else those
 /// of MatchFileFormat and MatchStringFormat of tkImgPhoto.c.
-fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u8, src: Source) ztcl.Error!@import("render/renderer.zig").Image {
+fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u8, src: Source, meta: ?*imagefile.gif.Meta) ztcl.Error!@import("render/renderer.zig").Image {
     const gif = imagefile.gif;
     const svg_opts = try svgOptions(it, format);
     if (bytes.len >= 10 and gif.isGif(bytes)) {
@@ -873,7 +895,7 @@ fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u
             .file => |n| n,
             .data => "inline data",
         };
-        return gif.decodeGifFrame(pixelGpa(app), bytes, index) catch |e| switch (e) {
+        return gif.decodeGifMeta(pixelGpa(app), bytes, index, meta) catch |e| switch (e) {
             error.OutOfMemory => error.OutOfMemory,
             error.Header => it.fail("couldn't read GIF header from file \"{s}\"", .{name}),
             error.Size => it.fail("GIF image file \"{s}\" has dimension(s) <= 0", .{name}),
@@ -914,8 +936,8 @@ fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u
     };
 }
 
-fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8, format: []const u8, src: Source) ztcl.Error!void {
-    const img = try decodeImage(app, it, bytes, format, src);
+fn loadPng(app: *App, it: *ztcl.Interp, p: *Photo, bytes: []const u8, format: []const u8, src: Source, meta: ?*imagefile.gif.Meta) ztcl.Error!void {
+    const img = try decodeImage(app, it, bytes, format, src, meta);
     pixelGpa(app).free(p.pixels);
     p.pixels = img.pixels;
     p.width = img.width;
@@ -970,7 +992,7 @@ fn looksPpm(t: []const u8) bool {
 }
 
 fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
-    return decodeImage(app, it, try dataBytes(it, text), format, .data);
+    return decodeImage(app, it, try dataBytes(it, text), format, .data, null);
 }
 
 /// The bytes of -data or of `put`: the text itself when it is PPM, as
@@ -1043,13 +1065,16 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     // The options of an svg format are checked also with no data.
     _ = try svgOptions(it, format);
     const tcl9 = it.tcl9();
+    // The metadata of a GIF that Tk 9 adds to -metadata.
+    var meta: imagefile.gif.Meta = .{};
+    defer if (meta.comment) |c| pixelGpa(app).free(c);
     if (tcl9 and load == .file and photo_list.isDefault(format)) return it.fail("-file option isn't supported for default images", .{});
     if (load != .none and !(tcl9 and load == .data)) try checkFormat(it, format, if (load == .file) .{ .file = p.file } else .data);
     switch (load) {
         .none => {},
         .data => if (tcl9) {
             // Tk 9: the formats of files, then the list format.
-            const img = try stringImage9(app, it, .{ .str = p.data }, format);
+            const img = try stringImage9(app, it, .{ .str = p.data }, format, &meta);
             pixelGpa(app).free(p.pixels);
             p.pixels = img.pixels;
             p.width = img.width;
@@ -1057,16 +1082,17 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         } else {
             // -data is base64 text, or the bytes of the file as a binary
             // string, as in Tk 8.6.
-            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data);
+            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data, null);
         },
         .file => {
             // The file comes through `open`, so the file capability and
             // --root of the program apply, as for any file of the script.
             const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = p.file } };
             const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-            try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = p.file });
+            try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = p.file }, if (tcl9) &meta else null);
         },
     }
+    if (tcl9 and load != .none) try mergeMeta(it, p, meta);
     var w = if (p.set_w > 0) p.set_w else p.width;
     var h = if (p.set_h > 0) p.set_h else p.height;
     // A photo with no width has no height, and the other way: wish 8.6
@@ -1207,7 +1233,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
         try checkFormat(it, format, .{ .file = try it.str(argv[2]) });
         const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
-        const img = try decodeImage(app, it, bytes, format, .{ .file = try it.str(argv[2]) });
+        const img = try decodeImage(app, it, bytes, format, .{ .file = try it.str(argv[2]) }, null);
         defer pixelGpa(app).free(img.pixels);
         const iw: i64 = img.width;
         const ih: i64 = img.height;
@@ -1407,7 +1433,7 @@ fn badSubOption9(it: *ztcl.Interp, word: []const u8, allowed: []const []const u8
 /// MatchStringFormat of tkImgPhoto.c finds its format: the format of
 /// `-format`, else the formats of files, then the list format
 /// (photo_list.zig). The caller frees the pixels with `pixelGpa`.
-fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
+fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8, meta: ?*imagefile.gif.Meta) ztcl.Error!@import("render/renderer.zig").Image {
     if (format.len == 0 or photo_list.isDefault(format)) {
         if (format.len > 0) return listImage(app, it, data, format);
         const text = try it.str(data);
@@ -1415,12 +1441,12 @@ fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8) zt
         // Data that a format of files knows by its start keeps the error
         // of its reader.
         const known = imagefile.gif.isGif(bytes) or imagefile.gif.ppmHeader(bytes) != null or std.mem.startsWith(u8, bytes, "\x89PNG");
-        if (known) return decodeImage(app, it, bytes, "", .data);
-        if (decodeImage(app, it, bytes, "", .data)) |img| return img else |e| if (e != error.TclError) return e;
+        if (known) return decodeImage(app, it, bytes, "", .data, meta);
+        if (decodeImage(app, it, bytes, "", .data, meta)) |img| return img else |e| if (e != error.TclError) return e;
         return listImage(app, it, data, null);
     }
     try checkFormat(it, format, .data);
-    return decodeData(app, it, try it.str(data), format);
+    return decodeImage(app, it, try dataBytes(it, try it.str(data)), format, .data, meta);
 }
 
 fn listImage(app: *App, it: *ztcl.Interp, data: Value, format: ?[]const u8) ztcl.Error!@import("render/renderer.zig").Image {
@@ -1474,7 +1500,7 @@ fn put9(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []const 
         if (opt[1] == 'f') format = try it.str(argv[k]);
     }
     const src = data orelse return it.fail(wrong, .{name});
-    const img = try stringImage9(app, it, src, format);
+    const img = try stringImage9(app, it, src, format, null);
     defer pixelGpa(app).free(img.pixels);
     if (img.width == 0 or img.height == 0) return Value.empty;
     if (to[2] < 0) {

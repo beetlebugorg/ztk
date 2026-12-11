@@ -267,7 +267,22 @@ fn encodeGif(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, pl: Plan) zt
         .indices = indices,
         .palette = palette.items,
         .transparent = if (clear) 0 else null,
+        .comment = if (it.tcl9()) try metaComment(it, p, o) else null,
     });
+}
+
+/// The key "comment" of -metadata of the call, else of the photo: Tk 9
+/// writes it in a comment block of a GIF (tkImgGIF.c at core-9-1-0).
+fn metaComment(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error!?[]const u8 {
+    const md: Value = o.metadata orelse .{ .str = p.metadata };
+    const words = try it.list(md);
+    var k: usize = 0;
+    var found: ?Value = null;
+    while (k + 1 < words.len) : (k += 2) {
+        if (std.mem.eql(u8, try it.str(words[k]), "comment")) found = words[k + 1];
+    }
+    const v = found orelse return null;
+    return try @import("image.zig").binaryBytes(it, v);
 }
 
 /// `PHOTO data ?-option value ...?`.

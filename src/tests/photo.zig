@@ -509,3 +509,15 @@ test "photo: the list format, get -withalpha, and transparency -alpha of Tk 9.1 
         .{ "image create photo c -metadata {a}", "value for \"-metadata\" not a dict" },
     });
 }
+
+test "photo: a GIF keeps the comment of -metadata in Tcl 9.1 mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try expectAll(&h, &.{
+        .{ "image create photo g -data {{red blue}} -metadata {comment hi}; image create photo h -data [g data -format gif]; h cget -metadata", "comment hi" },
+        .{ "image create photo k -data [g data -format gif -metadata {}] -metadata {A 1}; k cget -metadata", "A 1" },
+        .{ "k configure -data [g data -format gif]; k cget -metadata", "A 1 comment hi" },
+    });
+}
