@@ -38,7 +38,15 @@ pub fn isHelp(word: []const u8) bool {
     return word.len >= 3 and std.mem.startsWith(u8, "-help", word);
 }
 
-/// `load fileName ?packageName? ?interp?`: only the static package Tk.
+/// Whether the `load` of ztk goes in the place of the `load` of `it`:
+/// no `load`, or the `load` of ztcl with no loader of C packages.
+pub fn replaces(it: *ztcl.Interp) bool {
+    const c = it.commands.get("load") orelse return true;
+    return c.impl == .native and c.impl.native == ztcl.pkg.cmdLoad;
+}
+
+/// `load fileName ?packageName? ?interp?`: the static package Tk. With
+/// the capability package, the `load` of ztcl does each other load.
 pub fn cmdLoad(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     return loadTk(it, argv, false);
 }
@@ -58,6 +66,7 @@ fn loadTk(it: *ztcl.Interp, argv: []const Value, safe_ok: bool) ztcl.Error!Value
     // Tktest, the package of the test commands of Tk, needs Tk: a load of
     // it loads Tk, and the test commands of ztk are in Tk.
     if (file.len != 0 or !(std.ascii.eqlIgnoreCase(pkg, "tk") or std.ascii.eqlIgnoreCase(pkg, "tktest"))) {
+        if (it.capabilities & @backingInt(ztcl.interp.Capability.package) != 0) return ztcl.pkg.cmdLoad(it, argv, null);
         return it.fail("couldn't load file \"{s}\": ztk loads only its own package Tk, as load {{}} Tk", .{file});
     }
     if (argv.len < 4 or (try it.str(argv[3])).len == 0) return loadSelf(it);
