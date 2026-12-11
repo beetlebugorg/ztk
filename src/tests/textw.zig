@@ -939,3 +939,26 @@ test "text: a selection leaves each glyph of its lines in its place" {
         try t.expectEqualSlices([2]f32, base, now);
     }
 }
+
+test "textw: an -insertwidth of 0 draws no caret, as in Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 10 -height 2 -insertofftime 0 -insertwidth 0 -highlightthickness 0 -bd 0
+        \\pack .t
+        \\.t insert end "abcdef"
+        \\.t mark set insert 1.3
+        \\focus .
+        \\update
+        \\set off [ztk::snapshot .t]
+        \\focus .t
+        \\update
+        \\set zero [ztk::snapshot .t]
+        \\.t configure -insertwidth 2
+        \\update
+        \\set two [ztk::snapshot .t]
+    );
+    try t.expectEqualStrings("1", try h.eval("expr {$zero eq $off}"));
+    try t.expectEqualStrings("1", try h.eval("expr {$two ne $off}"));
+}
