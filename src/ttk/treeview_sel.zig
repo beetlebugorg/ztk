@@ -128,6 +128,24 @@ fn parseCell(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!?Cell {
     return .{ .item = item, .col = col };
 }
 
+/// A cell, with the message `root` for the root item.
+pub fn parseCellOr(w: *Widget, it: *ztcl.Interp, v: Value, root: []const u8) ztcl.Error!Cell {
+    return try parseCell(w, it, v) orelse it.fail("{s}", .{root});
+}
+
+/// A list of cells, or one cell, with the message `root` for a cell of
+/// the root item.
+pub fn parseCellsOr(w: *Widget, it: *ztcl.Interp, v: Value, root: []const u8) ztcl.Error![]Cell {
+    const a = it.alloc();
+    const words = try it.list(v);
+    if (words.len == 0) return &.{};
+    const one = words.len == 2 and (try it.list(words[0])).len != 2;
+    if (one) return try a.dupe(Cell, &.{try parseCellOr(w, it, v, root)});
+    var out: std.ArrayList(Cell) = .empty;
+    for (words) |x| try out.append(a, try parseCellOr(w, it, x, root));
+    return out.items;
+}
+
 /// A list of cells, or one cell.
 fn parseCells(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]Cell {
     const a = it.alloc();
@@ -177,6 +195,12 @@ fn setCell(w: *Widget, c: Cell, on: bool) !void {
 
 /// The selected cells in the order of the tree.
 fn cellList(w: *Widget, a: std.mem.Allocator) ![]Cell {
+    return treeOrder(w, a, tv.data(w).cells.keys());
+}
+
+/// Cells in the order of the tree, and in an item in the order of the
+/// columns. A cell of an item out of the tree is dropped.
+pub fn treeOrder(w: *Widget, a: std.mem.Allocator, keys: []const Cell) ![]Cell {
     const d = tv.data(w);
     var order = std.AutoHashMap(*Item, usize).init(a);
     var stack: std.ArrayList(*Item) = .empty;
@@ -192,7 +216,7 @@ fn cellList(w: *Widget, a: std.mem.Allocator) ![]Cell {
         }
     }
     var out: std.ArrayList(Cell) = .empty;
-    for (d.cells.keys()) |c| if (order.contains(c.item)) try out.append(a, c);
+    for (keys) |c| if (order.contains(c.item)) try out.append(a, c);
     const Ctx = struct {
         order: *const std.AutoHashMap(*Item, usize),
         fn less(ctx: @This(), x: Cell, y: Cell) bool {

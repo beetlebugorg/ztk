@@ -745,7 +745,7 @@ command ttk::treeview {
         error {ttk::treeview .ttvbb2; .ttvbb2 bbox nosuch} {Item nosuch not found} NONE
     }
     subcommand identify {
-        synopsis {PATHNAME identify region|item|column|row|element X Y}
+        synopsis {PATHNAME identify region|item|column|row|element|cell X Y}
         synopsis {PATHNAME identify X Y}
         summary {Gives the part of the tree view at a point.}
         description {
@@ -755,6 +755,7 @@ command ttk::treeview {
             - `item` and `row`: the ID of the item at the point.
             - `column`: the column at the point as `#N`.
             - `element`: the name of the element at the point, such as `Treeitem.indicator`.
+            - `cell` (Tcl 9.1): the cell at the point as `{ITEM #N}`.
 
             With no component, gives `item ID column COLUMN` for a row, or `heading COLUMN` for a heading.
         }
@@ -768,7 +769,15 @@ command ttk::treeview {
             update
             list [.ttvid identify region 5 5] [.ttvid identify item 5 30] [.ttvid identify column 5 30]
         } {heading a #0}
-        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, or element} NONE
+        example {
+            ttk::treeview .ttvid3 -columns {x}
+            .ttvid3 insert {} end -id a -text A
+            pack .ttvid3
+            update
+            .ttvid3 identify cell 5 30
+        } {a #0} -tcl 9.1
+        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, or element} NONE -tcl 8.6
+        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, element, or cell} NONE -tcl 9.1
     }
     subcommand column {
         synopsis {PATHNAME column COLUMN}
@@ -840,11 +849,17 @@ command ttk::treeview {
         synopsis {PATHNAME tag names}
         synopsis {PATHNAME tag configure TAG ?OPTION? ?VALUE OPTION VALUE ...?}
         synopsis {PATHNAME tag bind TAG ?SEQUENCE? ?SCRIPT?}
-        summary {Adds, removes, and lists the tags of items, and gives a tag a look and bindings.}
+        synopsis {PATHNAME tag delete TAG}
+        synopsis {PATHNAME tag cell add TAG CELLLIST}
+        synopsis {PATHNAME tag cell remove TAG ?CELLLIST?}
+        synopsis {PATHNAME tag cell has TAG ?CELL?}
+        summary {Adds, removes, and lists the tags of items and cells, and gives a tag a look and bindings.}
         description {
             `add` adds TAG to each item of ITEMLIST, and `remove` removes it from them, or from each item with no ITEMLIST. `has` gives the items with TAG, or with ITEM, 1 or 0. `names` gives each tag that an item or a `tag configure` uses.
 
             `configure` gives or sets the options of a tag: `-foreground`, `-background`, `-font`, `-image`, `-text`, and `-anchor`. An item with the tag has that look. `bind` binds SCRIPT to an event SEQUENCE on the items with the tag, as `bind` does for a widget. A pointer event goes to the item under the pointer, and a key event to the focus item.
+
+            With Tcl 9.1, `delete` removes TAG from each item and cell and drops its options and bindings, and `cell add`, `cell remove`, and `cell has` do for cells what `add`, `remove`, and `has` do for items. A CELLLIST is one cell `{ITEM COLUMN}` or a list of cells. A tag of an item does not tag its cells. The options of a tag are `-image`, `-imageanchor`, `-background`, `-stripedbackground`, `-foreground`, `-font`, and `-padding`. `bind` also accepts `<Enter>` and `<Leave>`. They go to the tags of a cell when the pointer moves onto it or off it. A pointer event runs the bindings of the tags of the item, then those of the tags of the cell. The root item cannot get a tag.
         }
         returns {A list, a value, 1 or 0, or an empty string.}
         see {{ttk::treeview item}}
@@ -859,13 +874,29 @@ command ttk::treeview {
             ttk::treeview .ttvtg2
             .ttvtg2 tag configure warn -foreground red
             .ttvtg2 tag configure warn
-        } {-text {} -image {} -anchor {} -background {} -foreground red -font {}}
+        } {-text {} -image {} -anchor {} -background {} -foreground red -font {}} -tcl 8.6
+        example {
+            ttk::treeview .ttvtg2
+            .ttvtg2 tag configure warn -foreground red
+            .ttvtg2 tag configure warn
+        } {-image {} -imageanchor {} -background {} -stripedbackground {} -foreground red -font {} -padding {}} -tcl 9.1
+        example {
+            ttk::treeview .ttvtg6 -columns {x y}
+            .ttvtg6 insert {} end -id a
+            .ttvtg6 tag cell add hot {{a x} {a #0}}
+            .ttvtg6 tag cell remove hot {a x}
+            set r [.ttvtg6 tag cell has hot]
+            .ttvtg6 tag delete hot
+            list $r [.ttvtg6 tag names]
+        } {{{a #0}} {}} -tcl 9.1
         example {
             ttk::treeview .ttvtg3
             .ttvtg3 tag bind row <1> {set ::ttvclick 1}
             .ttvtg3 tag bind row
         } <Button-1>
-        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, configure, has, names, or remove} NONE
+        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, configure, has, names, or remove} NONE -tcl 8.6
+        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, cell, configure, delete, has, names, or remove} NONE -tcl 9.1
+        error {ttk::treeview .ttvtg7; .ttvtg7 tag add t {{}}} {cannot tag root item} NONE -tcl 9.1
         error {ttk::treeview .ttvtg5; .ttvtg5 tag configure t -bogus 1} {unknown option "-bogus"} NONE
     }
     subcommand drag {
