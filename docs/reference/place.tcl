@@ -89,7 +89,8 @@ command place {
             update
             lappend r [winfo width .bm.a]
         } {80 100}
-        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} NONE
+        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} NONE -tcl 8.6
+        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, ignore, or outside} NONE -tcl 9.1
     }
     option -height {
         value DISTANCE

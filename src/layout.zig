@@ -414,7 +414,28 @@ pub fn dropData(c: *Widget, m: *const Manager) void {
 }
 
 fn conflict(c: *Widget, m: *const Manager, old: *const Manager) ztcl.Error {
-    return c.app.it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
+    const it = c.app.it;
+    if (it.tcl9()) return it.fail("cannot use geometry manager \"{s}\" inside \"{s}\": {s} is already managing its content windows", .{ m.name, c.path, old.name });
+    return it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
+}
+
+/// Sends `<<NoManagedChild>>` to `c` at the next idle time, in Tcl 9
+/// mode, when grid or pack took the last content away from it, as
+/// Unlink of generic/tkGrid.c and generic/tkPack.c at core-9-1-0 do.
+pub fn noManagedChild(c: *Widget) void {
+    const app = c.app;
+    if (!app.it.tcl9() or !c.alive()) return;
+    if (std.mem.indexOfAny(u8, c.path, "{}\\ \t\n") != null) return;
+    const script = std.fmt.allocPrint(app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<NoManagedChild>>}}", .{ c.path, c.path }) catch return;
+    defer app.gpa.free(script);
+    _ = app.loop.addIdle(script) catch {};
+}
+
+/// The error of a management loop: `w` cannot go inside `c`, because
+/// `c` is in the content of `w`. Tk 9 quotes the names.
+pub fn failLoop(it: *ztcl.Interp, w: *const Widget, c: *const Widget) ztcl.Error {
+    if (it.tcl9()) return it.failCode("TK GEOMETRY LOOP", "can't put \"{s}\" inside \"{s}\": would cause management loop", .{ w.path, c.path });
+    return it.failCode("TK GEOMETRY LOOP", "can't put {s} inside {s}, would cause management loop", .{ w.path, c.path });
 }
 
 /// Makes `m` a manager of the content of `c`. Another manager with

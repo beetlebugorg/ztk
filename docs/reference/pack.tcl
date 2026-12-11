@@ -301,7 +301,11 @@ command pack {
         error {
             frame .sd2
             pack .sd2 -side middle
-        } {bad side "middle": must be top, bottom, left, or right} NONE
+        } {bad side "middle": must be top, bottom, left, or right} NONE -tcl 8.6
+        error {
+            frame .sd2
+            pack .sd2 -side middle
+        } {bad side "middle": must be bottom, left, right, or top} NONE -tcl 9.1
     }
 
     subcommand configure {
