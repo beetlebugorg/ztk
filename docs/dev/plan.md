@@ -499,6 +499,7 @@ The compatibility measure is the test suite of Tk:
 - `docs/compatibility.md` (Stage 2) has one row for each of the 109 files: total, pass, fail, and blocked. A test that did not run is blocked. It is not a pass.
 - The scopes are: in scope, another platform, and the C test commands. The `test*` commands of the Tk test binary (for example `testobjconfig`) get stand-ins only where they call real ztk code.
 - The table gives the result of the real `wish` beside the result of ztk. The real `wish` on this machine passes 8 781 of 10 221.
+- The suite of Tk 9.1.0 runs beside the suite of Tk 8.6.16: `tclsh tools/tksuite.tcl -tag core-9-1-0 -j 8 -o docs/dev/tksuite9-files.tsv -p docs/dev/tksuite9-tests.tsv`. ztk runs in Tcl 9.1 mode. The totals of real wish 9.1.0 are in `tools/tksuite-wish91.tsv`: 119 files, 12 159 tests, 10 645 pass under Xvfb. The first run (2026-12-11) gave 0 passes on ztk: each file stopped on `::tk::build-info`, which `constraints.tcl` of Tk 9 calls.
 - 126 tests need exact X fonts, and many more assert sizes that come from the default font. The classic theme and the test font decide how many of these can pass. The plan makes no promise for them before a measurement.
 
 What still needs a real machine and a person:

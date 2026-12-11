@@ -1,10 +1,15 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
-# Runs the test files of Tk 8.6.16 on ztk, with the headless backend and
-# the classic theme, and prints one line for each file.
+# Runs the test files of Tk 8.6.16 or Tk 9.1.0 on ztk, with the headless
+# backend and the classic theme, and prints one line for each file.
 #
-#   tclsh tools/tksuite.tcl [-r ztk] [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]
+#   tclsh tools/tksuite.tcl [-tag tag] [-r ztk] [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]
 #
+#   -tag  The release of Tk: core-8-6-16 (the default) or core-9-1-0.
+#       With core-9-1-0, ztk runs in Tcl 9.1 mode (`--tcl 9.1`), and the
+#       totals come from real wish 9.1.0 in tools/tksuite-wish91.tsv.
+#       The records of 9.1 are docs/dev/tksuite9-files.tsv and
+#       docs/dev/tksuite9-tests.tsv.
 #   -r  The ztk program. The default is zig-out/bin/ztk.
 #   -j  The count of files that run at the same time. The default is 4.
 #   -o  Writes a head with the date and the commit of the run, then one
@@ -23,17 +28,17 @@
 #       docs/dev/tksuite-tests.tsv comes from the same run as
 #       docs/dev/tksuite-files.tsv (-o).
 #
-# With no file, it runs the 109 files of tools/tksuite-wish.tsv, a path
-# relative to the tests folder, such as ttk/entry.test.
+# With no file, it runs each file of the wish counts of the tag
+# (tools/tksuite-wish.tsv for 8.6.16), a path relative to the tests
+# folder, such as ttk/entry.test.
 #
 # The repository has no copy of the Tk tests. tools/fetch-tk.tcl fetches
-# the tag core-8-6-16 into .tk-src, and this script checks the commit
-# and the hash of the git tree of the tests folder.
+# the tag into .tk-src, and this script checks the commit and the hash
+# of the git tree of the tests folder.
 #
 # tools/tktest.tcl is the tcltest package of the runs. Each file runs in
 # its own copy of the tests folder, because the tests write files. The
-# total of a file is the count of real wish 8.6.16 in
-# tools/tksuite-wish.tsv. A test that did not run, because the file
+# total of a file is the count of real wish of the same release. A test that did not run, because the file
 # stopped early, is blocked: blocked = total - pass - fail - skip. The
 # status of a file is ok, error (the file stopped with an error),
 # timeout (after 600 seconds), or the exit status of ztk.
@@ -45,12 +50,14 @@ set ztk [file join $root zig-out bin ztk]
 set jobs 4
 set log ""
 set plog ""
+set tag core-8-6-16
 while {[llength $argv] && [string match -* [lindex $argv 0]]} {
     set opt [lindex $argv 0]
     if {$opt eq "--"} {set argv [lrange $argv 1 end]; break}
-    if {$opt ni {-r -j -o -p} || [llength $argv] < 2} {exit 2}
+    if {$opt ni {-tag -r -j -o -p} || [llength $argv] < 2} {exit 2}
     set val [lindex $argv 1]
     switch -- $opt {
+        -tag {set tag $val}
         -r {set ztk $val}
         -j {set jobs $val}
         -o {set log $val}
@@ -59,15 +66,26 @@ while {[llength $argv] && [string match -* [lindex $argv 0]]} {
     set argv [lrange $argv 2 end]
 }
 if {[file pathtype $ztk] ne "absolute"} {set ztk [file join [pwd] $ztk]}
-set commit 9ce7ed45cf35f91e8d77a0d295069f4e9af297f4
-set tree e234d6582806a571c8a611a7d9300f40941e4946
-set src [exec [info nameofexecutable] [file join $here fetch-tk.tcl] core-8-6-16]
+# Each tag: the commit, the git tree of the tests folder, the file of
+# the wish counts, the Tcl release of ztk, and the name of the release.
+set tags {
+    core-8-6-16 {9ce7ed45cf35f91e8d77a0d295069f4e9af297f4
+        e234d6582806a571c8a611a7d9300f40941e4946 tksuite-wish.tsv 8.6 "Tk 8.6.16"}
+    core-9-1-0 {3f45110c0a568b70f2ebd5412f215e87d199bc7d
+        c80914be20089cdc236837f10c3c3c3c15b786b7 tksuite-wish91.tsv 9.1 "Tk 9.1.0"}
+}
+if {![dict exists $tags $tag]} {
+    puts stderr "tksuite: -tag must be one of: [dict keys $tags]"
+    exit 2
+}
+lassign [dict get $tags $tag] commit tree wishfile tclmode tkname
+set src [exec [info nameofexecutable] [file join $here fetch-tk.tcl] $tag]
 set got [join [exec git -C $src rev-parse HEAD HEAD:tests] " "]
 if {$got ne "$commit $tree"} {
-    puts stderr "tksuite: $src is not the pinned Tk 8.6.16 (commit $commit, tests tree $tree)"
+    puts stderr "tksuite: $src is not the pinned $tkname (commit $commit, tests tree $tree)"
     exit 1
 }
-set wishtsv [file join $here tksuite-wish.tsv]
+set wishtsv [file join $here $wishfile]
 proc readFile {path} {
     set ch [open $path rb]
     set data [read $ch]
@@ -94,7 +112,7 @@ proc cleanup {} {
 # Runs a file into out/N.txt and out/N.rc. The tests write files, so the
 # file runs in its own copy of the tests folder.
 proc runFile {f} {
-    global work ztk here src
+    global work ztk here src tclmode
     set n [string map {/ _} $f]
     set dir [file join $work run $n]
     file mkdir $dir
@@ -102,7 +120,7 @@ proc runFile {f} {
     # The tests of a second app (setupbg of constraints.tcl) start the
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
-    set flags [list --headless --clock real --windowingsystem x11 --tcl 8.6 --allow package,clock,event,env,interp,exec,socket]
+    set flags [list --headless --clock real --windowingsystem x11 --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
     set disp [file join $work disp $n]
     file mkdir $disp
     set bg [file join $work disp $n.sh]
@@ -161,7 +179,7 @@ if {$log ne ""} {
     # `tools/tksuite-bucket.tcl --pages`.
     set commit unknown
     catch {set commit [exec git -C $here rev-parse --short HEAD]}
-    puts $lg "# The result of each test file of Tk 8.6.16 on ztk: file, total, pass,"
+    puts $lg "# The result of each test file of $tkname on ztk: file, total, pass,"
     puts $lg "# fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on"
     puts $lg "# [clock format [clock seconds] -format %Y-%m-%d] at commit $commit, on $::tcl_platform(os) $::tcl_platform(machine)."
 }
