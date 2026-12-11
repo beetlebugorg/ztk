@@ -4,7 +4,8 @@
 # the shell of ztcl. The test runs `ztk --headless --allow notify` on a
 # PTY, types commands, and checks that a widget exists, that a timer runs
 # while the prompt waits (the event loop runs between keys), that Ctrl-D
-# ends it with status 0, and that with no terminal ztk prints its usage
+# ends it with status 0. With no terminal, ztk reads the commands on
+# stdin, as wish does. With a terminal only on stdin, ztk prints its usage
 # with status 2.
 #   python3 -I tests/shell.py [ztk]
 import os, pty, re, select, subprocess, sys, tempfile, time
@@ -47,9 +48,19 @@ for what, ok in [
 ]:
     print(("ok: " if ok else "FAIL: ") + what)
     fail |= not ok
-r = subprocess.run([ztk, "--allow", "notify"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+# No terminal: the commands come on stdin, as in wish.
+r = subprocess.run([ztk, "--headless", "--allow", "notify"], input='puts "stdin=[expr {6 * 7}]"\nexit\n', capture_output=True, text=True, timeout=30)
+ok = r.returncode == 0 and "stdin=42" in r.stdout
+print(("ok: " if ok else "FAIL: ") + "no terminal: the commands come on stdin")
+fail |= not ok
+# A terminal on stdin and none on stdout: no shell and no stdin mode, so
+# ztk prints its usage with status 2.
+m, s = pty.openpty()
+r = subprocess.run([ztk, "--headless", "--allow", "notify"], stdin=s, capture_output=True, text=True, timeout=30)
+os.close(m)
+os.close(s)
 ok = r.returncode == 2 and r.stderr.startswith("usage: ztk")
-print(("ok: " if ok else "FAIL: ") + "no terminal gives the usage with status 2")
+print(("ok: " if ok else "FAIL: ") + "a terminal only on stdin gives the usage with status 2")
 fail |= not ok
 if fail:
     print(text[-2000:])
