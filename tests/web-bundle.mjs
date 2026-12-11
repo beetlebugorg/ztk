@@ -25,7 +25,7 @@ async function open(path) {
   let printed = "";
   let ex;
   const { instance } = await WebAssembly.instantiate(fs.readFileSync(path), {
-    ztcl_host: { dom: () => -1 },
+    ztcl_host: { dom: () => -1 }, ztcl: { thread_create: () => {}, thread_send: () => {}, thread_end: () => {} },
     env: { ...fontImports, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
   });
   ex = instance.exports;

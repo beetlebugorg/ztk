@@ -35,7 +35,7 @@ async function load(waitFont) {
     ztk_share: () => 1,
   };
   for (const imp of WebAssembly.Module.imports(mod)) if (imp.kind === "function" && !(imp.name in env)) env[imp.name] = () => 0;
-  ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 } })).exports;
+  ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 }, ztcl: { thread_create: () => {}, thread_send: () => {}, thread_end: () => {} } })).exports;
   return ex;
 }
 const give = (ex, slot) => {

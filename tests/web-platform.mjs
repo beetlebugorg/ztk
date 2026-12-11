@@ -21,7 +21,7 @@ const check = (ok, what) => { console.log(`${ok ? "ok" : "FAIL"}: ${what}`); if 
 async function start(badge, touch = false) {
   const env = { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1 };
   for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function" && !(i.name in env)) env[i.name] = () => 0;
-  const ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 } })).exports;
+  const ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 }, ztcl: { thread_create: () => {}, thread_send: () => {}, thread_end: () => {} } })).exports;
   const put = (b) => { const p = ex.ztk_alloc(b.length || 1); new Uint8Array(ex.memory.buffer, p, b.length).set(b); return [p, b.length]; };
   // A build with the fonts as files gets them first.
   if (ex.ztk_font_set) fonts.forEach((f, slot) => ex.ztk_font_set(slot, ...put(fs.readFileSync(new URL(f, fontDir)))));
