@@ -1052,6 +1052,21 @@ func TkUseinputmethods() (bool, error) {
 	return Default().TkUseinputmethods()
 }
 
+// ImageTransparencyGet true when the pixel at x y of a photo is transparent (IMAGENAME transparency get).
+func ImageTransparencyGet(name string, x int, y int) (bool, error) {
+	return Default().ImageTransparencyGet(name, x, y)
+}
+
+// ImageRedither dithers a photo again. It does nothing in ztk (IMAGENAME redither).
+func ImageRedither(name string) error {
+	return Default().ImageRedither(name)
+}
+
+// TkDocuments the documents folder of the user (tk documents).
+func TkDocuments() (string, error) {
+	return Default().TkDocuments()
+}
+
 // ImageTypes the kinds of the images, such as photo, as a list (image types).
 func ImageTypes() (string, error) {
 	return Default().ImageTypes()

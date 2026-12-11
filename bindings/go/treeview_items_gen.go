@@ -23,6 +23,19 @@ static ztk_go_str ztk_go_treeview_get_column(ztk_ui *ui, ztk_widget w, const cha
 static ztk_go_str ztk_go_treeview_get_heading(ztk_ui *ui, ztk_widget w, const char *column) { ztk_go_str r; r.rc = ztk_treeview_get_heading(ui, w, column, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_xview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_xview(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_yview(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_yview(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_cellselection(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_cellselection(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_cellfocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_cellfocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_search(ztk_ui *ui, ztk_widget w, const char *parent, const char *pattern) { ztk_go_str r; r.rc = ztk_treeview_search(ui, w, parent, pattern, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_after(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_after(ui, w, item, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_before(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_str r; r.rc = ztk_treeview_before(ui, w, item, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_range(ztk_ui *ui, ztk_widget w, const char *first, const char *last) { ztk_go_str r; r.rc = ztk_treeview_range(ui, w, first, last, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_treeview_size(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_i64 r; r.rc = ztk_treeview_size(ui, w, item, &r.v); return r; }
+static ztk_go_bool ztk_go_treeview_visible(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_bool r; r.rc = ztk_treeview_visible(ui, w, item, &r.v); return r; }
+static ztk_go_i64 ztk_go_treeview_depth(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_i64 r; r.rc = ztk_treeview_depth(ui, w, item, &r.v); return r; }
+static ztk_go_bool ztk_go_treeview_haschildren(ztk_ui *ui, ztk_widget w, const char *item) { ztk_go_bool r; r.rc = ztk_treeview_haschildren(ui, w, item, &r.v); return r; }
+static ztk_go_str ztk_go_treeview_detached(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_detached(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_identifier(ztk_ui *ui, ztk_widget w, const char *item, const char *index) { ztk_go_str r; r.rc = ztk_treeview_identifier(ui, w, item, index, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_treeview_current(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_current(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -524,4 +537,332 @@ func (w Widget) TreeviewYviewScroll(number int, what ScrollUnit) error {
 	}
 	err = u.check(C.ztk_treeview_yview_scroll(u.abi(), h, C.int64_t(number), C.int(whatI)))
 	return err
+}
+
+// TreeviewCellselection the selected cells of a treeview, as a Tcl list of item and column pairs (cellselection).
+func (w Widget) TreeviewCellselection() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_cellselection_result, 2, uint64(h))
+	}
+	r := C.ztk_go_treeview_cellselection(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewCellfocus the cell of a treeview with the focus, as an item and a column, or an empty text (cellfocus).
+func (w Widget) TreeviewCellfocus() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_cellfocus_result, 2, uint64(h))
+	}
+	r := C.ztk_go_treeview_cellfocus(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewSearch the items under a parent whose values match a pattern, as a Tcl list (search).
+func (w Widget) TreeviewSearch(parent string, pattern string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	parentC := u.sc.str(parent)
+	patternC := u.sc.str(pattern)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_search_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(parentC))), uint64(uintptr(unsafe.Pointer(patternC))))
+	}
+	r := C.ztk_go_treeview_search(u.abi(), h, parentC, patternC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewSort sorts the children of a parent item of a treeview (sort).
+func (w Widget) TreeviewSort(parent string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	parentC := u.sc.str(parent)
+	if u.bat != nil {
+		return u.queue(op_treeview_sort, uint64(h), uint64(uintptr(unsafe.Pointer(parentC))))
+	}
+	err = u.check(C.ztk_treeview_sort(u.abi(), h, parentC))
+	return err
+}
+
+// TreeviewAfter the item after an item in the order of the display of a treeview, or an empty text (after).
+func (w Widget) TreeviewAfter(item string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_after_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_after(u.abi(), h, itemC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewBefore the item before an item in the order of the display of a treeview, or an empty text (before).
+func (w Widget) TreeviewBefore(item string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_before_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_before(u.abi(), h, itemC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewRange the items from first to last in the order of the display of a treeview, as a Tcl list (range).
+func (w Widget) TreeviewRange(first string, last string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	firstC := u.sc.str(first)
+	lastC := u.sc.str(last)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_range_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(firstC))), uint64(uintptr(unsafe.Pointer(lastC))))
+	}
+	r := C.ztk_go_treeview_range(u.abi(), h, firstC, lastC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewSize the count of the children of an item of a treeview (size).
+func (w Widget) TreeviewSize(item string) (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return 0, u.queueResult(op_treeview_size_result, 1, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_size(u.abi(), h, itemC)
+	err = u.check(r.rc)
+	return int(r.v), err
+}
+
+// TreeviewVisible true when an item of a treeview has a row in the display (visible).
+func (w Widget) TreeviewVisible(item string) (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return false, u.queueResult(op_treeview_visible_result, 1, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_visible(u.abi(), h, itemC)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// TreeviewDepth the count of the parents of an item of a treeview (depth).
+func (w Widget) TreeviewDepth(item string) (int, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return 0, err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return 0, u.queueResult(op_treeview_depth_result, 1, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_depth(u.abi(), h, itemC)
+	err = u.check(r.rc)
+	return int(r.v), err
+}
+
+// TreeviewHaschildren true when an item of a treeview has children (haschildren).
+func (w Widget) TreeviewHaschildren(item string) (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.prep != nil {
+		return false, u.queueResult(op_treeview_haschildren_result, 1, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	r := C.ztk_go_treeview_haschildren(u.abi(), h, itemC)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// TreeviewDetached the detached items of a treeview, as a Tcl list (detached).
+func (w Widget) TreeviewDetached() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_detached_result, 2, uint64(h))
+	}
+	r := C.ztk_go_treeview_detached(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewIdentifier the id of the item at an index among the children of an item of a treeview (identifier).
+func (w Widget) TreeviewIdentifier(item string, index string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	indexC := u.sc.str(index)
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_identifier_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))), uint64(uintptr(unsafe.Pointer(indexC))))
+	}
+	r := C.ztk_go_treeview_identifier(u.abi(), h, itemC, indexC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// TreeviewExpand opens the items of a Tcl list of a treeview (expand).
+func (w Widget) TreeviewExpand(items string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemsC := u.sc.str(items)
+	if u.bat != nil {
+		return u.queue(op_treeview_expand, uint64(h), uint64(uintptr(unsafe.Pointer(itemsC))))
+	}
+	err = u.check(C.ztk_treeview_expand(u.abi(), h, itemsC))
+	return err
+}
+
+// TreeviewCollapse closes the items of a Tcl list of a treeview (collapse).
+func (w Widget) TreeviewCollapse(items string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemsC := u.sc.str(items)
+	if u.bat != nil {
+		return u.queue(op_treeview_collapse, uint64(h), uint64(uintptr(unsafe.Pointer(itemsC))))
+	}
+	err = u.check(C.ztk_treeview_collapse(u.abi(), h, itemsC))
+	return err
+}
+
+// TreeviewHide hides the items of a Tcl list of a treeview (hide).
+func (w Widget) TreeviewHide(items string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemsC := u.sc.str(items)
+	if u.bat != nil {
+		return u.queue(op_treeview_hide, uint64(h), uint64(uintptr(unsafe.Pointer(itemsC))))
+	}
+	err = u.check(C.ztk_treeview_hide(u.abi(), h, itemsC))
+	return err
+}
+
+// TreeviewUnhide shows the hidden items of a Tcl list of a treeview again (unhide).
+func (w Widget) TreeviewUnhide(items string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemsC := u.sc.str(items)
+	if u.bat != nil {
+		return u.queue(op_treeview_unhide, uint64(h), uint64(uintptr(unsafe.Pointer(itemsC))))
+	}
+	err = u.check(C.ztk_treeview_unhide(u.abi(), h, itemsC))
+	return err
+}
+
+// TreeviewCurrent the item and the column of a treeview under the pointer (current).
+func (w Widget) TreeviewCurrent() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_treeview_current_result, 2, uint64(h))
+	}
+	r := C.ztk_go_treeview_current(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

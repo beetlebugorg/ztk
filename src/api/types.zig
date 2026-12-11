@@ -1160,3 +1160,9 @@ pub const Extension = struct { extension: []const u8 };
 pub const ListArg = struct { list: []const u8 };
 /// The kind of a backdrop of a window, such as mica or acrylic.
 pub const Backdrop = struct { kind: []const u8 };
+/// The parent item of a call of a treeview, such as sort.
+pub const TreeParent = struct { parent: []const u8 };
+/// The parent item and the pattern of the search of a treeview.
+pub const TreeSearch = struct { parent: []const u8, pattern: []const u8 };
+/// A Tcl list of items of a treeview.
+pub const TreeItems = struct { items: []const u8 };
