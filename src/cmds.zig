@@ -397,9 +397,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (argv.len == 4) {
                 const word = try it.str(argv[3]);
                 if (!std.mem.eql(u8, word, "includeids")) return it.fail("bad argument \"{s}\": must be includeids", .{word});
-                return try ztcl.value.newList(a0, &.{.{ .str = "truecolor 24 0x21" }});
+                return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24 0x21" }, .{ .str = "directcolor 24 0x22" } });
             }
-            return try ztcl.value.newList(a0, &.{.{ .str = "truecolor 24" }});
+            return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24" }, .{ .str = "directcolor 24" } });
         },
         else => {},
     }
@@ -425,8 +425,9 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         },
         .screen => return .{ .str = ":0.0" },
         .server => return .{ .str = "ztk" },
-        .visual, .screenvisual => return .{ .str = "truecolor" },
-        .visualid => return .{ .str = "0x21" },
+        .screenvisual => return .{ .str = "truecolor" },
+        .visual => return .{ .str = if (frame.directColor(w)) "directcolor" else "truecolor" },
+        .visualid => return .{ .str = if (frame.directColor(w)) "0x22" else "0x21" },
         .screenwidth, .vrootwidth => return .{ .int = screenSize(app).w },
         .screenheight, .vrootheight => return .{ .int = screenSize(app).h },
         .vrootx, .vrooty => return .{ .int = 0 },

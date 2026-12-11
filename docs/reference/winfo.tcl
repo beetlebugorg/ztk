@@ -15,7 +15,7 @@ command winfo {
     see {{winfo children} {winfo exists} {winfo geometry} wm pack grid place destroy}
     difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
     difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
-    difference {`winfo visualsavailable` gives one visual. Tk 8.6.16 lists each visual of the X server.}
+    difference {`winfo visualsavailable` gives the two visuals of an Xvfb screen of 24 bits, `truecolor` and `directcolor`, on each platform. Tk 8.6.16 lists each visual of the X server.}
     difference {`winfo server` gives `ztk`, and `winfo pointerx` and `winfo pointery` give the position of the last pointer event of the application.}
     example {
         frame .f -width 40 -height 30
@@ -523,7 +523,7 @@ command winfo {
     subcommand visual {
         synopsis {winfo visual WINDOW}
         summary {Gives the class of the visual of a widget.}
-        description {ztk gives `truecolor`.}
+        description {ztk gives `truecolor`, or `directcolor` for a window in a frame or a toplevel with `-visual directcolor`.}
         returns {A visual class.}
         example {winfo visual .} {truecolor}
         error {winfo visual} {wrong # args: should be "winfo visual window"} NONE
@@ -533,7 +533,7 @@ command winfo {
     subcommand visualid {
         synopsis {winfo visualid WINDOW}
         summary {Gives the identifier of the visual of a widget.}
-        description {ztk gives `0x21`, the value of a true color visual of X11.}
+        description {ztk gives `0x21` for the TrueColor visual and `0x22` for the DirectColor visual, as `winfo visualsavailable . includeids` lists them.}
         returns {A hexadecimal string.}
         example {winfo visualid .} {0x21}
         error {winfo visualid} {wrong # args: should be "winfo visualid window"} NONE
@@ -543,10 +543,10 @@ command winfo {
     subcommand visualsavailable {
         synopsis {winfo visualsavailable WINDOW ?includeids?}
         summary {Gives the visuals of the screen of a widget.}
-        description {Each element is the class of a visual and its depth. ztk has one visual, `truecolor` with the depth 24. With `includeids`, each element also has the identifier of the visual, as `winfo visualid` gives it.}
+        description {Each element is the class of a visual and its depth. ztk has two visuals, `truecolor` and `directcolor`, with the depth 24. `truecolor` is the default visual. With `includeids`, each element also has the identifier of the visual, as `winfo visualid` gives it.}
         returns {A list of visuals.}
-        example {winfo visualsavailable .} {{truecolor 24}}
-        example {winfo visualsavailable . includeids} {{truecolor 24 0x21}}
+        example {winfo visualsavailable .} {{truecolor 24} {directcolor 24}}
+        example {winfo visualsavailable . includeids} {{truecolor 24 0x21} {directcolor 24 0x22}}
         error {winfo visualsavailable . other} {bad argument "other": must be includeids} NONE
         error {winfo visualsavailable} {wrong # args: should be "winfo visualsavailable window ?includeids?"} {TCL WRONGARGS}
     }

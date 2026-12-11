@@ -1,0 +1,2 @@
+- **`ztk`:** `-encoding NAME FILE` reads the script in the encoding NAME, as in wish. Another word with one dash, such as `-enc`, starts no script: the words go to `$argv`, and the commands come on stdin, as in wish. main.test of Tk 8.6.16 passes each test.
+- **`winfo`:** the screen has a DirectColor visual of 24 bits beside the TrueColor visual, as an Xvfb screen. `-visual directcolor` of a frame, a labelframe, or a toplevel makes `winfo visual` give `directcolor` and `winfo visualid` give `0x22`. visual-1.3, 1.4, and 8.2 of Tk 8.6.16 pass.

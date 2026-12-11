@@ -46,7 +46,7 @@ namespace eval tcltest {
         unixOrPc 1 macOrPc 0 macOrUnix 1 unixOrWin 1 macOrWin 0
         tempNotPc 1 tempNotWin 1 tempNotMac 1 tempNotUnix 0
         unixCrash 0 winCrash 1 pcCrash 1 macCrash 1
-        nonBlockFiles 1 asyncPipeClose 1 stdio 0 unixExecs 0
+        nonBlockFiles 1 asyncPipeClose 1 stdio 1 unixExecs 0
     }
     # On Windows (`--windowingsystem win32`, the default there), the
     # constraints of tcltest 2.5 on Windows: winWm.test and the other
@@ -296,7 +296,7 @@ proc tcltest::loadTestedCommands {args} {
 set tt_in_test 0
 # The interpreter of a child process: the program of tksuite.tcl, ztk
 # with the flags of the run on the same headless display. The constraint
-# stdio is false.
+# stdio is true: the child reads its commands on a pipe, as wish does.
 proc tcltest::interpreter {args} {
     if {[info exists ::env(ZTK_TEST_INTERPRETER)]} {return $::env(ZTK_TEST_INTERPRETER)}
     return [info nameofexecutable]

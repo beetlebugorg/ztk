@@ -284,7 +284,7 @@ command frame {
         dbclass Visual
         summary {The visual of the frame, a feature of X11.}
         description {
-            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the frame. ztk checks the value as Tk does and draws in true color: a class such as `pseudocolor` or `grayscale` is an error, and `truecolor`, `directcolor`, `best`, `default`, a visual ID, or a window are accepted with no effect.
+            In Tk on X11, the visual sets the color model of the window. Set it only at the creation of the frame. ztk checks the value as Tk does and draws in true color: a class such as `pseudocolor` or `grayscale` is an error, and `truecolor`, `directcolor`, `best`, `default`, a visual ID, or a window are accepted. `directcolor`, the ID `0x22`, or a window with that visual makes `winfo visual` give `directcolor`. The drawing does not change.
         }
         example {
             frame .visual -visual {}

@@ -72,7 +72,9 @@ usage: ztk [flags] script.tcl [arguments]
   --help, -h               print this text
   -name NAME               the name of the app (tk appname) and of the class of ".", as in wish
   -geometry GEOMETRY       the geometry of ".", as in wish
+  -encoding NAME FILE      read the script FILE in the encoding NAME, as in wish
   -help                    print the options of Tk's command line and stop, as wish does
+  -WORD [ARG...]           another word with one dash: no script, and the words go to $argv, as in wish
 ```
 
 ## ztk bundle
