@@ -966,11 +966,12 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
         // of the insert mark.
         const in_para = para.lines.len > 0 and ins.line >= line and ins.line - line < para.starts.len;
         const ins_ch = if (in_para) tl.charOf(line, para.starts, ins) else 0;
-        if (show_caret and in_para) {
+        // An `-insertwidth` of 0 or less draws no caret, as in Tk.
+        if (show_caret and in_para and text.int(w, "-insertwidth") > 0) {
             const dl = para.lines[tl.lineOf(para, ins_ch)];
             const cx = c.x + tl.xOf(w, dl, ins_ch, a) - xoff;
             const color = optColor(w, "-insertbackground") orelse st.caret_color;
-            try b.box(.{ .x = cx, .y = y + dl.y, .w = @max(text.int(w, "-insertwidth"), 1), .h = dl.h }, .{ .fill = color });
+            try b.box(.{ .x = cx, .y = y + dl.y, .w = text.int(w, "-insertwidth"), .h = dl.h }, .{ .fill = color });
         }
         // The text of an input method shows at the caret, underlined.
         const ti = &app.text_input;

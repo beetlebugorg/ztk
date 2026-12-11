@@ -226,6 +226,19 @@ const t = std.testing;
 // The inputs are the key codes of the HIToolbox headers and the
 // characters of a US layout for each key.
 
+/// The release that Tk on macOS gives before a repeated press of a held
+/// key: the same key, with the time of the press. Null for a first press
+/// or a release. A script that follows the keys with <KeyRelease> keeps
+/// up while the key repeats (ztk#2300).
+pub fn repeatRelease(e: event.Event) ?event.Event {
+    const k = switch (e) {
+        .key => |k| k,
+        else => return null,
+    };
+    if (!k.pressed or !k.repeat) return null;
+    return .{ .key = .{ .window = k.window, .keysym = k.keysym, .keycode = k.keycode, .pressed = false, .repeat = true, .mods = k.mods, .time_ms = k.time_ms } };
+}
+
 test "mackeys: a letter, a shifted letter, and a digit" {
     var text: [8]u8 = undefined;
     const a = press(0x00, "a", "a", 0, &text).?;
@@ -303,4 +316,21 @@ test "mackeys: the key code of a keysym for a global shortcut" {
     try std.testing.expectEqual(@as(?u16, 0x7A), codeOf(0xffbe)); // F1
     try std.testing.expectEqual(@as(?u16, 0x24), codeOf(0xff0d)); // Return
     try std.testing.expectEqual(@as(?u16, null), codeOf(0x00e9));
+}
+
+test "mackeys: a repeated press has a release before it, as in Tk" {
+    const win: *@import("../platform.zig").Window = @ptrFromInt(0x1000);
+    const down: event.Event = .{ .key = .{ .window = win, .keysym = 0xff54, .keycode = 125, .pressed = true, .repeat = false, .mods = .{}, .time_ms = 100 } };
+    try std.testing.expect(repeatRelease(down) == null);
+    var again = down;
+    again.key.repeat = true;
+    again.key.time_ms = 133;
+    const r = repeatRelease(again).?.key;
+    try std.testing.expect(!r.pressed);
+    try std.testing.expectEqual(@as(u32, 0xff54), r.keysym);
+    try std.testing.expectEqual(@as(u32, 125), r.keycode);
+    try std.testing.expectEqual(@as(u32, 133), r.time_ms);
+    var up = down;
+    up.key.pressed = false;
+    try std.testing.expect(repeatRelease(up) == null);
 }

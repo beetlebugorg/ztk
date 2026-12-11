@@ -1237,6 +1237,9 @@ pub const AppKit = struct {
         e.key.keysym = r.sym;
         e.key.text_len = r.len;
         if (slot) |sl| sl.* = r.sym;
+        // A held key gives a release before each repeated press, as Tk
+        // does on macOS (ztk#2300).
+        if (mackeys.repeatRelease(e)) |up| w.owner.push(up);
         w.owner.push(e);
     }
 
