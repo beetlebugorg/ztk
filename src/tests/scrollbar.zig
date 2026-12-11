@@ -10,6 +10,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const scene = @import("../scene.zig");
+const scroll = @import("../scroll.zig");
 const t = std.testing;
 
 test "scrollbar: options and the messages of wish" {
@@ -176,7 +177,6 @@ test "scrollbar: moveto eases, fine steps glide, and a replace starts from the s
         \\.e icursor 0
         \\update
     );
-    const scroll = @import("../scroll.zig");
     var v: scroll.View = .{ .total = 1000, .visible = 100 };
     const w = h.app.find(".e").?;
     // The end state at once, a point in the middle at a fixed time.
@@ -215,7 +215,6 @@ test "scrollbar: with the momentum of the system, fine steps move the view at on
     h.app.input += 1;
     defer h.app.input -= 1;
     _ = try h.eval("entry .e; pack .e; update");
-    const scroll = @import("../scroll.zig");
     const w = h.app.find(".e").?;
     // A fling as a browser gives it on a Mac trackpad: a wheel event in
     // each frame, the fingers, then the momentum of the system, which
@@ -316,7 +315,6 @@ test "scrollbar: a list stretches past its end under a trackpad and springs back
     h.app.input += 1;
     defer h.app.input -= 1;
     _ = try h.eval("listbox .l -height 5; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
-    const scroll = @import("../scroll.zig");
     const w = h.app.find(".l").?;
     var view: scroll.View = .{ .total = 1000, .visible = 100, .elastic = true };
     const v = &view;
@@ -425,4 +423,36 @@ test "scrollbar: a scroll moves a scrolled frame with no slide of the layout (zt
     try h.update();
     try t.expectEqualStrings("-40", try h.eval("winfo y .f.in"));
     try t.expect(h.app.find(".f.in").?.slide == null);
+}
+
+test "scrollbar: the render thread moves content no further than its paint covers the view" {
+    const q = struct {
+        fn at(y: f32, h: f32) scene.Quad {
+            const z: [4]f32 = .{ 0, 0, 0, 0 };
+            return .{ .rect = .{ 0, y, 100, h }, .clip = .{ 0, 100, 100, 200 }, .radii = z, .border = z, .fill = z, .border_color = z, .uv = z, .params = z, .fill2 = z, .kind = 0 };
+        }
+    };
+    // A text paints only its lines in the view (y 100 to 300), and one
+    // line more: with a gain of -50 per pointer pixel, the pointer may move
+    // only 16/50 down before the last line leaves the bottom of the view.
+    const text = [_]scene.Quad{ q.at(100, 16), q.at(116, 184), q.at(300, 16) };
+    const r = scroll.dragRange(&text, 1, -50, -40, 120);
+    try t.expectApproxEqAbs(@as(f32, 0), r[0], 1e-6);
+    try t.expectApproxEqAbs(@as(f32, 16.0 / 50.0), r[1], 1e-6);
+    // A canvas paints all of its items, 2000 pixels from y 100: the
+    // pointer keeps its range.
+    const canvas = [_]scene.Quad{ q.at(100, 1000), q.at(1100, 1000) };
+    const c = scroll.dragRange(&canvas, 1, -10, -40, 120);
+    try t.expectApproxEqAbs(@as(f32, 0), c[0], 1e-6);
+    try t.expectApproxEqAbs(@as(f32, 120), c[1], 1e-6);
+    // Content shorter than the view does not jump: 0 stays in the range.
+    const short = [_]scene.Quad{q.at(100, 50)};
+    const z = scroll.dragRange(&short, 1, -50, -40, 120);
+    try t.expect(z[0] <= 0 and z[1] >= 0);
+    // A quad with no clip gives no view: the range stays.
+    var free = text;
+    free[1].clip = scene.no_clip;
+    const f = scroll.dragRange(&free, 1, -50, -40, 120);
+    try t.expectEqual(@as(f32, -40), f[0]);
+    try t.expectEqual(@as(f32, 120), f[1]);
 }
