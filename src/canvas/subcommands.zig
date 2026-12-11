@@ -71,6 +71,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "history")) return try @import("history.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "layer")) return try @import("layers.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "changes")) return try @import("changes.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
@@ -265,16 +266,31 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             if (r.len == 0) return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
             ref = if (up) r[r.len - 1] else r[0];
         }
+        const layers = @import("layers.zig");
         // One item by its ID moves with no pass over the other items.
         const one = try search(w, it, args[0]);
         if (one.q == .id) {
             const item = dataOf(w).store.get(one.q.id) orelse return Value.empty;
-            try restackOne(w, item, ref, up);
+            var to = ref;
+            if (dataOf(w).layers != null) {
+                // With layers: into the layer of the reference, or to the
+                // top or the bottom of its own layer (ztk#1245).
+                if (ref) |r| {
+                    if (r.pos.layer != item.pos.layer and r != item) {
+                        item.pos.layer = r.pos.layer;
+                        @import("extent.zig").markStale(w, item);
+                    }
+                } else to = layers.edgeOf(w, item.pos.layer, up);
+            }
+            if (to) |t| if (t == item) return Value.empty;
+            try restackOne(w, item, to, up);
             changed(w);
             return Value.empty;
         }
         if (try markMoving(w, it, args[0]) == 0) return Value.empty;
+        if (dataOf(w).layers != null) if (ref) |r| layers.adopt(w, r);
         try restack(w, ref, up);
+        try layers.sortItems(w);
         changed(w);
         return Value.empty;
     }

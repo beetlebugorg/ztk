@@ -2,7 +2,7 @@
 //! docs/dev/canvas-scene.md, ztk#1236).
 //!
 //! The order is a list of chunks of up to 512 item pointers. An item keeps
-//! the id of its chunk (`chunk`), and a table gives the place of each
+//! the id of its chunk (`pos.chunk`, 24 bits), and a table gives the place of each
 //! chunk in the list (`rank`). So the neighbor of an item, its delete, and
 //! a raise or a lower of one item read one chunk and move at most one
 //! chunk's worth of pointers and the table of chunks: 2,000 numbers for a
@@ -97,7 +97,7 @@ pub fn Order(comptime Item: type) type {
                 @memcpy(n.items[0..half], c.items[half..chunk_size]);
                 n.len = half;
                 c.len = half;
-                for (n.slice()) |x| x.chunk = nid;
+                for (n.slice()) |x| x.pos.chunk = @intCast(nid);
                 if (at > half) {
                     cid = nid;
                     c = n;
@@ -107,7 +107,7 @@ pub fn Order(comptime Item: type) type {
             std.mem.copyBackwards(*Item, c.items[at + 1 .. c.len + 1], c.items[at..c.len]);
             c.items[at] = item;
             c.len += 1;
-            item.chunk = cid;
+            item.pos.chunk = @intCast(cid);
             o.count += 1;
         }
 
@@ -136,13 +136,13 @@ pub fn Order(comptime Item: type) type {
 
         /// Puts `item` just above `ref` (`up`) or just below it.
         pub fn insertNext(o: *Self, gpa: std.mem.Allocator, ref: *const Item, item: *Item, up: bool) !void {
-            const c = o.chunkOf(ref.chunk);
-            try o.insertIn(gpa, ref.chunk, indexIn(c, ref) + @intFromBool(up), item);
+            const c = o.chunkOf(ref.pos.chunk);
+            try o.insertIn(gpa, ref.pos.chunk, indexIn(c, ref) + @intFromBool(up), item);
         }
 
         /// Takes `item` out of the order.
         pub fn remove(o: *Self, gpa: std.mem.Allocator, item: *const Item) void {
-            const id = item.chunk;
+            const id = item.pos.chunk;
             const c = o.chunkOf(id);
             const i = indexIn(c, item);
             std.mem.copyForwards(*Item, c.items[i .. c.len - 1], c.items[i + 1 .. c.len]);
@@ -153,20 +153,20 @@ pub fn Order(comptime Item: type) type {
 
         /// The item just above `item`, or null at the top.
         pub fn above(o: *const Self, item: *const Item) ?*Item {
-            const c = o.chunkOf(item.chunk);
+            const c = o.chunkOf(item.pos.chunk);
             const i = indexIn(c, item);
             if (i + 1 < c.len) return c.items[i + 1];
-            const r = o.rank.items[item.chunk] + 1;
+            const r = o.rank.items[item.pos.chunk] + 1;
             if (r >= o.list.items.len) return null;
             return o.chunkOf(o.list.items[r]).items[0];
         }
 
         /// The item just below `item`, or null at the bottom.
         pub fn below(o: *const Self, item: *const Item) ?*Item {
-            const c = o.chunkOf(item.chunk);
+            const c = o.chunkOf(item.pos.chunk);
             const i = indexIn(c, item);
             if (i > 0) return c.items[i - 1];
-            const r = o.rank.items[item.chunk];
+            const r = o.rank.items[item.pos.chunk];
             if (r == 0) return null;
             const p = o.chunkOf(o.list.items[r - 1]);
             return p.items[p.len - 1];
@@ -174,16 +174,16 @@ pub fn Order(comptime Item: type) type {
 
         /// True when `a` is below `b`.
         pub fn isBelow(o: *const Self, a: *const Item, b: *const Item) bool {
-            if (a.chunk != b.chunk) return o.rank.items[a.chunk] < o.rank.items[b.chunk];
-            const c = o.chunkOf(a.chunk);
+            if (a.pos.chunk != b.pos.chunk) return o.rank.items[a.pos.chunk] < o.rank.items[b.pos.chunk];
+            const c = o.chunkOf(a.pos.chunk);
             return indexIn(c, a) < indexIn(c, b);
         }
 
         /// A number that grows from the bottom to the top: the place of the
         /// chunk of `item`, then its place in the chunk.
         pub fn key(o: *const Self, item: *const Item) u64 {
-            const r: u64 = o.rank.items[item.chunk];
-            return r * chunk_size + indexIn(o.chunkOf(item.chunk), item);
+            const r: u64 = o.rank.items[item.pos.chunk];
+            return r * chunk_size + indexIn(o.chunkOf(item.pos.chunk), item);
         }
 
         /// The items from the bottom to the top.
@@ -263,7 +263,7 @@ pub fn Order(comptime Item: type) type {
                 const c = o.chunkOf(id);
                 @memcpy(c.items[0..s.len], s);
                 c.len = @intCast(s.len);
-                for (s) |x| x.chunk = id;
+                for (s) |x| x.pos.chunk = @intCast(id);
             }
             while (o.list.items.len > need) o.dropChunk(gpa, o.list.items[o.list.items.len - 1]);
         }
@@ -280,7 +280,7 @@ pub fn Order(comptime Item: type) type {
 }
 
 test "order: append, insert, remove, neighbors, and rebuild keep one order" {
-    const T = struct { v: u32, chunk: u32 = 0 };
+    const T = struct { v: u32, pos: packed struct(u32) { chunk: u24 = 0, layer: u8 = 0 } = .{} };
     const gpa = std.testing.allocator;
     var o: Order(T) = .{};
     defer o.deinit(gpa);

@@ -1,0 +1,429 @@
+//! The layers of a canvas (ztk#1245, ticket B5 of docs/dev/canvas-scene.md):
+//! `CANVAS layer`.
+//!
+//! A layer is no item: it has a name, no id, and no tags. Each item keeps
+//! the id of its layer (`ItemT.pos.layer`), and the display order (`order.zig`)
+//! stays sorted by the rank of the layers, from the bottom: the order of
+//! Tk holds inside each layer. So each pass over the order, the paint,
+//! `find`, the hit tests, and the export, sees the layers in order with no
+//! change.
+//!
+//! A canvas starts with the layer `default` (id 0) and no `Set`: the first
+//! change of a layer makes it. Then:
+//!
+//! - A new layer becomes the current one, and a new item goes to the top
+//!   of the current layer (`placeNew`).
+//! - `raise` and `lower` with no reference move an item to the top or the
+//!   bottom of its own layer, and with a reference in another layer the
+//!   item goes into that layer (`adopt`, then `sortItems`).
+//! - A move, a delete with `-into`, or `set` changes the layers of items
+//!   or the ranks, and a stable sort by rank (`sortItems`) puts the order
+//!   back.
+//! - An item of a layer with `-visible 0` is hidden for each command, as
+//!   with `-state hidden` (`search.effState`). An item of a layer with
+//!   `-locked 1` is not picked and gets no events, as with `-state
+//!   disabled`, but it draws as `normal` (`locked`).
+//!
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const Widget = @import("../widget.zig").Widget;
+const canvas = @import("canvas.zig");
+const search = @import("search.zig");
+const extent = @import("extent.zig");
+const options = @import("../options.zig");
+const Value = ztcl.Value;
+const ItemT = canvas.ItemT;
+
+pub const Layer = struct {
+    id: u8,
+    name: []u8,
+    visible: bool = true,
+    locked: bool = false,
+};
+
+pub const Set = struct {
+    /// The layers from the bottom.
+    list: std.ArrayListUnmanaged(Layer) = .empty,
+    /// By layer id: the place in `list`, and the flags. A free id has the
+    /// rank `none`.
+    rank: std.ArrayListUnmanaged(u16) = .empty,
+    hidden: std.ArrayListUnmanaged(bool) = .empty,
+    lock: std.ArrayListUnmanaged(bool) = .empty,
+    current: u8 = 0,
+
+    const none = std.math.maxInt(u16);
+    /// `ItemT.pos.layer` is one byte.
+    pub const max = 256;
+
+    fn find(s: *const Set, name: []const u8) ?usize {
+        for (s.list.items, 0..) |l, i| if (std.mem.eql(u8, l.name, name)) return i;
+        return null;
+    }
+
+    /// The tables by id again after a change of the list.
+    fn index(s: *Set) void {
+        @memset(s.rank.items, none);
+        for (s.list.items, 0..) |l, i| {
+            s.rank.items[l.id] = @intCast(i);
+            s.hidden.items[l.id] = !l.visible;
+            s.lock.items[l.id] = l.locked;
+        }
+    }
+
+    fn newId(s: *Set, gpa: std.mem.Allocator) !u8 {
+        for (s.rank.items, 0..) |r, i| if (r == none) return @intCast(i);
+        if (s.rank.items.len >= max) return error.TooMany;
+        try s.rank.append(gpa, none);
+        try s.hidden.append(gpa, false);
+        try s.lock.append(gpa, false);
+        return @intCast(s.rank.items.len - 1);
+    }
+
+    pub fn deinit(s: *Set, gpa: std.mem.Allocator) void {
+        for (s.list.items) |l| gpa.free(l.name);
+        s.list.deinit(gpa);
+        s.rank.deinit(gpa);
+        s.hidden.deinit(gpa);
+        s.lock.deinit(gpa);
+    }
+};
+
+/// True when the layer of `item` is hidden.
+pub fn hidden(w: *const Widget, item: *const ItemT) bool {
+    const s = canvas.dataOf(w).layers orelse return false;
+    return s.hidden.items[item.pos.layer];
+}
+
+/// True when the layer of `item` is locked: no pick and no events.
+pub fn locked(w: *const Widget, item: *const ItemT) bool {
+    const s = canvas.dataOf(w).layers orelse return false;
+    return s.lock.items[item.pos.layer];
+}
+
+/// The set of the canvas, made with the layer `default` at the first need.
+fn setOf(w: *Widget) !*Set {
+    const d = canvas.dataOf(w);
+    if (d.layers) |s| return s;
+    const gpa = w.app.gpa;
+    const s = try gpa.create(Set);
+    errdefer gpa.destroy(s);
+    s.* = .{};
+    errdefer s.deinit(gpa);
+    const name = try gpa.dupe(u8, "default");
+    errdefer gpa.free(name);
+    try s.list.append(gpa, .{ .id = 0, .name = name });
+    try s.rank.append(gpa, 0);
+    try s.hidden.append(gpa, false);
+    try s.lock.append(gpa, false);
+    d.layers = s;
+    return s;
+}
+
+pub fn deinit(w: *Widget) void {
+    const d = canvas.dataOf(w);
+    const s = d.layers orelse return;
+    s.deinit(w.app.gpa);
+    w.app.gpa.destroy(s);
+    d.layers = null;
+}
+
+/// A new item, just appended to the order: it takes the current layer
+/// and goes to the top of it.
+pub fn placeNew(w: *Widget, item: *ItemT) !void {
+    const s = canvas.dataOf(w).layers orelse return;
+    item.pos.layer = s.current;
+    const r = s.rank.items[s.current];
+    if (r == s.list.items.len - 1) return;
+    // The top item of the layers up to the current one.
+    const d = canvas.dataOf(w);
+    var it = d.order.reverse();
+    var under: ?*ItemT = null;
+    while (it.next()) |x| {
+        if (x == item) continue;
+        if (s.rank.items[x.pos.layer] <= r) {
+            under = x;
+            break;
+        }
+    }
+    const gpa = w.app.gpa;
+    try d.order.reserve(gpa);
+    d.order.remove(gpa, item);
+    const res = if (under) |u| d.order.insertNext(gpa, u, item, true) else d.order.prepend(gpa, item);
+    res catch unreachable;
+}
+
+/// The top item (`up`) or the bottom item of the layer `id`, or null.
+pub fn edgeOf(w: *Widget, id: u8, up: bool) ?*ItemT {
+    const d = canvas.dataOf(w);
+    if (up) {
+        var it = d.order.reverse();
+        while (it.next()) |x| if (x.pos.layer == id) return x;
+    } else {
+        var it = d.order.iterator();
+        while (it.next()) |x| if (x.pos.layer == id) return x;
+    }
+    return null;
+}
+
+/// The items with the `moving` flag go into the layer of `ref`.
+pub fn adopt(w: *Widget, ref: *const ItemT) void {
+    var it = canvas.dataOf(w).order.iterator();
+    while (it.next()) |x| if (x.moving) {
+        x.pos.layer = ref.pos.layer;
+    };
+}
+
+/// Sorts the order by the rank of the layers, keeping the order inside
+/// each layer.
+pub fn sortItems(w: *Widget) !void {
+    const d = canvas.dataOf(w);
+    const s = d.layers orelse return;
+    const gpa = w.app.gpa;
+    const all = try d.order.toSlice(gpa);
+    defer gpa.free(all);
+    const C = struct {
+        rank: []const u16,
+        fn less(c: @This(), a: *ItemT, b: *ItemT) bool {
+            return c.rank[a.pos.layer] < c.rank[b.pos.layer];
+        }
+    };
+    // std.mem.sort is stable.
+    std.mem.sort(*ItemT, all, C{ .rank = s.rank.items }, C.less);
+    d.order.rebuild(gpa, all);
+}
+
+/// Marks each item of the layer `id` for a new paint and a new box.
+fn touchLayer(w: *Widget, id: u8) void {
+    var it = canvas.dataOf(w).order.iterator();
+    while (it.next()) |x| if (x.pos.layer == id) extent.markStale(w, x);
+    canvas.changed(w);
+}
+
+const subs = "create, configure, cget, current, delete, items, move, names, of, rename, or set";
+const opt_names = "-locked or -visible";
+
+fn layerArg(s: *Set, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
+    const name = try it.str(v);
+    return s.find(name) orelse it.fail("layer \"{s}\" doesn't exist", .{name});
+}
+
+fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
+    const t = try it.str(v);
+    return options.parseBool(t) orelse it.fail("expected boolean value but got \"{s}\"", .{t});
+}
+
+/// Sets the options of the layer at `i` from `pairs`.
+fn configure(w: *Widget, s: *Set, it: *ztcl.Interp, i: usize, pairs: []const Value) ztcl.Error!void {
+    if (pairs.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
+    var k: usize = 0;
+    while (k < pairs.len) : (k += 2) {
+        const opt = try it.str(pairs[k]);
+        const l = &s.list.items[i];
+        if (std.mem.eql(u8, opt, "-visible")) {
+            const v = try boolArg(it, pairs[k + 1]);
+            if (v != l.visible) {
+                l.visible = v;
+                s.index();
+                touchLayer(w, l.id);
+            }
+        } else if (std.mem.eql(u8, opt, "-locked")) {
+            l.locked = try boolArg(it, pairs[k + 1]);
+            s.index();
+        } else return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
+    }
+}
+
+fn optValue(it: *ztcl.Interp, l: Layer, opt: []const u8) ztcl.Error!Value {
+    if (std.mem.eql(u8, opt, "-visible")) return .{ .int = @intFromBool(l.visible) };
+    if (std.mem.eql(u8, opt, "-locked")) return .{ .int = @intFromBool(l.locked) };
+    return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
+}
+
+/// `CANVAS layer SUBCOMMAND ?arg ...?`.
+pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    if (args.len < 1) return it.fail("wrong # args: should be \"{s} layer subcommand ?arg ...?\"", .{w.path});
+    const sub = try it.str(args[0]);
+    const rest = args[1..];
+    const gpa = w.app.gpa;
+    const a = it.alloc();
+    const d = canvas.dataOf(w);
+    // The commands that only read need no set.
+    if (std.mem.eql(u8, sub, "names")) {
+        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} layer names\"", .{w.path});
+        const s = d.layers orelse return .{ .str = "default" };
+        const out = try a.alloc(Value, s.list.items.len);
+        for (s.list.items, out) |l, *o| o.* = .{ .str = try a.dupe(u8, l.name) };
+        return ztcl.value.wrapList(a, out);
+    }
+    const s = setOf(w) catch return error.OutOfMemory;
+    if (std.mem.eql(u8, sub, "create")) {
+        if (rest.len < 1) return it.fail("wrong # args: should be \"{s} layer create name ?-above layer? ?-below layer? ?option value ...?\"", .{w.path});
+        const name = try it.str(rest[0]);
+        if (name.len == 0) return it.fail("a layer needs a name", .{});
+        if (s.find(name) != null) return it.fail("layer \"{s}\" already exists", .{name});
+        var at: usize = s.list.items.len;
+        var pairs: std.ArrayListUnmanaged(Value) = .empty;
+        var k: usize = 1;
+        while (k < rest.len) : (k += 2) {
+            const opt = try it.str(rest[k]);
+            if (k + 1 >= rest.len) return it.fail("value for \"{s}\" missing", .{opt});
+            if (std.mem.eql(u8, opt, "-above")) {
+                at = try layerArg(s, it, rest[k + 1]) + 1;
+            } else if (std.mem.eql(u8, opt, "-below")) {
+                at = try layerArg(s, it, rest[k + 1]);
+            } else {
+                if (!std.mem.eql(u8, opt, "-visible") and !std.mem.eql(u8, opt, "-locked")) return it.fail("bad option \"{s}\": must be -above, -below, " ++ opt_names, .{opt});
+                try pairs.appendSlice(a, rest[k .. k + 2]);
+            }
+        }
+        const id = s.newId(gpa) catch |e| return if (e == error.TooMany) it.fail("too many layers: a canvas has at most 256", .{}) else error.OutOfMemory;
+        const own = try gpa.dupe(u8, name);
+        s.list.insert(gpa, at, .{ .id = id, .name = own }) catch {
+            gpa.free(own);
+            return error.OutOfMemory;
+        };
+        s.index();
+        // The ranks of the layers above moved; the order stays sorted.
+        // The new layer takes the new items.
+        s.current = id;
+        try configure(w, s, it, at, pairs.items);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "configure")) {
+        if (rest.len < 1) return it.fail("wrong # args: should be \"{s} layer configure name ?option value ...?\"", .{w.path});
+        const i = try layerArg(s, it, rest[0]);
+        const l = s.list.items[i];
+        if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
+        if (rest.len == 2) return optValue(it, l, try it.str(rest[1]));
+        try configure(w, s, it, i, rest[1..]);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "cget")) {
+        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer cget name option\"", .{w.path});
+        return optValue(it, s.list.items[try layerArg(s, it, rest[0])], try it.str(rest[1]));
+    }
+    if (std.mem.eql(u8, sub, "current")) {
+        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} layer current ?name?\"", .{w.path});
+        if (rest.len == 1) s.current = s.list.items[try layerArg(s, it, rest[0])].id;
+        return .{ .str = try a.dupe(u8, s.list.items[s.rank.items[s.current]].name) };
+    }
+    if (std.mem.eql(u8, sub, "move")) {
+        if (rest.len != 3) return it.fail("wrong # args: should be \"{s} layer move name above|below other\"", .{w.path});
+        const i = try layerArg(s, it, rest[0]);
+        const where = try it.str(rest[1]);
+        const up = std.mem.eql(u8, where, "above");
+        if (!up and !std.mem.eql(u8, where, "below")) return it.fail("bad place \"{s}\": must be above or below", .{where});
+        const j = try layerArg(s, it, rest[2]);
+        if (i == j) return Value.empty;
+        const l = s.list.orderedRemove(i);
+        const jj = if (j > i) j - 1 else j;
+        s.list.insertAssumeCapacity(if (up) jj + 1 else jj, l);
+        s.index();
+        try sortItems(w);
+        canvas.changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "rename")) {
+        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer rename name newName\"", .{w.path});
+        const i = try layerArg(s, it, rest[0]);
+        const new = try it.str(rest[1]);
+        if (new.len == 0) return it.fail("a layer needs a name", .{});
+        if (s.find(new)) |k| {
+            if (k == i) return Value.empty;
+            return it.fail("layer \"{s}\" already exists", .{new});
+        }
+        const own = try gpa.dupe(u8, new);
+        gpa.free(s.list.items[i].name);
+        s.list.items[i].name = own;
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "delete")) {
+        if (rest.len != 1 and rest.len != 3) return it.fail("wrong # args: should be \"{s} layer delete name ?-into other?\"", .{w.path});
+        const i = try layerArg(s, it, rest[0]);
+        var into: ?usize = null;
+        if (rest.len == 3) {
+            const opt = try it.str(rest[1]);
+            if (!std.mem.eql(u8, opt, "-into")) return it.fail("bad option \"{s}\": must be -into", .{opt});
+            into = try layerArg(s, it, rest[2]);
+            if (into.? == i) return it.fail("a layer can't go into itself", .{});
+        }
+        if (s.list.items.len == 1) return it.fail("can't delete the only layer", .{});
+        const id = s.list.items[i].id;
+        if (into) |j| {
+            // The items go to the top of the other layer, in their order.
+            const to = s.list.items[j].id;
+            var iter = d.order.iterator();
+            while (iter.next()) |x| if (x.pos.layer == id) {
+                x.pos.layer = to;
+            };
+        } else {
+            var doomed: std.ArrayListUnmanaged(*ItemT) = .empty;
+            defer doomed.deinit(gpa);
+            var iter = d.order.iterator();
+            while (iter.next()) |x| if (x.pos.layer == id) try doomed.append(gpa, x);
+            for (doomed.items) |x| if (!x.deleted) {
+                x.deleted = true;
+                @import("create.zig").deleteItem(w, x);
+            };
+        }
+        const l = s.list.orderedRemove(i);
+        gpa.free(l.name);
+        s.index();
+        if (s.current == id) s.current = s.list.items[s.list.items.len - 1].id;
+        if (into) |j| {
+            _ = j;
+            try sortItems(w);
+            touchAll(w);
+        }
+        canvas.changed(w);
+        return Value.empty;
+    }
+    if (std.mem.eql(u8, sub, "of")) {
+        if (rest.len != 1) return it.fail("wrong # args: should be \"{s} layer of tagOrId\"", .{w.path});
+        const item = (try search.first(w, it, rest[0])) orelse return Value.empty;
+        return .{ .str = try a.dupe(u8, s.list.items[s.rank.items[item.pos.layer]].name) };
+    }
+    if (std.mem.eql(u8, sub, "items")) {
+        if (rest.len != 1) return it.fail("wrong # args: should be \"{s} layer items name\"", .{w.path});
+        const id = s.list.items[try layerArg(s, it, rest[0])].id;
+        var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+        var iter = d.order.iterator();
+        while (iter.next()) |x| if (x.pos.layer == id) try out.append(a, x);
+        return search.idsValue(it, out.items);
+    }
+    if (std.mem.eql(u8, sub, "set")) {
+        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer set tagOrId name\"", .{w.path});
+        const list = try search.matching(w, it, rest[0]);
+        const id = s.list.items[try layerArg(s, it, rest[1])].id;
+        if (list.len == 0) return Value.empty;
+        // The items leave their places and go to the top of the layer,
+        // in their display order.
+        try search.sortByOrder(d, a, list);
+        const all = try d.order.toSlice(gpa);
+        defer gpa.free(all);
+        for (list) |x| x.moving = true;
+        var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+        defer out.deinit(gpa);
+        for (all) |x| if (!x.moving) try out.append(gpa, x);
+        for (list) |x| {
+            x.moving = false;
+            x.pos.layer = id;
+            try out.append(gpa, x);
+            extent.markStale(w, x);
+        }
+        d.order.rebuild(gpa, out.items);
+        try sortItems(w);
+        canvas.changed(w);
+        return Value.empty;
+    }
+    return it.fail("bad layer subcommand \"{s}\": must be " ++ subs, .{sub});
+}
+
+/// Marks each item for a new paint and a new box.
+fn touchAll(w: *Widget) void {
+    var it = canvas.dataOf(w).order.iterator();
+    while (it.next()) |x| extent.markStale(w, x);
+}

@@ -1323,6 +1323,57 @@ command canvas {
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
     }
 
+    subcommand layer {
+        since 1.0.0-beta.17
+        synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN?}
+        synopsis {PATHNAME layer configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME layer cget NAME OPTION}
+        synopsis {PATHNAME layer names}
+        synopsis {PATHNAME layer current ?NAME?}
+        synopsis {PATHNAME layer move NAME above|below OTHER}
+        synopsis {PATHNAME layer rename NAME NEWNAME}
+        synopsis {PATHNAME layer delete NAME ?-into OTHER?}
+        synopsis {PATHNAME layer of TAGORID}
+        synopsis {PATHNAME layer items NAME}
+        synopsis {PATHNAME layer set TAGORID NAME}
+        summary {Puts the items in named layers, each with its own order, visibility, and lock.}
+        description {
+            A layer is a named part of the display order. It is no item: it has no id and no tags, so `find` and the tag search never give a layer. A canvas starts with one layer, `default`. The display order goes through the layers from the bottom, and the order of Tk holds inside each layer.
+
+            - `create` makes a layer at the top, or just above or below another layer. The new layer becomes the current layer.
+            - `current` gives the name of the current layer, or makes NAME current. A new item goes to the top of the current layer.
+            - `names` gives the layers from the bottom. `move` puts a layer just above or below another one, with its items.
+            - `configure` gives the options of a layer as a list of pairs, gives one option, or sets options. `cget` gives one option. `-visible 0` hides the items of the layer for each command, as `-state hidden` does. `-locked 1` keeps the items of the layer from `pick`, the bindings, and the snap targets, as `-state disabled` does, but they draw as `normal`, and `find` still gives them. `pick -locked` gives them.
+            - `rename` gives a layer a new name. `delete` deletes a layer and its items, or with `-into` moves its items to the top of OTHER in their order. The last layer can't go.
+            - `of` gives the layer of the first item that matches, or an empty string. `items` gives the items of a layer in display order. `set` moves each item that matches to the top of a layer, in their display order.
+
+            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` does not record the changes of the layers.
+        }
+        returns {A list for `names`, `items`, and `configure` with no option; a name for `current` and `of`; a value for `cget`; else an empty result.}
+        see {{canvas pick} {canvas raise} {canvas lower}}
+        example {
+            canvas .ly
+            set back [.ly create rectangle 0 0 50 50 -fill gray]
+            .ly layer create marks
+            set mark [.ly create oval 10 10 20 20 -fill red]
+            .ly layer current default
+            set late [.ly create rectangle 5 5 15 15 -fill blue]
+            list [.ly find all] [.ly layer names] [.ly layer of $mark]
+        } {{1 3 2} {default marks} marks}
+        example {
+            canvas .ly2
+            .ly2 layer create top
+            .ly2 create rectangle 0 0 50 50 -fill red
+            .ly2 layer configure top -locked 1
+            list [.ly2 pick 5 5] [.ly2 pick 5 5 -locked] [.ly2 layer cget top -locked]
+        } {{} 1 1}
+        error {canvas .ly3; .ly3 layer create default} {layer "default" already exists} NONE
+        error {canvas .ly4; .ly4 layer cget nosuch -visible} {layer "nosuch" doesn't exist} NONE
+        error {canvas .ly5; .ly5 layer delete default} {can't delete the only layer} NONE
+        error {canvas .ly6; .ly6 layer flip} {bad layer subcommand "flip": must be create, configure, cget, current, delete, items, move, names, of, rename, or set} NONE
+        error {canvas .ly7; .ly7 layer configure default -opacity 1} {bad option "-opacity": must be -locked or -visible} NONE
+    }
+
     subcommand postscript {
         since 1.0.0-beta.10
         synopsis {PATHNAME postscript ?OPTION VALUE ...?}

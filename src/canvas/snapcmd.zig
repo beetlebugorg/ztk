@@ -285,7 +285,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (item.deleted) continue;
         const st = search.effState(w, item);
         if (visible and st == .hidden) continue;
-        if (unlocked and st == .disabled) continue;
+        if (unlocked and (st == .disabled or @import("layers.zig").locked(w, item))) continue;
         if (hasTagStr(item, "ztk::handle") or hasTagStr(item, "ztk::marquee")) continue;
         if (contains(exclude, item)) continue;
         if (only) |o| if (!contains(o, item)) continue;

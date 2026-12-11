@@ -251,8 +251,8 @@ Layers are no items: they have no id and no tags, so `find` and the tag search n
 
 | Subcommand | Description |
 |---|---|
-| `CANVAS layer create NAME ?-above L? ?-below L? ?option value ...?` | A new layer, at the top by default. |
-| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked`, `-opacity`, `-blend`, `-space canvas\|screen`, `-cache on\|off`. |
+| `CANVAS layer create NAME ?-above L? ?-below L? ?option value ...?` | A new layer, at the top by default. It becomes the current layer. |
+| `CANVAS layer configure NAME ?option value ...?` | `-visible`, `-locked` (ztk#1245); `-opacity` and `-blend` come with B7, `-space canvas\|screen` with E2, and `-cache on\|off` later. |
 | `CANVAS layer cget NAME option` | |
 | `CANVAS layer names` | The layers from the bottom. |
 | `CANVAS layer move NAME above\|below OTHER` | |

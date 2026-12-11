@@ -245,6 +245,8 @@ pub fn idsValue(it: *ztcl.Interp, list: []const *ItemT) ztcl.Error!Value {
 }
 
 pub fn effState(w: *const Widget, item: *const ItemT) items.State {
+    // An item of a hidden layer is hidden for each command (ztk#1245).
+    if (@import("layers.zig").hidden(w, item)) return .hidden;
     if (item.style.attr.state != .inherit) return item.style.attr.state;
     return if (canvasDisabled(w)) .disabled else .normal;
 }
