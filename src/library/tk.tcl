@@ -564,6 +564,20 @@ proc ::bell {args} {
 
 namespace eval ::ttk {}
 
+# Opens or closes an item of a tree view, as a click on its arrow does:
+# <<TreeviewOpen>> before an open and <<TreeviewClose>> after a close,
+# with the item as the data of the event (ttk::treeview of Tk 9.1).
+namespace eval ::ttk::treeview {}
+proc ::ttk::treeview::ToggleOpenState {w item} {
+    if {[$w item $item -open]} {
+        $w item $item -open 0
+        event generate $w <<TreeviewClose>> -data $item
+    } else {
+        event generate $w <<TreeviewOpen>> -data $item
+        if {[winfo exists $w] && [$w exists $item]} {$w item $item -open 1}
+    }
+}
+
 # The cursor of a name of ttk: busy, text, link, and the other names of
 # the ttk::cursor manual page. Other names are cursors of Tk already.
 proc ::ttk::cursor {name} {

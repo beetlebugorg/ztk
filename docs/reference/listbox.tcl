@@ -779,7 +779,8 @@ command listbox {
             update
             .xv xview
         } {0.0 1.0}
-        error {listbox .xv2; .xv2 xview scroll 1 bogus} {bad argument "bogus": must be units or pages} {NONE}
+        error {listbox .xv2; .xv2 xview scroll 1 bogus} {bad argument "bogus": must be units or pages} {NONE} -tcl 8.6
+        error {listbox .xv2; .xv2 xview scroll 1 bogus} {bad argument "bogus": must be pages or units} {NONE} -tcl 9.1
     }
 
     subcommand yview {

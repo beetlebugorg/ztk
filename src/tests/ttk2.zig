@@ -249,3 +249,31 @@ test "ttk: a tree view takes the options of Tk 9.1 and checks the select mode" {
     try t.expectEqualStrings("bad selectmode \"x\": must be none, browse, or extended", try h.evalError(".t configure -selectmode x"));
     try t.expectEqualStrings("TCL LOOKUP INDEX selectmode x", try h.eval("catch {.t configure -selectmode x} m o; dict get $o -errorcode"));
 }
+
+test "ttk: the tree view walks its rows with the subcommands of Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t; foreach {p c} {{} a a a1 a a2 {} b b b1 {} c} {.t insert $p end -id $c}");
+    _ = try h.eval(".t expand -recurse {}");
+    try t.expectEqualStrings("a a1 a2 b b1 c", try h.eval(".t range a c"));
+    try t.expectEqualStrings("c b1 b a2 a1 a", try h.eval(".t range c a"));
+    try t.expectEqualStrings("a1 b b1 a2", try h.eval("list [.t after a] [.t after a2] [.t before c] [.t before b]"));
+    _ = try h.eval(".t collapse b; .t hide a1");
+    try t.expectEqualStrings("a a2 b c", try h.eval(".t range a c"));
+    try t.expectEqualStrings("a a1 a2 b b1 c", try h.eval(".t range -hidden a c"));
+    try t.expectEqualStrings("3 6 0 1 2 1", try h.eval("list [.t size {}] [.t size -hidden -recurse {}] [.t visible a1] [.t visible a2] [.t depth a2] [.t haschildren b]"));
+    _ = try h.eval(".t detach b");
+    try t.expectEqualStrings("b {b b1} 1", try h.eval("list [.t detached] [lsort [.t detached -all]] [.t detached b1]"));
+    try t.expectEqualStrings("c a 2 {}", try h.eval("list [.t identifier {} last] [.t identifier {} end-1] [.t index {} end] [.t index {} -1]"));
+    _ = try h.eval(".t insert before c -id x; .t move a after c");
+    try t.expectEqualStrings("x c a", try h.eval(".t children {}"));
+    try t.expectEqualStrings("cannot move before detached item", try h.evalError(".t move a before b"));
+    try t.expectEqualStrings("detached item", try h.evalError(".t focus b"));
+    try t.expectEqualStrings("bad index \"en\": must be first, last, end, end-n, m+n, m-n, or an index number >= 0", try h.evalError(".t identifier {} en"));
+    _ = try h.eval(".t configure -columns {v}; .t set x #0 X v 1");
+    try t.expectEqualStrings("{#0} X v 1", try h.eval(".t set x"));
+    try h.it.setTclVersion(.v8_6);
+    try t.expectEqualStrings("Display column #0 cannot be set", try h.evalError(".t set x #0 Y"));
+}
