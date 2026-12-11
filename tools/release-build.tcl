@@ -119,7 +119,7 @@ if {[catch {exec git rev-parse --short=7 HEAD} commit]} {set commit ""}
 run zig build wasm --prefix $work/wasm
 set web $work/web
 file mkdir $web/fonts
-foreach f {ztk.wasm ztk.js webgpu.js} {file copy -force $work/wasm/web/$f $web/}
+foreach f {ztk.wasm ztk.js webgpu.js ztcl-thread-worker.mjs ztcl-async.wasm} {file copy -force $work/wasm/web/$f $web/}
 foreach f [glob $work/wasm/web/fonts/*] {file copy -force $f $web/fonts/}
 
 foreach t $targets {

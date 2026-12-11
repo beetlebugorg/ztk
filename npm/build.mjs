@@ -48,6 +48,9 @@ const copies = [
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
   // The DomHost of ztcl, for the grant dom of Interp (ztk#1404).
   ["ztcl.mjs", "zig-out/web/ztcl.mjs"],
+  // The threads of the grant "thread" (ztk#2262).
+  ["ztcl-thread-worker.mjs", "zig-out/web/ztcl-thread-worker.mjs"],
+  ["ztcl-async.wasm", "zig-out/web/ztcl-async.wasm"],
   // The module has no font of its own: ztk.js fetches these (ztk#845).
   ["fonts/InterVariable.ttf", "assets/fonts/InterVariable.ttf"],
   ["fonts/JetBrainsMonoVariable.ttf", "assets/fonts/JetBrainsMonoVariable.ttf"],

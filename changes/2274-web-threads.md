@@ -1,0 +1,1 @@
+- The web build has the threads of ztcl with the grant `allow: ["thread"]` of `mount`, or `--allow thread` of `ztk bundle`: `thread::*` and `tpool::*`, and the package `Thread`. Each thread is a Web Worker with its own memory. The commands that wait for another thread give an error that names the limit (ztk#2262).

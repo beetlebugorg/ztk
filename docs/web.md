@@ -42,7 +42,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 |---|---|
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |
-| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. |
+| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. |
 | `storage` | The key of the saved files of `tk appdata` in IndexedDB. The default is the path of the page. `false`: no save. |
 | `theme` | `"auto"` (the color scheme of the page), `"light"`, or `"dark"`. |
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
@@ -153,6 +153,24 @@ A browser gives a module no file system, so the script has a root folder in memo
 | `/downloads` | The paths of `tk_getSaveFile`. When the script closes a file that it wrote there, the page writes the file of the save dialog, or downloads it. |
 
 The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, the pickers of a file and of a folder, a download, and a save dialog in a headless Chromium. `examples/web-notepad` opens, edits, and saves a text file.
+
+## Threads
+
+With the option `allow: ["thread"]`, or `--allow thread` of `ztk bundle`, the script has `thread::*` and `tpool::*` of ztcl, and `package present Thread` gives 2.8.11. Each thread is a Web Worker with its own interpreter and its own memory, and it has no Tk. The workers run `ztcl-thread-worker.mjs` with `ztcl-async.wasm`, the two files next to `ztk.js`. The option `threads` of `mount` gives another folder for them.
+
+```tcl
+set t [thread::create {proc sq {x} {expr {$x * $x}}; thread::wait}]
+thread::send -async $t {sq 7} ::r
+vwait ::r
+```
+
+The main interpreter stays on the main thread of the page, so no command can wait for another thread. A script of a thread for the main interpreter runs when its message comes, also in a `vwait`. These commands work:
+
+- `thread::create`, `thread::create -isolation interp`, `thread::send -async`, `thread::broadcast`, `thread::id`, `thread::names`, `thread::exists`, `thread::preserve`, and `thread::release`.
+- `thread::wait` in a thread.
+- `tpool::create`, `tpool::post`, `tpool::get` of a done job, `tpool::names`, `tpool::preserve`, and `tpool::release`.
+
+The commands that wait give an error that names the limit, for example `thread::send without -async needs a cross-origin isolated page (COOP and COEP headers)`. `thread::join`, `thread::cancel`, `tpool::wait`, `tsv`, and the mutexes and conditions do the same. `thread::create -isolation process` and `-isolation vm` give `thread::create -isolation process: the WebAssembly build has only the level interp`. Only the main interpreter makes threads and pools. A thread gets the compute limit and the memory limit of `mount`. `tests/web-threads.sh` checks the commands in a headless Chromium.
 
 ## Drag and drop
 

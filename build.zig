@@ -923,6 +923,13 @@ pub fn build(b: *std.Build) void {
         // ztk.js with the grant "dom" (ztk#1404). Its checks match the
         // command `dom` of the same ztcl.
         wasm_step.dependOn(&b.addInstallFileWithDir(b.dependency("ztcl", .{}).path("web/ztcl.mjs"), .{ .custom = "web" }, "ztcl.mjs").step);
+        // The threads of the grant "thread" (ztk#2262): each one is a
+        // worker of ztcl-thread-worker.mjs with ztcl-async.wasm.
+        const thread_files = [_]struct { std.Build.LazyPath, []const u8 }{
+            .{ b.dependency("ztcl", .{}).path("web/ztcl-thread-worker.mjs"), "ztcl-thread-worker.mjs" },
+            .{ b.dependency("ztcl", .{}).namedLazyPath("ztcl-async.wasm"), "ztcl-async.wasm" },
+        };
+        for (thread_files) |f| wasm_step.dependOn(&b.addInstallFileWithDir(f[0], .{ .custom = "web" }, f[1]).step);
         // The runtime `web` of `ztk bundle --target web` (ztk#1370), only
         // by name in -Druntime-targets: ztk.wasm, ztk.js, webgpu.js, and
         // the fonts in lib/ztk/runtime/web/.
@@ -932,6 +939,7 @@ pub fn build(b: *std.Build) void {
             for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
             }
+            for (thread_files) |f| runtimes.dependOn(&b.addInstallFileWithDir(f[0], dir, f[1]).step);
             for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), dir, b.fmt("fonts/{s}", .{font})).step);
             }
