@@ -404,7 +404,8 @@ command button {
         description {
             The relief of the button while the pointer is over it. An empty value keeps `-relief`. The modern theme stores the value with no effect.
         }
-        error {button .or2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {button .or2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {button .or2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
         example {
             button .or -overrelief raised
             .or cget -overrelief
@@ -593,7 +594,8 @@ command button {
             button .un -text Save -underline 0
             .un cget -underline
         } 0
-        error {button .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {button .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {button .un2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {0 8 14} -with {-text Save}

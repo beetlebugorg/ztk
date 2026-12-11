@@ -183,7 +183,8 @@ command ttk::labelframe {
             ttk::labelframe .tlfre -relief groove -borderwidth 2
             .tlfre cget -relief
         } groove
-        error {ttk::labelframe .tlfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {ttk::labelframe .tlfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {ttk::labelframe .tlfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -style {
         value STYLE
@@ -248,7 +249,8 @@ command ttk::labelframe {
             ttk::labelframe .tlfun -text Account -underline 0
             .tlfun cget -underline
         } 0
-        error {ttk::labelframe .tlfun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::labelframe .tlfun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::labelframe .tlfun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {60 120} -with {-text Name -height 50}

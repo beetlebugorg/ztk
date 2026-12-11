@@ -142,7 +142,8 @@ command ttk::frame {
             ttk::frame .tfre -relief groove -borderwidth 2
             .tfre cget -relief
         } groove
-        error {ttk::frame .tfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {ttk::frame .tfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {ttk::frame .tfre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -style {
         value STYLE

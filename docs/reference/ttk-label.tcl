@@ -249,7 +249,8 @@ command ttk::label {
             ttk::label .tlre -text Go -relief sunken -borderwidth 2
             .tlre cget -relief
         } sunken
-        error {ttk::label .tlre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {ttk::label .tlre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {ttk::label .tlre2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -state {
         look {normal disabled} -with {-text Name}
@@ -358,7 +359,8 @@ command ttk::label {
             ttk::label .tlun -text Save -underline 0
             .tlun cget -underline
         } 0
-        error {ttk::label .tlun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::label .tlun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::label .tlun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {{} 8 16} -with {-text Name -relief solid -borderwidth 1}

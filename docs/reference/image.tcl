@@ -88,7 +88,8 @@ command image {
                 image create bitmap check -data "#define c_width 3\n#define c_height 2\nstatic char c_bits\[\] = {0x05, 0x02};"
                 list [image width check] [image height check]
             } {3 2}
-            error {image create photo bad -data notanimage} {couldn't recognize image data} NONE
+            error {image create photo bad -data notanimage} {couldn't recognize image data} NONE -tcl 8.6
+            error {image create photo bad -data notanimage} {invalid color name "notanimage"} NONE -tcl 9.1
             error {image create bitmap bad2 -data junk} {format error in bitmap data} NONE
             example {
                 image create icon back -data "M19 12H5M12 19l-7-7 7-7" -stroke 2
@@ -433,8 +434,10 @@ command image {
             p2 put #ff00ff -to 0 0 4 2
             list [image width p2] [image height p2] [p2 get 3 1]
         } {4 2 {255 0 255}}
-        error {image create photo p3; p3 put red -at 0 0} {unrecognized option "-at": must be -format, or -to} NONE
-        error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE
+        error {image create photo p3; p3 put red -at 0 0} {unrecognized option "-at": must be -format, or -to} NONE -tcl 8.6
+        error {image create photo p3; p3 put red -at 0 0} {unrecognized option "-at": must be -format, -metadata, or -to} NONE -tcl 9.1
+        error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE -tcl 8.6
+        error {image create photo p4; p4 put {{red nocolor}}} {invalid color name "nocolor"} NONE -tcl 9.1
         error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} NONE
     }
 
@@ -452,7 +455,8 @@ command image {
             g get 1 1
         } {18 52 86}
         error {image create photo g2 -width 2 -height 2; g2 get 5 5} {g2 get: coordinates out of range} NONE
-        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y"} NONE
+        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y"} NONE -tcl 8.6
+        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y ?-withalpha?"} NONE -tcl 9.1
     }
 
     subcommand data {
@@ -541,7 +545,8 @@ command image {
             list [tr transparency get 0 0] [tr transparency get 1 0]
         } {0 1}
         error {image create photo tr2; tr2 transparency get 0 0} {tr2 transparency get: coordinates out of range} NONE
-        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y boolean"} NONE
+        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y boolean"} NONE -tcl 8.6
+        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y newVal ?-option?"} NONE -tcl 9.1
     }
     subcommand redither {
         since 1.0.0-beta.17
@@ -600,7 +605,8 @@ command image {
             list [image width r] [image height r] [r get 2 1]
         } {3 2 {255 0 0}}
         error {image create photo r2; r2 read /nonexistent/a.png} {couldn't open "/nonexistent/a.png": no such file or directory} {POSIX ENOENT {no such file or directory}}
-        error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -shrink, or -to} NONE
+        error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -shrink, or -to} NONE -tcl 8.6
+        error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -metadata, -shrink, or -to} NONE -tcl 9.1
         error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} NONE
     }
 

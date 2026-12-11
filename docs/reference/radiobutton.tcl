@@ -403,7 +403,8 @@ command radiobutton {
             radiobutton .overrelief -overrelief groove
             .overrelief cget -overrelief
         } groove
-        error {radiobutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {radiobutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {radiobutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -padx {
         look {1 4 16} -with {-text Small -variable ::ref::off -value 1}
@@ -608,7 +609,8 @@ command radiobutton {
             radiobutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {radiobutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {radiobutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {radiobutton .underline2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -value {
         value TEXT
