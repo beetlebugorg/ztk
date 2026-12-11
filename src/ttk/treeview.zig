@@ -42,6 +42,7 @@ const ttk_style = @import("style.zig");
 const tree9 = @import("treeview_tree.zig");
 const sel9 = @import("treeview_sel.zig");
 const find9 = @import("treeview_find.zig");
+const tag9 = @import("treeview_tag.zig");
 const focus = @import("../focus.zig");
 const bind = @import("../bind.zig");
 const path = @import("../path.zig");
@@ -182,6 +183,9 @@ const Tag = struct {
     background: []u8 = &.{},
     foreground: []u8 = &.{},
     font: []u8 = &.{},
+    imageanchor: []u8 = &.{},
+    stripedbackground: []u8 = &.{},
+    padding: []u8 = &.{},
 };
 
 pub const Cell = struct { item: *Item, col: usize };
@@ -205,6 +209,10 @@ pub const Data = struct {
     /// The cell selection, the cell focus, and the anchor of a cell range
     /// of Tk 9.1 (`treeview_sel.zig`). A column is an index in `cols`.
     cells: std.AutoArrayHashMapUnmanaged(Cell, void) = .empty,
+    /// The tags of the cells (Tk 9.1): a list of names for each cell.
+    cell_tags: std.AutoArrayHashMapUnmanaged(Cell, []u8) = .empty,
+    /// The cell under the pointer that got the last `<Enter>` of the tags.
+    enter_cell: ?Cell = null,
     cell_focus: ?Cell = null,
     cell_anchor: ?Cell = null,
     /// A command of Tcl 9 changed the selection: `flushSelect` sends one
@@ -271,7 +279,7 @@ fn freeColumn(gpa: std.mem.Allocator, c: *Column) void {
 }
 
 fn freeTag(gpa: std.mem.Allocator, t: *Tag) void {
-    inline for (.{ "name", "text", "image", "anchor", "background", "foreground", "font" }) |f| gpa.free(@field(t, f));
+    inline for (.{ "name", "text", "image", "anchor", "background", "foreground", "font", "imageanchor", "stripedbackground", "padding" }) |f| gpa.free(@field(t, f));
     gpa.destroy(t);
 }
 
@@ -279,6 +287,7 @@ fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = data(w);
     d.cells.deinit(gpa);
+    tag9.deinit(w);
     var iter = d.items.valueIterator();
     while (iter.next()) |v| freeItem(gpa, v.*);
     d.items.deinit(gpa);
@@ -384,6 +393,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cell_focus = null;
             d.cell_anchor = null;
+            tag9.clear(w);
+            d.enter_cell = null;
             // The columns with the same id keep their options.
             var next: std.ArrayListUnmanaged(*Column) = .empty;
             defer next.deinit(gpa);
@@ -883,6 +894,34 @@ fn ensureTag(w: *Widget, name: []const u8) !*Tag {
     return t;
 }
 
+/// The slot of an option of `tag9.opts`.
+fn tagSlot9(t: *Tag, k: usize) *[]u8 {
+    return switch (k) {
+        0 => &t.image,
+        1 => &t.imageanchor,
+        2 => &t.background,
+        3 => &t.stripedbackground,
+        4 => &t.foreground,
+        5 => &t.font,
+        else => &t.padding,
+    };
+}
+
+/// A subcommand by its name or by a unique start, with the messages of
+/// Tcl 9.
+pub fn pickCommand(it: *ztcl.Interp, word: []const u8, list: []const []const u8) ztcl.Error!usize {
+    for (list, 0..) |x, i| if (std.mem.eql(u8, x, word)) return i;
+    var found: ?usize = null;
+    var n: usize = 0;
+    for (list, 0..) |x, i| if (std.mem.startsWith(u8, x, word)) {
+        found = i;
+        n += 1;
+    };
+    if (n == 1) return found.?;
+    const words = try ttk_style.joinOr(it.alloc(), list);
+    return it.fail("{s} command \"{s}\": must be {s}", .{ if (n > 1) "ambiguous" else "bad", word, words });
+}
+
 fn tagSlot(t: *Tag, k: usize) *[]u8 {
     return switch (k) {
         0 => &t.text,
@@ -961,6 +1000,10 @@ fn removeItem(w: *Widget, item: *Item) void {
             queueSelect(w);
         } else k += 1;
     }
+    tag9.dropItem(w, item);
+    if (d.enter_cell) |c| if (c.item == item) {
+        d.enter_cell = null;
+    };
     if (item.sel) queueSelect(w);
     _ = d.items.remove(item.id);
     freeItem(w.app.gpa, item);
@@ -1236,8 +1279,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "see")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} see item\"", .{w.path});
-        see(w, try find(w, it, argv[2]));
+        if (argv.len != 3 and !(argv.len == 4 and it.tcl9())) return it.fail("wrong # args: should be \"{s} see item\"", .{w.path});
+        const item = try find(w, it, argv[2]);
+        if (argv.len == 4) _ = try columnArg(w, it, argv[3]);
+        see(w, item);
         return Value.empty;
     }
     if (eq(u8, name, "bbox")) {
@@ -1285,6 +1330,14 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     const a = it.alloc();
     const k = try columnArg(w, it, argv[2]);
     const c = d.cols.items[k];
+    // The values to read: the tree column has the id #0 in Tk 9.1.
+    var cv: *const Column = c;
+    if (k == 0 and it.tcl9()) {
+        const copy = try a.create(Column);
+        copy.* = c.*;
+        copy.id = @constCast("#0");
+        cv = copy;
+    }
     const names: []const []const u8 = if (heading) &.{ "-text", "-image", "-anchor", "-command", "state" } else &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id" };
     const valueOf = struct {
         fn f(al: std.mem.Allocator, col: *const Column, h: bool, i: usize) !Value {
@@ -1307,10 +1360,10 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     }.f;
     if (argv.len == 3) {
         var out: std.ArrayList(Value) = .empty;
-        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(a, c, heading, i) });
+        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(a, cv, heading, i) });
         return try ztcl.value.newList(a, out.items);
     }
-    if (argv.len == 4) return try valueOf(a, c, heading, try optIndex(it, names, try it.str(argv[3])));
+    if (argv.len == 4) return try valueOf(a, cv, heading, try optIndex(it, names, try it.str(argv[3])));
     // Check each value, then apply.
     var pass: u8 = 0;
     while (pass < 2) : (pass += 1) {
@@ -1497,7 +1550,8 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
         return h;
     }
     const r = rowsRect(w);
-    if (y < r.y or y >= r.y + r.h or h.col == null) return h;
+    // Tk 9.1 gives the row of a point to the right of the last column.
+    if (y < r.y or y >= r.y + r.h or (h.col == null and !w.app.it.tcl9())) return h;
     const rs = rows(w, a) catch return h;
     const ty = y - r.y + num.pxRound(d.vy.pos);
     if (ty < 0) return h;
@@ -1505,7 +1559,7 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     if (k >= rs.len) return h;
     h.item = rs[k];
     h.depth = depth(rs[k]);
-    h.region = if (h.col.? == 0) .tree else .cell;
+    h.region = if (h.col == null) .nothing else if (h.col.? == 0) .tree else .cell;
     return h;
 }
 
@@ -1514,7 +1568,10 @@ fn pixArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
     const t = try it.str(v);
     // TreeviewIdentifyCommand and TreeviewHorribleIdentify of
     // ttkTreeview.c call Tk_GetPixelsFromObj.
-    return options.parsePixels(t, w.app.scaling) orelse options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{t});
+    return options.parsePixels(t, w.app.scaling) orelse if (it.tcl9())
+        options.failCode(it, "TK VALUE PIXELS", null, "expected screen distance but got \"{s}\"", .{t})
+    else
+        options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{t});
 }
 
 fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
@@ -1529,15 +1586,22 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         };
     }
     if (argv.len != 5) return it.fail("wrong # args: should be \"{s} identify command x y\"", .{w.path});
-    const cmds = [_][]const u8{ "region", "item", "column", "row", "element" };
+    const cmds = [_][]const u8{ "region", "item", "column", "row", "element", "cell" };
     const t = try it.str(argv[2]);
     var which: ?usize = null;
-    for (cmds, 0..) |c, i| if (std.mem.eql(u8, c, t)) {
+    const n_cmds: usize = if (it.tcl9()) cmds.len else cmds.len - 1;
+    for (cmds[0..n_cmds], 0..) |c, i| if (std.mem.eql(u8, c, t)) {
         which = i;
     };
-    if (which == null) return it.fail("bad command \"{s}\": must be region, item, column, row, or element", .{t});
+    if (which == null) return it.fail("bad command \"{s}\": must be region, item, column, row, {s}", .{ t, if (it.tcl9()) "element, or cell" else "or element" });
     const h = hitTest(w, try pixArg(w, it, argv[3]), try pixArg(w, it, argv[4]));
     switch (which.?) {
+        5 => {
+            const item = h.item orelse return Value.empty;
+            if (h.col == null) return Value.empty;
+            const col = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)});
+            return try ztcl.value.newList(a, &.{ .{ .str = item.id }, .{ .str = col } });
+        },
         0 => return .{ .str = @tagName(h.region) },
         1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
         2 => return if (h.col != null) Value{ .str = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)}) } else Value.empty,
@@ -1578,20 +1642,29 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
     const a = it.alloc();
     const gpa = w.app.gpa;
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
     const ops = [_][]const u8{ "add", "bind", "configure", "has", "names", "remove" };
-    const op = try it.str(argv[2]);
-    var which: ?usize = null;
-    for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) {
-        which = i;
+    const k = if (it.tcl9()) blk: {
+        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag option ?arg ...?\"", .{w.path});
+        const name = tag9.ops[try pickCommand(it, try it.str(argv[2]), &tag9.ops)];
+        if (std.mem.eql(u8, name, "cell")) return try tag9.cell(w, it, argv);
+        if (std.mem.eql(u8, name, "delete")) return try tagDelete(w, it, argv);
+        if (std.mem.eql(u8, name, "configure")) return try tagConfigure9(w, it, argv);
+        for (ops, 0..) |o, i| if (std.mem.eql(u8, o, name)) break :blk i;
+        unreachable;
+    } else blk: {
+        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
+        const op = try it.str(argv[2]);
+        for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) break :blk i;
+        return it.fail("bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
     };
-    const k = which orelse return it.fail("bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
     switch (k) {
         0 => {
             if (argv.len != 5) return it.fail("wrong # args: should be \"{s} tag add tagName items\"", .{w.path});
             const tn = try it.str(argv[3]);
+            const list = try findList(w, it, argv[4]);
+            if (it.tcl9()) for (list) |item| if (item == d.root) return it.fail("cannot tag root item", .{});
             _ = try ensureTag(w, tn);
-            for (try findList(w, it, argv[4])) |item| {
+            for (list) |item| {
                 if (hasTag(it, item, tn)) continue;
                 var l: std.ArrayList(Value) = .empty;
                 try l.appendSlice(a, try it.list(.{ .str = item.tags }));
@@ -1616,7 +1689,8 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const p = try bind.parsePattern(it, try it.str(argv[4]));
             switch (p.type) {
                 .key_press, .key_release, .button_press, .button_release, .motion, .virtual => {},
-                else => return it.fail("unsupported event {s}\nonly key, button, motion, and virtual events supported", .{try it.str(argv[4])}),
+                .enter, .leave => if (!it.tcl9()) return it.fail("unsupported event {s}\nonly key, button, motion, and virtual events supported", .{try it.str(argv[4])}),
+                else => return it.fail("unsupported event {s}\nonly key, button, motion, {s}and virtual events supported", .{ try it.str(argv[4]), if (it.tcl9()) "enter, leave, " else "" }),
             }
             if (argv.len == 5) return .{ .str = try a.dupe(u8, d.bindings.get(tn, p) orelse "") };
             _ = try ensureTag(w, tn);
@@ -1667,11 +1741,61 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             if (argv.len == 4) {
                 var iter = d.items.valueIterator();
                 while (iter.next()) |v| try dropTag(w, it, v.*, tn);
-            } else for (try findList(w, it, argv[4])) |item| try dropTag(w, it, item, tn);
+            } else {
+                const list = try findList(w, it, argv[4]);
+                if (it.tcl9()) for (list) |item| if (item == d.root) return it.fail("cannot tag root item", .{});
+                for (list) |item| try dropTag(w, it, item, tn);
+            }
             repaint(w);
             return Value.empty;
         },
     }
+}
+
+/// `tag delete TAG` (Tk 9.1): removes the tag from each item and cell, and
+/// drops its options and its bindings.
+fn tagDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
+    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} tag delete tagName\"", .{w.path});
+    const d = data(w);
+    const tn = try it.str(argv[3]);
+    var iter = d.items.valueIterator();
+    while (iter.next()) |v| try dropTag(w, it, v.*, tn);
+    try tag9.dropAll(w, it, tn);
+    d.bindings.removeTag(tn);
+    for (d.tags.items, 0..) |t, i| if (std.mem.eql(u8, t.name, tn)) {
+        _ = d.tags.orderedRemove(i);
+        freeTag(w.app.gpa, t);
+        break;
+    };
+    repaint(w);
+    return Value.empty;
+}
+
+/// `tag configure` with the options of Tk 9.1.
+fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
+    const a = it.alloc();
+    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} tag configure tagName ?-option? ?value? ?-option value ...?\"", .{w.path});
+    const t = try ensureTag(w, try it.str(argv[3]));
+    if (argv.len == 4) {
+        var out: std.ArrayList(Value) = .empty;
+        for (tag9.opts, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, .{ .str = tagSlot9(t, i).* } });
+        return try ztcl.value.newList(a, out.items);
+    }
+    if (argv.len == 5) return .{ .str = tagSlot9(t, try optIndex(it, &tag9.opts, try it.str(argv[4]))).* };
+    var i: usize = 4;
+    while (i < argv.len) : (i += 2) {
+        const n = try optIndex(it, &tag9.opts, try it.str(argv[i]));
+        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{tag9.opts[n]});
+        const v = try it.str(argv[i + 1]);
+        if ((n == 2 or n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
+    }
+    i = 4;
+    while (i < argv.len) : (i += 2) {
+        const n = optIndex(it, &tag9.opts, try it.str(argv[i])) catch unreachable;
+        setOwned(w.app.gpa, tagSlot9(t, n), try it.str(argv[i + 1])) catch return error.OutOfMemory;
+    }
+    repaint(w);
+    return Value.empty;
 }
 
 fn tagged(it: *ztcl.Interp, item: *Item, tn: []const u8, out: *std.ArrayList(Value), a: std.mem.Allocator) !void {
@@ -1708,24 +1832,59 @@ fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
                 d.sep_col = col;
                 repaint(w);
             }
+            // Tk 9.1 sends `<Leave>` to the tags of the last cell before
+            // `current` changes, and `<Enter>` to the new cell after.
+            const cell: ?Cell = if (h) |x| .{ .item = x, .col = col } else null;
+            const moved = if (d.enter_cell) |o| (cell == null or o.item != cell.?.item or o.col != cell.?.col) else cell != null;
+            const tcl9 = w.app.it.tcl9();
+            if (tcl9 and moved) if (d.enter_cell) |o| {
+                d.enter_cell = null;
+                var lv = ev.*;
+                lv.type = .leave;
+                runCellTags(w, o.item, o.col, &lv);
+                if (!w.alive() or w.data == null) return;
+            };
             d.hover_col = if (h != null) hit.?.col else null;
             if (h != d.hover) {
                 d.hover = h;
                 repaint(w);
             }
+            if (tcl9 and moved) if (cell) |c| {
+                d.enter_cell = c;
+                var en = ev.*;
+                en.type = .enter;
+                runCellTags(w, c.item, c.col, &en);
+                if (!w.alive() or w.data == null) return;
+            };
         },
         else => {},
     }
-    const item = switch (ev.type) {
-        .button_press, .button_release, .motion => hitTest(w, ev.x, ev.y).item,
-        .key_press, .key_release, .virtual => d.focus,
-        else => null,
-    } orelse return;
+    switch (ev.type) {
+        .button_press, .button_release, .motion => {
+            const hit = hitTest(w, ev.x, ev.y);
+            if (hit.item) |item| runCellTags(w, item, hit.col, ev);
+        },
+        .key_press, .key_release, .virtual => if (d.focus) |item| {
+            const col: ?usize = if (d.cell_focus) |c| (if (c.item == item) c.col else null) else null;
+            runCellTags(w, item, col, ev);
+        },
+        else => {},
+    }
+}
+
+/// Runs the bindings of the tags of an item, then those of the tags of
+/// its cell in the column `col`.
+fn runCellTags(w: *Widget, item: *Item, col: ?usize, ev: *const bind.WidgetEvent) void {
+    const d = data(w);
     const it = w.app.it;
-    const words = it.list(.{ .str = item.tags }) catch return;
-    var names: std.ArrayList([]const u8) = .empty;
     const a = it.alloc();
+    var names: std.ArrayList([]const u8) = .empty;
+    const words = it.list(.{ .str = item.tags }) catch return;
     for (words) |v| names.append(a, it.str(v) catch continue) catch return;
+    if (col) |k| {
+        const cw = it.list(.{ .str = tag9.cellTags(d, .{ .item = item, .col = k }) }) catch return;
+        for (cw) |v| names.append(a, it.str(v) catch continue) catch return;
+    }
     if (names.items.len > 0) bind.runTags(w.app, &d.bindings, names.items, ev);
 }
 

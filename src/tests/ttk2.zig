@@ -322,3 +322,25 @@ test "ttk: the tree view searches and sorts items as in Tk 9.1" {
     try t.expectEqualStrings("d a b c", try h.eval(".t children {}"));
     try t.expectEqualStrings("no column specified", try h.evalError(".t sort {} -column"));
 }
+
+test "ttk: the tree view tags cells as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -columns {x y}; foreach id {a b} {.t insert {} end -id $id}");
+    _ = try h.eval(".t tag cell add hot {{b y} {a x} {a #0}}; .t tag add hot b");
+    try t.expectEqualStrings("{a #0} {a x} {b y}", try h.eval(".t tag cell has hot"));
+    try t.expectEqualStrings("1 0", try h.eval("list [.t tag cell has hot {a x}] [.t tag cell has hot {b x}]"));
+    _ = try h.eval(".t tag cell remove hot {a x}");
+    try t.expectEqualStrings("{a #0} {b y}", try h.eval(".t tag cell has hot"));
+    _ = try h.eval(".t delete a");
+    try t.expectEqualStrings("{b y}", try h.eval(".t tag cell has hot"));
+    _ = try h.eval(".t tag bind hot <Enter> {}; .t tag delete hot");
+    try t.expectEqualStrings("{} {} {} {}", try h.eval("list [.t tag cell has hot] [.t tag has hot] [.t tag names] [.t tag bind hot]"));
+    try t.expectEqualStrings("cannot tag root item", try h.evalError(".t tag cell add hot {{} #0}"));
+    try t.expectEqualStrings("ambiguous command \"\": must be add, bind, cell, configure, delete, has, names, or remove", try h.evalError(".t tag {}"));
+    _ = try h.eval(".t tag configure c -stripedbackground blue -padding {1 2}");
+    try t.expectEqualStrings("blue {1 2}", try h.eval("list [.t tag configure c -stripedbackground] [.t tag configure c -padding]"));
+    try t.expectEqualStrings("#0", try h.eval(".t column #0 -id"));
+}
