@@ -182,6 +182,10 @@ pub const Data = struct {
     trace: textdebug.Trace = .{},
     scan_xy: [2]i64 = .{ 0, 0 },
     scan_pos: [2]f64 = .{ 0, 0 },
+    /// The display line at the top of the view at `scan mark`, and the y of
+    /// the view from its top.
+    scan_top: Pos = .{ .line = 0, .ch = 0 },
+    scan_off: f64 = 0,
     /// The embedded windows and images, and the idle call of `-create`.
     embeds: *std.ArrayListUnmanaged(*textembed.Embed),
     create_idle: ?u64 = null,
@@ -743,6 +747,8 @@ fn clampMove(w: *Widget, p: Pos, m: i32, goal: i32) Pos {
     const r = textview.moveLines(w, p, m, goal);
     const moved = @abs(textview.displayLines(w, p, r));
     if (moved >= @abs(m)) return r;
+    // moveLines gives `end` past the last display line at the left edge.
+    if (m > 0 and r.eql(data(w).buf.end())) return r;
     return if (m < 0) data(w).buf.start() else data(w).buf.last();
 }
 
@@ -1131,6 +1137,7 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (mark) {
         d.scan_xy = xy;
         d.scan_pos = .{ d.vx.pos, d.vy.pos };
+        textview.scanMark(w);
         return Value.empty;
     }
     // The view moves by the gain times the move of the pointer. At an
@@ -1139,12 +1146,16 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     textview.sync(w);
     const g: f64 = @floatFromInt(gain);
     for ([2]*scroll.View{ &d.vx, &d.vy }, 0..) |v, k| {
-        const want = d.scan_pos[k] - g * @as(f64, @floatFromInt(xy[k] - d.scan_xy[k]));
+        const delta = g * @as(f64, @floatFromInt(xy[k] - d.scan_xy[k]));
+        // The vertical move lays out the display lines that it crosses,
+        // as Tk does, in place of their estimated heights.
+        const want = if (k == 1) textview.scanY(w, delta) else d.scan_pos[k] - delta;
         const got = v.clampPos(want);
         v.jump(got);
         if (got != want) {
             d.scan_xy[k] = xy[k];
             d.scan_pos[k] = got;
+            if (k == 1) textview.scanMark(w);
         }
     }
     repaint(w);

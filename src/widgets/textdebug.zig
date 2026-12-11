@@ -32,6 +32,12 @@
 //!   when one of its lines changed.
 //! - A display line that shows more of itself after a scroll is drawn:
 //!   the scroll copies only the part that showed.
+//! - The display lines that moved are copied from the top down, a run of
+//!   them with the same offset in one copy. A display line that moved is
+//!   drawn when its old band meets an area that is not good to copy, and
+//!   that part, at its new place, is not under a window: an area that a
+//!   window over the text hides, an area that a gone window exposed, or
+//!   the new place of an earlier copy with another offset.
 //! - A view that moved left or right draws each display line; `xview` to
 //!   the same place draws none.
 //! - A window that leaves the screen over a text (a destroy or an unmap)
@@ -78,6 +84,9 @@ pub const Trace = struct {
     dirty: std.ArrayListUnmanaged([2]u32) = .empty,
     /// The characters to draw again, from the first to before the last.
     redraw: std.ArrayListUnmanaged([2]Pos) = .empty,
+    /// The changes of the insert mark, in order: from a character to
+    /// before the next one.
+    changes: std.ArrayListUnmanaged([2]Pos) = .empty,
     full: bool = false,
     touched: bool = false,
     req_top: ?Pos = null,
@@ -94,12 +103,14 @@ pub const Trace = struct {
         t.prev.deinit(gpa);
         t.dirty.deinit(gpa);
         t.redraw.deinit(gpa);
+        t.changes.deinit(gpa);
         t.exposed.deinit(gpa);
     }
 
     fn clear(t: *Trace) void {
         t.dirty.clearRetainingCapacity();
         t.redraw.clearRetainingCapacity();
+        t.changes.clearRetainingCapacity();
         t.full = false;
         t.touched = false;
         t.req_top = null;
@@ -213,6 +224,10 @@ pub fn edited(w: *Widget, first: u32, old: u32, new: u32) void {
         r[0] = movePos(r[0], first, old, new);
         r[1] = movePos(r[1], first, old, new);
     }
+    for (t.changes.items) |*r| {
+        r[0] = movePos(r[0], first, old, new);
+        r[1] = movePos(r[1], first, old, new);
+    }
     if (t.req_top) |*p| p.* = movePos(p.*, first, old, new);
     if (new > 0) t.dirty.append(gpa, .{ first, first + new - 1 }) catch {};
 }
@@ -230,8 +245,65 @@ pub fn redrawRange(w: *Widget, a: Pos, z: Pos) void {
 /// The insert mark moved from `old` to `new`: Tk draws the display line
 /// of each again for the cursor.
 pub fn insertMoved(w: *Widget, old: Pos, new: Pos) void {
-    redrawRange(w, old, .{ .line = old.line, .ch = old.ch + 1 });
-    redrawRange(w, new, .{ .line = new.line, .ch = new.ch + 1 });
+    for (text.peers(w)) |p| {
+        const t = on(p) orelse continue;
+        touch(p, t);
+        t.changes.append(w.app.gpa, .{ old, .{ .line = old.line, .ch = old.ch + 1 } }) catch {};
+        t.changes.append(w.app.gpa, .{ new, .{ .line = new.line, .ch = new.ch + 1 } }) catch {};
+    }
+}
+
+// The display lines that the changes of the insert mark free, as
+// TextChanged and FindDLine of generic/tkTextDisp.c of Tk 8.6.16 do
+// (docs/references/tk.md). Each change frees the display lines from the
+// one at the start of its line to the one at the start of the next line
+// that elided text does not join to it. A display line that an earlier
+// change freed is out of the list: a later change in it finds the next
+// display line, and frees that one.
+fn endOf(prev: []const Rec, k: usize) Pos {
+    return if (k + 1 < prev.len) prev[k + 1].from else .{ .line = prev[k].pos.line + 1, .ch = 0 };
+}
+
+fn nextLeft(freed: []const bool, k: usize) ?usize {
+    var i = k + 1;
+    while (i < freed.len) : (i += 1) if (!freed[i]) return i;
+    return null;
+}
+
+/// The display line of `p` among those left, or the first one after it.
+fn findDLine(prev: []const Rec, freed: []const bool, p: Pos) ?usize {
+    var i: usize = (if (freed.len > 0 and !freed[0]) 0 else nextLeft(freed, 0)) orelse return null;
+    if (p.line < prev[i].from.line) return i;
+    while (prev[i].from.lt(p)) {
+        const before = i;
+        i = nextLeft(freed, i) orelse return if (p.lt(endOf(prev, before))) before else null;
+        if (p.lt(prev[i].from)) return if (p.lt(endOf(prev, before))) before else i;
+    }
+    return i;
+}
+
+fn freeChanged(w: *Widget, t: *const Trace, freed: []bool) void {
+    const prev = t.prev.items;
+    const buf = text.data(w).buf;
+    for (prev, freed) |r, *f| f.* = r.gone;
+    for (t.changes.items) |ch| {
+        const first = findDLine(prev, freed, .{ .line = ch[0].line, .ch = 0 }) orelse continue;
+        var l = ch[1].line + 1;
+        while (l < buf.lineCount() and buf.tags.elided(.{ .line = l - 1, .ch = buf.lineChars(l - 1) })) l += 1;
+        var last: ?usize = null;
+        if (l < buf.lineCount()) {
+            last = findDLine(prev, freed, .{ .line = l, .ch = 0 });
+            if (last == first) last = nextLeft(freed, first);
+        }
+        var k = first;
+        while (k < prev.len and (last == null or k < last.?)) : (k += 1) freed[k] = true;
+    }
+}
+
+/// A redisplay with nothing new to lay out or to draw.
+pub fn redisplay(w: *Widget) void {
+    const t = on(w) orelse return;
+    touch(w, t);
 }
 
 /// The configuration or the size changed: each display line gets a new
@@ -301,6 +373,52 @@ fn grew(t: *const Trace, r: Rec, content_h: i32) bool {
     return false;
 }
 
+fn prevRec(t: *const Trace, p: Pos) ?Rec {
+    for (t.prev.items) |r| if (!r.gone and r.pos.eql(p)) return r;
+    return null;
+}
+
+/// Adds the areas of the windows in the tree of `x` that are over the
+/// text `w`, in the coordinates of `w`. The windows in `w` and the
+/// containers of `w` are not over it.
+fn windowsOver(x: *Widget, w: *Widget, o: geom.Point, out: *std.ArrayList(geom.Rect), a: std.mem.Allocator) void {
+    if (x == w or !x.alive()) return;
+    if (!x.isToplevel() and x.cfg_mapped and !isUnder(w, x)) {
+        const xo = inTop(x);
+        const r: geom.Rect = .{ .x = xo.x - o.x, .y = xo.y - o.y, .w = x.cfg_geom.w, .h = x.cfg_geom.h };
+        if (r.x < w.cfg_geom.w and r.y < w.cfg_geom.h and r.x + r.w > 0 and r.y + r.h > 0) out.append(a, r) catch {};
+    }
+    for (x.children.items) |c| if (!c.isToplevel()) windowsOver(c, w, o, out, a);
+}
+
+/// True when `x` contains `w`.
+fn isUnder(w: *const Widget, x: *const Widget) bool {
+    var p: ?*const Widget = w.parent;
+    while (p) |q| : (p = q.parent) if (q == x) return true;
+    return false;
+}
+
+fn meet(r: geom.Rect, q: geom.Rect) ?geom.Rect {
+    const x0 = @max(r.x, q.x);
+    const y0 = @max(r.y, q.y);
+    const x1 = @min(r.x + r.w, q.x + q.w);
+    const y1 = @min(r.y + r.h, q.y + q.h);
+    return if (x1 > x0 and y1 > y0) .{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 } else null;
+}
+
+/// True when a copy of `src` down by `dy` takes a part of a bad area
+/// that shows at its new place.
+fn badCopy(bad: []const geom.Rect, over: []const geom.Rect, src: geom.Rect, dy: i32) bool {
+    for (bad) |b| {
+        var m = meet(src, b) orelse continue;
+        m.y += dy;
+        for (over) |o| {
+            if (m.x >= o.x and m.y >= o.y and m.x + m.w <= o.x + o.w and m.y + m.h <= o.y + o.h) break;
+        } else return true;
+    }
+    return false;
+}
+
 fn redrawn(t: *const Trace, a: Pos, z: Pos) bool {
     for (t.redraw.items) |r| if (r[0].lt(z) and a.lt(r[1])) return true;
     return false;
@@ -340,6 +458,19 @@ pub fn painted(w: *Widget, recs: []const Rec, content_h: i32, xoff: i64) void {
         if (r.x < c.x or r.y < c.y or r.x + r.w > c.x + c.w or r.y + r.h > c.y + c.h) borders = true;
     }
     if (borders) draw.append(a, "borders") catch return;
+    // The areas that are not good to copy from: the windows over the
+    // text, the exposed areas, and the new places of the earlier copies.
+    var over: std.ArrayList(geom.Rect) = .empty;
+    windowsOver(w.toplevel(), w, inTop(w), &over, a);
+    var bad: std.ArrayList(geom.Rect) = .empty;
+    bad.appendSlice(a, over.items) catch return;
+    bad.appendSlice(a, t.exposed.items) catch return;
+    // The run of display lines that move by the same offset, in one copy.
+    // The display lines that the changes of the insert mark freed.
+    const freed = a.alloc(bool, prev.len) catch return;
+    freeChanged(w, t, freed);
+    var run_dy: ?i32 = null;
+    var run: std.ArrayList(geom.Rect) = .empty;
     for (recs, 0..) |r, k| {
         var b: [32]u8 = undefined;
         const name = a.dupe(u8, index.format(&b, d.buf, r.pos)) catch return;
@@ -349,7 +480,11 @@ pub fn painted(w: *Widget, recs: []const Rec, content_h: i32, xoff: i64) void {
         const last_line = if (end.ch == 0 and end.line > r.from.line) end.line - 1 else end.line;
         // `yview` of a character puts its display line at the top.
         const before = if (top) |tp| r.pos.lt(tp) and !tp.lt(end) else false;
-        const relay = !t.have_prev or t.full or before or dirtyLines(t, r.from.line, last_line) or !inPrev(t, r.pos);
+        var was_freed = false;
+        for (prev, freed) |q, f| if (f and !q.gone and q.pos.eql(r.pos)) {
+            was_freed = true;
+        };
+        const relay = !t.have_prev or t.full or before or was_freed or dirtyLines(t, r.from.line, last_line) or !inPrev(t, r.pos);
         if (relay) (if (before) &back else &fwd).append(a, name) catch return;
         // After a scroll, a display line that becomes or stops being the
         // top or the bottom one draws the border of a tag again.
@@ -358,7 +493,32 @@ pub fn painted(w: *Widget, recs: []const Rec, content_h: i32, xoff: i64) void {
             ((r.pos.eql(prev[0].pos) and k != 0) or (r.pos.eql(prev[prev.len - 1].pos) and !last) or
                 ((k == 0 or last) and !r.pos.eql(prev[if (k == 0) 0 else prev.len - 1].pos))) and bordered(w, r.from, end);
         const shown = exposedBand(t, c, c.y + r.y, c.y + r.y + r.h);
-        if (relay or xmoved or edge or shown or grew(t, r, content_h) or redrawn(t, r.from, end)) draw.append(a, name) catch return;
+        var moved_bad = false;
+        const was = if (relay) null else prevRec(t, r.pos);
+        if (was != null and was.?.y != r.y) {
+            const p = was.?;
+            const dy = r.y - p.y;
+            if (run_dy == null or run_dy.? != dy) {
+                bad.appendSlice(a, run.items) catch return;
+                run.clearRetainingCapacity();
+                run_dy = dy;
+            }
+            const y0 = @max(p.y, 0);
+            const y1 = @min(p.y + p.h, t.prev_content_h);
+            if (y1 > y0) {
+                const src: geom.Rect = .{ .x = c.x, .y = c.y + y0, .w = c.w, .h = y1 - y0 };
+                if (badCopy(bad.items, over.items, src, dy)) {
+                    moved_bad = true;
+                } else {
+                    run.append(a, .{ .x = c.x, .y = c.y + y0 + dy, .w = c.w, .h = y1 - y0 }) catch return;
+                }
+            }
+        } else if (run_dy != null) {
+            bad.appendSlice(a, run.items) catch return;
+            run.clearRetainingCapacity();
+            run_dy = null;
+        }
+        if (relay or xmoved or edge or shown or moved_bad or grew(t, r, content_h) or redrawn(t, r.from, end)) draw.append(a, name) catch return;
     }
     std.mem.reverse([]const u8, back.items);
     fwd.appendSlice(a, back.items) catch return;
