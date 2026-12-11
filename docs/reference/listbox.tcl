@@ -883,11 +883,19 @@ command listbox {
         example {
             listbox .cf2
             llength [.cf2 configure]
-        } 28
+        } 28 -tcl 8.6
+        example {
+            listbox .cf9
+            llength [.cf9 configure]
+        } 30 -tcl 9.1
         example {
             listbox .cfa
             llength [.cfa configure -all]
-        } 29
+        } 29 -tcl 8.6
+        example {
+            listbox .cfb
+            llength [.cfb configure -all]
+        } 31 -tcl 9.1
         error {listbox .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {listbox .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

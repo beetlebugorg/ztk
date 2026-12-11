@@ -232,7 +232,7 @@ command message {
             .padx cget -padx
         } 4
         error {message .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {message .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {message .padx2 -padx x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Note}
@@ -250,7 +250,7 @@ command message {
             .pady cget -pady
         } 4
         error {message .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {message .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {message .pady2 -pady x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Note -borderwidth 4}

@@ -955,11 +955,19 @@ command entry {
         example {
             entry .cf2
             llength [.cf2 configure]
-        } 36
+        } 36 -tcl 8.6
+        example {
+            entry .cf9
+            llength [.cf9 configure]
+        } 39 -tcl 9.1
         example {
             entry .cfa
             llength [.cfa configure -all]
-        } 40
+        } 40 -tcl 8.6
+        example {
+            entry .cfb
+            llength [.cfb configure -all]
+        } 41 -tcl 9.1
         error {entry .cf3; .cf3 configure -width 5 -font} {value for "-font" missing} {TK VALUE_MISSING}
         error {entry .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

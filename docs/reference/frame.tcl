@@ -388,7 +388,11 @@ command frame {
         example {
             frame .cf2
             llength [.cf2 configure]
-        } 18
+        } 18 -tcl 8.6
+        example {
+            frame .cf9
+            llength [.cf9 configure]
+        } 21 -tcl 9.1
         error {frame .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {frame .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
