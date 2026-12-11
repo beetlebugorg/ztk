@@ -1353,7 +1353,12 @@ pub fn wasmItem(ui: *Ui, canvas: Widget, id: []const u8) Error![]const u8 {
 
 /// Runs a wasm app from a file (ztk::wasm::run).
 pub fn wasmRun(ui: *Ui, file: []const u8) Error!void {
-    return ui.runCall(calls.wasm_run, types.FileArg{ .file = file });
+    return ui.runCall(calls.wasm_run, types.WasmRun{ .file = file });
+}
+
+/// Runs a wasm app with its frame and its compute limit (ztk::wasm::run -in).
+pub fn wasmRunWith(ui: *Ui, o: types.WasmRun) Error!void {
+    return ui.runCall(calls.wasm_run, o);
 }
 
 /// The view of the wasm app with the id (ztk::wasm::view).
@@ -1363,7 +1368,12 @@ pub fn wasmView(ui: *Ui, id: []const u8) Error![]const u8 {
 
 /// The widget of the wasm app with the id (ztk::wasm::widget).
 pub fn wasmWidget(ui: *Ui, id: []const u8) Error![]const u8 {
-    return ui.runCall(calls.wasm_widget, types.Id{ .id = id });
+    return ui.runCall(calls.wasm_widget, types.WasmId{ .id = id });
+}
+
+/// The widget of the wasm app in a frame with the id (ztk::wasm::widget -in).
+pub fn wasmWidgetIn(ui: *Ui, frame: []const u8, id: []const u8) Error![]const u8 {
+    return ui.runCall(calls.wasm_widget, types.WasmId{ .id = id, .in = frame });
 }
 
 /// Makes the app open the files of an extension (ztk::win::fileassoc add).

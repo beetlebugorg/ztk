@@ -219,8 +219,18 @@ proc ztk::wasm::tk::place {w x y width height} {
 
 proc ztk::wasm::tk::focus {w} { ::focus [W $w]; return }
 proc ztk::wasm::tk::update {} { ::update; return }
-proc ztk::wasm::tk::window_title {w title} { ::wm title [W $w] $title; return }
-proc ztk::wasm::tk::window_geometry {w width height} { ::wm geometry [W $w] ${width}x$height; return }
+# The root of an app in a frame (`ztk::wasm::run -in`) is the frame: the
+# title goes to its toplevel, and the size to the frame.
+proc ztk::wasm::tk::window_title {w title} { ::wm title [::winfo toplevel [W $w]] $title; return }
+proc ztk::wasm::tk::window_geometry {w width height} {
+    set p [W $w]
+    if {[::winfo toplevel $p] eq $p} {
+        ::wm geometry $p ${width}x$height
+    } else {
+        $p configure -width $width -height $height
+    }
+    return
+}
 
 # ---- Widget operations ----
 

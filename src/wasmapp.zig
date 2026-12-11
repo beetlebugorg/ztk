@@ -158,19 +158,65 @@ pub fn cmdUtf8(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "{f}", .{std.unicode.fmtUtf8(bytes)}) };
 }
 
-/// `ztk::wasm::run FILE`, and `ztk::wasm::run -remote` for the module of
-/// `remote`, which runs in the sandbox.
+/// `ztk::wasm::run ?-in FRAME? ?-compute UNITS? FILE`, and
+/// `ztk::wasm::run -remote` for the module of `remote`, which runs in the
+/// sandbox.
 pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len != 2) return it.wrongArgs("ztk::wasm::run file");
+    const usage = "ztk::wasm::run ?-in frame? ?-compute units? file";
+    var frame: ?[]const u8 = null;
+    var compute: ?Value = null;
+    var file: ?Value = null;
+    // The options come before or after the file, as the Zig API gives them.
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const o = try it.str(argv[i]);
+        const is_option = o.len > 1 and o[0] == '-' and !std.mem.eql(u8, o, "-remote");
+        if (!is_option) {
+            if (file != null) return it.wrongArgs(usage);
+            file = argv[i];
+            continue;
+        }
+        if (i + 1 >= argv.len) return it.wrongArgs(usage);
+        i += 1;
+        if (std.mem.eql(u8, o, "-in")) {
+            frame = try it.str(argv[i]);
+        } else if (std.mem.eql(u8, o, "-compute")) {
+            const n = try it.int(argv[i]);
+            if (n <= 0) return it.fail("expected a positive count of compute units but got \"{s}\"", .{try it.str(argv[i])});
+            compute = argv[i];
+        } else return it.fail("bad option \"{s}\": must be -in or -compute", .{o});
+    }
+    const path = file orelse return it.wrongArgs(usage);
     if (it.findCommand("ztk::wasm::start") == null) {
         for (scripts) |text| _ = try it.eval(text);
     }
-    if (std.mem.eql(u8, try it.str(argv[1]), "-remote")) {
+    if (std.mem.eql(u8, try it.str(path), "-remote")) {
+        if (argv.len != 2) return it.wrongArgs(usage);
         const bytes = remote orelse return it.fail("ztk::wasm::run -remote: the program has no module of a URL", .{});
         try sandbox(it);
         return it.callWords(&.{ .{ .str = "ztk::wasm::boot" }, .{ .str = try ztcl.more.fromBytes(it, bytes) } });
     }
-    return it.callWords(&.{ .{ .str = "ztk::wasm::start" }, argv[1] });
+    const ns = if (frame == null or std.mem.eql(u8, frame.?, ".")) "ztk::wasm" else try addApp(it, frame.?);
+    if (compute) |c| _ = try it.callWords(&.{ .{ .str = "set" }, .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::compute", .{ns}) }, c });
+    return it.callWords(&.{ .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::start", .{ns}) }, path });
+}
+
+/// Loads the host scripts for an app in `frame` (ztk#759), in the
+/// namespace ztk::wasm::iN in place of ztk::wasm, and gives that
+/// namespace. `ztk::wasm::utf8` stays the one command of the program.
+fn addApp(it: *ztcl.Interp, frame: []const u8) ztcl.Error![]const u8 {
+    const a = it.alloc();
+    const n = try it.str(try it.callWords(&.{ .{ .str = "ztk::wasm::Claim" }, .{ .str = frame } }));
+    const ns = try std.fmt.allocPrint(a, "ztk::wasm::i{s}", .{n});
+    const prefix = try std.fmt.allocPrint(a, "{s}::", .{ns});
+    for (scripts) |text| {
+        var s = try std.mem.replaceOwned(u8, a, text, "ztk::wasm::", prefix);
+        s = try std.mem.replaceOwned(u8, a, s, try std.fmt.allocPrint(a, "{s}utf8", .{prefix}), "ztk::wasm::utf8");
+        s = try std.mem.replaceOwned(u8, a, s, "namespace eval ztk::wasm {", try std.fmt.allocPrint(a, "namespace eval {s} {{", .{ns}));
+        _ = try it.eval(s);
+    }
+    _ = try it.callWords(&.{ .{ .str = "ztk::wasm::Add" }, .{ .str = frame }, .{ .str = ns } });
+    return ns;
 }
 
 test "rawUrl gives the raw file of a GitHub page" {

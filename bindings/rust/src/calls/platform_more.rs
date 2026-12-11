@@ -124,6 +124,54 @@ impl ShareSheet {
     }
 }
 
+/// A wasm app and where it runs (`ztk::wasm::run`): the frame of its root
+/// (`.` by default) and the compute limit of each call of the module.
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct WasmRun {
+    pub in: Option<String>,
+    pub compute: Option<i32>,
+}
+
+#[repr(C)]
+pub(crate) struct CWasmRun {
+    in: *const c_char,
+    set_compute: bool,
+    compute: i64,
+}
+
+impl WasmRun {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CWasmRun> {
+        let _ = u;
+        Ok(CWasmRun {
+            in: keep.opt(&self.in),
+            set_compute: self.compute.is_some(),
+            compute: self.compute.map_or(0, i64::from),
+        })
+    }
+}
+
+/// An id of a wasm app and the frame of the app (`ztk::wasm::widget -in`).
+/// A `None` field keeps its value.
+#[derive(Default, Clone, Debug)]
+pub struct WasmId {
+    pub in: Option<String>,
+}
+
+#[repr(C)]
+pub(crate) struct CWasmId {
+    in: *const c_char,
+}
+
+impl WasmId {
+    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<CWasmId> {
+        let _ = u;
+        Ok(CWasmId {
+            in: keep.opt(&self.in),
+        })
+    }
+}
+
 /// A file extension and its program entry.
 /// A `None` field keeps its value.
 #[derive(Default, Clone, Debug)]
@@ -257,11 +305,12 @@ impl Ztk {
     }
 
     /// Runs a wasm app from a file (ztk::wasm::run).
-    pub fn wasm_run(&self, file: &str) -> Result<()> {
+    pub fn wasm_run(&self, file: &str, o: WasmRun) -> Result<()> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let file = keep.arg(file);
-        check(u, unsafe { ztk_wasm_run(u, file) })
+        let c = o.c(u, &mut keep)?;
+        check(u, unsafe { ztk_wasm_run(u, file, &c) })
     }
 
     /// The view of the wasm app with the id (ztk::wasm::view).
@@ -276,13 +325,14 @@ impl Ztk {
     }
 
     /// The widget of the wasm app with the id (ztk::wasm::widget).
-    pub fn wasm_widget(&self, id: &str) -> Result<String> {
+    pub fn wasm_widget(&self, id: &str, o: WasmId) -> Result<String> {
         let u = ui_of(self.interp);
         let mut keep = Keep::new();
         let id = keep.arg(id);
+        let c = o.c(u, &mut keep)?;
         let mut out: *const u8 = std::ptr::null();
         let mut n = 0usize;
-        check(u, unsafe { ztk_wasm_widget(u, id, &mut out, &mut n) })?;
+        check(u, unsafe { ztk_wasm_widget(u, id, &c, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
@@ -322,9 +372,9 @@ extern "C" {
     fn ztk_drop_target_register(ui: *mut ZtkUi, w: u64, kinds: *const c_char) -> c_int;
     fn ztk_drop_target_unregister(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_wasm_item(ui: *mut ZtkUi, canvas: u64, id: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_wasm_run(ui: *mut ZtkUi, file: *const c_char) -> c_int;
+    fn ztk_wasm_run(ui: *mut ZtkUi, file: *const c_char, o: *const CWasmRun) -> c_int;
     fn ztk_wasm_view(ui: *mut ZtkUi, id: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
-    fn ztk_wasm_widget(ui: *mut ZtkUi, id: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_wasm_widget(ui: *mut ZtkUi, id: *const c_char, o: *const CWasmId, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_win_backdrop(ui: *mut ZtkUi, w: u64, kind: *const c_char) -> c_int;
     fn ztk_win_fileassoc_add(ui: *mut ZtkUi, extension: *const c_char, o: *const CFileAssoc) -> c_int;
     fn ztk_win_fileassoc_remove(ui: *mut ZtkUi, extension: *const c_char) -> c_int;

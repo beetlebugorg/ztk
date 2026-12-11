@@ -1050,7 +1050,7 @@ pub(crate) fn shape_of(op: u64) -> Option<(crate::batch::Res, usize)> {
         303 => (Res::None, 1),
         304 => (Res::None, 2),
         305 => (Res::None, 1),
-        306 => (Res::None, 1),
+        306 => (Res::None, 2),
         307 => (Res::None, 2),
         308 => (Res::None, 2),
         309 => (Res::None, 1),
@@ -1362,7 +1362,7 @@ pub(crate) fn shape_of(op: u64) -> Option<(crate::batch::Res, usize)> {
         615 => (Res::Text, 1),
         616 => (Res::Text, 2),
         617 => (Res::Text, 1),
-        618 => (Res::Text, 1),
+        618 => (Res::Text, 2),
         _ => return None,
     })
 }

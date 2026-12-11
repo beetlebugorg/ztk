@@ -264,7 +264,7 @@ var (
 	MacDockmenu               = ztk.MacDockmenu
 	ShareSheetShow            = ztk.ShareSheetShow
 	WasmItem                  = ztk.WasmItem
-	WasmRun                   = ztk.WasmRun
+	NewWasmRun                = ztk.NewWasmRun
 	WasmView                  = ztk.WasmView
 	WasmWidget                = ztk.WasmWidget
 	WinFileassocAdd           = ztk.WinFileassocAdd

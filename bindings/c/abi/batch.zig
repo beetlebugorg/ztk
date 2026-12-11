@@ -314,7 +314,7 @@ extern fn ztk_mac_titlebar(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_share_sheet_show(ui: *Ui, *const anyopaque) c_int;
 extern fn ztk_drop_target_register(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_drop_target_unregister(ui: *Ui, u64) c_int;
-extern fn ztk_wasm_run(ui: *Ui, *const anyopaque) c_int;
+extern fn ztk_wasm_run(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_win_backdrop(ui: *Ui, u64, *const anyopaque) c_int;
 extern fn ztk_win_fileassoc_add(ui: *Ui, *const anyopaque, *const anyopaque) c_int;
 extern fn ztk_win_fileassoc_remove(ui: *Ui, *const anyopaque) c_int;
@@ -626,7 +626,7 @@ extern fn ztk_android_textview_new(ui: *Ui, *const anyopaque, out: *[*]const u8,
 extern fn ztk_ios_tkscreen_new(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_wasm_item(ui: *Ui, u64, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 extern fn ztk_wasm_view(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
-extern fn ztk_wasm_widget(ui: *Ui, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
+extern fn ztk_wasm_widget(ui: *Ui, *const anyopaque, *const anyopaque, out: *[*]const u8, out_len: *usize) c_int;
 
 export fn ztk_batch(ui: *Ui, list: [*]const u64, len: usize, done: *usize) c_int {
     return ztk_batch_run(ui, list, len, done, null, 0);
@@ -2172,9 +2172,9 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 break :r ztk_drop_target_unregister(ui, a[0]);
             },
             306 => r: {
-                if (a.len < 1) return ui.fail(error.BadArgument);
-                i += 2;
-                break :r ztk_wasm_run(ui, @ptrFromInt(a[0]));
+                if (a.len < 2) return ui.fail(error.BadArgument);
+                i += 3;
+                break :r ztk_wasm_run(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]));
             },
             307 => r: {
                 if (a.len < 2) return ui.fail(error.BadArgument);
@@ -6870,14 +6870,14 @@ export fn ztk_batch_run(ui: *Ui, list: [*]const u64, len: usize, done: *usize, r
                 break :r rc;
             },
             618 => r: {
-                if (a.len < 2) return ui.fail(error.BadArgument);
-                i += 3;
-                const slot = a[1];
+                if (a.len < 3) return ui.fail(error.BadArgument);
+                i += 4;
+                const slot = a[2];
                 const res = results orelse return ui.fail(error.BadArgument);
                 if (slot >= n_results or n_results - slot < 2) return ui.fail(error.BadArgument);
                 var out: [*]const u8 = undefined;
                 var out_len: usize = 0;
-                const rc = ztk_wasm_widget(ui, @ptrFromInt(a[0]), &out, &out_len);
+                const rc = ztk_wasm_widget(ui, @ptrFromInt(a[0]), @ptrFromInt(a[1]), &out, &out_len);
                 if (rc == 0) {
                     const copy = ui.batchText(out[0..out_len]) catch return ui.fail(error.OutOfMemory);
                     res[slot] = @intFromPtr(copy.ptr);

@@ -44,4 +44,4 @@ The bindings for Rust, Go, and JavaScript are in their own repositories. Each bi
 
 - [Rust, Go, C, or JavaScript](../other-languages/README.md): set up a project, build, test, and bundle.
 - [ztk-rust](https://github.com/beetlebugorg/ztk-rust), [ztk-go](https://github.com/beetlebugorg/ztk-go), and [ztk-wasm-demos](https://github.com/beetlebugorg/ztk-wasm-demos): the bindings and the examples.
-- [`ztk::wasm::run`](../commands/wasm/run.md): run a module from a Tcl script.
+- [`ztk::wasm::run`](../commands/wasm/run.md): run a module from a Tcl script. With `-in FRAME`, a window holds several apps, each in its frame with its own memory, and `-compute` caps each call of a module.

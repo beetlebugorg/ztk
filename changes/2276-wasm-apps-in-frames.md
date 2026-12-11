@@ -1,0 +1,1 @@
+- `ztk::wasm::run -in FRAME` runs a WebAssembly app in a frame, so a window holds any count of apps, each with its own instance, memory, handles, and events. `-compute UNITS` caps each call of a module. `ztk::wasm::widget` and `ztk::wasm::item` take `-in FRAME` (ztk#759).
