@@ -43,6 +43,7 @@ const tree9 = @import("treeview_tree.zig");
 const sel9 = @import("treeview_sel.zig");
 const find9 = @import("treeview_find.zig");
 const tag9 = @import("treeview_tag.zig");
+const nav9 = @import("treeview_nav.zig");
 const focus = @import("../focus.zig");
 const bind = @import("../bind.zig");
 const path = @import("../path.zig");
@@ -326,7 +327,7 @@ fn optPx(w: *const Widget, comptime name: []const u8) ?i32 {
     return @min(px, max_style_px);
 }
 
-fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
+pub fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
     const slot = options.get(w, name);
     if (slot.set) return slot.text;
     inline for (specs) |sp| if (comptime std.mem.eql(u8, sp.name, name)) return sp.default;
@@ -349,7 +350,7 @@ fn hasWord(list: []const u8, word: []const u8) bool {
 
 /// The mode of `-selectmode`: 0 none, 1 one item (browse and single), 2
 /// more items (extended and multiple).
-fn selectMode(w: *const Widget) u8 {
+pub fn selectMode(w: *const Widget) u8 {
     const t = optText(w, "-selectmode");
     if (std.mem.eql(u8, t, "none")) return 0;
     if (std.mem.eql(u8, t, "browse") or std.mem.eql(u8, t, "single")) return 1;
@@ -544,7 +545,7 @@ fn indentOf(w: *Widget) i32 {
     return dims(w).style_indent orelse default_indent;
 }
 
-fn rowH(w: *Widget) i32 {
+pub fn rowH(w: *Widget) i32 {
     // `-rowheight` of the widget (Tk 9) comes before the style.
     if (optPx(w, "-rowheight")) |h| return h;
     // Tk clamps a `-rowheight` under 1 to 1 (TreeviewInitialize and
@@ -574,7 +575,7 @@ fn content(w: *Widget) geom.Rect {
 }
 
 /// The rows: the content under the heading row.
-fn rowsRect(w: *Widget) geom.Rect {
+pub fn rowsRect(w: *Widget) geom.Rect {
     const c = content(w);
     const hh = headH(w);
     return .{ .x = c.x, .y = c.y + hh, .w = c.w, .h = @max(c.h - hh, 0) };
@@ -673,7 +674,7 @@ fn depth(item: *const Item) i32 {
 }
 
 /// The rows in the order of the tree, for the end state.
-fn rows(w: *Widget, a: std.mem.Allocator) ![]*Item {
+pub fn rows(w: *Widget, a: std.mem.Allocator) ![]*Item {
     var out: std.ArrayList(*Item) = .empty;
     try walk(a, data(w).root, &out);
     return out.items;
@@ -1076,7 +1077,7 @@ pub fn setSel(w: *Widget, item: *Item, on: bool) void {
     repaint(w);
 }
 
-fn clearSel(w: *Widget) void {
+pub fn clearSel(w: *Widget) void {
     var iter = data(w).items.valueIterator();
     while (iter.next()) |v| setSel(w, v.*, false);
 }
@@ -1485,7 +1486,7 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     return .{ .x = r.x - xoff, .y = y, .w = totalWidth(w, cols), .h = rh };
 }
 
-fn see(w: *Widget, item: *Item) void {
+pub fn see(w: *Widget, item: *Item) void {
     const d = data(w);
     // `see` opens the ancestors of the item.
     var p = item.parent;
@@ -2159,6 +2160,14 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                         try toggle(w, item);
                         return Value.empty;
                     }
+                    if (it.tcl9() and nav9.cellMode(w)) if (h.col) |k| {
+                        try nav9.clickCell(w, it, .{ .item = item, .col = k }, switch (act) {
+                            .shift => .extend,
+                            .control => .toggle,
+                            else => .set,
+                        });
+                        return Value.empty;
+                    };
                     try choose(w, item, switch (act) {
                         .shift => .extend,
                         .control => .toggle,
@@ -2182,17 +2191,20 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
             const key = try it.str(argv[3]);
-            const extend = argv.len > 4;
+            const extend = argv.len > 4 and std.mem.eql(u8, try it.str(argv[4]), "extend");
+            // The last word is the state of the modifiers (%s).
+            const state: i64 = if (argv.len > 4) it.int(argv[argv.len - 1]) catch 0 else 0;
+            if (it.tcl9() and try nav9.key(w, it, key, state)) return Value.empty;
             try keynav(w, key, extend);
         },
     }
     return Value.empty;
 }
 
-const Choose = enum { set, extend, toggle };
+pub const Choose = enum { set, extend, toggle };
 
 /// A click on an item: the selection of the mode, the focus, and the anchor.
-fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
+pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
     const d = data(w);
     setFocus(w, item);
     const mode = selectMode(w);
@@ -2226,7 +2238,7 @@ fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
 
 /// Opens or closes an item, with `<<TreeviewOpen>>` before an open and
 /// `<<TreeviewClose>>` after a close, as the bindings of `wish` do.
-fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
+pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
     const d = data(w);
     const it = w.app.it;
     _ = d;
@@ -2332,14 +2344,14 @@ pub fn register(app: *App) !void {
         \\bind Treeview <B1-Motion> {::ztk::priv::treeview motion %W %x %y}
         \\bind Treeview <ButtonRelease-1> {::ztk::priv::treeview release %W %x %y}
         \\bind Treeview <Leave> {::ztk::priv::treeview leave %W}
-        \\bind Treeview <Key-Up> {::ztk::priv::treeview key %W up}
-        \\bind Treeview <Key-Down> {::ztk::priv::treeview key %W down}
-        \\bind Treeview <Shift-Key-Up> {::ztk::priv::treeview key %W up extend}
-        \\bind Treeview <Shift-Key-Down> {::ztk::priv::treeview key %W down extend}
-        \\bind Treeview <Key-Left> {::ztk::priv::treeview key %W left}
-        \\bind Treeview <Key-Right> {::ztk::priv::treeview key %W right}
-        \\bind Treeview <Key-Home> {::ztk::priv::treeview key %W home}
-        \\bind Treeview <Key-End> {::ztk::priv::treeview key %W end}
+        \\bind Treeview <Key-Up> {::ztk::priv::treeview key %W up %s}
+        \\bind Treeview <Key-Down> {::ztk::priv::treeview key %W down %s}
+        \\bind Treeview <Shift-Key-Up> {::ztk::priv::treeview key %W up extend %s}
+        \\bind Treeview <Shift-Key-Down> {::ztk::priv::treeview key %W down extend %s}
+        \\bind Treeview <Key-Left> {::ztk::priv::treeview key %W left %s}
+        \\bind Treeview <Key-Right> {::ztk::priv::treeview key %W right %s}
+        \\bind Treeview <Key-Home> {::ztk::priv::treeview key %W home %s}
+        \\bind Treeview <Key-End> {::ztk::priv::treeview key %W end %s}
         \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
         \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
         \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}

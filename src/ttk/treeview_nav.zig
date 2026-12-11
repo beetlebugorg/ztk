@@ -1,0 +1,189 @@
+//! The keys and the clicks of `ttk::treeview` in Tk 9.1.
+//!
+//! The keys move the focus in the shown rows. Up and Down go one row,
+//! Control-Up and Control-Down go to the first and the last row in the
+//! view, Home and End go to the first and the last sibling, and
+//! Control-Home and Control-End go to the first and the last row. A move
+//! selects the new focus. With Shift the focus stays, and the selection
+//! is the range from the anchor to the row of the move; Shift-Home and
+//! Shift-End reach the first and the last item of the top level.
+//!
+//! With `-selecttype cell` the same keys move the focus cell: Left and
+//! Right go one shown column, Home and End go to the first and the last
+//! column of the row, and Control-Home and Control-End to the first and
+//! the last cell. With Shift the selection is the rectangle from the
+//! anchor cell to the cell of the move. A click sets the focus cell, the
+//! anchor, and the selection; Shift extends the selection and Control
+//! toggles the cell.
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const widget = @import("../widget.zig");
+const num = @import("../base/num.zig");
+const tv = @import("treeview.zig");
+const sel9 = @import("treeview_sel.zig");
+
+const Widget = widget.Widget;
+const Item = tv.Item;
+const Cell = tv.Cell;
+
+const shift_mask = 1;
+const control_mask = 4;
+
+pub fn cellMode(w: *const Widget) bool {
+    return std.mem.eql(u8, tv.optText(w, "-selecttype"), "cell");
+}
+
+/// The first and the last row that the view shows whole.
+fn page(w: *Widget, n: usize) [2]usize {
+    const d = tv.data(w);
+    const h: i64 = @max(tv.rowH(w), 1);
+    const pos: i64 = num.pxRound(d.vy.pos);
+    const view: i64 = tv.rowsRect(w).h;
+    const first: usize = @intCast(@min(@max(@divFloor(pos + h - 1, h), 0), @as(i64, @intCast(n - 1))));
+    const last_i: i64 = @divFloor(pos + view, h) - 1;
+    const last: usize = @intCast(@min(@max(last_i, @as(i64, @intCast(first))), @as(i64, @intCast(n - 1))));
+    return .{ first, last };
+}
+
+/// The siblings of an item that show.
+fn sibling(item: *Item, last: bool) *Item {
+    const p = item.parent orelse return item;
+    var pick: ?*Item = null;
+    for (p.children.items) |c| {
+        if (c.hidden) continue;
+        if (!last and pick == null) pick = c;
+        if (last) pick = c;
+    }
+    return pick orelse item;
+}
+
+/// The first or the last item of the top level that shows.
+fn topItem(item: *Item, last: bool) *Item {
+    var top = item;
+    while (top.parent) |p| : (top = p) if (p.parent == null) break;
+    return sibling(top, last);
+}
+
+/// The row of a move from row `at`, or null for a key that does not move.
+fn target(w: *Widget, rs: []const *Item, at: usize, name: []const u8, ctrl: bool, shift: bool) ?usize {
+    const eq = std.mem.eql;
+    const n = rs.len;
+    if (eq(u8, name, "up")) return if (ctrl) page(w, n)[0] else if (at > 0) at - 1 else 0;
+    if (eq(u8, name, "down")) return if (ctrl) page(w, n)[1] else @min(at + 1, n - 1);
+    if (eq(u8, name, "home")) return if (ctrl) 0 else std.mem.indexOfScalar(*Item, rs, if (shift) topItem(rs[at], false) else sibling(rs[at], false)) orelse at;
+    if (eq(u8, name, "end")) return if (ctrl) n - 1 else std.mem.indexOfScalar(*Item, rs, if (shift) topItem(rs[at], true) else sibling(rs[at], true)) orelse at;
+    return null;
+}
+
+/// A key in Tcl 9. Gives false when the key works as in Tcl 8.6.
+pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Error!bool {
+    const ctrl = state & control_mask != 0;
+    const shift = state & shift_mask != 0;
+    if (cellMode(w)) return try cellKey(w, it, name, ctrl, shift);
+    const d = tv.data(w);
+    const eq = std.mem.eql;
+    if (eq(u8, name, "left") or eq(u8, name, "right")) return false;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const rs = try tv.rows(w, arena.allocator());
+    if (rs.len == 0) return true;
+    const cur = d.focus orelse {
+        tv.setFocus(w, rs[0]);
+        tv.see(w, rs[0]);
+        if (tv.selectMode(w) != 0) try tv.choose(w, rs[0], .set);
+        return true;
+    };
+    const at = std.mem.indexOfScalar(*Item, rs, cur) orelse return true;
+    const to = target(w, rs, at, name, ctrl, shift) orelse return false;
+    const item = rs[to];
+    tv.see(w, item);
+    if (shift and tv.selectMode(w) == 2) {
+        // The range from the anchor; the focus stays.
+        const from = (if (d.anchor) |an| std.mem.indexOfScalar(*Item, rs, an) else null) orelse at;
+        if (d.anchor == null) d.anchor = cur;
+        tv.clearSel(w);
+        for (rs[@min(from, to) .. @max(from, to) + 1]) |x| tv.setSel(w, x, true);
+        tv.repaint(w);
+        return true;
+    }
+    tv.setFocus(w, item);
+    if (tv.selectMode(w) != 0) try tv.choose(w, item, .set);
+    return true;
+}
+
+fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bool) ztcl.Error!bool {
+    const d = tv.data(w);
+    const eq = std.mem.eql;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const rs = try tv.rows(w, a);
+    const cols = try tv.shownCols(w, a);
+    if (rs.len == 0 or cols.len == 0) return true;
+    const fc: Cell = d.cell_focus orelse .{ .item = d.focus orelse rs[0], .col = cols[0] };
+    const row = std.mem.indexOfScalar(*Item, rs, fc.item) orelse return true;
+    const col = std.mem.indexOfScalar(usize, cols, fc.col) orelse 0;
+    var r = row;
+    var c = col;
+    if (eq(u8, name, "left")) {
+        c = if (col > 0) col - 1 else 0;
+    } else if (eq(u8, name, "right")) {
+        c = @min(col + 1, cols.len - 1);
+    } else if (eq(u8, name, "home")) {
+        c = 0;
+        if (ctrl) r = 0;
+    } else if (eq(u8, name, "end")) {
+        c = cols.len - 1;
+        if (ctrl) r = rs.len - 1;
+    } else if (eq(u8, name, "up")) {
+        r = if (ctrl) page(w, rs.len)[0] else if (row > 0) row - 1 else 0;
+    } else if (eq(u8, name, "down")) {
+        r = if (ctrl) page(w, rs.len)[1] else @min(row + 1, rs.len - 1);
+    } else return false;
+    const to: Cell = .{ .item = rs[r], .col = cols[c] };
+    tv.see(w, to.item);
+    if (shift and tv.selectMode(w) == 2) {
+        try selectRect(w, a, rs, cols, d.cell_anchor orelse fc, to);
+        return true;
+    }
+    try sel9.setCellFocus(w, it, to);
+    d.cell_anchor = to;
+    if (tv.selectMode(w) != 0) try sel9.selectCells(w, &.{to});
+    return true;
+}
+
+/// Selects the cells of the rectangle from one cell to another, in the
+/// shown rows and columns.
+fn selectRect(w: *Widget, a: std.mem.Allocator, rs: []const *Item, cols: []const usize, from: Cell, to: Cell) !void {
+    const r1 = std.mem.indexOfScalar(*Item, rs, from.item) orelse return;
+    const r2 = std.mem.indexOfScalar(*Item, rs, to.item) orelse return;
+    const c1 = std.mem.indexOfScalar(usize, cols, from.col) orelse return;
+    const c2 = std.mem.indexOfScalar(usize, cols, to.col) orelse return;
+    var out: std.ArrayList(Cell) = .empty;
+    for (rs[@min(r1, r2) .. @max(r1, r2) + 1]) |x| for (cols[@min(c1, c2) .. @max(c1, c2) + 1]) |k| try out.append(a, .{ .item = x, .col = k });
+    try sel9.selectCells(w, out.items);
+}
+
+pub const Click = enum { set, extend, toggle };
+
+/// A click on a cell with `-selecttype cell`.
+pub fn clickCell(w: *Widget, it: *ztcl.Interp, cell: Cell, how: Click) ztcl.Error!void {
+    const d = tv.data(w);
+    const mode = tv.selectMode(w);
+    if (how == .extend and mode == 2) if (d.cell_anchor) |an| {
+        var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        try selectRect(w, a, try tv.rows(w, a), try tv.shownCols(w, a), an, cell);
+        try sel9.setCellFocus(w, it, cell);
+        return;
+    };
+    try sel9.setCellFocus(w, it, cell);
+    d.cell_anchor = cell;
+    if (mode == 0) return;
+    if (how == .toggle and mode == 2) return try sel9.toggleCell(w, cell);
+    try sel9.selectCells(w, &.{cell});
+}
