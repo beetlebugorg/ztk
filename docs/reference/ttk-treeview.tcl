@@ -137,7 +137,7 @@ command ttk::treeview {
         dbname headingHeight
         dbclass Height
         summary {The height of the row of headings, or 0 for the height of the theme.}
-        description {A value above 0 sets the height of the row of headings in pixels.}
+        description {A value above 0 sets the height of the row of headings in pixels. With Tcl 9.1, a `-headingheight` above 0 of the style comes next, and `cget` gives the height of the last layout, also when the font and the padding of the style set it.}
         error {ttk::treeview .ttvhh2 -headingheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {ttk::treeview .ttvhh2 -headingheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
         example {
@@ -187,7 +187,7 @@ command ttk::treeview {
         dbname rowHeight
         dbclass Height
         summary {The height of each row, or 0 for the height of the style.}
-        description {A value above 0 sets the height of each row in pixels, in place of the `-rowheight` of the style.}
+        description {A value above 0 sets the height of each row in pixels, in place of the `-rowheight` of the style. With Tcl 9.1, a `-rowheight` of 0 in the style gives the height of the font and the padding, the `-padding` of the style Cell can make a row higher, and `cget` gives the height of the last layout.}
         error {ttk::treeview .ttvrh2 -rowheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {ttk::treeview .ttvrh2 -rowheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
         example {
@@ -791,7 +791,8 @@ command ttk::treeview {
             - `-minwidth`: the smallest width that a drag of the user or a stretch gives.
             - `-stretch`: a boolean, true when the column gets a share of the extra width of the widget.
             - `-anchor`: the place of the values in the cells, such as `w` or `e`.
-            - `-id`: the ID of the column, read-only.
+            - `-id`: the ID of the column, read-only. With Tcl 9.1 the tree column has the ID `#0`.
+            - `-separator` (Tcl 9.1): a boolean of Tk 9.1 for a separator after the column. ztk keeps the value and draws no separator. A negative `-width` or `-minwidth` comes back as it was set, and the column uses 0.
         }
         returns {A list of options and values, a value, or an empty string.}
         see {{ttk::treeview heading}}
@@ -799,7 +800,12 @@ command ttk::treeview {
             ttk::treeview .ttvcl -columns {size}
             .ttvcl column size -width 80 -anchor e
             .ttvcl column size
-        } {-width 80 -minwidth 20 -stretch 1 -anchor e -id size}
+        } {-width 80 -minwidth 20 -stretch 1 -anchor e -id size} -tcl 8.6
+        example {
+            ttk::treeview .ttvcl -columns {size}
+            .ttvcl column size -width 80 -anchor e
+            .ttvcl column size
+        } {-width 80 -minwidth 20 -stretch 1 -anchor e -id size -separator 0} -tcl 9.1
         example {
             ttk::treeview .ttvcl2 -columns {size}
             .ttvcl2 column #1 -id
@@ -819,12 +825,14 @@ command ttk::treeview {
             With no OPTION, gives a list of each heading option and its value. With one OPTION, gives its value. With pairs, sets the options. The heading options are these.
 
             - `-text`: the text of the heading.
-            - `-image`: an image of the heading.
+            - `-image`: an image of the heading. With Tcl 9.1 any name is accepted.
             - `-anchor`: the place of the text in the heading.
             - `-command`: a script that runs at the global level when the user clicks the heading, such as to sort the rows.
+            - `state`: the state words of the heading. With Tcl 9.1 each word must be a state name, with `!` before it or not.
         }
         returns {A list of options and values, a value, or an empty string.}
         see {{ttk::treeview column}}
+        error {ttk::treeview .ttvhd9 -columns {size}; .ttvhd9 heading size state bogus} {Invalid state name bogus} NONE -tcl 9.1
         example {
             ttk::treeview .ttvhd -columns {size}
             .ttvhd heading size -text Size

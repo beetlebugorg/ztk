@@ -110,6 +110,7 @@ const base: widget.Class = .{
     .init = init,
     .deinit = deinit,
     .configured = configured,
+    .cget_value = cgetValue,
     .measure = measure,
     .paint = paintTree,
     .pan = pan,
@@ -168,6 +169,12 @@ const Column = struct {
     minwidth: i32 = 20,
     stretch: bool = true,
     anchor: options.Anchor = .w,
+    /// `-separator` of Tk 9.1.
+    separator: bool = false,
+    /// A negative `-width` or `-minwidth` that Tk 9.1 gives back as it
+    /// was set; the column uses 0.
+    width_given: ?i32 = null,
+    minwidth_given: ?i32 = null,
     /// The heading.
     h_text: []u8 = &.{},
     h_image: []u8 = &.{},
@@ -238,6 +245,13 @@ pub const Data = struct {
     dim_ok: bool = false,
     dim_gen: u32 = 0,
     style_rowheight: ?i32 = null,
+    style_headingheight: ?i32 = null,
+    /// The top and the bottom `-padding` of the style Cell (Tk 9.1).
+    cell_pad_v: i32 = 0,
+    /// The row and the heading heights of the last sync, which `cget`
+    /// gives in Tk 9.1 until the next layout.
+    synced_rowh: ?i32 = null,
+    synced_headh: ?i32 = null,
     style_indent: ?i32 = null,
 };
 
@@ -524,12 +538,40 @@ fn styleDistance(w: *Widget, opt: []const u8) ?i32 {
     return std.math.clamp(px, -max_style_px, max_style_px);
 }
 
+/// The top and the bottom `-padding` of the style Cell in Tcl 9: one to
+/// four distances, left top right bottom as in Tk.
+fn cellPadV(w: *Widget) i32 {
+    if (!w.app.it.tcl9()) return 0;
+    const v = (ttk_style.lookup(w.app, "Cell", "-padding", 0) catch return 0) orelse return 0;
+    const it = w.app.it;
+    const words = it.list(.{ .str = v }) catch return 0;
+    var px: [4]i32 = .{ 0, 0, 0, 0 };
+    for (words, 0..) |x, i| {
+        if (i >= 4) break;
+        px[i] = options.parsePixels(it.str(x) catch return 0, w.app.scaling) orelse return 0;
+    }
+    const top = switch (words.len) {
+        0 => 0,
+        1 => px[0],
+        else => px[1],
+    };
+    const bottom = switch (words.len) {
+        0 => 0,
+        1 => px[0],
+        2, 3 => px[1],
+        else => px[3],
+    };
+    return std.math.clamp(top + bottom, 0, max_style_px);
+}
+
 /// Reads `-rowheight` and `-indent` of the style again when a setting,
 /// the theme, or `-style` changed since the last read.
 fn dims(w: *Widget) *const Data {
     const d = data(w);
     if (d.dim_ok and d.dim_gen == w.app.ttk.gen) return d;
     d.style_rowheight = styleDistance(w, "-rowheight");
+    d.style_headingheight = styleDistance(w, "-headingheight");
+    d.cell_pad_v = cellPadV(w);
     d.style_indent = styleDistance(w, "-indent");
     d.dim_gen = w.app.ttk.gen;
     d.dim_ok = true;
@@ -550,15 +592,37 @@ pub fn rowH(w: *Widget) i32 {
     if (optPx(w, "-rowheight")) |h| return h;
     // Tk clamps a `-rowheight` under 1 to 1 (TreeviewInitialize and
     // TreeviewGetLayout of generic/ttk/ttkTreeview.c).
-    if (dims(w).style_rowheight) |h| return @max(h, 1);
+    // In Tk 9.1 a `-rowheight` of 0 in the style gives the height of the
+    // font and the padding.
+    if (dims(w).style_rowheight) |h| if (h > 0 or !w.app.it.tcl9()) return @max(h, 1);
     const st = itemStyle(w);
-    // `min-height` of the part `item`: the rows of a touch screen.
-    return @max(paint.lineHeight(w.app, w.style.font) + st.padding.top + st.padding.bottom, st.min_height, 1);
+    const line = paint.lineHeight(w.app, w.style.font);
+    // `min-height` of the part `item`: the rows of a touch screen. In Tk
+    // 9.1 the padding of the style Cell can make a row higher.
+    return @max(line + st.padding.top + st.padding.bottom, line + dims(w).cell_pad_v, st.min_height, 1);
+}
+
+/// In Tk 9.1 `cget -rowheight` and `cget -headingheight` give the
+/// height of the last layout, also when the font or the style sets it.
+fn cgetValue(w: *Widget, name: []const u8) ?Value {
+    if (!w.app.it.tcl9()) return null;
+    const d = data(w);
+    if (std.mem.eql(u8, name, "-rowheight")) return .{ .int = d.synced_rowh orelse rowH(w) };
+    if (std.mem.eql(u8, name, "-headingheight")) return .{ .int = d.synced_headh orelse headHeight(w) };
+    return null;
 }
 
 fn headH(w: *Widget) i32 {
     if (!showHeadings(w)) return 0;
+    return headHeight(w);
+}
+
+/// The height of the heading row, also when it does not show. In Tk 9.1
+/// a `-headingheight` of the style over 0 comes after the one of the
+/// widget.
+fn headHeight(w: *Widget) i32 {
     if (optPx(w, "-headingheight")) |h| return h;
+    if (w.app.it.tcl9()) if (dims(w).style_headingheight) |h| if (h > 0) return h;
     const st = headingStyle(w);
     return paint.lineHeight(w.app, st.font) + st.padding.top + st.padding.bottom;
 }
@@ -703,7 +767,10 @@ fn sync(w: *Widget) void {
     const all = rows(w, arena.allocator()) catch return;
     const n = all.len;
     const r = rowsRect(w);
-    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rowH(w)), @floatFromInt(r.h));
+    const rh = rowH(w);
+    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rh), @floatFromInt(r.h));
+    d.synced_rowh = rh;
+    d.synced_headh = headHeight(w);
     stretch(w);
     const cols = shownCols(w, arena.allocator()) catch &.{};
     d.vx.setSize(@floatFromInt(totalWidth(w, cols)), @floatFromInt(r.w));
@@ -801,6 +868,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{n});
         const v = try it.str(args[i + 1]);
         if (eq(u8, n, "-image")) {
+            if (v.len > 0) @import("../tkicons.zig").ensure(w.app, v);
             if (v.len > 0 and w.app.images.find(v) == null) return it.fail("image \"{s}\" {s}", .{ v, if (it.tcl9()) "does not exist" else "doesn't exist" });
         } else if (eq(u8, n, "-values") or eq(u8, n, "-tags")) {
             _ = try it.list(args[i + 1]);
@@ -1339,7 +1407,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
         copy.id = @constCast("#0");
         cv = copy;
     }
-    const names: []const []const u8 = if (heading) &.{ "-text", "-image", "-anchor", "-command", "state" } else &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id" };
+    const names: []const []const u8 = if (heading) &.{ "-text", "-image", "-anchor", "-command", "state" } else if (it.tcl9()) &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id", "-separator" } else &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id" };
     const valueOf = struct {
         fn f(al: std.mem.Allocator, col: *const Column, h: bool, i: usize) !Value {
             if (h) return switch (i) {
@@ -1351,11 +1419,12 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
             };
             _ = al;
             return switch (i) {
-                0 => .{ .int = col.width },
-                1 => .{ .int = col.minwidth },
+                0 => .{ .int = col.width_given orelse col.width },
+                1 => .{ .int = col.minwidth_given orelse col.minwidth },
                 2 => .{ .int = @intFromBool(col.stretch) },
                 3 => .{ .str = @tagName(col.anchor) },
-                else => .{ .str = col.id },
+                4 => .{ .str = col.id },
+                else => .{ .int = @intFromBool(col.separator) },
             };
         }
     }.f;
@@ -1377,7 +1446,9 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
             if (heading) switch (n) {
                 0 => if (apply) setOwned(w.app.gpa, &c.h_text, v) catch return error.OutOfMemory,
                 1 => {
-                    if (v.len > 0 and w.app.images.find(v) == null) return it.fail("image \"{s}\" doesn't exist", .{v});
+                    // Tk 9.1 takes the name of any image here.
+                    if (v.len > 0) @import("../tkicons.zig").ensure(w.app, v);
+                    if (v.len > 0 and !it.tcl9() and w.app.images.find(v) == null) return it.fail("image \"{s}\" doesn't exist", .{v});
                     if (apply) setOwned(w.app.gpa, &c.h_image, v) catch return error.OutOfMemory;
                 },
                 2 => {
@@ -1385,12 +1456,29 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                     if (apply) c.h_anchor = an;
                 },
                 3 => if (apply) setOwned(w.app.gpa, &c.h_command, v) catch return error.OutOfMemory,
-                else => if (apply) setOwned(w.app.gpa, &c.h_state, v) catch return error.OutOfMemory,
+                else => {
+                    // Tk 9.1 checks each name of the state.
+                    if (it.tcl9()) for (try it.list(.{ .str = v })) |x| {
+                        const sw = try it.str(x);
+                        const bare = if (sw.len > 0 and sw[0] == '!') sw[1..] else sw;
+                        for (ttk_style.state_names) |sn| {
+                            if (std.mem.eql(u8, sn, bare)) break;
+                        } else return it.fail("Invalid state name {s}", .{bare});
+                    };
+                    if (apply) setOwned(w.app.gpa, &c.h_state, v) catch return error.OutOfMemory;
+                },
             } else switch (n) {
                 0, 1 => {
                     const px = options.parsePixels(v, w.app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{v});
                     if (apply) {
-                        if (n == 0) c.width = @max(px, 0) else c.minwidth = @max(px, 0);
+                        const given: ?i32 = if (px < 0 and it.tcl9()) @intCast(@max(px, std.math.minInt(i32))) else null;
+                        if (n == 0) {
+                            c.width = @max(px, 0);
+                            c.width_given = given;
+                        } else {
+                            c.minwidth = @max(px, 0);
+                            c.minwidth_given = given;
+                        }
                     }
                 },
                 2 => {
@@ -1404,7 +1492,11 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                     const an = try parseAnchor(it, v);
                     if (apply) c.anchor = an;
                 },
-                else => return it.fail("Attempt to change read-only option", .{}),
+                4 => return it.fail("Attempt to change read-only option", .{}),
+                else => {
+                    const b = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+                    if (apply) c.separator = b;
+                },
             }
         }
     }

@@ -438,6 +438,9 @@ pub const Class = struct {
     created: ?*const fn (w: *Widget) ztcl.Error!void = null,
     /// Runs after `apply` changed options. `changed` has the spec indexes.
     configured: ?*const fn (w: *Widget, changed: []const usize) ztcl.Error!void = null,
+    /// The value that `cget` gives for an option, when it differs from
+    /// the stored text; null gives the stored text.
+    cget_value: ?*const fn (w: *Widget, name: []const u8) ?ztcl.Value = null,
     /// A widget subcommand other than `configure` and `cget`. It returns
     /// null when the class does not have the subcommand.
     subcommand: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value = null,
@@ -646,7 +649,8 @@ pub fn widgetCommand(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.int
 /// put `Horizontal.` or `Vertical.` of `-orient` before it, as
 /// ttk_widget.n and the tests of Tk 9.1 show.
 fn ttkStyleName(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.Value {
-    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} style\"", .{w.path});
+    // Tk 9.1 gives the usage of an empty list of arguments: a space at the end.
+    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} style \"", .{w.path});
     const set = if (options.maybe(w, "-style")) |o| o.text else "";
     const base = if (set.len > 0) set else w.tk_class;
     const oriented = for ([_][]const u8{ "TScale", "TProgressbar", "TScrollbar" }) |n| {

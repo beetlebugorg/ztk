@@ -665,6 +665,7 @@ fn load(app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn changed(app: *App) void {
+    @import("ttk/style.zig").fontChanged(app);
     app.styles.generation += 1;
     app.requestFrame();
     // Each widget gets `<<TkWorldChanged>>` with `FontChanged` once the app
