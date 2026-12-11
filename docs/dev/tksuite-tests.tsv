@@ -1281,7 +1281,7 @@ canvText.test	pass	canvText-14.6
 canvText.test	pass	canvText-14.7	
 canvText.test	pass	canvText-15.1	
 canvText.test	pass	canvText-16.1	
-canvText.test	fail	canvText-17.1	code 0/0,2: findfont dup length dict begin   { 1 index /FID ne { def } { pop pop } ifelse } forall   /Encoding ISOLatin1Encoding def currentdict end   / | want: ok
+canvText.test	pass	canvText-17.1	
 canvText.test	pass	canvText-18.1	
 canvText.test	pass	canvText-19.1	
 canvText.test	pass	canvText-20.1	
@@ -1436,12 +1436,7 @@ choosedir.test	pass	choosedir-1.5.1
 choosedir.test	skip	choosedir-1.5.2	aqua
 choosedir.test	pass	choosedir-1.6	
 choosedir.test	pass	choosedir-2.1	
-choosedir.test	pass	choosedir-3.1	
-choosedir.test	pass	choosedir-3.2	
-choosedir.test	pass	choosedir-4.1	
-choosedir.test	pass	choosedir-4.2	
-choosedir.test	pass	choosedir-4.3	
-choosedir.test	pass	choosedir-5.1	
+choosedir.test	blocked	*	6: exit 1
 clipboard.test	pass	clipboard-1.1	
 clipboard.test	pass	clipboard-1.2	
 clipboard.test	pass	clipboard-1.3	
@@ -2421,7 +2416,7 @@ font.test	skip	font-21.2	win
 font.test	skip	font-21.3	win
 font.test	skip	font-21.4	win
 font.test	pass	font-21.5	
-font.test	fail	font-21.6	code 0/0,2: size /Name ztkFont: the font with the Latin-1 encoding /ztkFont { | want: NewCenturySchlbk-Roman
+font.test	fail	font-21.6	code 0/0,2: Helvetica | want: NewCenturySchlbk-Roman
 font.test	pass	font-21.7	
 font.test	pass	font-21.8	
 font.test	pass	font-21.9	
@@ -2546,7 +2541,7 @@ font.test	pass	font-31.4
 font.test	pass	font-31.5	
 font.test	pass	font-31.6	
 font.test	pass	font-31.7	
-font.test	fail	font-32.1	code 0/0,2: (qwertyuiopasdfghjklzxcvbnm1234qwertyuiopasdfghjklzxcvbnm) 0 13 0 ztkShow (qwertyuiopasdfghjklzxcvbnm1234qwertyuiopasdfghjklzxcvbnm) 0 30 0  | want: (qwertyuiopasdfghjklzxcvbnm1234qwertyuiopasdfghjklzxcvbnm)] [(qwertyuiopasdfghjklzxcvbnm1234qwertyuiopasdfghjklzxcvbnm)] [()] [()] [()] [()
+font.test	pass	font-32.1	
 font.test	pass	font-33.1	
 font.test	pass	font-34.1	
 font.test	pass	font-34.2	
@@ -2620,16 +2615,16 @@ fontchooser.test	pass	fontchooser-1.6
 fontchooser.test	pass	fontchooser-1.7	
 fontchooser.test	pass	fontchooser-1.8	
 fontchooser.test	pass	fontchooser-1.9	
-fontchooser.test	skip	fontchooser-2.0	scriptImpl
-fontchooser.test	skip	fontchooser-2.1	scriptImpl
-fontchooser.test	skip	fontchooser-3.0	scriptImpl
-fontchooser.test	skip	fontchooser-3.1	scriptImpl
-fontchooser.test	skip	fontchooser-4.0	scriptImpl
-fontchooser.test	skip	fontchooser-4.1	scriptImpl
-fontchooser.test	skip	fontchooser-4.2	scriptImpl
-fontchooser.test	skip	fontchooser-4.3	scriptImpl
-fontchooser.test	skip	fontchooser-4.4	scriptImpl
-fontchooser.test	skip	fontchooser-5.1	scriptImpl
+fontchooser.test	pass	fontchooser-2.0	
+fontchooser.test	pass	fontchooser-2.1	
+fontchooser.test	pass	fontchooser-3.0	
+fontchooser.test	pass	fontchooser-3.1	
+fontchooser.test	pass	fontchooser-4.0	
+fontchooser.test	pass	fontchooser-4.1	
+fontchooser.test	pass	fontchooser-4.2	
+fontchooser.test	pass	fontchooser-4.3	
+fontchooser.test	pass	fontchooser-4.4	
+fontchooser.test	pass	fontchooser-5.1	
 frame.test	pass	frame-1.1	
 frame.test	pass	frame-1.2	
 frame.test	pass	frame-1.3	
@@ -4203,7 +4198,7 @@ menu.test	pass	menu-16.15
 menu.test	pass	menu-16.16	
 menu.test	pass	menu-16.17	
 menu.test	pass	menu-16.18	
-menu.test	fail	menu-16.19	code 0/0,2: 0 {} {} | want: 0 .#menubar.#menubar#test.#menubar#test#cascade {}
+menu.test	pass	menu-16.19	
 menu.test	pass	menu-17.1	
 menu.test	pass	menu-17.2	
 menu.test	pass	menu-17.3	
@@ -4284,7 +4279,7 @@ menu.test	pass	menu-32.5
 menu.test	pass	menu-32.6	
 menu.test	pass	menu-32.7	
 menu.test	pass	menu-32.8	
-menu.test	fail	menu-32.9	code 1/0,2: invalid command name ".#menubar.#menubar#test" | want: .menubar.cascade .#menubar.#menubar#test.#menubar#cascade .menubar.cascade .#menubar.#menubar#test.#menubar#cascade
+menu.test	pass	menu-32.9	
 menu.test	pass	menu-33.1	
 menu.test	skip	menu-34.1	altDisplay
 menu.test	pass	menu-35.1	
@@ -7381,9 +7376,9 @@ textDisp.test	pass	textDisp-5.2
 textDisp.test	pass	textDisp-6.1	
 textDisp.test	pass	textDisp-6.2	
 textDisp.test	pass	textDisp-6.3	
-textDisp.test	fail	textDisp-6.4	code 0/0,2: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20} | want: {2.0 2.20 2.40 2.60 4.0 4.20} {2.0 2.20 2.40 2.60 4.0 4.20 6.0}
-textDisp.test	fail	textDisp-6.5	code 0/0,2: {1.0 9.0 10.0} {1.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 9.0 10.0}
-textDisp.test	fail	textDisp-6.6	code 0/0,2: {1.0 9.0 10.0} {1.0 6.0 7.0 8.0 9.0 10.0} | want: {1.0 9.0 10.0} {1.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0}
+textDisp.test	pass	textDisp-6.4	
+textDisp.test	pass	textDisp-6.5	
+textDisp.test	pass	textDisp-6.6	
 textDisp.test	pass	textDisp-6.7	
 textDisp.test	pass	textDisp-6.8	
 textDisp.test	pass	textDisp-6.9	
@@ -7407,7 +7402,7 @@ textDisp.test	pass	textDisp-8.8
 textDisp.test	pass	textDisp-8.9	
 textDisp.test	pass	textDisp-8.10	
 textDisp.test	pass	textDisp-8.11	
-textDisp.test	fail	textDisp-8.12	code 0/0,2: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} 3.0 | want: {8.0 9.0} {8.0 12.0} {8.0 12.0} {3.0 8.0} {3.0 4.0}
+textDisp.test	pass	textDisp-8.12	
 textDisp.test	pass	textDisp-8.13	
 textDisp.test	pass	textDisp-9.1	
 textDisp.test	pass	textDisp-9.2	
@@ -7419,7 +7414,7 @@ textDisp.test	pass	textDisp-9.7
 textDisp.test	pass	textDisp-9.8	
 textDisp.test	pass	textDisp-9.9	
 textDisp.test	pass	textDisp-9.10	
-textDisp.test	fail	textDisp-9.11	code 0/0,2: borders 1.0 2.0 2.20 3.0 3.20 4.0 eof | want: 
+textDisp.test	pass	textDisp-9.11	
 textDisp.test	pass	textDisp-9.12	
 textDisp.test	pass	textDisp-9.13	
 textDisp.test	pass	textDisp-9.14	
@@ -7542,7 +7537,7 @@ textDisp.test	pass	textDisp-17.6
 textDisp.test	pass	textDisp-17.7	
 textDisp.test	pass	textDisp-17.8	
 textDisp.test	pass	textDisp-17.9	
-textDisp.test	fail	textDisp-17.10	code 0/0,2: result: {9.21 5.0} - expected: {9.21 8.0} | want: 1
+textDisp.test	pass	textDisp-17.10	
 textDisp.test	pass	textDisp-18.1	
 textDisp.test	pass	textDisp-18.2	
 textDisp.test	pass	textDisp-18.3	
@@ -7585,7 +7580,7 @@ textDisp.test	pass	textDisp-19.11.18
 textDisp.test	pass	textDisp-19.11.19	
 textDisp.test	pass	textDisp-19.11.20	
 textDisp.test	pass	textDisp-19.11.21	
-textDisp.test	fail	textDisp-19.11.22	code 0/0,2: 17.0 16.39 1.0 5.0 16.79 1.0 | want: 17.0 16.39 1.0 5.0 17.0 1.0
+textDisp.test	pass	textDisp-19.11.22	
 textDisp.test	pass	textDisp-19.11.23	
 textDisp.test	pass	textDisp-19.11.24	
 textDisp.test	pass	textDisp-19.12	
@@ -7682,13 +7677,13 @@ textDisp.test	pass	textDisp-27.10
 textDisp.test	pass	textDisp-27.11	
 textDisp.test	pass	textDisp-28.1	
 textDisp.test	pass	textDisp-29.1	
-textDisp.test	fail	textDisp-29.2	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+22 {5 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
+textDisp.test	fail	textDisp-29.2	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+19 {5 69 7 14}} - expected: {{0.023333333333333334 0.49} 300x50+-2+19 {5 69 7 14}} | want: 1
 textDisp.test	pass	textDisp-29.2.1	
-textDisp.test	fail	textDisp-29.2.2	code 0/0,2: result: {{0.04666666666666667 0.5133333333333333} 300x50+-8+22 {}} - expected: {{0.04666666666666667 0.5133333333333333} 300x50+-9+22 {}} | want: 1
-textDisp.test	fail	textDisp-29.2.3	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+22 {5 72 7 17}} - expected: {{0.023333333333333334 0.49} 300x50+-2+22 {5 72 7 17}} | want: 1
-textDisp.test	fail	textDisp-29.2.4	code 0/0,2: result: {{0.056666666666666664 0.5233333333333333} 300x50+-11+22 {}} - expected: {{0.056666666666666664 0.5233333333333333} 300x50+-12+22 {} | want: 1
+textDisp.test	fail	textDisp-29.2.2	code 0/0,2: result: {{0.04666666666666667 0.5133333333333333} 300x50+-8+19 {}} - expected: {{0.04666666666666667 0.5133333333333333} 300x50+-9+19 {}} | want: 1
+textDisp.test	fail	textDisp-29.2.3	code 0/0,2: result: {{0.023333333333333334 0.49} 300x50+-1+19 {5 69 7 14}} - expected: {{0.023333333333333334 0.49} 300x50+-2+19 {5 69 7 14}} | want: 1
+textDisp.test	fail	textDisp-29.2.4	code 0/0,2: result: {{0.056666666666666664 0.5233333333333333} 300x50+-11+19 {}} - expected: {{0.056666666666666664 0.5233333333333333} 300x50+-12+19 {} | want: 1
 textDisp.test	pass	textDisp-29.2.5	
-textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.5333333333333333 1.0} 300x50+-141+22 {}} - expected: {{0.5333333333333333 1.0} 300x50+-155+22 {}} | want: 1
+textDisp.test	fail	textDisp-29.3	code 0/0,2: result: {{0.5333333333333333 1.0} 300x50+-141+19 {}} - expected: {{0.5333333333333333 1.0} 300x50+-155+19 {}} | want: 1
 textDisp.test	pass	textDisp-30.1	
 textDisp.test	pass	textDisp-30.2	
 textDisp.test	pass	textDisp-31.1	
@@ -8370,12 +8365,12 @@ unixFont.test	pass	unixfont-1.1
 unixFont.test	fail	unixfont-1.2	code 0/0,2: 7 | want: 6
 unixFont.test	pass	unixfont-2.1	
 unixFont.test	fail	unixfont-2.2	code 0/0,2: Times Times Times | want: times times times
-unixFont.test	fail	unixfont-2.3	code 0/0,2: Courier {JetBrains Mono} Courier | want: courier courier courier
+unixFont.test	fail	unixfont-2.3	code 0/0,2: Courier Courier Courier | want: courier courier courier
 unixFont.test	fail	unixfont-2.4	code 0/0,2: Helvetica Helvetica Helvetica | want: helvetica helvetica helvetica
 unixFont.test	pass	unixfont-2.5	
-unixFont.test	fail	unixfont-2.6	code 0/0,2: JetBrains Mono | want: fixed
+unixFont.test	fail	unixfont-2.6	code 0/0,2: Courier | want: fixed
 unixFont.test	pass	unixfont-2.7	
-unixFont.test	fail	unixfont-2.8	code 0/0,2: JetBrains Mono | want: fixed
+unixFont.test	fail	unixfont-2.8	code 0/0,2: Courier | want: fixed
 unixFont.test	fail	unixfont-2.9	code 0/0,2: Courier | want: courier
 unixFont.test	pass	unixfont-2.10	
 unixFont.test	pass	unixfont-2.11	
@@ -8392,7 +8387,7 @@ unixFont.test	pass	unixfont-5.8
 unixFont.test	pass	unixfont-5.9	
 unixFont.test	pass	unixfont-5.10	
 unixFont.test	pass	unixfont-5.11	
-unixFont.test	fail	unixfont-5.12	code 0/0,2: 21 34 | want: 42 34
+unixFont.test	fail	unixfont-5.12	code 0/0,2: 21 28 | want: 42 28
 unixFont.test	pass	unixfont-6.1	
 unixFont.test	pass	unixfont-6.2	
 unixFont.test	pass	unixfont-6.3	
@@ -9658,8 +9653,8 @@ ttk/combobox.test	pass	combobox-2.6
 ttk/combobox.test	pass	combobox-2.7	
 ttk/combobox.test	pass	combobox-2.8	
 ttk/combobox.test	pass	combobox-2.end	
-ttk/combobox.test	fail	combobox-3	code 1/0,2: invalid command name "ttk::combobox::Post" | want: 25
-ttk/combobox.test	fail	combobox-1890211	code 1/0,2: invalid command name "ttk::combobox::Post" | want: Start 0 {} Post 1 {} Select 0 b Event 0 b
+ttk/combobox.test	pass	combobox-3	
+ttk/combobox.test	pass	combobox-1890211	
 ttk/entry.test	pass	entry-1.1	
 ttk/entry.test	pass	entry-1.2	
 ttk/entry.test	pass	entry-1.3	
