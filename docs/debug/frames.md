@@ -86,7 +86,7 @@ The times of this page came from a ReleaseFast build of `ztk` on 2026-11-30, on 
 
 ## Notes
 
-- The table comes at the exit of the event loop: `--exit-after-frames`, or the close of the last window. The command `exit` ends the app before the table.
+- The table comes at the exit of the event loop: `--exit-after-frames`, the close of the last window, or a SIGTERM or SIGINT on Linux and macOS (as from `systemctl stop` or Ctrl-C). A third signal ends the app at once. The command `exit` ends the app before the table.
 - `tclsh tools/resize-frame.tcl` and `tclsh tools/flex-resize.tcl` of the repository time 300 resizes of a real window on a private X server with the same stats.
 - For the widgets that drew again in each frame, use a trace with the kind `frame` ([Traces](trace.md)).
 

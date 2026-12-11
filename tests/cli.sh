@@ -47,6 +47,9 @@ check "syntax error status" "$code" "1"
 case "$out" in *close-bracket*) echo "ok: the syntax error is printed" ;; *) echo "FAIL: no syntax error: $out"; fail=1 ;; esac
 out="$(ZTK_FRAME_STATS=1 $cap "$ztk" --headless --exit-after-frames 3 "$root/tests/scripts/smoke.tcl" 2>&1)"
 case "$out" in *"frames: 3"*"paint: count 3"*) echo "ok: the frame statistics" ;; *) echo "FAIL: no statistics: $out"; fail=1 ;; esac
+printf 'label .l; pack .l\nproc tick {} { .l configure -text [incr ::n]; after 50 tick }\ntick\n' >"$work/term.tcl"
+out="$(ZTK_FRAME_STATS=1 $cap timeout -s TERM 2 "$ztk" --headless "$work/term.tcl" 2>&1)"
+case "$out" in *"paint: count"*) echo "ok: the frame statistics after a SIGTERM" ;; *) echo "FAIL: no statistics after a SIGTERM: $out"; fail=1 ;; esac
 echo 'exit 3' >"$work/exit.tcl"
 $cap "$ztk" --headless "$work/exit.tcl" >/dev/null 2>&1; check "exit status" "$?" "3"
 printf 'set f [open out.txt w]; puts $f hi; close $f; set f [open out.txt]; puts [read -nonewline $f]; close $f\n' >"$work/f.tcl"

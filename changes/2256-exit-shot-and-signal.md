@@ -1,0 +1,1 @@
+- **The screenshot at exit and the frame table at a signal** (#2256, #2257) `--screenshot` writes its file again when the script calls `exit`. With `ZTK_FRAME_STATS`, a SIGTERM or SIGINT ends the event loop as at the close of the last window, so the table prints.

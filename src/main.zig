@@ -613,12 +613,7 @@ fn exitNow(code: u8) noreturn {
     // The end of mainHost prints the frames line and writes the picture
     // before it calls exitNow for a status. Here the draws stop first, as
     // at the end of mainHost, so the count includes the last frame.
-    if (!shot_done) {
-        writeScreenshot();
-        if (shot_frames) if (shot_app) |app| {
-            if (exit_err) |e| e.print("frames: {d}\n", .{app.frames}) catch {};
-        };
-    }
+    finishShot();
     if (exit_out) |o| o.flush() catch {};
     if (exit_err) |e| e.flush() catch {};
     // `exit` skips the defers of main, so the console goes back here,
@@ -626,6 +621,63 @@ fn exitNow(code: u8) noreturn {
     ztk.console.restoreNow();
     if (exit_display) |d| d.close();
     std.process.exit(code);
+}
+
+/// Writes the picture of `--screenshot` and the `frames: N` line once.
+/// `exit` calls it before it destroys the windows (`App.before_exit`),
+/// and `exitNow` calls it after.
+fn finishShot() void {
+    if (shot_done) return;
+    writeScreenshot();
+    if (shot_frames) if (shot_app) |app| {
+        if (exit_err) |e| e.print("frames: {d}\n", .{app.frames}) catch {};
+    };
+}
+
+/// The app that a stop signal ends, for `watchStop`. Null after the end
+/// of the app.
+var stop_app: std.atomic.Value(?*ztk.App) = .init(null);
+/// Set by `onStopSignal`.
+var stop_flag: std.atomic.Value(bool) = .init(false);
+
+/// The count of stop signals.
+var stop_count: std.atomic.Value(u8) = .init(0);
+
+/// SIGTERM and SIGINT with `ZTK_FRAME_STATS`: the event loop ends as at
+/// the close of the last window, so the table of the frames prints. The
+/// handler only sets a flag. `watchStop` wakes the loop. A tool such as
+/// `timeout` sends a signal to the process and to its group, so the
+/// second signal also only sets the flag. The third ends the process.
+fn onStopSignal(sig: std.posix.SIG) callconv(.c) void {
+    stop_flag.store(true, .release);
+    if (stop_count.fetchAdd(1, .monotonic) < 2) return;
+    const code: u8 = @intCast(128 + @backingInt(sig));
+    if (comptime builtin.os.tag == .linux) std.os.linux.exit_group(code) else std.c._exit(code);
+}
+
+/// Wakes the wait of the main thread after a stop signal. A signal
+/// handler cannot call the wake of each backend safely, so this thread
+/// looks at the flag each 20 ms.
+fn watchStop(io: Io) void {
+    while (!stop_flag.load(.acquire)) Io.sleep(io, .fromMilliseconds(20), .awake) catch {};
+    const app = stop_app.load(.acquire) orelse return;
+    app.stop_signal.store(true, .release);
+    app.platform.wake();
+}
+
+/// Installs `onStopSignal` for SIGTERM and SIGINT on Linux and macOS.
+fn stopOnSignal(app: *ztk.App, io: Io) void {
+    if (comptime !(builtin.os.tag == .linux or builtin.os.tag.isDarwin())) return;
+    stop_app.store(app, .release);
+    const t = std.Thread.spawn(.{}, watchStop, .{io}) catch return;
+    t.detach();
+    const act: std.posix.Sigaction = .{
+        .handler = .{ .handler = onStopSignal },
+        .mask = std.posix.sigemptyset(),
+        .flags = 0,
+    };
+    std.posix.sigaction(.TERM, &act, null);
+    std.posix.sigaction(.INT, &act, null);
 }
 
 /// Writes the last frame to the file of `--screenshot`. `exitNow` and the
@@ -1523,6 +1575,7 @@ fn mainHost(init: std.process.Init) !void {
         shot_gpa = gpa;
         shot_io = io;
         shot_frames = own_app == null and !shell_mode and !mcp_window;
+        app.before_exit = finishShot;
     }
     loadEmojiFont(io, app, init.environ_map.get("ZTK_EMOJI_FONT"));
     // On Linux with a window, a family name of a script selects an
@@ -1544,6 +1597,9 @@ fn mainHost(init: std.process.Init) !void {
     app.stats.slow_out = if (slow_off) null else err;
     defer app.deinit();
     app.max_frames = max_frames;
+    if (want_stats) stopOnSignal(app, io);
+    // Before `app.deinit`: the watcher thread leaves a freed app alone.
+    defer stop_app.store(null, .release);
     // `tk appdata` and the folder of `game save` on a desktop: the data
     // folders of the user, with the name of the app. A phone backend
     // gives its own folder.
