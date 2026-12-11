@@ -1,6 +1,6 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `85950850`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,865 pass (98.8 %) and 110 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-10, at commit `2b4c3f67`. 1,247 of the tests do not apply to ztk. Of the 8,975 tests that apply, 8,872 pass (98.9 %) and 103 are open.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -10,16 +10,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,222 | 100.0 % |
 | Tests that apply | 8,975 | 87.8 % |
-| Pass | 8,865 | 86.7 % |
-| Open | 110 | 1.1 % |
+| Pass | 8,872 | 86.8 % |
+| Open | 103 | 1.0 % |
 | Do not apply | 1,247 | 12.2 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 8,865 |
-| Bug | Yes | A bug in ztk. | 105 |
+| Pass | Yes | The test passes. | 8,872 |
+| Bug | Yes | A bug in ztk. | 98 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 4 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 1 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 440 |
@@ -33,11 +33,11 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Dialogs | 8 | 206 | 120 | 86 | 0 | 0 | 58.3 % |
+| Dialogs | 8 | 206 | 126 | 80 | 0 | 0 | 61.2 % |
 | Fonts | 4 | 326 | 314 | 12 | 0 | 0 | 96.3 % |
 | Core, options, and send | 20 | 484 | 479 | 0 | 4 | 1 | 99.0 % |
 | Clipboard and selection | 5 | 215 | 214 | 1 | 0 | 0 | 99.5 % |
-| Text | 8 | 1,723 | 1,718 | 5 | 0 | 0 | 99.7 % |
+| Text | 8 | 1,723 | 1,719 | 4 | 0 | 0 | 99.8 % |
 | Window manager | 6 | 523 | 522 | 1 | 0 | 0 | 99.8 % |
 | Buttons, scales, and other classic widgets | 8 | 1,393 | 1,393 | 0 | 0 | 0 | 100.0 % |
 | Canvas | 7 | 382 | 382 | 0 | 0 | 0 | 100.0 % |
@@ -57,11 +57,10 @@ The table has the files with the lowest pass rate first, so the worst file is at
 |---|---|--:|--:|--:|--:|--:|--:|
 | `filebox.test` | Dialogs | 102 | 22 | 80 | 0 | 0 | 21.6 % |
 | `main.test` | Core, options, and send | 7 | 3 | 0 | 4 | 0 | 42.9 % |
-| `choosedir.test` | Dialogs | 13 | 7 | 6 | 0 | 0 | 53.8 % |
 | `unixFont.test` | Fonts | 49 | 37 | 12 | 0 | 0 | 75.5 % |
 | `tk.test` | Core, options, and send | 36 | 35 | 0 | 0 | 1 | 97.2 % |
 | `clipboard.test` | Clipboard and selection | 41 | 40 | 1 | 0 | 0 | 97.6 % |
-| `textDisp.test` | Text | 394 | 389 | 5 | 0 | 0 | 98.7 % |
+| `textDisp.test` | Text | 394 | 390 | 4 | 0 | 0 | 99.0 % |
 | `unixWm.test` | Window manager | 210 | 209 | 1 | 0 | 0 | 99.5 % |
 | `bell.test` | Core, options, and send | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `bgerror.test` | Events and bindings | 3 | 3 | 0 | 0 | 0 | 100.0 % |
@@ -77,6 +76,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `canvText.test` | Canvas | 89 | 89 | 0 | 0 | 0 | 100.0 % |
 | `canvWind.test` | Canvas | 5 | 5 | 0 | 0 | 0 | 100.0 % |
 | `canvas.test` | Canvas | 135 | 135 | 0 | 0 | 0 | 100.0 % |
+| `choosedir.test` | Dialogs | 13 | 13 | 0 | 0 | 0 | 100.0 % |
 | `clrpick.test` | Dialogs | 16 | 16 | 0 | 0 | 0 | 100.0 % |
 | `cmds.test` | Core, options, and send | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `color.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |

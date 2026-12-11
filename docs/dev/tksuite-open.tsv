@@ -38,7 +38,6 @@ canvText.test	skip	canvText-6.9	1	fonts	the metrics of the fonts of an X server
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
-choosedir.test	blocked	*	6	bug	a difference from wish with no rule
 clipboard.test	fail	clipboard-6.2	1	bug	a difference from wish with no rule
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -658,7 +657,6 @@ text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
 textDisp.test	skip	textDisp-6.10	1	platform	a constraint of Windows or Aqua
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-29.2.3	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.4	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.3	1	bug	a difference from wish with no rule
 textDisp.test	skip	textDisp-33.5	1	platform	a constraint of Windows or Aqua
