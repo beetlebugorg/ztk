@@ -1208,7 +1208,7 @@ export async function start(firstCanvas, options = {}) {
   // the page; false: no save), and a file of /downloads (`tk_getSaveFile`)
   // goes to the file of the save dialog, or is downloaded, when the script
   // closes it.
-  const storage = options.storage === false || typeof indexedDB === "undefined" ? null : String(options.storage ?? location.pathname);
+  let storage = options.storage === false || typeof indexedDB === "undefined" ? null : String(options.storage ?? location.pathname);
   let db = null;
   const openDB = () => db || (db = new Promise((resolve, reject) => {
     const req = indexedDB.open("ztk-files", 1);
@@ -1218,11 +1218,29 @@ export async function start(firstCanvas, options = {}) {
   }));
   const done = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
   // Puts the saved files of /appdata into memory, before the scripts run.
+  // Chrome with --virtual-time-budget (a screenshot tool) does not wait
+  // for IndexedDB: the budget ends before the read does, and the app
+  // never starts (ztk#2261). So the read gets loadWaitMs on the clock of
+  // the page. After that time the app starts with no saved files, and it
+  // saves no file, so that the files of the last visit stay as they are.
+  const loadWaitMs = 1000;
   const loadFiles = async () => {
     if (!storage || !ex.ztk_fs_load) return 0;
-    const store = (await openDB()).transaction("files").objectStore("files");
-    const range = IDBKeyRange.bound([storage, ""], [storage, "\uffff"]);
-    const [keys, values] = await Promise.all([done(store.getAllKeys(range)), done(store.getAll(range))]);
+    const read = (async () => {
+      const store = (await openDB()).transaction("files").objectStore("files");
+      const range = IDBKeyRange.bound([storage, ""], [storage, "\uffff"]);
+      return Promise.all([done(store.getAllKeys(range)), done(store.getAll(range))]);
+    })();
+    let timer;
+    const wait = new Promise((res) => { timer = setTimeout(() => res(null), loadWaitMs); });
+    const got = await Promise.race([read, wait]).finally(() => clearTimeout(timer));
+    if (got == null) {
+      log(`ztk: the saved files of /appdata did not load in ${loadWaitMs} ms; the app starts without them and saves no file`);
+      storage = null;
+      read.catch(() => {});
+      return 0;
+    }
+    const [keys, values] = got;
     keys.forEach(([, path], i) => {
       const v = values[i];
       withBytes(path, (pp, pn) => v.dir ? ex.ztk_fs_load(pp, pn, 0, -1, 0) : withBytes(v.data, (pd, nd) => ex.ztk_fs_load(pp, pn, pd, nd, v.mtime)));
@@ -2105,7 +2123,10 @@ export async function start(firstCanvas, options = {}) {
 ///   threads   The URL of the folder of ztcl-thread-worker.mjs and
 ///             ztcl-async.wasm. The default is the folder of ztk.js.
 ///   storage   The key of the saved files of /appdata in IndexedDB. The
-///             default is the path of the page. false: no save.
+///             default is the path of the page. false: no save. A read
+///             that takes more than 1 s on the clock of the page (as
+///             under --virtual-time-budget) starts the app with no saved
+///             files and no save.
 ///   module, wasm, log, computeLimit, memLimit  As for start().
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
