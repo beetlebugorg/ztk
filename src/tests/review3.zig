@@ -67,7 +67,9 @@ test "r3 precision: a text that is not the plain integer stops the compact" {
     h.app.compact_threshold = 0;
     _ = try h.eval("set tcl_precision { 6}");
     try t.expect(!h.app.maybeCompact());
-    try t.expectEqualStrings(" 6", try h.eval("set tcl_precision"));
+    // tclsh 8.6 reads the variable back as "6" (its trace stores the
+    // integer), and ztcl now does the same.
+    try t.expectEqualStrings("6", try h.eval("set tcl_precision"));
 }
 
 test "r3 grid: bbox with the largest integer" {
