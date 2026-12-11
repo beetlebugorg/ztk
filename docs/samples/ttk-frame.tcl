@@ -9,4 +9,6 @@ grid .f.a .f.b -sticky w -pady 2
 grid configure .f.a -padx {0 8}
 grid .f.c .f.d -sticky w -pady 2
 grid configure .f.c -padx {0 8}
+tk accessible set_acc_name .f.b Width
+tk accessible set_acc_name .f.d Height
 pack .f -padx 16 -pady 16 -fill both -expand 1

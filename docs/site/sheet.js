@@ -46,6 +46,10 @@ async function run(li, script) {
     const app = await m.mount(canvas, { module, size: [w, h], theme: li.dataset.theme || "auto", touch: li.dataset.touch === "1", script: sized });
     li.dataset.state = "live";
     a.classList.add("live");
+    // A live cell is the widget, no more a link (the click goes to the
+    // widget): it is a group with the name of its picture.
+    a.setAttribute("role", "group");
+    a.setAttribute("aria-label", a.querySelector("img")?.alt || "Live sample");
     canvas.style.pointerEvents = "auto";
     canvas.removeAttribute("aria-hidden");
     // A cell that starts by itself does not take the focus from the page.

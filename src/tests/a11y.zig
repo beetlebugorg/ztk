@@ -286,3 +286,18 @@ test "a11y: each widget of Tk and ttk has its role and its name (ztk#1227)" {
     }
     try t.expectEqual(@as(u32, 0), bad);
 }
+
+test "a11y: a scale has the name of its -label (ztk#2309)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("scale .s -label Volume -orient horizontal; pack .s; update");
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    const id = a11y.idOf(".s");
+    const n = for (nodes.items) |n| {
+        if (n.id == id) break n;
+    } else return error.NoNode;
+    try t.expectEqualStrings("Volume", n.name);
+}
