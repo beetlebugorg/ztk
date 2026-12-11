@@ -138,7 +138,8 @@ command menubutton {
             menubutton .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {menubutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menubutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menubutton .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -286,7 +287,8 @@ command menubutton {
             menubutton .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {menubutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menubutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menubutton .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -image {
         look {{} ::ref::icon} -with {-text File -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
@@ -304,7 +306,8 @@ command menubutton {
             menubutton .image -image pic
             .image cget -image
         } pic
-        error {menubutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {menubutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {menubutton .image2 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -indicatoron {
         value BOOLEAN
@@ -373,7 +376,8 @@ command menubutton {
             menubutton .padx -padx 4
             .padx cget -padx
         } 4
-        error {menubutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menubutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menubutton .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text File}
@@ -390,7 +394,8 @@ command menubutton {
             menubutton .pady -pady 4
             .pady cget -pady
         } 4
-        error {menubutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menubutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menubutton .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text File -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
@@ -543,7 +548,8 @@ command menubutton {
             menubutton .wraplength -wraplength 4
             .wraplength cget -wraplength
         } 4
-        error {menubutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menubutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menubutton .wraplength2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {

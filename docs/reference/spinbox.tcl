@@ -123,7 +123,8 @@ command spinbox {
             spinbox .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {spinbox .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {spinbox .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {spinbox .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -buttonbackground {
         value COLOR
@@ -389,7 +390,8 @@ command spinbox {
             spinbox .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {spinbox .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {spinbox .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {spinbox .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -increment {
         value NUMBER
@@ -437,7 +439,8 @@ command spinbox {
             spinbox .insertborderwidth -insertborderwidth 4
             .insertborderwidth cget -insertborderwidth
         } 4
-        error {spinbox .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {spinbox .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {spinbox .insertborderwidth2 -insertborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -insertofftime {
         value N
@@ -485,7 +488,8 @@ command spinbox {
             spinbox .insertwidth -insertwidth 4
             .insertwidth cget -insertwidth
         } 4
-        error {spinbox .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {spinbox .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {spinbox .insertwidth2 -insertwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -invalidcommand {
         value SCRIPT
@@ -616,7 +620,8 @@ command spinbox {
             spinbox .selectborderwidth -selectborderwidth 4
             .selectborderwidth cget -selectborderwidth
         } 4
-        error {spinbox .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {spinbox .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {spinbox .selectborderwidth2 -selectborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -selectforeground {
         value COLOR

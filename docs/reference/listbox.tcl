@@ -99,7 +99,8 @@ command listbox {
             listbox .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {listbox .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {listbox .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {listbox .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -247,7 +248,8 @@ command listbox {
             listbox .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {listbox .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {listbox .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {listbox .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -justify {
         look {left center right} -with {-height 4 -width 12}
@@ -316,7 +318,8 @@ command listbox {
             listbox .selectborderwidth -selectborderwidth 4
             .selectborderwidth cget -selectborderwidth
         } 4
-        error {listbox .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {listbox .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {listbox .selectborderwidth2 -selectborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -selectforeground {
         look {#b91c1c #2563eb} -with {-height 4 -width 12}
@@ -559,7 +562,8 @@ command listbox {
             .de2 get 0 end
         } {a b}
         error {listbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {NONE}
-        error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} {NONE}
+        error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
     }
 
     subcommand get {
@@ -596,7 +600,8 @@ command listbox {
             .ix insert end a b c
             .ix index end
         } 3
-        error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} {NONE}
+        error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
         error {listbox .ix3; .ix3 index} {wrong # args: should be ".ix3 index index"} {NONE}
     }
 
@@ -803,7 +808,8 @@ command listbox {
             .yv2 yview moveto 0.5
             .yv2 yview
         } {0.5 1.0}
-        error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or a number} {NONE}
+        error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
     }
 
     subcommand cget {

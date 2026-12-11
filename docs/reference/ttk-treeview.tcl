@@ -143,7 +143,8 @@ command ttk::treeview {
             ttk::treeview .ttvhe2 -height 10
             expr {[winfo reqheight .ttvhe2] > [winfo reqheight .ttvhe]}
         } 1
-        error {ttk::treeview .ttvhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::treeview .ttvhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::treeview .ttvhe3 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padding {
         look {{} 4 16} -with {-height 4 -columns size}

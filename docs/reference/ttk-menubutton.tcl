@@ -138,7 +138,8 @@ command ttk::menubutton {
             ttk::menubutton .tmbim2 -image tmbicon
             expr {[winfo reqwidth .tmbim] == [winfo reqwidth .tmbim2]}
         } 1 -note {The text does not show, so the two widgets have the same width.}
-        error {ttk::menubutton .tmbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {ttk::menubutton .tmbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {ttk::menubutton .tmbim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -menu {
         value MENU

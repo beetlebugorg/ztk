@@ -85,7 +85,8 @@ command ttk::progressbar {
             ttk::progressbar .tpble -length 200
             winfo reqwidth .tpble
         } 200
-        error {ttk::progressbar .tpble2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::progressbar .tpble2 -length x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::progressbar .tpble2 -length x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -maximum {
         look {100 50} -with {-value 40}

@@ -134,7 +134,8 @@ command ttk::scale {
             ttk::scale .tscle200 -length 200
             expr {[winfo reqwidth .tscle200] - [winfo reqwidth .tscle]}
         } 100
-        error {ttk::scale .tscle2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::scale .tscle2 -length x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::scale .tscle2 -length x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -orient {
         look {horizontal vertical} -with {-variable ::ref::level -to 100}

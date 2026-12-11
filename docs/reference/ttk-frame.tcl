@@ -49,7 +49,8 @@ command ttk::frame {
             update
             expr {[winfo reqwidth .tfbw] - [winfo reqwidth .tfbw.l]}
         } 6
-        error {ttk::frame .tfbw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::frame .tfbw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::frame .tfbw2 -borderwidth x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -class {
         value CLASS
@@ -103,7 +104,8 @@ command ttk::frame {
             ttk::frame .tfhe -height 2c
             expr {[winfo reqheight .tfhe] > 50}
         } 1
-        error {ttk::frame .tfhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::frame .tfhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::frame .tfhe2 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padding {
         value PADDING
@@ -190,7 +192,8 @@ command ttk::frame {
             ttk::frame .tfwi -width 100 -height 50
             list [winfo reqwidth .tfwi] [winfo reqheight .tfwi]
         } {100 50}
-        error {ttk::frame .tfwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::frame .tfwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::frame .tfwi2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

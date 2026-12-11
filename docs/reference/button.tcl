@@ -149,7 +149,8 @@ command button {
             button .bd -bd 3
             .bd cget -borderwidth
         } 3
-        error {button .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {button .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {button .bw2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -command {
         value SCRIPT
@@ -264,7 +265,8 @@ command button {
         error {button .fo4 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
         error {button .fo5 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
         error {button .fo6 -font {-family Helvetica -weight heavy}} {bad -weight value "heavy": must be normal, or bold} {TK LOOKUP -weight heavy}
-        error {button .fo7 -font {}} {font "" doesn't exist} {TK LOOKUP FONT {}}
+        error {button .fo7 -font {}} {font "" doesn't exist} {TK LOOKUP FONT {}} -tcl 8.6
+        error {button .fo7 -font {}} {font "" does not exist} {TK LOOKUP FONT {}} -tcl 9.1
         example {
             button .fo -text Save
             button .fo2 -text Save -font {Helvetica 24}
@@ -351,7 +353,8 @@ command button {
             button .ht5 -text Save -highlightthickness 5
             expr {[winfo reqwidth .ht5] == [winfo reqwidth .ht]}
         } 1
-        error {button .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {button .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {button .ht2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -image {
         look {{} ::ref::icon} -with {-text Save -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
@@ -370,7 +373,8 @@ command button {
             button .im2 -image icon
             expr {[winfo reqwidth .im] == [winfo reqwidth .im2]}
         } 1 -note {The text does not show, so the two buttons have the same width.}
-        error {button .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {button .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {button .im3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -justify {
         look {left center right} -with {-text "Short\nA longer line"}
@@ -422,7 +426,8 @@ command button {
             button .px20 -text Save -padx 20
             expr {[winfo reqwidth .px20] > [winfo reqwidth .px]}
         } 1
-        error {button .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {button .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {button .px2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Save}
@@ -440,7 +445,8 @@ command button {
             button .py10 -text Save -pady 10
             expr {[winfo reqheight .py10] > [winfo reqheight .py]}
         } 1
-        error {button .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {button .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {button .py2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Save -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
@@ -623,7 +629,8 @@ command button {
             button .wr60 -text "one two three four five six" -wraplength 60
             expr {[winfo reqheight .wr60] > [winfo reqheight .wr] && [winfo reqwidth .wr60] < [winfo reqwidth .wr]}
         } 1
-        error {button .wr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {button .wr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {button .wr2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand invoke {

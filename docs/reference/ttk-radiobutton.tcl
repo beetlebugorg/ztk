@@ -139,7 +139,8 @@ command ttk::radiobutton {
             ttk::radiobutton .trim -image tricon
             expr {[winfo reqheight .trim] >= 20}
         } 1
-        error {ttk::radiobutton .trim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {ttk::radiobutton .trim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {ttk::radiobutton .trim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -padding {
         look {{} 4 {16 4}} -with {-text Small -variable ::ref::off -value 1}

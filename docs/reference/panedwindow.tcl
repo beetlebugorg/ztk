@@ -81,7 +81,8 @@ command panedwindow {
             panedwindow .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {panedwindow .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -113,7 +114,8 @@ command panedwindow {
             panedwindow .handlepad -handlepad 4
             .handlepad cget -handlepad
         } 4
-        error {panedwindow .handlepad2 -handlepad x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .handlepad2 -handlepad x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .handlepad2 -handlepad x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -handlesize {
         look {8 16} -with {-width 160 -height 60 -showhandle 1}
@@ -130,7 +132,8 @@ command panedwindow {
             panedwindow .handlesize -handlesize 4
             .handlesize cget -handlesize
         } 4
-        error {panedwindow .handlesize2 -handlesize x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .handlesize2 -handlesize x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .handlesize2 -handlesize x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -height {
         look {40 80} -with {-width 160}
@@ -147,7 +150,8 @@ command panedwindow {
             panedwindow .height -height 4
             .height cget -height
         } 4
-        error {panedwindow .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .height2 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -opaqueresize {
         value BOOLEAN
@@ -213,7 +217,8 @@ command panedwindow {
             panedwindow .proxyborderwidth -proxyborderwidth 4
             .proxyborderwidth cget -proxyborderwidth
         } 4
-        error {panedwindow .proxyborderwidth2 -proxyborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .proxyborderwidth2 -proxyborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .proxyborderwidth2 -proxyborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -proxyrelief {
         value RELIEF
@@ -281,7 +286,8 @@ command panedwindow {
             panedwindow .sashpad -sashpad 4
             .sashpad cget -sashpad
         } 4
-        error {panedwindow .sashpad2 -sashpad x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .sashpad2 -sashpad x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .sashpad2 -sashpad x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -sashrelief {
         value RELIEF
@@ -315,7 +321,8 @@ command panedwindow {
             panedwindow .sashwidth -sashwidth 4
             .sashwidth cget -sashwidth
         } 4
-        error {panedwindow .sashwidth2 -sashwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .sashwidth2 -sashwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .sashwidth2 -sashwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -showhandle {
         look {0 1} -with {-width 160 -height 60}
@@ -349,7 +356,8 @@ command panedwindow {
             panedwindow .width -width 4
             .width cget -width
         } 4
-        error {panedwindow .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {panedwindow .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {panedwindow .width2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand add {

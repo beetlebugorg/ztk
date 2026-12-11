@@ -140,7 +140,8 @@ command ttk::checkbutton {
             ttk::checkbutton .tcim -image tcicon
             expr {[winfo reqheight .tcim] >= 20}
         } 1
-        error {ttk::checkbutton .tcim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {ttk::checkbutton .tcim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {ttk::checkbutton .tcim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -offvalue {
         value VALUE

@@ -50,7 +50,8 @@ command toplevel {
             toplevel .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {toplevel .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -class {
         value TEXT
@@ -221,7 +222,8 @@ command toplevel {
             toplevel .height -height 4
             .height cget -height
         } 4
-        error {toplevel .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .height2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -269,7 +271,8 @@ command toplevel {
             toplevel .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {toplevel .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padx {
         value DISTANCE
@@ -285,7 +288,8 @@ command toplevel {
             toplevel .padx -padx 4
             .padx cget -padx
         } 4
-        error {toplevel .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         value DISTANCE
@@ -301,7 +305,8 @@ command toplevel {
             toplevel .pady -pady 4
             .pady cget -pady
         } 4
-        error {toplevel .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -takefocus {
         value TEXT
@@ -351,7 +356,8 @@ command toplevel {
             toplevel .width -width 4
             .width cget -width
         } 4
-        error {toplevel .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {toplevel .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {toplevel .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {

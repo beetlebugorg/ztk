@@ -107,7 +107,8 @@ command place {
             update
             winfo height .he.a
         } 30
-        error {place .he.a -height x} {bad screen distance "x"} NONE
+        error {place .he.a -height x} {bad screen distance "x"} NONE -tcl 8.6
+        error {place .he.a -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -in {
         value CONTAINER
@@ -223,7 +224,8 @@ command place {
             update
             winfo width .wi.a
         } 130
-        error {place .wi.a -width x} {bad screen distance "x"} NONE
+        error {place .wi.a -width x} {bad screen distance "x"} NONE -tcl 8.6
+        error {place .wi.a -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -x {
         value DISTANCE
@@ -241,7 +243,8 @@ command place {
             update
             winfo x .xx.a
         } 15
-        error {place .xx.a -x x} {bad screen distance "x"} NONE
+        error {place .xx.a -x x} {bad screen distance "x"} NONE -tcl 8.6
+        error {place .xx.a -x x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -y {
         value DISTANCE
@@ -259,7 +262,8 @@ command place {
             update
             winfo y .yy.a
         } 5
-        error {place .yy.a -y z} {bad screen distance "z"} NONE
+        error {place .yy.a -y z} {bad screen distance "z"} NONE -tcl 8.6
+        error {place .yy.a -y z} {expected screen distance but got "z"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand configure {

@@ -51,7 +51,8 @@ command labelframe {
             labelframe .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {labelframe .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -class {
         value TEXT
@@ -258,7 +259,8 @@ command labelframe {
             labelframe .height -height 4
             .height cget -height
         } 4
-        error {labelframe .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .height2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -306,7 +308,8 @@ command labelframe {
             labelframe .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {labelframe .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padx {
         value DISTANCE
@@ -322,7 +325,8 @@ command labelframe {
             labelframe .padx -padx 4
             .padx cget -padx
         } 4
-        error {labelframe .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         value DISTANCE
@@ -338,7 +342,8 @@ command labelframe {
             labelframe .pady -pady 4
             .pady cget -pady
         } 4
-        error {labelframe .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -takefocus {
         value TEXT
@@ -389,7 +394,8 @@ command labelframe {
             labelframe .width -width 4
             .width cget -width
         } 4
-        error {labelframe .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {labelframe .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {labelframe .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {
