@@ -286,3 +286,16 @@ test "treeview: an open of a huge block in its animation does not overflow" {
     try t.expect(mid > 0 and mid < 1);
     _ = try h.eval("ttk::style configure Treeview -rowheight 20");
 }
+
+test "treeview: a stretch queued before a destroy does not run on the freed widget" {
+    // filebox.test: the drawn file dialog queued the stretch of its
+    // tree, and the dialog went away before the idle call ran.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .tv -columns {a b}; pack .tv; .tv insert {} end -id x -text X; update");
+    const w = h.app.find(".tv").?;
+    _ = try h.eval(".tv column a -stretch 1; .tv delete [.tv children {}]; .tv insert {} end -text Y; destroy .tv");
+    try t.expect(!h.app.loop.hasCtx(w));
+    _ = try h.eval("update; ttk::treeview .tv2; .tv2 insert {} end -text Z; pack .tv2; update");
+}

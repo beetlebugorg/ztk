@@ -941,6 +941,8 @@ pub fn dropGoneKeys(app: *App) void {
 
 pub fn free(w: *Widget) void {
     const gpa = w.app.gpa;
+    // A call that the widget queued for itself does not run after this.
+    w.app.loop.dropCtx(w);
     if (w.class.deinit) |f| f(w);
     options.freeSlots(w);
     for (w.classes.items) |cl| gpa.free(cl);
