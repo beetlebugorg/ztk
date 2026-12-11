@@ -52,8 +52,8 @@ set bad {}
 
 # The capabilities.
 set main [readFile src/main.zig]
-if {![regexp -line {^ *var allow_bits: u32 = (.*);$} $main -> line]} {
-    lappend bad "src/main.zig: no line `var allow_bits: u32 = ...;`"
+if {![regexp -line {^ *var allow_bits: u64 = (.*);$} $main -> line]} {
+    lappend bad "src/main.zig: no line `var allow_bits: u64 = ...;`"
 } else {
     set names [lsort [lmap {- n} [regexp -all -inline {Capability\.(\w+)} $line] { set n }]]
     set text [readFile SECURITY.md]

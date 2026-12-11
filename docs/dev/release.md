@@ -13,7 +13,7 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 ## Steps
 
 1. Run `tclsh tools/changelog.tcl --release VERSION` to copy the entries of `changes/` into `CHANGELOG.md` and move their files into `changes/VERSION/`, then name the section and give it a summary.
-2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ.
+2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ. Set `ZTK_VERSION` and `ZTCL_VERSION` of `.github/workflows/docs.yml` to the new releases, so the site uses them.
 3. Run `zig build test`.
 4. Push a tag. `.github/workflows/release.yml` runs.
 5. Push the tag of the Go module on the same commit: `git tag bindings/go/vVERSION vVERSION`, then `git push origin bindings/go/vVERSION`. With it, `go get github.com/beetlebugorg/ztk/bindings/go@vVERSION` gives that release, and not a pseudo-version of a commit. The `go.mod` in the root of the repository keeps the go command from a download of the whole repository (its comment has the reason).
