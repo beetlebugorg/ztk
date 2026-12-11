@@ -2158,6 +2158,7 @@ pub const App = struct {
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
         if (ev == .open) return app.openEvent(ev.open.text, ev.open.file);
         if (ev == .shared) return @import("share.zig").handleEvent(app, ev.shared);
+        if (ev == .font_panel) return @import("dialogs.zig").handlePanel(app, ev.font_panel);
         if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
@@ -2244,7 +2245,7 @@ pub const App = struct {
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
-            .app_command, .native, .open, .shared => {},
+            .app_command, .native, .open, .shared, .font_panel => {},
         }
     }
 

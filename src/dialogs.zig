@@ -11,7 +11,10 @@
 //! `colorDialog` gets `::ztk::priv::nativecolor` for `tk_chooseColor`
 //! in the same way. A backend with `fontDialog` gets
 //! `::ztk::priv::nativefont` for `tk fontchooser show`
-//! (`library/tk.tcl`).
+//! (`library/tk.tcl`). A backend with `fontPanel`, a font panel that
+//! stays open, gets `::ztk::priv::fontpanel show|hide` in its place: each
+//! `font_panel` event of the backend calls `::ztk::priv::tk_fontpanel`
+//! with `changed FONT` or `closed`.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -20,6 +23,8 @@ const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
 const Value = ztcl.Value;
+const bind = @import("bind.zig");
+const event = @import("base/event.zig");
 
 const script = @embedFile("library/dialogs.tcl");
 const motif = @embedFile("library/xmfbox.tcl");
@@ -28,7 +33,9 @@ pub fn register(app: *App) !void {
     const it = app.it;
     if (app.platform.hasMessageBox()) try it.register("ztk::priv::nativemessagebox", cmdNative);
     if (app.platform.hasColorDialog()) try it.register("ztk::priv::nativecolor", cmdColor);
-    if (app.platform.hasFontDialog()) try it.register("ztk::priv::nativefont", cmdFont);
+    if (app.platform.hasFontPanel()) {
+        try it.register("ztk::priv::fontpanel", cmdPanel);
+    } else if (app.platform.hasFontDialog()) try it.register("ztk::priv::nativefont", cmdFont);
     // The file dialogs of a backend stay: the script defines only the
     // commands that do not exist.
     var keep: [3]bool = undefined;
@@ -80,6 +87,52 @@ fn cmdColor(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (opts.parent == null) opts.parent = app.window;
     const c = app.platform.colorDialog(app.gpa, &opts) orelse return Value.empty;
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "#{x:0>2}{x:0>2}{x:0>2}", .{ c.r, c.g, c.b }) };
+}
+
+/// `::ztk::priv::fontpanel show title family size bold italic underline
+/// overstrike parent` shows the font panel of the backend with the font,
+/// or gives the open panel the font and the title. `::ztk::priv::fontpanel
+/// hide` hides it.
+fn cmdPanel(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    const usage = "::ztk::priv::fontpanel show title family size bold italic underline overstrike parent | hide";
+    if (argv.len == 2 and std.mem.eql(u8, try it.str(argv[1]), "hide")) {
+        app.platform.fontPanel(null);
+        return Value.empty;
+    }
+    if (argv.len != 10 or !std.mem.eql(u8, try it.str(argv[1]), "show")) return it.wrongArgs(usage);
+    var opts: plat.FontDialog = .{ .title = try it.str(argv[2]), .initial = .{
+        .family = try it.str(argv[3]),
+        .size = @intCast(std.math.clamp(try it.int(argv[4]), 1, 999)),
+        .bold = try it.int(argv[5]) != 0,
+        .italic = try it.int(argv[6]) != 0,
+        .underline = try it.int(argv[7]) != 0,
+        .overstrike = try it.int(argv[8]) != 0,
+    } };
+    if (app.find(try it.str(argv[9]))) |w| opts.parent = app.winOf(w.toplevel());
+    app.platform.fontPanel(&opts);
+    return Value.empty;
+}
+
+/// A `font_panel` event: `::ztk::priv::tk_fontpanel changed FONT`, with
+/// the font as a description (`family size ?style ...?`), or
+/// `::ztk::priv::tk_fontpanel closed`.
+pub fn handlePanel(app: *App, ev: @FieldType(event.Event, "font_panel")) void {
+    const gpa = app.gpa;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    if (ev.closed) return app.callback("::ztk::priv::tk_fontpanel closed");
+    var font: std.ArrayList(u8) = .empty;
+    defer font.deinit(gpa);
+    bind.appendQuoted(gpa, &font, ev.family) catch return;
+    font.print(gpa, " {d}", .{ev.size}) catch return;
+    if (ev.bold) font.appendSlice(gpa, " bold") catch return;
+    if (ev.italic) font.appendSlice(gpa, " italic") catch return;
+    if (ev.underline) font.appendSlice(gpa, " underline") catch return;
+    if (ev.overstrike) font.appendSlice(gpa, " overstrike") catch return;
+    out.appendSlice(gpa, "::ztk::priv::tk_fontpanel changed ") catch return;
+    bind.appendQuoted(gpa, &out, font.items) catch return;
+    app.callback(out.items);
 }
 
 /// `::ztk::priv::nativefont title family size bold italic underline
