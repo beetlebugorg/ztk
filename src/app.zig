@@ -2479,8 +2479,13 @@ pub const App = struct {
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
+        const frames = app.frames;
         if (try app.passAll()) return true;
         if (!wait) return false;
+        // A pass that only drew a frame did no work of the script, but the
+        // frame can be the last one of --exit-after-frames: the loop looks
+        // at the count before the wait, so no extra frame comes.
+        if (app.frames != frames and app.shouldStop()) return false;
         var timeout = if (app.hub.apps.items.len > 1) app.hub.nextTimeoutUs(app.loop.nextTimeoutUs()) else app.loop.nextTimeoutUs();
         // A channel with a handler can become ready at any time: the wait
         // ends after 5 ms to look at it again.
