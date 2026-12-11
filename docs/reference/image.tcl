@@ -64,7 +64,8 @@ command image {
             image create photo pic -width 40 -height 30
             list [image width pic] [image height pic]
         } {40 30}
-        error {image create vector} {image type "vector" doesn't exist} NONE
+        error {image create vector} {image type "vector" doesn't exist} NONE -tcl 8.6
+        error {image create vector} {image type "vector" does not exist} NONE -tcl 9.1
         error {image create} {wrong # args: should be "image create type ?name? ?-option value ...?"} {TCL WRONGARGS}
         error {image create photo p -size 3} {unknown option "-size"} NONE
         option -data {
@@ -312,7 +313,8 @@ command image {
             image delete gone
             info commands gone
         } {}
-        error {image delete nope} {image "nope" doesn't exist} NONE
+        error {image delete nope} {image "nope" doesn't exist} NONE -tcl 8.6
+        error {image delete nope} {image "nope" does not exist} NONE -tcl 9.1
     }
 
     subcommand width {
@@ -327,7 +329,8 @@ command image {
             image create photo w -width 20 -height 10
             image width w
         } 20
-        error {image width nope} {image "nope" doesn't exist} NONE
+        error {image width nope} {image "nope" doesn't exist} NONE -tcl 8.6
+        error {image width nope} {image "nope" does not exist} NONE -tcl 9.1
         error {image width} {wrong # args: should be "image width name"} NONE
     }
 
@@ -343,7 +346,8 @@ command image {
             image create photo h -width 20 -height 10
             image height h
         } 10
-        error {image height nope} {image "nope" doesn't exist} NONE
+        error {image height nope} {image "nope" doesn't exist} NONE -tcl 8.6
+        error {image height nope} {image "nope" does not exist} NONE -tcl 9.1
     }
 
     subcommand type {
@@ -358,7 +362,8 @@ command image {
             image create bitmap b
             image type b
         } bitmap
-        error {image type nope} {image "nope" doesn't exist} NONE
+        error {image type nope} {image "nope" doesn't exist} NONE -tcl 8.6
+        error {image type nope} {image "nope" does not exist} NONE -tcl 9.1
     }
 
     subcommand types {
@@ -402,7 +407,8 @@ command image {
             label .l -image u
             image inuse u
         } 1
-        error {image inuse nope} {image "nope" doesn't exist} NONE
+        error {image inuse nope} {image "nope" doesn't exist} NONE -tcl 8.6
+        error {image inuse nope} {image "nope" does not exist} NONE -tcl 9.1
     }
 
     subcommand put {
@@ -568,7 +574,8 @@ command image {
             list [image width cz] [image height cz] [cz get 1 0] [cz get 2 1]
         } {4 2 {255 0 0} {0 0 255}}
         error {image create photo c1; c1 copy} {wrong # args: should be "c1 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?"} NONE
-        error {image create photo c2; c2 copy nope} {image "nope" doesn't exist or is not a photo image} NONE
+        error {image create photo c2; c2 copy nope} {image "nope" doesn't exist or is not a photo image} NONE -tcl 8.6
+        error {image create photo c2; c2 copy nope} {image "nope" does not exist or is not a photo image} NONE -tcl 9.1
         error {image create photo c3 -width 2 -height 2; image create photo c4; c4 copy c3 -from 0 0 3 3} {coordinates for -from option extend outside source image} NONE
         error {image create photo c5; image create photo c6; c6 copy c5 -zoom 0} {value(s) for the -zoom option must be positive} NONE
         error {image create photo c7; image create photo c8; c8 copy c7 -bogus} {unrecognized option "-bogus": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom} NONE

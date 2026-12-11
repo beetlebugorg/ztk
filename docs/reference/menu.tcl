@@ -88,7 +88,8 @@ command menu {
             menu .activeborderwidth -activeborderwidth 4
             .activeborderwidth cget -activeborderwidth
         } 4
-        error {menu .activeborderwidth2 -activeborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menu .activeborderwidth2 -activeborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menu .activeborderwidth2 -activeborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -activeforeground {
         value COLOR
@@ -136,7 +137,8 @@ command menu {
             menu .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {menu .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {menu .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {menu .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR

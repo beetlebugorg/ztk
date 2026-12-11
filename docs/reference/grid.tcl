@@ -455,7 +455,8 @@ command grid {
             update
             list [grid location .lo 25 15] [grid location .lo -5 -5]
         } {{1 1} {-1 -1}}
-        error {grid location .lo x 1} {bad screen distance "x"} NONE
+        error {grid location .lo x 1} {bad screen distance "x"} NONE -tcl 8.6
+        error {grid location .lo x 1} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {grid location .lo 1} {wrong # args: should be "grid location master x y"} NONE
     }
 
@@ -546,7 +547,8 @@ command grid {
                 update
                 winfo reqwidth .mn
             } 50
-            error {grid columnconfigure .mn 0 -minsize x} {bad screen distance "x"} NONE
+            error {grid columnconfigure .mn 0 -minsize x} {bad screen distance "x"} NONE -tcl 8.6
+            error {grid columnconfigure .mn 0 -minsize x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -pad {
             value DISTANCE
@@ -643,7 +645,8 @@ command grid {
                 update
                 winfo reqheight .rmn
             } 40
-            error {grid rowconfigure .rmn 0 -minsize x} {bad screen distance "x"} NONE
+            error {grid rowconfigure .rmn 0 -minsize x} {bad screen distance "x"} NONE -tcl 8.6
+            error {grid rowconfigure .rmn 0 -minsize x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -pad {
             value DISTANCE

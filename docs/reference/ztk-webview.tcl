@@ -105,7 +105,8 @@ command ztk::webview {
             ztk::webview .bw -borderwidth 2
             .bw cget -borderwidth
         } 2
-        error {ztk::webview .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ztk::webview .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ztk::webview .bw2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -173,7 +174,8 @@ command ztk::webview {
             ztk::webview .ht -height 120
             .ht cget -height
         } 120
-        error {ztk::webview .ht2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ztk::webview .ht2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ztk::webview .ht2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -html {
         value TEXT
@@ -269,7 +271,8 @@ command ztk::webview {
             ztk::webview .wd -width 200
             .wd cget -width
         } 200
-        error {ztk::webview .wd2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ztk::webview .wd2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ztk::webview .wd2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     subcommand load {
         synopsis {PATHNAME load URL}
@@ -506,6 +509,7 @@ command ztk::webview {
             ztk::webview .cf
             .cf configure -width
         } {-width width Width 400 400}
-        error {ztk::webview .cf2; .cf2 configure -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ztk::webview .cf2; .cf2 configure -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ztk::webview .cf2; .cf2 configure -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 }

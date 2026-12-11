@@ -112,7 +112,8 @@ command text {
             text .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {text .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -217,7 +218,8 @@ command text {
             text .height -height 4
             .height cget -height
         } 4
-        error {text .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .height2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -265,7 +267,8 @@ command text {
             text .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {text .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -inactiveselectbackground {
         value COLOR
@@ -313,7 +316,8 @@ command text {
             text .insertborderwidth -insertborderwidth 4
             .insertborderwidth cget -insertborderwidth
         } 4
-        error {text .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .insertborderwidth2 -insertborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -insertofftime {
         value N
@@ -378,7 +382,8 @@ command text {
             text .insertwidth -insertwidth 4
             .insertwidth cget -insertwidth
         } 4
-        error {text .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .insertwidth2 -insertwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -maxundo {
         value N
@@ -411,7 +416,8 @@ command text {
             text .padx -padx 4
             .padx cget -padx
         } 4
-        error {text .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 8 16} -with {-width 24 -height 3}
@@ -428,7 +434,8 @@ command text {
             text .pady -pady 4
             .pady cget -pady
         } 4
-        error {text .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-width 24 -height 3 -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
@@ -479,7 +486,8 @@ command text {
             text .selectborderwidth -selectborderwidth 4
             .selectborderwidth cget -selectborderwidth
         } 4
-        error {text .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .selectborderwidth2 -selectborderwidth x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -selectforeground {
         look {#b91c1c #2563eb} -with {-width 24 -height 3}
@@ -529,7 +537,8 @@ command text {
             text .spacing1 -spacing1 4
             .spacing1 cget -spacing1
         } 4
-        error {text .spacing12 -spacing1 x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .spacing12 -spacing1 x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .spacing12 -spacing1 x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -spacing2 {
         value DISTANCE
@@ -545,7 +554,8 @@ command text {
             text .spacing2 -spacing2 4
             .spacing2 cget -spacing2
         } 4
-        error {text .spacing22 -spacing2 x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .spacing22 -spacing2 x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .spacing22 -spacing2 x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -spacing3 {
         value DISTANCE
@@ -561,7 +571,8 @@ command text {
             text .spacing3 -spacing3 4
             .spacing3 cget -spacing3
         } 4
-        error {text .spacing32 -spacing3 x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {text .spacing32 -spacing3 x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {text .spacing32 -spacing3 x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -startline {
         value LINE

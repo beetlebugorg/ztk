@@ -90,7 +90,8 @@ command ttk::notebook {
             ttk::notebook .tnbhe2 -height 200
             expr {[winfo reqheight .tnbhe2] - [winfo reqheight .tnbhe]}
         } 100
-        error {ttk::notebook .tnbhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::notebook .tnbhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::notebook .tnbhe3 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padding {
         look {{} 4 16} -with {-width 160 -height 40}
@@ -157,7 +158,8 @@ command ttk::notebook {
             ttk::notebook .tnbwi3 -width 300
             expr {[winfo reqwidth .tnbwi3] - [winfo reqwidth .tnbwi]}
         } 100
-        error {ttk::notebook .tnbwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::notebook .tnbwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::notebook .tnbwi2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand add {

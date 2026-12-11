@@ -84,7 +84,8 @@ command ttk::label {
             ttk::label .tlbw5 -text Hi -borderwidth 5
             expr {[winfo reqwidth .tlbw5] - [winfo reqwidth .tlbw]}
         } 10
-        error {ttk::label .tlbw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::label .tlbw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::label .tlbw2 -borderwidth x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -class {
         value CLASS
@@ -193,7 +194,8 @@ command ttk::label {
             ttk::label .tlim2 -image tlicon
             expr {[winfo reqwidth .tlim] == [winfo reqwidth .tlim2]}
         } 1 -note {The text does not show, so the two widgets have the same width.}
-        error {ttk::label .tlim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {ttk::label .tlim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {ttk::label .tlim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -justify {
         look {left center right} -with {-text "Short\nA longer line"}
@@ -392,7 +394,8 @@ command ttk::label {
             ttk::label .tlwr60 -text "one two three four five six" -wraplength 60
             expr {[winfo reqheight .tlwr60] > [winfo reqheight .tlwr] && [winfo reqwidth .tlwr60] < [winfo reqwidth .tlwr]}
         } 1
-        error {ttk::label .tlwr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::label .tlwr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::label .tlwr2 -wraplength x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

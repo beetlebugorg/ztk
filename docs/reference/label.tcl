@@ -140,7 +140,8 @@ command label {
             label .bd -bd 3
             .bd cget -borderwidth
         } 3
-        error {label .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {label .bw2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {label .bw2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -compound {
         look {none center top bottom left right} -with {-text Name -image ::ref::icon}
@@ -207,7 +208,8 @@ command label {
         error {label .fo4 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
         error {label .fo5 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
         error {label .fo6 -font {-family Helvetica -weight heavy}} {bad -weight value "heavy": must be normal, or bold} {TK LOOKUP -weight heavy}
-        error {label .fo7 -font {}} {font "" doesn't exist} {TK LOOKUP FONT {}}
+        error {label .fo7 -font {}} {font "" doesn't exist} {TK LOOKUP FONT {}} -tcl 8.6
+        error {label .fo7 -font {}} {font "" does not exist} {TK LOOKUP FONT {}} -tcl 9.1
         example {
             label .fo -text Save
             label .fo2 -text Save -font {Helvetica 24}
@@ -294,7 +296,8 @@ command label {
             label .ht5 -text Save -highlightthickness 5
             expr {[winfo reqwidth .ht5] == [winfo reqwidth .ht]}
         } 1
-        error {label .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {label .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {label .ht2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -image {
         look {{} ::ref::icon} -with {-text Name -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
@@ -313,7 +316,8 @@ command label {
             label .im2 -image icon
             expr {[winfo reqwidth .im] == [winfo reqwidth .im2]}
         } 1 -note {The text does not show, so the two labels have the same width.}
-        error {label .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {label .im3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {label .im3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -justify {
         look {left center right} -with {-text "Short\nA longer line"}
@@ -349,7 +353,8 @@ command label {
             label .px20 -text Save -padx 20
             expr {[winfo reqwidth .px20] > [winfo reqwidth .px]}
         } 1
-        error {label .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {label .px2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {label .px2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Name}
@@ -367,7 +372,8 @@ command label {
             label .py10 -text Save -pady 10
             expr {[winfo reqheight .py10] > [winfo reqheight .py]}
         } 1
-        error {label .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {label .py2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {label .py2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Name -borderwidth 4}
@@ -513,7 +519,8 @@ command label {
             label .wr60 -text "one two three four five six" -wraplength 60
             expr {[winfo reqheight .wr60] > [winfo reqheight .wr] && [winfo reqwidth .wr60] < [winfo reqwidth .wr]}
         } 1
-        error {label .wr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {label .wr2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {label .wr2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {

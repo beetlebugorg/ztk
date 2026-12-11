@@ -158,7 +158,8 @@ command ttk::button {
             ttk::button .tbim2 -image tbicon
             expr {[winfo reqwidth .tbim] == [winfo reqwidth .tbim2]}
         } 1 -note {The text does not show, so the two widgets have the same width.}
-        error {ttk::button .tbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {ttk::button .tbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {ttk::button .tbim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -padding {
         look {{} 2 {16 4} {24 12}} -with {-text Save}

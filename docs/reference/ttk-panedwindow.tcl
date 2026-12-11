@@ -90,7 +90,8 @@ command ttk::panedwindow {
             ttk::panedwindow .tpwhe -height 100
             winfo reqheight .tpwhe
         } 100
-        error {ttk::panedwindow .tpwhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::panedwindow .tpwhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::panedwindow .tpwhe2 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -orient {
         look {horizontal vertical} -with {-width 160 -height 60}
@@ -154,7 +155,8 @@ command ttk::panedwindow {
             ttk::panedwindow .tpwwi -width 200
             winfo reqwidth .tpwwi
         } 200
-        error {ttk::panedwindow .tpwwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::panedwindow .tpwwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::panedwindow .tpwwi2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand add {
@@ -188,7 +190,8 @@ command ttk::panedwindow {
             .tpwin insert 0 .tpwin.c
             .tpwin panes
         } {.tpwin.c .tpwin.a .tpwin.b}
-        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Slave index 9 out of bounds} NONE
+        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Slave index 9 out of bounds} NONE -tcl 8.6
+        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Managed window index "9" out of bounds} NONE -tcl 9.1
     }
     subcommand forget {
         synopsis {PATHNAME forget PANE}
@@ -202,7 +205,8 @@ command ttk::panedwindow {
             .tpwfo forget .tpwfo.a
             .tpwfo panes
         } .tpwfo.b
-        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Slave index 9 out of bounds} NONE
+        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Slave index 9 out of bounds} NONE -tcl 8.6
+        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Managed window index "9" out of bounds} NONE -tcl 9.1
     }
     subcommand pane {
         synopsis {PATHNAME pane PANE}

@@ -96,7 +96,8 @@ command message {
             message .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {message .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {message .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {message .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -194,7 +195,8 @@ command message {
             message .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {message .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {message .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {message .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -justify {
         look {left center right} -with {-text "Short\nA longer line"}
@@ -229,7 +231,8 @@ command message {
             message .padx -padx 4
             .padx cget -padx
         } 4
-        error {message .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {message .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {message .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Note}
@@ -246,7 +249,8 @@ command message {
             message .pady -pady 4
             .pady cget -pady
         } 4
-        error {message .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {message .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {message .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Note -borderwidth 4}
@@ -331,7 +335,8 @@ command message {
             update
             winfo reqwidth .width
         } 60
-        error {message .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {message .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {message .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {

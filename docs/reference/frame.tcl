@@ -54,7 +54,8 @@ command frame {
             update
             winfo reqwidth .borderwidth
         } 26
-        error {frame .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -class {
         value TEXT
@@ -175,7 +176,8 @@ command frame {
             frame .height -height 4
             .height cget -height
         } 4
-        error {frame .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .height2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -223,7 +225,8 @@ command frame {
             frame .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {frame .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padx {
         value DISTANCE
@@ -242,7 +245,8 @@ command frame {
             update
             winfo reqwidth .padx
         } 40
-        error {frame .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         value DISTANCE
@@ -258,7 +262,8 @@ command frame {
             frame .pady -pady 4
             .pady cget -pady
         } 4
-        error {frame .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -takefocus {
         value TEXT
@@ -309,7 +314,8 @@ command frame {
             frame .width -width 4
             .width cget -width
         } 4
-        error {frame .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {frame .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {frame .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand cget {

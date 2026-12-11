@@ -24,7 +24,8 @@ command ztk::photo {
     } {0 0 255}
     error {ztk::photo} {wrong # args: should be "ztk::photo subcommand ?arg ...?"} NONE
     error {ztk::photo bogus} {unknown or ambiguous subcommand "bogus": must be crop, flip, orient, orientation, resize, or rotate} NONE
-    error {ztk::photo flip nope nope horizontal} {image "nope" doesn't exist or is not a photo image} NONE
+    error {ztk::photo flip nope nope horizontal} {image "nope" doesn't exist or is not a photo image} NONE -tcl 8.6
+    error {ztk::photo flip nope nope horizontal} {image "nope" does not exist or is not a photo image} NONE -tcl 9.1
 
     subcommand resize {
         synopsis {ztk::photo resize SRC DST WIDTH HEIGHT ?-filter smooth|nearest?}

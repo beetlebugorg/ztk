@@ -148,7 +148,8 @@ command winfo {
         returns {A floating-point number.}
         example {winfo fpixels . 1i} {96.0}
         example {winfo fpixels . 1.4} {1.4}
-        error {winfo fpixels . x} {bad screen distance "x"} NONE
+        error {winfo fpixels . x} {bad screen distance "x"} NONE -tcl 8.6
+        error {winfo fpixels . x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand geometry {
@@ -280,7 +281,8 @@ command winfo {
             frame .pn
             winfo pathname [winfo id .pn]
         } {.pn}
-        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} NONE
+        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} NONE -tcl 8.6
+        error {winfo pathname 0x1} {window id "0x1" does not exist in this application} NONE -tcl 9.1
     }
 
     subcommand pixels {
@@ -290,7 +292,8 @@ command winfo {
         returns {An integer.}
         example {winfo pixels . 1i} {96}
         example {winfo pixels . 2.6} {3}
-        error {winfo pixels . x} {bad screen distance "x"} NONE
+        error {winfo pixels . x} {bad screen distance "x"} NONE -tcl 8.6
+        error {winfo pixels . x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {winfo pixels .nope 1} {bad window path name ".nope"} NONE
     }
 

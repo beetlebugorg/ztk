@@ -149,7 +149,8 @@ command checkbutton {
             checkbutton .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {checkbutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {checkbutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {checkbutton .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -command {
         value SCRIPT
@@ -314,7 +315,8 @@ command checkbutton {
             checkbutton .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {checkbutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {checkbutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {checkbutton .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -image {
         value TEXT
@@ -331,7 +333,8 @@ command checkbutton {
             checkbutton .image -image pic
             .image cget -image
         } pic
-        error {checkbutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {checkbutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {checkbutton .image2 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -indicatoron {
         look {1 0} -with {-text Agree -variable ::ref::off}
@@ -452,7 +455,8 @@ command checkbutton {
             checkbutton .padx -padx 4
             .padx cget -padx
         } 4
-        error {checkbutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {checkbutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {checkbutton .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Agree -variable ::ref::off}
@@ -469,7 +473,8 @@ command checkbutton {
             checkbutton .pady -pady 4
             .pady cget -pady
         } 4
-        error {checkbutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {checkbutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {checkbutton .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Agree -variable ::ref::off -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
@@ -520,7 +525,8 @@ command checkbutton {
             checkbutton .selectimage -selectimage pic
             .selectimage cget -selectimage
         } pic
-        error {checkbutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {checkbutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {checkbutton .selectimage2 -selectimage noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -state {
         look {normal active disabled} -with {-text Agree -variable ::ref::off}
@@ -604,7 +610,8 @@ command checkbutton {
             checkbutton .tristateimage -tristateimage pic
             .tristateimage cget -tristateimage
         } pic
-        error {checkbutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {checkbutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {checkbutton .tristateimage2 -tristateimage noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -tristatevalue {
         value TEXT
@@ -690,7 +697,8 @@ command checkbutton {
             checkbutton .wraplength -wraplength 4
             .wraplength cget -wraplength
         } 4
-        error {checkbutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {checkbutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {checkbutton .wraplength2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand deselect {

@@ -149,7 +149,8 @@ command radiobutton {
             radiobutton .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {radiobutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {radiobutton .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {radiobutton .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -command {
         value SCRIPT
@@ -314,7 +315,8 @@ command radiobutton {
             radiobutton .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {radiobutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {radiobutton .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {radiobutton .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -image {
         value TEXT
@@ -331,7 +333,8 @@ command radiobutton {
             radiobutton .image -image pic
             .image cget -image
         } pic
-        error {radiobutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {radiobutton .image2 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {radiobutton .image2 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -indicatoron {
         look {1 0} -with {-text Small -variable ::ref::off -value 1}
@@ -417,7 +420,8 @@ command radiobutton {
             radiobutton .padx -padx 4
             .padx cget -padx
         } 4
-        error {radiobutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {radiobutton .padx2 -padx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {radiobutton .padx2 -padx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -pady {
         look {1 2 10} -with {-text Small -variable ::ref::off -value 1}
@@ -434,7 +438,8 @@ command radiobutton {
             radiobutton .pady -pady 4
             .pady cget -pady
         } 4
-        error {radiobutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {radiobutton .pady2 -pady x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {radiobutton .pady2 -pady x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-text Small -variable ::ref::off -value 1 -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
@@ -485,7 +490,8 @@ command radiobutton {
             radiobutton .selectimage -selectimage pic
             .selectimage cget -selectimage
         } pic
-        error {radiobutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {radiobutton .selectimage2 -selectimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {radiobutton .selectimage2 -selectimage noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -state {
         look {normal active disabled} -with {-text Small -variable ::ref::off -value 1}
@@ -569,7 +575,8 @@ command radiobutton {
             radiobutton .tristateimage -tristateimage pic
             .tristateimage cget -tristateimage
         } pic
-        error {radiobutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage}
+        error {radiobutton .tristateimage2 -tristateimage noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
+        error {radiobutton .tristateimage2 -tristateimage noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
     option -tristatevalue {
         value TEXT
@@ -673,7 +680,8 @@ command radiobutton {
             radiobutton .wraplength -wraplength 4
             .wraplength cget -wraplength
         } 4
-        error {radiobutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {radiobutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {radiobutton .wraplength2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand deselect {

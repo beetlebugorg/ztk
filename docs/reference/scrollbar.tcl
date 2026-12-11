@@ -119,7 +119,8 @@ command scrollbar {
             scrollbar .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {scrollbar .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scrollbar .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scrollbar .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -command {
         value PREFIX
@@ -167,7 +168,8 @@ command scrollbar {
             scrollbar .elementborderwidth -elementborderwidth 4
             .elementborderwidth cget -elementborderwidth
         } 4
-        error {scrollbar .elementborderwidth2 -elementborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scrollbar .elementborderwidth2 -elementborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scrollbar .elementborderwidth2 -elementborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -215,7 +217,8 @@ command scrollbar {
             scrollbar .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {scrollbar .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scrollbar .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scrollbar .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -jump {
         value BOOLEAN
@@ -348,7 +351,8 @@ command scrollbar {
             scrollbar .width -width 4
             .width cget -width
         } 4
-        error {scrollbar .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scrollbar .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scrollbar .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand activate {

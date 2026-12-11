@@ -110,7 +110,8 @@ command scale {
             scale .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {scale .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scale .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scale .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -command {
         value PREFIX
@@ -256,7 +257,8 @@ command scale {
             scale .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {scale .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scale .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scale .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -label {
         look {{} Volume} -with {-variable ::ref::level -to 100 -orient horizontal}
@@ -290,7 +292,8 @@ command scale {
             scale .length -length 4
             .length cget -length
         } 4
-        error {scale .length2 -length x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scale .length2 -length x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scale .length2 -length x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -orient {
         look {vertical horizontal} -with {-variable ::ref::level -to 100}
@@ -407,7 +410,8 @@ command scale {
             scale .sliderlength -sliderlength 4
             .sliderlength cget -sliderlength
         } 4
-        error {scale .sliderlength2 -sliderlength x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scale .sliderlength2 -sliderlength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scale .sliderlength2 -sliderlength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -sliderrelief {
         value RELIEF
@@ -546,7 +550,8 @@ command scale {
             scale .width -width 4
             .width cget -width
         } 4
-        error {scale .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {scale .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {scale .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
 
     subcommand coords {

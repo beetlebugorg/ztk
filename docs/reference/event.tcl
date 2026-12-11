@@ -133,7 +133,8 @@ command event {
                 event generate .gf <Configure> -borderwidth 3
                 set bw
             } 3
-            error {event generate .gf <Configure> -borderwidth x} {bad screen distance "x"} NONE
+            error {event generate .gf <Configure> -borderwidth x} {bad screen distance "x"} NONE -tcl 8.6
+            error {event generate .gf <Configure> -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -button {
             value N
@@ -230,7 +231,8 @@ command event {
                 event generate .gf <Configure> -width 77 -height 5
                 set cf
             } 77x5
-            error {event generate .gf <Configure> -height x} {bad screen distance "x"} NONE
+            error {event generate .gf <Configure> -height x} {bad screen distance "x"} NONE -tcl 8.6
+            error {event generate .gf <Configure> -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -keycode {
             value N
@@ -325,7 +327,8 @@ command event {
                 event generate .gf <ButtonRelease-1> -rootx 5 -rooty 6
                 set root
             } 5,6
-            error {event generate .gf <1> -rootx x} {bad screen distance "x"} NONE
+            error {event generate .gf <1> -rootx x} {bad screen distance "x"} NONE -tcl 8.6
+            error {event generate .gf <1> -rootx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -rooty {
             value N
@@ -338,7 +341,8 @@ command event {
                 event generate .gf <ButtonRelease-2> -rooty 9
                 set ry
             } 9
-            error {event generate .gf <1> -rooty x} {bad screen distance "x"} NONE
+            error {event generate .gf <1> -rooty x} {bad screen distance "x"} NONE -tcl 8.6
+            error {event generate .gf <1> -rooty x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -sendevent {
             value BOOLEAN
@@ -453,7 +457,8 @@ command event {
                 event generate .gf <Configure> -width 40
                 list $cw [winfo width .gf]
             } {40 20}
-            error {event generate .gf <Configure> -width x} {bad screen distance "x"} NONE
+            error {event generate .gf <Configure> -width x} {bad screen distance "x"} NONE -tcl 8.6
+            error {event generate .gf <Configure> -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -window {
             value WINDOW
@@ -479,7 +484,8 @@ command event {
                 event generate .gf <Motion> -x 7
                 set mx
             } 7
-            error {event generate .gf <1> -x a} {bad screen distance "a"} NONE
+            error {event generate .gf <1> -x a} {bad screen distance "a"} NONE -tcl 8.6
+            error {event generate .gf <1> -x a} {expected screen distance but got "a"} {TK VALUE PIXELS} -tcl 9.1
         }
         option -y {
             value N
@@ -492,7 +498,8 @@ command event {
                 event generate .gf <Motion> -y 8
                 set my
             } 8
-            error {event generate .gf <1> -y a} {bad screen distance "a"} NONE
+            error {event generate .gf <1> -y a} {bad screen distance "a"} NONE -tcl 8.6
+            error {event generate .gf <1> -y a} {expected screen distance but got "a"} {TK VALUE PIXELS} -tcl 9.1
         }
     }
 }
