@@ -73,7 +73,13 @@ command bind {
         bind .k {<Double 1>} x
         bind .k <M1-colon> x
         lsort [bind .k]
-    } {<Double-Button-1> <Meta-Key-a> <Mod1-Key-colon>} -note {Runs of dashes and spaces separate the fields, and the list keeps the names `Meta` and `Mod1`.}
+    } {<Double-Button-1> <Meta-Key-a> <Mod1-Key-colon>} -tcl 8.6 -note {Runs of dashes and spaces separate the fields, and the list keeps the names `Meta` and `Mod1`.}
+    example {
+        frame .k9
+        bind .k9 <M1-colon> x
+        bind .k9 <Button-9> y
+        lsort [bind .k9]
+    } {<Button-9> <Mod1-Key-:>} -tcl 9.1 -note {Tcl 9.1 mode names a printable key by its character and has the buttons 6 to 9.}
     example {
         frame .g -width 20 -height 20
         pack .g
@@ -104,7 +110,7 @@ command bind {
     } 33x20
     error {bind} {wrong # args: should be "bind window ?pattern? ?command?"} {TCL WRONGARGS}
     error {bind .f <Foo> x} {bad event type or keysym "Foo"} NONE
-    error {bind .f <Button-9> x} {bad button number "9"} NONE
+    error {bind .f <Button-9> x} {bad button number "9"} NONE -tcl 8.6
     error {bind .f <Key-nokey> x} {bad event type or keysym "nokey"} NONE
     error {bind .f <Key-a x} {missing ">" in binding} NONE
     error {bind .f <<A>><<B>> x} {virtual events may not be composed} NONE
