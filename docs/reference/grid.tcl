@@ -52,8 +52,10 @@ command grid {
         dict get [grid info .up.b] -rowspan
     } 2
     error {grid} {wrong # args: should be "grid option arg ?arg ...?"} {TCL WRONGARGS}
-    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE
-    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE
+    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE -tcl 8.6
+    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} NONE -tcl 9.1
+    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE -tcl 8.6
+    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} NONE -tcl 9.1
     error {grid .} {can't manage ".": it's a top-level window} NONE
 
     option -column {
@@ -117,7 +119,13 @@ command grid {
             frame .gi5
             button .gi5.b
             grid .gi5.b -in .gi4
-        } {can't put .gi5.b inside .gi4} NONE
+        } {can't put .gi5.b inside .gi4} NONE -tcl 8.6
+        error {
+            frame .gi4n
+            frame .gi5n
+            button .gi5n.bn
+            grid .gi5n.bn -in .gi4n
+        } {can't put ".gi5n.bn" inside ".gi4n"} NONE -tcl 9.1
     }
     option -ipadx {
         value DISTANCE
@@ -458,7 +466,8 @@ command grid {
         } {{1 1} {-1 -1}}
         error {grid location .lo x 1} {bad screen distance "x"} NONE -tcl 8.6
         error {grid location .lo x 1} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
-        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} NONE
+        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} NONE -tcl 8.6
+        error {grid location .lo 1} {wrong # args: should be "grid location window x y"} NONE -tcl 9.1
     }
 
     subcommand anchor {
@@ -530,7 +539,8 @@ command grid {
         error {grid columnconfigure .cc -1 -weight 1} {"-1" is out of range} NONE
         error {grid columnconfigure .cc {0 1}} {must specify a single element on retrieval} NONE
         error {grid columnconfigure .cc 0 -bogus 1} {bad option "-bogus": must be -minsize, -pad, -uniform, or -weight} NONE
-        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} NONE
+        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} NONE -tcl 8.6
+        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure window index ?-option value ...?"} NONE -tcl 9.1
         option -minsize {
             value DISTANCE
             type {screen distance}
@@ -628,7 +638,8 @@ command grid {
             grid rowconfigure .rc 0
         } {-minsize 30 -pad 4 -uniform u -weight 2}
         error {grid rowconfigure .rc x -weight 1} {illegal index "x"} NONE
-        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} NONE
+        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} NONE -tcl 8.6
+        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure window index ?-option value ...?"} NONE -tcl 9.1
         option -minsize {
             value DISTANCE
             type {screen distance}

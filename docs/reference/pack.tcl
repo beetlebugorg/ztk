@@ -35,7 +35,8 @@ command pack {
         winfo manager .col.ok
     } pack
     error {pack} {wrong # args: should be "pack option arg ?arg ...?"} {TCL WRONGARGS}
-    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} NONE
+    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} NONE -tcl 8.6
+    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, or propagate} NONE -tcl 9.1
     error {pack .} {can't pack ".": it's a top-level window} NONE
     error {
         frame .p1
@@ -172,7 +173,11 @@ command pack {
         error {
             frame .in3
             pack .in3 -in .in3
-        } {can't pack .in3 inside itself} NONE
+        } {can't pack .in3 inside itself} NONE -tcl 8.6
+        error {
+            frame .in3n
+            pack .in3n -in .in3n
+        } {can't pack ".in3n" inside itself} NONE -tcl 9.1
         error {
             frame .in4
             frame .in5
@@ -184,7 +189,13 @@ command pack {
             frame .in7
             button .in7.b
             pack .in7.b -in .in6
-        } {can't pack .in7.b inside .in6} NONE
+        } {can't pack .in7.b inside .in6} NONE -tcl 8.6
+        error {
+            frame .in6n
+            frame .in7n
+            button .in7n.bn
+            pack .in7n.bn -in .in6n
+        } {can't pack ".in7n.bn" inside ".in6n"} NONE -tcl 9.1
     }
     option -ipadx {
         value DISTANCE
