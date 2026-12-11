@@ -1474,8 +1474,8 @@ export async function start(firstCanvas, options = {}) {
     withBytes(name, (p, n) => ex.ztk_key(p, n, down));
     if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Backspace") e.preventDefault();
   };
-  on(input, "keydown", (e) => key(e, true));
-  on(input, "keyup", (e) => key(e, false));
+  on(input, "keydown", (e) => { clipKey(e); key(e, true); });
+  on(input, "keyup", (e) => { key(e, false); clipDone(); });
   // The clipboard of the system. Copy, Cut, and Paste of the browser
   // (the keys of the system or its menu) come to the hidden input as the
   // events copy, cut, and paste. They need no permission. A copy sends
@@ -1503,10 +1503,31 @@ export async function start(firstCanvas, options = {}) {
     if {$w ne ""} { event generate $w <<Paste>> }
   }}`;
   const clipTake = (ev) => (withBytes(`${CLIP_TAKE} ${ev}`, (p, n) => ex.ztk_eval(p, n)) === 0 ? result() : null);
+  // Firefox on macOS sends the key of Copy and Cut through the Edit menu,
+  // and the menu turns Copy off while the text area has no selection
+  // (ztk#2031). So the key itself takes the text from the widget: the
+  // text area gets it, selected, and the copy of the browser has a
+  // selection. The event copy or cut then uses this text, and with no
+  // event the browser copies the selection of the text area.
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  let clipKeyText = null;
+  const clipKey = (e) => {
+    if (e.isComposing || e.altKey || e.shiftKey || !(MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k !== "c" && k !== "x") return;
+    clipKeyText = clipTake(k === "c" ? "<<Copy>>" : "<<Cut>>") ?? "";
+    if (clipKeyText) { input.value = clipKeyText; input.select(); }
+  };
+  const clipDone = () => {
+    if (clipKeyText == null) return;
+    if (clipKeyText && input.value === clipKeyText) input.value = "";
+    clipKeyText = null;
+  };
   for (const [type, ev] of [["copy", "<<Copy>>"], ["cut", "<<Cut>>"]]) {
     on(input, type, (e) => {
-      const t = clipTake(ev);
-      if (t == null || !e.clipboardData) return;
+      const t = clipKeyText ?? clipTake(ev);
+      if (clipKeyText != null) { if (clipKeyText) input.value = ""; clipKeyText = null; }
+      if (!t || !e.clipboardData) return;
       e.clipboardData.setData("text/plain", t);
       e.preventDefault();
     });

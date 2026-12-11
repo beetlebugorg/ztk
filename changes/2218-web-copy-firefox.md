@@ -1,0 +1,1 @@
+- **Web:** the key of Copy and Cut puts the selected text of the widget in the hidden text area of the page, selected, before the browser copies. Firefox on macOS copies through its Edit menu, which turns Copy off with no selection, so a copy from a text widget there left the clipboard empty (#2031).

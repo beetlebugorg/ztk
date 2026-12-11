@@ -54,6 +54,15 @@ const ok = (name, c, got) => { if (!c) fails++; console.log(`${c ? "ok" : "FAIL"
 await ev(`zapp.eval("focus .t; .t tag add sel 1.0 {1.0 lineend}")`); await cmd("copy", "c", "KeyC");
 let clip = await ev("navigator.clipboard.readText()");
 ok("copy of a text widget goes to the system clipboard", clip === "hello [world] $x", clip);
+// The key of Copy selects the copied text in the hidden text area before
+// the copy runs, so a browser that copies through its Edit menu (Firefox
+// on macOS) has a selection to copy. The copy empties it again (ztk#2031).
+await ev(`window.seen = null; addEventListener("copy", () => { const a = document.querySelector("textarea"); window.seen = a.value.slice(a.selectionStart, a.selectionEnd); }, { capture: true, once: true })`);
+await ev(`zapp.eval("focus .t; .t tag remove sel 1.0 end; .t tag add sel 1.0 1.5")`); await cmd("copy", "c", "KeyC");
+const sel = await ev("window.seen");
+ok("the key of Copy selects the text in the text area", sel === "hello", sel);
+const left = await ev(`document.querySelector("textarea").value`);
+ok("the copy empties the text area", left === "", left);
 // Cut from the entry.
 await ev(`zapp.eval(".e insert 0 {cut me}; focus .e; .e selection range 0 3")`); await cmd("cut", "x", "KeyX");
 clip = await ev("navigator.clipboard.readText()");
