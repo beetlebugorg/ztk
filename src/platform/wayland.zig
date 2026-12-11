@@ -2872,7 +2872,11 @@ pub const Wayland = struct {
     }
 
     /// An exported image and a `wl_buffer` of it from `zwp_linux_buffer_params_v1`.
+    /// ZTK_DMABUF_FAIL=1 makes each dma-buf fail as a refused import
+    /// does, so a test can check the move to the CPU renderer
+    /// (tests/stacks, docs/dev/linux-stacks.md).
     fn makeGpuBuf(w: *Wayland, v: *vulkan.Vulkan, width: u32, height: u32) !*GpuBuf {
+        if (std.c.getenv("ZTK_DMABUF_FAIL") != null) return error.DmabufImportFailed;
         const t = try v.createExported(width, height, w.gpu_mods[0..w.gpu_mod_count]);
         errdefer v.destroyTarget(t);
         const b = try w.gpa.create(GpuBuf);
