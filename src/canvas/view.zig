@@ -227,6 +227,7 @@ pub fn reportViews(w: *Widget, force: bool) void {
     }
     scroll.report(w, vx, "-xscrollcommand");
     scroll.report(w, vy, "-yscrollcommand");
+    @import("rulers.zig").viewMoved(w);
 }
 
 /// Moves the origin at once, for `scan dragto`.
