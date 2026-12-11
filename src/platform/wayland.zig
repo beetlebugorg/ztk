@@ -1691,6 +1691,13 @@ pub const Wayland = struct {
     }
 
     fn applyCursor(w: *Wayland, c: plat.Cursor) void {
+        if (c == .none) {
+            // wl_pointer.set_cursor with no surface hides the pointer.
+            if (w.pointer == 0 or w.pointer_serial == 0) return;
+            w.req(w.pointer, 0, .{ w.pointer_serial, @as(u32, 0), @as(i32, 0), @as(i32, 0) });
+            w.flush();
+            return;
+        }
         if (w.cursor_device == 0 or w.pointer_serial == 0) return;
         w.req(w.cursor_device, 1, .{ w.pointer_serial, shapeNumber(c) });
         w.flush();

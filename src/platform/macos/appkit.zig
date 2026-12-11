@@ -1318,6 +1318,7 @@ pub const AppKit = struct {
     /// macOS 15.
     fn nsCursor(shape: plat.Cursor) Id {
         const cls = objc.class("NSCursor").?;
+        if (shape == .none) return blankCursor(cls);
         const name: [*:0]const u8 = switch (shape) {
             .pointer => "pointingHandCursor",
             .text => "IBeamCursor",
@@ -1331,6 +1332,19 @@ pub const AppKit = struct {
             else => "arrowCursor",
         };
         return objc.call(fn (Class, Sel) callconv(.c) Id, cls, name, .{});
+    }
+
+    /// The cursor `none`: an empty image of one point, made once.
+    var blank: ?Id = null;
+    fn blankCursor(cls: Class) Id {
+        if (blank) |c| return c;
+        const img_alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSImage").?, "alloc", .{});
+        const img = objc.call(fn (Id, Sel, NSSize) callconv(.c) Id, img_alloc, "initWithSize:", .{NSSize{ .w = 1, .h = 1 }});
+        const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
+        const c = objc.call(fn (Id, Sel, Id, NSPoint) callconv(.c) Id, alloc, "initWithImage:hotSpot:", .{ img, NSPoint{ .x = 0, .y = 0 } });
+        objc.release(img);
+        blank = c;
+        return c;
     }
 
     fn arrow(cls: Class) Id {
