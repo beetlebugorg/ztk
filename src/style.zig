@@ -1411,6 +1411,9 @@ const Ctx = struct {
                 .text_align => st.text_align = src.text_align,
                 .text_overflow => st.text_overflow = src.text_overflow,
                 .backdrop => st.backdrop = src.backdrop,
+                .backdrop_filter => st.backdrop = src.backdrop,
+                .letter_spacing => st.font.tracking = src.font.tracking,
+                .line_height => st.font.leading = src.font.leading,
                 .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
@@ -1613,6 +1616,51 @@ const Ctx = struct {
                 const t = trim(v);
                 if (t.len == 1 and t[0] == .ident) {
                     if (std.meta.stringToEnum(scene.Material, t[0].ident)) |m| st.backdrop = m;
+                }
+            },
+            // `backdrop-filter: blur(R)` is the material `popover` of the
+            // system: a blur of what is behind (`css/support.zig` gives
+            // the diagnostic). `none` is no material.
+            .backdrop_filter => {
+                const t = trim(v);
+                if (t.len == 1 and t[0] == .ident and std.ascii.eqlIgnoreCase(t[0].ident, "none")) {
+                    st.backdrop = .none;
+                } else if (t.len >= 1 and t[0] == .function and std.ascii.eqlIgnoreCase(t[0].function, "blur")) {
+                    st.backdrop = .popover;
+                }
+            },
+            // `normal` or a length; a percent is of the font size.
+            .letter_spacing => {
+                const t = trim(v);
+                if (t.len != 1) return;
+                if (t[0] == .ident and std.ascii.eqlIgnoreCase(t[0].ident, "normal")) {
+                    st.font.tracking = 0;
+                } else if (t[0] == .number and t[0].number == 0) {
+                    st.font.tracking = 0;
+                } else if (percent(t[0])) |p| {
+                    st.font.tracking = p * st.font.size;
+                } else if (css_value.parseLength(t[0])) |l| {
+                    st.font.tracking = c.lengthPx(l, em);
+                }
+            },
+            // `normal`, a number (a factor of the font size, which the
+            // children inherit as a factor), a length, or a percent.
+            .line_height => {
+                const t = trim(v);
+                if (t.len != 1) return;
+                switch (t[0]) {
+                    .ident => |n| if (std.ascii.eqlIgnoreCase(n, "normal")) {
+                        st.font.leading = 0;
+                    },
+                    .number => |n| if (n > 0) {
+                        st.font.leading = -n;
+                    },
+                    else => if (percent(t[0])) |p| {
+                        if (p > 0) st.font.leading = p * st.font.size;
+                    } else if (css_value.parseLength(t[0])) |l| {
+                        const n = c.lengthPx(l, em);
+                        if (n > 0) st.font.leading = n;
+                    },
                 }
             },
             .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => c.applyFlex(&st.flex, d.prop, v, em),

@@ -46,6 +46,11 @@ pub const FontDesc = struct {
     /// width. `auto` lets the style choose (`style.zig`); `Fonts.get`
     /// reads it as `proportional`.
     numeric: Numeric = .auto,
+    /// `letter-spacing`: logical pixels after each character.
+    tracking: f32 = 0,
+    /// `line-height`: logical pixels, or below 0 a factor of the size
+    /// (-1.5 for `line-height: 1.5`). 0 is `normal`: the height of the face.
+    leading: f32 = 0,
 };
 
 pub const Numeric = enum { auto, tabular, proportional };
@@ -105,6 +110,12 @@ pub const Font = struct {
     twin: ?*Font = null,
     /// The advance of the widest digit in device pixels. Below 0 is "not read yet".
     digit_w: f32 = -1,
+    /// `letter-spacing` and `line-height` of the description
+    /// (`FontDesc`), and the font with no spacing that this font spaces
+    /// (`Fonts.spacedOf`).
+    tracking: f32 = 0,
+    leading: f32 = 0,
+    spaced_of: ?*Font = null,
 
     const KernEntry = struct { key: u32 = 0xffff_ffff, value: i16 = 0 };
 
@@ -625,6 +636,12 @@ pub const Fonts = struct {
     /// The font for a description at a scale. The result is cached and
     /// stays valid until `deinit`.
     pub fn get(f: *Fonts, desc: FontDesc, scale: f32) !*Font {
+        if (desc.tracking != 0 or desc.leading != 0) {
+            var plain = desc;
+            plain.tracking = 0;
+            plain.leading = 0;
+            return f.spacedOf(try f.get(plain, scale), desc.tracking, desc.leading);
+        }
         if (desc.numeric == .tabular) {
             var plain = desc;
             plain.numeric = .auto;
@@ -676,6 +693,24 @@ pub const Fonts = struct {
         errdefer f.gpa.free(font.advances);
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
+        return font;
+    }
+
+    /// The twin of a font with `letter-spacing` or `line-height`. It
+    /// shares the glyphs and the advances of `plain` as the twin of
+    /// `tabularOf` does; `shape.shape` adds the spacing, and `metrics`
+    /// the height of the line.
+    fn spacedOf(f: *Fonts, plain: *Font, tracking: f32, leading: f32) !*Font {
+        for (f.twins.items) |x| if (x.spaced_of == plain and x.tracking == tracking and x.leading == leading) return x;
+        const font = try f.gpa.create(Font);
+        errdefer f.gpa.destroy(font);
+        font.* = plain.*;
+        font.base = plain.base orelse plain;
+        font.twin = null;
+        font.spaced_of = plain;
+        font.tracking = if (std.math.isFinite(tracking)) std.math.clamp(tracking, -1000, 1000) else 0;
+        font.leading = if (std.math.isFinite(leading)) std.math.clamp(leading, -100, 10000) else 0;
+        try f.twins.append(f.gpa, font);
         return font;
     }
 
@@ -807,7 +842,13 @@ pub const Fonts = struct {
         // the line box, and the line box at lh / 2.
         const cap = @as(f32, @floatFromInt(m.cap_height)) * font.size / upem;
         const lift: f32 = if (m.cap_height > 0 and std.math.isFinite(cap)) @as(f32, @floatFromInt(asc)) - (cap + @as(f32, @floatFromInt(lh))) / 2 else 0;
-        return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift };
+        if (font.leading == 0) return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift };
+        // `line-height`: the difference to the height of the face goes
+        // half above and half below the glyphs, as the half-leading of CSS.
+        const want = num.pxRound(if (font.leading < 0) -font.leading * font.size else font.leading);
+        const extra = want - lh;
+        const half = @divFloor(extra, 2);
+        return .{ .ascent = asc + half, .descent = desc + extra - half, .line_height = @max(want, 0), .lift = lift + @as(f32, @floatFromInt(half)) - @as(f32, @floatFromInt(extra)) / 2 };
     }
 
     /// Parses a font value of Tk: "Helvetica 12 bold", {Liberation Sans} 10,

@@ -1,0 +1,1 @@
+- **`ztk::style`:** `letter-spacing` and `line-height` set the space after each character and the height of each line of a text, and both inherit (#755). `backdrop-filter: blur()` gives the material `popover` of the system, with a diagnostic that says so; the other filters give a diagnostic.
