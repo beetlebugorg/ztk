@@ -254,7 +254,16 @@ proc tt_finish {name t code actual opts clean_code clean_msg} {
 }
 
 proc tcltest::cleanupTests {args} {}
-proc tcltest::configure {args} {}
+# The tests of Tk 9 ask for -testdir, to source main.tcl, and for
+# -singleproc. The test folder is the folder of the file: the files of
+# ttk/ find main.tcl in the folder above.
+proc tcltest::configure {args} {
+    switch -- [lindex $args 0] {
+        -testdir {return [file dirname [file normalize $::tt_file]]}
+        -singleproc {return 0}
+    }
+    return ""
+}
 proc tcltest::verbose {args} {}
 proc tcltest::DebugPuts {level string} {}
 # constraints.tcl starts a second wish through a pipeline to test the

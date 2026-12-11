@@ -7,12 +7,17 @@
 # With a log folder, each file runs with `-verbose pse`, and its output
 # goes to LOG/FILE.log, with "_" for "/" (tools/tksuite-bucket.tcl --wish).
 # It needs wish, and timeout for the limit of 180 seconds of each file.
+# The environment variable WISH names another wish, such as wish9.1.
+# The tests of Tk 9 (a tests folder with main.tcl) load their own
+# constraints, so the wrap gives them only -testdir, the folder of the
+# file: the files of ttk/ find main.tcl in the folder above.
 
 if {[llength $argv] < 2} {
     puts stderr "usage: tk-run.tcl SRC WORK \[LOGS\]"
     exit 2
 }
 lassign $argv src work logs
+set wish [expr {[info exists env(WISH)] ? $env(WISH) : "wish"}]
 set verbose ""
 if {$logs ne ""} {
     file mkdir $logs
@@ -23,8 +28,13 @@ file mkdir $work
 set work [file normalize $work]
 exec cp -r [file join $src tests] [file join $work tests]
 set ch [open [file join $work wrap.tcl] w]
-puts -nonewline $ch [string map [list VERBOSE $verbose] {set f [lindex $argv 0]
-set argv [concat [list -loadfile [file normalize constraints.tcl]]VERBOSE]
+if {[file exists [file join $src tests main.tcl]]} {
+    set load {[list -testdir [file dirname [file normalize $f]]]}
+} else {
+    set load {[list -loadfile [file normalize constraints.tcl]]}
+}
+puts -nonewline $ch [string map [list VERBOSE $verbose LOAD $load] {set f [lindex $argv 0]
+set argv [concat LOADVERBOSE]
 set argc [llength $argv]
 after 170000 {puts "WRAP-TIMEOUT"; exit 3}
 if {[catch {source $f} m]} {puts "WRAP-ERROR $m"}
@@ -35,7 +45,7 @@ cd [file join $work tests]
 set files [lsort [glob -nocomplain *.test]]
 lappend files {*}[lsort [glob -nocomplain ttk/*.test]]
 foreach f $files {
-    catch {exec timeout -k 5 180 wish [file join $work wrap.tcl] $f < /dev/null 2>@1} out
+    catch {exec timeout -k 5 180 $wish [file join $work wrap.tcl] $f < /dev/null 2>@1} out
     set out [string trimright $out \n]
     if {$logs ne ""} {
         set log [open [file join $logs [string map {/ _} $f].log] w]
