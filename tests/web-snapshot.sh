@@ -30,12 +30,16 @@ cp -R "$root/zig-out/web/." "$site/"
 cp "$root/tests/websnapshot/app.tcl" "$root/tests/websnapshot/worker.js" "$root/tests/websnapshot/page.html" "$site/"
 
 # The answers on the desktop, one line each: the key, a tab, the value.
+# The run uses the virtual clock, as the checks of the reference do.
+# With the real clock, the default of a headless run since 461b6893,
+# the diff of the desktop counts each pixel of the button (842), and the
+# web build counts only the pixels of the new digit (288).
 cat > "$work/native.tcl" <<'TCL'
 source [lindex $argv 0]
 foreach k {snap snapf tree geometry pixel diff} { puts "$k\t[dict get $::out $k]" }
 exit
 TCL
-"$root/zig-out/bin/ztk" --headless "$work/native.tcl" "$root/tests/websnapshot/app.tcl" > "$work/native.txt" 2>/dev/null
+"$root/zig-out/bin/ztk" --headless --clock virtual "$work/native.tcl" "$root/tests/websnapshot/app.tcl" > "$work/native.txt" 2>/dev/null
 
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$root/zig-out/bin/ztk" --headless --allow socket,event "$root/tools/serve.tcl" "$port" "$site" >/dev/null 2>&1 &
