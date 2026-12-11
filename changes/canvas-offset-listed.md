@@ -1,0 +1,1 @@
+- **A bare `configure` of a canvas lists `-offset`, as Tk does.** A canvas has 29 options in the list, as in Tk 8.6 and Tk 9.1. `-zoom`, an option of ztk alone, is in `configure -all`.

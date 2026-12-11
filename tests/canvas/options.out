@@ -27,7 +27,6 @@ canvas -xscrollcommand xScrollCommand ScrollCommand
 canvas -xscrollincrement xScrollIncrement ScrollIncrement
 canvas -yscrollcommand yScrollCommand ScrollCommand
 canvas -yscrollincrement yScrollIncrement ScrollIncrement
-canvas -zoom zoom Zoom
 arc -activedash {} {} {}
 arc -activefill {} {} {}
 arc -activeoutline {} {} {}
