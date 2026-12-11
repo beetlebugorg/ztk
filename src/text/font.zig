@@ -390,6 +390,10 @@ pub const Fonts = struct {
     /// The number in `faces` of the Tk face of a family and a weight. The
     /// face is read at its first use.
     fn tkFace(f: *Fonts, fam: TkFamily, weight: u16) !usize {
+        // A target with no Tk faces (wasm) never reaches here: tkOf and
+        // tkOther give null. The early return keeps the index of the empty
+        // tk_idx out of the code of that target.
+        if (comptime tk_files.len == 0) return error.FileNotFound;
         const k = @as(usize, @intFromEnum(fam)) * 2 + @intFromBool(weight >= 600);
         if (f.tk_idx[k]) |i| return i;
         if (f.faces.items.len >= fallback_base) return error.TooManyFonts;
