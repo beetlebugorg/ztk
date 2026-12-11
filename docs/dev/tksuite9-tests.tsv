@@ -67,15 +67,15 @@ bind.test	pass	bind-9.2
 bind.test	pass	bind-9.3	
 bind.test	pass	bind-10.1	
 bind.test	pass	bind-10.2	
-bind.test	fail	bind-11.1	code 0/0,2: ! <<Paste>> <Key-Acircumflex> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-less> <Key-space> <Meta-Key-a> a \{ ~ | want: ! <<Paste>> <Key-<> <Key-Delete> <Key-Linefeed> <Key-Tab> <Key-space> <Key-Ã> <Meta-Key-a> a \{ ~
+bind.test	pass	bind-11.1	
 bind.test	pass	bind-11.2	
 bind.test	pass	bind-11.3	
 bind.test	pass	bind-12.1	
 bind.test	pass	bind-12.2	
-bind.test	fail	bind-13.1	code 2/0,2: {.t.f colon .t.f :} {.t.f colon Test :} {.t.f colon all Key} {.t.f plus Test Key} {.t.f plus all Key} {.t.f underscore Test Key} {.t.f under | want: {.t.f : .t.f :} {.t.f : Test :} {.t.f : all Key} {.t.f + Test Key} {.t.f + all Key} {.t.f _ Test Key} {.t.f _ all _}
-bind.test	fail	bind-13.2	code 2/0,2: {.t.f colon .t.f pressed colon} {.t.f colon Test press any} | want: {.t.f : .t.f pressed colon} {.t.f : Test press any}
-bind.test	fail	bind-13.3	code 0/0,2: {{.t.f colon .t.f pressed colon} {.t.f colon Test press any}} {Test     while executing "error Test"     (command bound to event)} | want: {{.t.f : .t.f pressed colon} {.t.f : Test press any}} {Test     while executing "error Test"     (command bound to event)}
-bind.test	fail	bind-13.4	code 2/0,2: {.t.f colon .t.f} {.t.f colon Test} | want: {.t.f : .t.f} {.t.f : Test}
+bind.test	pass	bind-13.1	
+bind.test	pass	bind-13.2	
+bind.test	pass	bind-13.3	
+bind.test	pass	bind-13.4	
 bind.test	pass	bind-13.5	
 bind.test	pass	bind-13.6	
 bind.test	pass	bind-13.7	
@@ -84,7 +84,7 @@ bind.test	pass	bind-13.9
 bind.test	pass	bind-13.10	
 bind.test	pass	bind-13.11	
 bind.test	pass	bind-13.12	
-bind.test	fail	bind-13.13	code 2/0,2: Keycolon Releasecolon | want: Key: Release:
+bind.test	pass	bind-13.13	
 bind.test	pass	bind-13.14	
 bind.test	pass	bind-13.15	
 bind.test	pass	bind-13.16	
@@ -471,12 +471,12 @@ bind.test	pass	bind-25.46
 bind.test	pass	bind-25.47	
 bind.test	pass	bind-25.48	
 bind.test	pass	bind-25.49	
-bind.test	fail	bind-25.50	code 1/0,2: bad event type or keysym "Button6" | want: <B6-Key-a>
-bind.test	fail	bind-25.51	code 1/0,2: bad event type or keysym "Button7" | want: <B7-Key-a>
-bind.test	fail	bind-25.52	code 1/0,2: bad event type or keysym "Button8" | want: <B8-Key-a>
-bind.test	fail	bind-25.53	code 1/0,2: bad event type or keysym "Button9" | want: <B9-Key-a>
-bind.test	fail	bind-25.54	code 1/0,2: bad event type or keysym "Num" | want: <Mod3-Key-a>
-bind.test	fail	bind-25.55	code 1/0,2: bad event type or keysym "Fn" | want: <Mod4-Key-a>
+bind.test	pass	bind-25.50	
+bind.test	pass	bind-25.51	
+bind.test	pass	bind-25.52	
+bind.test	pass	bind-25.53	
+bind.test	pass	bind-25.54	
+bind.test	pass	bind-25.55	
 bind.test	pass	bind-26.1	
 bind.test	pass	bind-26.2	
 bind.test	pass	bind-26.3	
@@ -506,10 +506,10 @@ bind.test	pass	bind-27.4
 bind.test	pass	bind-27.5	
 bind.test	pass	bind-27.6	
 bind.test	pass	bind-27.7	
-bind.test	fail	bind-27.8	code 1/0,2: bad button number "6" | want: <Button-6> {button 6}
-bind.test	fail	bind-27.9	code 1/0,2: bad button number "7" | want: <Button-7> {button 7}
-bind.test	fail	bind-27.10	code 1/0,2: bad button number "8" | want: <Button-8> {button 8}
-bind.test	fail	bind-27.11	code 1/0,2: bad button number "9" | want: <Button-9> {button 9}
+bind.test	pass	bind-27.8	
+bind.test	pass	bind-27.9	
+bind.test	pass	bind-27.10	
+bind.test	pass	bind-27.11	
 bind.test	pass	bind-28.1	
 bind.test	pass	bind-28.2	
 bind.test	pass	bind-28.3	
@@ -518,13 +518,13 @@ bind.test	pass	bind-28.5
 bind.test	pass	bind-28.6	
 bind.test	pass	bind-28.7	
 bind.test	pass	bind-28.8	
-bind.test	fail	bind-28.9	code 0/0,2: <Key-ETH> | want: <Key-Ã>
-bind.test	fail	bind-28.10	code 0/0,2: <Key-Oslash> | want: <Key-Ã>
+bind.test	pass	bind-28.9	
+bind.test	pass	bind-28.10	
 bind.test	pass	bind-28.11	
 bind.test	pass	bind-28.12	
-bind.test	fail	bind-28.13	code 0/0,2: <Key-16785580> | want: <Key-â¬>
-bind.test	fail	bind-28.14	code 0/0,2: <Key-16905293> | want: <Key-ð>
-bind.test	fail	bind-28.15	code 0/0,2: <Key-16905293> | want: <Key-ð>
+bind.test	pass	bind-28.13	
+bind.test	pass	bind-28.14	
+bind.test	pass	bind-28.15	
 bind.test	pass	bind-29.1	
 bind.test	pass	bind-29.2	
 bind.test	pass	bind-30.1	
@@ -553,8 +553,8 @@ bind.test	pass	bind-32.13
 bind.test	pass	bind-32.14	
 bind.test	pass	bind-32.15	
 bind.test	pass	bind-33.1	
-bind.test	fail	bind-33.2	code 0/0,2: 11 | want: Double
-bind.test	fail	bind-33.3	code 0/0,2: 11 | want: Double
+bind.test	pass	bind-33.2	
+bind.test	pass	bind-33.3	
 bind.test	pass	bind-33.4	
 bind.test	pass	bind-33.5	
 bind.test	pass	bind-33.6	
@@ -562,7 +562,7 @@ bind.test	pass	bind-33.7
 bind.test	pass	bind-33.8	
 bind.test	pass	bind-33.9	
 bind.test	pass	bind-33.10	
-bind.test	fail	bind-33.11	code 0/0,2: last | want: first
+bind.test	pass	bind-33.11	
 bind.test	pass	bind-33.12	
 bind.test	pass	bind-33.13	
 bind.test	pass	bind-33.14	
@@ -605,18 +605,18 @@ border.test	pass	border-4.4
 border.test	pass	border-4.5	
 border.test	pass	border-4.6	
 border.test	pass	border-4.7	
-busy.test	fail	busy-1.1	code 1/1: wrong # args: should be "tk busy options ?arg arg ...?" | want: wrong # args: should be "tk busy options ?arg ...?"
-busy.test	fail	busy-2.1	code 1/1: wrong # args: should be "tk busy hold window ?option value ...?" | want: wrong # args: should be "tk busy hold window ?-option value ...?"
-busy.test	fail	busy-2.2	code 0/0,2:  | want: ._Busy
-busy.test	fail	busy-2.3	code 0/0,2:  | want: ._Busy
-busy.test	fail	busy-2.4	code 0/0,2:  | want: .f_Busy
-busy.test	fail	busy-2.5	code 0/0,2:  | want: .f_Busy
-busy.test	fail	busy-2.6	code 0/0,2:  | want: .f._Busy
-busy.test	fail	busy-2.7	code 0/0,2:  | want: .f._Busy
+busy.test	pass	busy-1.1	
+busy.test	pass	busy-2.1	
+busy.test	pass	busy-2.2	
+busy.test	pass	busy-2.3	
+busy.test	pass	busy-2.4	
+busy.test	pass	busy-2.5	
+busy.test	pass	busy-2.6	
+busy.test	pass	busy-2.7	
 busy.test	pass	busy-2.8	
 busy.test	pass	busy-2.9	
-busy.test	fail	busy-2.10	code 0/0,2:  | want: ._Busy
-busy.test	fail	busy-2.11	code 0/0,2:  | want: ._Busy
+busy.test	pass	busy-2.10	
+busy.test	pass	busy-2.11	
 busy.test	pass	busy-2.12	
 busy.test	pass	busy-2.13	
 busy.test	pass	busy-2.14	
@@ -624,14 +624,14 @@ busy.test	pass	busy-2.15
 busy.test	pass	busy-3.1	
 busy.test	pass	busy-3.2	
 busy.test	pass	busy-3.3	
-busy.test	fail	busy-3.4	code 1/1: can't find busy window ".f" | want: cannot find busy window ".f"
+busy.test	pass	busy-3.4	
 busy.test	pass	busy-3.5	
 busy.test	pass	busy-3.6unix	
 busy.test	skip	busy-3.6win	win
 busy.test	pass	busy-3.7	
-busy.test	fail	busy-4.1	code 1/1: wrong # args: should be "tk busy configure window ?option? ?value ...?" | want: wrong # args: should be "tk busy configure window ?-option value ...?"
+busy.test	pass	busy-4.1	
 busy.test	pass	busy-4.2	
-busy.test	fail	busy-4.3	code 1/1: can't find busy window ".f" | want: cannot find busy window ".f"
+busy.test	pass	busy-4.3	
 busy.test	pass	busy-4.4	
 busy.test	skip	busy-4.4-win	win
 busy.test	pass	busy-4.5	
@@ -645,7 +645,7 @@ busy.test	pass	busy-4.9
 busy.test	pass	busy-4.10	
 busy.test	pass	busy-5.1	
 busy.test	pass	busy-5.2	
-busy.test	fail	busy-5.3	code 1/1: can't find busy window ".f" | want: cannot find busy window ".f"
+busy.test	pass	busy-5.3	
 busy.test	pass	busy-5.4	
 busy.test	pass	busy-6.1	
 busy.test	pass	busy-6.2	
@@ -661,9 +661,9 @@ busy.test	pass	busy-7.6
 busy.test	pass	busy-7.7	
 busy.test	pass	busy-7.8	
 busy.test	pass	busy-7.9	
-busy.test	fail	busy-8.1	code 1/0,2: bad option "busywindow": must be cget, configure, current, forget, hold, or status | want: .top._Busy
-busy.test	fail	busy-8.2	code 1/0,2: bad option "busywindow": must be cget, configure, current, forget, hold, or status | want: .f_Busy
-busy.test	fail	busy-8.3	code 1/0,2: bad option "busywindow": must be cget, configure, current, forget, hold, or status | want: 
+busy.test	pass	busy-8.1	
+busy.test	pass	busy-8.2	
+busy.test	pass	busy-8.3	
 button.test	pass	button-1.1	
 button.test	pass	button-1.2	
 button.test	pass	button-1.3	
@@ -1165,7 +1165,7 @@ canvImg.test	skip	canvImg-11.3	testImageType
 canvMoveto.test	pass	canvMoveto-1.1	
 canvMoveto.test	pass	canvMoveto-1.2	
 canvMoveto.test	pass	canvMoveto-1.3	
-canvMoveto.test	fail	canvMoveto-1.4	code 1/1: bad screen distance "y" | want: expected screen distance but got "y"
+canvMoveto.test	pass	canvMoveto-1.4	
 canvMoveto.test	pass	canvMoveto-1.5	
 canvMoveto.test	pass	canvMoveto-2.1	
 canvMoveto.test	pass	canvMoveto-2.2	
@@ -1343,7 +1343,7 @@ canvas.test	pass	canvas-1.3
 canvas.test	pass	canvas-1.4	
 canvas.test	pass	canvas-1.5	
 canvas.test	pass	canvas-1.6	
-canvas.test	fail	canvas-1.7	code 0/0,2: 1 | want: 1.3
+canvas.test	pass	canvas-1.7	
 canvas.test	pass	canvas-1.8	
 canvas.test	pass	canvas-1.9	
 canvas.test	pass	canvas-1.10	
@@ -1351,7 +1351,7 @@ canvas.test	pass	canvas-1.11
 canvas.test	pass	canvas-1.12	
 canvas.test	pass	canvas-1.13	
 canvas.test	pass	canvas-1.14	
-canvas.test	fail	canvas-1.15	code 0/0,2: 2 | want: 2.1
+canvas.test	pass	canvas-1.15	
 canvas.test	pass	canvas-1.16	
 canvas.test	pass	canvas-1.17	
 canvas.test	pass	canvas-1.18	
@@ -1361,19 +1361,19 @@ canvas.test	pass	canvas-1.21
 canvas.test	pass	canvas-1.22	
 canvas.test	pass	canvas-1.23	
 canvas.test	pass	canvas-1.24	
-canvas.test	fail	canvas-1.25	code 0/0,2: 1 | want: 1.3
+canvas.test	pass	canvas-1.25	
 canvas.test	pass	canvas-1.26	
 canvas.test	pass	canvas-1.27	
 canvas.test	pass	canvas-1.28	
 canvas.test	pass	canvas-1.29	
 canvas.test	pass	canvas-1.30	
-canvas.test	fail	canvas-1.31	code 0/0,2: 1 | want: 1.3
+canvas.test	pass	canvas-1.31	
 canvas.test	pass	canvas-1.32	
 canvas.test	pass	canvas-1.33	
-canvas.test	fail	canvas-1.34	code 1/1: bad relief "r": must be flat, groove, raised, ridge, solid, or sunken | want: ambiguous relief "r": must be flat, groove, raised, ridge, solid, or sunken
+canvas.test	pass	canvas-1.34	
 canvas.test	pass	canvas-1.35	
 canvas.test	pass	canvas-1.36	
-canvas.test	fail	canvas-1.37	code 0/0,2: 1 | want: 1.3
+canvas.test	pass	canvas-1.37	
 canvas.test	pass	canvas-1.38	
 canvas.test	pass	canvas-1.39	
 canvas.test	pass	canvas-1.40	
@@ -1388,7 +1388,7 @@ canvas.test	pass	canvas-2.1
 canvas.test	pass	canvas-2.2	
 canvas.test	pass	canvas-2.3	
 canvas.test	pass	canvas-2.4	
-canvas.test	fail	canvas-2.5	code 1/0,2: tagOrId "noline" doesn't match any items | want: 
+canvas.test	pass	canvas-2.5	
 canvas.test	pass	canvas-3.1	
 canvas.test	pass	canvas-3.2	
 canvas.test	pass	canvas-4.1	
@@ -1460,8 +1460,8 @@ canvas.test	pass	canvas-18.6
 canvas.test	pass	canvas-18.7	
 canvas.test	skip	canvas-18.8	knownBug
 canvas.test	pass	canvas-18.9	
-canvas.test	fail	canvas-18.10	code 1/1: bad screen distance "foobar" | want: expected screen distance but got "foobar"
-canvas.test	fail	canvas-18.11	code 1/1: bad screen distance "foobar" | want: expected screen distance but got "foobar"
+canvas.test	pass	canvas-18.10	
+canvas.test	pass	canvas-18.11	
 canvas.test	pass	canvas-19.1	
 canvas.test	pass	canvas-19.2	
 canvas.test	pass	canvas-19.3	
@@ -1481,8 +1481,8 @@ canvas.test	pass	canvas-21.2
 canvas.test	pass	canvas-21.3	
 canvas.test	pass	canvas-21.4	
 canvas.test	pass	canvas-21.5	
-canvas.test	fail	canvas-21.6	code 1/1: bad screen distance "x" | want: expected screen distance but got "x"
-canvas.test	fail	canvas-21.7	code 1/1: bad screen distance "x" | want: expected screen distance but got "x"
+canvas.test	pass	canvas-21.6	
+canvas.test	pass	canvas-21.7	
 canvas.test	pass	canvas-21.8	
 canvas.test	pass	canvas-21.9	
 canvas.test	pass	canvas-21.10	
@@ -2031,7 +2031,7 @@ entry.test	pass	entry-1.3
 entry.test	pass	entry-1.4	
 entry.test	pass	entry-1.5	
 entry.test	pass	entry-1.6	
-entry.test	fail	entry-1.7	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.7	
 entry.test	pass	entry-1.8	
 entry.test	pass	entry-1.9	
 entry.test	pass	entry-1.10	
@@ -2052,11 +2052,11 @@ entry.test	pass	entry-1.24
 entry.test	pass	entry-1.25	
 entry.test	pass	entry-1.26	
 entry.test	pass	entry-1.27	
-entry.test	fail	entry-1.28	code 0/1: 0 | want: expected screen distance but got "-2"
+entry.test	pass	entry-1.28	
 entry.test	pass	entry-1.29	
 entry.test	pass	entry-1.30	
 entry.test	pass	entry-1.31	
-entry.test	fail	entry-1.32	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.32	
 entry.test	pass	entry-1.33	
 entry.test	pass	entry-1.34	
 entry.test	pass	entry-1.35	
@@ -2071,7 +2071,7 @@ entry.test	pass	entry-1.43
 entry.test	pass	entry-1.44	
 entry.test	pass	entry-1.45	
 entry.test	pass	entry-1.46	
-entry.test	fail	entry-1.47	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.47	
 entry.test	pass	entry-1.48	
 entry.test	pass	entry-1.49	
 entry.test	pass	entry-1.50	
@@ -2105,7 +2105,7 @@ entry.test	pass	entry-3.11
 entry.test	pass	entry-3.12	
 entry.test	pass	entry-3.13	
 entry.test	pass	entry-3.14	
-entry.test	fail	entry-3.15	code 0/0,2: 36 | want: 39
+entry.test	pass	entry-3.15	
 entry.test	pass	entry-3.16	
 entry.test	pass	entry-3.17	
 entry.test	pass	entry-3.18	
@@ -2136,7 +2136,7 @@ entry.test	pass	entry-3.40a
 entry.test	pass	entry-3.41	
 entry.test	pass	entry-3.42	
 entry.test	pass	entry-3.43	
-entry.test	fail	entry-3.44	code 1/1: bad scan option "foobar": must be mark or dragto | want: bad scan option "foobar": must be dragto or mark
+entry.test	pass	entry-3.44	
 entry.test	pass	entry-3.45	
 entry.test	skip	entry-3.46	fonts
 entry.test	pass	entry-3.47	
@@ -2174,7 +2174,7 @@ entry.test	pass	entry-3.75
 entry.test	pass	entry-3.76	
 entry.test	pass	entry-3.77	
 entry.test	pass	entry-3.78	
-entry.test	fail	entry-3.79	code 1/0,2: bad entry index "" | want: 0
+entry.test	pass	entry-3.79	
 entry.test	pass	entry-3.80	
 entry.test	pass	entry-3.86	
 entry.test	pass	entry-3.82	
@@ -2191,14 +2191,14 @@ entry.test	skip	entry-5.8	fonts
 entry.test	skip	entry-5.9	fonts
 entry.test	skip	entry-5.10	fonts
 entry.test	pass	entry-5.11	
-entry.test	fail	entry-5.12	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab
-entry.test	fail	entry-5.13	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab_CD
-entry.test	fail	entry-5.14	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C abc_DE
-entry.test	fail	entry-5.15	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab_Trad_DE
-entry.test	fail	entry-5.16	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ca_ES@valencia
-entry.test	fail	entry-5.17	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C qps@ploc
-entry.test	fail	entry-5.18	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C qps@ploca
-entry.test	fail	entry-5.19	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C prg_001
+entry.test	pass	entry-5.12	
+entry.test	pass	entry-5.13	
+entry.test	pass	entry-5.14	
+entry.test	pass	entry-5.15	
+entry.test	pass	entry-5.16	
+entry.test	pass	entry-5.17	
+entry.test	pass	entry-5.18	
+entry.test	pass	entry-5.19	
 entry.test	skip	entry-6.1	fonts
 entry.test	skip	entry-6.2	fonts
 entry.test	skip	entry-6.3	fonts
@@ -2223,7 +2223,7 @@ entry.test	pass	entry-7.9
 entry.test	pass	entry-7.10	
 entry.test	skip	entry-7.11	fonts
 entry.test	pass	entry-8.1	
-entry.test	fail	entry-8.2	code 1/0,2: bad entry index "" | want: cde cde {0.000000 1.000000}
+entry.test	pass	entry-8.2	
 entry.test	pass	entry-8.3	
 entry.test	pass	entry-8.4	
 entry.test	pass	entry-8.5	
@@ -2276,7 +2276,7 @@ entry.test	skip	entry-13.19	fonts
 entry.test	skip	entry-13.20	fonts
 entry.test	pass	entry-13.21	
 entry.test	pass	entry-13.22	
-entry.test	fail	entry-13.23	code 1/0,2: bad entry index "" | want: 0
+entry.test	pass	entry-13.23	
 entry.test	pass	entry-13.24	
 entry.test	pass	entry-13.25	
 entry.test	skip	entry-13.26	fonts
@@ -2906,7 +2906,7 @@ frame.test	pass	frame-1.15
 frame.test	pass	frame-1.16	
 frame.test	pass	frame-1.17	
 frame.test	pass	frame-1.18	
-frame.test	fail	frame-1.19	code 0/0,2: 1 | want: 1.3
+frame.test	pass	frame-1.19	
 frame.test	pass	frame-1.20	
 frame.test	pass	frame-1.21	
 frame.test	pass	frame-1.22	
@@ -2952,7 +2952,7 @@ frame.test	pass	frame-2.22
 frame.test	pass	frame-2.23	
 frame.test	pass	frame-2.24	
 frame.test	pass	frame-2.25	
-frame.test	fail	frame-2.26	code 0/0,2: 1 | want: 1.3
+frame.test	pass	frame-2.26	
 frame.test	pass	frame-2.27	
 frame.test	pass	frame-2.28	
 frame.test	pass	frame-2.29	
@@ -2971,9 +2971,9 @@ frame.test	pass	frame-2.41
 frame.test	pass	frame-2.42	
 frame.test	pass	frame-2.43	
 frame.test	pass	frame-3.1	
-frame.test	fail	frame-3.1.1	code 1/1: value for "-class" missing | want: wrong # args: should be "frame pathName ?-option value ...?"
-frame.test	fail	frame-3.1.2	code 1/1: value for "-class" missing | want: wrong # args: should be "toplevel pathName ?-option value ...?"
-frame.test	fail	frame-3.1.3	code 1/1: value for "-class" missing | want: wrong # args: should be "labelframe pathName ?-option value ...?"
+frame.test	pass	frame-3.1.1	
+frame.test	pass	frame-3.1.2	
+frame.test	pass	frame-3.1.3	
 frame.test	pass	frame-3.2	
 frame.test	pass	frame-3.3	
 frame.test	pass	frame-3.4	
@@ -3005,12 +3005,12 @@ frame.test	pass	frame-5.4
 frame.test	pass	frame-5.5	
 frame.test	pass	frame-5.6	
 frame.test	pass	frame-5.7	
-frame.test	fail	frame-5.8	code 0/0,2: -background -bd -bg -borderwidth -class -colormap -container -cursor -height -highlightbackground -highlightcolor -highlightthickness -padx  | want: -background -backgroundimage -bd -bg -bgimg -borderwidth -class -colormap -container -cursor -height -highlightbackground -highlightcolor -
+frame.test	pass	frame-5.8	
 frame.test	pass	frame-5.9	
 frame.test	pass	frame-5.10	
 frame.test	pass	frame-5.11	
 frame.test	pass	frame-5.12	
-frame.test	fail	frame-5.13	code 0/0,2: -background -bd -bg -borderwidth -class -colormap -container -cursor -height -highlightbackground -highlightcolor -highlightthickness -menu  | want: -background -backgroundimage -bd -bg -bgimg -borderwidth -class -colormap -container -cursor -height -highlightbackground -highlightcolor -
+frame.test	pass	frame-5.13	
 frame.test	pass	frame-6.1	
 frame.test	pass	frame-6.2	
 frame.test	pass	frame-6.3	
@@ -3042,7 +3042,7 @@ frame.test	pass	frame-13.12
 frame.test	pass	frame-13.13	
 frame.test	pass	frame-13.14	
 frame.test	pass	frame-13.15	
-frame.test	fail	frame-13.16	code 0/0,2: 1 | want: 1.3
+frame.test	pass	frame-13.16	
 frame.test	pass	frame-13.17	
 frame.test	pass	frame-13.18	
 frame.test	pass	frame-13.19	
@@ -3077,22 +3077,22 @@ frame.test	pass	frame-14.3
 frame.test	pass	frame-14.4	
 frame.test	pass	frame-14.5	
 frame.test	pass	frame-14.6	
-frame.test	fail	frame-15.1	code 1/0,2: unknown option "-backgroundimage" | want: 0 {} 1 100 100
-frame.test	fail	frame-15.2	code 1/1: unknown option "-backgroundimage" | want: image "gorp" does not exist
-frame.test	fail	frame-15.3	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1
-frame.test	fail	frame-15.4	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1
-frame.test	fail	frame-15.5	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1 gorp
+frame.test	pass	frame-15.1	
+frame.test	pass	frame-15.2	
+frame.test	pass	frame-15.3	
+frame.test	pass	frame-15.4	
+frame.test	pass	frame-15.5	
 frame.test	skip	frame-15.6	testImageType
 frame.test	skip	frame-15.6a	testImageType
 frame.test	skip	frame-15.7	testImageType
 frame.test	skip	frame-15.7a	testImageType
 frame.test	skip	frame-15.7b	testImageType
 frame.test	skip	frame-15.7c	testImageType
-frame.test	fail	frame-15.8	code 1/0,2: unknown option "-backgroundimage" | want: 0 {} 1 0 0
-frame.test	fail	frame-15.9	code 1/1: unknown option "-backgroundimage" | want: image "gorp" does not exist
-frame.test	fail	frame-15.10	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1
-frame.test	fail	frame-15.11	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1
-frame.test	fail	frame-15.12	code 1/0,2: unknown option "-backgroundimage" | want: gorp 1 gorp
+frame.test	pass	frame-15.8	
+frame.test	pass	frame-15.9	
+frame.test	pass	frame-15.10	
+frame.test	pass	frame-15.11	
+frame.test	pass	frame-15.12	
 frame.test	skip	frame-15.13	testImageType
 frame.test	skip	frame-15.14	testImageType
 geometry.test	pass	geometry-1.1	
@@ -3154,17 +3154,17 @@ grab.test	pass	grab-5.1
 grab.test	pass	grab-5.2	
 grab.test	skip	grab-6.1	testpressbutton
 grid.test	pass	grid-1.1	
-grid.test	fail	grid-1.2	code 1/1: bad option "foo": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size,  | want: bad option "foo": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or siz
+grid.test	pass	grid-1.2	
 grid.test	pass	grid-1.3	
 grid.test	pass	grid-1.4	
 grid.test	pass	grid-1.5	
-grid.test	fail	grid-1.6	code 1/1: can't determine master window | want: can't determine container window
-grid.test	fail	grid-1.7	code 1/1: can't determine master window | want: can't determine container window
+grid.test	pass	grid-1.6	
+grid.test	pass	grid-1.7	
 grid.test	pass	grid-1.8	
 grid.test	pass	grid-1.9	
 grid.test	pass	grid-2.1	
 grid.test	pass	grid-2.2	
-grid.test	fail	grid-2.3	code 1/1: wrong # args: should be "grid bbox master ?column row ?column row??" | want: wrong # args: should be "grid bbox window ?column row ?column row??"
+grid.test	pass	grid-2.3	
 grid.test	pass	grid-2.4	
 grid.test	pass	grid-2.5	
 grid.test	pass	grid-2.6	
@@ -3178,12 +3178,12 @@ grid.test	pass	grid-3.3
 grid.test	pass	grid-3.4	
 grid.test	pass	grid-3.5	
 grid.test	pass	grid-3.6	
-grid.test	fail	grid-3.7	code 1/1: can't put .f.b inside . | want: can't put ".f.b" inside "."
+grid.test	pass	grid-3.7	
 grid.test	pass	grid-3.8	
 grid.test	pass	grid-3.9	
 grid.test	pass	grid-3.10	
-grid.test	fail	grid-3.11	code 1/1: can't put .f2 inside .f1, would cause management loop | want: can't put ".f2" inside ".f1": would cause management loop
-grid.test	fail	grid-3.12	code 1/1: can't put .f3 inside .f1, would cause management loop | want: can't put ".f3" inside ".f1": would cause management loop
+grid.test	pass	grid-3.11	
+grid.test	pass	grid-3.12	
 grid.test	pass	grid-4.1	
 grid.test	pass	grid-4.2	
 grid.test	pass	grid-4.3	
@@ -3193,7 +3193,7 @@ grid.test	pass	grid-5.1
 grid.test	pass	grid-5.2	
 grid.test	pass	grid-5.3	
 grid.test	pass	grid-5.4	
-grid.test	fail	grid-6.1	code 1/1: wrong # args: should be "grid location master x y" | want: wrong # args: should be "grid location window x y"
+grid.test	pass	grid-6.1	
 grid.test	pass	grid-6.2	
 grid.test	pass	grid-6.3	
 grid.test	pass	grid-6.4	
@@ -3227,8 +3227,8 @@ grid.test	pass	grid-9.8
 grid.test	pass	grid-9.9	
 grid.test	pass	grid-9.10	
 grid.test	pass	grid-9.11	
-grid.test	fail	grid-10.1	code 1/1: wrong # args: should be "grid columnconfigure master index ?-option value ...?" | want: wrong # args: should be "grid columnconfigure window index ?-option value ...?"
-grid.test	fail	grid-10.2	code 1/1: wrong # args: should be "grid columnconfigure master index ?-option value ...?" | want: wrong # args: should be "grid columnconfigure window index ?-option value ...?"
+grid.test	pass	grid-10.1	
+grid.test	pass	grid-10.2	
 grid.test	pass	grid-10.3	
 grid.test	pass	grid-10.4	
 grid.test	pass	grid-10.5	
@@ -3263,15 +3263,15 @@ grid.test	pass	grid-10.33
 grid.test	pass	grid-10.34	
 grid.test	pass	grid-10.35	
 grid.test	pass	grid-10.36	
-grid.test	fail	grid-11.1	code 1/1: can't use '^', cant find master | want: can't use '^', can't find container window
-grid.test	fail	grid-11.2	code 1/1: can't find slave to extend with "^" | want: can't find content to extend with "^"
+grid.test	pass	grid-11.1	
+grid.test	pass	grid-11.2	
 grid.test	pass	grid-11.3	
 grid.test	pass	grid-11.4	
 grid.test	pass	grid-11.5	
 grid.test	pass	grid-11.6	
 grid.test	pass	grid-11.7	
 grid.test	pass	grid-11.8	
-grid.test	fail	grid-11.9	code 1/1: can't find slave to extend with "^" | want: can't find content to extend with "^"
+grid.test	pass	grid-11.9	
 grid.test	pass	grid-11.10	
 grid.test	pass	grid-11.11	
 grid.test	pass	grid-11.12	
@@ -3288,7 +3288,7 @@ grid.test	pass	grid-12.3
 grid.test	pass	grid-13.1	
 grid.test	pass	grid-13.2	
 grid.test	pass	grid-13.3	
-grid.test	fail	grid-13.4	code 1/1: can't put .f inside .top | want: can't put ".f" inside ".top"
+grid.test	pass	grid-13.4	
 grid.test	pass	grid-13.5	
 grid.test	pass	grid-13.6	
 grid.test	pass	grid-13.7	
@@ -3345,13 +3345,13 @@ grid.test	pass	grid-21.7
 grid.test	pass	grid-22.1	
 grid.test	pass	grid-22.2	
 grid.test	pass	grid-22.3	
-grid.test	fail	grid-22.3.1	code 0/0,2: -in à -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
+grid.test	pass	grid-22.3.1	
 grid.test	pass	grid-22.4	
 grid.test	pass	grid-22.5	
 grid.test	pass	grid-23	
-grid.test	fail	grid-24.1	code 0/0,2: 0 | want: 1
-grid.test	fail	grid-24.2	code 0/0,2: 0 | want: 1
-grid.test	fail	grid-24.3	code 1/0,2: can't read "A": no such variable | want: 1
+grid.test	pass	grid-24.1	
+grid.test	pass	grid-24.2	
+grid.test	pass	grid-24.3	
 grid.test	fail	grid-24.4	code 0/0,2: 1 | want: 0
 grid.test	pass	grid-24.5	
 grid.test	pass	grid-24.6	
@@ -3865,7 +3865,7 @@ listbox.test	pass	listbox-1.5
 listbox.test	pass	listbox-1.6	
 listbox.test	pass	listbox-1.7	
 listbox.test	pass	listbox-1.8	
-listbox.test	fail	listbox-1.9	code 0/0,2: 1 1 | want: 1.3 1.3
+listbox.test	pass	listbox-1.9	
 listbox.test	pass	listbox-1.10	
 listbox.test	pass	listbox-1.11	
 listbox.test	pass	listbox-1.12	
@@ -3886,14 +3886,14 @@ listbox.test	pass	listbox-1.27
 listbox.test	pass	listbox-1.28	
 listbox.test	pass	listbox-1.29	
 listbox.test	pass	listbox-1.30	
-listbox.test	fail	listbox-1.31	code 0/1: 0 0 | want: expected screen distance but got "-2"
+listbox.test	pass	listbox-1.31	
 listbox.test	pass	listbox-1.32.1	
 listbox.test	pass	listbox-1.32.2	
 listbox.test	pass	listbox-1.33	
 listbox.test	pass	listbox-1.34	
 listbox.test	pass	listbox-1.35	
 listbox.test	pass	listbox-1.36	
-listbox.test	fail	listbox-1.37	code 0/0,2: 1 1 | want: 1.3 1.3
+listbox.test	pass	listbox-1.37	
 listbox.test	pass	listbox-1.38	
 listbox.test	pass	listbox-1.39	
 listbox.test	pass	listbox-1.40	
@@ -3908,10 +3908,10 @@ listbox.test	pass	listbox-1.50
 listbox.test	pass	listbox-1.51	
 listbox.test	pass	listbox-1.53	
 listbox.test	pass	listbox-1.55	
-listbox.test	fail	listbox-1.56	cleanup: unknown option "-inactiveselectbackg"
-listbox.test	fail	listbox-1.57	code 1/1: unknown option "-inactiveselectbackg" | want: unknown color name "bogus"
-listbox.test	fail	listbox-1.58	cleanup: unknown option "-inactiveselectforeg"
-listbox.test	fail	listbox-1.59	code 1/1: unknown option "-inactiveselectforeg" | want: unknown color name "bogus"
+listbox.test	pass	listbox-1.56	
+listbox.test	pass	listbox-1.57	
+listbox.test	pass	listbox-1.58	
+listbox.test	pass	listbox-1.59	
 listbox.test	pass	listbox-2.1	
 listbox.test	pass	listbox-2.2	
 listbox.test	pass	listbox-2.3	
@@ -3942,7 +3942,7 @@ listbox.test	pass	listbox-3.19
 listbox.test	pass	listbox-3.20	
 listbox.test	pass	listbox-3.21	
 listbox.test	pass	listbox-3.22	
-listbox.test	fail	listbox-3.23	code 0/0,2: 28 | want: 30
+listbox.test	pass	listbox-3.23	
 listbox.test	pass	listbox-3.24	
 listbox.test	pass	listbox-3.25	
 listbox.test	pass	listbox-3.26	
@@ -3998,7 +3998,7 @@ listbox.test	pass	listbox-3.75
 listbox.test	pass	listbox-3.76	
 listbox.test	pass	listbox-3.77	
 listbox.test	skip	listbox-3.78	fonts
-listbox.test	fail	listbox-3.79	code 1/1: bad option "foo": must be mark or dragto | want: bad option "foo": must be dragto or mark
+listbox.test	pass	listbox-3.79	
 listbox.test	pass	listbox-3.80	
 listbox.test	pass	listbox-3.81	
 listbox.test	pass	listbox-3.82	
@@ -4058,7 +4058,7 @@ listbox.test	pass	listbox-3.135
 listbox.test	pass	listbox-3.136	
 listbox.test	pass	listbox-3.137	
 listbox.test	skip	listbox-4.1	fonts
-listbox.test	fail	listbox-4.2	code 0/1: 0 | want: expected screen distance but got "-3"
+listbox.test	pass	listbox-4.2	
 listbox.test	pass	listbox-4.3	
 listbox.test	pass	listbox-4.4	
 listbox.test	pass	listbox-4.5	
@@ -4201,7 +4201,7 @@ listbox.test	pass	listbox-22.1
 listbox.test	pass	listbox-23.1	
 listbox.test	pass	listbox-23.2	
 listbox.test	pass	listbox-23.3	
-listbox.test	fail	listbox-23.4	code 0/0,2: wrong # args: should be ".l itemconfigure index ?-option? ?value? ?-option value ...?" | want: wrong # args: should be ".l itemconfigure index ?-option value ...?"
+listbox.test	pass	listbox-23.4	
 listbox.test	pass	listbox-23.5	
 listbox.test	pass	listbox-23.6	
 listbox.test	pass	listbox-23.7	
@@ -4779,7 +4779,7 @@ menu.test	skip	menu-34.1	altDisplay
 menu.test	pass	menu-35.1	
 menu.test	pass	menu-37.1	
 menu.test	pass	menu-38.1	
-menu.test	fail	menu-39.1	code 1/1: ambiguous type "": must be normal, tearoff, or menubar | want: ambiguous type "": must be menubar, normal, or tearoff
+menu.test	pass	menu-39.1	
 menu.test	pass	menu-39.2	
 menu.test	skip	menu-40.1	testpressbutton
 menu.test	skip	menu-40.2	testmovemouse
@@ -4876,7 +4876,7 @@ menubut.test	pass	menubutton-1.11
 menubut.test	pass	menubutton-1.12	
 menubut.test	pass	menubutton-1.13	
 menubut.test	pass	menubutton-1.14	
-menubut.test	fail	menubutton-1.15	code 0/0,2: 1 | want: 1.3
+menubut.test	pass	menubutton-1.15	
 menubut.test	pass	menubutton-1.16	
 menubut.test	pass	menubutton-1.17	
 menubut.test	pass	menubutton-1.18	
@@ -4978,7 +4978,7 @@ message.test	pass	message-1.7
 message.test	pass	message-1.8	
 message.test	pass	message-1.9	
 message.test	pass	message-1.10	
-message.test	fail	message-1.11	code 0/0,2: 1 | want: 1.3
+message.test	pass	message-1.11	
 message.test	pass	message-1.12	
 message.test	pass	message-1.13	
 message.test	pass	message-1.14	
@@ -4997,16 +4997,16 @@ message.test	pass	message-1.26
 message.test	pass	message-1.27	
 message.test	pass	message-1.28	
 message.test	pass	message-1.29	
-message.test	fail	message-1.30	code 1/1: expected screen distance but got "420x" | want: expected screen distance or "" but got "420x"
+message.test	pass	message-1.30	
 message.test	pass	message-1.31	
-message.test	fail	message-1.32	code 1/1: expected screen distance but got "420x" | want: expected screen distance or "" but got "420x"
+message.test	pass	message-1.32	
 message.test	pass	message-1.33	
 message.test	pass	message-1.34	
 message.test	pass	message-1.35	
 message.test	pass	message-1.36	
 message.test	pass	message-1.37	
 message.test	pass	message-1.38	
-message.test	fail	message-1.39	code 0/1: -2 -2 0 0 -2 | want: expected screen distance or "" but got "-2"
+message.test	pass	message-1.39	
 message.test	pass	message-2.1	
 message.test	pass	message-2.2	
 message.test	pass	message-2.3	
@@ -5303,9 +5303,9 @@ pack.test	pass	pack-9.10
 pack.test	pass	pack-10.1	
 pack.test	pass	pack-10.2	
 pack.test	pass	pack-10.3	
-pack.test	fail	pack-10.4	code 1/1: can't pack .pack.a inside itself | want: can't pack ".pack.a" inside itself
-pack.test	fail	pack-10.5	code 1/1: can't put .f2 inside .f1, would cause management loop | want: can't put ".f2" inside ".f1": would cause management loop
-pack.test	fail	pack-10.6	code 1/1: can't put .f3 inside .f1, would cause management loop | want: can't put ".f3" inside ".f1": would cause management loop
+pack.test	pass	pack-10.4	
+pack.test	pass	pack-10.5	
+pack.test	pass	pack-10.6	
 pack.test	pass	pack-11.1	
 pack.test	pass	pack-11.2	
 pack.test	pass	pack-11.3	
@@ -5353,13 +5353,13 @@ pack.test	pass	pack-12.25
 pack.test	pass	pack-12.26	
 pack.test	pass	pack-12.27	
 pack.test	pass	pack-12.28	
-pack.test	fail	pack-12.29	code 1/1: bad side "bac": must be top, bottom, left, or right | want: bad side "bac": must be bottom, left, right, or top
+pack.test	pass	pack-12.29	
 pack.test	pass	pack-12.30	
 pack.test	pass	pack-12.31	
 pack.test	pass	pack-12.32	
-pack.test	fail	pack-12.33	code 1/1: can't pack .pack.a inside . | want: can't pack ".pack.a" inside "."
-pack.test	fail	pack-12.34	code 1/1: can't pack .pack.a.a inside .pack.b | want: can't pack ".pack.a.a" inside ".pack.b"
-pack.test	fail	pack-12.35	code 1/1: can't pack .pack.a inside itself | want: can't pack ".pack.a" inside itself
+pack.test	pass	pack-12.33	
+pack.test	pass	pack-12.34	
+pack.test	pass	pack-12.35	
 pack.test	pass	pack-12.36	
 pack.test	pass	pack-12.37	
 pack.test	pass	pack-12.38	
@@ -5370,7 +5370,7 @@ pack.test	pass	pack-12.42
 pack.test	pass	pack-12.43	
 pack.test	pass	pack-12.44	
 pack.test	pass	pack-12.45	
-pack.test	fail	pack-12.46	code 1/1: bad option "lousy": must be configure, content, forget, info, propagate, or slaves | want: bad option "lousy": must be configure, content, forget, info, or propagate
+pack.test	pass	pack-12.46	
 pack.test	pass	pack-13.1	
 pack.test	pass	pack-14.1	
 pack.test	pass	pack-15.1	
@@ -5386,28 +5386,28 @@ pack.test	skip	pack-18.1.2	win
 pack.test	pass	pack-18.2	
 pack.test	pass	pack-19.1	
 pack.test	pass	pack-19.2	
-pack.test	fail	pack-20.1	code 0/0,2: 0 | want: 1
-pack.test	fail	pack-20.2	code 1/0,2: can't read "A": no such variable | want: 1
+pack.test	pass	pack-20.1	
+pack.test	pass	pack-20.2	
 pack.test	fail	pack-20.3	code 0/0,2: 1 | want: 0
 pack.test	pass	pack-20.4	
 pack.test	pass	pack-20.5	
 pack.test	pass	pack-20.6	
-packgrid.test	fail	packgrid-1.1	code 1/1: cannot use geometry manager pack inside . which already has slaves managed by grid | want: cannot use geometry manager "pack" inside ".": grid is already managing its content windows
-packgrid.test	fail	packgrid-1.2	code 1/1: cannot use geometry manager grid inside . which already has slaves managed by pack | want: cannot use geometry manager "grid" inside ".": pack is already managing its content windows
+packgrid.test	pass	packgrid-1.1	
+packgrid.test	pass	packgrid-1.2	
 packgrid.test	pass	packgrid-1.3	
 packgrid.test	pass	packgrid-1.4	
 packgrid.test	pass	packgrid-1.5	
 packgrid.test	pass	packgrid-1.6	
 packgrid.test	pass	packgrid-1.7	
 packgrid.test	pass	packgrid-1.8	
-packgrid.test	fail	packgrid-2.1	code 1/1: cannot use geometry manager grid inside . which already has slaves managed by pack | want: cannot use geometry manager "grid" inside ".": pack is already managing its content windows
-packgrid.test	fail	packgrid-2.2	code 1/1: cannot use geometry manager pack inside . which already has slaves managed by grid | want: cannot use geometry manager "pack" inside ".": grid is already managing its content windows
-packgrid.test	fail	packgrid-2.3	code 1/1: cannot use geometry manager pack inside . which already has slaves managed by grid | want: cannot use geometry manager "pack" inside ".": grid is already managing its content windows
-packgrid.test	fail	packgrid-2.4	code 1/1: cannot use geometry manager grid inside . which already has slaves managed by pack | want: cannot use geometry manager "grid" inside ".": pack is already managing its content windows
+packgrid.test	pass	packgrid-2.1	
+packgrid.test	pass	packgrid-2.2	
+packgrid.test	pass	packgrid-2.3	
+packgrid.test	pass	packgrid-2.4	
 packgrid.test	pass	packgrid-3.1	
 packgrid.test	pass	packgrid-3.2	
-packgrid.test	fail	packgrid-3.3	code 1/1: cannot use geometry manager pack inside . which already has slaves managed by grid | want: cannot use geometry manager "pack" inside ".": grid is already managing its content windows
-packgrid.test	fail	packgrid-3.4	code 1/1: cannot use geometry manager grid inside . which already has slaves managed by pack | want: cannot use geometry manager "grid" inside ".": pack is already managing its content windows
+packgrid.test	pass	packgrid-3.3	
+packgrid.test	pass	packgrid-3.4	
 packgrid.test	pass	packgrid-4.1	
 packgrid.test	pass	packgrid-4.2	
 panedwindow.test	pass	panedwindow-1.1	
@@ -5416,7 +5416,7 @@ panedwindow.test	pass	panedwindow-1.3
 panedwindow.test	pass	panedwindow-1.4	
 panedwindow.test	pass	panedwindow-1.5	
 panedwindow.test	pass	panedwindow-1.6	
-panedwindow.test	fail	panedwindow-1.7	code 0/0,2: 1 1 | want: 1.3 1.3
+panedwindow.test	pass	panedwindow-1.7	
 panedwindow.test	pass	panedwindow-1.8	
 panedwindow.test	pass	panedwindow-1.9	
 panedwindow.test	pass	panedwindow-1.10	
@@ -5438,7 +5438,7 @@ panedwindow.test	pass	panedwindow-1.25
 panedwindow.test	pass	panedwindow-1.26	
 panedwindow.test	pass	panedwindow-1.27	
 panedwindow.test	pass	panedwindow-1.28	
-panedwindow.test	fail	panedwindow-1.29	code 0/0,2: 1 1 | want: 1.3 1.3
+panedwindow.test	pass	panedwindow-1.29	
 panedwindow.test	pass	panedwindow-1.30	
 panedwindow.test	pass	panedwindow-1.31	
 panedwindow.test	pass	panedwindow-1.32	
@@ -5849,23 +5849,23 @@ pkgconfig.test	fail	pkgconfig-2.5	code 0/0,2: invalid command name "::tk::pkgcon
 place.test	pass	place-1.1	
 place.test	pass	place-1.2	
 place.test	pass	place-1.3	
-place.test	fail	place-2.1	code 1/1: expected screen distance but got "abcd" | want: expected screen distance or "" but got "abcd"
+place.test	pass	place-2.1	
 place.test	pass	place-2.2	
 place.test	pass	place-2.3	
-place.test	fail	place-3.1	code 1/1: expected floating-point number but got "abcd" | want: expected floating-point number or "" but got "abcd"
+place.test	pass	place-3.1	
 place.test	pass	place-3.2	
 place.test	pass	place-3.3	
-place.test	fail	place-4.1	code 1/1: can't place .t.f2 relative to itself | want: can't place ".t.f2" relative to itself
+place.test	pass	place-4.1	
 place.test	pass	place-4.2	
-place.test	fail	place-4.3	code 1/1: can't place .t.f2 relative to itself | want: can't place ".t.f2" relative to itself
-place.test	fail	place-4.4	code 1/1: can't place .t.f2 relative to . | want: can't place ".t.f2" relative to "."
-place.test	fail	place-4.5	code 1/1: can't place .t.f1 relative to itself | want: can't place ".t.f1" relative to itself
-place.test	fail	place-4.6	code 1/1: can't put .t.f2 inside .t.f1, would cause management loop | want: can't put ".t.f2" inside ".t.f1": would cause management loop
-place.test	fail	place-4.7	code 1/1: can't put .t.f3 inside .t.f1, would cause management loop | want: can't put ".t.f3" inside ".t.f1": would cause management loop
-place.test	fail	place-5.1	code 1/1: expected floating-point number but got "abcd" | want: expected floating-point number or "" but got "abcd"
+place.test	pass	place-4.3	
+place.test	pass	place-4.4	
+place.test	pass	place-4.5	
+place.test	pass	place-4.6	
+place.test	pass	place-4.7	
+place.test	pass	place-5.1	
 place.test	pass	place-5.2	
 place.test	pass	place-5.3	
-place.test	fail	place-6.1	code 1/1: expected screen distance but got "abcd" | want: expected screen distance or "" but got "abcd"
+place.test	pass	place-6.1	
 place.test	pass	place-6.2	
 place.test	pass	place-6.3	
 place.test	pass	place-7.1	
@@ -5884,17 +5884,17 @@ place.test	pass	place-9.1
 place.test	pass	place-9.2	
 place.test	pass	place-9.3	
 place.test	pass	place-9.4	
-place.test	fail	place-9.5	code 1/1: bad option "badopt": must be configure, content, forget, info, or slaves | want: bad option "badopt": must be configure, content, forget, or info
+place.test	pass	place-9.5	
 place.test	pass	place-9.6	
 place.test	pass	place-9.7	
-place.test	fail	place-9.8	code 0/0,2: {-anchor {} {} nw nw} {-bordermode {} {} inside inside} {-height {} {} {} {}} {-in {} {} {} .} {-relheight {} {} {} {}} {-relwidth {} {} {}  | want: {-anchor {} {} nw nw} {-bordermode {} {} inside inside} {-height {} {} {} {}} {-in {} {} {} .} {-relheight {} {} {} {}} {-relwidth {} {} {}
+place.test	pass	place-9.8	
 place.test	pass	place-9.9	
 place.test	pass	place-9.10	
 place.test	pass	place-9.11	
 place.test	pass	place-9.12	
 place.test	pass	place-10.1	
 place.test	pass	place-10.2	
-place.test	fail	place-10.3	code 1/1: bad bordermode "j": must be inside, outside, or ignore | want: bad bordermode "j": must be inside, ignore, or outside
+place.test	pass	place-10.3	
 place.test	pass	place-10.4	
 place.test	pass	place-11.1	
 place.test	pass	place-11.2	
@@ -6021,7 +6021,7 @@ scale.test	pass	scale-1.7
 scale.test	pass	scale-1.8	
 scale.test	pass	scale-1.9	
 scale.test	pass	scale-1.10	
-scale.test	fail	scale-1.11	code 0/0,2: 1 | want: 1.3
+scale.test	pass	scale-1.11	
 scale.test	pass	scale-1.12	
 scale.test	pass	scale-1.13	
 scale.test	pass	scale-1.15	
@@ -6229,11 +6229,11 @@ scrollbar.test	pass	scrollbar-1.7
 scrollbar.test	pass	scrollbar-1.8	
 scrollbar.test	pass	scrollbar-1.9	
 scrollbar.test	pass	scrollbar-1.10	
-scrollbar.test	fail	scrollbar-1.11	code 0/0,2: 1 | want: 1.3
+scrollbar.test	pass	scrollbar-1.11	
 scrollbar.test	pass	scrollbar-1.12	
 scrollbar.test	pass	scrollbar-1.13	
 scrollbar.test	pass	scrollbar-1.14	
-scrollbar.test	fail	scrollbar-1.15	code 1/1: expected screen distance but got "badValue" | want: expected screen distance or "" but got "badValue"
+scrollbar.test	pass	scrollbar-1.15	
 scrollbar.test	pass	scrollbar-1.16	
 scrollbar.test	pass	scrollbar-1.17	
 scrollbar.test	pass	scrollbar-1.18	
@@ -6241,7 +6241,7 @@ scrollbar.test	pass	scrollbar-1.19
 scrollbar.test	pass	scrollbar-1.20	
 scrollbar.test	pass	scrollbar-1.21	
 scrollbar.test	pass	scrollbar-1.22	
-scrollbar.test	fail	scrollbar-1.23	code 0/1:  | want: expected screen distance but got "-2"
+scrollbar.test	pass	scrollbar-1.23	
 scrollbar.test	pass	scrollbar-1.24	
 scrollbar.test	pass	scrollbar-1.25	
 scrollbar.test	pass	scrollbar-1.26	
@@ -6583,7 +6583,7 @@ spinbox.test	pass	spinbox-1.5
 spinbox.test	pass	spinbox-1.6	
 spinbox.test	pass	spinbox-1.7	
 spinbox.test	pass	spinbox-1.8	
-spinbox.test	fail	spinbox-1.9	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.9	
 spinbox.test	pass	spinbox-1.10	
 spinbox.test	pass	spinbox-1.11	
 spinbox.test	pass	spinbox-1.12	
@@ -6614,12 +6614,12 @@ spinbox.test	pass	spinbox-1.36
 spinbox.test	pass	spinbox-1.37	
 spinbox.test	pass	spinbox-1.38	
 spinbox.test	pass	spinbox-1.39	
-spinbox.test	fail	spinbox-1.40	code 0/1: 0 | want: expected screen distance but got "-2"
+spinbox.test	pass	spinbox-1.40	
 spinbox.test	pass	spinbox-1.41	
 spinbox.test	pass	spinbox-1.42	
 spinbox.test	pass	spinbox-1.43	
 spinbox.test	pass	spinbox-1.44	
-spinbox.test	fail	spinbox-1.45	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.45	
 spinbox.test	pass	spinbox-1.46	
 spinbox.test	pass	spinbox-1.47	
 spinbox.test	pass	spinbox-1.48	
@@ -6639,7 +6639,7 @@ spinbox.test	pass	spinbox-1.61
 spinbox.test	pass	spinbox-1.62	
 spinbox.test	pass	spinbox-1.63	
 spinbox.test	pass	spinbox-1.64	
-spinbox.test	fail	spinbox-1.65	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.65	
 spinbox.test	pass	spinbox-1.66	
 spinbox.test	pass	spinbox-1.67	
 spinbox.test	pass	spinbox-1.68	
@@ -6680,7 +6680,7 @@ spinbox.test	pass	spinbox-3.11
 spinbox.test	pass	spinbox-3.12	
 spinbox.test	pass	spinbox-3.13	
 spinbox.test	pass	spinbox-3.14	
-spinbox.test	fail	spinbox-3.15	code 0/0,2: 49 | want: 52
+spinbox.test	pass	spinbox-3.15	
 spinbox.test	pass	spinbox-3.16	
 spinbox.test	pass	spinbox-3.17	
 spinbox.test	pass	spinbox-3.18	
@@ -6711,7 +6711,7 @@ spinbox.test	pass	spinbox-3.40.1
 spinbox.test	pass	spinbox-3.41	
 spinbox.test	pass	spinbox-3.42	
 spinbox.test	pass	spinbox-3.43	
-spinbox.test	fail	spinbox-3.44	code 1/1: bad scan option "foobar": must be mark or dragto | want: bad scan option "foobar": must be dragto or mark
+spinbox.test	pass	spinbox-3.44	
 spinbox.test	pass	spinbox-3.45	
 spinbox.test	skip	spinbox-3.46	fonts
 spinbox.test	pass	spinbox-3.47	
@@ -6749,7 +6749,7 @@ spinbox.test	pass	spinbox-3.75
 spinbox.test	pass	spinbox-3.76	
 spinbox.test	pass	spinbox-3.77	
 spinbox.test	pass	spinbox-3.78	
-spinbox.test	fail	spinbox-3.79	code 1/0,2: bad spinbox index "" | want: 0
+spinbox.test	pass	spinbox-3.79	
 spinbox.test	pass	spinbox-3.80	
 spinbox.test	pass	spinbox-3.81	
 spinbox.test	pass	spinbox-3.82	
@@ -6765,7 +6765,7 @@ spinbox.test	skip	spinbox-5.8	fonts
 spinbox.test	skip	spinbox-5.9	fonts
 spinbox.test	skip	spinbox-5.10	fonts
 spinbox.test	pass	spinbox-5.11	
-spinbox.test	fail	spinbox-5.12	code 1/0,2: -to value must be greater than -from value | want: 0 1971.0 2016.0 1971.0 2016.0 1971.0 2016.0
+spinbox.test	pass	spinbox-5.12	
 spinbox.test	skip	spinbox-6.1	fonts
 spinbox.test	skip	spinbox-6.2	fonts
 spinbox.test	skip	spinbox-6.3	fonts
@@ -6787,7 +6787,7 @@ spinbox.test	pass	spinbox-7.9
 spinbox.test	pass	spinbox-7.10	
 spinbox.test	skip	spinbox-7.11	fonts
 spinbox.test	pass	spinbox-8.1	
-spinbox.test	fail	spinbox-8.2	code 1/0,2: bad spinbox index "" | want: cde cde {0.000000 1.000000}
+spinbox.test	pass	spinbox-8.2	
 spinbox.test	pass	spinbox-8.3	
 spinbox.test	pass	spinbox-8.4	
 spinbox.test	pass	spinbox-8.5	
@@ -6840,7 +6840,7 @@ spinbox.test	skip	spinbox-13.19	fonts
 spinbox.test	skip	spinbox-13.20	fonts
 spinbox.test	pass	spinbox-13.21	
 spinbox.test	pass	spinbox-13.22	
-spinbox.test	fail	spinbox-13.23	code 1/0,2: bad spinbox index "" | want: 0
+spinbox.test	pass	spinbox-13.23	
 spinbox.test	pass	spinbox-13.24	
 spinbox.test	pass	spinbox-13.25	
 spinbox.test	pass	spinbox-14.1	
@@ -6967,7 +6967,7 @@ text.test	pass	text-1.25
 text.test	pass	text-1.26	
 text.test	pass	text-1.27	
 text.test	pass	text-1.28	
-text.test	fail	text-1.29	code 0/1: 0 | want: expected screen distance but got "-2"
+text.test	pass	text-1.29	
 text.test	pass	text-1.30	
 text.test	pass	text-1.31	
 text.test	pass	text-1.32	
@@ -6979,12 +6979,12 @@ text.test	pass	text-1.37
 text.test	pass	text-1.38	
 text.test	pass	text-1.39	
 text.test	pass	text-1.40	
-text.test	fail	text-1.41	code 0/0,2: 2 | want: 2.3
+text.test	pass	text-1.41	
 text.test	pass	text-1.42	
 text.test	pass	text-1.43	
 text.test	pass	text-1.43b	
 text.test	pass	text-1.44	
-text.test	fail	text-1.45	code 0/0,2: 3 | want: 3.4
+text.test	pass	text-1.45	
 text.test	pass	text-1.46	
 text.test	pass	text-1.47	
 text.test	pass	text-1.48	
@@ -6998,15 +6998,15 @@ text.test	pass	text-1.55
 text.test	pass	text-1.56	
 text.test	pass	text-1.57	
 text.test	pass	text-1.58	
-text.test	fail	text-1.59	code 0/1: 0 | want: expected screen distance but got "-5"
+text.test	pass	text-1.59	
 text.test	pass	text-1.60	
 text.test	pass	text-1.61	
 text.test	pass	text-1.62	
-text.test	fail	text-1.63	code 0/1: 0 | want: expected screen distance but got "-1"
+text.test	pass	text-1.63	
 text.test	pass	text-1.64	
 text.test	pass	text-1.65	
 text.test	pass	text-1.66	
-text.test	fail	text-1.67	code 0/1: 0 | want: expected screen distance but got "-10"
+text.test	pass	text-1.67	
 text.test	pass	text-1.68	
 text.test	pass	text-1.69	
 text.test	pass	text-1.70	
@@ -7039,7 +7039,7 @@ text.test	skip	text-2.8	aqua
 text.test	pass	text-2.9	
 text.test	pass	text-2.10	
 text.test	pass	text-3.1	
-text.test	fail	text-3.2	code 1/1: bad option "gorp": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, pee | want: bad option "gorp": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, locale, m
+text.test	pass	text-3.2	
 text.test	pass	text-4.1	
 text.test	pass	text-4.2	
 text.test	pass	text-4.3	
@@ -7060,9 +7060,9 @@ text.test	pass	text-6.10
 text.test	pass	text-6.11	
 text.test	pass	text-6.12	
 text.test	pass	text-6.13	
-text.test	fail	text-6.14	code 1/1: ambiguous option "co": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, | want: ambiguous option "co": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, local
+text.test	pass	text-6.14	
 text.test	pass	text-7.1	
-text.test	fail	text-7.2	code 1/1: ambiguous option "de": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, | want: ambiguous option "de": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, local
+text.test	pass	text-7.2	
 text.test	pass	text-7.3	
 text.test	pass	text-7.4	
 text.test	pass	text-8.1	
@@ -7125,7 +7125,7 @@ text.test	pass	text-9.29
 text.test	pass	text-9.30	
 text.test	pass	text-9.31	
 text.test	pass	text-10.1	
-text.test	fail	text-10.2	code 1/1: bad option "blah" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels | want: bad option "blah": must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels
+text.test	pass	text-10.2	
 text.test	pass	text-10.3	
 text.test	pass	text-10.4	
 text.test	pass	text-10.5	
@@ -7155,7 +7155,7 @@ text.test	pass	text-10.28
 text.test	pass	text-10.29	
 text.test	pass	text-10.30	
 text.test	pass	text-10.31	
-text.test	fail	text-10.32	code 1/1: bad option "1.0" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels | want: bad option "1.0": must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels
+text.test	pass	text-10.32	
 text.test	pass	text-10.33	
 text.test	pass	text-10.34	
 text.test	pass	text-10.35	
@@ -7186,7 +7186,7 @@ text.test	pass	text-11a.41
 text.test	pass	text-11a.51	
 text.test	pass	text-12.1	
 text.test	pass	text-12.2	
-text.test	fail	text-12.3	code 1/1: ambiguous option "in": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, | want: ambiguous option "in": must be bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, local
+text.test	pass	text-12.3	
 text.test	pass	text-12.4	
 text.test	pass	text-12.5	
 text.test	pass	text-13.1	
@@ -7200,16 +7200,16 @@ text.test	pass	text-13.8
 text.test	pass	text-13.9	
 text.test	pass	text-13.10	
 text.test	pass	text-14.1	
-text.test	fail	text-14.2	code 0/1: 0 1 1 | want: expected screen distance but got "-2"
-text.test	fail	text-14.3	code 0/1: 1 0 1 | want: expected screen distance but got "-1"
-text.test	fail	text-14.4	code 0/1: 1 1 0 | want: expected screen distance but got "-3"
+text.test	pass	text-14.2	
+text.test	pass	text-14.3	
+text.test	pass	text-14.4	
 text.test	pass	text-14.5	
 text.test	pass	text-14.6	
 text.test	pass	text-14.7	
 text.test	pass	text-14.8	
 text.test	pass	text-14.9	
 text.test	pass	text-14.10	
-text.test	fail	text-14.11	code 1/1: expected screen distance or "" but got "foo" | want: expected screen distance but got "foo"
+text.test	pass	text-14.11	
 text.test	pass	text-14.12	
 text.test	pass	text-14.13	
 text.test	pass	text-14.14	
@@ -7507,12 +7507,12 @@ text.test	pass	text-22.248
 text.test	pass	text-22.249	
 text.test	pass	text-22.250	
 text.test	pass	text-23.1	
-text.test	fail	text-23.2	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+text.test	pass	text-23.2	
 text.test	pass	text-23.3	
 text.test	pass	text-23.4	
 text.test	pass	text-23.5	
 text.test	pass	text-23.6	
-text.test	fail	text-23.7	code 1/1: bad screen distance "!44" | want: expected screen distance but got "!44"
+text.test	pass	text-23.7	
 text.test	pass	text-24.1	
 text.test	pass	text-24.2	
 text.test	pass	text-24.3	
@@ -7982,7 +7982,7 @@ textDisp.test	pass	textDisp-16.34
 textDisp.test	pass	textDisp-16.35	
 textDisp.test	pass	textDisp-16.36	
 textDisp.test	pass	textDisp-16.37	
-textDisp.test	fail	textDisp-16.38	code 0/0,2: 1 {bad screen distance "1.3blah"} | want: 1 {expected screen distance but got "1.3blah"}
+textDisp.test	pass	textDisp-16.38	
 textDisp.test	pass	textDisp-16.39	
 textDisp.test	pass	textDisp-16.40	
 textDisp.test	skip	textDisp-16.41	win32
@@ -7993,7 +7993,7 @@ textDisp.test	pass	textDisp-17.1
 textDisp.test	pass	textDisp-17.2	
 textDisp.test	pass	textDisp-17.3	
 textDisp.test	pass	textDisp-17.4	
-textDisp.test	fail	textDisp-17.5	code 0/0,2: 1 {bad scan option "stupid": must be mark or dragto} | want: 1 {bad scan option "stupid": must be dragto or mark}
+textDisp.test	pass	textDisp-17.5	
 textDisp.test	pass	textDisp-17.6	
 textDisp.test	pass	textDisp-17.7	
 textDisp.test	pass	textDisp-17.8	
@@ -8445,7 +8445,7 @@ textTag.test	pass	textTag-1.9
 textTag.test	pass	textTag-1.10	
 textTag.test	pass	textTag-1.11	
 textTag.test	pass	textTag-1.12	
-textTag.test	fail	textTag-1.13	code 0/0,2: {bad justification "middle": must be left, right, or center} {-justify {} {} {} right} | want: {bad justification "middle": must be left, right, center, or ""} {-justify {} {} {} right}
+textTag.test	pass	textTag-1.13	
 textTag.test	pass	textTag-1.14	
 textTag.test	pass	textTag-1.15	
 textTag.test	pass	textTag-1.16	
@@ -8454,8 +8454,8 @@ textTag.test	pass	textTag-1.17a
 textTag.test	pass	textTag-1.17b	
 textTag.test	pass	textTag-1.18	
 textTag.test	pass	textTag-1.19	
-textTag.test	fail	textTag-1.20	code 0/0,2: on | want: 1
-textTag.test	fail	textTag-1.21	code 1/1: expected boolean value but got "stupid" | want: expected boolean value or "" but got "stupid"
+textTag.test	pass	textTag-1.20	
+textTag.test	pass	textTag-1.21	
 textTag.test	pass	textTag-1.21a	
 textTag.test	pass	textTag-1.21b	
 textTag.test	pass	textTag-1.22	
@@ -8476,8 +8476,8 @@ textTag.test	pass	textTag-1.30
 textTag.test	pass	textTag-1.31	
 textTag.test	pass	textTag-1.32	
 textTag.test	pass	textTag-1.33	
-textTag.test	fail	textTag-1.34	code 0/0,2: no | want: 0
-textTag.test	fail	textTag-1.35	code 1/1: expected boolean value but got "stupid" | want: expected boolean value or "" but got "stupid"
+textTag.test	pass	textTag-1.34	
+textTag.test	pass	textTag-1.35	
 textTag.test	pass	textTag-1.36	
 textTag.test	pass	textTag-1.37	
 textTag.test	fail	textTag-1.38	cleanup: unknown option "-locale"
@@ -8510,18 +8510,18 @@ textTag.test	pass	textTag-4.2
 textTag.test	pass	textTag-4.3	
 textTag.test	pass	textTag-4.4	
 textTag.test	pass	textTag-4.5	
-textTag.test	fail	textTag-5.1	code 1/1: wrong # args: should be ".t tag configure tagName ?-option? ?value? ?-option value ...?" | want: wrong # args: should be ".t tag configure tagName ?-option value ...?"
+textTag.test	pass	textTag-5.1	
 textTag.test	pass	textTag-5.2	
 textTag.test	pass	textTag-5.3	
-textTag.test	fail	textTag-5.4	code 0/0,2: -underline {} {} {} yes | want: -underline {} {} {} 1
+textTag.test	pass	textTag-5.4	
 textTag.test	pass	textTag-5.4a	
-textTag.test	fail	textTag-5.5	code 0/0,2: on | want: 1
+textTag.test	pass	textTag-5.5	
 textTag.test	pass	textTag-5.5a	
-textTag.test	fail	textTag-5.6	code 1/1: expected boolean value but got "foo" | want: expected boolean value or "" but got "foo"
-textTag.test	fail	textTag-5.7	code 1/1: expected boolean value but got "stupid" | want: expected boolean value or "" but got "stupid"
+textTag.test	pass	textTag-5.6	
+textTag.test	pass	textTag-5.7	
 textTag.test	pass	textTag-5.8	
-textTag.test	fail	textTag-5.9	code 0/0,2: {bad justification "bogus": must be left, right, or center} {-justify {} {} {} {}} | want: {bad justification "bogus": must be left, right, center, or ""} {-justify {} {} {} {}}
-textTag.test	fail	textTag-5.10	code 1/1: bad justification "fill": must be left, right, or center | want: bad justification "fill": must be left, right, center, or ""
+textTag.test	pass	textTag-5.9	
+textTag.test	pass	textTag-5.10	
 textTag.test	pass	textTag-5.11	
 textTag.test	pass	textTag-5.12	
 textTag.test	pass	textTag-5.13	
