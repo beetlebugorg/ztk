@@ -28,9 +28,9 @@ pub const dialog_script = @embedFile("library/permissions.tcl");
 
 /// What needs an answer, and the keys to store the answer "always".
 pub const Pending = struct {
-    need: u32,
+    need: u64,
     net: ?[]const u8,
-    keep: u32,
+    keep: u64,
     changed: bool,
     key: [64]u8,
     net_key: [64]u8,
@@ -40,8 +40,8 @@ pub const Pending = struct {
 
 /// The bits of the capability names of `allow`, or null for a name that
 /// is not a capability.
-pub fn bitsOf(allow: []const []const u8) ?u32 {
-    var bits: u32 = 0;
+pub fn bitsOf(allow: []const []const u8) ?u64 {
+    var bits: u64 = 0;
     for (allow) |n| bits |= Capability.parse(std.mem.trim(u8, n, " \t")) orelse return null;
     return bits;
 }
@@ -59,7 +59,7 @@ pub fn asker(io: Io, a: std.mem.Allocator, home: ?[]const u8) consent.Asker {
 /// What the project of this folder asks for that `--net` and the store
 /// do not give, or null when nothing needs an answer or the real path of
 /// the folder cannot be read (then the terminal question decides).
-pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, allow: u32, net: ?[]const u8, given_net: ?[]const u8, code: [64]u8) !?Pending {
+pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, allow: u64, net: ?[]const u8, given_net: ?[]const u8, code: [64]u8) !?Pending {
     const policy: ?[]const u8 = if (net) |n| blk: {
         const t = std.mem.trim(u8, n, " \t");
         if (t.len == 0 or std.mem.eql(u8, t, "loopback")) break :blk null;
@@ -74,7 +74,7 @@ pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, allow: u32, net:
     const store = consent.readStore(asker(io, a, home));
     const prev = sa.projectStored(store.text, &key, confine);
     const changed = if (prev) |pv| !std.mem.eql(u8, pv.code, &code) else false;
-    const keep: u32 = if (prev) |pv| (if (changed) 0 else sa.withIncluded(pv.have) & allow) else 0;
+    const keep: u64 = if (prev) |pv| (if (changed) 0 else sa.withIncluded(pv.have) & allow) else 0;
     var need = allow & ~keep;
     if (need & @backingInt(Capability.exec) != 0) need &= ~@backingInt(Capability.env);
     const left = if (policy) |p| (if (sa.netStored(store.text, &net_key, p, &code)) null else p) else null;

@@ -114,7 +114,7 @@ pub const App = struct {
     /// The path of the main script, below `//zipfs:/app/`.
     main: []const u8,
     /// The capabilities of the manifest and `embedded`.
-    allow: u32,
+    allow: u64,
     root: ?[]const u8,
     /// The limit flags of threads of the manifest, or "".
     limits: []const u8 = "",
@@ -164,7 +164,7 @@ test "appbin: mount gives the main script and adds embedded" {
     defer it.deinit();
     const app = try mount(&it, a, zip);
     try t.expectEqualStrings("//zipfs:/app/app.tcl", app.main);
-    try t.expectEqual(@as(u32, @backingInt(Capability.embedded)), app.allow);
+    try t.expectEqual(@as(u64, @backingInt(Capability.embedded)), app.allow);
     try it.allow(app.allow);
     const v = try it.eval("source //zipfs:/app/app.tcl; set n");
     try t.expectEqualStrings("1", try it.str(v));

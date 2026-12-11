@@ -197,7 +197,7 @@ pub const Options = struct {
 /// The words of `--allow`: the capabilities of ztcl, and the grants
 /// `webview` and `hotkey` of ztk, as for `ztk --allow`.
 pub const Grants = struct {
-    caps: u32 = 0,
+    caps: u64 = 0,
     webview: bool = false,
     hotkey: bool = false,
 };
@@ -225,7 +225,7 @@ pub const Start = struct {
     /// The current folder of the file commands at the start, from the
     /// root, or "" for the root itself.
     cwd: []const u8 = "",
-    allow: u32,
+    allow: u64,
     webview: bool,
     hotkey: bool,
     tcl: TclVersion,
@@ -303,7 +303,7 @@ fn writeWithLibc(arena: std.mem.Allocator, path: []const u8, bytes: []const u8) 
 
 pub const Conf = struct {
     main: []const u8,
-    allow: u32,
+    allow: u64,
     /// The grants of ztk in `allow=`.
     webview: bool = false,
     hotkey: bool = false,
@@ -1643,7 +1643,7 @@ fn debugKeyPath(a: std.mem.Allocator, env: *const std.process.Environ.Map) !?[]c
 /// `ACCESS_COARSE_LOCATION`. Android grants the normal permissions at the
 /// install; the user answers the ones of the location in a dialog of the
 /// system (`org.ztk.Permit`).
-fn androidPermissions(a: std.mem.Allocator, caps: u32, out: *std.ArrayList([]const u8)) !void {
+fn androidPermissions(a: std.mem.Allocator, caps: u64, out: *std.ArrayList([]const u8)) !void {
     if (caps & @backingInt(Capability.socket) != 0) try out.append(a, "android.permission.INTERNET");
     if (caps & @backingInt(Capability.device) != 0) try out.appendSlice(a, &.{ "android.permission.VIBRATE", "android.permission.ACCESS_NETWORK_STATE" });
     if (caps & @backingInt(Capability.location) != 0) try out.appendSlice(a, &.{ "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" });
@@ -1874,7 +1874,7 @@ test "bundle: the conf file gives the main script and the capabilities" {
     const g = parseConf("main=a.tcl\nallow=file,webview,hotkey\n").?;
     try t.expect(g.webview and g.hotkey);
     try t.expectEqual(Capability.parse("file").?, g.allow);
-    try t.expectEqual(@as(u32, 0), parseConf("main=a.tcl\r\n").?.allow);
+    try t.expectEqual(@as(u64, 0), parseConf("main=a.tcl\r\n").?.allow);
     // The Tcl release: 9.1 by default, or the one of a tcl= line.
     try t.expectEqual(TclVersion.v9_1, parseConf("main=a.tcl\n").?.tcl);
     try t.expectEqual(TclVersion.v8_6, parseConf("main=a.tcl\ntcl=8.6\n").?.tcl);
