@@ -49,8 +49,12 @@ run() {
 }
 
 run order ""
-if grep -q "can make none of the" "$rt/order.log"; then
-    echo "SKIP: the Vulkan device can make none of $mods"
+# The modifiers of the list that the device can make, from the line of
+# ZTK_RENDER_DEBUG. A device of another vendor makes none of the default
+# list, or linear alone: the test needs two that are not linear.
+can=$(sed -n 's/^ztk: the XBGR8888 modifiers that .* can make://p' "$rt/order.log" | tr ' ' '\n' | grep -v '^0*$' | grep -c .)
+if grep -q "can make none of the" "$rt/order.log" || [ "$can" -lt 2 ]; then
+    echo "SKIP: the Vulkan device can make $can of $mods (linear aside); give its own modifiers as the second argument"
     exit 77
 fi
 first=$(python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1]))["probes"]; print("%x" % p[0]["modifier"] if p else "")' "$rt/order.json")
