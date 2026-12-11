@@ -3830,10 +3830,10 @@ listbox.test	pass	listbox-31.1
 listbox.test	pass	listbox-31.2	
 listbox.test	pass	listbox-32.1	
 listbox.test	pass	listbox-32.2	
-main.test	skip	main-1.1	stdio
-main.test	skip	main-2.1	stdio
-main.test	skip	main-2.2	stdio
-main.test	skip	main-2.3	stdio
+main.test	pass	main-1.1	
+main.test	pass	main-2.1	
+main.test	pass	main-2.2	
+main.test	pass	main-2.3	
 main.test	pass	main-3.1	
 main.test	pass	main-3.2	
 main.test	pass	main-3.3	
@@ -8929,9 +8929,9 @@ util.test	pass	util-1.10
 util.test	pass	util-1.11	
 util.test	pass	util-1.12	
 visual.test	pass	visual-1.1	
-visual.test	skip	visual-1.2	haveOtherVisual
-visual.test	skip	visual-1.3	haveOtherVisual
-visual.test	skip	visual-1.4	haveOtherVisual
+visual.test	skip	visual-1.2	nonPortable
+visual.test	pass	visual-1.3	
+visual.test	pass	visual-1.4	
 visual.test	pass	visual-1.5	
 visual.test	skip	visual-2.1	nonPortable
 visual.test	skip	visual-2.2	nonPortable
@@ -8955,7 +8955,7 @@ visual.test	pass	visual-3.2
 visual.test	pass	visual-3.3	
 visual.test	pass	visual-3.4	
 visual.test	pass	visual-3.5	
-visual.test	skip	visual-4.1	haveOtherVisual
+visual.test	skip	visual-4.1	nonPortable
 visual.test	pass	visual-4.2	
 visual.test	pass	visual-4.3	
 visual.test	pass	visual-5.1	
@@ -8967,7 +8967,7 @@ visual.test	skip	visual-7.4	defaultPseudocolor8
 visual.test	skip	visual-7.5	defaultPseudocolor8
 visual.test	skip	visual-7.6	defaultPseudocolor8
 visual.test	pass	visual-8.1	
-visual.test	skip	visual-8.2	haveOtherVisual
+visual.test	pass	visual-8.2	
 visual_bb.test	skip	1.1	userInteraction
 winButton.test	skip	winbutton-1.1	win
 winButton.test	skip	winbutton-1.2	win
