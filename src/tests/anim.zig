@@ -275,6 +275,30 @@ fn redX(h: *Harness) !f32 {
     return error.NoRedBox;
 }
 
+test "anim: an idle callback runs while a widget slides to its new place (ztk#2300)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.animations = true;
+    // A block cursor: a binding places a widget at the insert cursor from
+    // an idle callback on each key.
+    _ = try h.eval("frame .b -width 10 -height 10 -background #ff0000; place .b -x 0 -y 0; update");
+    try h.update();
+    // On the real clock the time moves between two passes, so the slide
+    // asks for a frame at each pass.
+    h.head.real_clock = true;
+    _ = try h.eval("place .b -x 40");
+    try h.update();
+    try t.expect(h.app.slide_until_us > h.app.platform.nowUs());
+    // The idle callback runs after the first pass with no work of the
+    // script, not at the end of the slide.
+    _ = try h.eval("set ::moved 0; after idle {set ::moved 1}");
+    var n: usize = 0;
+    while (n < 3) : (n += 1) _ = try h.app.doOneEvent(false);
+    try t.expect(h.app.slide_until_us > h.app.platform.nowUs());
+    try t.expectEqualStrings("1", try h.eval("set ::moved"));
+}
+
 test "anim: a widget that pack moves goes to its new place over 120 ms (ztk#1938)" {
     var h: Harness = undefined;
     try h.init();

@@ -2419,7 +2419,13 @@ pub const App = struct {
         dispatch.collapse(&app.events, app.event_head);
         // The requests of the other apps of a shared display.
         if (app.shared_display) |sh| sh.vt.serve(sh.ctx);
-        const had_events = app.event_head < app.events.items.len;
+        // A frame of the backend is no work of the script: the idle
+        // entries run after it, as in Tk, also while an animation asks for
+        // a frame at each pass (ztk#2300).
+        var had_events = false;
+        for (app.events.items[app.event_head..]) |ev| {
+            if (ev != .frame) had_events = true;
+        }
         app.stats.begin(.events, app.wall());
         while (app.event_head < app.events.items.len) {
             // Copy the event: a callback can poll and move the queue.
