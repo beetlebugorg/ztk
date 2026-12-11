@@ -318,11 +318,14 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
         return Value.empty;
     }
     if (std.mem.eql(u8, op, "scroll")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number units|pages\"", .{ w.path, try it.str(argv[1]) });
+        // Tk 9 has other words in its messages.
+        const t9 = it.tcl9();
+        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, try it.str(argv[1]), if (t9) "pages|units" else "units|pages" });
         const t = try it.str(argv[3]);
         // ztk accepts a fraction of a unit, for a touchpad. Tk 8.6 accepts an integer.
-        const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
-        if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
+        const kind = if (t9) "floating-point number" else "integer";
+        const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected {s} but got \"{s}\"", .{ kind, t });
+        if (!std.math.isFinite(n)) return it.fail("expected {s} but got \"{s}\"", .{ kind, t });
         const what = try it.str(argv[4]);
         const d = (try scrollUnit(it, what, steps)) * n;
         const pixels = what.len > 1 and std.mem.startsWith(u8, "pixels", what);
@@ -346,7 +349,7 @@ pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f
     if (what.len > 0 and std.mem.startsWith(u8, "units", what)) return steps.unit;
     if (what.len > 0 and std.mem.startsWith(u8, "pages", what)) return steps.page;
     if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return steps.pixel;
-    return it.fail("bad argument \"{s}\": must be units or pages", .{what});
+    return it.fail("bad argument \"{s}\": must be {s}", .{ what, if (it.tcl9()) "pages or units" else "units or pages" });
 }
 
 fn changed(w: *Widget) void {

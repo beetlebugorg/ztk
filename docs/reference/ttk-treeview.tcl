@@ -370,6 +370,13 @@ command ttk::treeview {
             .ttvin insert {} 0 -text B
             .ttvin children {}
         } {I001 a}
+        example {
+            ttk::treeview .ttvin9
+            .ttvin9 insert {} end -id a
+            .ttvin9 insert before a -id b
+            .ttvin9 insert after a -id c
+            .ttvin9 children {}
+        } {b a c} -tcl 9.1 -note {With `--tcl 9.1`, `before ITEM` and `after ITEM` put the new item next to ITEM, as in Tk 9.1.}
         error {ttk::treeview .ttvin2; .ttvin2 insert {} end -id a; .ttvin2 insert {} end -id a} {Item a already exists} NONE
         error {ttk::treeview .ttvin3; .ttvin3 insert nosuch end} {Item nosuch not found} NONE
     }
@@ -393,7 +400,7 @@ command ttk::treeview {
             ttk::treeview .ttvit -columns {size}
             .ttvit insert {} end -id a -text A -values {1}
             .ttvit item a
-        } {-text A -image {} -values 1 -open 0 -tags {}}
+        } {-text A -image {} -values 1 -open 0 -tags {}} -tcl 8.6
         example {
             ttk::treeview .ttvit2
             .ttvit2 insert {} end -id a
@@ -402,12 +409,20 @@ command ttk::treeview {
         } 1
         error {ttk::treeview .ttvit3; .ttvit3 insert {} end -id a; .ttvit3 item a -bogus} {unknown option "-bogus"} NONE
         error {ttk::treeview .ttvit4; .ttvit4 insert {} end -id a; .ttvit4 item a -open x} {expected boolean value but got "x"} NONE
+        example {
+            ttk::treeview .ttvit9
+            .ttvit9 insert {} end -id a
+            .ttvit9 item a
+        } {-text {} -height 1 -hidden 0 -id a -image {} -imageanchor {} -values {} -open 0 -tags {} state {}} -tcl 9.1 -note {With `--tcl 9.1` an item also has `-height`, `-hidden`, `-id`, `-imageanchor`, and `state`, as in Tk 9.1. ztk keeps `-height` and `-imageanchor` and does not draw them.}
+        error {ttk::treeview .ttvit10; .ttvit10 insert {} end -id a; .ttvit10 item a -height 0} {Invalid item height 0} NONE -tcl 9.1
     }
     subcommand set {
-        synopsis {PATHNAME set ITEM ?COLUMN ?VALUE??}
+        synopsis {PATHNAME set ITEM ?COLUMN? ?VALUE? ?COLUMN VALUE ...?}
         summary {Gives or sets the values of an item in the data columns.}
         description {
             With no COLUMN, gives a dict of each column ID and its value. With COLUMN, gives the value of that column. With VALUE, sets it. The tree column `#0` has no value: use `item ITEM -text`.
+
+            With `--tcl 9.1`, as in Tk 9.1, the tree column `#0` is the `-text` of the item, the dict has each column with an empty value for a missing one, and one call sets more than one column.
         }
         returns {A dict, a value, or an empty string.}
         see {{ttk::treeview item}}
@@ -416,10 +431,16 @@ command ttk::treeview {
             .ttvse insert {} end -id a -values {1 2}
             .ttvse set a size 5
             .ttvse set a
-        } {size 5 date 2}
+        } {size 5 date 2} -tcl 8.6
         error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index nocol} NONE -tcl 8.6
         error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index "nocol"} NONE -tcl 9.1
-        error {ttk::treeview .ttvse3 -columns {a}; .ttvse3 insert {} end -id x; .ttvse3 set x #0} {Display column #0 cannot be set} NONE
+        error {ttk::treeview .ttvse3 -columns {a}; .ttvse3 insert {} end -id x; .ttvse3 set x #0} {Display column #0 cannot be set} NONE -tcl 8.6
+        example {
+            ttk::treeview .ttvse4 -columns {size date}
+            .ttvse4 insert {} end -id a -text A -values {1}
+            .ttvse4 set a #0 B size 2
+            .ttvse4 set a
+        } {{#0} B size 2 date {}} -tcl 9.1
     }
     subcommand children {
         synopsis {PATHNAME children ITEM ?NEWCHILDREN?}
@@ -497,6 +518,12 @@ command ttk::treeview {
             .ttvix index b
         } 1
         error {ttk::treeview .ttvix2; .ttvix2 index nosuch} {Item nosuch not found} NONE
+        example {
+            ttk::treeview .ttvix3
+            .ttvix3 insert {} end -id a
+            .ttvix3 insert {} end -id b
+            list [.ttvix3 index {} last] [.ttvix3 index {} end] [.ttvix3 index {} 1+4] [.ttvix3 index {} -1]
+        } {1 2 5 {}} -tcl 9.1 -note {With `--tcl 9.1`, `index ITEM INDEX` gives the number of an index of Tk 9.1 in the children of ITEM, or an empty string below 0 or past `end`.}
     }
     subcommand exists {
         synopsis {PATHNAME exists ITEM}
@@ -525,6 +552,12 @@ command ttk::treeview {
             .ttvmo move c {} 0
             .ttvmo children {}
         } {c a b}
+        example {
+            ttk::treeview .ttvmo9
+            foreach x {a b c} {.ttvmo9 insert {} end -id $x}
+            .ttvmo9 move c before a
+            .ttvmo9 children {}
+        } {c a b} -tcl 9.1
         error {ttk::treeview .ttvmo2; .ttvmo2 insert {} end -id a; .ttvmo2 move a nosuch 0} {Item nosuch not found} NONE
     }
     subcommand detach {
@@ -774,7 +807,8 @@ command ttk::treeview {
             .ttvdr drag #0 100
             expr {[.ttvdr column #0 -width] < 200}
         } 1
-        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column position"} NONE
+        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column position"} NONE -tcl 8.6
+        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column xposition"} NONE -tcl 9.1
     }
     subcommand drop {
         synopsis {PATHNAME drop}
@@ -787,6 +821,239 @@ command ttk::treeview {
             ttk::treeview .ttvdp
             .ttvdp drop
         } {}
+    }
+    subcommand after {
+        tcl 9.1
+        synopsis {PATHNAME after ?-hidden? ?-norecurse? ITEM}
+        summary {Gives the item of the next row.}
+        description {Gives the ID of the item after ITEM in the order of the rows: its first child when it is open, else the next sibling of ITEM or of an ancestor. `-hidden` also walks the hidden items and the children of a closed item. `-nohidden` is the default. `-norecurse` walks only the siblings of ITEM. Gives an empty string for the last row, the root, and a detached item.}
+        returns {An ID, or an empty string.}
+        see {{ttk::treeview before} {ttk::treeview range}}
+        example {
+            ttk::treeview .ttvaf
+            .ttvaf insert {} end -id a
+            .ttvaf insert a end -id a1
+            .ttvaf insert {} end -id b
+            .ttvaf item a -open 1
+            list [.ttvaf after a] [.ttvaf after a1] [.ttvaf after -norecurse a]
+        } {a1 b b}
+        error {ttk::treeview .ttvaf2; .ttvaf2 after -bogus {}} {bad option "-bogus": must be -hidden, -nohidden, -recurse, -recursive, or -norecurse} NONE
+        error {ttk::treeview .ttvaf3; .ttvaf3 after} {wrong # args: should be ".ttvaf3 after ?-hidden? ?-norecurse? item"} NONE
+    }
+    subcommand before {
+        tcl 9.1
+        synopsis {PATHNAME before ?-hidden? ?-norecurse? ITEM}
+        summary {Gives the item of the row above.}
+        description {Gives the ID of the item before ITEM in the order of the rows: the last row under the previous sibling, or else the parent. `-hidden` also walks the hidden items and the children of a closed item. `-nohidden` is the default. `-norecurse` walks only the siblings of ITEM. Gives an empty string for the first row, the root, and a detached item.}
+        returns {An ID, or an empty string.}
+        see {{ttk::treeview after} {ttk::treeview range}}
+        example {
+            ttk::treeview .ttvbe
+            .ttvbe insert {} end -id a
+            .ttvbe insert a end -id a1
+            .ttvbe insert {} end -id b
+            .ttvbe item a -open 1
+            list [.ttvbe before b] [.ttvbe before a1] [.ttvbe before -norecurse b]
+        } {a1 a a}
+        error {ttk::treeview .ttvbe2; .ttvbe2 before nosuch} {Item nosuch not found} NONE
+    }
+    subcommand range {
+        tcl 9.1
+        synopsis {PATHNAME range ?-hidden? ?-norecurse? FIRST LAST}
+        summary {Gives the items of the rows from one item to another.}
+        description {Gives the IDs from FIRST to LAST in the order of `after`, or in the order of `before` when LAST is above FIRST. `-hidden` also walks the hidden items and the children of a closed item. `-nohidden` is the default. `-norecurse` walks only the siblings of FIRST. Gives an empty list for the root and for a detached FIRST.}
+        returns {A list of IDs.}
+        see {{ttk::treeview after} {ttk::treeview before}}
+        example {
+            ttk::treeview .ttvra
+            .ttvra insert {} end -id a
+            .ttvra insert a end -id a1
+            .ttvra insert {} end -id b
+            .ttvra item a -open 1
+            list [.ttvra range a b] [.ttvra range b a]
+        } {{a a1 b} {b a1 a}}
+        error {ttk::treeview .ttvra2; .ttvra2 range {}} {wrong # args: should be ".ttvra2 range ?-hidden? ?-norecurse? first last"} NONE
+    }
+    subcommand size {
+        tcl 9.1
+        synopsis {PATHNAME size ?-hidden? ?-recurse? ITEM}
+        summary {Counts the children of an item.}
+        description {Gives the count of the children of ITEM that are not hidden. `-hidden` also counts the hidden children. `-recurse` also counts the items under each open child, and with `-hidden` under each child.}
+        returns {An integer.}
+        see {{ttk::treeview children}}
+        example {
+            ttk::treeview .ttvsz
+            .ttvsz insert {} end -id a
+            .ttvsz insert a end -id a1
+            .ttvsz insert {} end -id b
+            .ttvsz item b -hidden 1
+            list [.ttvsz size {}] [.ttvsz size -hidden {}] [.ttvsz size -hidden -recurse {}]
+        } {1 2 3}
+        error {ttk::treeview .ttvsz2; .ttvsz2 size nosuch} {Item nosuch not found} NONE
+    }
+    subcommand visible {
+        tcl 9.1
+        synopsis {PATHNAME visible ITEM}
+        summary {Tells whether an item has a row.}
+        description {Gives 1 when ITEM is attached, it and each ancestor are not hidden, and each ancestor is open. The root gives 1.}
+        returns {1 or 0.}
+        see {{ttk::treeview see}}
+        example {
+            ttk::treeview .ttvvi
+            .ttvvi insert {} end -id a
+            .ttvvi insert a end -id a1
+            .ttvvi insert {} end -id b
+            list [.ttvvi visible a] [.ttvvi visible a1]
+        } {1 0}
+        error {ttk::treeview .ttvvi2; .ttvvi2 visible} {wrong # args: should be ".ttvvi2 visible item"} NONE
+    }
+    subcommand depth {
+        tcl 9.1
+        synopsis {PATHNAME depth ITEM}
+        summary {Gives the level of an item.}
+        description {Gives the count of levels between ITEM and the root. The root and a detached item give 0.}
+        returns {An integer.}
+        see {{ttk::treeview parent}}
+        example {
+            ttk::treeview .ttvdp
+            .ttvdp insert {} end -id a
+            .ttvdp insert a end -id a1
+            .ttvdp insert {} end -id b
+            list [.ttvdp depth {}] [.ttvdp depth a] [.ttvdp depth a1]
+        } {0 1 2}
+        error {ttk::treeview .ttvdp2; .ttvdp2 depth nosuch} {Item nosuch not found} NONE
+    }
+    subcommand haschildren {
+        tcl 9.1
+        synopsis {PATHNAME haschildren ITEM}
+        summary {Tells whether an item has children.}
+        description {Gives 1 when ITEM has at least one child.}
+        returns {1 or 0.}
+        see {{ttk::treeview children}}
+        example {
+            ttk::treeview .ttvhc
+            .ttvhc insert {} end -id a
+            .ttvhc insert a end -id a1
+            .ttvhc insert {} end -id b
+            list [.ttvhc haschildren a] [.ttvhc haschildren b]
+        } {1 0}
+        error {ttk::treeview .ttvhc2; .ttvhc2 haschildren nosuch} {Item nosuch not found} NONE
+    }
+    subcommand detached {
+        tcl 9.1
+        synopsis {PATHNAME detached ?-all|ITEM?}
+        summary {Gives the detached items.}
+        description {With no argument, gives each detached item without the items under it, in no order. With `-all`, gives each detached item and each item under it. With ITEM, gives 1 when ITEM or an ancestor is detached.}
+        returns {A list of IDs, or 1 or 0.}
+        see {{ttk::treeview detach}}
+        example {
+            ttk::treeview .ttvdd
+            .ttvdd insert {} end -id a
+            .ttvdd insert a end -id a1
+            .ttvdd insert {} end -id b
+            .ttvdd detach a
+            list [.ttvdd detached] [lsort [.ttvdd detached -all]] [.ttvdd detached a1] [.ttvdd detached b]
+        } {a {a a1} 1 0}
+        error {ttk::treeview .ttvdd2; .ttvdd2 detached {} x} {wrong # args: should be ".ttvdd2 detached ?-all|item?"} NONE
+    }
+    subcommand identifier {
+        tcl 9.1
+        synopsis {PATHNAME identifier ITEM INDEX}
+        summary {Gives the child of an item at an index.}
+        description {Gives the ID of the child of ITEM at INDEX: `first`, `last`, `end`, `end-N`, `M+N`, `M-N`, or a number. Here `end` is the last child. An index out of the list gives the first or the last child.}
+        returns {An ID, or an empty string for an item with no children.}
+        see {{ttk::treeview index}}
+        example {
+            ttk::treeview .ttvid
+            .ttvid insert {} end -id a
+            .ttvid insert a end -id a1
+            .ttvid insert {} end -id b
+            list [.ttvid identifier {} last] [.ttvid identifier {} end-1] [.ttvid identifier {} 9]
+        } {b a b}
+        error {ttk::treeview .ttvid2; .ttvid2 identifier {} en} {bad index "en": must be first, last, end, end-n, m+n, m-n, or an index number >= 0} NONE
+    }
+    subcommand expand {
+        tcl 9.1
+        synopsis {PATHNAME expand ?-recurse? ITEMS}
+        summary {Opens items.}
+        description {Sets `-open` of each item of the list ITEMS, as `item ITEM -open` does. With `-recurse`, it also opens each item under them. An empty list is the root.}
+        returns {An empty string.}
+        see {{ttk::treeview item}}
+        example {
+            ttk::treeview .ttvex
+            .ttvex insert {} end -id a
+            .ttvex insert a end -id a1
+            .ttvex insert {} end -id b
+            .ttvex expand -recurse {}
+            list [.ttvex item a -open] [.ttvex item a1 -open]
+        } {1 1}
+        error {ttk::treeview .ttvex2; .ttvex2 expand} {wrong # args: should be ".ttvex2 expand ?-recurse? items"} NONE
+    }
+    subcommand collapse {
+        tcl 9.1
+        synopsis {PATHNAME collapse ?-recurse? ITEMS}
+        summary {Closes items.}
+        description {Sets `-open` of each item of the list ITEMS, as `item ITEM -open` does. With `-recurse`, it also closes each item under them. An empty list is the root.}
+        returns {An empty string.}
+        see {{ttk::treeview item}}
+        example {
+            ttk::treeview .ttvco
+            .ttvco insert {} end -id a
+            .ttvco insert a end -id a1
+            .ttvco insert {} end -id b
+            .ttvco expand -recurse {}
+            .ttvco collapse -recurse {}
+            list [.ttvco item a -open] [.ttvco item a1 -open]
+        } {0 0}
+        error {ttk::treeview .ttvco2; .ttvco2 collapse} {wrong # args: should be ".ttvco2 collapse ?-recurse? items"} NONE
+    }
+    subcommand hide {
+        tcl 9.1
+        synopsis {PATHNAME hide ?-recurse? ITEMS}
+        summary {Hides items.}
+        description {Sets `-hidden` of each item of the list ITEMS to 1. A hidden item and the items under it have no row. With `-recurse`, it also sets each item under them. An empty list is the root.}
+        returns {An empty string.}
+        see {{ttk::treeview item}}
+        example {
+            ttk::treeview .ttvhid
+            .ttvhid insert {} end -id a
+            .ttvhid insert a end -id a1
+            .ttvhid insert {} end -id b
+            .ttvhid hide -recurse {}
+            list [.ttvhid item a -hidden] [.ttvhid item a1 -hidden]
+        } {1 1}
+        error {ttk::treeview .ttvhid2; .ttvhid2 hide nosuch} {Item nosuch not found} NONE
+    }
+    subcommand unhide {
+        tcl 9.1
+        synopsis {PATHNAME unhide ?-recurse? ITEMS}
+        summary {Shows hidden items.}
+        description {Sets `-hidden` of each item of the list ITEMS to 0. A hidden item and the items under it have no row. With `-recurse`, it also sets each item under them. An empty list is the root.}
+        returns {An empty string.}
+        see {{ttk::treeview item}}
+        example {
+            ttk::treeview .ttvunh
+            .ttvunh insert {} end -id a
+            .ttvunh insert a end -id a1
+            .ttvunh insert {} end -id b
+            .ttvunh hide -recurse {}
+            .ttvunh unhide -recurse {}
+            list [.ttvunh item a -hidden] [.ttvunh item a1 -hidden]
+        } {0 0}
+        error {ttk::treeview .ttvunh2; .ttvunh2 unhide nosuch} {Item nosuch not found} NONE
+    }
+    subcommand current {
+        tcl 9.1
+        synopsis {PATHNAME current}
+        summary {Gives the item and the column under the pointer.}
+        description {Gives a list of the ID of the item under the pointer and the ID of its column, `#0` for the tree column, or an empty string when the pointer is on no item. Bindings of `<Motion>`, `<Enter>`, and `<Leave>` use it.}
+        returns {A list of an ID and a column ID, or an empty string.}
+        see {{ttk::treeview identify}}
+        example {
+            ttk::treeview .ttvcu
+            .ttvcu current
+        } {}
+        error {ttk::treeview .ttvcu2; .ttvcu2 current x} {wrong # args: should be ".ttvcu2 current"} NONE
     }
     subcommand xview {
         synopsis {PATHNAME xview}
@@ -802,7 +1069,8 @@ command ttk::treeview {
             update
             .ttvxv xview
         } {0.0 1.0}
-        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected integer but got "x"} NONE
+        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected integer but got "x"} NONE -tcl 8.6
+        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected floating-point number but got "x"} NONE -tcl 9.1
     }
     subcommand yview {
         synopsis {PATHNAME yview}

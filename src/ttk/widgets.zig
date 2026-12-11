@@ -160,6 +160,11 @@ const entry_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", 
 /// goes to the subcommand of the classic class, with no `element` word.
 /// With `elem` "*", the subcommand of the classic class gets all the words.
 pub fn derive(comptime base: widget.Class, comptime cmd: []const u8, comptime tk: []const u8, comptime specs: []const Spec, comptime subs: []const []const u8, comptime elem: []const u8) widget.Class {
+    return derive9(base, cmd, tk, specs, subs, &.{}, elem);
+}
+
+/// `derive` with the subcommands of Tcl 9 in `subs9`, when they differ.
+pub fn derive9(comptime base: widget.Class, comptime cmd: []const u8, comptime tk: []const u8, comptime specs: []const Spec, comptime subs: []const []const u8, comptime subs9: []const []const u8, comptime elem: []const u8) widget.Class {
     var c = base;
     c.command = cmd;
     c.tk_class = tk;
@@ -168,7 +173,7 @@ pub fn derive(comptime base: widget.Class, comptime cmd: []const u8, comptime tk
     c.specs = specs;
     c.configured = Wrap(base.configured).configured;
     c.created = Created(base.created, if (std.mem.eql(u8, tk, "TEntry")) "xterm" else if (std.mem.eql(u8, tk, "TSizegrip")) "bottom_right_corner" else "").created;
-    c.subcommand = Subs(base.subcommand, subs, elem).run;
+    c.subcommand = Subs(base.subcommand, subs, subs9, elem).run;
     c.extra_subcommands = &.{};
     c.bad_option_list = "";
     if (comptime hasMargin(tk)) {
@@ -343,9 +348,10 @@ fn identify(w: *Widget, it: *ztcl.Interp, argv: []const Value, elem: []const u8)
     return .{ .str = elem };
 }
 
-fn Subs(comptime base: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value, comptime subs: []const []const u8, comptime elem: []const u8) type {
+fn Subs(comptime base: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value, comptime subs86: []const []const u8, comptime subs9: []const []const u8, comptime elem: []const u8) type {
     return struct {
         fn run(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+            const subs = if (subs9.len > 0 and it.tcl9()) subs9 else subs86;
             const i = try ttk_style.pick(it, try it.str(argv[1]), subs, "bad command");
             const name = subs[i];
             if (std.mem.eql(u8, name, "state")) return try stateCmd(w, it, argv, false);
