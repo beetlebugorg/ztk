@@ -119,7 +119,9 @@ const Op = struct {
     const open_font = 45;
     const create_pixmap = 53;
     const free_pixmap = 54;
+    const create_cursor = 93;
     const create_glyph_cursor = 94;
+    const poly_fill_rectangle = 70;
     const query_extension = 98;
 };
 
@@ -1378,6 +1380,10 @@ pub const X11 = struct {
     fn cursorOf(x: *X11, shape: plat.Cursor) u32 {
         const i = @intFromEnum(shape);
         if (x.cursors[i] != 0) return x.cursors[i];
+        if (shape == .none) {
+            x.cursors[i] = x.blankCursor() catch 0;
+            return x.cursors[i];
+        }
         if (x.themeCursor(shape)) |c| {
             x.cursors[i] = c;
             return c;
@@ -1395,6 +1401,24 @@ pub const X11 = struct {
         }
         x.cursors[i] = x.glyphCursor(glyphOf(shape)) catch 0;
         return x.cursors[i];
+    }
+
+    /// The cursor `none`: a cursor of one pixel with a mask of 0, so the
+    /// pointer shows nothing. The pixmap of depth 1 is cleared with a fill,
+    /// since a new pixmap has no defined content.
+    fn blankCursor(x: *X11) !u32 {
+        const pix = x.newId();
+        _ = try x.send(Op.create_pixmap, 1, &.{ pix, x.root, 1 | (1 << 16) }, "");
+        defer _ = x.send(Op.free_pixmap, 0, &.{pix}, "") catch {};
+        const gc = x.newId();
+        // GCForeground (bit 2) of 0.
+        _ = try x.send(Op.create_gc, 0, &.{ gc, pix, 1 << 2, 0 }, "");
+        _ = try x.send(Op.poly_fill_rectangle, 0, &.{ pix, gc, 0, 1 | (1 << 16) }, "");
+        _ = x.send(Op.free_gc, 0, &.{gc}, "") catch {};
+        const cid = x.newId();
+        // The source and the mask are the pixmap; the colors and the hot spot are 0.
+        _ = try x.send(Op.create_cursor, 0, &.{ cid, pix, pix, 0, 0, 0, 0 }, "");
+        return cid;
     }
 
     fn glyphCursor(x: *X11, glyph: u16) !u32 {

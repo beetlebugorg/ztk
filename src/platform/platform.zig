@@ -602,8 +602,8 @@ pub const Cursor = enum {
     ns_resize,
     nwse_resize,
     nesw_resize,
-    /// No pointer: the Tk name `none` and the CSS name `none`. The direct
-    /// backend draws no arrow; the backends of a desktop show the arrow.
+    /// No pointer: the Tk name `none` and the CSS name `none`. Each
+    /// backend hides the pointer over the window, as Tk does.
     none,
 
     /// The shape of a CSS name. A name with no shape gives `default`.

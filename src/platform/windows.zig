@@ -142,6 +142,8 @@ const WinRec = struct {
     surface: *Surface,
     /// The shape over the client area, from `setCursor`.
     cursor: ?w32.HCURSOR = null,
+    /// The cursor `none`: the client area shows no pointer.
+    cursor_hidden: bool = false,
     /// True after `TrackMouseEvent`, until `WM_MOUSELEAVE`.
     tracking: bool = false,
     /// The time of the last wheel message with a fine delta: a precision
@@ -740,6 +742,11 @@ pub const Win32 = struct {
             .grabbing => .grabbing,
             else => null,
         };
+        rec.cursor_hidden = shape == .none;
+        if (rec.cursor_hidden) {
+            if (rec.tracking) _ = w32.SetCursor(null);
+            return;
+        }
         rec.cursor = if (hand) |h| b.hands.get(b.gpa, h, wincursor.sizeFor(rec.win.scale)) orelse w32.LoadCursorW(null, cursorId(shape)) else w32.LoadCursorW(null, cursorId(shape));
         // The shape shows now when the pointer is over the window, and at the next WM_SETCURSOR otherwise.
         if (rec.tracking) _ = w32.SetCursor(rec.cursor);
@@ -1770,7 +1777,7 @@ pub const Win32 = struct {
             },
             w32.WM_SETCURSOR => {
                 if (w32.loword(lp) == w32.HTCLIENT) {
-                    _ = w32.SetCursor(rec.cursor orelse w32.LoadCursorW(null, w32.IDC_ARROW));
+                    _ = w32.SetCursor(if (rec.cursor_hidden) null else rec.cursor orelse w32.LoadCursorW(null, w32.IDC_ARROW));
                     return 1;
                 }
                 return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);

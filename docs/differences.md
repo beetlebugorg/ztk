@@ -98,7 +98,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `<MouseWheel>` and `<Shift-MouseWheel>` follow Tk 8.7. The wheel does not send `<Button-4>` and `<Button-5>`.
 - `<<Paste>>` deletes the selection before it inserts, as Tk does on Windows and macOS.
 - `grid` differs by one pixel from `wish` in a few layouts with overlapping spans.
-- The cursor `none` hides the pointer in `--direct`, which draws the arrow itself. On X11, Wayland, Windows, and macOS, ztk shows the arrow for `none`.
+- The cursor `none` hides the pointer on each backend: on X11 with a blank cursor of one pixel, on Wayland with no cursor surface, on Windows with no cursor, on macOS with a blank cursor, and in `--direct` with no drawn arrow.
 - A `panedwindow` that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end. Over a sash, the pointer shape changes with no change of `-cursor`.
 - The row of tabs of a `ttk::notebook` has the height of the theme, so the place of a page differs from `wish`. `-image` and `-compound` of a tab are stored with no effect.
 - A window run of `ztk` asks the user at the first use of a command of a capability that is off, such as `socket` or `exec`, and the command runs when the user allows it ([Security](../SECURITY.md#asking-at-the-first-use)). An `unknown` of the script does not get those names. A bundled app, `--headless`, and a child interpreter get the error `invalid command name`.
