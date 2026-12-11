@@ -1,6 +1,7 @@
 //! Tests of `ztk::game` on the headless backend: the steps of the loop
 //! on a clock that moves by hand, the cap of catch-up steps, the budget
-//! of a step, the pause of the background, the actions of keys and of
+//! of a step, the pace of the frames on the real clock, the pause of
+//! the background, the actions of keys and of
 //! fingers, and the fit of the view. The saves have their tests in
 //! `store.zig`, so no test writes a file here.
 //! Copyright (c) 2026 Jeremy Collins
@@ -34,6 +35,19 @@ test "game: each step of the clock of a headless run runs one step" {
     try t.expectEqualStrings("10 1", try h.eval("list $::n [dict get [ztk::game info] paused]"));
     _ = try h.eval("ztk::game resume; after 110 {set ::done 3}; vwait ::done");
     try t.expectEqualStrings("15", try h.eval("set ::n"));
+}
+
+test "game: update ends while the loop runs on the real clock" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The real clock moves between two frames, and the headless backend
+    // gives a frame at once: the loop asks for the next frame at most
+    // each 4 ms, so `update` does not draw frames for ever.
+    h.head.real_clock = true;
+    // Before the fix, this `update` did not return.
+    _ = try h.eval("ztk::game loop -update {}; update; update");
+    try t.expectEqualStrings("1", try h.eval("dict get [ztk::game info] running"));
 }
 
 test "game: a step over its budget stops the loop with ZTK GAME BUDGET" {
