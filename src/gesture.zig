@@ -50,6 +50,7 @@ const event = @import("base/event.zig");
 const bind = @import("bind.zig");
 const dispatch = @import("dispatch.zig");
 const scroll = @import("scroll.zig");
+const flex = @import("flex.zig");
 const widget_mod = @import("widget.zig");
 const Window = @import("platform/platform.zig").Window;
 const App = @import("app.zig").App;
@@ -498,8 +499,7 @@ fn stopGlides(w: *Widget) bool {
     var stopped = false;
     var cur: ?*Widget = w;
     while (cur) |c| : (cur = if (c.isToplevel()) null else c.parent) {
-        const f = c.class.pan orelse continue;
-        const p = f(c, -1 << 20, -1 << 20) orelse continue;
+        const p = (if (c.class.pan) |f| f(c, -1 << 20, -1 << 20) else flex.pan(c)) orelse continue;
         for ([2]*scroll.View{ p.x, p.y }) |v| if (v.moving) {
             v.jump(v.shown(c));
             stopped = true;
@@ -516,12 +516,10 @@ fn scroller(app: *App, under: *Widget, x: i32, y: i32) ?Found {
     var cur = under;
     while (true) {
         if (ownsDrag(app, cur)) return null;
-        if (cur.class.pan) |f| {
-            const o = dispatch.rootOrigin(cur);
-            if (f(cur, x - o.x, y - o.y)) |p| {
-                if (p.own) return null;
-                if (p.x.total > p.x.visible or p.y.total > p.y.visible) return .{ .w = cur, .pan = p };
-            }
+        const o = dispatch.rootOrigin(cur);
+        if (if (cur.class.pan) |f| f(cur, x - o.x, y - o.y) else flex.pan(cur)) |p| {
+            if (p.own) return null;
+            if (p.x.total > p.x.visible or p.y.total > p.y.visible) return .{ .w = cur, .pan = p };
         }
         if (cur.isToplevel()) return null;
         cur = cur.parent orelse return null;

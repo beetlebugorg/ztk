@@ -44,7 +44,9 @@ const layout = @import("layout.zig");
 const options = @import("options.zig");
 const grid = @import("grid.zig");
 const solve = @import("flex_solve.zig");
+const grid_solve = @import("grid_solve.zig");
 const style = @import("style.zig");
+const scroll = @import("scroll.zig");
 const widget_mod = @import("widget.zig");
 const App = @import("app.zig").App;
 const Widget = widget_mod.Widget;
@@ -86,6 +88,7 @@ pub const Container = struct {
     /// The memory of the solver, the input of each item, and the result.
     /// A container keeps them, so a relayout allocates nothing.
     scratch: solve.Scratch = .{},
+    grid_scratch: grid_solve.Scratch = .{},
     items: std.ArrayListUnmanaged(solve.Item) = .empty,
     rects: std.ArrayListUnmanaged(solve.Rect) = .empty,
     /// The count of solves of `arrange`, for the tests.
@@ -102,21 +105,44 @@ pub const Container = struct {
     /// True when an item joined the list since its last sort. With
     /// `display: flex`, `sync` sorts the list by `Widget.serial`.
     unsorted: bool = false,
+    /// The views of the x axis and the y axis of a container that
+    /// scrolls, in the pixels of the widget, and two views that never
+    /// move, for an axis that the user does not scroll.
+    views: [2]scroll.View = .{ .{}, .{} },
+    still: [2]scroll.View = .{ .{}, .{} },
+    /// The offsets of the last placement of the items.
+    placed: [2]i32 = .{ 0, 0 },
+    /// The time of the last scroll of the user, for the thumbs.
+    flash_us: i64 = std.math.minInt(i64) / 2,
 
     fn deinit(c: *Container, gpa: std.mem.Allocator) void {
         c.list.deinit(gpa);
         c.scratch.deinit(gpa);
+        c.grid_scratch.deinit(gpa);
         c.items.deinit(gpa);
         c.rects.deinit(gpa);
     }
 
     /// Fills `items` from the widgets of the list that are not hidden.
-    fn fill(c: *Container, gpa: std.mem.Allocator) ![]solve.Item {
+    /// On the axis `auto_min`, the axis that the container scrolls, an
+    /// item does not shrink below its content size, or its size when
+    /// that is smaller: the automatic minimum size of CSS.
+    /// `avail`, the content box of the container, gives the lengths in
+    /// percent. In the measure it is null: a size in percent is `auto`,
+    /// and a margin in percent is 0, as in CSS.
+    fn fill(c: *Container, gpa: std.mem.Allocator, auto_min: ?u1, avail: ?[2]f64, main: u1) ![]solve.Item {
         try c.items.resize(gpa, c.list.items.len);
         var n: usize = 0;
         for (c.list.items) |s| {
             if (hidden(s)) continue;
-            c.items.items[n] = itemOf(s);
+            var it = itemOf(s);
+            percents(&it, s, avail, main);
+            // An item that clips or scrolls itself has no automatic
+            // minimum, as in CSS: it can shrink and scroll its own items.
+            if (auto_min) |a| {
+                if (!clips(s)) it.min[a] = @max(it.min[a], @min(it.content[a], it.size[a] orelse it.content[a]));
+            }
+            c.items.items[n] = it;
             n += 1;
         }
         c.items.shrinkRetainingCapacity(n);
@@ -180,8 +206,9 @@ fn containerWidget(w: *const Widget) ?*Widget {
 pub fn sync(w: *Widget) void {
     w.app.ensureStyle(w);
     const c0 = containerOf(w);
-    if (!w.style.flex.display and c0 == null) return;
-    if (!w.style.flex.display) {
+    const on = w.style.flex.display or w.style.flex.grid;
+    if (!on and c0 == null) return;
+    if (!on) {
         const c = c0 orelse return;
         var i: usize = c.list.items.len;
         while (i > 0) {
@@ -224,9 +251,15 @@ fn bySerial(_: void, a: *Widget, b: *Widget) bool {
     return a.serial < b.serial;
 }
 
-fn configOf(w: *Widget, c: *const Container) solve.Container {
+fn configOf(w: *Widget, c: *const Container, avail: ?[2]f64) solve.Container {
     const f = &w.style.flex;
-    const gap = c.gap orelse .{ f.row_gap, f.column_gap };
+    var gap = c.gap orelse .{ f.row_gap, f.column_gap };
+    // A gap in percent: of the height for the row gap, of the width for
+    // the column gap. With no box yet (the measure), it is 0.
+    if (c.gap == null) {
+        if (f.pct.row_gap >= 0) gap[0] = if (avail) |av| toPx(snap(@as(f64, f.pct.row_gap) * av[1])) else 0;
+        if (f.pct.column_gap >= 0) gap[1] = if (avail) |av| toPx(snap(@as(f64, f.pct.column_gap) * av[0])) else 0;
+    }
     return .{
         .direction = c.direction orelse f.direction,
         .wrap = c.wrap orelse f.wrap,
@@ -268,6 +301,46 @@ fn itemOf(s: *Widget) solve.Item {
     };
 }
 
+/// Puts the lengths in percent of the style of an item into its input.
+/// An option of the command wins, as over a length in pixels.
+fn percents(it: *solve.Item, s: *Widget, avail: ?[2]f64, main: u1) void {
+    const p = &s.style.flex.pct;
+    const f = struct {
+        fn of(x: f32) f64 {
+            return x;
+        }
+    }.of;
+    // The product is snapped to 1/1024 of a pixel: 10% in f32 is a bit
+    // more than 0.1, and the solver rounds a size up.
+    const e = entryOf(s).?;
+    if (e.margin == null) for (p.margin, 0..) |m, k| {
+        if (m >= 0) it.margin[k] = if (avail) |av| snap(@as(f64, m) * av[0]) else 0;
+    };
+    const av = avail orelse return;
+    if (p.width >= 0) it.size[0] = snap(f(p.width) * av[0]);
+    if (p.height >= 0) it.size[1] = snap(f(p.height) * av[1]);
+    if (p.min_width >= 0) it.min[0] = snap(f(p.min_width) * av[0]);
+    if (p.min_height >= 0) it.min[1] = snap(f(p.min_height) * av[1]);
+    if (p.max_width >= 0) it.max[0] = snap(f(p.max_width) * av[0]);
+    if (p.max_height >= 0) it.max[1] = snap(f(p.max_height) * av[1]);
+    if (p.basis >= 0 and e.basis == null) it.basis = snap(f(p.basis) * av[main]);
+}
+
+fn snap(v: f64) f64 {
+    return @round(v * 1024) / 1024;
+}
+
+/// The main axis of a container: 0 for a row, 1 for a column.
+fn mainAxis(cfg: solve.Container) u1 {
+    return if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
+}
+
+/// The input of the grid solver from the style of the container.
+fn gridOf(w: *Widget, cfg: solve.Container) grid_solve.Container {
+    const f = &w.style.flex;
+    return .{ .columns = f.columns, .rows = f.rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items };
+}
+
 fn innerInsets(w: *Widget, c: *const Container) geom.Insets {
     var i = layout.insets(w);
     i.top = num.add(i.top, c.padding[0]);
@@ -287,8 +360,14 @@ fn measure(w: *Widget) void {
     const c = containerOf(w) orelse return;
     c.stale = true;
     if (!c.propagate or c.list.items.len == 0) return;
-    const items = c.fill(w.app.gpa) catch return;
-    const cfg = configOf(w, c);
+    const cfg = configOf(w, c, null);
+    const items = c.fill(w.app.gpa, autoMin(w, cfg), null, mainAxis(cfg)) catch return;
+    if (w.style.flex.grid) {
+        const size = grid_solve.measure(w.app.gpa, &c.grid_scratch, gridOf(w, cfg), items) catch return;
+        const ins = innerInsets(w, c);
+        layout.setReq(w, .{ .w = num.add(toPx(size[0]), ins.horizontal()), .h = num.add(toPx(size[1]), ins.vertical()) });
+        return;
+    }
     var size = solve.measure(cfg, items);
     // Height for width: once the main size is known, a container that
     // wraps asks for the cross size of its lines at that size.
@@ -304,31 +383,74 @@ fn arrange(w: *Widget) void {
     const c = containerOf(w) orelse return;
     if (c.list.items.len == 0) return;
     const gpa = w.app.gpa;
-    const ins0 = innerInsets(w, c);
-    const key = [5]i32{ w.geom.w, w.geom.h, ins0.left, ins0.top, @intFromBool(w.mapped) };
-    // The same input gives the same rectangles: no solve, and no change.
-    if (!c.stale and std.mem.eql(i32, &key, &c.last)) return;
-    c.stale = false;
-    c.last = key;
-    const items = c.fill(gpa) catch return;
-    c.rects.resize(gpa, items.len) catch return;
-    const rects = c.rects.items;
     const ins = innerInsets(w, c);
-    const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
-    const cfg = configOf(w, c);
-    solve.arrange(gpa, &c.scratch, cfg, items, avail, rects) catch return;
-    c.solves += 1;
-    if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);
+    const sig = [5]i32{ w.geom.w, w.geom.h, ins.left, ins.top, @intFromBool(w.mapped) };
+    // The same input gives the same rectangles: no solve. A scroll only
+    // moves the items, so a step of a scroll costs no layout of the items.
+    if (c.stale or !std.mem.eql(i32, &sig, &c.last)) {
+        c.stale = false;
+        c.last = sig;
+        const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
+        const cfg = configOf(w, c, avail);
+        const items = c.fill(gpa, if (w.style.flex.grid) null else autoMin(w, cfg), avail, mainAxis(cfg)) catch return;
+        c.rects.resize(gpa, items.len) catch return;
+        if (w.style.flex.grid) {
+            grid_solve.arrange(gpa, &c.grid_scratch, gridOf(w, cfg), items, avail, c.rects.items) catch return;
+        } else {
+            solve.arrange(gpa, &c.scratch, cfg, items, avail, c.rects.items) catch return;
+            if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);
+        }
+        c.solves += 1;
+        extents(w, c, ins);
+    } else if (std.mem.eql(i32, &offsets(w, c), &c.placed)) return;
+    place(w, c, ins);
+}
+
+/// Sets the sizes of the views of a container that scrolls: the content
+/// is the box of the items with their margins, and the insets.
+fn extents(w: *Widget, c: *Container, ins: geom.Insets) void {
+    var end = [2]i32{ 0, 0 };
+    for (c.rects.items, c.items.items) |rr, it| {
+        end[0] = @max(end[0], num.add(num.add(rr.x, rr.w), toPx(it.margin[1])));
+        end[1] = @max(end[1], num.add(num.add(rr.y, rr.h), toPx(it.margin[2])));
+    }
+    const total = [2]i32{ num.add(num.add(end[0], ins.left), ins.right), num.add(num.add(end[1], ins.top), ins.bottom) };
+    const vis = [2]i32{ w.geom.w, w.geom.h };
+    for (0..2) |a| c.views[a].setSize(@floatFromInt(if (scrolls(w, @intCast(a))) @max(total[a], vis[a]) else vis[a]), @floatFromInt(vis[a]));
+}
+
+/// The offsets of the views now, in whole pixels.
+fn offsets(w: *Widget, c: *Container) [2]i32 {
+    var o = [2]i32{ 0, 0 };
+    for (0..2) |a| {
+        if (!scrolls(w, @intCast(a))) continue;
+        o[a] = num.pxRound(@floatCast(c.views[a].shown(w)));
+    }
+    return o;
+}
+
+/// Sets the geometry of each item from the result of the last solve,
+/// moved by the offsets of the views.
+fn place(w: *Widget, c: *Container, ins: geom.Insets) void {
+    const off = offsets(w, c);
+    // A scroll moves the items at once: no slide of `layout-animation`.
+    const app = w.app;
+    const keep = app.no_slide;
+    defer app.no_slide = keep;
+    if (!std.mem.eql(i32, &off, &c.placed)) app.no_slide = true;
+    c.placed = off;
+    const rects = c.rects.items;
     var k: usize = 0;
     for (c.list.items) |s| {
         if (hidden(s)) {
             layout.setMapped(s, false);
             continue;
         }
+        if (k >= rects.len) break;
         const rr = rects[k];
         k += 1;
-        const x = num.add(rr.x, ins.left);
-        const y = num.add(rr.y, ins.top);
+        const x = num.add(rr.x, ins.left) - off[0];
+        const y = num.add(rr.y, ins.top) - off[1];
         // A widget is clipped to its parent, so an item outside the box
         // of its container shows nothing. It is not mapped, and its own
         // content gets no layout until it is in view again.
@@ -344,6 +466,201 @@ fn arrange(w: *Widget) void {
             continue;
         }
         _ = layout.setGeomIn(w, s, .{ .x = x, .y = y, .w = rr.w, .h = rr.h }, w.mapped);
+    }
+}
+
+// ---- Scroll ----
+
+/// The used `overflow` of each axis. As in CSS, `visible` beside an axis
+/// that clips or scrolls is `auto`, and `clip` beside it is `hidden`.
+fn overflowOf(w: *const Widget) [2]style.Overflow {
+    var o = w.style.flex.overflow;
+    const plain = struct {
+        fn f(x: style.Overflow) bool {
+            return x == .visible or x == .clip;
+        }
+    }.f;
+    if (plain(o[0]) != plain(o[1])) {
+        for (&o) |*x| x.* = switch (x.*) {
+            .visible => .auto,
+            .clip => .hidden,
+            else => x.*,
+        };
+    }
+    return o;
+}
+
+/// True when the container has a scroll offset on the axis: `scroll`,
+/// `auto`, or `hidden` (which a script scrolls, and the user does not).
+pub fn scrolls(w: *const Widget, a: u1) bool {
+    if (w.container_manager != &manager) return false;
+    return switch (overflowOf(w)[a]) {
+        .scroll, .auto, .hidden => true,
+        else => false,
+    };
+}
+
+/// True when the user scrolls the container on the axis: `scroll` or `auto`.
+fn userScrolls(w: *const Widget, a: u1) bool {
+    if (w.container_manager != &manager) return false;
+    const o = overflowOf(w)[a];
+    return o == .scroll or o == .auto;
+}
+
+/// True when the container keeps its items strictly inside its box: an
+/// `overflow` other than `visible` on an axis. A shadow or an outline of
+/// an item does not reach out of it.
+pub fn clips(w: *const Widget) bool {
+    if (containerOf(w) == null) return false;
+    const o = w.style.flex.overflow;
+    return o[0] != .visible or o[1] != .visible;
+}
+
+/// The main axis, when the container scrolls on it.
+fn autoMin(w: *const Widget, cfg: solve.Container) ?u1 {
+    const m: u1 = if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
+    return if (scrolls(w, m)) m else null;
+}
+
+/// The logical pixels of one step of a wheel.
+pub const wheel_px: f64 = 48;
+
+/// The views that a finger on a container that scrolls drags
+/// (`gesture.zig`, as `Widget.Class.pan`).
+pub fn pan(w: *Widget) ?scroll.Pan {
+    const c = containerOf(w) orelse return null;
+    if (!userScrolls(w, 0) and !userScrolls(w, 1)) return null;
+    return .{
+        .x = if (userScrolls(w, 0)) &c.views[0] else &c.still[0],
+        .y = if (userScrolls(w, 1)) &c.views[1] else &c.still[1],
+        .layout = true,
+    };
+}
+
+/// True when the view of the axis can move by `d`: it is not at that end.
+fn canMove(v: *const scroll.View, d: f64) bool {
+    if (v.total <= v.visible) return false;
+    return if (d > 0) v.pos < v.maxPos() else v.pos > 0;
+}
+
+/// Scrolls the first container from `under` up to its toplevel that
+/// the user scrolls on the axis and that is not at the end in the way of
+/// `d` pixels, so an inner container takes the wheel until its end.
+/// `fine` is a step of a touchpad: it moves at once. True when a
+/// container took the step.
+pub fn wheel(under: *Widget, a: u1, d: f64, fine: bool) bool {
+    if (d == 0) return false;
+    var cur: ?*Widget = under;
+    while (cur) |w| : (cur = if (w.isToplevel()) null else w.parent) {
+        if (!userScrolls(w, a)) continue;
+        const c = containerOf(w) orelse continue;
+        if (!canMove(&c.views[a], d)) continue;
+        if (fine) c.views[a].scrollPixels(w, d) else c.views[a].scrollBy(w, d, false);
+        c.flash_us = w.app.platform.nowUs();
+        w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
+        return true;
+    }
+    return false;
+}
+
+/// The keys Up, Down, Prior, and Next with no binding scroll the
+/// container of `from` that the user scrolls: a line of `wheel_px`, or
+/// a page. True when a container took the key.
+pub fn key(from: *Widget, keysym: u32) bool {
+    const d: f64 = switch (keysym) {
+        0xff52 => -wheel_px,
+        0xff54 => wheel_px,
+        0xff55, 0xff56 => 0,
+        else => return false,
+    };
+    var cur: ?*Widget = from;
+    while (cur) |w| : (cur = if (w.isToplevel()) null else w.parent) {
+        if (!userScrolls(w, 1)) continue;
+        const c = containerOf(w) orelse continue;
+        const page = @max(c.views[1].visible * 0.9, wheel_px);
+        const step = if (d != 0) d else if (keysym == 0xff55) -page else page;
+        if (wheel(w, 1, step, false)) return true;
+    }
+    return false;
+}
+
+/// Scrolls each container around `w` that scrolls, so that the box of
+/// `w` is in view: the focus moves to a widget out of view.
+pub fn reveal(w: *Widget) void {
+    var r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
+    var cur = w;
+    while (!cur.isToplevel()) {
+        r.x = num.add(r.x, cur.geom.x);
+        r.y = num.add(r.y, cur.geom.y);
+        const p = cur.parent orelse return;
+        cur = p;
+        const c = containerOf(p) orelse continue;
+        const ins = layout.insets(p);
+        const lo = [2]i32{ r.x - ins.left, r.y - ins.top };
+        const hi = [2]i32{ num.add(r.x, r.w) - (p.geom.w - ins.right), num.add(r.y, r.h) - (p.geom.h - ins.bottom) };
+        var moved = false;
+        for (0..2) |k| {
+            const a: u1 = @intCast(k);
+            if (!scrolls(p, a)) continue;
+            const v = &c.views[a];
+            // The start of the box wins when the box is larger than the view.
+            const d: i32 = if (lo[a] < 0) lo[a] else if (hi[a] > 0) @min(hi[a], lo[a]) else 0;
+            if (d == 0) continue;
+            const before = v.pos;
+            v.moveTo(p, v.pos + @as(f64, @floatFromInt(d)), scroll.step_us);
+            const moved_by: i32 = @intFromFloat(v.pos - before);
+            if (a == 0) r.x -= moved_by else r.y -= moved_by;
+            moved = true;
+        }
+        if (moved) p.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
+    }
+}
+
+/// How long the thumbs stay after a scroll, and their fade.
+const show_us: i64 = 900_000;
+const fade_us: i64 = 250_000;
+
+/// Paints the thumbs of a container that scrolls over its items, while it
+/// scrolls and for a moment after, as the overlay scrollbar of the theme
+/// does (`widgets/scrollbar.zig`). The thumb has the color of the text of
+/// the container.
+pub fn paintThumbs(w: *Widget, b: *@import("scene.zig").Builder) !void {
+    const c = containerOf(w) orelse return;
+    if (!clips(w)) return;
+    const app = w.app;
+    // A smooth move places the items again in each frame.
+    if (c.views[0].moving or c.views[1].moving) {
+        w.dirty.layout = true;
+        if (app.part_move != .blocked) app.part_move = .mixed;
+    }
+    // A finger that drags the container, or a glide, shows the thumbs.
+    const g = &app.dispatch.gesture;
+    if (c.views[0].moving or c.views[1].moving or (g.target == w and g.mode == .pan)) c.flash_us = app.platform.nowUs();
+    const since = app.platform.nowUs() - c.flash_us;
+    if (since < 0 or since >= show_us + fade_us) return;
+    app.anim_more = true;
+    const alpha: f32 = if (since <= show_us) 1 else 1 - @as(f32, @floatFromInt(since - show_us)) / @as(f32, @floatFromInt(fade_us));
+    var color = w.style.color;
+    color.a = @intFromFloat(@round(@as(f32, @floatFromInt(color.a)) * 0.45 * alpha));
+    const thick: i32 = 6;
+    const edge: i32 = 2;
+    for (0..2) |k| {
+        const a: u1 = @intCast(k);
+        if (!userScrolls(w, a)) continue;
+        const v = &c.views[a];
+        if (v.total <= v.visible or v.visible <= 0) continue;
+        const len_all: f64 = @floatFromInt((if (a == 0) w.geom.w else w.geom.h) - 2 * edge - thick);
+        if (len_all <= 0) continue;
+        const len = @max(len_all * v.visible / v.total, @min(24, len_all));
+        const at = (len_all - len) * std.math.clamp(@as(f64, @floatFromInt(c.placed[a])) / v.maxPos(), 0, 1);
+        const p0: i32 = edge + @as(i32, @intFromFloat(@round(at)));
+        const n: i32 = @intFromFloat(@round(len));
+        const r: geom.Rect = if (a == 0)
+            .{ .x = p0, .y = w.geom.h - edge - thick, .w = n, .h = thick }
+        else
+            .{ .x = w.geom.w - edge - thick, .y = p0, .w = thick, .h = n };
+        const rad: f32 = @floatFromInt(@divTrunc(thick, 2));
+        try b.box(r, .{ .fill = color, .radii = .{ rad, rad, rad, rad } });
     }
 }
 
@@ -419,8 +736,8 @@ pub const manager: layout.Manager = .{ .name = "flex", .measure = measure, .arra
 
 // ---- The command ----
 
-const sub_list = "configure, container, content, forget, info, propagate, or slaves";
-const subcommands = [_][]const u8{ "configure", "container", "content", "forget", "info", "propagate", "slaves" };
+const sub_list = "configure, container, content, forget, info, propagate, scroll, see, or slaves";
+const subcommands = [_][]const u8{ "configure", "container", "content", "forget", "info", "propagate", "slaves", "scroll", "see" };
 const item_opts = [_][]const u8{ "-align", "-basis", "-grow", "-margin", "-order", "-shrink" };
 const item_list = "-align, -basis, -grow, -margin, -order, or -shrink";
 const cont_opts = [_][]const u8{ "-align", "-aligncontent", "-direction", "-gap", "-justify", "-padding", "-wrap" };
@@ -547,6 +864,34 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             return Value.empty;
         },
+        7 => {
+            if (rest.len != 1 and rest.len != 3) return it.wrongArgs("flex scroll window ?x y?");
+            const w = try findWidget(it, app, try it.str(rest[0]));
+            if (rest.len == 1) {
+                const a = it.alloc();
+                const c = containerOf(w) orelse return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .int = 0 }, .{ .int = 0 } }));
+                return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .int = @intFromFloat(@round(c.views[0].pos)) }, .{ .int = @intFromFloat(@round(c.views[1].pos)) } }));
+            }
+            var p: [2]f64 = undefined;
+            for (0..2) |k| p[k] = @floatFromInt(try grid.parsePad1(it, app, try it.str(rest[1 + k]), "scroll"));
+            const c = containerOf(w) orelse return Value.empty;
+            // The sizes of the views come from the next layout, which
+            // keeps the offset inside the content.
+            for (0..2) |k| if (scrolls(w, @intCast(k))) {
+                c.views[k].pos = @max(p[k], 0);
+                c.views[k].moving = false;
+                c.views[k].setSize(c.views[k].total, c.views[k].visible);
+            };
+            w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
+            return Value.empty;
+        },
+        8 => {
+            if (rest.len != 1) return it.wrongArgs("flex see window");
+            const w = try findWidget(it, app, try it.str(rest[0]));
+            _ = layout.run(w.toplevel());
+            reveal(w);
+            return Value.empty;
+        },
         else => unreachable,
     }
 }
@@ -669,7 +1014,7 @@ fn containerCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
         app.ensureStyle(w);
         const a = it.alloc();
         const c: Container = if (containerOf(w)) |x| x.* else .{};
-        const cfg = configOf(w, &c);
+        const cfg = configOf(w, &c, null);
         const gap = [2]i32{ @intFromFloat(cfg.row_gap), @intFromFloat(cfg.column_gap) };
         const items = [_]Value{
             .{ .str = "-align" },        try wordOf(a, cfg.align_items),

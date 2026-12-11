@@ -73,7 +73,7 @@ test "flex: the messages" {
     _ = try h.eval("frame .a; frame .p; pack .p; frame .p.x; pack .p.x; frame .p.y");
     const cases = [_][2][]const u8{
         .{ "flex", "wrong # args: should be \"flex option arg ?arg ...?\"" },
-        .{ "flex bogus .a", "bad option \"bogus\": must be configure, container, content, forget, info, propagate, or slaves" },
+        .{ "flex bogus .a", "bad option \"bogus\": must be configure, container, content, forget, info, propagate, scroll, see, or slaves" },
         .{ "flex .a -grow x", "expected floating-point number but got \"x\"" },
         .{ "flex .a -grow -1", "bad grow value \"-1\": must be a number that is 0 or more" },
         .{ "flex .a -basis -3", "bad basis value \"-3\": must be positive screen distance" },
@@ -416,4 +416,227 @@ test "flex: a window that a forget command left stays out of a flex container (z
             return e;
         };
     }
+}
+
+// ---- overflow: a container that scrolls (#767) ----
+
+/// A column of 200 by 200 pixels with `overflow-y: scroll` and three rows of
+/// 150 pixels.
+fn scroller(h: *Harness) !void {
+    try setup(h);
+    _ = try h.eval(
+        \\ztk::animate reduce 1
+        \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; } #f > Frame { background: #c00000; }}
+        \\wm geometry . 300x300
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+        \\foreach i {1 2 3} { frame .f.c$i -height 150 -width 100 }
+        \\update
+    );
+}
+
+fn rows(h: *Harness) ![]const u8 {
+    return h.eval("update; lmap i {1 2 3} {list [winfo y .f.c$i] [winfo height .f.c$i] [winfo ismapped .f.c$i]}");
+}
+
+test "flex: overflow-y scroll keeps the rows at their size, and the wheel scrolls them" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    // The rows do not shrink below their content on the axis that
+    // scrolls. The third row is outside the box and not mapped.
+    try t.expectEqualStrings("{0 150 1} {150 150 1} {300 150 0}", try rows(&h));
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
+    // One step of the wheel down is 48 pixels.
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try t.expectEqualStrings("0 48", try h.eval("flex scroll .f"));
+    try t.expectEqualStrings("{-48 150 1} {102 150 1} {252 150 0}", try rows(&h));
+    // The view stops at the end of the content: 450 - 200.
+    _ = try h.eval("ztk::inject . wheel 50 50 -1200");
+    try t.expectEqualStrings("0 250", try h.eval("flex scroll .f"));
+    try t.expectEqualStrings("{-250 150 0} {-100 150 1} {50 150 1}", try rows(&h));
+    // A script sets the offset; it stays inside the content.
+    _ = try h.eval("flex scroll .f 0 100");
+    try t.expectEqualStrings("{-100 150 1} {50 150 1} {200 150 0}", try rows(&h));
+    _ = try h.eval("flex scroll .f 0 9999; update");
+    try t.expectEqualStrings("0 250", try h.eval("flex scroll .f"));
+    // A widget with a wheel binding keeps the wheel.
+    _ = try h.eval("flex scroll .f 0 0; set got {}; bind .f.c1 <MouseWheel> {lappend got %D}; update");
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try t.expectEqualStrings("-120", try h.eval("set got"));
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
+}
+
+test "flex: a scroll step moves the items with no new solve" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval("for {set i 4} {$i < 400} {incr i} { frame .f.c$i -height 20 }; update");
+    const w = h.app.widgets.get(".f").?;
+    const c: *flex.Container = @ptrCast(@alignCast(w.container_data.?));
+    const before = c.solves;
+    for (0..10) |_| _ = try h.eval("ztk::inject . wheel 50 50 -120; update");
+    try t.expectEqual(before, c.solves);
+    try t.expectEqualStrings("0 480", try h.eval("flex scroll .f"));
+}
+
+test "flex: an inner container takes the wheel until its end" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::animate reduce 1
+        \\ztk::style add {.col { display: flex; flex-direction: column; overflow-y: auto; }}
+        \\wm geometry . 300x300
+        \\frame .o; ztk::class .o add col; place .o -x 0 -y 0 -width 200 -height 200
+        \\frame .o.in; ztk::class .o.in add col
+        \\frame .o.tail -height 300
+        \\foreach i {1 2 3} { frame .o.in.r$i -height 60 }
+        \\flex .o.in -basis 100 -shrink 0
+        \\update
+    );
+    // The inner list is 100 high with 180 of rows: it scrolls by 80.
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try t.expectEqualStrings("0 48", try h.eval("flex scroll .o.in"));
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .o"));
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try t.expectEqualStrings("0 80", try h.eval("flex scroll .o.in"));
+    // At its end, the outer container takes the wheel.
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try t.expectEqualStrings("0 80", try h.eval("flex scroll .o.in"));
+    try t.expectEqualStrings("0 48", try h.eval("flex scroll .o"));
+}
+
+test "flex: the focus scrolls a child into view, and flex see" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval("entry .f.c3.e; place .f.c3.e -x 0 -y 0; update; focus -force .f.c3.e; update");
+    // The bottom of the entry comes to the bottom of the box.
+    try t.expectEqualStrings("200", try h.eval("expr {[winfo y .f.c3] + [winfo height .f.c3.e]}"));
+    _ = try h.eval("flex see .f.c1");
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
+}
+
+test "flex: the keys Next and Prior with no binding scroll a page" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .f.c1.k -takefocus 1; place .f.c1.k -x 0 -y 0 -width 10 -height 10; update; focus -force .f.c1.k; update");
+    _ = try h.eval("ztk::inject . key Next");
+    try t.expectEqualStrings("0 180", try h.eval("flex scroll .f"));
+    _ = try h.eval("ztk::inject . key Prior");
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
+}
+
+test "flex: a finger drags the content of a container that scrolls" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Frame { border-width: 0; padding: 0 }}");
+    _ = try h.eval(
+        \\ztk::animate reduce 1
+        \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+        \\wm geometry . 300x300
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+        \\foreach i {1 2 3} { frame .f.c$i -height 150 -width 100 }
+        \\update
+    );
+    _ = try h.eval("ztk::inject . touch down 0 100 150; ztk::inject . touch move 0 100 120; ztk::inject . touch move 0 100 90; ztk::inject . touch up 0 100 90; update");
+    try t.expectEqualStrings("0 60", try h.eval("flex scroll .f"));
+    try t.expectEqualStrings("{-60 150 1} {90 150 1} {240 150 0}", try rows(&h));
+}
+
+test "flex: the clip and the thumb of a container that scrolls in a picture" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    // A shadow of a row does not reach out of a container with overflow.
+    _ = try h.eval(". configure -background #ffffff; ztk::style add {#f > Frame { box-shadow: 0 0 0 20px #0000c0; }}; update");
+    _ = try h.eval("ztk::inject . wheel 50 50 -120");
+    try h.update();
+    const img = h.head.image(h.win).?;
+    const px = struct {
+        fn at(i: anytype, x: usize, y: usize) [4]u8 {
+            const k = (y * i.width + x) * 4;
+            return i.pixels[k..][0..4].*;
+        }
+    }.at;
+    // Below the box of the container: no shadow of the rows.
+    const below = px(img, 50, 215);
+    try t.expect(!(below[2] > 150 and below[0] < 80));
+    // The thumb shows at the right edge after the scroll: not the red of the row.
+    const thumb = px(img, 195, 40);
+    const row = px(img, 50, 40);
+    try t.expect(!std.mem.eql(u8, &thumb, &row));
+}
+
+test "flex: the diagnostics of overflow" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#f { overflow: hidden scroll; overflow-x: auto; overflow-y: clip }}]"));
+    try t.expectEqualStrings("{1 {overflow-y: banana is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#f { overflow-y: banana }}]"));
+}
+
+// ---- percent lengths and display: grid (#754) ----
+
+test "flex: lengths in percent of the content box of the container" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #c { display: flex; padding: 10px; column-gap: 5%; }
+        \\  #a { width: 50%; height: 50%; flex-shrink: 0; }
+        \\  #b { flex: 1 1 10%; margin-left: 10%; max-height: 25%; }
+        \\}
+        \\frame .c; place .c -x 0 -y 0 -width 220 -height 120
+        \\frame .c.a; frame .c.b -height 100
+    );
+    // The content box is 200 by 100: a is 100 by 50; the gap is 10, the
+    // margin of b is 20, and b grows into the 70 that are left.
+    try t.expectEqualStrings("10 10 100 50", try geo(&h, ".c.a"));
+    try t.expectEqualStrings("140 10 70 25", try geo(&h, ".c.b"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#x { width: 50%; min-height: 10%; flex-basis: 30%; margin: 5% 0; gap: 2% 4%; }}]"));
+}
+
+test "flex: display grid with px, percent, fr, and auto tracks" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: 40px 25% 1fr 2fr; grid-template-rows: 30px auto; gap: 5px 10px; }
+        \\  #g > Frame { min-width: 0; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 400 -height 100
+        \\foreach i {1 2 3 4 5 6} { frame .g.f$i -width 10 -height 10 }
+        \\frame .g.f7 -width 10 -height 10
+        \\update
+    );
+    // 40 + 100 + 3 gaps of 10 = 170; 230 left: 1fr is 76.7.
+    try t.expectEqualStrings("0 0 40 30", try geo(&h, ".g.f1"));
+    try t.expectEqualStrings("50 0 100 30", try geo(&h, ".g.f2"));
+    try t.expectEqualStrings("160 0 77 30", try geo(&h, ".g.f3"));
+    try t.expectEqualStrings("247 0 153 30", try geo(&h, ".g.f4"));
+    // The second row is auto: it grows into the 55 pixels that are left.
+    try t.expectEqualStrings("0 35 40 65", try geo(&h, ".g.f5"));
+    try t.expectEqualStrings("160 35 77 65", try geo(&h, ".g.f7"));
+    // The requested size: the tracks at their content, a percent as
+    // auto, and the gaps.
+    try t.expectEqualStrings("110 45", try h.eval("list [winfo reqwidth .g] [winfo reqheight .g]"));
+    // order places an item first.
+    _ = try h.eval("ztk::style add {#f7 { order: -1; }}; update");
+    try t.expectEqualStrings("0 0 40 30", try geo(&h, ".g.f7"));
+    try t.expectEqualStrings("50 0 100 30", try geo(&h, ".g.f1"));
+}
+
+test "flex: the diagnostics of grid values" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: grid; grid-template-columns: repeat(3, 1fr) 20px; grid-template-rows: none; }}]"));
+    try t.expectEqualStrings("{1 {grid-template-columns: minmax() is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: minmax(10px, 1fr); }}]"));
+    try t.expectEqualStrings("{1 {unknown property grid-column}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-column: 1 / 3; }}]"));
+    try t.expectEqualStrings("{1 {display: inline-grid is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: inline-grid; }}]"));
 }

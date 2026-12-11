@@ -307,11 +307,10 @@ test "css-speed: a sheet of 1000 rules" {
 
 test "css: unsupported values give a diagnostic and keep the declaration" {
     const rows = [_][2][]const u8{
-        .{ "display: table", "display" },   .{ "display: grid", "display" },      .{ "display: inline-flex", "display" },
-        .{ "width: 50%", "width" },         .{ "height: 10%", "height" },         .{ "max-width: 80%", "max-width" },
-        .{ "min-width: 50%", "min-width" }, .{ "padding: 5%", "padding" },        .{ "margin-left: 5%", "margin-left" },
-        .{ "gap: 5%", "gap" },              .{ "flex-basis: 30%", "flex-basis" }, .{ "width: banana", "width" },
-        .{ "padding: 4px 5%", "padding" },
+        .{ "display: table", "display" },              .{ "display: inline-grid", "display" },   .{ "display: inline-flex", "display" },
+        .{ "padding: 5%", "padding" },                 .{ "border-width: 5%", "border-width" },  .{ "width: banana", "width" },
+        .{ "padding: 4px 5%", "padding" },             .{ "overflow: banana", "overflow" },      .{ "overflow-x: overlay", "overflow-x" },
+        .{ "grid-template-columns: minmax(1px, 1fr)", "minmax" }, .{ "grid-template-rows: subgrid", "subgrid" },
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r[0]});
@@ -325,9 +324,9 @@ test "css: unsupported values give a diagnostic and keep the declaration" {
         try t.expect(std.mem.indexOf(u8, s.diagnostics[0].message, r[1]) != null);
         try t.expectEqual(@as(usize, 1), s.rules[0].decls.len);
     }
-    var s = try parse.parse(t.allocator, "Frame { display: grid }");
+    var s = try parse.parse(t.allocator, "Frame { display: table }");
     defer s.deinit();
-    try t.expectEqualStrings("display: grid is not supported", s.diagnostics[0].message);
+    try t.expectEqualStrings("display: table is not supported", s.diagnostics[0].message);
 }
 
 test "css: supported values give no diagnostic" {
@@ -335,6 +334,8 @@ test "css: supported values give no diagnostic" {
         "display: flex",      "display: block",      "display: none", "width: 50px",     "width: auto",    "width: 2em",     "max-width: none",
         "font-size: 120%",    "border-radius: 50%",  "opacity: 50%",  "width: var(--w)", "width: inherit", "margin: 0 auto", "row-gap: normal",
         "padding: calc(4px)", "min-height: initial",
+        "display: grid",      "width: 50%",          "height: 10%",   "max-width: 80%",  "min-width: 50%", "margin-left: 5%", "gap: 5%",
+        "flex-basis: 30%",    "overflow: auto",      "overflow: hidden scroll", "overflow-y: clip", "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r});

@@ -7,7 +7,10 @@
 //! token of the value once: a percentage in a length property, a word
 //! that is not a keyword of the property, or a `linear-gradient` with
 //! more than 8 colors or with stop positions in a unit other than
-//! percent.
+//! percent, a word of `overflow` that is not a keyword of it, and a
+//! track of a grid template outside the subset of `grid_solve.zig`. A
+//! length in percent is supported in the sizes, the margins, and the
+//! gaps of the flex and the grid layout.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -27,6 +30,34 @@ fn lengthKeywords(prop: parse.Prop) ?[]const []const u8 {
     };
 }
 
+/// True when the flex and grid layout take the property in percent of
+/// the content box of the container.
+fn percentOk(prop: parse.Prop) bool {
+    return switch (prop) {
+        .width, .height, .min_width, .min_height, .max_width, .max_height, .flex_basis, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .gap, .row_gap, .column_gap => true,
+        else => false,
+    };
+}
+
+/// The subset of `grid-template-columns` and `grid-template-rows`:
+/// lengths, percents, `fr`, `auto`, and `repeat(N, ...)`.
+fn tracks(buf: []u8, name: []const u8, value: []const Token) ?[]const u8 {
+    for (value) |t| switch (t) {
+        .whitespace, .comma, .rparen, .number, .percentage => {},
+        .dimension => {},
+        .function => |f| if (!std.ascii.eqlIgnoreCase(f, "repeat") and !std.ascii.eqlIgnoreCase(f, "var") and !std.ascii.eqlIgnoreCase(f, "calc")) {
+            return std.fmt.bufPrint(buf, "{s}: {s}() is not supported", .{ name, f }) catch null;
+        },
+        .ident => |n| {
+            var ok = false;
+            for ([_][]const u8{ "auto", "none", "min-content", "max-content", "inherit", "initial" }) |k| ok = ok or std.ascii.eqlIgnoreCase(n, k);
+            if (!ok) return std.fmt.bufPrint(buf, "{s}: {s} is not supported", .{ name, n }) catch null;
+        },
+        else => return std.fmt.bufPrint(buf, "{s}: the value is not supported", .{name}) catch null,
+    };
+    return null;
+}
+
 /// The message of a value that ztk does not support, written into `buf`,
 /// or null. `name` is the name of the property in the sheet.
 pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token) ?[]const u8 {
@@ -34,6 +65,7 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         for (value) |t| if (t == .function and std.ascii.eqlIgnoreCase(t.function, "var")) return null;
         return gradient(value);
     }
+    if (prop == .grid_template_columns or prop == .grid_template_rows) return tracks(buf, name, value);
     for (value) |t| if (t == .function) return null;
     if (prop == .display) {
         var word: ?[]const u8 = null;
@@ -43,13 +75,26 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
             else => return null,
         };
         const w = word orelse return null;
-        for ([_][]const u8{ "flex", "block", "none", "inherit", "initial" }) |k| if (std.ascii.eqlIgnoreCase(w, k)) return null;
+        for ([_][]const u8{ "flex", "grid", "block", "none", "inherit", "initial" }) |k| if (std.ascii.eqlIgnoreCase(w, k)) return null;
         return std.fmt.bufPrint(buf, "display: {s} is not supported", .{w}) catch null;
     }
+    if (prop == .overflow or prop == .overflow_x or prop == .overflow_y) {
+        for (value) |t| switch (t) {
+            .whitespace => {},
+            .ident => |n| {
+                var ok = false;
+                for ([_][]const u8{ "visible", "hidden", "clip", "scroll", "auto", "inherit", "initial" }) |k| ok = ok or std.ascii.eqlIgnoreCase(n, k);
+                if (!ok) return std.fmt.bufPrint(buf, "{s}: {s} is not supported", .{ name, n }) catch null;
+            },
+            else => return std.fmt.bufPrint(buf, "{s}: the value is not supported", .{name}) catch null,
+        };
+        return null;
+    }
     const kws = lengthKeywords(prop) orelse return null;
+    const pct_ok = percentOk(prop);
     for (value) |t| switch (t) {
-        .percentage => return std.fmt.bufPrint(buf, "{s}: a percentage is not supported", .{name}) catch null,
-        .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) {
+        .percentage => if (!pct_ok) return std.fmt.bufPrint(buf, "{s}: a percentage is not supported", .{name}) catch null,
+        .dimension => |d| if (std.mem.eql(u8, d.unit, "%") and !pct_ok) {
             return std.fmt.bufPrint(buf, "{s}: a percentage is not supported", .{name}) catch null;
         },
         .ident => |n| {

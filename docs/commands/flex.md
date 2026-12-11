@@ -13,6 +13,8 @@ flex info WINDOW
 flex slaves WINDOW
 flex content WINDOW
 flex propagate WINDOW ?BOOLEAN?
+flex scroll WINDOW ?X Y?
+flex see WINDOW
 ```
 
 ## Arguments
@@ -38,12 +40,14 @@ flex propagate WINDOW ?BOOLEAN?
 | `info WINDOW` | subcommand | | Gives `-in` and the item options with their used values. |
 | `slaves WINDOW`, `content WINDOW` | subcommand | | Gives the items of the container in list order: the order of creation in a container with `display: flex`. |
 | `propagate WINDOW ?BOOLEAN?` | subcommand | | As `pack propagate`: with 0 the content does not set the requested size of the container. |
+| `scroll WINDOW ?X Y?` | subcommand | | Gives the offsets of the view of a container with `overflow` (x, then y, in pixels), or sets them. An axis with `overflow` `visible` or `clip` keeps 0. The next layout keeps the offsets inside the content ([Scroll](../flex.md#scroll)). |
+| `see WINDOW` | subcommand | | Scrolls each container with `overflow` around the window, so that the window is in view. |
 
 An option of the command wins over the CSS value of the same property. A container with `display: flex` in its style manages each child that has no manager, with no `flex` call ([Flex layout](../flex.md)).
 
 ## Return value
 
-`info`, `container` with no option, `slaves`, `content`, and `propagate` with no boolean give their value. The other forms give an empty string.
+`info`, `container` with no option, `slaves`, `content`, `propagate` with no boolean, and `scroll` with no offsets give their value. The other forms give an empty string.
 
 ## Errors
 

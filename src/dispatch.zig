@@ -12,6 +12,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const flex = @import("flex.zig");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const bind = @import("bind.zig");
@@ -581,6 +582,8 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     var w = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                     if (i == 1) w.mods.shift = true;
                     w.delta = -s * 120 / 100;
+                    // With no binding, a flex container with `overflow` scrolls.
+                    if (!bind.bound(app, &w) and flex.wheel(target, if (i == 1) 0 else 1, s, true)) continue;
                     bind.deliver(app, &w);
                 }
                 return;
@@ -591,6 +594,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 if (i == 1) e.mods.shift = true;
                 e.delta = -s * 120;
+                if (!bind.bound(app, &e) and flex.wheel(target, if (i == 1 or sc.mods.shift) 0 else 1, @as(f64, s) * flex.wheel_px, s != @trunc(s))) continue;
                 bind.deliver(app, &e);
             }
         },
@@ -612,6 +616,12 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             };
             e.count = keyCount(app, target, k.keysym, k.pressed, k.time_ms);
             e.count_any = anyCount(app, target, e.type, bind.isModifierKey(k.keysym), k.time_ms);
+            // Up, Down, Prior, and Next with no binding scroll the flex
+            // container with `overflow` around the focus, or under the pointer.
+            if (k.pressed and !bind.bound(app, &e)) {
+                if (flex.key(target, k.keysym)) return;
+                if (target.isToplevel()) if (d.hover) |h| if (h.alive() and flex.key(h, k.keysym)) return;
+            }
             bind.deliver(app, &e);
         },
         .commit => |c| {
