@@ -49,11 +49,12 @@ let printed = "";
 const dec = new TextDecoder();
 const enc = new TextEncoder();
 let ex;
-// The module imports ztcl_host.dom for the command dom of ztcl (ztk#1404).
-// With no grant the command dom does not exist, so no call comes.
+// The module imports ztcl_host.dom for the command dom of ztcl (ztk#1404),
+// and the calls "ztcl" of the threads of ztcl (ztk#2262).
+// With no grant, these commands do not exist, so no call comes.
 const instance = await WebAssembly.instantiate(module, {
   env: { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {}, ztk_webview: () => {}, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
-  ztcl_host: { dom: () => -1 },
+  ztcl_host: { dom: () => -1 }, ztcl: { thread_create: () => {}, thread_send: () => {}, thread_end: () => {} },
 });
 ex = instance.exports;
 const evalText = (text) => {

@@ -118,7 +118,7 @@ ZTK_BROWSER_VIEWPORT=400x300x1 ZTK_BROWSER_TIMEOUT_MS=60000 timeout 90 node "$ro
     "http://127.0.0.1:$port/bundle.html" > "$work/bundle.json"
 
 python3 -I - "$work/result.json" "$work/native.txt" "$work/bundle.json" <<'PY'
-import json, sys
+import base64, json, sys
 r = json.load(open(sys.argv[1]))
 b = json.load(open(sys.argv[3]))
 native = dict(line.rstrip("\n").split("\t") for line in open(sys.argv[2]))
@@ -143,9 +143,12 @@ got = nums(r.get("red-blue.avif", ""))
 ok = got is not None and got[:2] == [16, 8] and all(abs(a - b) <= 40 for a, b in zip(got[2:5], (255, 0, 0))) \
     and all(abs(a - b) <= 40 for a, b in zip(got[5:8], (0, 0, 255)))
 check(ok, "red-blue.avif: red on the left, blue on the right: %s" % r.get("red-blue.avif"))
-check(r.get("bad.jpg") == "ERR couldn't recognize image data", "bytes that no decoder reads: %r" % r.get("bad.jpg"))
+# In Tcl 9.1 mode, as Tk 9.1, data that no format reads goes to the list
+# format of colors, and its first word is no color.
+bad = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * 60).decode()
+check(r.get("bad.jpg") == "ERR invalid color name \"%s\"" % bad, "bytes that no decoder reads: %r" % r.get("bad.jpg"))
 check(r.get("timer") == "0 16", "a timer callback in a vwait decodes: %r" % r.get("timer"))
-check(r.get("sync") == "ERR couldn't recognize data in image file \"//zipfs:/app/test.webp\"", "an eval that cannot suspend has no decoder: %r" % r.get("sync"))
+check(r.get("sync") == "ERR couldn't recognize image data", "an eval that cannot suspend has no decoder: %r" % r.get("sync"))
 jpg, webp = nums(native["red-blue.jpg"]), nums(native["test.webp"])
 check(nums(b.get("main", "")) == jpg[:5], "the main script of a bundle reads its JPEG: %r" % b)
 check(nums(b.get("sync", "")) == webp[:5], "a synchronous eval reads a WebP of the bundle: %r" % b.get("sync"))
