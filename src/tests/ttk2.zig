@@ -218,3 +218,18 @@ test "ttk2: the headings of a treeview have no divider after the last column" {
     }
     try std.testing.expectEqual(@as(u32, 1), most);
 }
+
+test "ttk: style gives the style of a widget in Tcl 9, and a pane at end is out of bounds" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::scale .h; ttk::scale .v -orient vertical -style my.Vertical.TScale; ttk::button .b; ttk::button .c -style Big.TButton; ttk::progressbar .p -orient vertical");
+    try t.expectEqualStrings("Horizontal.TScale Vertical.my.Vertical.TScale TButton Big.TButton Vertical.TProgressbar", try h.eval("list [.h style] [.v style] [.b style] [.c style] [.p style]"));
+    try t.expectEqualStrings("wrong # args: should be \".b style\"", try h.evalError(".b style x"));
+    _ = try h.eval("ttk::panedwindow .pw");
+    try t.expectEqualStrings("Managed window index \"end\" out of bounds", try h.evalError(".pw pane end"));
+    try t.expectEqualStrings("Managed window index \"0\" out of bounds", try h.evalError(".pw forget 0"));
+    try h.it.setTclVersion(.v8_6);
+    try t.expectEqualStrings("Slave index end out of bounds", try h.evalError(".pw pane end"));
+}

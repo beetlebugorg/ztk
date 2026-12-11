@@ -635,7 +635,26 @@ pub fn widgetCommand(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.int
         const name = try it.str(argv[0]);
         return options.failCode(it, "TCL LOOKUP COMMAND", name, "invalid command name \"{s}\"", .{name});
     };
+    if (w.class.ttk and it.tcl9() and argv.len >= 2 and std.mem.eql(u8, try it.str(argv[1]), "style")) return ttkStyleName(w, it, argv);
     return runOn(w, it, argv, cmd);
+}
+
+/// `path style` of a ttk widget in Tk 9: the style that the widget uses,
+/// `-style` or else its class. A scale, a progressbar, and a scrollbar
+/// put `Horizontal.` or `Vertical.` of `-orient` before it, as
+/// ttk_widget.n and the tests of Tk 9.1 show.
+fn ttkStyleName(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} style\"", .{w.path});
+    const set = if (options.maybe(w, "-style")) |o| o.text else "";
+    const base = if (set.len > 0) set else w.tk_class;
+    const oriented = for ([_][]const u8{ "TScale", "TProgressbar", "TScrollbar" }) |n| {
+        if (std.mem.eql(u8, w.class.tk_class, n)) break true;
+    } else false;
+    if (!oriented) return .{ .str = try it.alloc().dupe(u8, base) };
+    // `-orient` is a word: 0 is horizontal.
+    const horizontal = if (options.maybe(w, "-orient")) |o| o.value == .word and o.value.word == 0 else false;
+    const pre = if (horizontal) "Horizontal." else "Vertical.";
+    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}{s}", .{ pre, base }) };
 }
 
 /// Runs the widget command of `w` with the words `argv`, whose first word

@@ -1313,13 +1313,16 @@ fn paneArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usiz
     const d = data(w);
     const t = try it.str(v);
     const n = d.panes.items.len;
-    if (std.mem.eql(u8, t, "end")) return n;
-    if (t.len > 0 and t[0] == '.') {
+    // `end` is the index after the last pane: an insert puts a pane
+    // there, and any other subcommand finds no pane at it.
+    const i: i64 = if (std.mem.eql(u8, t, "end")) @intCast(n) else if (t.len > 0 and t[0] == '.') {
         const c = w.app.find(t) orelse return it.fail("Invalid slave specification {s}", .{t});
         return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
+    } else std.fmt.parseInt(i64, t, 10) catch return it.fail("Invalid slave specification {s}", .{t});
+    if (i < 0 or i > n or (!insert and i == n)) {
+        if (it.tcl9()) return it.fail("Managed window index \"{s}\" out of bounds", .{t});
+        return it.fail("Slave index {s} out of bounds", .{t});
     }
-    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("Invalid slave specification {s}", .{t});
-    if (i < 0 or i > n or (!insert and i == n)) return it.fail("Slave index {s} out of bounds", .{t});
     return @intCast(i);
 }
 
@@ -1335,7 +1338,7 @@ fn ttkPaneOpts(w: *Widget, it: *ztcl.Interp, p: ?*Pane, args: []const Value) ztc
         // A weight above this limit has the limit: the sum of the weights
         // of the panes and the share of each pane stay inside 64 bits.
         const v = try it.int(args[i + 1]);
-        if (v < 0) return it.fail("-weight must be nonnegative", .{});
+        if (v < 0) return it.fail("-weight must be {s}", .{if (it.tcl9()) "non-negative" else "nonnegative"});
         weight = @min(v, max_weight);
     }
     return weight;
