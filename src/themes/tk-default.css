@@ -17,6 +17,22 @@ TCheckbutton:checked::indicator, TCheckbutton:indeterminate::indicator, TRadiobu
   background-color: #4a6984;
 }
 
+/* ttk::toggleswitch of Tk 9.1: a gray track off, the selection color on,
+   and a white knob. */
+Toggleswitch.switch::indicator {
+  color: #ffffff;
+  background-color: #a3a3a3;
+  border: 0;
+}
+
+Toggleswitch.switch:checked::indicator {
+  background-color: #4a6984;
+}
+
+Toggleswitch.switch:disabled::indicator {
+  background-color: #d9d9d9;
+}
+
 TProgressbar::bar {
   background-color: #4a6984;
 }

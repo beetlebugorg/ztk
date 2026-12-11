@@ -75,3 +75,44 @@ fn checkbutton_toggleRun(ui: *Ui, w: u64) ztk.abi.Error!void {
     try out.add(.{ .str = "toggle" });
     try ui.runWidget(w, out.items());
 }
+
+export fn ztk_toggleswitch_set_state(ui: *Ui, w: u64, flag: bool, out: *[*]const u8, out_len: *usize) c_int {
+    const r = toggleswitch_set_stateRun(ui, w, flag) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn toggleswitch_set_stateRun(ui: *Ui, w: u64, flag: bool) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "switchstate" });
+    try out.add(.{ .int = @intFromBool(flag) });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_toggleswitch_get_state(ui: *Ui, w: u64, out: *bool) c_int {
+    out.* = toggleswitch_get_stateRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn toggleswitch_get_stateRun(ui: *Ui, w: u64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "switchstate" });
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_toggleswitch_toggle(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = toggleswitch_toggleRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn toggleswitch_toggleRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "toggle" });
+    return ui.runWidgetText(w, out.items());
+}

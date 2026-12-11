@@ -4,13 +4,16 @@
 
 package ztk
 
-// The methods of the buttons: invoke, flash, select, and toggle.
+// The methods of the buttons: invoke, flash, select, and toggle, and the switch state of a toggleswitch.
 
 /*
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
 static ztk_go_str ztk_go_button_invoke(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_button_invoke(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_toggleswitch_set_state(ztk_ui *ui, ztk_widget w, bool flag) { ztk_go_str r; r.rc = ztk_toggleswitch_set_state(ui, w, flag, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_toggleswitch_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_toggleswitch_get_state(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toggleswitch_toggle(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toggleswitch_toggle(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -85,4 +88,53 @@ func (w Widget) CheckbuttonToggle() error {
 	}
 	err = u.check(C.ztk_checkbutton_toggle(u.abi(), h))
 	return err
+}
+
+// ToggleswitchSetState sets the switch state of a toggleswitch, on or off, and gives the result of its command when the state changed (switchstate).
+func (w Widget) ToggleswitchSetState(flag bool) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_toggleswitch_set_state_result, 2, uint64(h), boolWord(flag))
+	}
+	r := C.ztk_go_toggleswitch_set_state(u.abi(), h, C.bool(flag))
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// ToggleswitchGetState true when a toggleswitch is on (switchstate).
+func (w Widget) ToggleswitchGetState() (bool, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return false, err
+	}
+	if u.prep != nil {
+		return false, u.queueResult(op_toggleswitch_get_state_result, 1, uint64(h))
+	}
+	r := C.ztk_go_toggleswitch_get_state(u.abi(), h)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// ToggleswitchToggle turns a toggleswitch on or off, and gives the result of its command (toggle).
+func (w Widget) ToggleswitchToggle() (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	if u.prep != nil {
+		return "", u.queueResult(op_toggleswitch_toggle_result, 2, uint64(h))
+	}
+	r := C.ztk_go_toggleswitch_toggle(u.abi(), h)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }

@@ -1021,6 +1021,25 @@
        ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-url", "url", "Url", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-width", "width", "Width", "?i32", "int64_t, set_width", "*int", "Option<i32>"]
+     ]},
+    {"command": "ttk::toggleswitch", "kind": "toggleswitch", "type": "Toggleswitch",
+     "zig": "ztk.Toggleswitch.create", "c": "ztk_toggleswitch_create", "c_options": "ztk_toggleswitch_options",
+     "go": "ztk.NewToggleswitch", "go_options": "ztk.ToggleswitchOptions", "rust": "ztk.toggleswitch", "rust_options": "ToggleswitchOptions",
+     "options": [
+       ["ztk::accessible", "a11y", "A11y", "A11y", "a11y_name, a11y_description", "A11y", "A11y"],
+       ["-command", "command", "Command", "?Callback(Press)", "ztk_callback, command_data", "func(Widget)", "Option<Command>"],
+       ["-offvalue", "offvalue", "Offvalue", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-onvalue", "onvalue", "Onvalue", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-size", "size", "Size", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-variable", "variable", "Variable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
+       ["-text", "text", "Text", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-textvariable", "textvariable", "Textvariable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
+       ["-underline", "underline", "Underline", "?i32", "int64_t, set_underline", "*int", "Option<i32>"],
+       ["-width", "width", "Width", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-style", "style", "Style", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-class", "class_", "Class", "?[]const u8", "const char *", "*string", "Option<String>"]
      ]}
   ]
 }

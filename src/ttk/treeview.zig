@@ -1573,7 +1573,9 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     const cols = shownCols(w, a) catch return null;
     if (col) |c| {
         const pos = std.mem.indexOfScalar(usize, cols, c) orelse return null;
-        return .{ .x = r.x + columnX(w, cols, pos) - xoff, .y = y, .w = d.cols.items[c].width, .h = rh };
+        // The cell of the tree column starts after the indent of the level of the item.
+        const ind = if (c == 0) levelPx(depth(item), indentOf(w)) else 0;
+        return .{ .x = r.x + columnX(w, cols, pos) - xoff + ind, .y = y, .w = d.cols.items[c].width - ind, .h = rh };
     }
     return .{ .x = r.x - xoff, .y = y, .w = totalWidth(w, cols), .h = rh };
 }

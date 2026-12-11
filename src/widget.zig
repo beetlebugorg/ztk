@@ -256,8 +256,12 @@ pub const Widget = struct {
     pub fn styleType(w: *const Widget) []const u8 {
         const st = w.ttkStyle();
         if (st.len == 0) return w.tk_class;
-        const i = std.mem.lastIndexOfScalar(u8, st, '.') orelse return st;
-        return st[i + 1 ..];
+        const i = std.mem.lastIndexOfScalar(u8, st, '.');
+        const t = if (i) |k| st[k + 1 ..] else st;
+        // The styles of a toggleswitch for its sizes (`Toggleswitch2`,
+        // `ToggleswitchEx3`) have the type `Toggleswitch`.
+        if (std.mem.eql(u8, w.tk_class, "Toggleswitch") and std.mem.startsWith(u8, t, "Toggleswitch")) return "Toggleswitch";
+        return t;
     }
 
     /// True when the widget has a style class. The parts of a `ttk`

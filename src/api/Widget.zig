@@ -1005,6 +1005,21 @@ pub fn checkbuttonToggle(w: Widget) Error!void {
     return w.run(calls.checkbutton_toggle, .{});
 }
 
+/// Sets the switch state of a toggleswitch, on or off, and gives the result of its command when the state changed (switchstate).
+pub fn toggleswitchSetState(w: Widget, on: bool) Error![]const u8 {
+    return w.run(calls.toggleswitch_set_state, types.Flag{ .flag = on });
+}
+
+/// True when a toggleswitch is on (switchstate).
+pub fn toggleswitchGetState(w: Widget) Error!bool {
+    return w.run(calls.toggleswitch_get_state, .{});
+}
+
+/// Turns a toggleswitch on or off, and gives the result of its command (toggle).
+pub fn toggleswitchToggle(w: Widget) Error![]const u8 {
+    return w.run(calls.toggleswitch_toggle, .{});
+}
+
 /// The box of the character at the index, as a list x y width height (bbox).
 pub fn entryBbox(w: Widget, index: []const u8) Error![]const u8 {
     return w.run(calls.entry_bbox, types.IndexArg{ .index = index });

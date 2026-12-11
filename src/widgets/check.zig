@@ -9,6 +9,11 @@
 //! `switch`, a track with a knob. A radiobutton with the style class
 //! `segmented` has no indicator, and the radiobuttons of a row join into
 //! one control. The part moves with the `transition` of the part.
+//!
+//! `ttk::toggleswitch` (in `ttk/toggleswitch.zig`) uses this code with
+//! the class `Toggleswitch`: a switch track of the size of `-size`, the
+//! text before the track, the state `invalid` when the variable does not
+//! exist, and a knob that a drag can hold between the two ends.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -136,7 +141,27 @@ const Ext = struct {
     /// The global name of `-variable`, owned.
     var_name: []u8 = &.{},
     ind: paint.PartAnim = .{},
+    /// The place of the knob of a toggleswitch along its travel, in
+    /// pixels from the left end, while a drag holds it; null at an end.
+    knob: ?f64 = null,
+    /// A toggleswitch ran its create: a later `-style` sets `-size`.
+    ready: bool = false,
 };
+
+/// True for a `ttk::toggleswitch`.
+pub fn isToggle(w: *const Widget) bool {
+    return std.mem.eql(u8, w.class.tk_class, "Toggleswitch");
+}
+
+/// The knob of a toggleswitch that a drag holds, or null at an end.
+pub fn knobOf(w: *const Widget) *?f64 {
+    return &ext(w).knob;
+}
+
+/// True when a toggleswitch ran its create; set it with `ready`.
+pub fn readyOf(w: *const Widget) *bool {
+    return &ext(w).ready;
+}
 
 fn ext(w: *const Widget) *Ext {
     return @ptrCast(@alignCast(label.dataOf(w).ext.?));
@@ -254,15 +279,19 @@ fn sync(w: *Widget) void {
     const v = varlink.read(w, e.var_name);
     const sel = if (v) |x| std.mem.eql(u8, x, onValue(w)) else false;
     const tri = blk: {
-        // A `ttk` widget shows `alternate` when the variable does not exist.
-        const x = v orelse break :blk w.class.ttk;
+        // A `ttk` widget shows `alternate` when the variable does not
+        // exist, and a toggleswitch shows `invalid`.
+        const x = v orelse break :blk w.class.ttk and !isToggle(w);
         if (sel) break :blk false;
         if (!isRadio(w) and std.mem.eql(u8, x, optText(w, "-offvalue"))) break :blk false;
         break :blk std.mem.eql(u8, x, optText(w, "-tristatevalue"));
     };
-    if (w.state.selected != sel or w.state.alternate != tri) {
+    const inv = isToggle(w) and v == null;
+    if (w.state.selected != sel or w.state.alternate != tri or w.state.invalid != inv) {
         w.state.selected = sel;
         w.state.alternate = tri;
+        w.state.invalid = inv;
+        if (isToggle(w)) ext(w).knob = null;
         w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
     }
 }
@@ -363,6 +392,13 @@ fn hasClass(w: *const Widget, name: []const u8) bool {
 fn indicatorSize(w: *const Widget) geom.Size {
     const em = w.style.font.size;
     const side: i32 = num.pxRound(@as(f64, em) * 1.25);
+    if (isToggle(w)) {
+        // `-size` 1, 2, and 3: a track of 0.8, 1, and 1.3 times the switch of a checkbutton.
+        const sz = options.get(w, "-size").value;
+        const k: f64 = if (sz == .word) ([_]f64{ 0.8, 1, 1.3 })[@min(sz.word, 2)] else 1;
+        const h = num.pxRound(@as(f64, @floatFromInt(side)) * k);
+        return .{ .w = num.pxRound(@as(f64, @floatFromInt(h)) * 1.8), .h = h };
+    }
     if (hasClass(w, "switch")) return .{ .w = num.pxRound(@as(f64, @floatFromInt(side)) * 1.8), .h = side };
     return .{ .w = side, .h = side };
 }
@@ -499,6 +535,14 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 else => {},
             }
             const iy = content.y + @divTrunc(content.h - ind.h, 2);
+            if (isToggle(w)) {
+                // The text comes before the track.
+                const r = switchRect(w);
+                try paintIndicator(w, b, r);
+                content.w = @max(r.x - content.x, 0);
+                try paint.label(w, b, content, label.text(w), &st, .w, justify);
+                return;
+            }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
             const shift = x0 + ind.w + gap(w) - content.x;
             content.x += shift;
@@ -519,7 +563,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
 fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     const app = w.app;
     const ps = paint.partStyle(w, "indicator", &ext(w).ind);
-    const st = ps.style;
+    var st = ps.style;
+    // The track of a toggleswitch is a fully rounded rectangle.
+    if (isToggle(w)) {
+        const rad: f32 = @as(f32, @floatFromInt(r.h)) / 2;
+        st.radius = .{ rad, rad, rad, rad };
+    }
     const fr: f32 = @floatFromInt(r.x);
     const fy: f32 = @floatFromInt(r.y);
     const fw: f32 = @floatFromInt(r.w);
@@ -534,8 +583,10 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
         // The knob slides from the left end to the right end. A spring can go past the end.
         const pad = @max(fh * 0.125, 2);
         const d = fh - 2 * pad;
-        const t = if (sel) p else 1 - p;
-        const x = fr + pad + (fw - 2 * pad - d) * t;
+        const travel = fw - 2 * pad - d;
+        const held = if (isToggle(w)) ext(w).knob else null;
+        const t = if (held) |k| std.math.clamp(@as(f32, @floatCast(k)) / @max(travel, 1), 0, 1) else if (sel) p else 1 - p;
+        const x = fr + pad + travel * t;
         try b.shadow(.{ .x = num.pxRound(x), .y = num.pxRound(fy + pad + 1), .w = num.pxRound(d), .h = num.pxRound(d) }, .{ d / 2, d / 2, d / 2, d / 2 }, .{ .dy = 0.5, .blur = 1.5, .color = .{ .r = 0, .g = 0, .b = 0, .a = 60 } });
         try shape.ellipse(app.gpa, x + d / 2, fy + pad + d / 2, d / 2, d / 2);
         try paint.fillShape(b, &shape, st.color, st.opacity);
@@ -574,6 +625,33 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
         try shape.stroke(app.gpa, line[0..n], @max(fw / 8, 1.5), true);
     }
     try paint.fillShape(b, &shape, st.color, st.opacity);
+}
+
+/// The track of a toggleswitch in the widget: after the text and the
+/// gap, at the left of the content, centered across.
+pub fn switchRect(w: *Widget) geom.Rect {
+    const st = anim.shown(w.app, w);
+    const content = paint.contentRect(w, st);
+    const ind = indicatorSize(w);
+    const t = label.text(w);
+    const wd = std.fmt.parseInt(i64, std.mem.trim(u8, options.get(w, "-width").text, " "), 10) catch 0;
+    var x = content.x;
+    if (t.len > 0 or wd != 0) {
+        const tw = paint.textSize(w.app, t, st.font).w;
+        const fixed = label.measure(w).w - paint.insets(st).horizontal();
+        x += @max(tw, fixed) + gap(w);
+    }
+    return .{ .x = x, .y = content.y + @divTrunc(content.h - ind.h, 2), .w = ind.w, .h = ind.h };
+}
+
+/// The travel of the knob of a toggleswitch in pixels, and the x of the
+/// center of the knob at the left end.
+pub fn switchTravel(w: *Widget) struct { travel: f64, x0: f64 } {
+    const r = switchRect(w);
+    const fh: f64 = @floatFromInt(r.h);
+    const pad = @max(fh * 0.125, 2);
+    const d = fh - 2 * pad;
+    return .{ .travel = @max(@as(f64, @floatFromInt(r.w)) - 2 * pad - d, 0), .x0 = @as(f64, @floatFromInt(r.x)) + pad + d / 2 };
 }
 
 fn dist(a: path.Pt, c: path.Pt) f32 {

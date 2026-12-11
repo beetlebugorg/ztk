@@ -395,3 +395,23 @@ test "ttk: the columns and the heights of the tree view as in Tk 9.1" {
     const big = try h.it.int(try h.it.eval(".t bbox a; .t cget -rowheight"));
     try t.expect(big > small);
 }
+
+test "ttk: a toggleswitch, its switch state, its variable, and the style of its size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "pack [ttk::toggleswitch .sw -variable sw -command {lappend ::log [.sw switchstate]}]; update; list [.sw switchstate] [.sw instate invalid] [.sw cget -style] [winfo class .sw]", "0 1 Toggleswitch2 Toggleswitch" },
+        .{ "list [.sw toggle] $sw [.sw instate selected] [expr {[.sw get] == [.sw get max]}]", "1 1 1 1" },
+        .{ "set sw 0; list [.sw switchstate] [expr {[.sw get] == [.sw get min]}] $::log", "0 1 1" },
+        .{ "list [.sw switchstate 0] $::log", "{} 1" },
+        .{ ".sw configure -text Wi-Fi -size 3; list [.sw cget -style] [.sw cget -size]", "ToggleswitchEx3 3" },
+        .{ ".sw configure -style My.Toggleswitch1; list [.sw cget -style] [.sw cget -size]", "My.ToggleswitchEx1 1" },
+        .{ ".sw set 1000; list [expr {[.sw get] == [.sw get max]}] [expr {[.sw xcoord] == [.sw xcoord [.sw get max]]}]", "1 1" },
+        .{ ".sw state disabled; list [.sw toggle] [.sw switchstate]", "{} 0" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".sw switchstate maybe", "expected boolean value but got \"maybe\"" },
+        .{ ".sw configure -size 4", "bad size \"4\": must be 1, 2, or 3" },
+    });
+}

@@ -10,7 +10,7 @@ ztk has the widgets below today. Each one has the commands and the options of Tk
 | Page | Widgets and commands |
 |---|---|
 | [Frames, labels, and buttons](basic.md) | `frame`, `label`, `button`, `labelframe`, `message`, `toplevel`, `grab`, `ztk::tooltip` |
-| [Check and radio buttons](toggles.md) | `checkbutton`, `radiobutton`, the switch and the segmented control |
+| [Check and radio buttons](toggles.md) | `checkbutton`, `radiobutton`, `ttk::toggleswitch`, the switch and the segmented control |
 | [Entry and spinbox](entry.md) | `entry`, `spinbox`, placeholders, the search field, validation, undo, `clipboard` |
 | [Scale and scrollbar](range.md) | `scale`, `scrollbar`, the mouse wheel |
 | [Listbox](listbox.md) | `listbox`, the sidebar style |

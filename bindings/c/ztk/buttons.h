@@ -2,9 +2,10 @@
  * Copyright (c) 2026 Jeremy Collins
  * SPDX-License-Identifier: BSD-2-Clause */
 
-/* The methods of the buttons: invoke, flash, select, and toggle. A field of
- * an options struct is set when it is a string that is not NULL, a widget
- * that is not 0, or when its flag set_NAME is true. */
+/* The methods of the buttons: invoke, flash, select, and toggle, and the
+ * switch state of a toggleswitch. A field of an options struct is set when
+ * it is a string that is not NULL, a widget that is not 0, or when its flag
+ * set_NAME is true. */
 #ifndef ZTK_BUTTONS_H
 #define ZTK_BUTTONS_H
 #include "core.h"
@@ -30,6 +31,17 @@ int ztk_button_deselect(ztk_ui *ui, ztk_widget w);
 /* Selects a checkbutton when it is clear, and clears it when it is selected
  * (toggle). */
 int ztk_checkbutton_toggle(ztk_ui *ui, ztk_widget w);
+
+/* Sets the switch state of a toggleswitch, on or off, and gives the result
+ * of its command when the state changed (switchstate). */
+int ztk_toggleswitch_set_state(ztk_ui *ui, ztk_widget w, bool flag, const char **out, size_t *out_len);
+
+/* True when a toggleswitch is on (switchstate). */
+int ztk_toggleswitch_get_state(ztk_ui *ui, ztk_widget w, bool *out);
+
+/* Turns a toggleswitch on or off, and gives the result of its command
+ * (toggle). */
+int ztk_toggleswitch_toggle(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus
 }

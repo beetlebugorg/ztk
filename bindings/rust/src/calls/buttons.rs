@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
-//! The methods of the buttons: invoke, flash, select, and toggle.
+//! The methods of the buttons: invoke, flash, select, and toggle, and the switch state of a toggleswitch.
 
 use crate::abi_gen::*;
 use crate::*;
@@ -46,6 +46,35 @@ impl Widget {
         let h = handle(u, self)?;
         check(u, unsafe { ztk_checkbutton_toggle(u, h) })
     }
+
+    /// Sets the switch state of a toggleswitch, on or off, and gives the result of its command when the state changed (switchstate).
+    pub fn toggleswitch_set_state(&self, flag: bool) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_toggleswitch_set_state(u, h, flag, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// True when a toggleswitch is on (switchstate).
+    pub fn toggleswitch_get_state(&self) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out = false;
+        check(u, unsafe { ztk_toggleswitch_get_state(u, h, &mut out) })?;
+        Ok(out)
+    }
+
+    /// Turns a toggleswitch on or off, and gives the result of its command (toggle).
+    pub fn toggleswitch_toggle(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_toggleswitch_toggle(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -54,4 +83,7 @@ extern "C" {
     fn ztk_button_select(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_button_deselect(ui: *mut ZtkUi, w: u64) -> c_int;
     fn ztk_checkbutton_toggle(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_toggleswitch_set_state(ui: *mut ZtkUi, w: u64, flag: bool, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_toggleswitch_get_state(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_toggleswitch_toggle(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

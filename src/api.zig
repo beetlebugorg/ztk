@@ -107,6 +107,7 @@ pub const TtkFrame = @import("api/widgets/ttk_frame.zig").TtkFrame;
 pub const TtkLabel = @import("api/widgets/ttk_label.zig").TtkLabel;
 pub const TtkButton = @import("api/widgets/ttk_button.zig").TtkButton;
 pub const TtkCheckbutton = @import("api/widgets/ttk_checkbutton.zig").TtkCheckbutton;
+pub const Toggleswitch = @import("api/widgets/toggleswitch.zig").Toggleswitch;
 pub const TtkRadiobutton = @import("api/widgets/ttk_radiobutton.zig").TtkRadiobutton;
 pub const TtkEntry = @import("api/widgets/ttk_entry.zig").TtkEntry;
 pub const Combobox = @import("api/widgets/combobox.zig").Combobox;
@@ -127,4 +128,4 @@ pub const Webview = @import("api/widgets/webview.zig").Webview;
 /// The widget classes of the API. The widget code of the Go and Rust
 /// bindings comes from this list (tools/api-gen/). A new widget adds
 /// its file in `api/widgets/` and one entry here.
-pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text, Notebook, Menu, Scrollbar, Canvas, Labelframe, Message, Panedwindow, Menubutton, Toplevel, TtkFrame, TtkLabel, TtkButton, TtkCheckbutton, TtkRadiobutton, TtkEntry, Combobox, TtkSpinbox, TtkScale, TtkScrollbar, Progressbar, Separator, Sizegrip, TtkLabelframe, TtkPanedwindow, TtkMenubutton, Treeview, Terminal, Badge, Webview };
+pub const kinds = .{ Frame, Label, Button, Entry, Checkbutton, Radiobutton, Scale, Spinbox, Listbox, Text, Notebook, Menu, Scrollbar, Canvas, Labelframe, Message, Panedwindow, Menubutton, Toplevel, TtkFrame, TtkLabel, TtkButton, TtkCheckbutton, TtkRadiobutton, TtkEntry, Combobox, TtkSpinbox, TtkScale, TtkScrollbar, Progressbar, Separator, Sizegrip, TtkLabelframe, TtkPanedwindow, TtkMenubutton, Treeview, Terminal, Badge, Webview, Toggleswitch };

@@ -487,6 +487,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return Value.empty;
         }
         if (w.class.ttk) return it.fail("wrong # args: should be \"{s} set first last\"", .{w.path});
+        // Tk 9 has no `set` of the four units of Tk 3.
+        if (it.tcl9()) return it.fail("wrong # args: should be \"{s} set firstFraction lastFraction\"", .{w.path});
         if (argv.len == 6) {
             var o: [4]i64 = undefined;
             for (0..4) |k| o[k] = try it.int(argv[2 + k]);
@@ -618,13 +620,17 @@ fn cmdScrollbar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             }
         },
         .wheel => {
-            // wheel path delta axis: the wheel scrolls 4 units for each step of 120.
+            // wheel path delta axis: the wheel scrolls 4 units for each step
+            // of 120 along the axis of the scrollbar. In Tk 9 it scrolls 3
+            // units, and the wheel and Shift-wheel each scroll a scrollbar
+            // of either axis.
             if (argv.len < 5) return Value.empty;
             const t = try it.str(argv[3]);
             const delta = std.fmt.parseFloat(f64, t) catch return Value.empty;
             const ax = try it.str(argv[4]);
-            if ((std.mem.eql(u8, ax, "h")) != hz) return Value.empty;
-            if (delta != 0) try run(w, .units, -delta / 30);
+            const tk9 = it.tcl9();
+            if (!tk9 and (std.mem.eql(u8, ax, "h")) != hz) return Value.empty;
+            if (delta != 0) try run(w, .units, -delta / @as(f64, if (tk9) 40 else 30));
         },
         .units, .pages => {
             // units|pages path n axis: a key scrolls only along its axis.

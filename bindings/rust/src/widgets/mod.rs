@@ -42,6 +42,7 @@ mod treeview;
 mod terminal;
 mod badge;
 mod webview;
+mod toggleswitch;
 
 pub use frame::*;
 pub use label::*;
@@ -82,3 +83,4 @@ pub use treeview::*;
 pub use terminal::*;
 pub use badge::*;
 pub use webview::*;
+pub use toggleswitch::*;
