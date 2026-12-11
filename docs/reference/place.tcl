@@ -35,7 +35,8 @@ command place {
         list [winfo reqwidth .box2] [winfo manager .box2.a]
     } {50 place}
     error {place} {wrong # args: should be "place option|pathName args"} {TCL WRONGARGS}
-    error {place bogus .} {bad option "bogus": must be configure, content, forget, info, or slaves} NONE
+    error {place bogus .} {bad option "bogus": must be configure, content, forget, info, or slaves} NONE -tcl 8.6
+    error {place bogus .} {bad option "bogus": must be configure, content, forget, or info} NONE -tcl 9.1
     error {place .nope -x 1} {bad window path name ".nope"} NONE
     error {
         toplevel .top
@@ -109,7 +110,7 @@ command place {
             winfo height .he.a
         } 30
         error {place .he.a -height x} {bad screen distance "x"} NONE -tcl 8.6
-        error {place .he.a -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {place .he.a -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -in {
         value CONTAINER
@@ -129,13 +130,23 @@ command place {
         error {
             frame .in2
             place .in2 -in .in2
-        } {can't place .in2 relative to itself} {TK GEOMETRY LOOP}
+        } {can't place .in2 relative to itself} {TK GEOMETRY LOOP} -tcl 8.6
+        error {
+            frame .in2n
+            place .in2n -in .in2n
+        } {can't place ".in2n" relative to itself} {TK GEOMETRY LOOP} -tcl 9.1
         error {
             frame .in3
             frame .in4
             frame .in4.a
             place .in4.a -in .in3
-        } {can't place .in4.a relative to .in3} {TK GEOMETRY HIERARCHY}
+        } {can't place .in4.a relative to .in3} {TK GEOMETRY HIERARCHY} -tcl 8.6
+        error {
+            frame .in3n
+            frame .in4n
+            frame .in4n.an
+            place .in4n.an -in .in3n
+        } {can't place ".in4n.an" relative to ".in3n"} {TK GEOMETRY HIERARCHY} -tcl 9.1
     }
     option -relheight {
         value FRACTION
@@ -153,7 +164,8 @@ command place {
             update
             winfo height .rh.a
         } 44
-        error {place .rh.a -relheight x} {expected floating-point number but got "x"} NONE
+        error {place .rh.a -relheight x} {expected floating-point number but got "x"} NONE -tcl 8.6
+        error {place .rh.a -relheight x} {expected floating-point number or "" but got "x"} NONE -tcl 9.1
     }
     option -relwidth {
         value FRACTION
@@ -171,7 +183,8 @@ command place {
             update
             winfo width .rw.a
         } 100
-        error {place .rw.a -relwidth x} {expected floating-point number but got "x"} NONE
+        error {place .rw.a -relwidth x} {expected floating-point number but got "x"} NONE -tcl 8.6
+        error {place .rw.a -relwidth x} {expected floating-point number or "" but got "x"} NONE -tcl 9.1
     }
     option -relx {
         value FRACTION
@@ -226,7 +239,7 @@ command place {
             winfo width .wi.a
         } 130
         error {place .wi.a -width x} {bad screen distance "x"} NONE -tcl 8.6
-        error {place .wi.a -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {place .wi.a -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -x {
         value DISTANCE
