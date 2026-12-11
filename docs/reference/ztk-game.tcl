@@ -23,7 +23,7 @@ command ztk::game {
         description {
             With options, sets them and starts the loop when it does not run. The steps start at the time 0. With no option, gives the options as a dict.
 
-            Each frame of the display adds the time since the last frame, and runs `-update` once for each whole step of that time, with the step in seconds appended. A late frame runs at most `-maxsteps` steps, and drops the rest. Then `-draw` runs once with the fraction of a step that is left (0 to 1) appended. The time comes from the frames of the backend. The loop uses no `after` timer. On the headless backend the clock moves one step at a time, so each run gives the same steps.
+            Each frame of the display adds the time since the last frame, and runs `-update` once for each whole step of that time, with the step in seconds appended. A late frame runs at most `-maxsteps` steps, and drops the rest. Then `-draw` runs once with the fraction of a step that is left (0 to 1) appended. The time comes from the frames of the backend. The loop uses no `after` timer. On the headless backend with the virtual clock (`--clock virtual`), the clock moves one step at a time, so each run gives the same steps.
 
             An error of a script, or a step over its budget, stops the loop and goes to `bgerror`. The app in the background, and with `-pauseonblur 1` a focus loss of the view, pause the loop and send `<<GamePause>>` to the view. The return sends `<<GameResume>>`, and the loop stays paused until `ztk::game resume`.
         }

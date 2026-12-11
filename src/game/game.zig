@@ -174,6 +174,10 @@ fn onFrame(app: *App, top: *Widget, _: i64) void {
     schedule(app, g, now);
 }
 
+/// The least time between two frames of the loop: 4 ms, faster than the
+/// refresh of a display of 240 Hz.
+const min_frame_us: i64 = 4000;
+
 /// Asks for the next frame, or wakes the backend at the next step when
 /// its clock did not move since the last request.
 fn schedule(app: *App, g: *Game, now: i64) void {
@@ -182,16 +186,25 @@ fn schedule(app: *App, g: *Game, now: i64) void {
         _ = app.loop.cancel(id);
         g.wake = null;
     }
-    if (now != g.requested_us) {
+    // A display gives the next frame at its next refresh. A backend with
+    // no refresh, such as the headless one on the real clock, gives it at
+    // once: so a frame comes at most each `min_frame_us`, and `update`
+    // ends while the loop runs.
+    const since = now - g.requested_us;
+    if (now != g.requested_us and (g.requested_us < 0 or since >= min_frame_us)) {
         g.requested_us = now;
         app.requestFrame();
         return;
     }
+    const soon: ?i64 = if (now != g.requested_us) min_frame_us - since else null;
     // Scale 0 runs no step: the next frame comes from the next change.
-    if (g.scale_milli == 0) return;
-    const left = unit - g.acc;
-    const per = g.rate * g.scale_milli;
-    const us: i64 = @intCast((left * 1000 + per - 1) / per);
+    if (g.scale_milli == 0 and soon == null) return;
+    var us: i64 = soon orelse std.math.maxInt(i64);
+    if (g.scale_milli != 0) {
+        const left = unit - g.acc;
+        const per = g.rate * g.scale_milli;
+        us = @min(us, @as(i64, @intCast((left * 1000 + per - 1) / per)));
+    }
     g.wake = app.loop.addNative(us, wakeUp, app) catch null;
 }
 

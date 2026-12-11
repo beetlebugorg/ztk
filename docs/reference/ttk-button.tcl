@@ -141,6 +141,24 @@ command ttk::button {
         } 1
         error {ttk::button .tbde3 -default maybe} {bad default "maybe": must be normal, active, or disabled} {TCL LOOKUP INDEX default maybe}
     }
+    option -justify {
+        value JUSTIFY
+        type justify
+        default {}
+        dbname justify
+        dbclass Justify
+        tcl 9.1
+        summary {How the lines of a text of several lines line up, in Tcl 9.1 mode.}
+        description {
+            `left`, `center`, or `right` lines up each line of the text in the space of the longest line. The empty value, the default, takes the place of the style. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        values {left center right}
+        example {
+            ttk::button .tbju -text "One\nTwo lines" -justify right
+            .tbju cget -justify
+        } right
+        error {ttk::button .tbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+    }
     option -image {
         look {{} ::ref::icon} -with {-text Save -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
         value IMAGESPEC
