@@ -487,8 +487,8 @@ Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cach
 |---|---|
 | `-radius PX` | In window pixels at each zoom. Default 8. |
 | `-targets LIST` | `point`, `midpoint`, `nearest`, `crossing`, `center`, `corner`, `edgecenter`, `grid`, `guide`, `artboard`, `baseline`. Default: each of them. |
-| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. |
-| `-angles LIST` | The angles of `-smart angle`. Default `{0 45 90}` and the direction of the segment at the start point. |
+| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. Built in ztk#1273 (`src/draw/smartguide.zig`): each axis takes its smallest move, and a target on an item other than `nearest` wins over a smart guide. |
+| `-angles LIST` | The angles of `-smart angle`, in degrees counterclockwise. Default `{0 45 90}`. |
 | `-from {X Y}` | The start point of a drag or a segment, for `angle`. |
 | `-box {X0 Y0 X1 Y1}` | Snap a moving box: each corner, each edge center, and the center try each target, and the best one wins. The result has `dx` and `dy`. |
 | `-tags EXPR`, `-layer NAME` | The filters of the targets. |

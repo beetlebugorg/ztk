@@ -1,0 +1,1 @@
+- **Smart guides of `CANVAS snap` (#1273):** `-smart {edge center gap size angle}` lines up a point or a moving box with the boxes of the items in the window: edges, centers, equal gaps in a row, the sizes of items from `-from`, and the angles of `-angles` through `-from`. The result has the lines of the feedback in `guides`.
