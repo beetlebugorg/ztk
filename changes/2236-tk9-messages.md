@@ -1,0 +1,1 @@
+- **The messages and the indexes of Tk 9 in Tcl 9 mode** (ztk#2236): a bad screen distance says `expected screen distance but got "X"`, a missing image or font says "does not exist", a listbox index takes `""`, `end-N`, and `A+B`, and `tk::endOfWord`, `tk::startOfCluster`, and the other word and cluster commands of Tk 9 exist. Tcl 8.6 mode keeps the texts of Tk 8.6.
