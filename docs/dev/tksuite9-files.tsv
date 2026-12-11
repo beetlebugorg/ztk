@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-11 at commit 685d3c7c, on Linux x86_64.
+# 2026-12-11 at commit e0f1b12f, on Linux x86_64.
 attribtable.test	16	5	11	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
@@ -26,7 +26,7 @@ config.test	242	27	0	215	0	ok
 cursor.test	100	84	0	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
-entry.test	304	251	20	33	0	ok
+entry.test	304	254	17	33	0	ok
 event.test	40	18	14	8	0	ok
 filebox.test	107	97	1	9	0	ok
 focus.test	58	25	0	33	0	ok
@@ -67,7 +67,7 @@ scale.test	208	187	3	18	0	ok
 scrollbar.test	168	129	8	31	0	ok
 select.test	111	95	0	16	0	ok
 send.test	77	16	1	60	0	ok
-spinbox.test	321	279	14	28	0	ok
+spinbox.test	321	282	11	28	0	ok
 systray.test	21	0	20	1	0	ok
 testutils.test	21	0	0	21	0	ok
 text.test	695	667	21	7	0	ok
@@ -85,7 +85,7 @@ unixFont.test	48	34	1	13	0	ok
 unixMenu.test	122	117	0	5	0	ok
 unixSelect.test	19	19	0	0	0	ok
 unixWm.test	283	206	5	72	0	ok
-util.test	12	8	4	0	0	ok
+util.test	12	12	0	0	0	ok
 visual.test	41	14	0	27	0	ok
 visual_bb.test	1	0	0	1	0	ok
 winButton.test	9	0	0	9	0	ok
@@ -116,7 +116,7 @@ ttk/scrollbar.test	12	6	3	3	0	ok
 ttk/spinbox.test	33	27	1	5	0	ok
 ttk/toggleswitch.test	23	0	23	0	0	ok
 ttk/treetags.test	32	21	11	0	0	ok
-ttk/treeview.test	1542	527	1014	1	0	ok
+ttk/treeview.test	1542	1339	202	1	0	ok
 ttk/ttk.test	110	84	26	0	0	ok
 ttk/validate.test	32	26	0	6	0	ok
 ttk/vsapi.test	3	0	0	3	0	ok

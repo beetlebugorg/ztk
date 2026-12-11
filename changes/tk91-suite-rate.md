@@ -1,0 +1,2 @@
+<!-- area: Compatibility -->
+- **The compatibility page and the home page give the pass rate of the Tk 9.1.0 suite beside the rate of Tk 8.6.16.** The rate of each suite is the tests that pass divided by the tests that apply. A test that real wish of the same release skips or fails does not apply. `tools/tksuite-wish91-tests.tsv` has the result of each test in real wish 9.1.0, and `tclsh tools/tksuite-bucket.tcl -tag core-9-1-0` gives the open tests of Tk 9.1.0 their buckets.

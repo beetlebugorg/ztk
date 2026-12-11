@@ -1,6 +1,15 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `ae569d6f`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `e0f1b12f`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,002 pass (93.6 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+
+| Suite | Tests | Apply | Pass | Pass rate |
+|---|--:|--:|--:|--:|
+| Tk 8.6.16 | 10,222 | 8,973 | 8,961 | 99.9 % |
+| Tk 9.1.0 | 12,159 | 10,683 | 10,002 | 93.6 % |
+
+The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
 A test is open when it applies and does not pass. Each open test is a bug, a missing feature, or a message that differs. [Differences from Tk](differences.md) gives the differences that a script can see, and the [Tcl compatibility of ztcl](https://beetlebug.org/ztcl/compatibility/) gives the results of the language. `tools/tksuite.tcl` runs the suite, `tools/tksuite-bucket.tcl` gives each test that does not pass its result with the rules of `tools/tksuite-buckets.tsv`, and `tclsh tools/tksuite-bucket.tcl --pages` writes this page and the chart of the home page.
 
@@ -165,14 +174,101 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `winSend.test` | Core, options, and send | 0 | 0 | 0 | 0 | 0 | - |
 | `winWm.test` | Window manager | 0 | 0 | 0 | 0 | 0 | - |
 
+## Tk 9.1.0
+
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `e0f1b12f`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,002 pass (93.6 %) and 681 are open.
+
+| Tests | Count | Share of all tests |
+|---|--:|--:|
+| All tests | 12,159 | 100.0 % |
+| Tests that apply | 10,683 | 87.9 % |
+| Pass | 10,002 | 82.3 % |
+| Open | 681 | 5.6 % |
+| Do not apply | 1,476 | 12.1 % |
+
+| Result | Tests |
+|---|--:|
+| Pass | 10,002 |
+| Bug | 413 |
+| Missing feature | 79 |
+| Message differs | 189 |
+| Tk internals | 637 |
+| Other platform | 559 |
+| Exact fonts | 129 |
+| Skipped by wish too | 151 |
+
+The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate first.
+
+| File | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
+|---|--:|--:|--:|--:|--:|--:|
+| `ttk/toggleswitch.test` | 23 | 0 | 6 | 17 | 0 | 0.0 % |
+| `systray.test` | 20 | 0 | 15 | 0 | 5 | 0.0 % |
+| `pkgconfig.test` | 9 | 0 | 6 | 3 | 0 | 0.0 % |
+| `attribtable.test` | 16 | 5 | 11 | 0 | 0 | 31.2 % |
+| `packgrid.test` | 18 | 10 | 0 | 0 | 8 | 55.6 % |
+| `event.test` | 32 | 18 | 14 | 0 | 0 | 56.2 % |
+| `imgSVGnano.test` | 26 | 15 | 4 | 0 | 7 | 57.7 % |
+| `fontchooser.test` | 19 | 12 | 7 | 0 | 0 | 63.2 % |
+| `imgPNG.test` | 11 | 7 | 4 | 0 | 0 | 63.6 % |
+| `ttk/treetags.test` | 32 | 21 | 8 | 0 | 3 | 65.6 % |
+| `ttk/scrollbar.test` | 9 | 6 | 3 | 0 | 0 | 66.7 % |
+| `busy.test` | 54 | 37 | 8 | 3 | 6 | 68.5 % |
+| `place.test` | 54 | 41 | 1 | 0 | 12 | 75.9 % |
+| `ttk/ttk.test` | 110 | 84 | 14 | 8 | 4 | 76.4 % |
+| `ttk/progressbar.test` | 20 | 16 | 1 | 3 | 0 | 80.0 % |
+| `ttk/image.test` | 5 | 4 | 0 | 0 | 1 | 80.0 % |
+| `ttk/treeview.test` | 1,541 | 1,339 | 173 | 9 | 20 | 86.9 % |
+| `canvMoveto.test` | 8 | 7 | 0 | 0 | 1 | 87.5 % |
+| `cluster.test` | 73 | 64 | 0 | 9 | 0 | 87.7 % |
+| `ttk/combobox.test` | 17 | 15 | 0 | 0 | 2 | 88.2 % |
+| `canvas.test` | 160 | 143 | 10 | 2 | 5 | 89.4 % |
+| `frame.test` | 186 | 168 | 5 | 8 | 5 | 90.3 % |
+| `ttk/labelframe.test` | 21 | 19 | 0 | 0 | 2 | 90.5 % |
+| `grid.test` | 202 | 183 | 5 | 0 | 14 | 90.6 % |
+| `canvImg.test` | 11 | 10 | 0 | 0 | 1 | 90.9 % |
+| `menuDraw.test` | 60 | 55 | 3 | 0 | 2 | 91.7 % |
+| `textImage.test` | 25 | 23 | 2 | 0 | 0 | 92.0 % |
+| `textTag.test` | 177 | 163 | 8 | 0 | 6 | 92.1 % |
+| `ttk/notebook.test` | 64 | 59 | 1 | 1 | 3 | 92.2 % |
+| `window.test` | 13 | 12 | 1 | 0 | 0 | 92.3 % |
+| `wm.test` | 261 | 241 | 1 | 0 | 19 | 92.3 % |
+| `message.test` | 53 | 49 | 1 | 0 | 3 | 92.5 % |
+| `visual.test` | 15 | 14 | 0 | 1 | 0 | 93.3 % |
+| `entry.test` | 271 | 254 | 7 | 8 | 2 | 93.7 % |
+| `safe.test` | 16 | 15 | 1 | 0 | 0 | 93.8 % |
+| `send.test` | 17 | 16 | 1 | 0 | 0 | 94.1 % |
+| `scrollbar.test` | 137 | 129 | 6 | 0 | 2 | 94.2 % |
+| `pack.test` | 198 | 187 | 3 | 0 | 8 | 94.4 % |
+| `bind.test` | 550 | 525 | 25 | 0 | 0 | 95.5 % |
+| `menubut.test` | 90 | 86 | 4 | 0 | 0 | 95.6 % |
+| `spinbox.test` | 293 | 282 | 9 | 0 | 2 | 96.2 % |
+| `ttk/spinbox.test` | 28 | 27 | 1 | 0 | 0 | 96.4 % |
+| `button.test` | 400 | 386 | 4 | 7 | 3 | 96.5 % |
+| `canvText.test` | 88 | 85 | 1 | 0 | 2 | 96.6 % |
+| `listbox.test` | 344 | 333 | 6 | 0 | 5 | 96.8 % |
+| `font.test` | 254 | 246 | 1 | 0 | 7 | 96.9 % |
+| `panedwindow.test` | 425 | 412 | 4 | 0 | 9 | 96.9 % |
+| `text.test` | 688 | 667 | 5 | 0 | 16 | 96.9 % |
+| `textDisp.test` | 394 | 382 | 12 | 0 | 0 | 97.0 % |
+| `unixFont.test` | 35 | 34 | 1 | 0 | 0 | 97.1 % |
+| `unixWm.test` | 211 | 206 | 5 | 0 | 0 | 97.6 % |
+| `option.test` | 105 | 103 | 2 | 0 | 0 | 98.1 % |
+| `imgBmap.test` | 60 | 59 | 0 | 0 | 1 | 98.3 % |
+| `scale.test` | 190 | 187 | 1 | 0 | 2 | 98.4 % |
+| `filebox.test` | 98 | 97 | 1 | 0 | 0 | 99.0 % |
+| `textWind.test` | 112 | 111 | 1 | 0 | 0 | 99.1 % |
+| `menu.test` | 544 | 543 | 0 | 0 | 1 | 99.8 % |
+
 ## Run the suite again
 
-The repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tag `core-8-6-16`. Then run the commands below. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv`, and this page reads them there.
+The repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tags `core-8-6-16` and `core-9-1-0`. Then run the commands below. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite9-files.tsv`, and this page reads them there.
 
 ```sh
 tclsh tools/tksuite.tcl -j 8 -o docs/dev/tksuite-files.tsv -p docs/dev/tksuite-tests.tsv
+tclsh tools/tksuite.tcl -tag core-9-1-0 -j 8 -o docs/dev/tksuite9-files.tsv -p docs/dev/tksuite9-tests.tsv
 tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv
+tclsh tools/tksuite-bucket.tcl -tag core-9-1-0 -o docs/dev/tksuite9-open.tsv
 tclsh tools/tksuite-bucket.tcl --pages
 ```
 
-`docs/dev/tksuite-tests.tsv` has each test with its result, and `docs/dev/tksuite-open.tsv` gives each open test its bucket and a reason.
+`docs/dev/tksuite-tests.tsv` and `docs/dev/tksuite9-tests.tsv` have each test with its result, and `docs/dev/tksuite-open.tsv` and `docs/dev/tksuite9-open.tsv` give each open test its bucket and a reason.
