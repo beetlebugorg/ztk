@@ -412,6 +412,7 @@
        ["-activebackground", "activebackground", "Activebackground", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-activeborderwidth", "activeborderwidth", "Activeborderwidth", "?i32", "int64_t, set_activeborderwidth", "*int", "Option<i32>"],
        ["-activeforeground", "activeforeground", "Activeforeground", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-activerelief", "activerelief", "Activerelief", "?Relief", "int, set_activerelief", "Relief", "Option<Relief>"],
        ["-background", "background", "Background", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-borderwidth", "borderwidth", "Borderwidth", "?i32", "int64_t, set_borderwidth", "*int", "Option<i32>"],
        ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],

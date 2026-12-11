@@ -12,6 +12,7 @@ static ztk_go_bool ztk_go_menu_get_tearoff(ztk_ui *ui, ztk_widget w) { ztk_go_bo
 static ztk_go_str ztk_go_menu_get_activebackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_activebackground(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_menu_get_activeborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_menu_get_activeborderwidth(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_menu_get_activeforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_activeforeground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_menu_get_activerelief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_menu_get_activerelief(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_menu_get_background(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_background(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_menu_get_borderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_menu_get_borderwidth(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_menu_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_menu_get_cursor(ui, w, &r.p, &r.n); return r; }
@@ -37,6 +38,7 @@ type MenuOptions struct {
 	Activebackground   *string
 	Activeborderwidth  *int
 	Activeforeground   *string
+	Activerelief       Relief
 	Background         *string
 	Borderwidth        *int
 	Cursor             *string
@@ -76,6 +78,10 @@ func (o MenuOptions) c(u *App) *C.ztk_menu_options {
 	}
 	if o.Activeforeground != nil {
 		c.activeforeground = ps.str(*o.Activeforeground)
+	}
+	if i, ok := o.Activerelief.index(); ok {
+		c.set_activerelief = true
+		c.activerelief = C.int(i)
 	}
 	if o.Background != nil {
 		c.background = ps.str(*o.Background)
@@ -214,6 +220,18 @@ func (x Menu) GetActiveforeground() (string, error) {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetActiverelief gives the option activerelief (ztk_menu_get_activerelief).
+func (x Menu) GetActiverelief() (Relief, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_menu_get_activerelief(u.abi(), a)
+	err = u.check(r.rc)
+	return reliefOf(int(r.v)), err
 }
 
 // GetBackground gives the option background (ztk_menu_get_background).
