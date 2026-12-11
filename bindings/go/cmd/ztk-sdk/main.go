@@ -93,7 +93,7 @@ func main() {
 		return
 	}
 	fs := flag.NewFlagSet("ztk-sdk "+args[0], flag.ExitOnError)
-	version := fs.String("version", "", "the version of ztk, such as 1.0.0-beta.17")
+	version := fs.String("version", "", "the version of ztk, such as 1.0.0-beta.18")
 	shell := fs.String("shell", "sh", "the shell of env: sh or pwsh")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	fs.Parse(args[1:])
