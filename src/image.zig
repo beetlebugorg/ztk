@@ -18,6 +18,7 @@ const options = @import("options.zig");
 const App = @import("app.zig").App;
 const icon_mod = @import("icon.zig");
 const Value = ztcl.Value;
+const photo_list = @import("photo_list.zig");
 
 pub const Photo = struct {
     name: []u8,
@@ -40,6 +41,8 @@ pub const Photo = struct {
     format: []u8 = &.{},
     palette: []u8 = &.{},
     gamma: f64 = 1.0,
+    /// The option -metadata of Tk 9: a dict, owned.
+    metadata: []u8 = &.{},
     /// Counts up at each change of the pixels.
     version: u32 = 0,
     /// A number of this photo alone, so the image page of the atlas never
@@ -95,6 +98,7 @@ pub const Photo = struct {
         gpa.free(p.data);
         gpa.free(p.format);
         gpa.free(p.palette);
+        gpa.free(p.metadata);
     }
 
     /// Changes the size and keeps the pixels that fit. New pixels are clear.
@@ -245,6 +249,15 @@ pub fn cmdTestImages(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd
     const v = try it.str(argv[1]);
     test_types = @import("options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
     return Value.empty;
+}
+
+/// `::ztk::priv::photostringmatch data`: the match of the list format
+/// of Tk 9, as `testphotostringmatch` of tkTest.c gives it: the width and
+/// the height, or the error.
+pub fn cmdPhotoStringMatch(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::photostringmatch imageData");
+    const wh = (try photo_list.match(it, argv[1])) orelse return it.fail("", .{});
+    return ztcl.value.newList(it.alloc(), &.{ .{ .int = wh[0] }, .{ .int = wh[1] } });
 }
 
 fn checkTestOptions(it: *ztcl.Interp, args: []const Value) ztcl.Error!void {
@@ -1021,24 +1034,37 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         } else if (std.mem.eql(u8, name, "-palette")) {
             gpa.free(p.palette);
             p.palette = try gpa.dupe(u8, v);
+        } else if (std.mem.eql(u8, name, "-metadata")) {
+            try checkMetadata(it, args[k + 1]);
+            gpa.free(p.metadata);
+            p.metadata = try gpa.dupe(u8, v);
         } else unreachable;
     }
     // The options of an svg format are checked also with no data.
     _ = try svgOptions(it, format);
-    if (load != .none) try checkFormat(it, format, if (load == .file) .{ .file = p.file } else .data);
+    const tcl9 = it.tcl9();
+    if (tcl9 and load == .file and photo_list.isDefault(format)) return it.fail("-file option isn't supported for default images", .{});
+    if (load != .none and !(tcl9 and load == .data)) try checkFormat(it, format, if (load == .file) .{ .file = p.file } else .data);
     switch (load) {
         .none => {},
+        .data => if (tcl9) {
+            // Tk 9: the formats of files, then the list format.
+            const img = try stringImage9(app, it, .{ .str = p.data }, format);
+            pixelGpa(app).free(p.pixels);
+            p.pixels = img.pixels;
+            p.width = img.width;
+            p.height = img.height;
+        } else {
+            // -data is base64 text, or the bytes of the file as a binary
+            // string, as in Tk 8.6.
+            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data);
+        },
         .file => {
             // The file comes through `open`, so the file capability and
             // --root of the program apply, as for any file of the script.
             const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = p.file } };
             const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
             try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = p.file });
-        },
-        .data => {
-            // -data is base64 text, or the bytes of the file as a binary
-            // string, as in Tk 8.6.
-            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data);
         },
     }
     var w = if (p.set_w > 0) p.set_w else p.width;
@@ -1058,13 +1084,27 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
 /// first, then the table of ImgPhotoConfigureModel of tkImgPhoto.c, then -density of ztk.
 const photo_names = [_][]const u8{ "-data", "-format", "-file", "-gamma", "-height", "-palette", "-width", "-density" };
 
+/// The options of Tcl 9 mode: Tk 9 adds -metadata.
+const photo_names9 = [_][]const u8{ "-data", "-format", "-file", "-gamma", "-height", "-metadata", "-palette", "-width", "-density" };
+
+fn photoNames(it: *const ztcl.Interp) []const []const u8 {
+    return if (it.tcl9()) &photo_names9 else &photo_names;
+}
+
+/// The value of -metadata must be a dict (ImgPhotoConfigureModel of
+/// tkImgPhoto.c at core-9-1-0).
+fn checkMetadata(it: *ztcl.Interp, v: Value) ztcl.Error!void {
+    const words = it.list(v) catch return it.fail("value for \"-metadata\" not a dict", .{});
+    if (words.len % 2 != 0) return it.fail("value for \"-metadata\" not a dict", .{});
+}
+
 /// The full name of a photo option from a unique prefix, as
 /// Tk_ConfigureWidget takes it, with Tk's message for a name it does not
 /// know. -data and -format win a prefix, as the first scan of
 /// ImgPhotoConfigureModel gives them.
 fn photoOption(it: *ztcl.Interp, given: []const u8) ztcl.Error![]const u8 {
-    for (photo_names) |n| if (std.mem.eql(u8, n, given)) return n;
-    if (given.len > 1) for (photo_names) |n| if (std.mem.startsWith(u8, n, given)) return n;
+    for (photoNames(it)) |n| if (std.mem.eql(u8, n, given)) return n;
+    if (given.len > 1) for (photoNames(it)) |n| if (std.mem.startsWith(u8, n, given)) return n;
     return it.fail("unknown option \"{s}\"", .{given});
 }
 
@@ -1086,6 +1126,7 @@ fn photoCget(it: *ztcl.Interp, p: *Photo, given: []const u8) ztcl.Error!Value {
     if (std.mem.eql(u8, name, "-density")) return .{ .int = p.density };
     if (std.mem.eql(u8, name, "-format")) return .{ .str = try a.dupe(u8, p.format) };
     if (std.mem.eql(u8, name, "-palette")) return .{ .str = try a.dupe(u8, p.palette) };
+    if (std.mem.eql(u8, name, "-metadata")) return .{ .str = try a.dupe(u8, p.metadata) };
     if (std.mem.eql(u8, name, "-gamma")) {
         // Tcl_PrintDouble: a whole number keeps its ".0".
         if (p.gamma == @trunc(p.gamma) and @abs(p.gamma) < 1e15) return .{ .str = try std.fmt.allocPrint(a, "{d}.0", .{p.gamma}) };
@@ -1107,6 +1148,8 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} redither\"", .{name});
         return Value.empty;
     }
+    if (std.mem.eql(u8, sub, "transparency") and it.tcl9()) return transparency9(app, it, p, name, argv);
+    if (std.mem.eql(u8, sub, "put") and it.tcl9()) return put9(app, it, p, name, argv);
     if (std.mem.eql(u8, sub, "transparency")) {
         if (argv.len < 3) return it.fail("wrong # args: should be \"{s} transparency option ?arg ...?\"", .{name});
         const op = try pick(it, try it.str(argv[2]), &.{ "get", "set" }, "option");
@@ -1153,8 +1196,14 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
                 };
             } else if (std.mem.eql(u8, o, "-shrink")) {
                 shrink = true;
+            } else if (it.tcl9() and std.mem.eql(u8, o, "-metadata")) {
+                k += 1;
+                if (k >= argv.len) return it.fail("the \"-metadata\" option requires a value", .{});
+            } else if (it.tcl9()) {
+                return it.fail("unrecognized option \"{s}\": must be -format, -from, -metadata, -shrink, or -to", .{o});
             } else return it.fail("unrecognized option \"{s}\": must be -format, -from, -shrink, or -to", .{o});
         }
+        if (it.tcl9() and photo_list.isDefault(format)) return it.fail("-file option isn't supported for default images", .{});
         try checkFormat(it, format, .{ .file = try it.str(argv[2]) });
         const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
@@ -1200,9 +1249,11 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
     if (std.mem.eql(u8, sub, "configure")) {
         if (argv.len == 2) {
             // The 7 options of Tk; -density of ztk answers alone.
-            var out: [7]Value = undefined;
-            for (&out, photo_names[0..7]) |*o, n| o.* = try photoInfo(it, p, n);
-            return ztcl.value.newList(a, &out);
+            const names = photoNames(it);
+            var out: [8]Value = undefined;
+            const n_out = names.len - 1;
+            for (out[0..n_out], names[0..n_out]) |*o, n| o.* = try photoInfo(it, p, n);
+            return ztcl.value.newList(a, out[0..n_out]);
         }
         if (argv.len == 3) return photoInfo(it, p, try photoOption(it, try it.str(argv[2])));
         try configurePhoto(app, it, p, argv[2..]);
@@ -1210,6 +1261,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
     }
     if (std.mem.eql(u8, sub, "data")) return @import("photo_export.zig").data(it, p, name, argv[2..]);
     if (std.mem.eql(u8, sub, "write")) return @import("photo_export.zig").write(it, p, name, argv[2..]);
+    if (std.mem.eql(u8, sub, "get") and it.tcl9()) return get9(it, p, name, argv);
     if (std.mem.eql(u8, sub, "get")) {
         if (argv.len != 4) return it.fail("wrong # args: should be \"{s} get x y\"", .{name});
         const x = try it.int(argv[2]);
@@ -1318,6 +1370,178 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
     }
     if (std.mem.eql(u8, sub, "copy")) return copyPhoto(app, it, p, argv);
     unreachable;
+}
+
+/// The options of the subcommands of a photo in Tk 9 (optionNames of
+/// generic/tkImgPhoto.c at core-9-1-0).
+const sub_options9 = [_][]const u8{ "-alpha", "-background", "-compositingrule", "-format", "-from", "-grayscale", "-metadata", "-shrink", "-subsample", "-to", "-withalpha", "-zoom" };
+
+/// The option of Tk 9 that `word` names in full or by a unique start,
+/// as ParseSubcommandOptions of tkImgPhoto.c finds it, if `allowed` has
+/// it.
+fn subOption9(word: []const u8, allowed: []const []const u8) ?[]const u8 {
+    var hit: ?[]const u8 = null;
+    for (sub_options9) |n| if (std.mem.startsWith(u8, n, word)) {
+        if (hit != null) return null;
+        hit = n;
+    };
+    const h = hit orelse return null;
+    for (allowed) |a| if (std.mem.eql(u8, a, h)) return h;
+    return null;
+}
+
+/// The message of ParseSubcommandOptions for an option that the
+/// subcommand does not take.
+fn badSubOption9(it: *ztcl.Interp, word: []const u8, allowed: []const []const u8) ztcl.Error {
+    var msg: std.ArrayListUnmanaged(u8) = .empty;
+    const a = it.alloc();
+    try msg.print(a, "unrecognized option \"{s}\": must be ", .{word});
+    for (allowed, 0..) |n, i| {
+        if (i > 0) try msg.appendSlice(a, if (i + 1 == allowed.len) ", or " else ", ");
+        try msg.appendSlice(a, n);
+    }
+    return it.fail("{s}", .{msg.items});
+}
+
+/// The image of the data of `put` or `-data` in Tk 9, as
+/// MatchStringFormat of tkImgPhoto.c finds its format: the format of
+/// `-format`, else the formats of files, then the list format
+/// (photo_list.zig). The caller frees the pixels with `pixelGpa`.
+fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
+    if (format.len == 0 or photo_list.isDefault(format)) {
+        if (format.len > 0) return listImage(app, it, data, format);
+        const text = try it.str(data);
+        const bytes = try dataBytes(it, text);
+        // Data that a format of files knows by its start keeps the error
+        // of its reader.
+        const known = imagefile.gif.isGif(bytes) or imagefile.gif.ppmHeader(bytes) != null or std.mem.startsWith(u8, bytes, "\x89PNG");
+        if (known) return decodeImage(app, it, bytes, "", .data);
+        if (decodeImage(app, it, bytes, "", .data)) |img| return img else |e| if (e != error.TclError) return e;
+        return listImage(app, it, data, null);
+    }
+    try checkFormat(it, format, .data);
+    return decodeData(app, it, try it.str(data), format);
+}
+
+fn listImage(app: *App, it: *ztcl.Interp, data: Value, format: ?[]const u8) ztcl.Error!@import("render/renderer.zig").Image {
+    _ = (try photo_list.match(it, data)) orelse return it.fail("couldn't recognize image data", .{});
+    const r = try photo_list.read(it, pixelGpa(app), data, format);
+    return .{ .width = r.width, .height = r.height, .pixels = r.pixels };
+}
+
+/// `PHOTO put data ?-format f? ?-metadata m? ?-to x1 y1 ?x2 y2??` in
+/// Tk 9 (PHOTO_PUT of ImgPhotoCmd): the data goes at -to, and repeats
+/// to fill a region of 4 values. Its pixels replace those of the photo.
+fn put9(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []const Value) ztcl.Error!Value {
+    const allowed = [_][]const u8{ "-format", "-metadata", "-to" };
+    const wrong = "wrong # args: should be \"{s} put data ?-option value ...?\"";
+    var to: [4]i64 = .{ 0, 0, -1, -1 };
+    var format: []const u8 = "";
+    var data: ?Value = null;
+    var k: usize = 2;
+    while (k < argv.len) : (k += 1) {
+        const word = try it.str(argv[k]);
+        if (word.len == 0 or word[0] != '-') {
+            if (data != null) return it.fail(wrong, .{name});
+            data = argv[k];
+            continue;
+        }
+        const opt = subOption9(word, &allowed) orelse {
+            if (data != null) return badSubOption9(it, word, &allowed);
+            data = argv[k];
+            continue;
+        };
+        if (opt[1] == 't') {
+            // The values start with a digit, or '-' and a digit.
+            var vals: [4]i64 = undefined;
+            var n: usize = 0;
+            while (k + 1 < argv.len and n < 4) : (n += 1) {
+                const t = try it.str(argv[k + 1]);
+                const num = t.len > 0 and (std.ascii.isDigit(t[0]) or (t[0] == '-' and t.len > 1 and std.ascii.isDigit(t[1])));
+                if (!num) break;
+                vals[n] = try it.int(argv[k + 1]);
+                k += 1;
+            }
+            if (n == 0) return it.fail("the \"-to\" option requires one to four integer values", .{});
+            if (n == 1) vals[1] = vals[0];
+            if (n == 3) vals[3] = vals[2];
+            for (vals[0..@max(n, 2)]) |v| if (v < 0) return it.fail("value(s) for the -to option must be non-negative", .{});
+            to = if (n <= 2) .{ vals[0], vals[1], -1, -1 } else .{ @min(vals[0], vals[2]), @min(vals[1], vals[3]), @max(vals[0], vals[2]), @max(vals[1], vals[3]) };
+            continue;
+        }
+        if (k + 1 >= argv.len) return it.fail("the \"{s}\" option requires a value", .{opt});
+        k += 1;
+        if (opt[1] == 'f') format = try it.str(argv[k]);
+    }
+    const src = data orelse return it.fail(wrong, .{name});
+    const img = try stringImage9(app, it, src, format);
+    defer pixelGpa(app).free(img.pixels);
+    if (img.width == 0 or img.height == 0) return Value.empty;
+    if (to[2] < 0) {
+        to[2] = to[0] +| img.width;
+        to[3] = to[1] +| img.height;
+    }
+    const w = std.math.clamp(to[2] - to[0], 0, 8192);
+    const h = std.math.clamp(to[3] - to[1], 0, 8192);
+    const b: Block = .{ .pixels = img.pixels.ptr, .width = @intCast(img.width), .height = @intCast(img.height), .pitch = @intCast(img.width * 4), .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } };
+    putBlock(app, p, b, @intCast(std.math.clamp(to[0], -8192, 8192)), @intCast(std.math.clamp(to[1], -8192, 8192)), @intCast(w), @intCast(h), false) catch return error.OutOfMemory;
+    return Value.empty;
+}
+
+/// `PHOTO get x y ?-withalpha?` of Tk 9.
+fn get9(it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []const Value) ztcl.Error!Value {
+    const allowed = [_][]const u8{"-withalpha"};
+    const wrong = "wrong # args: should be \"{s} get x y ?-withalpha?\"";
+    if (argv.len < 4) return it.fail(wrong, .{name});
+    var alpha = false;
+    for (argv[4..]) |v| {
+        const word = try it.str(v);
+        if (word.len == 0 or word[0] != '-') return it.fail(wrong, .{name});
+        _ = subOption9(word, &allowed) orelse return badSubOption9(it, word, &allowed);
+        alpha = true;
+    }
+    const x = try it.int(argv[2]);
+    const y = try it.int(argv[3]);
+    if (x < 0 or y < 0 or x >= p.width or y >= p.height) return it.fail("{s} get: coordinates out of range", .{name});
+    const o = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4;
+    const px = p.pixels[o..][0..4];
+    const out = [4]Value{ .{ .int = px[0] }, .{ .int = px[1] }, .{ .int = px[2] }, .{ .int = px[3] } };
+    return ztcl.value.newList(it.alloc(), out[0..if (alpha) 4 else 3]);
+}
+
+/// `PHOTO transparency get x y ?-alpha?` and `PHOTO transparency set x
+/// y newVal ?-alpha?` of Tk 9: with -alpha, the alpha from 0 to 255; else
+/// a boolean that is true for a clear pixel.
+fn transparency9(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []const Value) ztcl.Error!Value {
+    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} transparency option ?arg ...?\"", .{name});
+    const op = try pick(it, try it.str(argv[2]), &.{ "get", "set" }, "option");
+    const set = op[0] == 's';
+    const base: usize = if (set) 6 else 5;
+    if (argv.len < base or argv.len > base + 1) return it.fail("wrong # args: should be \"{s} transparency {s}\"", .{ name, if (set) "set x y newVal ?-option?" else "get x y ?-option?" });
+    const x = try it.int(argv[3]);
+    const y = try it.int(argv[4]);
+    var alpha = false;
+    if (argv.len > base) {
+        const word = try it.str(argv[base]);
+        const allowed = [_][]const u8{"-alpha"};
+        if (word.len == 0 or word[0] != '-') return it.fail("unknown option \"{s}\": must be -alpha", .{word});
+        _ = subOption9(word, &allowed) orelse return badSubOption9(it, word, &allowed);
+        alpha = true;
+    }
+    if (x < 0 or y < 0 or x >= p.width or y >= p.height) return it.fail("{s} transparency {s}: coordinates out of range", .{ name, op });
+    const o = (@as(usize, @intCast(y)) * p.width + @as(usize, @intCast(x))) * 4;
+    if (!set) return if (alpha) .{ .int = p.pixels[o + 3] } else .{ .int = @intFromBool(p.pixels[o + 3] == 0) };
+    if (alpha) {
+        const v = try it.int(argv[5]);
+        if (v < 0 or v > 255) return it.fail("invalid alpha value \"{d}\": must be integer between 0 and 255", .{v});
+        p.pixels[o + 3] = @intCast(v);
+    } else {
+        const t = try it.str(argv[5]);
+        const on = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        p.pixels[o + 3] = if (on) 0 else 255;
+    }
+    changed(app, p);
+    return Value.empty;
 }
 
 /// A block of pixels of the C photo API (`Tk_PhotoPutBlock` of

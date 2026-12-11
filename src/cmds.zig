@@ -139,6 +139,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::photo", @import("photo_ops.zig").command);
     try it.register("ztk::priv::imageerror", @import("image.zig").cmdImageError);
     try it.register("ztk::priv::testimages", @import("image.zig").cmdTestImages);
+    try it.register("ztk::priv::photostringmatch", @import("image.zig").cmdPhotoStringMatch);
     try it.register("tk", wm.cmdTk);
     app.root = try widget.makeNode(app, &toplevel.root_class, ".", null);
     try toplevel.register(app);

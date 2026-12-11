@@ -266,6 +266,12 @@ proc tcltest::configure {args} {
 }
 proc tcltest::verbose {args} {}
 proc tcltest::DebugPuts {level string} {}
+# testphotostringmatch of tkTest.c of Tk 9: the match of the list
+# format of photo images.
+if {[package vsatisfies [info tclversion] 9-]} {
+    interp alias {} testphotostringmatch {} ::ztk::priv::photostringmatch
+}
+
 # constraints.tcl starts a second wish through a pipeline to test the
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.

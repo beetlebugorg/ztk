@@ -471,3 +471,41 @@ test "image: a delete of an import key leaves the image" {
         _ = try h.eval("image delete i1; namespace delete ns");
     }
 }
+
+test "photo: the list format, get -withalpha, and transparency -alpha of Tk 9.1 in Tcl 9.1 mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The expected texts are from tkImgListFormat.c and the tests of Tk 9.1.0.
+    try expectAll(&h, &.{
+        .{ "image create photo a -data {{snow@0.5 #A123} {{1 2 3 4} #fffefd#00}}; a data -format {default -colorformat rgba}", "{#fffafa80 #aa112233} {#01020304 #fffefd00}" },
+        .{ "a data -format {default -colorformat list} -from 0 0 1 1", "{{255 250 250 128}}" },
+        .{ "a data", "{#fffafa #aa1122} {#010203 #fffefd}" },
+        .{ "a get 1 0 -withalpha", "170 17 34 51" },
+        .{ "a transparency get 1 1 -alpha", "0" },
+        .{ "a transparency set 1 1 200 -alpha; a transparency get 1 1 -alpha", "200" },
+        .{ "image create photo b; b put red -to 0 0 3 2; list [image width b] [b get 2 1 -withalpha]", "3 {255 0 0 255}" },
+        .{ "b put {}; image width b", "3" },
+        .{ "llength [b configure]", "8" },
+        .{ "b configure -metadata {dpi 100}; b cget -metadata", "dpi 100" },
+        .{ "::ztk::priv::photostringmatch {{red blue} {red blue}}", "2 2" },
+    });
+    try expectErrors(&h, &.{
+        .{ "a data -format {default -bogus}", "bad format option \"-bogus\": must be -colorformat" },
+        .{ "a put yellow -format {default -colorformat rgb}", "bad format option \"-colorformat\": no options allowed" },
+        .{ "a data -format {default -colorformat tkcolor}", "bad color format \"tkcolor\": must be rgb, rgba, or list" },
+        .{ "a put {{white} {white white}}", "invalid row # 1: all rows must have the same number of elements" },
+        .{ "a put {{blue red} {green bogus}}", "invalid color name \"bogus\"" },
+        .{ "a put {{blue@0.5 blue@bogus}}", "invalid alpha suffix \"@bogus\": expected floating-point value" },
+        .{ "a put {{{0 1 2 3} {254 255 256}}}", "invalid color name \"254 255 256\"" },
+        .{ "a put {no real data} -format bogus", "image format \"bogus\" is not supported" },
+        .{ "a put yellow -from 0 0 1 1", "unrecognized option \"-from\": must be -format, -metadata, or -to" },
+        .{ "a get 0 0 -bogus", "unrecognized option \"-bogus\": must be -withalpha" },
+        .{ "a transparency set 0 0 256 -alpha", "invalid alpha value \"256\": must be integer between 0 and 255" },
+        .{ "a data -to", "unrecognized option \"-to\": must be -background, -format, -from, -grayscale, or -metadata" },
+        .{ "a write x.ppm -format default", "image file format \"default\" has no file writing capability" },
+        .{ "a read x.ppm -format default", "-file option isn't supported for default images" },
+        .{ "image create photo c -metadata {a}", "value for \"-metadata\" not a dict" },
+    });
+}
