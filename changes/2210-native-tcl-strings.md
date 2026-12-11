@@ -1,0 +1,1 @@
+The context menu of text in the macOS and Windows looks and the completion of the shell are native commands; the bindings of the menu are in `src/library/textmenu-mac.tcl` and `textmenu-win.tcl`, where a script can change them. No change of behavior.
