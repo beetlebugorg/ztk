@@ -222,6 +222,45 @@ test "headless: the clock of a test moves by the timeout, and the real clock sle
     try std.testing.expect(slept < 20_000 + 500_000);
 }
 
+test "headless: --exit-after-frames ends with a timer that sets itself again and draws nothing (ztk#2258)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .l -text idle; pack .l; proc tick {} { after 30000 tick }; tick");
+    h.app.max_frames = h.app.frames + 3;
+    h.app.startCapture();
+    const t0 = h.head.now_us;
+    try h.app.run();
+    try t.expect(h.app.frames >= h.app.max_frames.?);
+    // A frame each second of the virtual clock: the run ends in a few
+    // seconds of that clock, long before the timer of 30 s.
+    try t.expect(h.head.now_us - t0 <= 5 * 1_000_000);
+}
+
+test "headless: --screenshot with no count of frames ends after 60 s with no change (ztk#2258)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .l -text idle; pack .l; proc tick {} { after 1000 tick }; tick");
+    h.app.startCapture();
+    const t0 = h.head.now_us;
+    try h.app.run();
+    const ran = h.head.now_us - t0;
+    try t.expect(ran >= @import("../app.zig").App.capture_end_us);
+    try t.expect(ran <= @import("../app.zig").App.capture_end_us + 2 * 1_000_000);
+}
+
+test "headless: a capture run with a one-shot timer still runs the timer (ztk#749)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .l -text idle; pack .l; set ::done 0; after 5000 {set ::done 1}");
+    h.app.max_frames = h.app.frames + 20;
+    h.app.startCapture();
+    try h.app.run();
+    try t.expectEqualStrings("1", try h.eval("set ::done"));
+}
+
 /// The x of the first box of the scene with the fill #ff0000.
 fn redX(h: *Harness) !f32 {
     var out: std.Io.Writer.Allocating = .init(t.allocator);

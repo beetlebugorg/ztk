@@ -31,10 +31,10 @@ usage: ztk [flags] script.tcl [arguments]
   --observe[=ADDRESS]      serve the observe panel (ztk top) on a local socket of the user
   --cpu                    use the CPU renderer on Wayland
   --net POLICY             the network policy of socket: loopback (the default), any, or allow=LIST of hosts, ranges, and ports
-  --exit-after-frames N    exit with status 0 after N frames
-  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`
+  --exit-after-frames N    exit with status 0 after N frames; an idle window draws again after each second of the clock
+  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`; with no --exit-after-frames, the run ends after 60 s of the clock with no change
   --time MS               with --headless: draw the first frame, then move the clock to MS
-  --clock virtual|real    with --headless: the clock of the timers. virtual (the default) fires each timer at once; real waits, as for a sound device
+  --clock virtual|real    with --headless: the clock of the timers. real (the default) waits, as in a window; virtual (the default of --screenshot, --exit-after-frames, --time, and --mcp) fires each timer at once
   --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
   --touch                  with --headless: a touch screen (tk touchscreen gives 1)
   --fake-native ios|android  with --headless: fake native views in ztk::ios or ztk::android, for tests

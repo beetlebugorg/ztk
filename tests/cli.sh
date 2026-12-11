@@ -71,6 +71,20 @@ check "file, open, and source in --headless (#143)" "$($cap "$ztk" --headless "$
 printf 'ttk::progressbar .busy -mode indeterminate\npack .busy\n.busy start\n' >"$work/busy.tcl"
 perl -e 'alarm 20; exec @ARGV' $cap "$ztk" --headless --exit-after-frames 2 "$work/busy.tcl" >/dev/null 2>&1
 check "an indeterminate progressbar ends at --exit-after-frames (#142)" "$?" "0"
+printf 'wm geometry . 100x40\nlabel .l -text idle\npack .l\nproc tick {} { after 30000 tick }\ntick\n' >"$work/tick.tcl"
+perl -e 'alarm 20; exec @ARGV' $cap "$ztk" --headless --exit-after-frames 3 "$work/tick.tcl" >/dev/null 2>&1
+check "a timer that sets itself again ends at --exit-after-frames (ztk#2258)" "$?" "0"
+# Plain --headless follows the real clock: 2 s of a timer of 50 ms that
+# sets itself again use little CPU time; the virtual clock used a full CPU
+# (ztk#2258).
+printf 'proc tick {} { after 50 tick }\ntick\n' >"$work/idle.tcl"
+cpu="$(python3 -I -c '
+import resource, subprocess, sys
+try: subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
+except subprocess.TimeoutExpired: pass
+r = resource.getrusage(resource.RUSAGE_CHILDREN)
+print(int((r.ru_utime + r.ru_stime) * 1000))' "$ztk" --headless "$work/idle.tcl")"
+if [ "$cpu" -lt 1000 ]; then echo "ok: a headless timer sleeps: $cpu ms of CPU in 2 s (ztk#2258)"; else echo "FAIL: a headless timer used $cpu ms of CPU in 2 s (ztk#2258)"; fail=1; fi
 printf 'puts stderr E\nputs O\n' >"$work/stderr.tcl"
 check "puts stdout goes to stdout (#750)" "$($cap "$ztk" --headless "$work/stderr.tcl" 2>/dev/null)" "O"
 case "$($cap "$ztk" --headless "$work/stderr.tcl" 2>&1 >/dev/null)" in E*) echo "ok: puts stderr goes to stderr (#750)" ;; *) echo "FAIL: puts stderr is not on stderr"; fail=1 ;; esac

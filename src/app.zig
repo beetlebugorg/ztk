@@ -283,6 +283,18 @@ pub const App = struct {
     frames: u64 = 0,
     /// `run` returns after this count of frames.
     max_frames: ?u64 = null,
+    /// True for a capture run (`--exit-after-frames`, `--screenshot`): an
+    /// idle window draws a frame again after `idle_frame_us` on the clock
+    /// of the loop, so the count of frames grows also when only a timer
+    /// that draws nothing runs (ztk#2258).
+    capture: bool = false,
+    /// The clock of the loop at the last frame.
+    last_frame_us: i64 = 0,
+    /// The clock of the loop at the last frame that a change drew: a frame
+    /// of `capture` does not move it.
+    last_change_us: i64 = 0,
+    /// True while the next frame comes from `capture` only.
+    capture_frame: bool = false,
     /// Set from a signal handler (SIGTERM, SIGINT) of the `ztk` program:
     /// the loop ends as at the close of the last window.
     stop_signal: std.atomic.Value(bool) = .init(false),
@@ -1997,6 +2009,9 @@ pub const App = struct {
         app.no_slide = false;
         app.anim_more_us = now;
         app.frames += 1;
+        app.last_frame_us = app.loop.clock.now(app.loop.clock.ctx);
+        if (!app.capture_frame) app.last_change_us = app.last_frame_us;
+        app.capture_frame = false;
         if (app.dbg.trace.mask != 0) @import("debug.zig").frame(app, top, wall.*() - wall0);
         if (app.frames == 1) app.stats.first_frame_us = wall.*() - app.start_us;
         app.stats.frameDone(wall.*());
@@ -2476,7 +2491,9 @@ pub const App = struct {
             } else app.unhookThreads();
         }
         if (timeout == null and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
+        timeout = app.captureTimeout(timeout);
         app.platform.wait(timeout);
+        app.captureIdle();
         return app.passAll();
     }
 
@@ -2537,7 +2554,47 @@ pub const App = struct {
     pub fn shouldStop(app: *const App) bool {
         if (app.stop_signal.load(.acquire)) return true;
         if (app.max_frames) |m| if (app.frames >= m) return true;
+        // A capture with no count of frames ends when no change drew a
+        // frame for `capture_end_us` on the clock of the loop.
+        if (app.capture and app.max_frames == null and
+            app.loop.clock.now(app.loop.clock.ctx) - app.last_change_us >= capture_end_us) return true;
         return false;
+    }
+
+    /// The time on the clock of the loop after which a capture run draws
+    /// an idle window again.
+    pub const idle_frame_us: i64 = 1_000_000;
+    /// The time on the clock of the loop with no changed frame after which
+    /// a capture run with no count of frames (`--screenshot` only) ends.
+    pub const capture_end_us: i64 = 60 * 1_000_000;
+
+    /// Starts a capture run: the marks of the frames start at the clock
+    /// of the loop now.
+    pub fn startCapture(app: *App) void {
+        app.capture = true;
+        app.last_frame_us = app.loop.clock.now(app.loop.clock.ctx);
+        app.last_change_us = app.last_frame_us;
+    }
+
+    /// In a capture run, the wait of the loop ends at the next frame of
+    /// an idle window. Null stays null: with no timer, no frame can come.
+    fn captureTimeout(app: *App, timeout: ?i64) ?i64 {
+        const t = timeout orelse return null;
+        if (!app.capture) return t;
+        const left = idle_frame_us - (app.loop.clock.now(app.loop.clock.ctx) - app.last_frame_us);
+        return @min(t, @max(left, 0));
+    }
+
+    /// In a capture run, asks for a frame of each toplevel when no frame
+    /// came for `idle_frame_us` on the clock of the loop.
+    fn captureIdle(app: *App) void {
+        if (!app.capture or app.root == null) return;
+        if (app.loop.clock.now(app.loop.clock.ctx) - app.last_frame_us < idle_frame_us) return;
+        app.capture_frame = true;
+        app.last_frame_us = app.loop.clock.now(app.loop.clock.ctx);
+        const dirty: widget.Dirty = .{ .style = false, .measure = false, .layout = false, .paint = true };
+        app.root.?.invalidate(dirty);
+        for (app.tops.items) |t| if (t.alive()) t.invalidate(dirty);
     }
 
     pub fn run(app: *App) ztcl.Error!void {
