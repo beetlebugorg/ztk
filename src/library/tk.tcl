@@ -568,24 +568,28 @@ proc ::ztk::priv::tk_windowingsystem {args} {
     return [uplevel 1 [list ::ztk::priv::tk_core windowingsystem {*}$args]]
 }
 namespace eval ::tk {
-    # The map has the subcommands of Tk and of ztk. An -unknown handler
-    # for the names of ztk alone would give the error text of wish, but
-    # it stops the compact of the interpreter (ztcl#2140).
+    # The map has the subcommands of Tk, so the error of a wrong name
+    # lists them as wish does. The -unknown handler gives the
+    # subcommands of ztk alone.
     namespace ensemble create -command ::tk -map {
-        accessible {::ztk::priv::tk_core accessible}
-        appdata {::ztk::priv::tk_core appdata}
         appname ::ztk::priv::tk_appname
         busy ::ztk::priv::tk_busy
         caret ::ztk::priv::tk_caret
-        documents {::ztk::priv::tk_core documents}
         fontchooser ::ztk::priv::tk_fontchooser
         inactive ::ztk::priv::tk_inactive
-        insets {::ztk::priv::tk_core insets}
         scaling {::ztk::priv::tk_core scaling}
-        touchscreen {::ztk::priv::tk_core touchscreen}
         useinputmethods ::ztk::priv::tk_useinputmethods
         windowingsystem ::ztk::priv::tk_windowingsystem
+    } -unknown ::ztk::priv::tk_unknown
+}
+
+# The subcommands of ztk in `tk`: the command for a name, or an empty
+# list for the error of the ensemble.
+proc ::ztk::priv::tk_unknown {ens sub args} {
+    if {$sub in {accessible appdata documents insets touchscreen}} {
+        return [list ::ztk::priv::tk_core $sub]
     }
+    return {}
 }
 
 proc ::ztk::priv::tk_appname {args} {
@@ -1521,7 +1525,11 @@ proc ::ztk::priv::display::Get {s t} {
 proc ::ztk::priv::display::Lost {s} {
     variable ::ztk::priv::sel::owner
     variable ::ztk::priv::sel::lost
-    if {![info exists owner($s)]} {return {0 {}}}
+    if {![info exists owner($s)]} {
+        # Another app took CLIPBOARD from the clipboard of this one.
+        if {$s eq "CLIPBOARD"} {::ztk::priv::sel::clipboardLost}
+        return {0 {}}
+    }
     unset owner($s)
     if {[info exists lost($s)] && $lost($s) ne ""} {
         set cmd $lost($s)

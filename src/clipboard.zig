@@ -254,6 +254,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (app.clipboard.owned) if (app.clipboard.formatOf(typ)) |f| if (!eq(f, format))
                 return it.fail("format \"{s}\" does not match current format \"{s}\" for {s}", .{ format, f, typ });
             app.clipboard.appendFormat(gpa, typ, format, try it.str(argv[i])) catch return error.OutOfMemory;
+            claimShared(app);
             publish(app);
             return Value.empty;
         },
@@ -265,6 +266,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             takeClipboard(app);
             app.clipboard.clear(gpa);
+            claimShared(app);
             publish(app);
             return Value.empty;
         },
@@ -285,6 +287,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 if (o == 0) try checkWindow(app, it, v) else typ = v;
             }
             const data = (read(app, it.alloc(), typ) catch return error.OutOfMemory) orelse
+                (try readShared(app, it, typ)) orelse
                 return it.fail("CLIPBOARD selection doesn't exist or form \"{s}\" not defined", .{typ});
             return .{ .str = data };
         },
@@ -341,6 +344,46 @@ pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     return it.fail("bad call of ztk::priv::display {s}", .{sub});
 }
 
+/// The clipboard of an app is the selection CLIPBOARD of the shared
+/// display, as the clipboard window of Tk owns it: `clipboard append` and
+/// `clipboard clear` take it, and another app that takes it clears the
+/// data of this one (`::ztk::priv::display::Lost`).
+fn claimShared(app: *App) void {
+    const sh = app.shared_display orelse return;
+    sh.vt.own(sh.ctx, "CLIPBOARD") catch {};
+}
+
+/// The data of a type of the clipboard for another app. A format that is
+/// no text gives its words as hex numbers, as the selection of Tk gives
+/// them (`::ztk::priv::sel::Hex`).
+fn clipboardAnswer(app: *App, a: std.mem.Allocator, typ: []const u8) platform.SharedResult {
+    const none: platform.SharedResult = .{ .ok = false, .data = std.fmt.allocPrint(a, "CLIPBOARD selection doesn't exist or form \"{s}\" not defined", .{typ}) catch "", .code = "TK SELECTION NONE" };
+    if (!app.clipboard.owned or !app.clipboard.active) return none;
+    const data = (read(app, a, typ) catch return none) orelse return none;
+    const format = app.clipboard.formatOf(typ) orelse return .{ .ok = true, .data = data };
+    const texts = [_][]const u8{ "STRING", "UTF8_STRING", "TEXT", "COMPOUND_TEXT", "ATOM" };
+    for (texts) |t| if (eq(format, t)) return .{ .ok = true, .data = data };
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    var words = std.mem.tokenizeAny(u8, data, " \t\n\r");
+    var n: usize = 0;
+    while (words.next()) |w| : (n += 1) {
+        const x = std.fmt.parseInt(i64, w, 0) catch 0;
+        out.print(a, "0x{x} ", .{@as(u32, @truncate(@as(u64, @bitCast(x))))}) catch return none;
+    }
+    if (n == 0) return .{ .ok = true, .data = " " };
+    return .{ .ok = true, .data = out.items };
+}
+
+/// The data of a type of the clipboard of another app of the shared
+/// display, or null.
+fn readShared(app: *App, it: *ztcl.Interp, typ: []const u8) ztcl.Error!?[]const u8 {
+    if (app.clipboard.owned and app.clipboard.active) return null;
+    const sh = app.shared_display orelse return null;
+    const r = (sh.vt.get(sh.ctx, it.alloc(), "CLIPBOARD", typ) catch return null) orelse return null;
+    if (!r.ok) return null;
+    return r.data;
+}
+
 /// {0 VALUE} or {1 MESSAGE INFO CODE}.
 fn resultList(a: std.mem.Allocator, r: platform.SharedResult) !Value {
     if (r.ok) return ztcl.value.newList(a, &.{ .{ .int = 0 }, .{ .str = r.data } });
@@ -382,6 +425,9 @@ fn hostCall(app: *App, a: std.mem.Allocator, words: []const Value) platform.Shar
 
 fn hostGet(ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) platform.SharedResult {
     const app: *App = @ptrCast(@alignCast(ctx));
+    if (eq(sel, "CLIPBOARD") and (app.it.getVarOpt("::ztk::priv::sel::owner(CLIPBOARD)") catch null) == null) {
+        return clipboardAnswer(app, a, typ);
+    }
     return hostCall(app, a, &.{ .{ .str = "::ztk::priv::display::Get" }, .{ .str = sel }, .{ .str = typ } });
 }
 

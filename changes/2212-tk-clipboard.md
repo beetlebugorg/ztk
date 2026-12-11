@@ -1,0 +1,1 @@
+The error of a wrong subcommand of `tk` lists the subcommands of Tk, as `wish` does, and a unique short form of each works. On a shared headless display, the clipboard of an app is the selection CLIPBOARD of the display: another app reads each type of it, with a format that is no text as hex numbers, as in Tk.
