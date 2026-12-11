@@ -209,6 +209,9 @@ pub fn hasExtra(t: items.Type) bool {
     };
 }
 
+/// The place of an item: its chunk in the order and its layer.
+pub const Pos = packed struct(u32) { chunk: u24 = 0, layer: u8 = 0 };
+
 pub const ItemT = struct {
     id: u32,
     type: items.Type,
@@ -220,8 +223,10 @@ pub const ItemT = struct {
     /// The option texts and their parse, shared by the items with equal
     /// options (`styles.zig`).
     style: *styles_mod.Style,
-    /// The chunk of the item in `Data.order`.
-    chunk: u32 = 0,
+    /// The chunk of the item in `Data.order`, and the id of its layer
+    /// (`layers.zig`, 0 is `default`), in one word: the record stays at 72
+    /// bytes. So a canvas has at most 256 layers.
+    pos: Pos = .{},
     /// True only while `raise` or `lower` moves the item.
     moving: bool = false,
     /// The bounding box of `bbox` when `box_state` is `some`.
@@ -343,6 +348,8 @@ pub const Data = struct {
     /// Bottom first.
     /// The display order of the items (`order.zig`).
     order: order_mod.Order(ItemT) = .{},
+    /// The layers, from the first change of a layer (`layers.zig`).
+    layers: ?*@import("layers.zig").Set = null,
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
@@ -513,6 +520,7 @@ pub fn freePix(gpa: std.mem.Allocator, d: *Data) void {
 pub fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     const d = dataOf(w);
+    @import("layers.zig").deinit(w);
     var oi1 = d.order.iterator();
     while (oi1.next()) |it| {
         d.styles.release(gpa, it.style);

@@ -528,6 +528,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try configureItem(w, it, item, argv[end..]);
     try d.order.append(gpa, item);
     errdefer d.order.remove(gpa, item);
+    try @import("layers.zig").placeNew(w, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
     canvas.testDamage(w, item);

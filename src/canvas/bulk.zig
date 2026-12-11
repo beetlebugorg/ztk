@@ -99,6 +99,7 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         @memcpy(item.coords(), c);
         @import("extent.zig").markStale(w, item);
         try d.order.append(gpa, item);
+        try @import("layers.zig").placeNew(w, item);
         try d.store.bind(gpa, item);
         last_id = id;
     }

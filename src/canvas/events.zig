@@ -59,6 +59,8 @@ pub fn hits(w: *Widget, cx: f64, cy: f64, halo: f64, flags: HitFlags, gpa: std.m
         const st = effState(w, item);
         if (st == .hidden and !flags.hidden) continue;
         if (st == .disabled and !flags.disabled) continue;
+        // A locked layer: no pick and no events, but it draws.
+        if (!flags.disabled and @import("layers.zig").locked(w, item)) continue;
         if (item.type == .window) continue;
         const b = itemBox(w, item) orelse continue;
         if (cx < @as(f64, @floatFromInt(b[0])) - halo or cx > @as(f64, @floatFromInt(b[2])) + halo or cy < @as(f64, @floatFromInt(b[1])) - halo or cy > @as(f64, @floatFromInt(b[3])) + halo) continue;
@@ -106,6 +108,7 @@ fn pickNear(w: *Widget, cx: f64, cy: f64, reach: f64) ?*ItemT {
         } else all.next() orelse break;
         const st = effState(w, item);
         if (st == .hidden or st == .disabled) continue;
+        if (@import("layers.zig").locked(w, item)) continue;
         if (item.type == .window) continue;
         const b = itemBox(w, item) orelse continue;
         if (cx < @as(f64, @floatFromInt(b[0])) - reach or cx > @as(f64, @floatFromInt(b[2])) + reach or cy < @as(f64, @floatFromInt(b[1])) - reach or cy > @as(f64, @floatFromInt(b[3])) + reach) continue;
