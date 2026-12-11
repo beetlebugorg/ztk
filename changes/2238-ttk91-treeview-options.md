@@ -1,0 +1,1 @@
+- **ttk:** `ttk::treeview` has the options `-headingheight`, `-rowheight`, `-selecttype`, `-striped`, `-titlecolumns`, and `-titleitems` of Tk 9.1. With `--tcl 9.1`, `-selectmode` also accepts `single` and `multiple`, and a bad column index gives the message of Tk 9.1. ttk/treeview.test of Tk 9.1 now runs to its end.

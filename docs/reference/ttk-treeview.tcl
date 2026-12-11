@@ -113,7 +113,8 @@ command ttk::treeview {
             ttk::treeview .ttvdc -columns {a b c} -displaycolumns {c a}
             .ttvdc cget -displaycolumns
         } {c a}
-        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index zz} NONE
+        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index zz} NONE -tcl 8.6
+        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index "zz"} NONE -tcl 9.1
     }
     option -emptytext {
         value TEXT
@@ -129,6 +130,21 @@ command ttk::treeview {
             .ttvet cget -emptytext
         } {No files}
     }
+    option -headingheight {
+        value PIXELS
+        type pixels
+        default 0
+        dbname headingHeight
+        dbclass Height
+        summary {The height of the row of headings, or 0 for the height of the theme.}
+        description {A value above 0 sets the height of the row of headings in pixels.}
+        error {ttk::treeview .ttvhh2 -headingheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::treeview .ttvhh2 -headingheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        example {
+            ttk::treeview .ttvhh -headingheight 30
+            .ttvhh cget -headingheight
+        } 30
+    }
     option -height {
         look {2 4} -with {-columns size}
         value ROWS
@@ -143,7 +159,8 @@ command ttk::treeview {
             ttk::treeview .ttvhe2 -height 10
             expr {[winfo reqheight .ttvhe2] > [winfo reqheight .ttvhe]}
         } 1
-        error {ttk::treeview .ttvhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS}
+        error {ttk::treeview .ttvhe3 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::treeview .ttvhe3 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padding {
         look {{} 4 16} -with {-height 4 -columns size}
@@ -163,6 +180,21 @@ command ttk::treeview {
             expr {[winfo reqwidth .ttvpa2] > [winfo reqwidth .ttvpa]}
         } 1
     }
+    option -rowheight {
+        value PIXELS
+        type pixels
+        default 0
+        dbname rowHeight
+        dbclass Height
+        summary {The height of each row, or 0 for the height of the style.}
+        description {A value above 0 sets the height of each row in pixels, in place of the `-rowheight` of the style.}
+        error {ttk::treeview .ttvrh2 -rowheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {ttk::treeview .ttvrh2 -rowheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        example {
+            ttk::treeview .ttvrh -rowheight 40
+            .ttvrh cget -rowheight
+        } 40
+    }
     option -selectmode {
         value MODE
         type mode
@@ -174,11 +206,42 @@ command ttk::treeview {
         choice extended {The user can select more than one item, with Shift and Control.}
         choice browse {The user can select one item at a time.}
         choice none {The user cannot change the selection.}
+        choice single {The user can select one item at a time, as with `browse`.} -tcl 9.1
+        choice multiple {The user can select more than one item, as with `extended`.} -tcl 9.1
         example {
             ttk::treeview .ttvsm -selectmode browse
             .ttvsm cget -selectmode
         } browse
-        error {ttk::treeview .ttvsm2 -selectmode bogus} {bad selectmode "bogus": must be none, browse, or extended} {TCL LOOKUP INDEX selectmode bogus}
+        error {ttk::treeview .ttvsm2 -selectmode bogus} {bad selectmode "bogus": must be none, browse, or extended} {TCL LOOKUP INDEX selectmode bogus} -tcl 8.6
+        error {ttk::treeview .ttvsm2 -selectmode bogus} {bad selectmode "bogus": must be none, single, browse, extended, or multiple} {TCL LOOKUP INDEX selectmode bogus} -tcl 9.1
+    }
+    option -selecttype {
+        value TYPE
+        type word
+        default item
+        dbname selectType
+        dbclass SelectType
+        summary {Whether the user selects items or cells.}
+        description {`item` selects whole items. `cell` selects cells.}
+        error {ttk::treeview .ttvst2 -selecttype x} {bad selecttype "x": must be item or cell} {TCL LOOKUP INDEX selecttype x}
+        example {
+            ttk::treeview .ttvst -selecttype cell
+            .ttvst cget -selecttype
+        } cell
+    }
+    option -striped {
+        value BOOLEAN
+        type boolean
+        default 0
+        dbname striped
+        dbclass Striped
+        summary {Whether rows have stripes of two colors.}
+        description {A true value asks for the stripes of the style.}
+        error {ttk::treeview .ttvsp2 -striped x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
+        example {
+            ttk::treeview .ttvsp -striped 1
+            .ttvsp cget -striped
+        } 1
     }
     option -show {
         look {{tree headings} tree headings} -with {-height 4 -columns size}
@@ -229,6 +292,34 @@ command ttk::treeview {
             ttk::treeview .ttvtf -takefocus 0
             .ttvtf cget -takefocus
         } 0
+    }
+    option -titlecolumns {
+        value COUNT
+        type int
+        default 0
+        dbname titlecolumns
+        dbclass Titlecolumns
+        summary {The count of columns, from the tree column, that do not scroll in x.}
+        description {A count below 0 is an error.}
+        error {ttk::treeview .ttvtc2 -titlecolumns -1} {"#-1" is out of range} NONE
+        example {
+            ttk::treeview .ttvtc -titlecolumns 1
+            .ttvtc cget -titlecolumns
+        } 1
+    }
+    option -titleitems {
+        value COUNT
+        type int
+        default 0
+        dbname titleitems
+        dbclass Titleitems
+        summary {The count of top items that do not scroll in y.}
+        description {A count below 0 is an error.}
+        error {ttk::treeview .ttvti2 -titleitems -1} {"-1" is out of range} NONE
+        example {
+            ttk::treeview .ttvti -titleitems 2
+            .ttvti cget -titleitems
+        } 2
     }
     option -xscrollcommand {
         value PREFIX
@@ -326,7 +417,8 @@ command ttk::treeview {
             .ttvse set a size 5
             .ttvse set a
         } {size 5 date 2}
-        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index nocol} NONE
+        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index nocol} NONE -tcl 8.6
+        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index "nocol"} NONE -tcl 9.1
         error {ttk::treeview .ttvse3 -columns {a}; .ttvse3 insert {} end -id x; .ttvse3 set x #0} {Display column #0 cannot be set} NONE
     }
     subcommand children {
@@ -594,8 +686,10 @@ command ttk::treeview {
             ttk::treeview .ttvcl2 -columns {size}
             .ttvcl2 column #1 -id
         } size
-        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index nocol} NONE
-        error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index 7 out of bounds} {TTK TREE COLBOUND}
+        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index nocol} NONE -tcl 8.6
+        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index "nocol"} NONE -tcl 9.1
+        error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index 7 out of bounds} {TTK TREE COLBOUND} -tcl 8.6
+        error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index "7" out of bounds} {TTK TREE COLBOUND} -tcl 9.1
         error {ttk::treeview .ttvcl4 -columns {a}; .ttvcl4 column a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} NONE
     }
     subcommand heading {
@@ -811,7 +905,7 @@ command ttk::treeview {
         example {
             ttk::treeview .ttvcf3
             llength [.ttvcf3 configure]
-        } 13
+        } 19
         error {ttk::treeview .ttvcf4; .ttvcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::treeview .ttvcf5; .ttvcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

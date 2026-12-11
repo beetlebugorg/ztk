@@ -54,12 +54,14 @@ const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
 
-/// The options of `ttk::treeview`, in the order of `wish`, then `-emptytext`.
+/// The options of `ttk::treeview`, in the order of `wish`, then the
+/// options of Tk 9 (ttk_treeview.n of Tk 9.1, with the names of the
+/// database of its tests), then `-emptytext`.
 const specs = [_]Spec{
     s("-columns", "columns", "Columns", .string, ""),
     s("-displaycolumns", "displayColumns", "DisplayColumns", .string, "#all"),
     s("-show", "show", "Show", .string, "tree headings"),
-    .{ .name = "-selectmode", .db_name = "selectMode", .db_class = "SelectMode", .type = .word, .default = "extended", .words = &select_words, .allow_empty = false },
+    .{ .name = "-selectmode", .db_name = "selectMode", .db_class = "SelectMode", .type = .string, .default = "extended" },
     s("-height", "height", "Height", .pixels, "10"),
     s("-padding", "padding", "Pad", .string, ""),
     s("-xscrollcommand", "xScrollCommand", "ScrollCommand", .string, ""),
@@ -68,10 +70,19 @@ const specs = [_]Spec{
     s("-cursor", "cursor", "Cursor", .string, ""),
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
+    s("-headingheight", "headingHeight", "Height", .pixels, "0"),
+    s("-rowheight", "rowHeight", "Height", .pixels, "0"),
+    .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false },
+    s("-striped", "striped", "Striped", .boolean, "0"),
+    s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"),
+    s("-titleitems", "titleitems", "Titleitems", .int, "0"),
     s("-emptytext", "emptyText", "EmptyText", .string, ""),
 };
 
-const select_words = [_][]const u8{ "none", "browse", "extended" };
+/// The values of `-selectmode`: Tk 8.6 has the first three, and Tk 9
+/// adds `single` and `multiple`.
+const select_words = [_][]const u8{ "none", "browse", "extended", "single", "multiple" };
+const select_types = [_][]const u8{ "item", "cell" };
 
 /// The resize shape on the border of a heading and during a resize drag,
 /// so that a person finds the border that resizes a column.
@@ -273,6 +284,13 @@ fn rowsChanged(w: *Widget) void {
 // ---- The options of the widget ----
 
 /// The text of an option, or its default when the script did not set it.
+/// A distance option of the widget above 0, in pixels, or null.
+fn optPx(w: *const Widget, comptime name: []const u8) ?i32 {
+    const px = options.parsePixels(optText(w, name), w.app.scaling) orelse return null;
+    if (px <= 0) return null;
+    return @min(px, max_style_px);
+}
+
 fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
     const slot = options.get(w, name);
     if (slot.set) return slot.text;
@@ -294,9 +312,13 @@ fn hasWord(list: []const u8, word: []const u8) bool {
     return false;
 }
 
+/// The mode of `-selectmode`: 0 none, 1 one item (browse and single), 2
+/// more items (extended and multiple).
 fn selectMode(w: *const Widget) u8 {
-    const v = options.get(w, "-selectmode").value;
-    return if (v == .word) v.word else 2;
+    const t = optText(w, "-selectmode");
+    if (std.mem.eql(u8, t, "none")) return 0;
+    if (std.mem.eql(u8, t, "browse") or std.mem.eql(u8, t, "single")) return 1;
+    return 2;
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -305,7 +327,23 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     const d = data(w);
     for (changed) |i| {
         const name = specs[i].name;
-        if (std.mem.eql(u8, name, "-show")) {
+        if (std.mem.eql(u8, name, "-selectmode")) {
+            const t = optText(w, "-selectmode");
+            const n: usize = if (it.tcl9()) 5 else 3;
+            for (select_words[0..n]) |x| {
+                if (std.mem.eql(u8, x, t)) break;
+            } else {
+                if (it.tcl9()) return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, single, browse, extended, or multiple", .{t});
+                return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, browse, or extended", .{t});
+            }
+        } else if (std.mem.eql(u8, name, "-titlecolumns") or std.mem.eql(u8, name, "-titleitems")) {
+            const v = w.opts[i].value;
+            const n: i64 = if (v == .int) v.int else 0;
+            if (n < 0) {
+                if (name[6] == 'c') return it.fail("\"#{d}\" is out of range", .{n});
+                return it.fail("\"{d}\" is out of range", .{n});
+            }
+        } else if (std.mem.eql(u8, name, "-show")) {
             const words = try it.list(.{ .str = optText(w, "-show") });
             for (words) |v| {
                 const x = try it.str(v);
@@ -389,6 +427,12 @@ fn dataColumn(d: *const Data, t: []const u8) ?usize {
 /// message of GetColumn in generic/ttk/ttkTreeview.c: the index is out of
 /// bounds. Any other word is an invalid column index.
 fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
+    // Tk 9 quotes the index, and an empty index is out of bounds.
+    if (it.tcl9()) {
+        if (t.len == 0 or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false))
+            return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
+        return it.fail("Invalid column index \"{s}\"", .{t});
+    }
     if (std.fmt.parseInt(i64, t, 10)) |_| {
         return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
     } else |_| {}
@@ -457,6 +501,8 @@ fn indentOf(w: *Widget) i32 {
 }
 
 fn rowH(w: *Widget) i32 {
+    // `-rowheight` of the widget (Tk 9) comes before the style.
+    if (optPx(w, "-rowheight")) |h| return h;
     // Tk clamps a `-rowheight` under 1 to 1 (TreeviewInitialize and
     // TreeviewGetLayout of generic/ttk/ttkTreeview.c).
     if (dims(w).style_rowheight) |h| return @max(h, 1);
@@ -467,6 +513,7 @@ fn rowH(w: *Widget) i32 {
 
 fn headH(w: *Widget) i32 {
     if (!showHeadings(w)) return 0;
+    if (optPx(w, "-headingheight")) |h| return h;
     const st = headingStyle(w);
     return paint.lineHeight(w.app, st.font) + st.padding.top + st.padding.bottom;
 }

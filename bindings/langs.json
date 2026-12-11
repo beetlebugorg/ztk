@@ -948,6 +948,12 @@
        ["-cursor", "cursor", "Cursor", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-style", "style", "Style", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-class", "class_", "Class", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-headingheight", "headingheight", "Headingheight", "?i32", "int64_t, set_headingheight", "*int", "Option<i32>"],
+       ["-rowheight", "rowheight", "Rowheight", "?i32", "int64_t, set_rowheight", "*int", "Option<i32>"],
+       ["-selecttype", "selecttype", "Selecttype", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-striped", "striped", "Striped", "?bool", "bool, set_striped", "*bool", "Option<bool>"],
+       ["-titlecolumns", "titlecolumns", "Titlecolumns", "?i32", "int64_t, set_titlecolumns", "*int", "Option<i32>"],
+       ["-titleitems", "titleitems", "Titleitems", "?i32", "int64_t, set_titleitems", "*int", "Option<i32>"],
        ["-emptytext", "emptytext", "Emptytext", "?[]const u8", "const char *", "*string", "Option<String>"]
      ]},
     {"command": "ztk::terminal", "kind": "terminal", "type": "Terminal",
