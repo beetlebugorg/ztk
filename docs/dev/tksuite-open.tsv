@@ -35,10 +35,10 @@ canvText.test	skip	canvText-6.6	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.7	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.8	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.9	1	fonts	the metrics of the fonts of an X server
-canvText.test	fail	canvText-17.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
+choosedir.test	blocked	*	6	bug	a difference from wish with no rule
 clipboard.test	fail	clipboard-6.2	1	bug	a difference from wish with no rule
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -393,18 +393,7 @@ font.test	skip	font-21.63	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.64	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.65	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.66	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-32.1	1	bug	a difference from wish with no rule
 font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
-fontchooser.test	skip	fontchooser-2.0	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-2.1	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-3.0	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-3.1	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-4.0	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-4.1	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-4.2	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-4.3	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-4.4	1	feature	a constraint that is false in ztk and true in wish
-fontchooser.test	skip	fontchooser-5.1	1	feature	a constraint that is false in ztk and true in wish
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -472,8 +461,6 @@ main.test	skip	main-2.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.2	1	feature	a second wish through a pipe
 main.test	skip	main-2.3	1	feature	a second wish through a pipe
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
-menu.test	fail	menu-16.19	1	bug	a difference from wish with no rule
-menu.test	fail	menu-32.9	1	bug	a difference from wish with no rule
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 menu.test	skip	menu-40.1	1	tcl	real wish skips it too
 menu.test	skip	menu-40.2	1	tcl	real wish skips it too
@@ -668,14 +655,7 @@ text.test	skip	text-15.1	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-17.2	1	fonts	the metrics of the fonts of an X server
 text.test	skip	text-21.2	1	platform	a constraint of Windows or Aqua
 text.test	skip	text-29.3	1	tcl	tcltest skips it in wish too
-textDisp.test	fail	textDisp-6.4	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-6.5	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-6.6	1	bug	a difference from wish with no rule
 textDisp.test	skip	textDisp-6.10	1	platform	a constraint of Windows or Aqua
-textDisp.test	fail	textDisp-8.12	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-9.11	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-17.10	1	bug	a difference from wish with no rule
-textDisp.test	fail	textDisp-19.11.22	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.2	1	bug	a difference from wish with no rule
 textDisp.test	fail	textDisp-29.2.3	1	bug	a difference from wish with no rule
@@ -1275,8 +1255,6 @@ wm.test	skip	wm-iconphoto-1.5.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-stackorder-5.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-ttk/combobox.test	fail	combobox-3	1	feature	a procedure of the library of Tk that ztk does not have
-ttk/combobox.test	fail	combobox-1890211	1	feature	a procedure of the library of Tk that ztk does not have
 ttk/scrollbar.test	skip	scrollbar-swapout-1	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-2	1	tcl	real wish skips it too
 ttk/scrollbar.test	skip	scrollbar-swapout-3	1	tcl	real wish skips it too
