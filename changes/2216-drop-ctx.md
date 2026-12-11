@@ -1,0 +1,1 @@
+A widget that is freed drops the timers and idle calls that it queued for itself, so a call such as the stretch of a ttk::treeview does not run after a destroy. This fixes a crash of the file dialog that ztk draws.

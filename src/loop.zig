@@ -176,6 +176,29 @@ pub const Loop = struct {
         return false;
     }
 
+    /// Drops each native timer and idle call whose context is `ctx`: the
+    /// App frees a dead widget at the end of the outermost callback, and a
+    /// call that a widget queued for itself (`addNativeIdle(f, w)`) must
+    /// not run on the freed memory after that.
+    pub fn dropCtx(l: *Loop, ctx: *anyopaque) void {
+        inline for (.{ &l.timers, &l.idles }) |list| {
+            var i: usize = 0;
+            while (i < list.items.len) {
+                const e = list.items[i];
+                if (e.native != null and e.ctx == ctx) {
+                    _ = list.orderedRemove(i);
+                } else i += 1;
+            }
+        }
+    }
+
+    /// True when a native timer or idle call has the context `ctx`.
+    pub fn hasCtx(l: *const Loop, ctx: *anyopaque) bool {
+        for (l.timers.items) |e| if (e.native != null and e.ctx == ctx) return true;
+        for (l.idles.items) |e| if (e.native != null and e.ctx == ctx) return true;
+        return false;
+    }
+
     /// Microseconds to the next timer. 0 when a timer is due or an idle
     /// entry exists. Null when no timer and no idle entry exists.
     pub fn nextTimeoutUs(l: *Loop) ?i64 {
