@@ -283,6 +283,9 @@ pub const App = struct {
     frames: u64 = 0,
     /// `run` returns after this count of frames.
     max_frames: ?u64 = null,
+    /// Set from a signal handler (SIGTERM, SIGINT) of the `ztk` program:
+    /// the loop ends as at the close of the last window.
+    stop_signal: std.atomic.Value(bool) = .init(false),
     /// A step of a wait for a backend that cannot block in a wait (the web
     /// build): it runs one frame of events and draws, and then gives the
     /// control to the host until its next frame. It returns false when the
@@ -411,6 +414,9 @@ pub const App = struct {
     hub_owned: bool = false,
     /// True while `exit` destroys the windows before the process ends.
     exiting: bool = false,
+    /// Called by `exit` before it destroys the windows: the `ztk` program
+    /// writes the picture of `--screenshot` while the windows exist.
+    before_exit: ?*const fn () void = null,
     /// The shortcuts of `ztk::hotkey`.
     hotkeys: @import("hotkey.zig").State = .{},
     /// The drop targets of `tkdnd::drop_target`.
@@ -2526,14 +2532,22 @@ pub const App = struct {
     }
 
     /// Runs passes until `.` is deleted, or until no work can come.
+    /// True when the loop must end: after the frames of `max_frames`, or
+    /// after a stop signal.
+    pub fn shouldStop(app: *const App) bool {
+        if (app.stop_signal.load(.acquire)) return true;
+        if (app.max_frames) |m| if (app.frames >= m) return true;
+        return false;
+    }
+
     pub fn run(app: *App) ztcl.Error!void {
         while (app.root != null) {
-            if (app.max_frames) |m| if (app.frames >= m) return;
+            if (app.shouldStop()) return;
             if (!app.platform.live and !app.canWaitStrong()) {
                 // Only weak caret timers are left. Draw the frames that are
                 // due now, with no wait. The virtual clock does not move.
                 while (try app.doOneEvent(false) and app.root != null) {
-                    if (app.max_frames) |m| if (app.frames >= m) return;
+                    if (app.shouldStop()) return;
                 }
                 return;
             }

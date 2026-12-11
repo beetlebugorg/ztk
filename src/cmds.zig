@@ -253,6 +253,7 @@ fn cmdExit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     // with its own code (window.test 2.9 and 2.11).
     if (!app.exiting) if (app.root) |root| if (root.alive()) {
         app.exiting = true;
+        if (app.before_exit) |b| b();
         widget.destroy(root);
     };
     f(@intCast(std.math.clamp(code, 0, 255)));

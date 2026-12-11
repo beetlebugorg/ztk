@@ -272,7 +272,7 @@ pub const Loop = struct {
             }
             // After `destroy .` the wait goes on, with the timers and the
             // files, as in Tk (window.test 2.12).
-            if (app.max_frames) |m| if (app.frames >= m) return false;
+            if (app.shouldStop()) return false;
             _ = app.maybeCompact();
             const worked = try app.doOneEvent(true);
             if (!worked and !app.canWait()) return switch (p) {
