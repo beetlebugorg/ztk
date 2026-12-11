@@ -71,7 +71,9 @@ body .live-demo .ld-bar .ld-icon { padding: 0; }
 .cl-group > summary { padding: 8px 12px; cursor: pointer; font-family: var(--sans); font-size: 15px; }
 .cl-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cl-group[open] > summary { border-bottom: 1px solid var(--line); }
-.cl-group > :not(summary) { margin-left: 12px; margin-right: 12px; }
+/* details.cl-group outranks the margin of .fm-fold p (panel.css), so the
+   entries keep their indent. */
+details.cl-group > :not(summary) { margin-left: 12px; margin-right: 12px; }
 .cl-area { font-weight: 600; }
 .cl-count { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; text-align: center; font-size: .85em; color: var(--text-3); }
 .cl-group time { font-size: .85em; color: var(--text-3); white-space: nowrap; }
