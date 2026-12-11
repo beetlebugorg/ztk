@@ -350,6 +350,7 @@ pub const AppKit = struct {
         .fileDialog = vFileDialog,
         .messageBox = vMessageBox,
         .colorDialog = vColorDialog,
+        .fontDialog = vFontDialog,
         .dragStart = vDragStart,
         .shareShow = vShareShow,
         .windowOrigin = vWindowOrigin,
@@ -781,6 +782,10 @@ pub const AppKit = struct {
 
     fn vColorDialog(_: *anyopaque, _: std.mem.Allocator, opts: *const plat.ColorDialog) ?@import("../../base/geom.zig").Color {
         return macdialog.colorDialog(opts);
+    }
+
+    fn vFontDialog(_: *anyopaque, gpa: std.mem.Allocator, opts: *const plat.FontDialog) ?plat.FontChoice {
+        return macdialog.fontDialog(gpa, opts);
     }
 
     fn vClipboardSet(ptr: *anyopaque, typ: []const u8, data: []const u8) void {

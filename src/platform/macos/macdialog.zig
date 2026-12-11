@@ -1,6 +1,7 @@
 //! The native dialogs of macOS: `NSOpenPanel` for an open and a folder,
 //! `NSSavePanel` for a save, `NSAlert` for `tk_messageBox`, and
-//! `NSColorPanel` for `tk_chooseColor`. The call blocks until the dialog
+//! `NSColorPanel` for `tk_chooseColor`, and `NSFontPanel` for `tk
+//! fontchooser show`. The call blocks until the dialog
 //! ends, as `tk_getOpenFile` needs. With a parent window, the panel is a
 //! sheet of it: `beginSheetModalForWindow:completionHandler:` starts it,
 //! `runModalForWindow:` runs until the completion handler stops the modal
@@ -284,6 +285,121 @@ pub fn colorDialog(opts: *const plat.ColorDialog) ?geom.Color {
         }
     };
     return .{ .r = comp.of(rgb, "redComponent"), .g = comp.of(rgb, "greenComponent"), .b = comp.of(rgb, "blueComponent") };
+}
+
+// ---- The font panel ----
+
+/// The state of the font panel while it runs: the font that the changes
+/// of the panel convert, one at a time, and the effects of the panel.
+var font_now: ?Id = null;
+var font_underline = false;
+var font_strike = false;
+var font_changed = false;
+var font_target_class: ?Class = null;
+
+/// `changeFont:` of the target: the font manager converts the current
+/// font with the last change of the panel, so each change adds to the
+/// ones before it.
+fn onChangeFont(_: Id, _: Sel, sender: Id) callconv(.c) void {
+    const cur = font_now orelse return;
+    const next = objc.call(fn (Id, Sel, Id) callconv(.c) Id, sender, "convertFont:", .{cur});
+    if (next == cur) return;
+    _ = objc.call(fn (Id, Sel) callconv(.c) Id, next, "retain", .{});
+    objc.call(fn (Id, Sel) callconv(.c) void, cur, "release", .{});
+    font_now = next;
+    font_changed = true;
+}
+
+/// `changeAttributes:` of the target: the underline and the strikethrough
+/// of the effects of the panel.
+fn onChangeAttributes(_: Id, _: Sel, sender: Id) callconv(.c) void {
+    const NSNumber = objc.class("NSNumber").?;
+    const dict = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSMutableDictionary").?, "dictionary", .{});
+    const num = struct {
+        fn of(cls: Class, v: bool) Id {
+            return objc.call(fn (Class, Sel, isize) callconv(.c) Id, cls, "numberWithInteger:", .{@intFromBool(v)});
+        }
+    };
+    objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, dict, "setObject:forKey:", .{ num.of(NSNumber, font_underline), str("NSUnderline") });
+    objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, dict, "setObject:forKey:", .{ num.of(NSNumber, font_strike), str("NSStrikethrough") });
+    const out = objc.call(fn (Id, Sel, Id) callconv(.c) Id, sender, "convertAttributes:", .{dict});
+    const flag = struct {
+        fn of(d: Id, key: []const u8) bool {
+            const v = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, d, "objectForKey:", .{str(key)}) orelse return false;
+            return objc.call(fn (Id, Sel) callconv(.c) isize, v, "integerValue", .{}) != 0;
+        }
+    };
+    const u = flag.of(out, "NSUnderline");
+    const k = flag.of(out, "NSStrikethrough");
+    if (u != font_underline or k != font_strike) font_changed = true;
+    font_underline = u;
+    font_strike = k;
+}
+
+fn fontTarget() Id {
+    const cls = font_target_class orelse blk: {
+        const b = objc.ClassBuilder.begin("NSObject", "ZtkFontPanelTarget").?;
+        b.method("changeFont:", @ptrCast(&onChangeFont), "v@:@");
+        b.method("changeAttributes:", @ptrCast(&onChangeAttributes), "v@:@");
+        const c = b.finish();
+        font_target_class = c;
+        break :blk c;
+    };
+    return objc.call(fn (Id, Sel) callconv(.c) Id, objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{}), "init", .{});
+}
+
+/// NSBoldFontMask and NSItalicFontMask of NSFontManager.
+const bold_mask: usize = 2;
+const italic_mask: usize = 1;
+
+/// Runs the shared font panel as a modal window until it closes, and
+/// gives its font. The panel of macOS has no Cancel: a close after a
+/// change gives the font, and a close with no change gives null.
+pub fn fontDialog(gpa: std.mem.Allocator, opts: *const plat.FontDialog) ?plat.FontChoice {
+    const pool = objc.Pool.push();
+    defer pool.pop();
+    const mgr = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSFontManager").?, "sharedFontManager", .{});
+    const ini = opts.initial;
+    const size: f64 = @floatFromInt(ini.size);
+    var traits: usize = 0;
+    if (ini.bold) traits |= bold_mask;
+    if (ini.italic) traits |= italic_mask;
+    const first = objc.call(fn (Id, Sel, Id, usize, isize, f64) callconv(.c) ?Id, mgr, "fontWithFamily:traits:weight:size:", .{ str(ini.family), traits, 5, size }) orelse
+        objc.call(fn (Class, Sel, f64) callconv(.c) Id, objc.class("NSFont").?, "systemFontOfSize:", .{size});
+    font_now = objc.call(fn (Id, Sel) callconv(.c) Id, first, "retain", .{});
+    font_underline = ini.underline;
+    font_strike = ini.overstrike;
+    font_changed = false;
+    defer {
+        if (font_now) |f| objc.call(fn (Id, Sel) callconv(.c) void, f, "release", .{});
+        font_now = null;
+    }
+    const target = fontTarget();
+    defer objc.call(fn (Id, Sel) callconv(.c) void, target, "release", .{});
+    objc.call(fn (Id, Sel, ?Id) callconv(.c) void, mgr, "setTarget:", .{target});
+    defer objc.call(fn (Id, Sel, ?Id) callconv(.c) void, mgr, "setTarget:", .{null});
+    objc.call(fn (Id, Sel, Id, bool) callconv(.c) void, mgr, "setSelectedFont:isMultiple:", .{ first, false });
+    const panel = objc.call(fn (Id, Sel, bool) callconv(.c) Id, mgr, "fontPanel:", .{true});
+    if (opts.title.len > 0) objc.call(fn (Id, Sel, Id) callconv(.c) void, panel, "setTitle:", .{str(opts.title)});
+    close_block = .{ .isa = &_NSConcreteGlobalBlock, .flags = block_is_global, .reserved = 0, .invoke = onClose, .descriptor = &note_descriptor };
+    const center = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSNotificationCenter").?, "defaultCenter", .{});
+    const observer = objc.call(fn (Id, Sel, Id, Id, ?Id, *const NoteBlock) callconv(.c) Id, center, "addObserverForName:object:queue:usingBlock:", .{ str("NSWindowWillCloseNotification"), panel, null, &close_block });
+    defer objc.call(fn (Id, Sel, Id) callconv(.c) void, center, "removeObserver:", .{observer});
+    objc.call(fn (Id, Sel, ?Id) callconv(.c) void, panel, "makeKeyAndOrderFront:", .{null});
+    _ = objc.call(fn (Id, Sel, Id) callconv(.c) isize, nsapp.get(), "runModalForWindow:", .{panel});
+    if (!font_changed) return null;
+    const f = font_now.?;
+    const family = objc.call(fn (Id, Sel) callconv(.c) ?Id, f, "familyName", .{}) orelse return null;
+    const got = objc.call(fn (Id, Sel, Id) callconv(.c) usize, mgr, "traitsOfFont:", .{f});
+    const pt = objc.call(fn (Id, Sel) callconv(.c) f64, f, "pointSize", .{});
+    return .{
+        .family = gpa.dupe(u8, objc.utf8(family)) catch return null,
+        .size = @intFromFloat(std.math.clamp(@round(pt), 1, 999)),
+        .bold = got & bold_mask != 0,
+        .italic = got & italic_mask != 0,
+        .underline = font_underline,
+        .overstrike = font_strike,
+    };
 }
 
 fn pathOf(gpa: std.mem.Allocator, url: Id) ?[]u8 {
