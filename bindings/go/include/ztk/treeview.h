@@ -29,6 +29,17 @@ typedef struct {
     const char *cursor;
     const char *style;
     const char *class_;
+    bool set_headingheight;
+    int64_t headingheight;
+    bool set_rowheight;
+    int64_t rowheight;
+    const char *selecttype;
+    bool set_striped;
+    bool striped;
+    bool set_titlecolumns;
+    int64_t titlecolumns;
+    bool set_titleitems;
+    int64_t titleitems;
     const char *emptytext;
 } ztk_treeview_options;
 
@@ -49,6 +60,12 @@ int ztk_treeview_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_
 int ztk_treeview_get_cursor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_treeview_get_style(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_treeview_get_class(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_treeview_get_headingheight(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_treeview_get_rowheight(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_treeview_get_selecttype(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_treeview_get_striped(ztk_ui *ui, ztk_widget w, bool *out);
+int ztk_treeview_get_titlecolumns(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_treeview_get_titleitems(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_treeview_get_emptytext(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 
 #ifdef __cplusplus

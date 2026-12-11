@@ -35,6 +35,17 @@ pub const ztk_treeview_options = extern struct {
     cursor: ?[*:0]const u8 = null,
     style: ?[*:0]const u8 = null,
     class_: ?[*:0]const u8 = null,
+    set_headingheight: bool = false,
+    headingheight: i64 = 0,
+    set_rowheight: bool = false,
+    rowheight: i64 = 0,
+    selecttype: ?[*:0]const u8 = null,
+    set_striped: bool = false,
+    striped: bool = false,
+    set_titlecolumns: bool = false,
+    titlecolumns: i64 = 0,
+    set_titleitems: bool = false,
+    titleitems: i64 = 0,
     emptytext: ?[*:0]const u8 = null,
 };
 
@@ -111,6 +122,42 @@ fn treeview_pairs(ui: *Ui, o: *const ztk_treeview_options, h: u64, buf: []Value)
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-class" };
         buf[n + 1] = .{ .str = std.mem.span(o.class_.?) };
+        n += 2;
+    }
+    if (o.set_headingheight) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-headingheight" };
+        buf[n + 1] = .{ .int = o.headingheight };
+        n += 2;
+    }
+    if (o.set_rowheight) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-rowheight" };
+        buf[n + 1] = .{ .int = o.rowheight };
+        n += 2;
+    }
+    if (o.selecttype != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-selecttype" };
+        buf[n + 1] = .{ .str = std.mem.span(o.selecttype.?) };
+        n += 2;
+    }
+    if (o.set_striped) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-striped" };
+        buf[n + 1] = .{ .int = @intFromBool(o.striped) };
+        n += 2;
+    }
+    if (o.set_titlecolumns) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-titlecolumns" };
+        buf[n + 1] = .{ .int = o.titlecolumns };
+        n += 2;
+    }
+    if (o.set_titleitems) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-titleitems" };
+        buf[n + 1] = .{ .int = o.titleitems };
         n += 2;
     }
     if (o.emptytext != null) {
@@ -222,6 +269,43 @@ export fn ztk_treeview_get_class(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
     const r = ui.cget(w, "-class") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_treeview_get_headingheight(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-headingheight") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_treeview_get_rowheight(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-rowheight") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_treeview_get_selecttype(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-selecttype") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_treeview_get_striped(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-striped") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    return 0;
+}
+
+export fn ztk_treeview_get_titlecolumns(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-titlecolumns") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_treeview_get_titleitems(ui: *Ui, w: u64, out: *i64) c_int {
+    const r = ui.cget(w, "-titleitems") catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch |e| return ui.fail(e);
     return 0;
 }
 

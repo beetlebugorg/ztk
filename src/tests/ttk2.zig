@@ -233,3 +233,19 @@ test "ttk: style gives the style of a widget in Tcl 9, and a pane at end is out 
     try h.it.setTclVersion(.v8_6);
     try t.expectEqualStrings("Slave index end out of bounds", try h.evalError(".pw pane end"));
 }
+
+test "ttk: a tree view takes the options of Tk 9.1 and checks the select mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -rowheight 40 -headingheight 30 -selecttype cell -striped 1 -titlecolumns 1 -titleitems 2 -selectmode multiple");
+    try t.expectEqualStrings("40 30 cell 1 1 2 multiple", try h.eval("lmap o {-rowheight -headingheight -selecttype -striped -titlecolumns -titleitems -selectmode} {.t cget $o}"));
+    try t.expectEqualStrings("bad selectmode \"x\": must be none, single, browse, extended, or multiple", try h.evalError(".t configure -selectmode x"));
+    try t.expectEqualStrings("\"-1\" is out of range", try h.evalError(".t configure -titleitems -1"));
+    try t.expectEqualStrings("Invalid column index \"zz\"", try h.evalError(".t column zz"));
+    _ = try h.eval(".t configure -selectmode extended");
+    try h.it.setTclVersion(.v8_6);
+    try t.expectEqualStrings("bad selectmode \"x\": must be none, browse, or extended", try h.evalError(".t configure -selectmode x"));
+    try t.expectEqualStrings("TCL LOOKUP INDEX selectmode x", try h.eval("catch {.t configure -selectmode x} m o; dict get $o -errorcode"));
+}

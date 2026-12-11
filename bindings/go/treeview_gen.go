@@ -20,6 +20,12 @@ static ztk_go_str ztk_go_treeview_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_
 static ztk_go_str ztk_go_treeview_get_cursor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_cursor(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_get_style(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_style(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_treeview_get_class(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_class(ui, w, &r.p, &r.n); return r; }
+static ztk_go_i64 ztk_go_treeview_get_headingheight(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_treeview_get_headingheight(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_treeview_get_rowheight(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_treeview_get_rowheight(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_treeview_get_selecttype(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_selecttype(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_treeview_get_striped(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_treeview_get_striped(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_treeview_get_titlecolumns(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_treeview_get_titlecolumns(ui, w, &r.v); return r; }
+static ztk_go_i64 ztk_go_treeview_get_titleitems(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_treeview_get_titleitems(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_treeview_get_emptytext(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_treeview_get_emptytext(ui, w, &r.p, &r.n); return r; }
 */
 import "C"
@@ -41,6 +47,12 @@ type TreeviewOptions struct {
 	Cursor         *string
 	Style          *string
 	Class          *string
+	Headingheight  *int
+	Rowheight      *int
+	Selecttype     *string
+	Striped        *bool
+	Titlecolumns   *int
+	Titleitems     *int
 	Emptytext      *string
 }
 
@@ -91,6 +103,29 @@ func (o TreeviewOptions) c(u *App) *C.ztk_treeview_options {
 	}
 	if o.Class != nil {
 		c.class_ = ps.str(*o.Class)
+	}
+	if o.Headingheight != nil {
+		c.set_headingheight = true
+		c.headingheight = C.int64_t(*o.Headingheight)
+	}
+	if o.Rowheight != nil {
+		c.set_rowheight = true
+		c.rowheight = C.int64_t(*o.Rowheight)
+	}
+	if o.Selecttype != nil {
+		c.selecttype = ps.str(*o.Selecttype)
+	}
+	if o.Striped != nil {
+		c.set_striped = true
+		c.striped = C.bool(*o.Striped)
+	}
+	if o.Titlecolumns != nil {
+		c.set_titlecolumns = true
+		c.titlecolumns = C.int64_t(*o.Titlecolumns)
+	}
+	if o.Titleitems != nil {
+		c.set_titleitems = true
+		c.titleitems = C.int64_t(*o.Titleitems)
 	}
 	if o.Emptytext != nil {
 		c.emptytext = ps.str(*o.Emptytext)
@@ -300,6 +335,80 @@ func (x Treeview) GetClass() (string, error) {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetHeadingheight gives the option headingheight (ztk_treeview_get_headingheight).
+func (x Treeview) GetHeadingheight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_treeview_get_headingheight(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
+}
+
+// GetRowheight gives the option rowheight (ztk_treeview_get_rowheight).
+func (x Treeview) GetRowheight() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_treeview_get_rowheight(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
+}
+
+// GetSelecttype gives the option selecttype (ztk_treeview_get_selecttype).
+func (x Treeview) GetSelecttype() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_treeview_get_selecttype(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetStriped gives the option striped (ztk_treeview_get_striped).
+func (x Treeview) GetStriped() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	r := C.ztk_go_treeview_get_striped(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// GetTitlecolumns gives the option titlecolumns (ztk_treeview_get_titlecolumns).
+func (x Treeview) GetTitlecolumns() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_treeview_get_titlecolumns(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
+}
+
+// GetTitleitems gives the option titleitems (ztk_treeview_get_titleitems).
+func (x Treeview) GetTitleitems() (int, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_treeview_get_titleitems(u.abi(), a)
+	err = u.check(r.rc)
+	return int(r.v), err
 }
 
 // GetEmptytext gives the option emptytext (ztk_treeview_get_emptytext).

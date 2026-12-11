@@ -25,6 +25,12 @@ pub struct TreeviewOptions {
     pub cursor: Option<String>,
     pub style: Option<String>,
     pub class_: Option<String>,
+    pub headingheight: Option<i32>,
+    pub rowheight: Option<i32>,
+    pub selecttype: Option<String>,
+    pub striped: Option<bool>,
+    pub titlecolumns: Option<i32>,
+    pub titleitems: Option<i32>,
     pub emptytext: Option<String>,
 }
 
@@ -46,6 +52,17 @@ struct CTreeviewOptions {
     cursor: *const c_char,
     style: *const c_char,
     class_: *const c_char,
+    set_headingheight: bool,
+    headingheight: i64,
+    set_rowheight: bool,
+    rowheight: i64,
+    selecttype: *const c_char,
+    set_striped: bool,
+    striped: bool,
+    set_titlecolumns: bool,
+    titlecolumns: i64,
+    set_titleitems: bool,
+    titleitems: i64,
     emptytext: *const c_char,
 }
 
@@ -68,6 +85,17 @@ impl TreeviewOptions {
             cursor: keep.opt(&self.cursor),
             style: keep.opt(&self.style),
             class_: keep.opt(&self.class_),
+            set_headingheight: self.headingheight.is_some(),
+            headingheight: self.headingheight.map_or(0, i64::from),
+            set_rowheight: self.rowheight.is_some(),
+            rowheight: self.rowheight.map_or(0, i64::from),
+            selecttype: keep.opt(&self.selecttype),
+            set_striped: self.striped.is_some(),
+            striped: self.striped.unwrap_or(false),
+            set_titlecolumns: self.titlecolumns.is_some(),
+            titlecolumns: self.titlecolumns.map_or(0, i64::from),
+            set_titleitems: self.titleitems.is_some(),
+            titleitems: self.titleitems.map_or(0, i64::from),
             emptytext: keep.opt(&self.emptytext),
         }
     }
@@ -221,6 +249,61 @@ impl Treeview {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The option `headingheight` (`ztk_treeview_get_headingheight`).
+    pub fn get_headingheight(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_get_headingheight(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `rowheight` (`ztk_treeview_get_rowheight`).
+    pub fn get_rowheight(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_get_rowheight(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `selecttype` (`ztk_treeview_get_selecttype`).
+    pub fn get_selecttype(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_get_selecttype(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `striped` (`ztk_treeview_get_striped`).
+    pub fn get_striped(&self) -> Result<bool> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = false;
+        check(u, unsafe { ztk_treeview_get_striped(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `titlecolumns` (`ztk_treeview_get_titlecolumns`).
+    pub fn get_titlecolumns(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_get_titlecolumns(u, a, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The option `titleitems` (`ztk_treeview_get_titleitems`).
+    pub fn get_titleitems(&self) -> Result<i64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_get_titleitems(u, a, &mut out) })?;
+        Ok(out)
+    }
+
     /// The option `emptytext` (`ztk_treeview_get_emptytext`).
     pub fn get_emptytext(&self) -> Result<String> {
         let u = ui(&self.w);
@@ -247,5 +330,11 @@ extern "C" {
     fn ztk_treeview_get_cursor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_get_style(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_treeview_get_class(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_headingheight(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_treeview_get_rowheight(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_treeview_get_selecttype(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_get_striped(ui: *mut ZtkUi, w: u64, out: *mut bool) -> c_int;
+    fn ztk_treeview_get_titlecolumns(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
+    fn ztk_treeview_get_titleitems(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_treeview_get_emptytext(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }
