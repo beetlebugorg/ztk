@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-11 at commit 31c3eb56, on Linux x86_64.
+# 2026-12-11 at commit 5557aa25, on Linux x86_64.
 attribtable.test	16	5	11	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
@@ -33,7 +33,7 @@ focus.test	58	25	0	33	0	ok
 focusTcl.test	42	42	0	0	0	ok
 font.test	293	246	8	39	0	ok
 fontchooser.test	19	12	7	0	0	ok
-frame.test	207	186	0	21	0	ok
+frame.test	207	184	0	23	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	28	0	1	0	ok
@@ -64,7 +64,7 @@ raise.test	34	21	0	13	0	ok
 safe.test	16	15	1	0	0	ok
 safePrimarySelection.test	60	60	0	0	0	ok
 scale.test	208	188	2	18	0	ok
-scrollbar.test	168	132	5	31	0	ok
+scrollbar.test	168	137	0	31	0	ok
 select.test	111	95	0	16	0	ok
 send.test	77	16	1	60	0	ok
 spinbox.test	321	292	1	28	0	ok
@@ -81,7 +81,7 @@ textWind.test	112	111	1	0	0	ok
 tk.test	38	35	0	3	0	ok
 unixButton.test	12	6	0	6	0	ok
 unixEmbed.test	56	35	0	21	0	ok
-unixFont.test	48	34	1	13	0	ok
+unixFont.test	48	34	4	10	0	ok
 unixMenu.test	122	117	0	5	0	ok
 unixSelect.test	19	19	0	0	0	ok
 unixWm.test	283	206	5	72	0	ok
@@ -112,9 +112,9 @@ ttk/panedwindow.test	41	41	0	0	0	ok
 ttk/progressbar.test	20	16	4	0	0	ok
 ttk/radiobutton.test	10	10	0	0	0	ok
 ttk/scale.test	4	4	0	0	0	ok
-ttk/scrollbar.test	12	6	3	3	0	ok
+ttk/scrollbar.test	12	9	0	3	0	ok
 ttk/spinbox.test	33	27	1	5	0	ok
-ttk/toggleswitch.test	23	0	23	0	0	ok
+ttk/toggleswitch.test	23	23	0	0	0	ok
 ttk/treetags.test	32	32	0	0	0	ok
 ttk/treeview.test	1542	1484	57	1	0	ok
 ttk/ttk.test	110	100	10	0	0	ok
