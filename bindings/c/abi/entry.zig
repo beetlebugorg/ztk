@@ -55,6 +55,7 @@ pub const ztk_entry_options = extern struct {
     insertwidth: i64 = 0,
     invalidcommand: Ui.ValidateCallback = null,
     invalidcommand_data: ?*anyopaque = null,
+    locale: ?[*:0]const u8 = null,
     readonlybackground: ?[*:0]const u8 = null,
     set_relief: bool = false,
     relief: c_int = 0,
@@ -208,6 +209,12 @@ fn entry_pairs(ui: *Ui, o: *const ztk_entry_options, h: u64, buf: []Value) ztk.a
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-invalidcommand" };
         buf[n + 1] = try ui.callbackOf(ztk.Validate, o.invalidcommand, o.invalidcommand_data, h);
+        n += 2;
+    }
+    if (o.locale != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-locale" };
+        buf[n + 1] = .{ .str = std.mem.span(o.locale.?) };
         n += 2;
     }
     if (o.readonlybackground != null) {
@@ -438,6 +445,13 @@ export fn ztk_entry_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
 export fn ztk_entry_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
     out.* = parseInt(r) catch |e| return ui.fail(e);
+    return 0;
+}
+
+export fn ztk_entry_get_locale(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-locale") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
     return 0;
 }
 

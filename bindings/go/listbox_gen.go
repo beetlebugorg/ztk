@@ -24,6 +24,8 @@ static ztk_go_str ztk_go_listbox_get_highlightbackground(ztk_ui *ui, ztk_widget 
 static ztk_go_str ztk_go_listbox_get_highlightcolor(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_highlightcolor(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_listbox_get_highlightthickness(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_highlightthickness(ui, w, &r.v); return r; }
 static ztk_go_int ztk_go_listbox_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_justify(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_listbox_get_inactiveselectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_inactiveselectbackground(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_listbox_get_inactiveselectforeground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_inactiveselectforeground(ui, w, &r.p, &r.n); return r; }
 static ztk_go_int ztk_go_listbox_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_listbox_get_relief(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_listbox_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_listbox_get_selectbackground(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_listbox_get_selectborderwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_listbox_get_selectborderwidth(ui, w, &r.v); return r; }
@@ -41,32 +43,34 @@ type ListboxOptions struct {
 	// The height in lines.
 	Height *int
 	// The width in characters.
-	Width               *int
-	Selectmode          SelectMode
-	State               EditState
-	A11y                A11y
-	Activestyle         *string
-	Background          *string
-	Borderwidth         *int
-	Cursor              *string
-	Disabledforeground  *string
-	Exportselection     *bool
-	Font                *string
-	Foreground          *string
-	Highlightbackground *string
-	Highlightcolor      *string
-	Highlightthickness  *int
-	Justify             Justify
-	Relief              Relief
-	Selectbackground    *string
-	Selectborderwidth   *int
-	Selectforeground    *string
-	Setgrid             *bool
-	Takefocus           *string
-	Xscrollcommand      func(w Widget, first, last float64)
-	Yscrollcommand      func(w Widget, first, last float64)
-	Listvariable        *Var[string]
-	Emptytext           *string
+	Width                    *int
+	Selectmode               SelectMode
+	State                    EditState
+	A11y                     A11y
+	Activestyle              *string
+	Background               *string
+	Borderwidth              *int
+	Cursor                   *string
+	Disabledforeground       *string
+	Exportselection          *bool
+	Font                     *string
+	Foreground               *string
+	Highlightbackground      *string
+	Highlightcolor           *string
+	Highlightthickness       *int
+	Justify                  Justify
+	Inactiveselectbackground *string
+	Inactiveselectforeground *string
+	Relief                   Relief
+	Selectbackground         *string
+	Selectborderwidth        *int
+	Selectforeground         *string
+	Setgrid                  *bool
+	Takefocus                *string
+	Xscrollcommand           func(w Widget, first, last float64)
+	Yscrollcommand           func(w Widget, first, last float64)
+	Listvariable             *Var[string]
+	Emptytext                *string
 }
 
 func (o ListboxOptions) c(u *App) *C.ztk_listbox_options {
@@ -135,6 +139,12 @@ func (o ListboxOptions) c(u *App) *C.ztk_listbox_options {
 	if i, ok := o.Justify.index(); ok {
 		c.set_justify = true
 		c.justify = C.int(i)
+	}
+	if o.Inactiveselectbackground != nil {
+		c.inactiveselectbackground = ps.str(*o.Inactiveselectbackground)
+	}
+	if o.Inactiveselectforeground != nil {
+		c.inactiveselectforeground = ps.str(*o.Inactiveselectforeground)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
@@ -421,6 +431,34 @@ func (x Listbox) GetJustify() (Justify, error) {
 	r := C.ztk_go_listbox_get_justify(u.abi(), a)
 	err = u.check(r.rc)
 	return justifyOf(int(r.v)), err
+}
+
+// GetInactiveselectbackground gives the option inactiveselectbackground (ztk_listbox_get_inactiveselectbackground).
+func (x Listbox) GetInactiveselectbackground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_listbox_get_inactiveselectbackground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetInactiveselectforeground gives the option inactiveselectforeground (ztk_listbox_get_inactiveselectforeground).
+func (x Listbox) GetInactiveselectforeground() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_listbox_get_inactiveselectforeground(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_listbox_get_relief).

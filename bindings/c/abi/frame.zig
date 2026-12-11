@@ -46,6 +46,9 @@ pub const ztk_frame_options = extern struct {
     pady: i64 = 0,
     takefocus: ?[*:0]const u8 = null,
     visual: ?[*:0]const u8 = null,
+    backgroundimage: ?[*:0]const u8 = null,
+    set_tile: bool = false,
+    tile: bool = false,
 };
 
 fn frame_pairs(ui: *Ui, o: *const ztk_frame_options, h: u64, buf: []Value) ztk.abi.Error![]const Value {
@@ -145,6 +148,18 @@ fn frame_pairs(ui: *Ui, o: *const ztk_frame_options, h: u64, buf: []Value) ztk.a
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-visual" };
         buf[n + 1] = .{ .str = std.mem.span(o.visual.?) };
+        n += 2;
+    }
+    if (o.backgroundimage != null) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-backgroundimage" };
+        buf[n + 1] = .{ .str = std.mem.span(o.backgroundimage.?) };
+        n += 2;
+    }
+    if (o.set_tile) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-tile" };
+        buf[n + 1] = .{ .int = @intFromBool(o.tile) };
         n += 2;
     }
     return buf[0..n];
@@ -271,5 +286,18 @@ export fn ztk_frame_get_visual(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usi
     const r = ui.cget(w, "-visual") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_backgroundimage(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = ui.cget(w, "-backgroundimage") catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_frame_get_tile(ui: *Ui, w: u64, out: *bool) c_int {
+    const r = ui.cget(w, "-tile") catch |e| return ui.fail(e);
+    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
     return 0;
 }

@@ -27,6 +27,8 @@ static ztk_go_i64 ztk_go_toplevel_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i6
 static ztk_go_str ztk_go_toplevel_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_takefocus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_toplevel_get_visual(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_visual(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_toplevel_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_toplevel_get_width(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_toplevel_get_backgroundimage(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_toplevel_get_backgroundimage(ui, w, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_toplevel_get_tile(ztk_ui *ui, ztk_widget w) { ztk_go_bool r; r.rc = ztk_toplevel_get_tile(ui, w, &r.v); return r; }
 */
 import "C"
 
@@ -54,6 +56,8 @@ type ToplevelOptions struct {
 	Takefocus           *string
 	Visual              *string
 	Width               *int
+	Backgroundimage     *string
+	Tile                *bool
 }
 
 func (o ToplevelOptions) c(u *App) *C.ztk_toplevel_options {
@@ -131,6 +135,13 @@ func (o ToplevelOptions) c(u *App) *C.ztk_toplevel_options {
 	if o.Width != nil {
 		c.set_width = true
 		c.width = C.int64_t(*o.Width)
+	}
+	if o.Backgroundimage != nil {
+		c.backgroundimage = ps.str(*o.Backgroundimage)
+	}
+	if o.Tile != nil {
+		c.set_tile = true
+		c.tile = C.bool(*o.Tile)
 	}
 	return c
 }
@@ -421,4 +432,30 @@ func (x Toplevel) GetWidth() (int, error) {
 	r := C.ztk_go_toplevel_get_width(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// GetBackgroundimage gives the option backgroundimage (ztk_toplevel_get_backgroundimage).
+func (x Toplevel) GetBackgroundimage() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_toplevel_get_backgroundimage(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetTile gives the option tile (ztk_toplevel_get_tile).
+func (x Toplevel) GetTile() (bool, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return false, err
+	}
+	r := C.ztk_go_toplevel_get_tile(u.abi(), a)
+	err = u.check(r.rc)
+	return bool(r.v), err
 }

@@ -71,6 +71,7 @@ typedef struct {
     int64_t insertwidth;
     ztk_validate_callback invalidcommand;
     void *invalidcommand_data;
+    const char *locale;
     bool set_relief;
     int relief;
     const char *readonlybackground;
@@ -127,6 +128,7 @@ int ztk_spinbox_get_insertborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_spinbox_get_insertofftime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_spinbox_get_insertontime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_spinbox_get_insertwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_spinbox_get_locale(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_spinbox_get_relief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_spinbox_get_readonlybackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_spinbox_get_repeatdelay(ztk_ui *ui, ztk_widget w, int64_t *out);

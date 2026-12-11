@@ -28,6 +28,7 @@ static ztk_go_i64 ztk_go_entry_get_insertborderwidth(ztk_ui *ui, ztk_widget w) {
 static ztk_go_i64 ztk_go_entry_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertofftime(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_entry_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertontime(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_entry_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_entry_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_entry_get_locale(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_locale(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_entry_get_readonlybackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_readonlybackground(ui, w, &r.p, &r.n); return r; }
 static ztk_go_int ztk_go_entry_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_entry_get_relief(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_entry_get_selectbackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_entry_get_selectbackground(ui, w, &r.p, &r.n); return r; }
@@ -73,6 +74,7 @@ type EntryOptions struct {
 	Insertontime          *int
 	Insertwidth           *int
 	Invalidcommand        func(w Widget, v Validate) bool
+	Locale                *string
 	Readonlybackground    *string
 	Relief                Relief
 	Selectbackground      *string
@@ -174,6 +176,9 @@ func (o EntryOptions) c(u *App) *C.ztk_entry_options {
 	}
 	if o.Invalidcommand != nil {
 		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
+	}
+	if o.Locale != nil {
+		c.locale = ps.str(*o.Locale)
 	}
 	if o.Readonlybackground != nil {
 		c.readonlybackground = ps.str(*o.Readonlybackground)
@@ -521,6 +526,20 @@ func (x Entry) GetInsertwidth() (int, error) {
 	r := C.ztk_go_entry_get_insertwidth(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// GetLocale gives the option locale (ztk_entry_get_locale).
+func (x Entry) GetLocale() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_entry_get_locale(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetReadonlybackground gives the option readonlybackground (ztk_entry_get_readonlybackground).

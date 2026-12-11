@@ -32,6 +32,8 @@ pub struct ListboxOptions {
     pub highlightcolor: Option<String>,
     pub highlightthickness: Option<i32>,
     pub justify: Option<Justify>,
+    pub inactiveselectbackground: Option<String>,
+    pub inactiveselectforeground: Option<String>,
     pub relief: Option<Relief>,
     pub selectbackground: Option<String>,
     pub selectborderwidth: Option<i32>,
@@ -73,6 +75,8 @@ struct CListboxOptions {
     highlightthickness: i64,
     set_justify: bool,
     justify: c_int,
+    inactiveselectbackground: *const c_char,
+    inactiveselectforeground: *const c_char,
     set_relief: bool,
     relief: c_int,
     selectbackground: *const c_char,
@@ -121,6 +125,8 @@ impl ListboxOptions {
             highlightthickness: self.highlightthickness.map_or(0, i64::from),
             set_justify: self.justify.is_some(),
             justify: self.justify.map_or(0, |v| v.c()),
+            inactiveselectbackground: keep.opt(&self.inactiveselectbackground),
+            inactiveselectforeground: keep.opt(&self.inactiveselectforeground),
             set_relief: self.relief.is_some(),
             relief: self.relief.map_or(0, |v| v.c()),
             selectbackground: keep.opt(&self.selectbackground),
@@ -325,6 +331,26 @@ impl Listbox {
         Justify::from_c(out)
     }
 
+    /// The option `inactiveselectbackground` (`ztk_listbox_get_inactiveselectbackground`).
+    pub fn get_inactiveselectbackground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_listbox_get_inactiveselectbackground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `inactiveselectforeground` (`ztk_listbox_get_inactiveselectforeground`).
+    pub fn get_inactiveselectforeground(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_listbox_get_inactiveselectforeground(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The option `relief` (`ztk_listbox_get_relief`).
     pub fn get_relief(&self) -> Result<Relief> {
         let u = ui(&self.w);
@@ -412,6 +438,8 @@ extern "C" {
     fn ztk_listbox_get_highlightcolor(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_listbox_get_highlightthickness(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_listbox_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
+    fn ztk_listbox_get_inactiveselectbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_listbox_get_inactiveselectforeground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_listbox_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_listbox_get_selectbackground(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_listbox_get_selectborderwidth(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;

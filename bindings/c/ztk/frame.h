@@ -39,6 +39,9 @@ typedef struct {
     int64_t pady;
     const char *takefocus;
     const char *visual;
+    const char *backgroundimage;
+    bool set_tile;
+    bool tile;
 } ztk_frame_options;
 
 /* Makes a frame under parent (0 for "."). opts may be NULL. */
@@ -62,6 +65,8 @@ int ztk_frame_get_padx(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_frame_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_frame_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_frame_get_visual(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_backgroundimage(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_frame_get_tile(ztk_ui *ui, ztk_widget w, bool *out);
 
 #ifdef __cplusplus
 }

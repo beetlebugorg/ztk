@@ -60,6 +60,7 @@ typedef struct {
     const char *insertunfocussed;
     bool set_insertwidth;
     int64_t insertwidth;
+    const char *locale;
     bool set_maxundo;
     int64_t maxundo;
     bool set_padx;
@@ -123,6 +124,7 @@ int ztk_text_get_insertofftime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_text_get_insertontime(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_text_get_insertunfocussed(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_text_get_insertwidth(ztk_ui *ui, ztk_widget w, int64_t *out);
+int ztk_text_get_locale(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_text_get_maxundo(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_text_get_padx(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_text_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);

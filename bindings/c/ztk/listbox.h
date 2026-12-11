@@ -43,6 +43,8 @@ typedef struct {
     int64_t highlightthickness;
     bool set_justify;
     int justify;
+    const char *inactiveselectbackground;
+    const char *inactiveselectforeground;
     bool set_relief;
     int relief;
     const char *selectbackground;
@@ -81,6 +83,8 @@ int ztk_listbox_get_highlightbackground(ztk_ui *ui, ztk_widget w, const char **o
 int ztk_listbox_get_highlightcolor(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_listbox_get_highlightthickness(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_listbox_get_justify(ztk_ui *ui, ztk_widget w, int *out);
+int ztk_listbox_get_inactiveselectbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_listbox_get_inactiveselectforeground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_listbox_get_relief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_listbox_get_selectbackground(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_listbox_get_selectborderwidth(ztk_ui *ui, ztk_widget w, int64_t *out);

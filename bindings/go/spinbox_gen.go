@@ -37,6 +37,7 @@ static ztk_go_i64 ztk_go_spinbox_get_insertborderwidth(ztk_ui *ui, ztk_widget w)
 static ztk_go_i64 ztk_go_spinbox_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertofftime(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_spinbox_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertontime(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_spinbox_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_spinbox_get_locale(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_locale(ui, w, &r.p, &r.n); return r; }
 static ztk_go_int ztk_go_spinbox_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_spinbox_get_relief(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_spinbox_get_readonlybackground(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_spinbox_get_readonlybackground(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_spinbox_get_repeatdelay(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_spinbox_get_repeatdelay(ui, w, &r.v); return r; }
@@ -94,6 +95,7 @@ type SpinboxOptions struct {
 	Insertontime          *int
 	Insertwidth           *int
 	Invalidcommand        func(w Widget, v Validate) bool
+	Locale                *string
 	Relief                Relief
 	Readonlybackground    *string
 	Repeatdelay           *int
@@ -232,6 +234,9 @@ func (o SpinboxOptions) c(u *App) *C.ztk_spinbox_options {
 	}
 	if o.Invalidcommand != nil {
 		c.invalidcommand, c.invalidcommand_data = u.validateCallback(o.Invalidcommand)
+	}
+	if o.Locale != nil {
+		c.locale = ps.str(*o.Locale)
 	}
 	if i, ok := o.Relief.index(); ok {
 		c.set_relief = true
@@ -698,6 +703,20 @@ func (x Spinbox) GetInsertwidth() (int, error) {
 	r := C.ztk_go_spinbox_get_insertwidth(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// GetLocale gives the option locale (ztk_spinbox_get_locale).
+func (x Spinbox) GetLocale() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_spinbox_get_locale(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetRelief gives the option relief (ztk_spinbox_get_relief).

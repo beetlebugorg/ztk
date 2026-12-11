@@ -32,6 +32,7 @@ static ztk_go_i64 ztk_go_text_get_insertofftime(ztk_ui *ui, ztk_widget w) { ztk_
 static ztk_go_i64 ztk_go_text_get_insertontime(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_text_get_insertontime(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_text_get_insertunfocussed(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_text_get_insertunfocussed(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_text_get_insertwidth(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_text_get_insertwidth(ui, w, &r.v); return r; }
+static ztk_go_str ztk_go_text_get_locale(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_text_get_locale(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_text_get_maxundo(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_text_get_maxundo(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_text_get_padx(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_text_get_padx(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_text_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_text_get_pady(ui, w, &r.v); return r; }
@@ -84,6 +85,7 @@ type TextOptions struct {
 	Insertontime             *int
 	Insertunfocussed         *string
 	Insertwidth              *int
+	Locale                   *string
 	Maxundo                  *int
 	Padx                     *int
 	Pady                     *int
@@ -202,6 +204,9 @@ func (o TextOptions) c(u *App) *C.ztk_text_options {
 	if o.Insertwidth != nil {
 		c.set_insertwidth = true
 		c.insertwidth = C.int64_t(*o.Insertwidth)
+	}
+	if o.Locale != nil {
+		c.locale = ps.str(*o.Locale)
 	}
 	if o.Maxundo != nil {
 		c.set_maxundo = true
@@ -624,6 +629,20 @@ func (x Text) GetInsertwidth() (int, error) {
 	r := C.ztk_go_text_get_insertwidth(u.abi(), a)
 	err = u.check(r.rc)
 	return int(r.v), err
+}
+
+// GetLocale gives the option locale (ztk_text_get_locale).
+func (x Text) GetLocale() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_text_get_locale(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
 }
 
 // GetMaxundo gives the option maxundo (ztk_text_get_maxundo).
