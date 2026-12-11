@@ -146,6 +146,7 @@ fn ceilWidth(dev: f32, scale: f32) i32 {
 pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     var r = if (needsBidi(text)) try shapeBidi(gpa, font, text) else try shapeLtr(gpa, font, text);
     if (font.tabular) tabulate(font, text, &r);
+    if (font.tracking != 0) track(font, &r);
     return r;
 }
 
@@ -182,6 +183,20 @@ pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
 /// next to it, so a number of one length has one width. A digit with a
 /// mark, a digit of a fallback face, and a run whose glyphs do not go
 /// from left to right stay as they are.
+/// `letter-spacing`: the space after each character (each cluster),
+/// also after the last one, as in CSS.
+fn track(font: *Font, r: *Run) void {
+    const step = font.tracking * font.scale;
+    var shift: f32 = 0;
+    for (r.glyphs, 0..) |*g, k| {
+        if (k > 0 and g.cluster != r.glyphs[k - 1].cluster) shift += step;
+        g.x += shift;
+    }
+    if (r.glyphs.len > 0) shift += step;
+    r.end_x += shift;
+    r.width = ceilWidth(r.end_x, font.scale);
+}
+
 fn tabulate(font: *Font, text: []const u8, r: *Run) void {
     const gs = r.glyphs;
     if (gs.len == 0) return;
@@ -694,6 +709,11 @@ fn put(fonts: *Fonts, font: *Font, text: []const u8, key: []const u8) !Run {
 }
 
 fn computeWidth(gpa: std.mem.Allocator, font: *Font, text: []const u8) i32 {
+    if (font.tracking != 0) {
+        var run = shape(gpa, font, text) catch return 0;
+        defer run.deinit(gpa);
+        return run.width;
+    }
     if (font.tabular and std.mem.indexOfAny(u8, text, "0123456789") != null) {
         var run = shape(gpa, font, text) catch return 0;
         defer run.deinit(gpa);

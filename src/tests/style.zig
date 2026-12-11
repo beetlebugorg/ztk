@@ -564,3 +564,46 @@ test "style: digits of changing text get one width, and font-variant-numeric set
     try t.expect(styleOf(&h, ".p").font.numeric == .tabular);
     try t.expect(styleOf(&h, ".s").font.numeric == .auto);
 }
+
+// ---- letter-spacing, line-height, and backdrop-filter (#755) ----
+
+test "style: letter-spacing widens a label by the space after each character" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Label.a { padding: 0; border-width: 0; } Label.b { padding: 0; border-width: 0; letter-spacing: 3px; } Label.c { padding: 0; border-width: 0; letter-spacing: 0.5em; font-size: 10px; }}");
+    _ = try h.eval("label .a -text Hello; label .b -text Hello; label .c -text Hello; ztk::class .a add a; ztk::class .b add b; ztk::class .c add c; pack .a .b .c; update");
+    const a = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .a"), 10);
+    const b = try std.fmt.parseInt(i32, try h.eval("winfo reqwidth .b"), 10);
+    try std.testing.expectEqual(a + 5 * 3, b);
+    try std.testing.expectEqual(@as(f32, 5), styleOf(&h, ".c").font.tracking);
+    // The children inherit it.
+    _ = try h.eval("ztk::style add {.sp { letter-spacing: 3px; }}; frame .f; ztk::class .f add sp; label .f.l -text x; pack .f .f.l; update");
+    try std.testing.expectEqual(@as(f32, 3), styleOf(&h, ".f.l").font.tracking);
+}
+
+test "style: line-height sets the height of each line of a label" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Label { padding: 0; border-width: 0; font-size: 10px; } Label.n { line-height: 2; } Label.p { line-height: 30px; } Label.q { line-height: 150%; }}");
+    _ = try h.eval("foreach w {n p q} { label .$w -text \"one\\ntwo\"; ztk::class .$w add $w; pack .$w }; update");
+    try std.testing.expectEqualStrings("40", try h.eval("winfo reqheight .n"));
+    try std.testing.expectEqualStrings("60", try h.eval("winfo reqheight .p"));
+    try std.testing.expectEqualStrings("30", try h.eval("winfo reqheight .q"));
+    // A factor stays a factor in a child with another font size.
+    _ = try h.eval("ztk::style add {Frame.k { line-height: 2; } Frame.k > Label { font-size: 20px; }}; frame .k; ztk::class .k add k; label .k.l -text x; pack .k .k.l; update");
+    try std.testing.expectEqualStrings("40", try h.eval("winfo reqheight .k.l"));
+}
+
+test "style: backdrop-filter blur is the popover material, with a note" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const d = try h.eval("set id [ztk::style add {Frame.glass { backdrop-filter: blur(12px); }}]; ztk::style diagnostics $id");
+    try std.testing.expect(std.mem.indexOf(u8, d, "popover") != null);
+    _ = try h.eval("frame .g; ztk::class .g add glass; pack .g; update");
+    try std.testing.expectEqual(@import("../scene.zig").Material.popover, styleOf(&h, ".g").backdrop);
+    try std.testing.expectEqualStrings("{1 {backdrop-filter: only blur() is supported}}", try h.eval("ztk::style diagnostics [ztk::style add {Frame { backdrop-filter: brightness(50%); }}]"));
+    try std.testing.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {Frame { backdrop-filter: none; letter-spacing: normal; line-height: 1.4; }}]"));
+}

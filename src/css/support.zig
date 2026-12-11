@@ -30,6 +30,24 @@ fn lengthKeywords(prop: parse.Prop) ?[]const []const u8 {
     };
 }
 
+/// `backdrop-filter`: `none`, or one `blur()`, which ztk draws with the
+/// material `popover` of the system. Each value gives a note.
+fn backdropFilter(value: []const Token) ?[]const u8 {
+    var fns: usize = 0;
+    var blur = false;
+    for (value) |t| switch (t) {
+        .function => |f| {
+            fns += 1;
+            blur = std.ascii.eqlIgnoreCase(f, "blur");
+            if (std.ascii.eqlIgnoreCase(f, "var")) return null;
+        },
+        .ident => |n| if (fns == 0 and (std.ascii.eqlIgnoreCase(n, "none") or std.ascii.eqlIgnoreCase(n, "inherit") or std.ascii.eqlIgnoreCase(n, "initial"))) return null,
+        else => {},
+    };
+    if (fns == 1 and blur) return "backdrop-filter: blur() is the material popover of the system (see backdrop); a backend with no materials draws the background";
+    return "backdrop-filter: only blur() is supported";
+}
+
 /// True when the flex and grid layout take the property in percent of
 /// the content box of the container.
 fn percentOk(prop: parse.Prop) bool {
@@ -66,6 +84,7 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         return gradient(value);
     }
     if (prop == .grid_template_columns or prop == .grid_template_rows) return tracks(buf, name, value);
+    if (prop == .backdrop_filter) return backdropFilter(value);
     for (value) |t| if (t == .function) return null;
     if (prop == .display) {
         var word: ?[]const u8 = null;
