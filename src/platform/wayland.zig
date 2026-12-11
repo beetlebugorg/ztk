@@ -15,8 +15,14 @@
 //! default feedback of version 4, `wl/dmabuf.zig`) and the device can make
 //! one of its modifiers: linear, or another one through
 //! VK_EXT_image_drm_format_modifier. The device is the one of the DRM node
-//! of the feedback. The Vulkan renderer draws into a ring of 3 exported
-//! images, and each one is a `wl_buffer` from `create_immed`. A draw waits
+//! of the feedback. The modifiers other than linear come first, in the
+//! order of the compositor, and linear is the last choice. Before the first
+//! frame the compositor imports a small image with the `create` request of
+//! `zwp_linux_buffer_params_v1`: its `failed` event moves to the next
+//! modifier, and after the last one to the CPU renderer (ztk#2289). The
+//! Vulkan renderer draws into a ring of 3 exported images with the
+//! modifier that the compositor accepted, and each one is a `wl_buffer`
+//! from `create_immed`. A draw waits
 //! for the queue, so the buffer is complete at the commit. A scene with the
 //! hash of the last scene commits no buffer. Without the GPU path, or after
 //! a failed Vulkan draw, the CPU renderer draws into a `wl_shm` buffer, and
@@ -303,6 +309,10 @@ pub const Wayland = struct {
     /// The modifiers of XBGR8888 that both the compositor and the device accept.
     gpu_mods: [16]u64 = undefined,
     gpu_mod_count: usize = 0,
+    /// The answer to the `create` of the import probe (`probeImport`).
+    probe: enum { idle, pending, created, failed } = .idle,
+    /// The `wl_buffer` of the event `created` of the probe.
+    probe_buffer: u32 = 0,
     /// The GPU path of the main window, with a ring of 3 buffers.
     gpu: if (vk_on) ?*vulkan.Vulkan else void = if (vk_on) null else {},
     gbufs: [3]?*GpuBuf = .{ null, null, null },
@@ -972,6 +982,12 @@ pub const Wayland = struct {
                 w.dmabuf_formats.addV3(format, hi, lo) catch {};
             },
             I.dmabuf_fb => w.onFeedback(e.op, &a),
+            I.dmabuf_params => if (w.probe == .pending) {
+                if (e.op == 0) {
+                    w.probe_buffer = a.uint();
+                    w.probe = .created;
+                } else if (e.op == 1) w.probe = .failed;
+            },
             else => {},
         }
     }
@@ -2833,14 +2849,16 @@ pub const Wayland = struct {
                 cpuNote("{s} has no dma-buf export", .{v.deviceName()});
             } else if (mods.len == 0) {
                 cpuNote("{s} can make none of the {d} XBGR8888 modifiers of the compositor", .{ v.deviceName(), want.mods.len });
-            } else if (v.createExported(16, 16, mods)) |probe| {
-                // A device can list the extensions and still fail to allocate the memory.
-                if (renderDebug()) std.debug.print("ztk: the GPU renderer: {s}, modifier {x}\n", .{ v.deviceName(), probe.modifier });
-                v.destroyTarget(probe);
+            } else if (w.probeGpu(v, mods.len)) |m| {
+                if (renderDebug()) std.debug.print("ztk: the GPU renderer: {s}, modifier {x}\n", .{ v.deviceName(), m });
                 w.gpu = v;
                 return;
             } else |e| {
-                if (e == error.NoExport) cpuNote("{s}", .{vulkan.reason()}) else cpuNote("Vulkan: {s}", .{@errorName(e)});
+                if (e == error.NoExport) {
+                    cpuNote("{s}", .{vulkan.reason()});
+                } else if (e == error.ImportFailed) {
+                    cpuNote("the compositor imports no dma-buf of {s} ({d} modifiers tried)", .{ v.deviceName(), mods.len });
+                } else cpuNote("Vulkan: {s}", .{@errorName(e)});
             }
             v.deinit();
         } else |e| {
@@ -2848,6 +2866,78 @@ pub const Wayland = struct {
             if (r.len > 0) cpuNote("Vulkan: {s}: {s}", .{ @errorName(e), r }) else cpuNote("Vulkan: {s}", .{@errorName(e)});
         }
         if (w.opts.renderer == .vulkan) return error.NoGpu;
+    }
+
+    /// Finds the modifier of the GPU buffers. It makes a small image with
+    /// the first N modifiers of `gpu_mods`, and the compositor tries to
+    /// import it (`probeImport`). After a failed import the next try has
+    /// the modifiers without the one of the image. A device can list the
+    /// extensions and still fail to make the image; the next try then has
+    /// linear alone, when the list has it. At the end `gpu_mods` has the
+    /// one modifier that worked, for the `create_immed` of each buffer.
+    fn probeGpu(w: *Wayland, v: *vulkan.Vulkan, n: usize) !u64 {
+        var list = w.gpu_mods[0..n];
+        while (list.len > 0) {
+            const has_linear = std.mem.indexOfScalar(u64, list, vulkan.drm_mod_linear) != null;
+            const t = v.createExported(16, 16, list) catch |e| {
+                if (!has_linear or list.len == 1) return e;
+                list[0] = vulkan.drm_mod_linear;
+                list = list[0..1];
+                continue;
+            };
+            defer v.destroyTarget(t);
+            const m = t.modifier;
+            if (try w.probeImport(.{ .fd = t.fd, .offset = t.offset, .stride = t.stride, .modifier = m }, 16, 16)) {
+                w.gpu_mods[0] = m;
+                w.gpu_mod_count = 1;
+                return m;
+            }
+            if (renderDebug()) std.debug.print("ztk: the compositor failed to import modifier {x}\n", .{m});
+            const before = list.len;
+            list = dropModifier(list, m);
+            if (list.len == before) return error.ImportFailed;
+        }
+        return error.ImportFailed;
+    }
+
+    /// LIST without the modifier M, in the same order.
+    fn dropModifier(list: []u64, m: u64) []u64 {
+        const i = std.mem.indexOfScalar(u64, list, m) orelse return list;
+        std.mem.copyForwards(u64, list[i .. list.len - 1], list[i + 1 ..]);
+        return list[0 .. list.len - 1];
+    }
+
+    /// The one plane of a dma-buf.
+    const Plane = struct { fd: i32, offset: u32, stride: u32, modifier: u64 };
+
+    /// Asks the compositor to import the dma-buf of PLANE with the `create`
+    /// request of `zwp_linux_buffer_params_v1`. The compositor answers with
+    /// the event `created` or `failed`. A failed import of `create_immed`
+    /// is a protocol error that ends the connection, but `failed` is not.
+    /// Returns whether the compositor made the buffer. The buffer is
+    /// destroyed at once.
+    fn probeImport(w: *Wayland, t: Plane, width: u32, height: u32) !bool {
+        const dup = linux.dup(t.fd);
+        if (@as(isize, @bitCast(dup)) < 0) return error.DupFailed;
+        const params = try w.new(I.dmabuf_params, .main, 0);
+        w.conn.setCreates(params, 0, I.buffer);
+        w.req(w.dmabuf, 1, .{params});
+        const mod = t.modifier;
+        w.req(params, 1, .{ wire.Fd{ .fd = @intCast(dup) }, @as(u32, 0), t.offset, t.stride, @as(u32, @truncate(mod >> 32)), @as(u32, @truncate(mod)) });
+        w.probe = .pending;
+        w.probe_buffer = 0;
+        w.req(params, 2, .{ @as(i32, @intCast(width)), @as(i32, @intCast(height)), vulkan.drm_format_xbgr8888, @as(u32, 0) });
+        // The answer can come after the sync of a roundtrip.
+        var n: u32 = 0;
+        while (w.probe == .pending and n < 10) : (n += 1) try w.roundtrip();
+        const got = w.probe;
+        w.probe = .idle;
+        w.destroy(params, 0);
+        if (got != .created) return false;
+        w.req(w.probe_buffer, 0, .{});
+        w.conn.forget(w.probe_buffer);
+        w.probe_buffer = 0;
+        return true;
     }
 
     /// Stops the GPU path after a failed draw. The next frames use the CPU renderer.
@@ -3225,4 +3315,97 @@ test "wayland: a delete of text-input-v3 counts bytes, and the core gets charact
     const f = Wayland.deleteChars(text, 3, 1, 1);
     try t.expectEqual(@as(u32, 1), f.before);
     try t.expectEqual(@as(u32, 1), f.after);
+}
+
+test "wayland: dropModifier keeps the order of the others" {
+    var l = [_]u64{ 5, 7, 0, 9 };
+    try std.testing.expectEqualSlices(u64, &.{ 5, 0, 9 }, Wayland.dropModifier(&l, 7));
+    var l2 = [_]u64{ 5, 0 };
+    try std.testing.expectEqualSlices(u64, &.{ 5, 0 }, Wayland.dropModifier(&l2, 3));
+}
+
+/// A fake compositor for `probeImport` on one end of a socket pair. It
+/// answers `wl_display.sync`, and the `create` of
+/// `zwp_linux_buffer_params_v1` with `failed` for the modifier REJECT and
+/// with `created` for each other one. It stops at the end of the stream.
+fn fakeImporter(fd: i32, reject: u64) void {
+    var buf: [4096]u8 = undefined;
+    var len: usize = 0;
+    var mod: u64 = 0;
+    while (true) {
+        const r = linux.read(fd, buf[len..].ptr, buf.len - len);
+        if (@as(isize, @bitCast(r)) <= 0) return;
+        len += r;
+        var pos: usize = 0;
+        while (len - pos >= 8) {
+            const id = std.mem.readInt(u32, buf[pos..][0..4], .little);
+            const word = std.mem.readInt(u32, buf[pos + 4 ..][0..4], .little);
+            const size: usize = word >> 16;
+            const op = word & 0xffff;
+            if (len - pos < size) break;
+            const body = buf[pos + 8 .. pos + size];
+            pos += size;
+            const arg = struct {
+                fn at(b: []const u8, i: usize) u32 {
+                    return std.mem.readInt(u32, b[4 * i ..][0..4], .little);
+                }
+            }.at;
+            if (id == 1 and op == 0) {
+                // sync: done on the callback, then delete_id.
+                fakeSend(fd, arg(body, 0), 0, &.{0});
+                fakeSend(fd, 1, 1, &.{arg(body, 0)});
+            } else if (op == 1 and body.len == 20) {
+                // add: the fd comes as ancillary data, which the read drops.
+                mod = (@as(u64, arg(body, 3)) << 32) | arg(body, 4);
+            } else if (op == 2 and body.len == 16) {
+                if (mod == reject) fakeSend(fd, id, 1, &.{}) else fakeSend(fd, id, 0, &.{0xff000001});
+            }
+        }
+        std.mem.copyForwards(u8, buf[0 .. len - pos], buf[pos..len]);
+        len -= pos;
+    }
+}
+
+fn fakeSend(fd: i32, id: u32, op: u16, args: []const u32) void {
+    var msg: [32]u8 = undefined;
+    const size: u32 = @intCast(8 + 4 * args.len);
+    std.mem.writeInt(u32, msg[0..4], id, .little);
+    std.mem.writeInt(u32, msg[4..8], (size << 16) | op, .little);
+    for (args, 0..) |a, i| std.mem.writeInt(u32, msg[8 + 4 * i ..][0..4], a, .little);
+    _ = linux.write(fd, &msg, size);
+}
+
+test "wayland: a failed import of the probe is no protocol error, and a created one gives a buffer" {
+    const gpa = std.testing.allocator;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) != 0) return error.SkipZigTest;
+    const reject: u64 = 0x300000000606011;
+    const th = try std.Thread.spawn(.{}, fakeImporter, .{ fds[1], reject });
+    defer {
+        th.join();
+        _ = linux.close(fds[1]);
+    }
+    const conn = try wire.Conn.fromFd(gpa, fds[0]);
+    const w = try gpa.create(Wayland);
+    w.* = .{ .gpa = gpa, .conn = conn, .opts = .{}, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+    defer {
+        w.atlas.deinit();
+        w.dmabuf_formats.deinit();
+        conn.deinit();
+        gpa.destroy(w);
+    }
+    w.dmabuf = try w.new(I.dmabuf, .main, 0);
+    var pipe: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.pipe2(&pipe, .{ .CLOEXEC = true }))) != 0) return error.SkipZigTest;
+    defer for (pipe) |f| {
+        _ = linux.close(f);
+    };
+    const plane: Wayland.Plane = .{ .fd = pipe[0], .offset = 0, .stride = 64, .modifier = reject };
+    try std.testing.expect(!try w.probeImport(plane, 16, 16));
+    try std.testing.expect(!conn.failed);
+    var ok = plane;
+    ok.modifier = 0x300000000606014;
+    try std.testing.expect(try w.probeImport(ok, 16, 16));
+    try std.testing.expect(!conn.failed);
+    try std.testing.expectEqual(@as(u32, 0), w.probe_buffer);
 }

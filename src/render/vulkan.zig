@@ -334,6 +334,60 @@ pub const drm_mod_linear: u64 = 0;
 /// The modifier of a buffer with the layout of the driver and no explicit modifier.
 pub const drm_mod_invalid: u64 = 0x00ffffffffffffff;
 
+/// The order in which a dma-buf export tries the modifiers. MODS is the
+/// list of the compositor, in its order of preference. DEVICE has the
+/// modifiers other than linear that the device can make: empty without
+/// VK_EXT_image_drm_format_modifier. The result has each modifier of MODS
+/// that DEVICE has, in the order of MODS, then linear when MODS has it.
+/// Linear is the last choice: a compositor can list linear and still fail
+/// to import it, as mutter does with the EGL of NVIDIA (ztk#2289).
+pub fn exportOrder(mods: []const u64, device: []const u64, out: []u64) []u64 {
+    var n: usize = 0;
+    for (mods) |m| {
+        if (n == out.len) return out[0..n];
+        if (m == drm_mod_linear or m == drm_mod_invalid) continue;
+        if (std.mem.indexOfScalar(u64, device, m) == null) continue;
+        if (std.mem.indexOfScalar(u64, out[0..n], m) != null) continue;
+        out[n] = m;
+        n += 1;
+    }
+    if (n < out.len and std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null) {
+        out[n] = drm_mod_linear;
+        n += 1;
+    }
+    return out[0..n];
+}
+
+test "vulkan: exportOrder keeps the order of the compositor and puts linear last" {
+    const a: u64 = 0x300000000606011;
+    const b: u64 = 0x300000000606014;
+    const x: u64 = 0x300000000e08010; // not on the device
+    const dev = [_]u64{ b, a };
+    var out: [8]u64 = undefined;
+    // Linear first in the list of the compositor.
+    try std.testing.expectEqualSlices(u64, &.{ a, b, drm_mod_linear }, exportOrder(&.{ drm_mod_linear, a, x, b }, &dev, &out));
+    // Linear last, as mutter lists it.
+    try std.testing.expectEqualSlices(u64, &.{ b, a, drm_mod_linear }, exportOrder(&.{ x, b, a, drm_mod_linear, drm_mod_invalid }, &dev, &out));
+    // No linear, as Hyprland lists it on NVIDIA (ztk#881).
+    try std.testing.expectEqualSlices(u64, &.{ a, b }, exportOrder(&.{ a, x, b }, &dev, &out));
+    // Duplicates count once.
+    try std.testing.expectEqualSlices(u64, &.{ a, drm_mod_linear }, exportOrder(&.{ a, a, drm_mod_linear, drm_mod_linear }, &dev, &out));
+}
+
+test "vulkan: exportOrder gives linear alone without device modifiers" {
+    const a: u64 = 0x300000000606011;
+    var out: [8]u64 = undefined;
+    // No VK_EXT_image_drm_format_modifier: the device list is empty.
+    try std.testing.expectEqualSlices(u64, &.{drm_mod_linear}, exportOrder(&.{ a, drm_mod_linear }, &.{}, &out));
+    // The device makes none of the modifiers of the compositor.
+    try std.testing.expectEqualSlices(u64, &.{drm_mod_linear}, exportOrder(&.{ a, drm_mod_linear }, &.{0x300000000e08010}, &out));
+    // No linear and no shared modifier: nothing.
+    try std.testing.expectEqual(@as(usize, 0), exportOrder(&.{a}, &.{}, &out).len);
+    // A short output keeps the first ones.
+    var one: [1]u64 = undefined;
+    try std.testing.expectEqualSlices(u64, &.{a}, exportOrder(&.{ drm_mod_linear, a }, &.{a}, &one));
+}
+
 /// The major and minor numbers of a Linux dev_t.
 pub fn devMajor(d: u64) u32 {
     return @truncate(((d >> 32) & 0xfffff000) | ((d >> 8) & 0xfff));
@@ -1333,17 +1387,20 @@ pub const Vulkan = struct {
         return v.export_on;
     }
 
-    /// The modifiers of MODS that the device can draw into and export as
-    /// one plane of R8G8B8A8_UNORM, in the order of MODS. Linear comes
-    /// first when MODS has it, because the linear path needs no extension.
+    /// The modifiers of MODS that the device can export, in the order
+    /// that `exportOrder` gives: the modifiers other than linear first, in
+    /// the order of MODS, then linear as the fallback.
     pub fn exportModifiers(v: *Vulkan, mods: []const u64, out: []u64) []u64 {
-        var n: usize = 0;
         if (!v.export_on) return out[0..0];
-        if (std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null and n < out.len) {
-            out[n] = drm_mod_linear;
-            n += 1;
-        }
-        if (!v.modifier_on) return out[0..n];
+        var dev_buf: [64]u64 = undefined;
+        const dev = if (v.modifier_on) v.tiledModifiers(&dev_buf) else dev_buf[0..0];
+        return exportOrder(mods, dev, out);
+    }
+
+    /// The modifiers other than linear that the device can draw into and
+    /// export as one plane of R8G8B8A8_UNORM, through
+    /// VK_EXT_image_drm_format_modifier.
+    fn tiledModifiers(v: *Vulkan, out: []u64) []u64 {
         var list = zero(c.VkDrmFormatModifierPropertiesListEXT, c.VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT);
         var fp = zero(c.VkFormatProperties2, c.VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2);
         fp.pNext = &list;
@@ -1354,37 +1411,47 @@ pub const Vulkan = struct {
         list.pDrmFormatModifierProperties = &props;
         get(v.phys, c.VK_FORMAT_R8G8B8A8_UNORM, &fp);
         const need: u32 = c.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | c.VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
-        for (mods) |m| {
+        var n: usize = 0;
+        for (props[0..list.drmFormatModifierCount]) |p| {
+            const m = p.drmFormatModifier;
             if (m == drm_mod_linear or m == drm_mod_invalid) continue;
-            for (props[0..list.drmFormatModifierCount]) |p| {
-                if (p.drmFormatModifier != m or p.drmFormatModifierPlaneCount != 1) continue;
-                if (p.drmFormatModifierTilingFeatures & need != need) continue;
-                if (n < out.len) {
-                    out[n] = m;
-                    n += 1;
-                }
-            }
+            if (p.drmFormatModifierPlaneCount != 1) continue;
+            if (p.drmFormatModifierTilingFeatures & need != need) continue;
+            if (n == out.len) break;
+            out[n] = m;
+            n += 1;
         }
         return out[0..n];
     }
 
     /// A target that exports as a dma-buf: one plane of the DRM format
-    /// `drm_format_xbgr8888`. With linear in MODS (or MODS empty) the image
-    /// has linear memory. Else the driver picks one of MODS through
-    /// VK_EXT_image_drm_format_modifier, and `Target.modifier` has it.
+    /// `drm_format_xbgr8888`. The driver picks one of the modifiers of MODS
+    /// other than linear through VK_EXT_image_drm_format_modifier, and
+    /// `Target.modifier` has it. With no such modifier in MODS (MODS empty,
+    /// or linear alone) the image has linear memory.
     /// MODS comes from `exportModifiers`. A compositor reads the image
     /// through `zwp_linux_dmabuf_v1`. A draw waits for its fence, so the
     /// image is complete when `draw` returns.
     pub fn createExported(v: *Vulkan, width: u32, height: u32, mods: []const u64) !*Target {
         if (!v.export_on) return error.NoExport;
-        const linear = mods.len == 0 or std.mem.indexOfScalar(u64, mods, drm_mod_linear) != null;
+        // The modifiers other than linear go to the driver, which picks one.
+        // Linear memory only when the list has no other modifier.
+        var tiled_buf: [64]u64 = undefined;
+        var n_tiled: usize = 0;
+        for (mods) |m| {
+            if (m == drm_mod_linear or n_tiled == tiled_buf.len) continue;
+            tiled_buf[n_tiled] = m;
+            n_tiled += 1;
+        }
+        const tiled = tiled_buf[0..n_tiled];
+        const linear = tiled.len == 0;
         if (!linear and !v.modifier_on) return error.NoExport;
         const t = try v.gpa.create(Target);
         errdefer v.gpa.destroy(t);
         t.* = .{ .width = width, .height = height };
         var mod_list = zero(c.VkImageDrmFormatModifierListCreateInfoEXT, c.VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT);
-        mod_list.drmFormatModifierCount = @intCast(mods.len);
-        mod_list.pDrmFormatModifiers = mods.ptr;
+        mod_list.drmFormatModifierCount = @intCast(tiled.len);
+        mod_list.pDrmFormatModifiers = tiled.ptr;
         var ext_info = zero(c.VkExternalMemoryImageCreateInfo, c.VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
         ext_info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
         if (!linear) ext_info.pNext = &mod_list;

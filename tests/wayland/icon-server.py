@@ -14,7 +14,11 @@ server also has zwp_linux_dmabuf_v1 version 4. Its default feedback has
 that node as the main device and one tranche with XBGR8888 and the
 modifiers of DMABUF_MODS (hex, separated by commas). The JSON then has
 the key "dmabufs": the format, the modifier, and the size of each
-buffer of create_immed.
+buffer of create_immed, and the key "probes": the modifier and the result
+of each import of the request create. With DMABUF_REJECT (hex modifiers,
+separated by commas) the import of those modifiers fails: create gets
+the event failed, and create_immed gets a protocol error that ends the
+connection, as mutter does.
 
 With TOUCH=1, the server also has wl_seat version 5 with a touch screen
 and no pointer or keyboard. When the client sets the title "touch", it
@@ -55,6 +59,8 @@ GLOBALS = [
 DMABUF_NODE = os.environ.get("DMABUF_NODE")
 if DMABUF_NODE:
     GLOBALS.append(("zwp_linux_dmabuf_v1", 4))
+# The modifiers (hex, separated by commas) that the import fails for.
+DMABUF_REJECT = {int(m, 16) for m in os.environ.get("DMABUF_REJECT", "").split(",") if m}
 TOUCH = os.environ.get("TOUCH") == "1"
 RESIZE = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("RESIZE", "").split(",") if s]
 if TOUCH:
@@ -78,6 +84,8 @@ class Server:
         self.configured = False
         self.serial = 1
         self.dmabufs = []
+        self.probes = []
+        self.next_server_id = 0xFF000000 - 1
         self.params = {}
         self.seat = None
         self.touch = {"get": 0, "release": 0}
@@ -183,7 +191,8 @@ class Server:
                 break
             body = self.buf[8:size]
             self.buf = self.buf[size:]
-            self.request(obj, op, body)
+            if self.request(obj, op, body) is False:
+                return False
         return True
 
     def request(self, obj, op, body):
@@ -269,9 +278,27 @@ class Server:
         elif iface == "zwp_linux_buffer_params_v1" and op == 1:
             os.close(self.fds.pop(0))
             self.params[obj].append((u(3) << 32) | u(4))
+        elif iface == "zwp_linux_buffer_params_v1" and op == 2:
+            # create: the event created with a new wl_buffer, or failed.
+            mod = self.params[obj][0]
+            ok = mod not in DMABUF_REJECT
+            self.probes.append({"modifier": mod, "ok": ok})
+            if ok:
+                self.next_server_id += 1
+                self.objects[self.next_server_id] = "wl_buffer"
+                self.send(obj, 0, struct.pack("<I", self.next_server_id))
+            else:
+                self.send(obj, 1)
         elif iface == "zwp_linux_buffer_params_v1" and op == 3:
             self.objects[u(0)] = "wl_buffer"
             self.dmabufs.append({"width": i32(1), "height": i32(2), "format": u(3), "modifiers": self.params[obj]})
+            if self.params[obj][0] in DMABUF_REJECT:
+                # As mutter does: a failed import of create_immed is a protocol error.
+                msg = b"failed to import supplied dmabufs\0"
+                msg += b"\0" * (-len(msg) % 4)
+                self.send(1, 0, struct.pack("<III", obj, 7, len(b"failed to import supplied dmabufs") + 1) + msg)
+                self.dmabufs[-1]["error"] = True
+                return False
         elif iface == "xdg_toplevel_icon_manager_v1" and op == 1:
             self.objects[u(0)] = "xdg_toplevel_icon_v1"
             self.icons[u(0)] = []
@@ -306,7 +333,7 @@ def main():
         elif TOUCH:
             json.dump({"touch": s.touch}, f)
         else:
-            json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs} if DMABUF_NODE else s.set_icons, f)
+            json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs, "probes": s.probes} if DMABUF_NODE else s.set_icons, f)
     for fd, _ in s.pools.values():
         os.close(fd)
 

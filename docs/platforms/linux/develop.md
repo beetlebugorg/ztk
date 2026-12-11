@@ -28,7 +28,7 @@ ztk chooses the display from the environment:
 | Only `DISPLAY` is set | The X11 client, with the CPU renderer. |
 | No display, or `--headless` | The headless backend: no window, the CPU renderer. |
 
-On Wayland, ztk draws with Vulkan when the GPU and the compositor share buffers: the compositor lists XBGR8888 in `zwp_linux_dmabuf_v1` (version 3, or the feedback of version 4), and the GPU can make one of its modifiers. A modifier that is not linear needs `VK_EXT_image_drm_format_modifier`. On a machine with two GPUs, ztk uses the GPU of the main device of the feedback. Else ztk draws with the CPU renderer, and it writes the cause to the terminal once:
+On Wayland, ztk draws with Vulkan when the GPU and the compositor share buffers: the compositor lists XBGR8888 in `zwp_linux_dmabuf_v1` (version 3, or the feedback of version 4), and the GPU can make one of its modifiers. A modifier that is not linear needs `VK_EXT_image_drm_format_modifier`. ztk tries the modifiers other than linear first, in the order of the compositor, and linear last. Before the first frame, the compositor imports a small test buffer. When the import fails, ztk tries the next modifier. When no modifier works, ztk uses the CPU renderer, and the app does not stop. On a machine with two GPUs, ztk uses the GPU of the main device of the feedback. Else ztk draws with the CPU renderer, and it writes the cause to the terminal once:
 
 ```
 ztk: the CPU renderer: the compositor has no zwp_linux_dmabuf_v1 version 3
