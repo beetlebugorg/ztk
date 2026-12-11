@@ -364,8 +364,6 @@ focus.test	skip	focus-4.4	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-5.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.1	1	internals	a C test command of the Tk test binary
 focus.test	skip	focus-6.2	1	internals	a C test command of the Tk test binary
-font.test	fail	font-1.1	1	bug	a difference from wish with no rule
-font.test	fail	font-2.1	1	bug	a difference from wish with no rule
 font.test	skip	font-4.10	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-4.14	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-4.16	1	platform	a constraint of Windows or Aqua
@@ -399,7 +397,6 @@ font.test	skip	font-21.64	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.65	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-21.66	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
-font.test	fail	font-47.1	1	bug	a difference from wish with no rule
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -416,17 +413,12 @@ frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second
 grab.test	skip	grab-6.1	1	tcl	real wish skips it too
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
 grid.test	skip	grid-16.19	1	tcl	tcltest skips it in wish too
-image.test	fail	image-1.11	1	bug	a difference from wish with no rule
-image.test	fail	image-1.12	1	bug	a difference from wish with no rule
-image.test	fail	image-4.2	1	bug	a difference from wish with no rule
-image.test	fail	image-4.3	1	bug	a difference from wish with no rule
 image.test	skip	image-12.1	1	tcl	tcltest skips it in wish too
 image.test	skip	image-12.2	1	tcl	tcltest skips it in wish too
 image.test	skip	image-12.3	1	tcl	tcltest skips it in wish too
 image.test	skip	image-12.4	1	tcl	tcltest skips it in wish too
 image.test	skip	image-12.5	1	tcl	tcltest skips it in wish too
 image.test	skip	image-12.6	1	tcl	tcltest skips it in wish too
-imgPhoto.test	fail	imgPhoto-13.1	1	bug	a difference from wish with no rule
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.7	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-18.8	1	tcl	tcltest skips it in wish too
@@ -471,11 +463,7 @@ main.test	skip	main-1.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.1	1	feature	a second wish through a pipe
 main.test	skip	main-2.2	1	feature	a second wish through a pipe
 main.test	skip	main-2.3	1	feature	a second wish through a pipe
-main.test	fail	main-3.2	1	message	the error message differs from wish
-main.test	fail	main-3.3	1	message	the error message differs from wish
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
-menu.test	fail	menu-26.1	1	bug	a difference from wish with no rule
-menu.test	fail	menu-27.1	1	bug	a difference from wish with no rule
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 menu.test	skip	menu-40.1	1	tcl	real wish skips it too
 menu.test	skip	menu-40.2	1	tcl	real wish skips it too
@@ -509,26 +497,6 @@ raise.test	skip	raise-6.3	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.4	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.5	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.6	1	tcl	tcltest skips it in wish too
-safePrimarySelection.test	fail	safePrimarySelection-2.1	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.2	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.3	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.5	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.6	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.7	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.8	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.9	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-2.10	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.1	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.2	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.3	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.4	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.5	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.6	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.7	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.8	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.9	1	bug	a difference from wish with no rule
-safePrimarySelection.test	fail	safePrimarySelection-5.10	1	bug	a difference from wish with no rule
 scale.test	skip	scale-3.11	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.12	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.23	1	fonts	the metrics of the fonts of an X server
@@ -757,23 +725,8 @@ unixEmbed.test	skip	unixEmbed-2.3	1	internals	a C test command of the Tk test bi
 unixEmbed.test	skip	unixEmbed-2.4	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-3.1	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-3.1a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	fail	unixEmbed-3.3a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-3.4a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-3.5a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-3.6a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-3.7a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-4.1a	1	tcl	real wish fails it too
 unixEmbed.test	skip	unixEmbed-4.2	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-4.2a	1	internals	a C test command of the Tk test binary
-unixEmbed.test	fail	unixEmbed-5.1a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-5.2a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-5.3a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-6.1a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-6.2a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-7.1a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-7.2a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-8.1a	1	tcl	real wish fails it too
-unixEmbed.test	fail	unixEmbed-8.2	1	bug	a difference from wish with no rule
 unixEmbed.test	skip	unixEmbed-9.1	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-9.2a	1	internals	a C test command of the Tk test binary
@@ -843,8 +796,6 @@ unixWm.test	skip	unixWm-45.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-45.4	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-47.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-49.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-50.3	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-50.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-50.5	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-51.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-51.2	1	tcl	tcltest skips it in wish too
@@ -862,8 +813,6 @@ unixWm.test	skip	unixWm-56.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-57.1	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-57.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-58.1	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-59.2	1	bug	a difference from wish with no rule
-unixWm.test	fail	unixWm-59.3	1	bug	a difference from wish with no rule
 visual.test	skip	visual-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-1.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -1257,15 +1206,6 @@ winWm.test	skip	winWm-8.2	1	platform	a constraint of Windows or Aqua
 winWm.test	skip	winWm-9.0	1	platform	a constraint of Windows or Aqua
 winWm.test	skip	winWm-9.1	1	platform	a constraint of Windows or Aqua
 winWm.test	fail	winWm-9.2	1	tcl	real wish fails it too
-window.test	fail	window-2.4	1	bug	a difference from wish with no rule
-window.test	fail	window-2.5	1	bug	a difference from wish with no rule
-window.test	fail	window-2.6	1	bug	a difference from wish with no rule
-window.test	fail	window-2.7	1	bug	a difference from wish with no rule
-window.test	fail	window-2.8	1	bug	a difference from wish with no rule
-window.test	fail	window-2.9	1	bug	a difference from wish with no rule
-window.test	fail	window-2.10	1	bug	a difference from wish with no rule
-window.test	fail	window-2.11	1	bug	a difference from wish with no rule
-window.test	fail	window-2.12	1	bug	a difference from wish with no rule
 window.test	skip	window-3.1	1	internals	a C test command of the Tk test binary
 window.test	skip	window-3.2	1	internals	a C test command of the Tk test binary
 window.test	skip	window-4.1	1	internals	a C test command of the Tk test binary
