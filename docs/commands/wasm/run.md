@@ -14,9 +14,9 @@ ztk::wasm::run -remote
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `FILE` | file name | | The module. The command reads it through a channel, so a file in the mount of a bundled app or below the root folder works. It gives the module the imports of `tk`, and the WASI imports with no folder, no clock, and no arguments when the module needs them. Then it calls the export `app_init`. |
-| `-in FRAME` | path | `.` | The root of the app: its widgets go into the frame, and the title of the app goes to the toplevel of the frame. Each frame other than `.` holds its own app, with its own instance, memory, handles, events, and variables, so a window can hold any count of apps. The frame must exist and hold no app. When the frame is destroyed, its app ends, and the path can take a new app. |
+| `-in FRAME` | path | `.` | The root of the app: its widgets go into the frame, and the title of the app goes to the toplevel of the frame. Each frame other than `.` holds its own app, with its own instance, memory, handles, events, and variables, so a window can hold any count of apps. The frame must exist and hold no app. When the frame is destroyed, its app ends, and the frame can hold a new app. |
 | `-compute UNITS` | integer | none | The compute limit of each call of the module: `app_init` and each event. A call that goes past it stops with the error `compute limit reached`, and the widgets of the app stay. |
-| `-remote` | flag | | Runs the module that `ztk https://HOST/FILE.wasm` downloaded, in the sandbox. It takes no option. |
+| `-remote` | flag | | Runs the module that `ztk https://HOST/FILE.wasm` downloaded, in the sandbox. No other option goes with it. |
 
 The first call reads the host scripts of the interface and makes the commands [`ztk::wasm::widget`](widget.md) and [`ztk::wasm::item`](item.md).
 
