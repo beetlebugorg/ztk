@@ -344,3 +344,32 @@ test "ttk: the tree view tags cells as in Tk 9.1" {
     try t.expectEqualStrings("blue {1 2}", try h.eval("list [.t tag configure c -stripedbackground] [.t tag configure c -padding]"));
     try t.expectEqualStrings("#0", try h.eval(".t column #0 -id"));
 }
+
+test "ttk: the keys of the tree view move items and cells as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -columns {x y}; foreach {p c} {{} a a a1 a a2 a a3 {} b} {.t insert $p end -id $c -open 1}; pack .t; update");
+    const key = "proc k {name {state 0}} {::ztk::priv::treeview key .t $name $state}";
+    _ = try h.eval(key);
+    // Home and End go to the first and the last sibling; Control-Home to the first row.
+    _ = try h.eval(".t focus a2; k home");
+    try t.expectEqualStrings("a1", try h.eval(".t focus"));
+    _ = try h.eval("k end");
+    try t.expectEqualStrings("a3 a3", try h.eval("list [.t focus] [.t selection]"));
+    _ = try h.eval("k home 4");
+    try t.expectEqualStrings("a", try h.eval(".t focus"));
+    // With Shift the focus stays and the range grows from the anchor.
+    _ = try h.eval(".t selection set a2; .t selection anchor a2; .t focus a2; k down 1");
+    try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
+    _ = try h.eval("k end 1");
+    try t.expectEqualStrings("a2 {a2 a3 b}", try h.eval("list [.t focus] [.t selection]"));
+    // The cells.
+    _ = try h.eval(".t configure -selecttype cell; .t cellfocus {a1 x}; k right");
+    try t.expectEqualStrings("{a1 y} {{a1 y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));
+    _ = try h.eval("k home 1");
+    try t.expectEqualStrings("{a1 y} {{a1 #0} {a1 x} {a1 y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));
+    _ = try h.eval("k end 4");
+    try t.expectEqualStrings("{b y} {{b y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));
+}

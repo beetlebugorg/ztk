@@ -285,14 +285,40 @@ pub fn cellfocus(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     if (argv.len == 2) return if (d.cell_focus) |c| try cellValue(it, d, c) else Value.empty;
     const c: ?Cell = if ((try it.str(argv[2])).len == 0) null else try parseCell(w, it, argv[2]);
     if (c) |x| if (tree9.isDetached(d, x.item)) return it.fail("detached item", .{});
+    try setCellFocus(w, it, c);
+    return Value.empty;
+}
+
+/// Sets the focus cell and the focus item, with `<<TreeviewFocus>>` on a
+/// change.
+pub fn setCellFocus(w: *Widget, it: *ztcl.Interp, c: ?Cell) ztcl.Error!void {
+    const d = tv.data(w);
     const same = if (c) |x| (if (d.cell_focus) |y| x.item == y.item and x.col == y.col else false) else d.cell_focus == null;
     d.cell_focus = c;
     d.focus = if (c) |x| x.item else null;
     tv.repaint(w);
-    if (same) return Value.empty;
+    if (same) return;
     const detail = if (c) |x| try it.str(try cellValue(it, d, x)) else "";
     const word = try it.str(try ztcl.value.newList(it.alloc(), &.{.{ .str = detail }}));
     const script = try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewFocus>> -when tail -data {s}", .{ w.path, if (word.len == 0) "{}" else word });
     _ = try it.eval(script);
-    return Value.empty;
+}
+
+/// Sets the cell selection to a list of cells.
+pub fn selectCells(w: *Widget, list: []const Cell) !void {
+    const d = tv.data(w);
+    var same = list.len == d.cells.count();
+    if (same) for (list) |c| if (!d.cells.contains(c)) {
+        same = false;
+    };
+    if (same) return;
+    d.cells.clearRetainingCapacity();
+    for (list) |c| try d.cells.put(w.app.gpa, c, {});
+    tv.queueSelect(w);
+    tv.repaint(w);
+}
+
+/// Adds a cell to the selection or takes it away.
+pub fn toggleCell(w: *Widget, c: Cell) !void {
+    try setCell(w, c, !tv.data(w).cells.contains(c));
 }

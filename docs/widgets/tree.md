@@ -40,6 +40,7 @@ focus .t
 
 - The tree has the options, the item options, the column options, the heading options, the tag options, and the subcommands of `ttk_treeview.n`: `bbox`, `children`, `column`, `delete`, `detach`, `exists`, `focus`, `heading`, `identify`, `index`, `insert`, `item`, `move`, `next`, `parent`, `prev`, `see`, `selection`, `set`, `tag`, `xview`, and `yview`.
 - A click selects a row, Shift extends the selection, and Control toggles a row with `-selectmode extended`. A click on the arrow or a double click opens and closes an item. The arrow keys move the focus, Right opens an item, and Left closes it. `<<TreeviewSelect>>`, `<<TreeviewOpen>>`, and `<<TreeviewClose>>` come as in `wish`.
+- With `--tcl 9.1` the keys follow Tk 9.1. Home and End go to the first and the last sibling, Control-Home and Control-End to the first and the last row, and Control-Up and Control-Down to the first and the last row in the view. With Shift the focus stays, and the selection grows from the anchor. With `-selecttype cell` the arrow keys, Home, and End move the focus cell, and a click selects a cell.
 - An item opens and closes with a move of the rows below it, and its arrow turns.
 - A drag of the border at the right of a heading changes the width of the column. A click on a heading runs its `-command`.
 - `tag configure` gives rows colors and fonts, and `tag bind` runs a script for the events of the rows with the tag.
