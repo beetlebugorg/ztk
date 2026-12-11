@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-11 at commit e8039a8f, on Linux x86_64.
+# 2026-12-11 at commit 685d3c7c, on Linux x86_64.
 attribtable.test	16	5	11	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
@@ -8,7 +8,7 @@ bind.test	558	525	25	8	0	ok
 bitmap.test	7	2	0	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	59	37	17	5	0	ok
-button.test	414	379	21	14	0	ok
+button.test	414	386	14	14	0	ok
 canvImg.test	84	10	1	73	0	ok
 canvMoveto.test	8	7	1	0	0	ok
 canvPs.test	11	10	0	1	0	ok
@@ -27,11 +27,11 @@ cursor.test	100	84	0	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
 entry.test	304	251	20	33	0	ok
-event.test	40	2	0	0	38	timeout
+event.test	40	18	14	8	0	ok
 filebox.test	107	97	1	9	0	ok
 focus.test	58	25	0	33	0	ok
 focusTcl.test	42	42	0	0	0	ok
-font.test	293	243	11	39	0	ok
+font.test	293	246	8	39	0	ok
 fontchooser.test	19	12	7	0	0	ok
 frame.test	207	168	18	21	0	ok
 geometry.test	14	14	0	0	0	ok
@@ -40,17 +40,17 @@ grab.test	29	28	0	1	0	ok
 grid.test	204	183	19	2	0	ok
 image.test	52	22	1	29	0	ok
 imgBmap.test	60	59	1	0	0	ok
-imgListFormat.test	67	5	62	0	0	ok
+imgListFormat.test	67	67	0	0	0	ok
 imgPNG.test	11	7	4	0	0	ok
 imgPPM.test	34	34	0	0	0	ok
-imgPhInstance.test	7	0	0	0	7	error
-imgPhoto.test	243	146	93	4	0	ok
+imgPhInstance.test	7	0	0	7	0	ok
+imgPhoto.test	243	239	0	4	0	ok
 imgSVGnano.test	26	15	11	0	0	ok
 listbox.test	380	333	11	36	0	ok
 main.test	7	6	0	1	0	ok
-menu.test	553	492	52	9	0	ok
-menuDraw.test	67	45	12	7	3	exit 1
-menubut.test	106	85	5	16	0	ok
+menu.test	553	543	1	9	0	ok
+menuDraw.test	67	55	2	7	3	exit 1
+menubut.test	106	86	4	16	0	ok
 message.test	53	49	4	0	0	ok
 msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
@@ -76,7 +76,7 @@ textDisp.test	400	382	12	6	0	ok
 textImage.test	26	23	2	1	0	ok
 textIndex.test	190	148	0	42	0	ok
 textMark.test	46	46	0	0	0	ok
-textTag.test	177	162	15	0	0	ok
+textTag.test	177	163	14	0	0	ok
 textWind.test	112	111	1	0	0	ok
 tk.test	38	35	0	3	0	ok
 unixButton.test	12	6	0	6	0	ok
@@ -84,7 +84,7 @@ unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	48	34	1	13	0	ok
 unixMenu.test	122	117	0	5	0	ok
 unixSelect.test	19	19	0	0	0	ok
-unixWm.test	283	203	8	72	0	ok
+unixWm.test	283	206	5	72	0	ok
 util.test	12	8	4	0	0	ok
 visual.test	41	14	0	27	0	ok
 visual_bb.test	1	0	0	1	0	ok
@@ -100,23 +100,23 @@ window.test	18	12	1	5	0	ok
 winfo.test	74	68	0	6	0	ok
 wm.test	297	241	20	36	0	ok
 xmfbox.test	8	8	0	0	0	ok
-ttk/checkbutton.test	10	8	2	0	0	ok
-ttk/combobox.test	17	13	4	0	0	ok
-ttk/entry.test	44	41	2	1	0	ok
+ttk/checkbutton.test	10	10	0	0	0	ok
+ttk/combobox.test	17	15	2	0	0	ok
+ttk/entry.test	44	43	0	1	0	ok
 ttk/image.test	5	4	1	0	0	ok
-ttk/labelframe.test	21	17	4	0	0	ok
+ttk/labelframe.test	21	19	2	0	0	ok
 ttk/layout.test	2	2	0	0	0	ok
 ttk/nodecache.test	20	1	0	19	0	ok
-ttk/notebook.test	64	57	7	0	0	ok
-ttk/panedwindow.test	41	0	0	0	41	exit 1
-ttk/progressbar.test	20	14	6	0	0	ok
-ttk/radiobutton.test	10	8	2	0	0	ok
-ttk/scale.test	4	2	2	0	0	ok
-ttk/scrollbar.test	12	4	5	3	0	ok
-ttk/spinbox.test	33	25	3	5	0	ok
+ttk/notebook.test	64	59	5	0	0	ok
+ttk/panedwindow.test	41	41	0	0	0	ok
+ttk/progressbar.test	20	16	4	0	0	ok
+ttk/radiobutton.test	10	10	0	0	0	ok
+ttk/scale.test	4	4	0	0	0	ok
+ttk/scrollbar.test	12	6	3	3	0	ok
+ttk/spinbox.test	33	27	1	5	0	ok
 ttk/toggleswitch.test	23	0	23	0	0	ok
 ttk/treetags.test	32	21	11	0	0	ok
-ttk/treeview.test	1542	88	599	0	855	error
+ttk/treeview.test	1542	527	1014	1	0	ok
 ttk/ttk.test	110	84	26	0	0	ok
 ttk/validate.test	32	26	0	6	0	ok
 ttk/vsapi.test	3	0	0	3	0	ok
