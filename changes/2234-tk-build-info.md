@@ -1,0 +1,1 @@
+- **`tk::build-info` and the package `ttk` of Tk 9** (ztk#2234): in Tcl 9 mode, `tk::build-info ?option?` gives the release and the marks of the build, and `package require ttk` works. ztk also gives the package `Ttk`, as Tk does. The test files of Tk 9.1 now run.
