@@ -204,7 +204,7 @@ proc save_state {} {puts "save the state"}
 
 [The life of the app](../phones.md#the-life-of-the-app) has each event and a full example.
 
-The screen dims and locks after some time with no touch. To keep the screen on while a view shows, set [`ztk::ios::app configure -keepawake 1`](../../commands/ios/app.md#options). Set it back to `0` when the view closes.
+The screen dims and locks after some time with no touch. To keep the screen on while a view shows, set [`ztk::ios::app configure -keepawake 1`](../../commands/ios/app.md#arguments). Set it back to `0` when the view closes.
 
 ## Files
 

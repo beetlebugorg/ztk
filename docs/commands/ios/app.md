@@ -15,13 +15,8 @@ ztk::ios::app cget OPTION
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `root` | subcommand | | Sets the root of the window. |
-| `configure`, `cget` | subcommand | | Set or give the options of the app ([Options](#options)). |
+| `configure`, `cget` | subcommand | | Set or give the options of the app, such as `-keepawake`. |
 | `OBJECT` | screen, navigation stack, or tab screen | none | The object to show. With no object, the Tk window shows again. The Tk widgets keep their state while a native root shows. |
-
-## Options
-
-| Option | Type | Default | Description |
-|---|---|---|---|
 | `-keepawake` | boolean | `0` | With `1`, the screen does not dim or lock while the app shows: the idle timer of `UIApplication` (`isIdleTimerDisabled`). With `0`, the system rules come back. Set it while a view must stay in sight, such as a full-screen view for a practice room, and clear it after. |
 
 `configure` and `cget` work as for a Tk widget. `configure` with no option gives a list with one entry for each option: `{-keepawake keepAwake KeepAwake 0 VALUE}`. A unique prefix of an option name works.
