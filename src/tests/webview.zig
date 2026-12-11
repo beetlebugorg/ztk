@@ -78,7 +78,7 @@ test "webview: -engine chromium needs its own grant, and a bad engine is an erro
     try h.init();
     defer h.deinit();
     h.app.webview_allowed = true;
-    try t.expectEqualStrings("ztk::webview: bad engine \"webkit\": must be system or chromium", try h.evalError("ztk::webview .bad -engine webkit"));
+    try t.expectEqualStrings("ztk::webview: bad engine \"blink\": must be system, chromium, or webkit", try h.evalError("ztk::webview .bad -engine blink"));
     try t.expectEqualStrings("ZTK WEBVIEW ENGINE", try h.eval("set errorCode"));
     _ = try h.eval("ztk::webview .w -engine chromium");
     try t.expectEqualStrings("chromium", try h.eval(".w cget -engine"));
@@ -87,4 +87,9 @@ test "webview: -engine chromium needs its own grant, and a bad engine is an erro
     try t.expectEqualStrings("", try h.eval(".s engine -reason"));
     try t.expectEqualStrings("none", try h.eval(".s engine"));
     try t.expectStringStartsWith(try h.evalError(".s engine x"), "wrong # args: should be \".s engine ?-reason?\"");
+    // `-engine webkit` is the web view of the system where that is
+    // WebKit, and falls back to it elsewhere (ztk#2033).
+    _ = try h.eval("ztk::webview .k -engine webkit");
+    try t.expectEqualStrings("webkit", try h.eval(".k cget -engine"));
+    try t.expectEqualStrings(if (@import("../webview/engines.zig").system_is_webkit) "" else "WebKit is not the web view of this platform", try h.eval(".k engine -reason"));
 }

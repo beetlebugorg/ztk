@@ -1,0 +1,2 @@
+- **`ztk::webview`:** `-engine webkit` asks for WebKit, the web view of the system on Linux, macOS, and iOS. On another platform the widget uses the web view of the system, and `.w engine -reason` gives the reason. The browser example uses WebKit by default (#2033).
+- **`ztk run`:** `ztk run FOLDER [ARG...]` runs the project of FOLDER, so `ztk run examples/browser -engine chromium` works from the top of the repository (#2033).

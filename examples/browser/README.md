@@ -21,7 +21,13 @@ With the grant of the web view, each tab shows real pages in a
 ```sh
 ztk --allow webview main.tcl
 ztk --allow chromium main.tcl -engine chromium
+ztk run examples/browser -engine chromium
 ```
+
+The views use WebKit by default: WebKitGTK on Linux and WKWebView on
+macOS and iOS. On a platform with another web view, `-engine webkit`
+gives that web view. `-engine system` and `-engine chromium` choose the
+other engines.
 
 Each tab has its own view, so a tab keeps its page and its history.
 The new-tab page has a search field and a tile for each bookmark. The

@@ -12,13 +12,14 @@
 #! the back and forward buttons.
 #!
 #! The new-tab page is HTML of this module: a search field and a tile
-#! for each bookmark. `-engine chromium` of main.tcl asks for the
-#! Chromium engine (`ztk get chromium`, `--allow chromium`).
+#! for each bookmark. The views use WebKit by default. `-engine chromium`
+#! of main.tcl asks for the Chromium engine (`ztk get chromium`, `--allow
+#! chromium`).
 
 namespace eval web {
     variable on 0          ;# 1: the pages are web views
     variable box ""        ;# the frame of the views
-    variable engine system ;# the value of -engine of each view
+    variable engine webkit ;# the value of -engine of each view
     variable onload {}     ;# command prefix: id url, after a load
     variable ontitle {}    ;# command prefix: id title
     variable hist          ;# per tab: {pos urls}, from the loads

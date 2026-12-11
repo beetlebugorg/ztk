@@ -21,7 +21,7 @@ usage: ztk [flags] script.tcl [arguments]
        ztk --ios [--device NAME] [--yes] run [ARG...]             the same with the project of this folder; ztk run --ios [ARG...] too
        ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
        ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
-       ztk run [flags] [ARG...]                            run the project of this folder (ztcl.project), with its capabilities
+       ztk run [FOLDER] [flags] [ARG...]                   run the project of FOLDER or of this folder (ztcl.project), with its capabilities
        ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
        ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
   --headless               use the headless backend and the CPU renderer; on Linux, the apps with the same

@@ -29,8 +29,10 @@
 #! -customize       Starts in the customize mode of the toolbar.
 #! -type TEXT       Types TEXT in the address bar, to show suggestions.
 #! -test FILE       Sources FILE after the start (tests/browser.tcl).
-#! -engine NAME     The engine of the web views: system (the default) or
-#!                  chromium (`ztk get chromium`, `--allow chromium`).
+#! -engine NAME     The engine of the web views: webkit (the default),
+#!                  system, or chromium (`ztk get chromium`, `--allow
+#!                  chromium`). Where the web view of the system is not
+#!                  WebKit, webkit gives the web view of the system.
 #! -bookmarks FILE  The file of the bookmarks of the web views, in place of
 #!                  bookmarks.txt of `tk appdata`.
 #!
@@ -104,7 +106,7 @@ pack .page -side top -fill both -expand 1
 # The web views, when the app has the grant: they take the place of the
 # text of the made-up pages.
 frame .view -borderwidth 0
-if {[web::init .view [opt -engine system] app::webLoaded app::webTitled]} {
+if {[web::init .view [opt -engine webkit] app::webLoaded app::webTitled]} {
     pack forget .page
     pack .view -side top -fill both -expand 1
 }

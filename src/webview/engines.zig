@@ -5,7 +5,10 @@
 //! `-engine chromium` asks for Chromium. When it cannot open (no
 //! grant, no package, a phone, the web build), the widget uses the web
 //! view of the system, and `.w engine` says which one runs: an app runs
-//! with either engine with no change of its code. A `View` here holds
+//! with either engine with no change of its code. `-engine webkit` asks
+//! for WebKit, which is the web view of the system on Linux, macOS, and
+//! iOS. On the other platforms it falls back to the web view of the
+//! system in the same way (ztk#2033). A `View` here holds
 //! the view of one engine, and each function passes the call to it.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -21,6 +24,17 @@ pub const system = if (@import("gtk.zig").supported) @import("gtk.zig") else if 
 const cef = if (builtin.cpu.arch.isWasm()) @import("none.zig") else @import("cef.zig");
 
 pub const Kind = enum { system, chromium };
+
+/// The values of `-engine`. `webkit` runs as `Kind.system` where that
+/// is WebKit.
+pub const Want = enum { system, chromium, webkit };
+
+/// True where the web view of the system is WebKit.
+pub const system_is_webkit = @import("gtk.zig").supported or @import("wk.zig").supported;
+
+/// The reason of the fallback of `-engine webkit` where the web view of
+/// the system is not WebKit.
+pub const no_webkit = "WebKit is not the web view of this platform";
 
 pub const Options = struct {
     bridge: [:0]const u8,
@@ -170,16 +184,20 @@ pub fn lastDirty(v: View) ?[4]u32 {
     };
 }
 
-/// The kind of the value of `-engine`, or null for a bad value.
-pub fn kindOf(text: []const u8) ?Kind {
+/// The engine that a value of `-engine` asks for, or null for a bad
+/// value.
+pub fn wantOf(text: []const u8) ?Want {
     if (text.len == 0 or std.mem.eql(u8, text, "system")) return .system;
     if (std.mem.eql(u8, text, "chromium")) return .chromium;
+    if (std.mem.eql(u8, text, "webkit")) return .webkit;
     return null;
 }
 
 test "engines: the values of -engine" {
-    try std.testing.expectEqual(Kind.system, kindOf("").?);
-    try std.testing.expectEqual(Kind.system, kindOf("system").?);
-    try std.testing.expectEqual(Kind.chromium, kindOf("chromium").?);
-    try std.testing.expect(kindOf("webkit") == null);
+    try std.testing.expectEqual(Want.system, wantOf("").?);
+    try std.testing.expectEqual(Want.system, wantOf("system").?);
+    try std.testing.expectEqual(Want.chromium, wantOf("chromium").?);
+    try std.testing.expectEqual(Want.webkit, wantOf("webkit").?);
+    try std.testing.expect(wantOf("blink") == null);
+    try std.testing.expectEqual(builtin.os.tag == .linux or builtin.os.tag == .macos or builtin.os.tag == .ios, system_is_webkit);
 }

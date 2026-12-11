@@ -1,5 +1,5 @@
-//! `ztk run [flags] [ARG...]`: runs the project of the current folder,
-//! as `ztcl run` does, with Tk.
+//! `ztk run [FOLDER] [flags] [ARG...]`: runs the project of FOLDER or
+//! of the current folder, as `ztcl run` does, with Tk.
 //!
 //! The command reads `ztcl.project` with the reader of ztcl, which runs
 //! no Tcl, and makes the payload of `ztcl run` (`runcmd.payloadOf`):
