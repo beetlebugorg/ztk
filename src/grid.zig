@@ -1140,8 +1140,8 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     if (args.len != 3) return it.fail("wrong # args: should be \"grid location master x y\"", .{});
     const w = try containerArg(it, app, args[0]);
-    const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[1])});
-    const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{try strOf(it, args[2])});
+    const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[1]), false);
+    const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[2]), false);
     const c = containerOf(w) orelse return .{ .str = "-1 -1" };
     measurePending(c);
     var l = computeLayout(w, c, true) catch return error.OutOfMemory;
@@ -1251,9 +1251,9 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
         const f = findPrefix(void, &line_names, name) orelse return it.fail("bad option \"{s}\": must be " ++ line_list, .{name});
         const text = try strOf(it, opt_args[i + 1]);
         switch (f.idx) {
-            0 => set_minsize = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text}),
+            0 => set_minsize = options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false),
             1 => {
-                const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+                const v = options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false);
                 if (v < 0) return it.fail("invalid arg \"{s}\": should be non-negative", .{name});
                 set_pad = v;
             },

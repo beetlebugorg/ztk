@@ -326,7 +326,7 @@ fn badAttr(it: *ztcl.Interp, name: []const u8) ztcl.Error {
 const font_styles = [_][]const u8{ "normal", "bold", "roman", "italic", "underline", "overstrike" };
 
 fn failFont(it: *ztcl.Interp, text: []const u8) ztcl.Error {
-    return options.failCode(it, "TK LOOKUP FONT", text, "font \"{s}\" doesn't exist", .{text});
+    return options.failCode(it, "TK LOOKUP FONT", text, "font \"{s}\" {s}", .{ text, options.notExist(it) });
 }
 
 /// Checks the value of a `-font` option, with the messages and the codes
@@ -380,7 +380,7 @@ pub fn baseDesc(app: *App) FontDesc {
 fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
     const it = app.it;
     const s = try it.str(v);
-    return parse(app, s, baseDesc(app)) orelse it.fail("font \"{s}\" doesn't exist", .{s});
+    return parse(app, s, baseDesc(app)) orelse it.fail("font \"{s}\" {s}", .{ s, options.notExist(it) });
 }
 
 fn underlineOf(app: *App, v: Value) [2]bool {
@@ -495,7 +495,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (eq(c, "configure")) {
         if (argv.len < 3) return it.wrongArgs("font configure fontname ?-option value ...?");
         const name = try it.str(argv[2]);
-        const n = app.named_fonts.fonts.getPtr(name) orelse return it.fail("named font \"{s}\" doesn't exist", .{name});
+        const n = app.named_fonts.fonts.getPtr(name) orelse return it.fail("named font \"{s}\" {s}", .{ name, options.notExist(it) });
         var d = apply(app, n.attrs, n.fixed, baseDesc(app));
         // A font that a script made has size 0 until the script sets one.
         if (n.attrs.size == null and !isStandard(name)) d.size = 0;
@@ -536,7 +536,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (argv.len < 3) return it.wrongArgs("font delete fontname ?fontname ...?");
         for (argv[2..]) |v| {
             const name = try it.str(v);
-            const kv = app.named_fonts.fonts.fetchOrderedRemove(name) orelse return it.fail("named font \"{s}\" doesn't exist", .{name});
+            const kv = app.named_fonts.fonts.fetchOrderedRemove(name) orelse return it.fail("named font \"{s}\" {s}", .{ name, options.notExist(it) });
             if (inUse(app, kv.key)) {
                 if (app.named_fonts.deleted.fetchOrderedRemove(kv.key)) |old| app.gpa.free(old.key);
                 app.named_fonts.deleted.put(app.gpa, kv.key, kv.value) catch app.gpa.free(kv.key);

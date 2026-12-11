@@ -10,6 +10,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const geom = @import("base/geom.zig");
 const image = @import("image.zig");
+const options = @import("options.zig");
 const App = @import("app.zig").App;
 
 /// The largest side of a result, as the largest -width of a photo.
@@ -290,8 +291,8 @@ fn wrongArgs(it: *ztcl.Interp, sub: []const u8) ztcl.Error {
 
 fn photo(it: *ztcl.Interp, v: Value) ztcl.Error!*image.Photo {
     const name = try it.str(v);
-    const p = App.of(it).images.find(name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{name});
-    if (!p.isPhoto()) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{name});
+    const p = App.of(it).images.find(name) orelse return it.fail("image \"{s}\" {s} or is not a photo image", .{ name, options.notExist(it) });
+    if (!p.isPhoto()) return it.fail("image \"{s}\" {s} or is not a photo image", .{ name, options.notExist(it) });
     return p;
 }
 

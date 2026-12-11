@@ -401,7 +401,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
                 p.window = v;
             },
             .image => {
-                if (v.len > 0 and w.app.images.find(v) == null) return it.fail("image \"{s}\" doesn't exist", .{v});
+                if (v.len > 0 and w.app.images.find(v) == null) return it.fail("image \"{s}\" {s}", .{ v, options.notExist(it) });
                 p.image = v;
             },
             .name => p.name = v,

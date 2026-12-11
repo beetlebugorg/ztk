@@ -8,6 +8,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
@@ -250,7 +251,7 @@ pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const 
         const i = try findOpt(it, opts, name);
         if (k + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
-        if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return it.fail("{s}", .{m});
+        if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, m);
     }
     k = 0;
     while (k < pairs.len) : (k += 2) {
@@ -419,7 +420,7 @@ pub fn readCoords(w: *Widget, it: *ztcl.Interp, args: []const Value, out: *std.A
     if (args.len == 1) vals = try it.list(args[0]);
     for (vals) |v| {
         const t = try it.str(v);
-        const f = items.parseDist(t, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
+        const f = items.parseDist(t, w.app.scaling) orelse return options.failPixels(it, null, t, false);
         try out.append(it.alloc(), f);
     }
 }
@@ -602,4 +603,17 @@ fn compactCoords(w: *Widget) void {
     }
     d.coords.deinit(gpa);
     d.coords = q;
+}
+
+/// Fails with the message of a bad item option. A bad screen distance
+/// and a missing image or font get the message of the Tcl release
+/// (options.failPixels, options.notExist).
+fn failAttr(it: *ztcl.Interp, m: []const u8) ztcl.Error {
+    const head = "bad screen distance \"";
+    if (std.mem.startsWith(u8, m, head) and m.len > head.len and m[m.len - 1] == '"')
+        return options.failPixels(it, null, m[head.len .. m.len - 1], false);
+    const old = "doesn't exist";
+    if (it.tcl9() and std.mem.endsWith(u8, m, old))
+        return it.fail("{s}does not exist", .{m[0 .. m.len - old.len]});
+    return it.fail("{s}", .{m});
 }

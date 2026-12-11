@@ -984,7 +984,7 @@ fn accepts(opt: []const u8, t: bind.EventType) bool {
 
 /// A screen distance such as `2i`, in pixels.
 fn distance(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!i32 {
-    const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+    const v = options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false);
     return num.px(v);
 }
 

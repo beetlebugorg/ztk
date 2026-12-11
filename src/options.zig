@@ -159,7 +159,7 @@ pub fn checkOffset(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Er
     const x = if (t[0] == '#') t[1..comma] else t[0..comma];
     const y = t[comma + 1 ..];
     for ([_][]const u8{ x, y }) |d| {
-        if (parsePixels(d, w.app.scaling) == null) return failCode(it, "TK VALUE FRACTIONAL_PIXELS", null, "bad screen distance \"{s}\"", .{d});
+        if (parsePixels(d, w.app.scaling) == null) return failPixels(it, "TK VALUE FRACTIONAL_PIXELS", d, false);
     }
 }
 
@@ -351,7 +351,7 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
         const ok = if (pic) parsePixels(t, w.app.scaling) != null else if (std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0)) |_| true else |_| false;
         if (ok) continue;
         const r = if (pic)
-            failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{t})
+            failPixels(it, "TK VALUE PIXELS", t, false)
         else
             failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{t});
         it.startContext("\n    (processing {s} option)", .{n});
@@ -412,7 +412,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
             return .{ .int = v };
         },
         .pixels => {
-            const v = parsePixels(text, w.app.scaling) orelse return failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{text});
+            const v = parsePixels(text, w.app.scaling) orelse return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
             // A classic widget has no negative highlight ring, as in Tk.
             if (v < 0 and !w.class.ttk and std.mem.eql(u8, spec.name, "-highlightthickness")) {
                 norm.* = "0";
@@ -471,7 +471,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
             const first = std.mem.trim(u8, text, " ");
             const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
             @import("tkicons.zig").ensure(w.app, first[0..end]);
-            if (w.app.images.find(first[0..end]) == null) return failCode(it, "TK LOOKUP IMAGE", first[0..end], "image \"{s}\" doesn't exist", .{first[0..end]});
+            if (w.app.images.find(first[0..end]) == null) return failCode(it, "TK LOOKUP IMAGE", first[0..end], "image \"{s}\" {s}", .{ first[0..end], notExist(it) });
             return .{ .text = text };
         },
         .state => {
@@ -486,6 +486,34 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
 /// An error with the message and the `-errorcode` of `wish`. The code
 /// is the words of `code`, then `word` as one more list element when it
 /// is not null, as Tk adds the bad value.
+/// The words of a missing name in a message: Tk 8.6 says "doesn't
+/// exist", and Tk 9 says "does not exist" (for example
+/// Tk_GetImage of generic/tkImage.c at core-9-1-0).
+pub fn notExist(it: *const ztcl.Interp) []const u8 {
+    return if (it.tcl9()) "does not exist" else "doesn't exist";
+}
+
+/// The error of a bad screen distance. Tk 8.6 says `bad screen distance
+/// "TEXT"`, with the error code `code8`, or none when it is null. Tk 9
+/// says `expected screen distance but got "TEXT"`, with ` or ""` when an
+/// empty value is valid, and the code TK VALUE PIXELS
+/// (Tk_GetPixelsFromObj of generic/tkObj.c and DoObjConfig of
+/// generic/tkConfig.c at core-9-1-0). Tk 9 cuts the text at 50
+/// characters.
+pub fn failPixels(it: *ztcl.Interp, code8: ?[]const u8, text: []const u8, empty_ok: bool) ztcl.Error {
+    if (!it.tcl9()) {
+        const c = code8 orelse return it.fail("bad screen distance \"{s}\"", .{text});
+        return it.failCode(c, "bad screen distance \"{s}\"", .{text});
+    }
+    var end: usize = 0;
+    var n: usize = 0;
+    while (end < text.len and n < 50) : (n += 1) {
+        end += std.unicode.utf8ByteSequenceLength(text[end]) catch 1;
+    }
+    const or_empty: []const u8 = if (empty_ok) " or \"\"" else "";
+    return it.failCode("TK VALUE PIXELS", "expected screen distance{s} but got \"{s}\"", .{ or_empty, text[0..@min(end, text.len)] });
+}
+
 pub fn failCode(it: *ztcl.Interp, code: []const u8, word: ?[]const u8, comptime fmt: []const u8, args: anytype) ztcl.Error {
     const last = word orelse return it.failCode(code, fmt, args);
     const a = it.alloc();

@@ -1414,8 +1414,8 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     const name = try it.str(argv[0]);
     if (argv.len < 3) return it.fail("wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"", .{name});
     const src_name = try it.str(argv[2]);
-    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
-    if (!src.isPhoto()) return it.fail("image \"{s}\" doesn't exist or is not a photo image", .{src_name});
+    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
+    if (!src.isPhoto()) return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
     var from: [4]i64 = undefined;
     var nfrom: usize = 0;
     var to: [4]i64 = undefined;
@@ -1632,7 +1632,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const is_bitmap = std.mem.eql(u8, ty, "bitmap");
         const is_icon = std.mem.eql(u8, ty, "icon");
         const is_test = test_types and (std.mem.eql(u8, ty, "test") or std.mem.eql(u8, ty, "oldtest"));
-        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon and !is_test) return it.fail("image type \"{s}\" doesn't exist", .{ty});
+        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon and !is_test) return it.fail("image type \"{s}\" {s}", .{ ty, options.notExist(it) });
         var rest = argv[3..];
         var name: []const u8 = undefined;
         var buf: [32]u8 = undefined;
@@ -1702,7 +1702,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for (argv[2..]) |v| {
             const n = try it.str(v);
             @import("tkicons.zig").ensure(app, n);
-            const i = reg.index(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
+            const i = reg.index(n) orelse return it.fail("image \"{s}\" {s}", .{ n, options.notExist(it) });
             const p = reg.list.items[i];
             if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
             testLog(it, p, "delete");
@@ -1734,7 +1734,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.fail("wrong # args: should be \"image {s} name\"", .{o});
         const n = try it.str(argv[2]);
         @import("tkicons.zig").ensure(app, n);
-        const p = reg.find(n) orelse return it.fail("image \"{s}\" doesn't exist", .{n});
+        const p = reg.find(n) orelse return it.fail("image \"{s}\" {s}", .{ n, options.notExist(it) });
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };
         if (o[0] == 'h') return .{ .int = p.logicalHeight() };
