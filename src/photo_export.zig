@@ -13,6 +13,7 @@ const geom = @import("base/geom.zig");
 const png = @import("base/png.zig");
 const gif = @import("base/gif.zig");
 const Photo = @import("image.zig").Photo;
+const list = @import("photo_list.zig");
 
 const Opts = struct {
     background: ?geom.Color = null,
@@ -23,14 +24,17 @@ const Opts = struct {
     /// The file name of `write`: the first word with no '-', before or
     /// after the options, as ParseSubcommandOptions of Tk takes it.
     name: ?Value = null,
+    /// The value of -metadata, which Tcl 9 mode takes.
+    metadata: ?Value = null,
 };
 
-const opt_names = [_][]const u8{ "-background", "-format", "-from", "-grayscale" };
+const opt_names = [_][]const u8{ "-background", "-format", "-from", "-grayscale", "-metadata" };
 
 /// The option that `text` names in full or as the start of one name.
-fn optName(text: []const u8) ?[]const u8 {
+/// -metadata is an option of Tk 9 alone.
+fn optName(text: []const u8, tcl9: bool) ?[]const u8 {
     var hit: ?[]const u8 = null;
-    for (opt_names) |n| {
+    for (opt_names[0 .. opt_names.len - @intFromBool(!tcl9)]) |n| {
         if (std.mem.eql(u8, n, text)) return n;
         if (text.len > 1 and std.mem.startsWith(u8, n, text)) {
             if (hit != null) return null;
@@ -50,7 +54,9 @@ fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8, want_name: bo
             o.name = args[k];
             continue;
         }
-        const name = optName(given) orelse {
+        const tcl9 = it.tcl9();
+        const name = optName(given, tcl9) orelse {
+            if (tcl9) return it.fail("unrecognized option \"{s}\": must be -background, -format, -from, -grayscale, or -metadata", .{given});
             // wish 8.6 gives the usage for an unknown option with no value.
             if (k + 1 >= args.len) return it.fail("wrong # args: should be \"{s}\"", .{usage});
             return it.fail("unrecognized option \"{s}\": must be -background, -format, -from, or -grayscale", .{given});
@@ -71,7 +77,9 @@ fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8, want_name: bo
             if (k + 1 >= args.len) return it.fail("the \"{s}\" option requires a value", .{name});
             k += 1;
             const v = try it.str(args[k]);
-            if (name[1] == 'b') {
+            if (name[1] == 'm') {
+                o.metadata = args[k];
+            } else if (name[1] == 'b') {
                 o.background = geom.Color.parseTk(v) orelse return @import("options.zig").colorError(it, v);
             } else o.format = v;
         }
@@ -266,6 +274,25 @@ fn encodeGif(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, pl: Plan) zt
 pub fn data(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const Value) ztcl.Error!Value {
     const usage = try std.fmt.allocPrint(it.alloc(), "{s} data ?-option value ...?", .{name});
     const o = try parse(it, args, usage, false);
+    if (it.tcl9()) {
+        // Tk 9: the format "default" when none is given, and the list
+        // format of photo_list.zig.
+        const text = o.format orelse "default";
+        if (list.isDefault(text)) {
+            const r = try region(it, p, o);
+            const w: usize = r[2] - r[0];
+            const h: usize = r[3] - r[1];
+            const pl = Plan.of(p, o, r);
+            const raw = o.background == null and !o.gray;
+            const px = try it.alloc().alloc(u8, w * h * 4);
+            for (0..h) |yy| for (0..w) |xx| {
+                const x: u32 = @intCast(r[0] + xx);
+                const y: u32 = @intCast(r[1] + yy);
+                px[(yy * w + xx) * 4 ..][0..4].* = if (raw) p.pixels[(@as(usize, y) * p.width + x) * 4 ..][0..4].* else pixel(p, x, y, o, pl);
+            };
+            return list.write(it, text, px, w, h);
+        }
+    }
     const fmt: ?Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image string format \"{s}\" is unknown", .{t})) else null;
     const r = try region(it, p, o);
     if (fmt) |f| return ztcl.value.newBytes(it.alloc(), try encode(it, p, o, r, f));
@@ -296,6 +323,8 @@ pub fn write(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const 
     if (args.len < 1) return it.fail("wrong # args: should be \"{s}\"", .{usage});
     const o = try parse(it, args, usage, true);
     const file = o.name orelse return it.fail("wrong # args: should be \"{s}\"", .{usage});
+    // Tk 9 has the format "default", which writes no file.
+    if (it.tcl9() and list.isDefault(o.format orelse extension(try it.str(file)))) return it.fail("image file format \"default\" has no file writing capability", .{});
     const f: Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image file format \"{s}\" is unknown", .{t})) else formatOf(extension(try it.str(file))) orelse .ppm;
     const r = try region(it, p, o);
     const bytes = try encode(it, p, o, r, f);

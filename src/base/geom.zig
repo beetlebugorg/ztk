@@ -117,6 +117,7 @@ pub const Color = struct {
             const n: usize = switch (digits.len) {
                 3 => 1,
                 6 => 2,
+                9 => 3,
                 12 => 4,
                 else => return null,
             };
@@ -127,6 +128,7 @@ pub const Color = struct {
                 p.* = switch (n) {
                     1 => @intCast(v * 17),
                     2 => @intCast(v),
+                    3 => @intCast(v >> 4),
                     else => @intCast(v >> 8),
                 };
             }
