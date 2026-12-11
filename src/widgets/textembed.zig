@@ -388,7 +388,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
         switch (o) {
             .valign => p.valign = @fromBackingInt(@intCast(text.unique(&align_words, v) orelse return it.fail("bad align \"{s}\": must be baseline, bottom, center, or top", .{v}))),
             .padx, .pady => {
-                const px = options.parsePixels(v, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{v});
+                const px = options.parsePixels(v, w.app.scaling) orelse return options.failPixels(it, null, v, false);
                 if (o == .padx) p.padx = px else p.pady = px;
             },
             .stretch => p.stretch = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v}),

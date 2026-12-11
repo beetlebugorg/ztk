@@ -561,6 +561,10 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
 /// The command that makes a widget of one class. The class is bound at
 /// compile time, so an enter trace that renames or replaces the command
 /// cannot change it.
+fn isFrameCommand(name: []const u8) bool {
+    return std.mem.eql(u8, name, "frame") or std.mem.eql(u8, name, "toplevel") or std.mem.eql(u8, name, "labelframe");
+}
+
 pub fn classCommand(comptime class: *const Class) ztcl.interp.NativeFn {
     return struct {
         fn call(it: *ztcl.Interp, argv: []const ztcl.Value, site: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
@@ -569,6 +573,10 @@ pub fn classCommand(comptime class: *const Class) ztcl.interp.NativeFn {
             defer app.leave();
             if (app.dbg.sources) app.dbg.site = site;
             if (argv.len < 2) return it.wrongArgs(class.command ++ " pathName ?-option value ...?");
+            // Tk 9 checks the count of the words of a frame first
+            // (TkCreateFrame of generic/tkFrame.c at core-9-1-0).
+            if (argv.len % 2 != 0 and it.tcl9() and comptime isFrameCommand(class.command))
+                return it.wrongArgs(class.command ++ " pathName ?-option value ...?");
             const w = try make(app, class, try it.str(argv[1]), argv[2..]);
             const pathcopy = try it.alloc().dupe(u8, w.path);
             return .{ .str = pathcopy };

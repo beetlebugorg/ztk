@@ -38,12 +38,57 @@ pub const specs = [_]Spec{
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
     .{ .name = "-visual", .db_name = "visual", .db_class = "Visual", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
+} ++ bgimage_specs;
+
+/// The background image of a frame and a toplevel of Tk 9 (TIP 262):
+/// the photo in the area inside the border, at the center or tiled.
+pub const bgimage_specs = [_]Spec{
+    .{ .name = "-backgroundimage", .db_name = "backgroundImage", .db_class = "BackgroundImage", .type = .image, .allow_empty = true, .tk9 = true },
+    .{ .name = "-bgimg", .type = .synonym, .target = "-backgroundimage", .tk9 = true },
+    .{ .name = "-tile", .db_name = "tile", .db_class = "Tile", .type = .boolean, .default = "0", .tk9 = true },
 };
 
 pub const class: widget.Class = .{ .command = "frame", .tk_class = "Frame", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .paint = paintBox };
 
 fn paintBox(w: *widget.Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, anim.shown(w.app, w));
+    try paintBgImage(w, b);
+}
+
+/// Draws `-backgroundimage` inside the highlight ring and the border:
+/// tiled from the top left with `-tile`, else at the center and cut to
+/// the area (DrawFrameBackground of generic/tkFrame.c at core-9-1-0).
+pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
+    if (!w.app.it.tcl9() or w.class.ttk) return;
+    const label = @import("label.zig");
+    const ph = label.photoNamed(w, "-backgroundimage") orelse return;
+    const iw: i32 = @intCast(ph.logicalWidth());
+    const ih: i32 = @intCast(ph.logicalHeight());
+    if (iw <= 0 or ih <= 0) return;
+    const bw = pixelsOf(w, "-highlightthickness") + pixelsOf(w, "-borderwidth");
+    const area: geom.Rect = .{ .x = bw, .y = bw, .w = w.geom.w - 2 * bw, .h = w.geom.h - 2 * bw };
+    if (area.w <= 0 or area.h <= 0) return;
+    const st = anim.shown(w.app, w);
+    b.pushClip(area);
+    defer b.popClip();
+    const tiled = if (options.maybe(w, "-tile")) |t| t.value == .boolean and t.value.boolean else false;
+    if (tiled) {
+        var y = area.y;
+        while (y < area.y + area.h) : (y += ih) {
+            var x = area.x;
+            while (x < area.x + area.w) : (x += iw) try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
+        }
+        return;
+    }
+    const x = if (area.w > iw) @divTrunc(w.geom.w - iw, 2) else bw - @divTrunc(iw - area.w, 2);
+    const y = if (area.h > ih) @divTrunc(w.geom.h - ih, 2) else bw - @divTrunc(ih - area.h, 2);
+    try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
+}
+
+fn pixelsOf(w: *const widget.Widget, comptime name: []const u8) i32 {
+    const slot = options.maybe(w, name) orelse return 0;
+    const v = slot.value;
+    return if (v == .pixels) @max(v.pixels, 0) else 0;
 }
 
 /// The size that `-width` and `-height` give.

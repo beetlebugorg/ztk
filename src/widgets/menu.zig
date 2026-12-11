@@ -60,7 +60,7 @@ pub const specs = [_]Spec{
     .{ .name = "-tearoff", .db_name = "tearOff", .db_class = "TearOff", .type = .boolean, .default = "1", .default9 = "0" },
     .{ .name = "-tearoffcommand", .db_name = "tearOffCommand", .db_class = "TearOffCommand", .type = .script, .allow_empty = true },
     .{ .name = "-title", .db_name = "title", .db_class = "Title", .type = .string, .allow_empty = true },
-    .{ .name = "-type", .db_name = "type", .db_class = "Type", .type = .word, .default = "normal", .words = &type_words },
+    .{ .name = "-type", .db_name = "type", .db_class = "Type", .type = .word, .default = "normal", .words = &type_words, .words9 = &.{ "menubar", "normal", "tearoff" } },
 };
 
 pub const Kind = enum { cascade, checkbutton, command, radiobutton, separator, tearoff };

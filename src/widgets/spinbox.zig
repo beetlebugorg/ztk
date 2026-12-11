@@ -64,6 +64,7 @@ pub const specs = [_]Spec{
     .{ .name = "-invalidcommand", .db_name = "invalidCommand", .db_class = "InvalidCommand", .type = .script, .allow_empty = true },
     .{ .name = "-invcmd", .type = .synonym, .target = "-invalidcommand" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
+    .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9" },
     .{ .name = "-repeatdelay", .db_name = "repeatDelay", .db_class = "RepeatDelay", .type = .int, .default = "400" },
@@ -224,8 +225,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     }
     const old_from = d.from;
     const old_to = d.to;
-    const from = dbl(w, "-from");
-    const to = dbl(w, "-to");
+    var from = dbl(w, "-from");
+    var to = dbl(w, "-to");
     if (w.class.ttk) {
         d.from = from;
         d.to = to;
@@ -235,6 +236,19 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     // only one of the two options back, the range can still be bad, and
     // the check then called this hook with no end.
     if (d.range_restore) return;
+    // Tk 9 swaps a -from above -to (ConfigureEntry of generic/tkEntry.c
+    // at core-9-1-0).
+    if (range and from > to and it.tcl9()) {
+        std.mem.swap(f64, &from, &to);
+        const a = it.alloc();
+        d.range_restore = true;
+        defer d.range_restore = false;
+        for ([_][]const u8{ "-from", "-to" }, [_]f64{ from, to }) |name, v| {
+            for (w.class.specs, 0..) |sp, i| if (std.mem.eql(u8, sp.name, name)) {
+                try options.setOne(w, it, i, try options.formatDouble(a, v), widget.Dirty.none);
+            };
+        }
+    }
     if (range and from > to) {
         const a = it.alloc();
         d.range_restore = true;

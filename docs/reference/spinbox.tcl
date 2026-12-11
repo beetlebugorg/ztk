@@ -335,14 +335,18 @@ command spinbox {
         dbclass From
         summary {The lowest value of the range of numbers.}
         description {
-            With no `-values`, the arrows step a number from `-from` to `-to`. `-to` must not be less than `-from`.
+            With no `-values`, the arrows step a number from `-from` to `-to`. `-to` must not be less than `-from`. In Tcl 9.1 mode, a `-from` above `-to` swaps the two values, as in Tk 9.
         }
         example {
             spinbox .from -from 1 -to 10
             .from get
         } 1 -note {The spinbox starts at `-from`.}
         error {spinbox .from2 -from x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
-        error {spinbox .from3 -from 5 -to 1} {-to value must be greater than -from value} {NONE}
+        error {spinbox .from3 -from 5 -to 1} {-to value must be greater than -from value} {NONE} -tcl 8.6
+        example {
+            spinbox .from4 -from 5 -to 1
+            list [.from4 cget -from] [.from4 cget -to]
+        } {1.0 5.0} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -523,6 +527,23 @@ command spinbox {
             .justify cget -justify
         } right
         error {spinbox .justify2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+    }
+    option -locale {
+        value LOCALE
+        type locale
+        default C
+        dbname locale
+        dbclass Locale
+        tcl 9.1
+        summary {The locale of the text, in Tcl 9.1 mode.}
+        description {
+            A language of 2 or 3 letters, with an optional script, region, and variant, or `C`. The value keeps the canonical form of Tk 9.1: `AB_cd.utf8` is `ab_CD`, `ca_es_valencia` is `ca_ES@valencia`, and `POSIX` is `C`. ztk stores the locale and does not change the text with it. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            spinbox .locale -locale ABC_de.utf8
+            .locale cget -locale
+        } abc_DE
+        error {spinbox .locale2 -locale x} {Invalid locale} NONE -tcl 9.1
     }
     option -relief {
         value RELIEF
@@ -1023,7 +1044,8 @@ command spinbox {
             .sc scan mark 0
             .sc scan dragto 10
         } {}
-        error {spinbox .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {TCL LOOKUP INDEX {scan option} bogus}
+        error {spinbox .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be mark or dragto} {TCL LOOKUP INDEX {scan option} bogus} -tcl 8.6
+        error {spinbox .sc2; .sc2 scan bogus 1} {bad scan option "bogus": must be dragto or mark} {TCL LOOKUP INDEX {scan option} bogus} -tcl 9.1
         error {spinbox .sc3; .sc3 scan mark} {wrong # args: should be ".sc3 scan mark|dragto x"} {TCL WRONGARGS}
     }
 

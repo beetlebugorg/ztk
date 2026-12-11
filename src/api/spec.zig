@@ -85,7 +85,7 @@ pub fn classOf(comptime command: []const u8) *const Class {
 /// The type of the field of an option, or null for no field.
 fn FieldType(comptime command: []const u8, comptime ty: Type, comptime name: []const u8) ?type {
     return switch (ty) {
-        .string, .color, .font, .image, .cursor, .bitmap, .word, .state => ?[]const u8,
+        .string, .color, .font, .image, .cursor, .bitmap, .word, .state, .locale => ?[]const u8,
         .int, .pixels => ?i32,
         .double => ?f64,
         .boolean => ?bool,

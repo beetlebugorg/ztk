@@ -45,7 +45,16 @@ pub const Type = enum {
     cursor,
     /// A bitmap of Tk: one of the built-in names, or `@` and a file.
     bitmap,
+    /// A locale of the option `-locale` of Tk 9.1, kept in its canonical
+    /// form: `AB_cd.utf8` is `ab_CD`.
+    locale,
 };
+
+/// The text ` or ""` of a message of Tk 9 for an option that takes
+/// an empty value, or no text.
+fn emptyNote(it: *ztcl.Interp, w: *const Widget, spec: Spec) []const u8 {
+    return if (it.tcl9() and spec.allow_empty and !w.class.ttk) " or \"\"" else "";
+}
 
 pub const Spec = struct {
     /// "-background"
@@ -64,12 +73,22 @@ pub const Spec = struct {
     target: []const u8 = "",
     /// The words that `state` accepts, for a `state` option.
     words: []const []const u8 = &.{},
+    /// The words of the message of a bad `word` value in Tcl 9 mode,
+    /// when Tk 9 lists them in another order. The values stay `words`.
+    words9: ?[]const []const u8 = null,
     /// The name in the message of a bad `word`, when it is not the option name.
     word_name: []const u8 = "",
     /// An empty string is a valid value.
     allow_empty: bool = false,
     /// True: the empty value is allowed in Tcl 9 only.
     allow_empty9: bool = false,
+    /// True: only Tk 8.6 takes the empty string; Tk 9 does not.
+    empty8: bool = false,
+    /// True: only Tk 9 takes the empty string; Tk 8.6 does not.
+    empty9: bool = false,
+    /// True: a negative screen distance is good in Tcl 9 mode too
+    /// (TK_OPTION_NEG_OK of Tk 9.1).
+    neg_ok: bool = false,
     /// A `pixels` option keeps the text of the script, as an option of
     /// Tk that has no pixel field does.
     keep_text: bool = false,
@@ -77,7 +96,7 @@ pub const Spec = struct {
     create_only: bool = false,
     /// A bad relief gives "bad relief", never "ambiguous relief", as
     /// `Tk_GetRelief` of a widget with a `Tk_ConfigSpec` table (the
-    /// canvas) does.
+    /// canvas) does in Tk 8.6. Tk 9.1 says "ambiguous" there too.
     bad_relief_only: bool = false,
     /// The style property that gives the value when the script did not set the option.
     style_prop: StyleProp = .none,
@@ -90,6 +109,8 @@ pub const Spec = struct {
     /// tests of Tk count them; `configure -all` lists this option too, and
     /// `configure OPTION` and `cget` work for it.
     extra: bool = false,
+    /// An extra option that Tk 9 has: the configure list has it in Tcl 9 mode.
+    listed9: bool = false,
     /// An option of Tk 9 alone: in Tcl 8.6 mode it is hidden.
     tk9: bool = false,
     /// The default of Tk 9, when it differs from `default`.
@@ -368,7 +389,10 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
 /// Parses the text of one option. On a bad value it sets the message of
 /// `wish` and returns `error.TclError`. A screen distance returns its
 /// normalized text in `norm`.
-pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const u8, norm: *[]const u8) ztcl.Error!Parsed {
+pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []const u8, norm: *[]const u8) ztcl.Error!Parsed {
+    var spec = spec_in;
+    if (spec.empty8 and it.tcl9()) spec.allow_empty = false;
+    if (spec.empty9 and it.tcl9()) spec.allow_empty = true;
     norm.* = text;
     if (text.len == 0 and (spec.allow_empty or (spec.allow_empty9 and it.tcl9())) and spec.type != .synonym) return .{ .text = text };
     if (spec.check) |f| try f(w, it, text);
@@ -402,6 +426,12 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
             return .{ .text = text };
         },
         .synonym => return .none,
+        .locale => {
+            var buf: [24]u8 = undefined;
+            const canon = @import("locale.zig").normalizeTk(text, &buf) orelse return it.fail("Invalid locale", .{});
+            norm.* = try it.alloc().dupe(u8, canon);
+            return .{ .text = norm.* };
+        },
         .int => {
             // The size of a button with a picture is in screen distances.
             // `checkButtonSize` fails a distance with no picture, once all
@@ -425,6 +455,13 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .pixels => {
             const v = parsePixels(text, w.app.scaling) orelse return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
+            // Tk 9.1 keeps the text of a screen distance of a classic
+            // widget, and a negative distance is an error
+            // (TK_OPTION_PIXELS of generic/tkConfig.c at core-9-1-0).
+            if (it.tcl9() and !w.class.ttk) {
+                if (v < 0 and !spec.neg_ok) return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
+                return .{ .pixels = v };
+            }
             // A classic widget has no negative highlight ring, as in Tk.
             if (v < 0 and !w.class.ttk and std.mem.eql(u8, spec.name, "-highlightthickness")) {
                 norm.* = "0";
@@ -440,7 +477,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
             return colorError(it, text);
         },
         .boolean => {
-            const b = parseBool(text) orelse return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value but got \"{s}\"", .{text});
+            // Tk 9 adds or "" when the option takes an empty value
+            // (TK_OPTION_NULL_OK in generic/tkConfig.c at core-9-1-0).
+            const b = parseBool(text) orelse return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
             if (!w.class.ttk) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },
@@ -453,13 +492,13 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         .relief => {
             const i = matchWord(text, &relief_words) orelse
                 // Tk 9 names the empty value of an option that takes it.
-                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, {s}sunken{s}", .{ if (spec.bad_relief_only) "bad" else badWord(text, &relief_words), text, if (it.tcl9() and spec.allow_empty) "" else "or ", if (it.tcl9() and spec.allow_empty) ", or \"\"" else "" });
+                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, {s}sunken{s}", .{ if (spec.bad_relief_only and !it.tcl9()) "bad" else badWord(text, &relief_words), text, if (it.tcl9() and spec.allow_empty) "" else "or ", if (it.tcl9() and spec.allow_empty) ", or \"\"" else "" });
             if (!w.class.ttk) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
         .justify => {
             const i = matchWord(text, &justify_words) orelse
-                return failCode(it, "TCL LOOKUP INDEX justification", text, "{s} justification \"{s}\": must be left, right, or center", .{ badWord(text, &justify_words), text });
+                return failCode(it, "TCL LOOKUP INDEX justification", text, "{s} justification \"{s}\": must be left, right, {s}", .{ badWord(text, &justify_words), text, if (emptyNote(it, w, spec).len > 0) "center, or \"\"" else "or center" });
             if (!w.class.ttk) norm.* = justify_words[i];
             return .{ .justify = @fromBackingInt(@intCast(if (i == 1) 2 else if (i == 2) 1 else i)) };
         },
@@ -467,7 +506,8 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
             const i = matchWord(text, spec.words) orelse {
                 const what = if (spec.word_name.len > 0) spec.word_name else spec.name[1..];
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
-                return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, spec.words), what, text, try joinWords(it, spec.words) });
+                const listed = if (it.tcl9()) spec.words9 orelse spec.words else spec.words;
+                return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, try joinWords(it, listed) });
             };
             if (!w.class.ttk) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
@@ -771,7 +811,7 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
         const all = args.len == 1;
         const a = it.alloc();
         var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-        for (specs, 0..) |sp, i| if (!hiddenIn(sp, it) and (all or !sp.extra or w.class.ttk)) try items.append(a, try item(it, w, i));
+        for (specs, 0..) |sp, i| if (!hiddenIn(sp, it) and (all or !sp.extra or w.class.ttk or (sp.listed9 and it.tcl9()))) try items.append(a, try item(it, w, i));
         return ztcl.value.wrapList(a, items.items);
     }
     if (args.len == 1) {
