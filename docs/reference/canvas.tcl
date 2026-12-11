@@ -1280,7 +1280,7 @@ command canvas {
 
     subcommand snap {
         since 1.0.0-beta.17
-        synopsis {PATHNAME snap X Y ?-radius PX? ?-targets LIST? ?-exclude TAGORID? ?-tags TAGORID? ?-visible BOOLEAN? ?-unlocked BOOLEAN? ?-box {X0 Y0 X1 Y1}? ?-all?}
+        synopsis {PATHNAME snap X Y ?-radius PX? ?-targets LIST? ?-exclude TAGORID? ?-tags TAGORID? ?-visible BOOLEAN? ?-unlocked BOOLEAN? ?-box {X0 Y0 X1 Y1}? ?-smart LIST? ?-from {X Y}? ?-angles LIST? ?-all?}
         summary {Gives the best snap of a canvas point to the items near it.}
         description {
             Looks for targets within `-radius` window pixels of the canvas point X Y (default 8, at each zoom). The targets are the kinds of `-targets` (default each one):
@@ -1293,6 +1293,15 @@ command canvas {
             The best target is the nearest one of a kind other than `nearest`; only with none of them is it the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
 
             `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
+
+            `-smart` turns on the smart guides, which line up the point or the box with the boxes of the items in the window, on each axis apart. Each axis takes the smallest move within the radius:
+
+            - `edge`: the point, or an edge of the box, on an edge of an item. `center`: the point, or the center of the box, on the center of an item.
+            - `gap`, with `-box`: the space between the box and the next item in its row equals a space between two items next to each other in the row, or the box goes in the middle between its two neighbors.
+            - `size`, with `-from`: the distance from the point of `-from` equals the width or the height of an item, as for the corner of a new rectangle.
+            - `angle`, with `-from`: the point goes on a line through the point of `-from` at one of the angles of `-angles`, in degrees counterclockwise (default `{0 45 90}`). An angle wins when it is no farther than the move of an axis.
+
+            A target of the kinds of `-targets` other than `nearest` wins over a smart guide, and a smart guide wins over `nearest`. The result of a smart guide has the kind of the smaller move, its item (empty for an angle), and in `guides` the lines to draw for the feedback, each as `x0 y0 x1 y1` in canvas units: the line of an edge or a center through the item and the point, the two equal spaces of a gap, the two sizes, or the line of an angle.
         }
         returns {A dictionary, a list of dictionaries with `-all`, or an empty string.}
         see {{canvas pick} {ztk::canvas}}
@@ -1302,8 +1311,16 @@ command canvas {
             .sn create line 0 30 100 30
             list [dict get [.sn snap 49 12] kind] [dict get [.sn snap 11 32 -targets crossing] y]
         } {corner 30.0}
+        example {
+            canvas .sg
+            .sg create rectangle 10 10 110 60
+            .sg create rectangle 200 10 260 60
+            set s [.sg snap 0 0 -box {352 20 402 50} -smart gap]
+            list [dict get $s kind] [dict get $s dx] [dict get $s guides]
+        } {gap -2.0 {{110.0 35.0 200.0 35.0} {260.0 35.0 350.0 35.0}}}
         error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, or baseline} NONE
-        error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -box, -exclude, -radius, -tags, -targets, -unlocked, or -visible} NONE
+        error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} NONE
+        error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
     }
 
     subcommand postscript {

@@ -18,7 +18,16 @@
 //! {X0 Y0 X1 Y1}` (each corner, edge center, and the center of a moving
 //! box try the targets; the result has `dx` and `dy`), and `-all`. The
 //! handles and the marquee of `ztk::canvas` are never a target. Grids,
-//! guides, artboards, and the smart guides come with tickets F3 and F4.
+//! guides, and artboards come with ticket F4.
+//!
+//! `-smart LIST` (ztk#1273) turns on the smart guides of
+//! `draw/smartguide.zig`: `edge`, `center`, `gap`, `size`, and `angle`,
+//! with `-from {X Y}` for `size` and `angle` and `-angles LIST`. Their
+//! targets are the boxes of the items in the window and near the point,
+//! with the same filters. A target of an item that is not `nearest` wins
+//! over a smart guide, and a smart guide wins over `nearest`. The result
+//! of a smart guide has the guides to draw, each as x0 y0 x1 y1 in canvas
+//! units, and an empty `item` for an angle.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -35,11 +44,36 @@ const view = @import("view.zig");
 const options = @import("../options.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const snap = @import("../draw/snap.zig");
+const smartguide = @import("../draw/smartguide.zig");
 const Value = ztcl.Value;
 const ItemT = canvas.ItemT;
 const P = pathdata.P;
 
 const kind_names = "point, midpoint, nearest, crossing, center, corner, edgecenter, or baseline";
+const smart_names = "edge, center, gap, size, or angle";
+
+/// The dictionary of a smart guide: the snapped point, the target, the
+/// kind, the distance, the guides, and the move of a box.
+fn smartDict(it: *ztcl.Interp, q: P, r: smartguide.Result, ids: []const u32, with_d: bool) ztcl.Error!Value {
+    const a = it.alloc();
+    const lines = try a.alloc(Value, r.guides.len);
+    for (r.guides, lines) |g, *o| {
+        var four: [4]Value = undefined;
+        for (g, &four) |x, *f| f.* = .{ .str = try options.formatDouble(a, x) };
+        o.* = try ztcl.value.wrapList(a, try a.dupe(Value, &four));
+    }
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{
+        .{ .str = "x" },        .{ .str = try options.formatDouble(a, q[0] + r.d[0]) },
+        .{ .str = "y" },        .{ .str = try options.formatDouble(a, q[1] + r.d[1]) },
+        .{ .str = "item" },     if (r.target) |ti| Value{ .int = ids[ti] } else Value{ .str = "" },
+        .{ .str = "kind" },     .{ .str = @tagName(r.kind) },
+        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, r.dist) },
+        .{ .str = "guides" },   try ztcl.value.wrapList(a, lines),
+    });
+    if (with_d) try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, r.d[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, r.d[1]) } });
+    return ztcl.value.wrapList(a, words.items);
+}
 
 fn mapPt(m: ?xform.Mat, p: P) P {
     return if (m) |t| xform.apply(t, p[0], p[1]) else p;
@@ -121,6 +155,10 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
     }
 }
 
+fn overlaps(b: [4]i32, area: [4]f64) bool {
+    return !(@as(f64, @floatFromInt(b[2])) < area[0] - 1 or @as(f64, @floatFromInt(b[0])) > area[2] + 1 or @as(f64, @floatFromInt(b[3])) < area[1] - 1 or @as(f64, @floatFromInt(b[1])) > area[3] + 1);
+}
+
 fn hasTagStr(item: *const ItemT, t: []const u8) bool {
     return item.hasTag(t);
 }
@@ -156,6 +194,9 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     var unlocked = true;
     var box: ?[4]f64 = null;
     var all = false;
+    var smart = smartguide.Kinds.empty;
+    var from: ?P = null;
+    var angles: []const f64 = &.{ 0, 45, 90 };
     var k: usize = 2;
     while (k < args.len) : (k += 1) {
         const opt = try it.str(args[k]);
@@ -191,7 +232,22 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             var b: [4]f64 = undefined;
             for (l, &b) |x, *o| o.* = try it.real(x);
             box = b;
-        } else return it.fail("bad option \"{s}\": must be -all, -box, -exclude, -radius, -tags, -targets, -unlocked, or -visible", .{opt});
+        } else if (std.mem.eql(u8, opt, "-smart")) {
+            smart = smartguide.Kinds.empty;
+            for (try it.list(v)) |tv| {
+                const t = try it.str(tv);
+                smart.insert(std.meta.stringToEnum(smartguide.Kind, t) orelse return it.fail("bad smart guide \"{s}\": must be " ++ smart_names, .{t}));
+            }
+        } else if (std.mem.eql(u8, opt, "-from")) {
+            const l = try it.list(v);
+            if (l.len != 2) return it.fail("bad point \"{s}\": must be x y", .{try it.str(v)});
+            from = .{ try it.real(l[0]), try it.real(l[1]) };
+        } else if (std.mem.eql(u8, opt, "-angles")) {
+            const l = try it.list(v);
+            const out = try a.alloc(f64, l.len);
+            for (l, out) |x, *o| o.* = try it.real(x);
+            angles = out;
+        } else return it.fail("bad option \"{s}\": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible", .{opt});
     }
     const r = radius_px / view.zoom(w);
     // The points that look for a target: q, or the nine points of a box.
@@ -203,10 +259,19 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     } else try sources.append(a, q);
     var area: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
     for (sources.items) |p| area = .{ @min(area[0], p[0] - r), @min(area[1], p[1] - r), @max(area[2], p[0] + r), @max(area[3], p[1] + r) };
+    // The smart guides look at the items in the window too.
+    const use_smart = smart.count() > 0;
+    var smart_area = area;
+    if (use_smart) {
+        const o = view.origin(w);
+        const ws = view.winSize(w);
+        const z = view.zoom(w);
+        smart_area = .{ @min(area[0], o[0]), @min(area[1], o[1]), @max(area[2], o[0] + ws[0] / z), @max(area[3], o[1] + ws[1] / z) };
+    }
     // The items near: from the index, or each item.
     const d = canvas.dataOf(w);
     var near: std.ArrayListUnmanaged(*ItemT) = .empty;
-    if (search.near(w, a, area, .point)) |cs| {
+    if (search.near(w, a, smart_area, .point)) |cs| {
         try near.appendSlice(a, cs);
     } else {
         var iter = d.order.iterator();
@@ -214,6 +279,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     var shapes: std.ArrayListUnmanaged(snap.Shape) = .empty;
     var ids: std.ArrayListUnmanaged(u32) = .empty;
+    var boxes: std.ArrayListUnmanaged([4]f64) = .empty;
+    var box_ids: std.ArrayListUnmanaged(u32) = .empty;
     for (near.items) |item| {
         if (item.deleted) continue;
         const st = search.effState(w, item);
@@ -223,10 +290,18 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (contains(exclude, item)) continue;
         if (only) |o| if (!contains(o, item)) continue;
         const b = extent.itemBox(w, item) orelse continue;
-        if (@as(f64, @floatFromInt(b[2])) < area[0] - 1 or @as(f64, @floatFromInt(b[0])) > area[2] + 1 or @as(f64, @floatFromInt(b[3])) < area[1] - 1 or @as(f64, @floatFromInt(b[1])) > area[3] + 1) continue;
+        const in_area = overlaps(b, area);
+        const in_smart = use_smart and overlaps(b, smart_area);
+        if (!in_area and !in_smart) continue;
         const sh = (shapeOf(w, a, item) catch return error.OutOfMemory) orelse continue;
-        try shapes.append(a, sh);
-        try ids.append(a, item.id);
+        if (in_area) {
+            try shapes.append(a, sh);
+            try ids.append(a, item.id);
+        }
+        if (in_smart) if (sh.box) |sb| {
+            try boxes.append(a, sb);
+            try box_ids.append(a, item.id);
+        };
     }
     // The candidates of each source point, with the move from the source.
     const Hit = struct { c: snap.Cand, d: P };
@@ -244,12 +319,31 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     };
     std.mem.sort(Hit, hits.items, {}, S.less);
     const with_d = box != null;
+    const sg: ?smartguide.Result = if (use_smart) (smartguide.solve(a, boxes.items, .{
+        .q = q,
+        .box = box,
+        .from = from,
+        .r = r,
+        .kinds = smart,
+        .angles = angles,
+    }) catch return error.OutOfMemory) else null;
+    // The candidates of items other than `nearest` come before a smart
+    // guide, and `nearest` after it.
+    var firm: usize = 0;
+    while (firm < hits.items.len and hits.items[firm].c.kind != .nearest) firm += 1;
     if (!all) {
-        if (hits.items.len == 0) return Value.empty;
-        const h = hits.items[0];
-        return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
+        if (firm > 0 or (sg == null and hits.items.len > 0)) {
+            const h = hits.items[0];
+            return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
+        }
+        if (sg) |s| return smartDict(it, q, s, box_ids.items, with_d);
+        return Value.empty;
     }
-    const out = try a.alloc(Value, hits.items.len);
-    for (hits.items, out) |h, *o| o.* = try candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
-    return ztcl.value.wrapList(a, out);
+    var out: std.ArrayListUnmanaged(Value) = .empty;
+    for (hits.items, 0..) |h, i| {
+        if (i == firm) if (sg) |s| try out.append(a, try smartDict(it, q, s, box_ids.items, with_d));
+        try out.append(a, try candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null));
+    }
+    if (firm == hits.items.len) if (sg) |s| try out.append(a, try smartDict(it, q, s, box_ids.items, with_d));
+    return ztcl.value.wrapList(a, out.items);
 }
