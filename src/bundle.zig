@@ -2136,6 +2136,16 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
         };
         try entries.append(a, .{ .name = try at(a, name, js), .data = bytes });
     }
+    // The threads of an app with `allow thread` (ztk#2262). A runner of an
+    // older build has none.
+    for ([_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wasm" }) |file| {
+        const from = try std.fs.path.join(a, &.{ dir, file });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| switch (e) {
+            error.FileNotFound => continue,
+            else => |x| return x,
+        };
+        try entries.append(a, .{ .name = try at(a, name, file), .data = bytes });
+    }
     for (web_fonts) |font| {
         const from = try std.fs.path.join(a, &.{ dir, "fonts", font });
         // A runner of an older build has its fonts inside.

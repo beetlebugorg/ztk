@@ -31,6 +31,8 @@
     "ztcl-build.js",
     "ztk.wasm",
     "ztcl.mjs",
+    "ztcl-thread-worker.mjs",
+    "ztcl-async.wasm",
     "fonts/",
     "ztk.d.ts",
     "NOTICE",

@@ -105,6 +105,8 @@ pub fn readme(a: std.mem.Allocator, name: []const u8) ![]u8 {
         \\    {0s}.wasm    ztk with the app inside
         \\    ztk.js       the page module of ztk, and webgpu.js
         \\    fonts/       the fonts of ztk, with their licenses
+        \\    ztcl-thread-worker.mjs, ztcl-async.wasm
+        \\                 the threads of an app with `allow thread`
         \\
         \\The guide "Put an app on the web" of ztk has each step.
         \\

@@ -411,6 +411,133 @@ function addDomImport(module, imports, host) {
   imports.ztcl_host = { dom: (op, h, a, aLen, b, bLen) => host()?.call(op, h, a, aLen, b, bLen) ?? -1 };
 }
 
+// ---- Threads (ztk#2262) ----
+// The capability `thread` of the async mode of ztcl. The main
+// interpreter is the module of the page. Each thread is a Web Worker
+// that runs ztcl-thread-worker.mjs with ztcl-async.wasm, the two files
+// next to this one, and each worker has its own memory. `threadHost`
+// gives the imports "ztcl" of the module and routes the scripts and the
+// replies between the workers and the module. A script for the main
+// interpreter runs when its message comes, also while a script of the
+// page waits for a frame, as an event runs in `vwait`.
+const THREAD_CAPS = 1 | 4 | 2048; // package, clock, and thread of src/interp.zig of ztcl
+const DIED = (() => {
+  // "target thread died" in the byte form of a string (src/webasync.zig of ztcl).
+  const t = new TextEncoder().encode("target thread died");
+  const b = new Uint8Array(5 + t.length);
+  b[0] = 0x73;
+  new DataView(b.buffer).setUint32(1, t.length, true);
+  b.set(t, 5);
+  return b;
+})();
+function threadHost(getEx, options, log) {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const base = options.threads ?? import.meta.url;
+  const workers = new Map(); // thread id to { w, ready }
+  let mod = null;
+  let stopped = false;
+  const module = () => (mod ??= fetch(new URL("./ztcl-async.wasm", base)).then((r) => {
+    if (!r.ok) throw new Error(`ztcl-async.wasm: HTTP ${r.status}`);
+    return r.arrayBuffer();
+  }).then((b) => WebAssembly.compile(b)));
+  const withBytes = (b, f) => {
+    const ex = getEx();
+    const p = ex.ztk_alloc(Math.max(b.length, 1));
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    try { return f(p, b.length); } finally { ex.ztk_free(p, Math.max(b.length, 1)); }
+  };
+  // A message of thread `from` for the main interpreter.
+  const toMain = (from, m) => {
+    if (stopped) return;
+    const ex = getEx();
+    if (m.deliver) {
+      const { token, script } = m.deliver;
+      const code = withBytes(enc.encode(script), (p, n) => ex.ztk_thread_recv(from, token, p, n));
+      if (token) post(from, { reply: { token, code, bytes: new Uint8Array(ex.memory.buffer, ex.ztk_thread_msg_ptr(), ex.ztk_thread_msg_len()).slice() } });
+    } else if (m.reply) {
+      withBytes(m.reply.bytes, (p, n) => ex.ztk_thread_reply(m.reply.token, m.reply.code, p, n));
+    }
+  };
+  // The messages to a worker go in order, after its init.
+  const post = (id, msg) => {
+    const r = workers.get(id);
+    if (!r) return false;
+    r.ready = r.ready.then(() => r.w.postMessage(msg), () => {});
+    return true;
+  };
+  const end = (id) => {
+    const r = workers.get(id);
+    if (!r) return;
+    r.w.terminate();
+    workers.delete(id);
+    if (!stopped) getEx().ztk_thread_gone(id);
+  };
+  const route = (id, m) => {
+    if (stopped) return;
+    if (m.output) log(m.output.replace(/\n$/, ""));
+    if (m.fatal) {
+      log(`error: thread tid0x${id.toString(16)}: ${m.fatal}`);
+      return end(id);
+    }
+    if (m.exit) return end(id);
+    if (m.send) {
+      const { to, token, script } = m.send;
+      const targets = to === 0 ? [1, ...[...workers.keys()].filter((k) => k !== id)] : [to];
+      for (const t of targets) {
+        if (t === 1) toMain(id, { deliver: { token, script } });
+        else if (!post(t, { deliver: { from: id, token, script } }) && token) post(id, { reply: { token, code: 1, bytes: DIED } });
+      }
+      return;
+    }
+    if (m.reply) {
+      if (m.reply.to === 1) toMain(id, { reply: m.reply });
+      else post(m.reply.to, { reply: m.reply });
+    }
+  };
+  const start = (id, script) => {
+    const url = new URL("./ztcl-thread-worker.mjs", base);
+    // A worker script must have the origin of the page.
+    const w = globalThis.location && url.origin !== globalThis.location.origin
+      ? new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(url.href)};`], { type: "text/javascript" })), { type: "module" })
+      : new Worker(url, { type: "module" });
+    w.onmessage = ({ data }) => route(id, data);
+    w.onerror = (e) => route(id, { fatal: e?.message ?? String(e) });
+    const init = { id, role: "thread", script, caps: THREAD_CAPS, limits: {}, computeLimit: options.computeLimit ?? null, memLimit: options.memLimit ?? null };
+    const ready = module().then((m) => w.postMessage({ init: { ...init, module: m } }));
+    ready.catch((e) => queueMicrotask(() => route(id, { fatal: e?.message ?? String(e) })));
+    workers.set(id, { w, ready });
+  };
+  const text = (p, n) => dec.decode(new Uint8Array(getEx().memory.buffer, p, n));
+  const imports = {
+    now_ms: () => performance.timeOrigin + performance.now(),
+    thread_create: (id, p, n) => start(id, text(p, n)),
+    // A send of the main interpreter. A reply to it comes after the
+    // current call of the module.
+    thread_send: (to, p, n, token) => {
+      const script = text(p, n);
+      for (const t of to === 0 ? [...workers.keys()] : [to]) {
+        if (!post(t, { deliver: { from: 1, token, script } }) && token) queueMicrotask(() => toMain(t, { reply: { token, code: 1, bytes: DIED } }));
+      }
+    },
+    thread_end: () => {},
+  };
+  const stop = () => {
+    stopped = true;
+    for (const r of workers.values()) r.w.terminate();
+    workers.clear();
+  };
+  return { imports, stop };
+}
+
+// A module with the threads of ztcl imports "ztcl": the calls of its
+// host. With no grant "thread" the commands do not exist, so the module
+// makes no call.
+function addThreadImport(module, imports, host) {
+  if (!WebAssembly.Module.imports(module).some((i) => i.module === "ztcl")) return;
+  imports.ztcl = host?.imports ?? { now_ms: () => performance.timeOrigin + performance.now(), thread_create: () => {}, thread_send: () => {}, thread_end: () => {} };
+}
+
 /// Compiles ztk.wasm one time for each URL. With no URL, it is the
 /// ztk.wasm file next to this file.
 const compiled = new Map();
@@ -973,6 +1100,8 @@ export async function start(firstCanvas, options = {}) {
   // A page with several demos compiles the module one time and gives it as options.module.
   const module = options.module || await compileModule(options.wasm);
   addDomImport(module, imports, () => null);
+  const threads = threadHost(() => ex, options, (t) => log(t));
+  addThreadImport(module, imports, threads);
   const instance = await WebAssembly.instantiate(module, imports);
   // The calls that give the module no input: the frames, the reads of
   // the scene and of the layers, the limits, the reads of the changed
@@ -1892,6 +2021,7 @@ export async function start(firstCanvas, options = {}) {
   };
   const destroy = () => {
     if (signal.aborted) return;
+    threads.stop();
     life.abort();
     cancelAnimationFrame(raf);
     clearTimeout(rest);
@@ -1939,7 +2069,12 @@ export async function start(firstCanvas, options = {}) {
   };
   // wakes: options.onwake is called (loop false), so the page can rest.
   const allowWebview = () => ex.ztk_webview_allow?.();
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
+  // The commands of the threads (ztk#2262), for the grant "thread".
+  const allowThreads = () => {
+    if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
+    if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
+  };
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -1964,6 +2099,11 @@ export async function start(firstCanvas, options = {}) {
 ///             `tk appdata` is /appdata, and a dialog of files gives
 ///             paths there. ["webview"]: `ztk::webview` shows each page
 ///             in an iframe over the canvas (docs/commands/webview.md).
+///             ["thread"]: `thread::*` and `tpool::*` of ztcl, each thread
+///             in a Web Worker with its own memory (ztk#2262). The commands
+///             that wait for another thread give an error.
+///   threads   The URL of the folder of ztcl-thread-worker.mjs and
+///             ztcl-async.wasm. The default is the folder of ztk.js.
 ///   storage   The key of the saved files of /appdata in IndexedDB. The
 ///             default is the path of the page. false: no save.
 ///   module, wasm, log, computeLimit, memLimit  As for start().
@@ -1979,7 +2119,7 @@ export async function mount(el, options = {}) {
     canvas.style.cssText = size === "fill" ? "display:block;touch-action:none;position:absolute;left:0;top:0;" : "display:block;touch-action:none;";
     el.appendChild(canvas);
   }
-  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, touch: options.touch, storage: options.storage, computeLimit: options.computeLimit, memLimit: options.memLimit };
+  const opts = { module: options.module, wasm: options.wasm, fonts: options.fonts, log: options.log, scale: options.scale, renderer: options.renderer, transparent: options.transparent, touch: options.touch, storage: options.storage, computeLimit: options.computeLimit, memLimit: options.memLimit, threads: options.threads };
   if (theme !== "auto") opts.dark = theme === "dark";
   if (Array.isArray(size)) [opts.width, opts.height] = size;
   else if (size && typeof size === "object") ({ width: opts.width, height: opts.height } = size);
@@ -2011,6 +2151,7 @@ export async function mount(el, options = {}) {
     if (main != null) await app.prepareImages();
     if ((options.allow || []).includes("file")) app.allowFiles();
     if ((options.allow || []).includes("webview")) app.allowWebview();
+    if ((options.allow || []).includes("thread")) app.allowThreads();
     if (app.filesOn()) await app.loadFiles();
   } catch (e) {
     app.destroy();
@@ -2075,6 +2216,7 @@ export class Interp {
     env.ztk_share = () => 1;
     const imports = { env };
     addDomImport(mod, imports, () => self?._domHost ?? null);
+    addThreadImport(mod, imports, null);
     const instance = await WebAssembly.instantiate(mod, imports);
     self = new Interp(instance, mod, options);
     self._fontBase = options.fonts || options.wasm || (module instanceof WebAssembly.Module ? null : module)

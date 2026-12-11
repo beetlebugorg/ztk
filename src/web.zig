@@ -1084,10 +1084,13 @@ export fn ztk_bundle_mount() i32 {
         result_buf.appendSlice(gpa, @errorName(e)) catch {};
         return 1;
     };
-    it.allow(m.allow) catch |e| {
+    // The capability `thread` is the async mode of ztcl on the web.
+    const thread_bit = @backingInt(ztcl.interp.Capability.thread);
+    it.allow(m.allow & ~thread_bit) catch |e| {
         result_buf.appendSlice(gpa, @errorName(e)) catch {};
         return 1;
     };
+    if (m.allow & thread_bit != 0 and ztk_thread_allow() != 0) return 1;
     // The web build has no file commands (`bundle/webapp.zig`).
     webapp.register(&it, m.main, .missing) catch return 1;
     bundle_mounted = true;
@@ -1302,6 +1305,52 @@ export fn ztk_fs_allow() i32 {
     const cap = ztcl.interp.Capability;
     it.allow(@backingInt(cap.channels) | @backingInt(cap.file)) catch return 1;
     return 0;
+}
+
+// ---- Threads (ztk#2262) ----
+//
+// The commands `thread::*` and `tpool::*` of the async mode of ztcl
+// (`ztcl.webasync`). The main interpreter stays on the main thread of the
+// page. Each thread is a Web Worker of web/ztk.js that runs
+// ztcl-thread-worker.mjs with ztcl-async.wasm and its own memory. ztk.js
+// routes the scripts and the replies between the workers and these calls.
+
+var threads_on = false;
+
+/// Turns on the commands of the threads, for the grant "thread" of the
+/// page or the capability `thread` of the manifest of an app. Gives 0, or
+/// 1 when the memory ends.
+export fn ztk_thread_allow() i32 {
+    if (threads_on) return 0;
+    ztcl.webasync.init(1, true);
+    ztcl.webasync.register(&it) catch return 1;
+    threads_on = true;
+    return 0;
+}
+
+/// Runs a script of thread `from`. Gives the return code. The result is
+/// at `ztk_thread_msg_ptr` in the byte form of ztcl.
+export fn ztk_thread_recv(from: u32, token: u32, ptr: [*]const u8, len: usize) i32 {
+    _ = from;
+    return ztcl.webasync.recv(&it, token, ptr[0..len]);
+}
+
+export fn ztk_thread_msg_ptr() [*]const u8 {
+    return ztcl.webasync.msgBytes().ptr;
+}
+
+export fn ztk_thread_msg_len() usize {
+    return ztcl.webasync.msgBytes().len;
+}
+
+/// A reply in the byte form to a token of the main interpreter.
+export fn ztk_thread_reply(token: u32, code: i32, ptr: [*]const u8, len: usize) void {
+    ztcl.webasync.reply(&it, token, code, ptr[0..len]);
+}
+
+/// Thread `id` ended.
+export fn ztk_thread_gone(id: u32) void {
+    ztcl.webasync.gone(id);
 }
 
 /// 1 when the scripts have the file commands.

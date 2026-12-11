@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jeremy Collins -->
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-threads.mjs (ztk#2262): one app with the grant
+     "thread", one app with no grant, and an app with `allow thread` in its
+     manifest. -->
+<meta charset="utf-8">
+<title>ztk threads</title>
+<div id="a" style="width:300px;height:200px"></div>
+<div id="b" style="width:300px;height:200px"></div>
+<div id="c" style="width:300px;height:200px"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+window.logs = [];
+const log = (t) => window.logs.push(t);
+try {
+  const app = await ztk.mount(document.getElementById("a"), { renderer: "cpu", allow: ["thread"], log, script: "label .l -text threads; pack .l" });
+  const plain = await ztk.mount(document.getElementById("b"), { renderer: "cpu", log, script: "label .l -text plain; pack .l" });
+  // An app of `ztk bundle --target wasm --allow thread` (tests/web-threads.sh).
+  const bundled = await ztk.mount(document.getElementById("c"), { renderer: "cpu", log, wasm: "./threads-app.wasm" });
+  window.app = app;
+  window.plain = plain;
+  window.bundled = bundled;
+  window.ready = { ok: true };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>
