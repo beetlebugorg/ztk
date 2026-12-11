@@ -14,21 +14,47 @@ if {[info tclversion] eq "9.0"} {
     set ::tk_patchLevel 9.0.4
     package provide Tk 9.0.4
     package provide tk 9.0.4
+    package provide Ttk 9.0.4
+    package provide ttk 9.0.4
 } elseif {[string match 9.* [info tclversion]]} {
     set ::tk_version 9.1
     set ::tk_patchLevel 9.1.0
     package provide Tk 9.1.0
     package provide tk 9.1.0
+    package provide Ttk 9.1.0
+    package provide ttk 9.1.0
 } else {
     set ::tk_version 8.6
     set ::tk_patchLevel 8.6.16
     package provide Tk 8.6.16
+    package provide Ttk 8.6.16
 }
 # Tk sets tk_strictMotif to 0 at the start. A script that sets it to 1
 # asks for the look of Motif in the file dialog and the menus.
 if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
+
+# `tk::build-info ?option?` of Tk 9 (TIP 599, tkWindow.c): with no
+# option, the release and the marks of the build; with patchlevel or
+# version, that part; with another name, 1 when the build has that
+# mark. The build of ztk has no mark of a C compiler, so each mark is 0.
+if {[string match 9.* [info tclversion]]} {
+    proc ::tk::build-info {args} {
+        if {[llength $args] > 1} {
+            return -code error -errorcode {TCL WRONGARGS} \
+                {wrong # args: should be "tk::build-info ?option?"}
+        }
+        switch -- [lindex $args 0] {
+            "" {return $::tk_patchLevel+ztk}
+            patchlevel {return $::tk_patchLevel}
+            version {return $::tk_version}
+            commit {return ztk}
+            compiler {return ""}
+            default {return 0}
+        }
+    }
+}
 
 # Gives the text with no ampersand and the index of the character after
 # the first single ampersand, or -1. A double ampersand is one literal
