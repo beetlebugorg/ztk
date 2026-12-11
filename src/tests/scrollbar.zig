@@ -165,6 +165,10 @@ test "scrollbar: moveto eases, fine steps glide, and a replace starts from the s
     var h: Harness = undefined;
     try h.initAnimated();
     defer h.deinit();
+    // The moves of the test stand for those of an input event: only
+    // they glide (scroll.zig).
+    h.app.input += 1;
+    defer h.app.input -= 1;
     _ = try h.eval(
         \\entry .e -width 10
         \\pack .e
@@ -206,6 +210,10 @@ test "scrollbar: with the momentum of the system, fine steps move the view at on
     var h: Harness = undefined;
     try h.initAnimated();
     defer h.deinit();
+    // The moves of the test stand for those of an input event: only
+    // they glide (scroll.zig).
+    h.app.input += 1;
+    defer h.app.input -= 1;
     _ = try h.eval("entry .e; pack .e; update");
     const scroll = @import("../scroll.zig");
     const w = h.app.find(".e").?;
@@ -303,6 +311,10 @@ test "scrollbar: a list stretches past its end under a trackpad and springs back
     var h: Harness = undefined;
     try h.initAnimated();
     defer h.deinit();
+    // The moves of the test stand for those of an input event: only
+    // they glide (scroll.zig).
+    h.app.input += 1;
+    defer h.app.input -= 1;
     _ = try h.eval("listbox .l -height 5; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
     const scroll = @import("../scroll.zig");
     const w = h.app.find(".l").?;

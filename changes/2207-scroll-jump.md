@@ -1,0 +1,1 @@
+A script `xview` or `yview` of a text, a list, a canvas, or an entry moves the view at once, as in Tk, so the geometry is final when the command returns; the wheel, the keys, a finger, and a scrollbar still glide. A change of `-wrap`, `-font`, `-spacing1`, `-spacing2`, `-spacing3`, `-tabs`, or `-tabstyle` of a text measures its lines again.

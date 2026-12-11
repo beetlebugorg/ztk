@@ -267,6 +267,11 @@ pub const App = struct {
     /// Above 0 while `event generate` or `ztk::inject` gives an event:
     /// a sealed widget drops it (capask.zig).
     synthetic: u32 = 0,
+    /// Above 0 while the App handles an input event of the backend (or of
+    /// `ztk::inject`): a key, the pointer, the wheel, or a finger. A view
+    /// glides only for such an event; a script, `event generate`, and a
+    /// timer move it at once, as in Tk (scroll.zig).
+    input: u32 = 0,
     /// The calls of `event generate` with `-when head`, `mark`, or `tail`,
     /// without the `-when` words, owned: the next pass runs them in this
     /// order. `gen_mark` is the last one of `-when mark`.
@@ -2217,9 +2222,13 @@ pub const App = struct {
                 const e = @import("lift.zig").shift(app, top, ev);
                 // An in-app drag sees the event first (dnd.zig).
                 if (app.dnd.session != null) @import("dnd.zig").pointer(app, e, top);
+                app.input += 1;
+                defer app.input -= 1;
                 if (top.alive()) dispatch.handleIn(app, e, top);
             },
             .touch => {
+                app.input += 1;
+                defer app.input -= 1;
                 const t = @import("lift.zig").shift(app, top, ev).touch;
                 dispatch.touchFinger(app, t, top);
                 @import("gesture.zig").feed(app, t, top);

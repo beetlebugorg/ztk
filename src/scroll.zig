@@ -14,6 +14,11 @@
 //! steps (`Platform.systemMomentum`: a browser, AppKit), a fine step
 //! moves the view at once, and the view adds no glide.
 //!
+//! Only a move that an input event asks for glides (`App.input`): the
+//! wheel, a key, a finger, or the pointer on a scrollbar. A move of a
+//! script, of `event generate`, or of a timer is at once, as in Tk, so
+//! the geometry is final when the command returns.
+//!
 //! A view with `elastic` (a list, a text, a tree, a canvas) stretches past
 //! an end under the pixel steps of a trackpad whose system gives the
 //! momentum (`<TouchpadScroll>`, or a fine step of a wheel), as the elastic edge of AppKit does: `stretch` sums the pixels
@@ -183,7 +188,9 @@ pub const View = struct {
     /// Moves the view to `p` with an ease from the shown offset, in `len_us`.
     pub fn moveTo(v: *View, w: *Widget, p: f64, len_us: i64) void {
         const to = v.clampPos(p);
-        if (anim.reduced(w.app)) return v.jump(to);
+        // A move that no input event asked for, such as `yview` of a
+        // script, is at once, as in Tk.
+        if (anim.reduced(w.app) or w.app.input == 0) return v.jump(to);
         const from = v.shown(w);
         if (to == v.pos and v.moving) return;
         if (to == from) return v.jump(to);
@@ -216,7 +223,7 @@ pub const View = struct {
         // A fine step during a glide counts from the end of the steps.
         const base = if (v.moving and fine) v.pos - v.glide else v.pos;
         v.glide = 0;
-        if (!fine) {
+        if (!fine or w.app.input == 0) {
             v.last_us = -1;
             v.speed = 0;
             return v.moveTo(w, base + d, step_us);

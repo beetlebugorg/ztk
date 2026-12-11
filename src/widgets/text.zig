@@ -513,6 +513,18 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
             break;
         }
     }
+    // An option of the layout gives each line a new height: the lines
+    // out of the window get estimates and the idle measure, as after a
+    // change of the tags, so a `see` or a `yview` reads no old height.
+    for (changed_opts) |i| {
+        const n = w.class.specs[i].name;
+        inline for (.{ "-wrap", "-font", "-spacing1", "-spacing2", "-spacing3", "-tabs", "-tabstyle" }) |name| {
+            if (std.mem.eql(u8, n, name)) {
+                data(w).view.width = -1;
+                break;
+            }
+        }
+    }
     syncSel(w) catch return error.OutOfMemory;
 }
 
