@@ -504,7 +504,7 @@ command text {
             .selectborderwidth cget -selectborderwidth
         } 4
         error {text .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {text .selectborderwidth2 -selectborderwidth x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {text .selectborderwidth2 -selectborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -selectforeground {
         look {#b91c1c #2563eb} -with {-width 24 -height 3}
@@ -1419,11 +1419,19 @@ command text {
         example {
             text .cf2
             llength [.cf2 configure]
-        } 44
+        } 44 -tcl 8.6
+        example {
+            text .cf9
+            llength [.cf9 configure]
+        } 45 -tcl 9.1
         example {
             text .cfa
             llength [.cfa configure -all]
-        } 46
+        } 46 -tcl 8.6
+        example {
+            text .cfb
+            llength [.cfb configure -all]
+        } 47 -tcl 9.1
         error {text .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {text .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

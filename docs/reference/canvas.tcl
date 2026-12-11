@@ -612,7 +612,8 @@ command canvas {
             canvas .cx
             .cx canvasx 13 5
         } 15.0
-        error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {NONE}
+        error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {NONE} -tcl 8.6
+        error {canvas .cx2; .cx2 canvasx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {canvas .cx3; .cx3 canvasx} {wrong # args: should be ".cx3 canvasx screenx ?gridspacing?"} {NONE}
     }
 
@@ -1204,9 +1205,9 @@ command canvas {
         } {2 1}
         error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
         example {
-            canvas .lo3
-            .lo3 create oval 0 0 1 1
-            .lo3 lower 1 99
+            canvas .lo9
+            .lo9 create oval 0 0 1 1
+            .lo9 lower 1 99
         } {} -tcl 9.1
         error {canvas .lo3; .lo3 lower} {wrong # args: should be ".lo3 lower tagOrId ?belowThis?"} {NONE}
     }
@@ -1225,7 +1226,8 @@ command canvas {
             .mv move 1 5 5
             .mv coords 1
         } {5.0 5.0 15.0 15.0}
-        error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {NONE}
+        error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {NONE} -tcl 8.6
+        error {canvas .mv2; .mv2 move 1 x 0} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {canvas .mv3; .mv3 move} {wrong # args: should be ".mv3 move tagOrId xAmount yAmount"} {NONE}
     }
 
@@ -1449,9 +1451,9 @@ command canvas {
         } {2 1}
         error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
         example {
-            canvas .ra3
-            .ra3 create oval 0 0 1 1
-            .ra3 raise 1 99
+            canvas .ra9
+            .ra9 create oval 0 0 1 1
+            .ra9 raise 1 99
         } {} -tcl 9.1
         error {canvas .ra3; .ra3 raise} {wrong # args: should be ".ra3 raise tagOrId ?aboveThis?"} {NONE}
     }

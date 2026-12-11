@@ -351,7 +351,8 @@ command menu {
             menu .type -type tearoff
             .type cget -type
         } tearoff
-        error {menu .type2 -type bogus} {bad type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX type bogus}
+        error {menu .type2 -type bogus} {bad type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX type bogus} -tcl 8.6
+        error {menu .type2 -type bogus} {bad type "bogus": must be menubar, normal, or tearoff} {TCL LOOKUP INDEX type bogus} -tcl 9.1
     }
 
     subcommand activate {

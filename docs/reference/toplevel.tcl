@@ -430,7 +430,11 @@ command toplevel {
         example {
             toplevel .cf2
             llength [.cf2 configure]
-        } 21
+        } 21 -tcl 8.6
+        example {
+            toplevel .cf9
+            llength [.cf9 configure]
+        } 24 -tcl 9.1
         error {toplevel .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {toplevel .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

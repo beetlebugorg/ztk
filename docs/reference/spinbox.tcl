@@ -1200,11 +1200,19 @@ command spinbox {
         example {
             spinbox .cf2
             llength [.cf2 configure]
-        } 49
+        } 49 -tcl 8.6
+        example {
+            spinbox .cf9
+            llength [.cf9 configure]
+        } 52 -tcl 9.1
         example {
             spinbox .cfa
             llength [.cfa configure -all]
-        } 51
+        } 51 -tcl 8.6
+        example {
+            spinbox .cfb
+            llength [.cfb configure -all]
+        } 52 -tcl 9.1
         error {spinbox .cf3; .cf3 configure -width 5 -font} {value for "-font" missing} {TK VALUE_MISSING}
         error {spinbox .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
