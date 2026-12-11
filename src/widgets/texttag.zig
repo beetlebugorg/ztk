@@ -19,6 +19,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const textdebug = @import("textdebug.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
@@ -208,7 +209,19 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
         const z = if (i + 1 < args.len) try text.getIndex(w, it, args[i + 1]) else d.buf.forward(a, 1);
         if (!a.lt(z)) continue;
         // Only the characters that get or lose the tag change, as in Tk.
-        const span = changedSpan(tag.ranges.items, a, z, add) orelse continue;
+        const span = changedSpan(tag.ranges.items, a, z, add) orelse {
+            // No character changes, but Tk redisplays, with nothing to
+            // draw, when the tag starts or ends after `a` and up to `z`:
+            // TextRedrawTag of generic/tkTextDisp.c of Tk 8.6.16
+            // (docs/references/tk.md) searches the toggles to `z`.
+            if (tag.affectsLayout()) for (tag.ranges.items) |r| {
+                if ((a.lt(r.a) and !z.lt(r.a)) or (a.lt(r.z) and !z.lt(r.z))) {
+                    textdebug.redisplay(w);
+                    break;
+                }
+            };
+            continue;
+        };
         if (add) try tag.add(w.app.gpa, a, z) else try tag.remove(w.app.gpa, a, z);
         lo = @min(lo, span[0].line);
         hi = @max(hi, span[1].line);

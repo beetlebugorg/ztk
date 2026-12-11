@@ -604,6 +604,43 @@ pub fn topIndex(w: *Widget, line: u32) ?Pos {
     return nearest(w, c.x, c.y);
 }
 
+/// `scan mark`: keeps the display line at the top of the view and the y
+/// of the view from its top.
+pub fn scanMark(w: *Widget) void {
+    const d = text.data(w);
+    sync(w);
+    const c = text.content(w);
+    d.scan_top = displayEdge(w, nearest(w, c.x, c.y), false);
+    d.scan_off = d.vy.pos - @as(f64, @floatFromInt(yOf(w, d.scan_top)));
+}
+
+/// `scan dragto`: the y of the view `delta` pixels above the view at the
+/// mark. The lines from the goal to the line of the mark get a layout,
+/// and the goal is found again in the heights of the layout, until it is
+/// in a line with a layout.
+pub fn scanY(w: *Widget, delta: f64) f64 {
+    const d = text.data(w);
+    const c = text.content(w);
+    var want: f64 = 0;
+    var i: usize = 0;
+    while (i < 16) : (i += 1) {
+        want = @as(f64, @floatFromInt(yOf(w, d.scan_top))) + d.scan_off - delta;
+        const y: i64 = @intFromFloat(@max(want, 0));
+        const a = lineAt(w, y);
+        const z = lineAt(w, y + c.h);
+        const first = @min(a, d.scan_top.line);
+        const last = @max(z, d.scan_top.line);
+        var stale = false;
+        var l = first;
+        while (l <= last and l < d.view.h.items.len) : (l += 1) {
+            if (d.view.h.items[l] < 0) stale = true;
+        }
+        if (!stale) break;
+        measureRange(w, first, last);
+    }
+    return want;
+}
+
 /// Puts the display line of `p` at the top of the view, or as near as the
 /// end of the text lets it, with no glide.
 pub fn setTop(w: *Widget, p: Pos) void {
@@ -1032,9 +1069,11 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
                 k = 0;
             } else {
                 // Past the last display line, as in Tk: `end` at the left
-                // edge, else the last newline.
+                // edge, else the last newline. Each x of an empty display
+                // line is at its first character: only x 0 is the edge.
                 const dl = para.lines[para.lines.len - 1];
-                return if (tl.charAtX(w, dl, goal, a) == dl.c0) d.buf.end() else d.buf.last();
+                const edge = if (dl.c1 > dl.c0) tl.charAtX(w, dl, goal, a) == dl.c0 else goal <= 0;
+                return if (edge) d.buf.end() else d.buf.last();
             }
             left -= 1;
         }
