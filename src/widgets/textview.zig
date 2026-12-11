@@ -387,15 +387,14 @@ fn place(w: *Widget, p: Pos, a: std.mem.Allocator) ?Place {
 /// Lays out the lines from the top of the window to `line`, as far as
 /// the bottom of the window: Tk finds the boxes of the window from its
 /// display lines, so an estimate above a line in the window must not
-/// move its box.
+/// move its box. A line with a height of a layout keeps it.
 fn layoutWindowTo(w: *Widget, line: u32, a: std.mem.Allocator) void {
     const d = text.data(w);
-    if (!d.view.stale) return;
     const yoff: i64 = @intFromFloat(@round(d.vy.pos));
     const bottom = yoff + text.content(w).h;
     var l = lineAt(w, @max(yoff, 0));
-    while (l < line and lineY(w, l) < bottom) : (l += 1) {
-        _ = layoutLine(w, l, a) catch return;
+    while (l < line and l < d.view.h.items.len and lineY(w, l) < bottom) : (l += 1) {
+        if (d.view.h.items[l] < 0) _ = layoutLine(w, l, a) catch return;
     }
 }
 

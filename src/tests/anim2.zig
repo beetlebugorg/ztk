@@ -253,7 +253,13 @@ test "anim2: a far text see jumps at once, as in Tk (#1492)" {
     const d = @import("../widgets/text.zig").data(h.app.find(".t").?);
     try t.expect(!d.vy.moving);
     try t.expectEqualStrings("4", try h.eval("llength [.t bbox 1600.0]"));
-    // A near move still glides.
+    // A near move of a script is at once too, and the same move of an
+    // input event glides.
     _ = try h.eval(".t see 1593.0");
+    try t.expect(!d.vy.moving);
+    _ = try h.eval(".t yview 1.0; .t see 1600.0");
+    h.app.input += 1;
+    _ = try h.eval(".t see 1593.0");
+    h.app.input -= 1;
     try t.expect(d.vy.moving);
 }
