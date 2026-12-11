@@ -287,7 +287,8 @@ command ttk::button {
             ttk::button .tbun -text Save -underline 0
             .tbun cget -underline
         } 0
-        error {ttk::button .tbun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::button .tbun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::button .tbun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {{} 4 12} -with {-text Save}

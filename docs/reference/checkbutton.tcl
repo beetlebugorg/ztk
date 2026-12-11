@@ -438,7 +438,8 @@ command checkbutton {
             checkbutton .overrelief -overrelief groove
             .overrelief cget -overrelief
         } groove
-        error {checkbutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {checkbutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {checkbutton .overrelief2 -overrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -padx {
         look {1 4 16} -with {-text Agree -variable ::ref::off}
@@ -643,7 +644,8 @@ command checkbutton {
             checkbutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {checkbutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {checkbutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {checkbutton .underline2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -variable {
         value VAR

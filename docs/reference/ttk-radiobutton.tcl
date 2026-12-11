@@ -267,7 +267,8 @@ command ttk::radiobutton {
             ttk::radiobutton .trun -text Save -underline 0
             .trun cget -underline
         } 0
-        error {ttk::radiobutton .trun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::radiobutton .trun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::radiobutton .trun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -value {
         value VALUE

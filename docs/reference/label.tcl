@@ -483,7 +483,8 @@ command label {
             label .un -text Save -underline 0
             .un cget -underline
         } 0
-        error {label .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {label .un2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {label .un2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {0 8 14} -with {-text Name}

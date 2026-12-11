@@ -282,7 +282,8 @@ command ttk::menubutton {
             ttk::menubutton .tmbun -text Save -underline 0
             .tmbun cget -underline
         } 0
-        error {ttk::menubutton .tmbun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::menubutton .tmbun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::menubutton .tmbun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {{} 4 14} -with {-text File}

@@ -514,7 +514,8 @@ command menubutton {
             menubutton .underline -underline 5
             .underline cget -underline
         } 5
-        error {menubutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {menubutton .underline2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {menubutton .underline2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -width {
         look {0 8 14} -with {-text File}

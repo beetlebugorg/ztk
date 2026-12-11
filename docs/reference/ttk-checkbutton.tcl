@@ -300,7 +300,8 @@ command ttk::checkbutton {
             ttk::checkbutton .tcun -text Save -underline 0
             .tcun cget -underline
         } 0
-        error {ttk::checkbutton .tcun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::checkbutton .tcun2 -underline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::checkbutton .tcun2 -underline x} {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""} NONE -tcl 9.1
     }
     option -variable {
         value VAR

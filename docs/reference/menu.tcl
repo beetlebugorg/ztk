@@ -107,6 +107,23 @@ command menu {
         } {#336699}
         error {menu .activeforeground2 -activeforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
+    option -activerelief {
+        value RELIEF
+        type relief
+        default raised
+        dbname activeRelief
+        dbclass Relief
+        tcl 9.1
+        summary {The relief of the active entry, in Tcl 9.1 mode.}
+        description {
+            The relief of the border of the entry under the pointer. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            menu .activerelief -activerelief sunken
+            .activerelief cget -activerelief
+        } sunken
+        error {menu .activerelief2 -activerelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+    }
     option -background {
         value COLOR
         type color
@@ -401,7 +418,8 @@ command menu {
             list [.cl.copy index end] [.cl.copy cget -type]
         } {0 tearoff}
         error {menu .cl2; .cl2 clone} {wrong # args: should be ".cl2 clone newMenuName ?menuType?"} {TCL WRONGARGS}
-        error {menu .cl3; .cl3 clone .cl3.x bogus} {bad menu type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX {menu type} bogus}
+        error {menu .cl3; .cl3 clone .cl3.x bogus} {bad menu type "bogus": must be normal, tearoff, or menubar} {TCL LOOKUP INDEX {menu type} bogus} -tcl 8.6
+        error {menu .cl3; .cl3 clone .cl3.x bogus} {bad menu type "bogus": must be menubar, normal, or tearoff} {TCL LOOKUP INDEX {menu type} bogus} -tcl 9.1
     }
 
     subcommand delete {
@@ -479,7 +497,11 @@ command menu {
         example {
             menu .ix2 -tearoff 0
             .ix2 index end
-        } none
+        } none -tcl 8.6
+        example {
+            menu .ix2 -tearoff 0
+            .ix2 index end
+        } {} -tcl 9.1 -note {Tk 9 gives the empty string for no entry.}
         error {menu .ix3; .ix3 index bogus} {bad menu entry index "bogus"} {NONE}
         error {menu .ix4; .ix4 index} {wrong # args: should be ".ix4 index string"} {TCL WRONGARGS}
     }
@@ -567,7 +589,11 @@ command menu {
         example {
             menu .ty
             .ty type 0
-        } tearoff
+        } tearoff -tcl 8.6 -note {Tk 8.6 gives a menu a tearoff entry by default.}
+        example {
+            menu .ty -tearoff 1
+            .ty type 0
+        } tearoff -tcl 9.1
         error {menu .ty2; .ty2 type} {wrong # args: should be ".ty2 type index"} {TCL WRONGARGS}
     }
 
@@ -651,11 +677,19 @@ command menu {
         example {
             menu .cf -tearoff 0
             .cf configure -tearoff
-        } {-tearoff tearOff TearOff 1 0}
+        } {-tearoff tearOff TearOff 1 0} -tcl 8.6
+        example {
+            menu .cf -tearoff 0
+            .cf configure -tearoff
+        } {-tearoff tearOff TearOff 0 0} -tcl 9.1 -note {The default of -tearoff is 0 in Tk 9.}
         example {
             menu .cf2
             llength [.cf2 configure]
-        } 20
+        } 20 -tcl 8.6
+        example {
+            menu .cf2
+            llength [.cf2 configure]
+        } 21 -tcl 9.1 -note {Tk 9 adds -activerelief.}
         error {menu .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {menu .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
