@@ -788,3 +788,20 @@ test "menu: configure on a group of 10 menus runs one time for each menu" {
     try expectEval(&h, ".c4 configure -background red; list [.m cget -background] [.c0 cget -background] [.c8 cget -background]", "red red red");
     try expectError(&h, ".m configure -background red -bogus 1", "unknown option \"-bogus\"");
 }
+
+test "menu: the entry ids, the index of no entry, and the defaults of Tk 9.1 in Tcl 9.1 mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The expected texts are from wish 9.1.0 (menu.test, 41.x).
+    try expectEval(&h, "menu .m; list [.m cget -tearoff] [.m index end]", "0 {}");
+    try expectEval(&h, "list [.m add command e002 -label 1] [.m add command -label 2] [.m insert 0 command -label 3]", "e002 e001 e003");
+    try expectEval(&h, "list [.m index e001] [.m id 0] [.m entrycget e002 -label]", "2 e003 1");
+    try expectEval(&h, ".m clone .m2; .m2 index e002", "1");
+    try expectEval(&h, ".m delete e003; .m id 0", "e002");
+    try expectEval(&h, ".m entryconfigure 0 -underline end; .m cget -activerelief", "raised");
+    try expectError(&h, ".m add command e001 -label x", "entry \"e001\" already exists");
+    try expectError(&h, ".m entryconfigure 0 -underline 3p", "bad index \"3p\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"");
+    try expectError(&h, ".m foo", "bad option \"foo\": must be activate, add, cget, clone, configure, delete, entrycget, entryconfigure, id, index, insert, invoke, post, postcascade, type, unpost, xposition, or yposition");
+}

@@ -445,6 +445,8 @@ pub const Class = struct {
     extra_subcommands: []const []const u8 = &.{},
     /// The complete list of subcommand names for the error message. It replaces `extra_subcommands`.
     bad_option_list: []const u8 = "",
+    /// The list of Tcl 9 mode, when Tk 9 has other subcommands.
+    bad_option_list9: []const u8 = "",
     /// Runs for each event of the widget before its bindings: the items of a canvas.
     event: ?*const fn (w: *Widget, ev: *const bind.WidgetEvent) void = null,
     /// The pointer shape of a part under the pointer, such as a sash, or
@@ -694,7 +696,7 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
             if (try f(w, it, words)) |v| return own(it, v);
         };
     }
-    if (w.class.bad_option_list.len > 0) return badSub(w, it, sub, w.class.bad_option_list);
+    if (w.class.bad_option_list.len > 0) return badSub(w, it, sub, subList(w, it));
     if (w.class.extra_subcommands.len == 0) return badSub(w, it, sub, "cget or configure");
     var list: std.ArrayList(u8) = .empty;
     const a = it.alloc();
@@ -704,6 +706,12 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
         try list.appendSlice(a, n);
     }
     return badSub(w, it, sub, list.items);
+}
+
+/// The list of subcommands of the class for the release of Tk.
+fn subList(w: *const Widget, it: *const ztcl.Interp) []const u8 {
+    if (w.class.bad_option_list9.len > 0 and it.tcl9()) return w.class.bad_option_list9;
+    return w.class.bad_option_list;
 }
 
 /// The error of an unknown subcommand, as in Tk: "ambiguous" when the
@@ -744,7 +752,7 @@ fn subNames(w: *const Widget, it: *ztcl.Interp) ztcl.Error![]const []const u8 {
     var names: std.ArrayList([]const u8) = .empty;
     const a = it.alloc();
     if (w.class.bad_option_list.len > 0) {
-        var parts = std.mem.splitSequence(u8, w.class.bad_option_list, ", ");
+        var parts = std.mem.splitSequence(u8, subList(w, it), ", ");
         while (parts.next()) |p| {
             const n = if (std.mem.startsWith(u8, p, "or ")) p[3..] else p;
             try names.append(a, n);

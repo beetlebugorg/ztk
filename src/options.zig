@@ -88,6 +88,10 @@ pub const Spec = struct {
     /// tests of Tk count them; `configure -all` lists this option too, and
     /// `configure OPTION` and `cget` work for it.
     extra: bool = false,
+    /// An option of Tk 9 alone: in Tcl 8.6 mode it is hidden.
+    tk9: bool = false,
+    /// The default of Tk 9, when it differs from `default`.
+    default9: ?[]const u8 = null,
     /// A check of a value that is not empty, after the check of `type`.
     /// It fails with the message of wish.
     check: ?*const fn (w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void = null,
@@ -407,6 +411,12 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
                 // the case: integer, or screen distance.
                 return .{ .int = 0 };
             }
+            // -underline of Tk 9 is an index (TK_OPTION_INDEX of
+            // generic/tkConfig.c at core-9-1-0).
+            if (it.tcl9() and std.mem.eql(u8, spec.name, "-underline")) {
+                const v = index9(text, -1) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text});
+                return .{ .int = v };
+            }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
                 return failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{text});
             return .{ .int = v };
@@ -440,7 +450,8 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const 
         },
         .relief => {
             const i = matchWord(text, &relief_words) orelse
-                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{ if (spec.bad_relief_only) "bad" else badWord(text, &relief_words), text });
+                // Tk 9 names the empty value of an option that takes it.
+                return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, {s}sunken{s}", .{ if (spec.bad_relief_only) "bad" else badWord(text, &relief_words), text, if (it.tcl9() and spec.allow_empty) "" else "or ", if (it.tcl9() and spec.allow_empty) ", or \"\"" else "" });
             if (!w.class.ttk) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
@@ -593,6 +604,33 @@ fn matchExact(text: []const u8, words: []const []const u8) ?usize {
     return null;
 }
 
+/// An index of Tk 9 (TkGetIntForIndex of generic/tkObj.c at core-9-1-0,
+/// with Tcl_GetIntForIndex): the empty string is -1, and `end-N`,
+/// `end+N`, `A+B`, and `A-B` are sums. `end` is `last`. A result below 0
+/// is -1. Null for another word.
+pub fn index9(t: []const u8, last: i64) ?i64 {
+    const s = std.mem.trim(u8, t, " \t\n");
+    if (s.len == 0) return -1;
+    var base: i64 = undefined;
+    var rest: []const u8 = undefined;
+    if (std.mem.startsWith(u8, s, "end")) {
+        base = last;
+        rest = s[3..];
+    } else {
+        var i: usize = 1;
+        while (i < s.len and s[i] != '+' and s[i] != '-') i += 1;
+        base = std.fmt.parseInt(i64, s[0..i], 0) catch return null;
+        rest = s[i..];
+    }
+    var v = base;
+    if (rest.len > 0) {
+        if (rest.len < 2 or (rest[0] != '+' and rest[0] != '-') or rest[1] == '+' or rest[1] == '-') return null;
+        const off = std.fmt.parseInt(i64, rest[1..], 0) catch return null;
+        v = if (rest[0] == '+') base +| off else base -| off;
+    }
+    return if (v < 0) -1 else v;
+}
+
 /// The index of an option of a class, with the abbreviation rule of Tk.
 /// An unknown name and an ambiguous prefix give the same message.
 pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!usize {
@@ -602,10 +640,10 @@ pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!
         // The full name first: the bindings and most scripts give it, and
         // a check of the length skips most specs with no compare of bytes.
         for (specs, 0..) |s, i| {
-            if (s.name.len == name.len and !s.hidden and std.mem.eql(u8, s.name, name)) return i;
+            if (s.name.len == name.len and !hiddenIn(s, it) and std.mem.eql(u8, s.name, name)) return i;
         }
         for (specs, 0..) |s, i| {
-            if (s.hidden) continue;
+            if (hiddenIn(s, it)) continue;
             if (std.mem.startsWith(u8, s.name, name)) {
                 if (found != null) ambiguous = true else found = i;
             }
@@ -613,6 +651,11 @@ pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!
     }
     if (found) |f| if (!ambiguous) return f;
     return failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
+}
+
+/// True when a script cannot name the option in the Tcl release of `it`.
+fn hiddenIn(s: Spec, it: *const ztcl.Interp) bool {
+    return s.hidden or (s.tk9 and !it.tcl9());
 }
 
 /// One slot of the cache of option lookups of an App (`App.opt_cache`).
@@ -686,6 +729,12 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
             .none => {},
         }
     }
+    return defaultOf(sp, it);
+}
+
+/// The default of an option in the Tcl release of `it`.
+pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
+    if (sp.default9) |d| if (it.tcl9()) return d;
     return sp.default;
 }
 
@@ -700,7 +749,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        .{ .str = sp.default },
+        .{ .str = defaultOf(sp, it) },
         .{ .str = try a.dupe(u8, try textOf(w, it, i)) },
     });
 }
@@ -720,7 +769,7 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
         const all = args.len == 1;
         const a = it.alloc();
         var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-        for (specs, 0..) |sp, i| if (!sp.hidden and (all or !sp.extra or w.class.ttk)) try items.append(a, try item(it, w, i));
+        for (specs, 0..) |sp, i| if (!hiddenIn(sp, it) and (all or !sp.extra or w.class.ttk)) try items.append(a, try item(it, w, i));
         return ztcl.value.wrapList(a, items.items);
     }
     if (args.len == 1) {
@@ -973,10 +1022,11 @@ pub fn initSlots(w: *Widget, it: *ztcl.Interp) !void {
     w.opts = try gpa.alloc(Slot, specs.len);
     for (w.opts) |*s| s.* = .{};
     for (specs, w.opts) |sp, *s| {
-        if (sp.type == .synonym or sp.default.len == 0) continue;
+        const def = defaultOf(sp, it);
+        if (sp.type == .synonym or def.len == 0) continue;
         var norm: []const u8 = undefined;
-        s.value = parseValue(w, it, sp, sp.default, &norm) catch .none;
-        if (s.value == .text) s.value = .{ .text = sp.default };
+        s.value = parseValue(w, it, sp, def, &norm) catch .none;
+        if (s.value == .text) s.value = .{ .text = def };
     }
 }
 

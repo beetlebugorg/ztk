@@ -345,33 +345,6 @@ fn badIndex(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     return it.fail("bad listbox index \"{s}\": must be active, anchor, end, @x,y, or a number", .{t});
 }
 
-/// An index of Tk 9 (TkGetIntForIndex of generic/tkObj.c at core-9-1-0,
-/// with Tcl_GetIntForIndex): the empty string is -1, and `end-N`,
-/// `end+N`, `A+B`, and `A-B` are sums. `end` is `last`. A result below 0
-/// is -1. Null for another word.
-fn index9(t: []const u8, last: i64) ?i64 {
-    const s = std.mem.trim(u8, t, " \t\n");
-    if (s.len == 0) return -1;
-    var base: i64 = undefined;
-    var rest: []const u8 = undefined;
-    if (std.mem.startsWith(u8, s, "end")) {
-        base = last;
-        rest = s[3..];
-    } else {
-        var i: usize = 1;
-        while (i < s.len and s[i] != '+' and s[i] != '-') i += 1;
-        base = std.fmt.parseInt(i64, s[0..i], 0) catch return null;
-        rest = s[i..];
-    }
-    var v = base;
-    if (rest.len > 0) {
-        if (rest.len < 2 or (rest[0] != '+' and rest[0] != '-') or rest[1] == '+' or rest[1] == '-') return null;
-        const off = std.fmt.parseInt(i64, rest[1..], 0) catch return null;
-        v = if (rest[0] == '+') base +| off else base -| off;
-    }
-    return if (v < 0) -1 else v;
-}
-
 /// An index of the listbox. `end` is the count of rows with `end_is_size`,
 /// and the last row without it.
 fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value, end_is_size: bool) ztcl.Error!i64 {
@@ -388,7 +361,7 @@ fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value, end_is_size: bool) ztcl.Erro
     }
     if (it.tcl9()) {
         const last = if (end_is_size) count(w) else count(w) - 1;
-        const i = index9(t, last) orelse return badIndex(it, t);
+        const i = options.index9(t, last) orelse return badIndex(it, t);
         return @min(i, count(w));
     }
     const s = std.mem.trim(u8, t, " \t\n");

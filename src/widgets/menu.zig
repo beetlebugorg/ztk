@@ -43,6 +43,7 @@ pub const specs = [_]Spec{
     .{ .name = "-activebackground", .db_name = "activeBackground", .db_class = "Foreground", .type = .color, .default = "#ececec" },
     .{ .name = "-activeborderwidth", .db_name = "activeBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .keep_text = true },
     .{ .name = "-activeforeground", .db_name = "activeForeground", .db_class = "Background", .type = .color, .default = "#000000" },
+    .{ .name = "-activerelief", .db_name = "activeRelief", .db_class = "Relief", .type = .relief, .default = "raised", .tk9 = true },
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
@@ -56,7 +57,7 @@ pub const specs = [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "raised", .from_style = true },
     .{ .name = "-selectcolor", .db_name = "selectColor", .db_class = "Background", .type = .color, .default = "#000000" },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
-    .{ .name = "-tearoff", .db_name = "tearOff", .db_class = "TearOff", .type = .boolean, .default = "1" },
+    .{ .name = "-tearoff", .db_name = "tearOff", .db_class = "TearOff", .type = .boolean, .default = "1", .default9 = "0" },
     .{ .name = "-tearoffcommand", .db_name = "tearOffCommand", .db_class = "TearOffCommand", .type = .script, .allow_empty = true },
     .{ .name = "-title", .db_name = "title", .db_class = "Title", .type = .string, .allow_empty = true },
     .{ .name = "-type", .db_name = "type", .db_class = "Type", .type = .word, .default = "normal", .words = &type_words },
@@ -135,6 +136,10 @@ fn specsOf(k: Kind) []const Spec {
 pub const Entry = struct {
     kind: Kind,
     vals: [n_opts]?[]u8 = @splat(null),
+    /// The id of the entry in Tcl 9 mode, owned: given to `add` or
+    /// `insert`, else e001, e002, and so on (MenuAddOrInsert of tkMenu.c
+    /// at core-9-1-0). A tearoff entry has none.
+    id: ?[]u8 = null,
 
     /// The value of an option: the set value or the default. The radio
     /// entry has the variable `selectedButton` by default.
@@ -159,6 +164,8 @@ pub const Entry = struct {
             gpa.free(x);
             v.* = null;
         };
+        if (en.id) |x| gpa.free(x);
+        en.id = null;
     }
 
     /// True for an entry that `activate` and `invoke` accept.
@@ -196,7 +203,33 @@ pub const Data = struct {
     syncing: bool = false,
     /// The result of the last `-postcommand`.
     post_result: Value = Value.empty,
+    /// The count of the ids that `add` and `insert` made.
+    serial: u32 = 0,
 };
+
+/// The index of the entry with the id `id`, or null.
+fn idIndex(w: *Widget, id: []const u8) ?usize {
+    for (data(w).entries.items, 0..) |en, i| if (en.id) |x| if (std.mem.eql(u8, x, id)) return i;
+    return null;
+}
+
+/// The id for a new entry: the given one, or the next free eNNN of the
+/// menu, with the serial in hex as Tk gives it.
+fn newId(w: *Widget, it: *ztcl.Interp, others: []const *Widget) ztcl.Error![]const u8 {
+    const d = data(w);
+    while (true) {
+        d.serial +%= 1;
+        const id = try std.fmt.allocPrint(it.alloc(), "e{X:0>3}", .{d.serial});
+        if (idIndex(w, id) != null) continue;
+        for (others) |o| if (idIndex(o, id) != null) continue;
+        return id;
+    }
+}
+
+fn setId(w: *Widget, at: usize, id: []const u8) ztcl.Error!void {
+    const en = &data(w).entries.items[at];
+    en.id = w.app.gpa.dupe(u8, id) catch return error.OutOfMemory;
+}
 
 pub fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
@@ -216,6 +249,7 @@ pub const class: widget.Class = .{
     .subcommand = subcommand,
     .measure = measure,
     .bad_option_list = "activate, add, cget, clone, configure, delete, entrycget, entryconfigure, index, insert, invoke, post, postcascade, type, unpost, xposition, or yposition",
+    .bad_option_list9 = "activate, add, cget, clone, configure, delete, entrycget, entryconfigure, id, index, insert, invoke, post, postcascade, type, unpost, xposition, or yposition",
 };
 
 /// The requested size of a menu is the size of the drawn menu, as in Tk,
@@ -539,6 +573,7 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         if (i < 0) return it.fail("bad menu entry index \"{s}\"", .{text});
         return @min(i, n - 1);
     } else |_| {}
+    if (it.tcl9()) if (idIndex(w, text)) |i| return @intCast(i);
     for (d.entries.items, 0..) |*en, i| {
         if (!en.has(.label)) continue;
         if (globMatch(text, en.get(.label))) return @intCast(i);
@@ -948,6 +983,16 @@ fn deleteRange(w: *Widget, first: i64, last: i64) void {
     changed(w);
 }
 
+/// The id word of `add` and `insert` in Tcl 9 mode: a word before the
+/// option pairs, when their count is odd. Gives the id or null, and the
+/// pairs.
+fn entryId(w: *Widget, it: *ztcl.Interp, rest: []const Value) ztcl.Error!struct { ?[]const u8, []const Value } {
+    if (!it.tcl9() or rest.len % 2 == 0) return .{ null, rest };
+    const id = try it.str(rest[0]);
+    if (idIndex(w, id) != null) return it.fail("entry \"{s}\" already exists", .{id});
+    return .{ id, rest[1..] };
+}
+
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     const d = data(w);
@@ -955,15 +1000,21 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "add")) {
         if (argv.len < 3) return wrong(it, w, "add type ?-option value ...?");
         const kind = try kindOf(it, try it.str(argv[2]));
-        try addEntry(w, it, d.entries.items.len, kind, argv[3..]);
+        const given, const rest = try entryId(w, it, argv[3..]);
+        const at = d.entries.items.len;
+        try addEntry(w, it, at, kind, rest);
         changed(w);
         const others = try linked(w);
+        const id = if (it.tcl9()) given orelse try newId(w, it, others) else null;
+        if (id) |x| try setId(w, at, x);
         for (others) |o| {
-            try addEntry(o, it, data(o).entries.items.len, kind, argv[3..]);
+            const at_o = data(o).entries.items.len;
+            try addEntry(o, it, at_o, kind, rest);
+            if (id) |x| try setId(o, at_o, x);
             changed(o);
         }
         try syncGroup(w, others);
-        return Value.empty;
+        return if (id) |x| .{ .str = x } else Value.empty;
     }
     if (eq(u8, sub, "insert")) {
         if (argv.len < 4) return wrong(it, w, "insert index type ?-option value ...?");
@@ -972,16 +1023,29 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (at < 0) at = @intCast(d.entries.items.len);
         if (hasTearoff(d) and at == 0) at = 1;
         const kind = try kindOf(it, try it.str(argv[3]));
-        try addEntry(w, it, @intCast(@min(at, @as(i64, @intCast(d.entries.items.len)))), kind, argv[4..]);
+        const given, const rest = try entryId(w, it, argv[4..]);
+        const at_w: usize = @intCast(@min(at, @as(i64, @intCast(d.entries.items.len))));
+        try addEntry(w, it, at_w, kind, rest);
         changed(w);
-        for (try linked(w)) |o| {
+        const others = try linked(w);
+        const id = if (it.tcl9()) given orelse try newId(w, it, others) else null;
+        if (id) |x| try setId(w, at_w, x);
+        for (others) |o| {
             const od = data(o);
             const at_o = @max(0, at - tearCount(w) + tearCount(o));
-            try addEntry(o, it, @intCast(@min(at_o, @as(i64, @intCast(od.entries.items.len)))), kind, argv[4..]);
+            const at_ou: usize = @intCast(@min(at_o, @as(i64, @intCast(od.entries.items.len))));
+            try addEntry(o, it, at_ou, kind, rest);
+            if (id) |x| try setId(o, at_ou, x);
             changed(o);
         }
         try syncGroup(w, try linked(w));
-        return Value.empty;
+        return if (id) |x| .{ .str = x } else Value.empty;
+    }
+    if (eq(u8, sub, "id") and it.tcl9()) {
+        if (argv.len != 3) return wrong(it, w, "id index");
+        const i = try parseIndex(w, it, try it.str(argv[2]));
+        const en = entryAt(w, i) orelse return Value.empty;
+        return if (en.id) |x| .{ .str = try it.alloc().dupe(u8, x) } else Value.empty;
     }
     if (eq(u8, sub, "delete")) {
         if (argv.len < 3 or argv.len > 4) return wrong(it, w, "delete first ?last?");
@@ -1015,7 +1079,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "index")) {
         if (argv.len != 3) return wrong(it, w, "index string");
         const i = try parseIndex(w, it, try it.str(argv[2]));
-        return if (i < 0) .{ .str = "none" } else .{ .int = i };
+        // Tk 9 gives the empty string for no entry.
+        return if (i < 0) (if (it.tcl9()) Value.empty else .{ .str = "none" }) else .{ .int = i };
     }
     if (eq(u8, sub, "type")) {
         if (argv.len != 3) return wrong(it, w, "type index");
@@ -1153,7 +1218,7 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
         for (type_words) |tw| if (t.len > 0 and std.mem.startsWith(u8, tw, t)) {
             n += 1;
         };
-        if (n != 1) return options.failCode(it, "TCL LOOKUP INDEX {menu type}", t, "bad menu type \"{s}\": must be normal, tearoff, or menubar", .{t});
+        if (n != 1) return options.failCode(it, "TCL LOOKUP INDEX {menu type}", t, "bad menu type \"{s}\": must be {s}", .{ t, if (it.tcl9()) "menubar, normal, or tearoff" else "normal, tearoff, or menubar" });
     }
     var words: std.ArrayListUnmanaged(Value) = .empty;
     try words.append(a, .{ .str = "menu" });
@@ -1180,6 +1245,7 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
     for (data(w).entries.items) |*en| {
         if (en.kind == .tearoff) continue;
         var copy: Entry = .{ .kind = en.kind };
+        if (en.id) |x| copy.id = app.gpa.dupe(u8, x) catch return error.OutOfMemory;
         for (en.vals, 0..) |v, k| if (v) |x| {
             copy.vals[k] = app.gpa.dupe(u8, x) catch {
                 copy.free(app.gpa);
