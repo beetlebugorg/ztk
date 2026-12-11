@@ -1,0 +1,2 @@
+# The arm64 options: Virtualization.framework gives PCI devices.
+CONFIG_ARM64=y
