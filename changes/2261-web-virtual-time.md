@@ -1,0 +1,2 @@
+<!-- area: Web -->
+- **A web bundle starts under Chrome `--virtual-time-budget`** (ztk#2261). A bundle turns on the files, and its start read the saved files of `tk appdata` from IndexedDB. The virtual time of Chrome does not wait for IndexedDB, so the budget ended before the read, and `mount` never resolved. The read now gets 1 s on the clock of the page. After that time the app starts with no saved files and saves no file, so the files of the last visit stay. `tests/web-vtime.sh` runs a bundle in a headless Chromium with the flag.

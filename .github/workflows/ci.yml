@@ -696,6 +696,9 @@ jobs:
       - name: The decoders of the browser in the web build
         if: hashFiles('tests/web-decode.sh') != ''
         run: sh tests/web-decode.sh
+      - name: A web bundle under the virtual time of Chrome (ztk#2261)
+        if: hashFiles('tests/web-vtime.sh') != ''
+        run: sh tests/web-vtime.sh
       - name: ztk::snapshot, ztk::tree, and ztk::debug in the web build
         if: hashFiles('tests/web-snapshot.sh') != ''
         run: sh tests/web-snapshot.sh
