@@ -230,7 +230,7 @@ pub struct CanvasSnap {
     pub tags: Option<String>,
     pub visible: Option<bool>,
     pub unlocked: Option<bool>,
-    pub box: Option<String>,
+    pub r#box: Option<String>,
 }
 
 #[repr(C)]
@@ -244,7 +244,7 @@ pub(crate) struct CCanvasSnap {
     visible: bool,
     set_unlocked: bool,
     unlocked: bool,
-    box: *const c_char,
+    r#box: *const c_char,
 }
 
 impl CanvasSnap {
@@ -260,7 +260,7 @@ impl CanvasSnap {
             visible: self.visible.unwrap_or(false),
             set_unlocked: self.unlocked.is_some(),
             unlocked: self.unlocked.unwrap_or(false),
-            box: keep.opt(&self.box),
+            r#box: keep.opt(&self.r#box),
         })
     }
 }
