@@ -1,0 +1,2 @@
+<!-- area: Widgets -->
+- **A thumb drag of a long text no longer shows frames with no text.** The render thread moved the lines of the window against the thumb by the ratio of the view to the track, and for a long text the first pointer move took them out of the view. Now the content moves only as far as its paint covers the view; a text moves its thumb, and its lines follow at the next paint (#2315).

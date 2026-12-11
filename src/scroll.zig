@@ -413,7 +413,44 @@ pub fn paintDrag(w: *Widget, b: *scene.Builder, v: *const View, first: usize, ax
     const l = w.app.scroll_link orelse return;
     if (l.target != w or l.axis != axis or l.travel <= 0) return;
     const gain: f32 = @floatCast(-v.maxPos() / l.travel);
-    try w.app.addDragGain(b, first, axis, false, l.base, l.lo, l.hi, gain);
+    const quads = b.scene.quads.items;
+    if (first >= quads.len) return;
+    const r = dragRange(quads[first..], axis, gain * b.scale, l.lo, l.hi);
+    try w.app.addDragGain(b, first, axis, false, l.base, r[0], r[1], gain);
+}
+
+/// The pointer range of a content drag that keeps the view covered. The
+/// render thread moves only the quads of the last paint, and a widget
+/// paints only what is in its view: a text its lines in the window, from
+/// a buffer of any size. With the gain of a long view, a few pixels of
+/// the thumb move those quads out of the view, and the frames until the
+/// next paint show the view with no content. So the quads may move only
+/// as far as they reach past the clip of the view: a canvas that paints
+/// all of its items moves on, and a text moves only its thumb until the
+/// UI thread paints again. `k` turns pointer pixels into device pixels.
+pub fn dragRange(quads: []const scene.Quad, axis: u1, k: f32, lo: f32, hi: f32) [2]f32 {
+    if (k == 0) return .{ lo, hi };
+    // The view: the union of the clips, as a quad of a smaller clip (a
+    // cursor, an embedded window) must not let the content move more.
+    var view0: f32 = std.math.inf(f32);
+    var view1: f32 = -std.math.inf(f32);
+    var c0: f32 = std.math.inf(f32);
+    var c1: f32 = -std.math.inf(f32);
+    for (quads) |q| {
+        // A quad with no clip gives no view: keep the range.
+        if (q.clip[2 + @as(usize, axis)] >= scene.no_clip[2 + @as(usize, axis)]) return .{ lo, hi };
+        view0 = @min(view0, q.clip[axis]);
+        view1 = @max(view1, q.clip[axis] + q.clip[2 + @as(usize, axis)]);
+        c0 = @min(c0, q.rect[axis]);
+        c1 = @max(c1, q.rect[axis] + q.rect[2 + @as(usize, axis)]);
+    }
+    // The moves (device pixels) that keep the content over the view; 0
+    // stays in the range, so a short content does not jump.
+    const m0 = @min(view1 - c1, 0);
+    const m1 = @max(view0 - c0, 0);
+    const p0 = m0 / k;
+    const p1 = m1 / k;
+    return .{ @max(lo, @min(p0, p1)), @min(hi, @max(p0, p1)) };
 }
 
 /// Drops the link of a widget that goes away.
