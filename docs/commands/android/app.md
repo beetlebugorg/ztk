@@ -16,12 +16,7 @@ ztk::android::app cget OPTION
 |---|---|---|---|
 | `root OBJECT` | subcommand | | Shows the screen, the navigation stack, or the tab screen. Back goes back one screen of a navigation stack, the one of the selected tab of a tab screen. At the root screen, or for a screen with no stack, Back sends the app to the background. |
 | `root` | subcommand | | Closes the window of the views and shows the Tk window again. The Tk widgets keep their state. |
-| `configure`, `cget` | subcommand | | Set or give the options of the app ([Options](#options)). |
-
-## Options
-
-| Option | Type | Default | Description |
-|---|---|---|---|
+| `configure`, `cget` | subcommand | | Set or give the options of the app, such as `-keepawake`. |
 | `-keepawake` | boolean | `0` | With `1`, the screen does not dim or lock while the app shows: `FLAG_KEEP_SCREEN_ON` on the window of the activity and on the window of the views. With `0`, the system rules come back. Set it while a view must stay in sight, such as a full-screen view for a practice room, and clear it after. |
 
 `configure` and `cget` work as for a Tk widget. `configure` with no option gives a list with one entry for each option: `{-keepawake keepAwake KeepAwake 0 VALUE}`. A unique prefix of an option name works.
