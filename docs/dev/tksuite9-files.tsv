@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-11 at commit adf6ccf5, on Linux x86_64.
+# 2026-12-11 at commit 5c8e5450, on Linux x86_64.
 attribtable.test	16	5	11	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
