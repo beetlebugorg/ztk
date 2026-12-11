@@ -680,6 +680,36 @@ command ttk::treeview {
         } {{a x} a}
         error {ttk::treeview .ttvcf10; .ttvcf10 insert {} end -id a; .ttvcf10 detach a; .ttvcf10 cellfocus {a #0}} {detached item} NONE
     }
+    subcommand search {
+        tcl 9.1
+        synopsis {PATHNAME search PARENT ?OPTION ...? PATTERN}
+        summary {Finds the items or the cells whose values match a pattern.}
+        description {Tests the cells of the children of PARENT, or of each item under PARENT with `-recurse`, in the order of the tree and in each item in the order of the shown columns. It skips a hidden item and, with `-recurse`, the items under a closed item, unless `-hidden` is given. `-exact` (the default), `-glob`, and `-regexp` pick the match; `-nocase` ignores the case, `-integer` and `-real` compare numbers, skip an empty cell, and fail on a cell that is not a number, and `-not` gives the cells that do not match. `-columns LIST` tests only those columns. `-start` and `-stop` give the first and the last item, or cell with `-cell`, of the search; `-backwards` goes up the tree, and `-wraparound` goes on at the other end. With `-all` it gives each item that matches, and with `-cell` each cell.}
+        returns {The first item or cell that matches, a list with `-all`, or an empty string.}
+        see {{ttk::treeview sort} {ttk::treeview cellselection}}
+        example {
+            ttk::treeview .ttvsr1 -columns {n}
+            foreach {id t n} {a apple 3 b banana 5 c cherry 3} {.ttvsr1 insert {} end -id $id -text $t -values $n}
+            list [.ttvsr1 search {} -glob b*] [.ttvsr1 search {} -all -columns n 3] [.ttvsr1 search {} -cell -columns n -integer 5]
+        } {b {a c} {{b n}}}
+        error {ttk::treeview .ttvsr2; .ttvsr2 search {} -columns x} {no column specified} NONE
+        error {ttk::treeview .ttvsr3; .ttvsr3 search {} -integer x} {expected integer but got "x"} NONE
+    }
+    subcommand sort {
+        tcl 9.1
+        synopsis {PATHNAME sort PARENT ?OPTION ...?}
+        summary {Sorts the children of an item by the values of a column.}
+        description {Sorts the children of PARENT by the values of the column of `-column`, by default the first shown column. The options `-ascii`, `-dictionary`, `-integer`, `-real`, `-nocase`, `-increasing`, `-decreasing`, and `-command` are those of `lsort`, and the sort keeps equal values in their order. `-ignoreempty` puts the items with an empty value first, or last with `-decreasing`. `-recurse` sorts the children of each item under PARENT too.}
+        returns {An empty string.}
+        see {{ttk::treeview search} {ttk::treeview move}}
+        example {
+            ttk::treeview .ttvso1 -columns {n}
+            foreach {id n} {a 10 b 9 c {}} {.ttvso1 insert {} end -id $id -values [list $n]}
+            .ttvso1 sort {} -column n -integer -ignoreempty
+            .ttvso1 children {}
+        } {c b a}
+        error {ttk::treeview .ttvso2; .ttvso2 sort {} -column} {no column specified} NONE
+    }
     subcommand see {
         synopsis {PATHNAME see ITEM}
         summary {Scrolls the tree view and opens the parents of an item so that the item shows.}

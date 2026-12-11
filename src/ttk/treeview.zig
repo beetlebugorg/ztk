@@ -41,6 +41,7 @@ const easing = @import("../base/easing.zig");
 const ttk_style = @import("style.zig");
 const tree9 = @import("treeview_tree.zig");
 const sel9 = @import("treeview_sel.zig");
+const find9 = @import("treeview_find.zig");
 const focus = @import("../focus.zig");
 const bind = @import("../bind.zig");
 const path = @import("../path.zig");
@@ -116,7 +117,7 @@ const base: widget.Class = .{
 
 const subs = [_][]const u8{ "bbox", "children", "cget", "column", "configure", "delete", "detach", "drag", "drop", "exists", "focus", "heading", "identify", "index", "instate", "insert", "item", "move", "next", "parent", "prev", "see", "selection", "set", "state", "tag", "xview", "yview" };
 /// The subcommands of Tk 9.1, without `style`, which `widget.zig` runs.
-const subs9 = [_][]const u8{ "after", "bbox", "before", "cellfocus", "cellselection", "cget", "children", "collapse", "column", "configure", "current", "delete", "depth", "detach", "detached", "drag", "drop", "exists", "expand", "focus", "haschildren", "heading", "hide", "identifier", "identify", "index", "insert", "instate", "item", "move", "next", "parent", "prev", "range", "see", "selection", "set", "size", "state", "tag", "unhide", "visible", "xview", "yview" };
+const subs9 = [_][]const u8{ "after", "bbox", "before", "cellfocus", "cellselection", "cget", "children", "collapse", "column", "configure", "current", "delete", "depth", "detach", "detached", "drag", "drop", "exists", "expand", "focus", "haschildren", "heading", "hide", "identifier", "identify", "index", "insert", "instate", "item", "move", "next", "parent", "prev", "range", "search", "see", "selection", "set", "size", "sort", "state", "tag", "unhide", "visible", "xview", "yview" };
 pub const class = ttk_widgets.derive9(base, "ttk::treeview", "Treeview", &specs, &subs, &subs9, "*");
 
 /// The indent of a level of the tree when the style has no `-indent`.
@@ -1221,6 +1222,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "column") or eq(u8, name, "heading")) return try cmdColumn(w, it, argv, name[0] == 'h');
     if (eq(u8, name, "selection") and it.tcl9()) return try sel9.selection(w, it, argv);
     if (eq(u8, name, "cellselection")) return try sel9.cellselection(w, it, argv);
+    if (eq(u8, name, "search")) return try find9.search(w, it, argv);
+    if (eq(u8, name, "sort")) return try find9.sort(w, it, argv);
     if (eq(u8, name, "cellfocus")) return try sel9.cellfocus(w, it, argv);
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
