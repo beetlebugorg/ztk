@@ -50,7 +50,7 @@ The action `setup-ztk` puts the `ztk` program of a release on the PATH of the ru
 ```yaml
 - uses: beetlebugorg/ztk/.github/actions/setup-ztk@main
   with:
-    version: 1.0.0-beta.16   # or latest, the default
+    version: 1.0.0-beta.17   # or latest, the default
 - run: ztk --headless app.tcl
 ```
 
