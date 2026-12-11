@@ -27,7 +27,7 @@ fi
 fail=0
 for t in "$dir"/*.tcl; do
     name="$(basename "$t" .tcl)"
-    "$ztk" --headless "$t" 2>&1 | tr -d '\r' > "$work/$name.ztk"
+    "$ztk" --headless --tcl 8.6 "$t" 2>&1 | tr -d '\r' > "$work/$name.ztk"
     if diff -u "${t%.tcl}.out" "$work/$name.ztk" > "$work/$name.diff"; then
         echo "ok: $name"
     else

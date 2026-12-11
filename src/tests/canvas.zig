@@ -53,7 +53,7 @@ test "canvas: options and the messages of wish" {
         .{ ".c configure -scrollregion", "-scrollregion scrollRegion ScrollRegion {} {}" },
         .{ ".c configure -xscrollincrement", "-xscrollincrement xScrollIncrement ScrollIncrement 0 0" },
         .{ ".c cget -state", "normal" },
-        .{ "llength [.c configure]", "28" },
+        .{ "llength [.c configure]", "29" },
         .{ "llength [.c configure -all]", "30" },
     });
     try expectErrors(&h, &.{
