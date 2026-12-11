@@ -301,3 +301,24 @@ test "ttk: the tree view selects items and cells as in Tk 9.1" {
     try t.expectEqualStrings("", try h.eval(".t cellfocus"));
     try t.expectEqualStrings("Cell id must be a list of two elements", try h.evalError(".t cellfocus x"));
 }
+
+test "ttk: the tree view searches and sorts items as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::treeview .t -columns {n}; foreach {id t n} {a apple 3 b banana 5 c cherry 3 d {} {}} {.t insert {} end -id $id -text $t -values [list $n]}; .t insert a end -id a1 -text bean");
+    try t.expectEqualStrings("b", try h.eval(".t search {} -glob b*"));
+    try t.expectEqualStrings("a1 b", try h.eval(".t search {} -all -recurse -hidden -glob b*"));
+    try t.expectEqualStrings("a c", try h.eval(".t search {} -all -columns n 3"));
+    try t.expectEqualStrings("c", try h.eval(".t search {} -backwards -columns n 3"));
+    try t.expectEqualStrings("c a", try h.eval(".t search {} -start c -wraparound -columns n -integer -all 3"));
+    try t.expectEqualStrings("{b n}", try h.eval(".t search {} -cell -columns n -integer 5"));
+    try t.expectEqualStrings("ambiguous option \"-r\": must be -all, -ascii, -backwards, -cell, -columns, -dictionary, -exact, -forwards, -glob, -hidden, -integer, -nocase, -not, -real, -recurse, -recursive, -regexp, -start, -stop, -unicode, or -wraparound", try h.evalError(".t search {} -r x"));
+    try t.expectEqualStrings("cannot start with root item", try h.evalError(".t search {} -start {} x"));
+    _ = try h.eval(".t sort {} -column n -integer -ignoreempty -decreasing");
+    try t.expectEqualStrings("b a c d", try h.eval(".t children {}"));
+    _ = try h.eval(".t sort {}");
+    try t.expectEqualStrings("d a b c", try h.eval(".t children {}"));
+    try t.expectEqualStrings("no column specified", try h.evalError(".t sort {} -column"));
+}

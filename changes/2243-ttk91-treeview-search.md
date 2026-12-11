@@ -1,0 +1,1 @@
+- **ttk:** with `--tcl 9.1`, `ttk::treeview` has the `search` and `sort` of Tk 9.1. `search` finds the items or the cells that match a pattern, with glob, regular expression, and number matches, and `sort` sorts the children of an item by a column with the options of `lsort`. ttk/treeview.test of Tk 9.1 passes 1330 of 1541 tests (1193 before).
