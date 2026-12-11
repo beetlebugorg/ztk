@@ -750,7 +750,7 @@ pub const Win32 = struct {
     /// these two are their fallback when Windows refuses those.
     fn cursorId(shape: Cursor) usize {
         return switch (shape) {
-            .default => w32.IDC_ARROW,
+            .default, .none => w32.IDC_ARROW,
             .pointer, .grab => w32.IDC_HAND,
             .text => w32.IDC_IBEAM,
             .wait => w32.IDC_WAIT,

@@ -32,6 +32,21 @@ test "cursor: the names of CSS and of Tk map to shapes" {
     try t.expectEqual(Cursor.text, Cursor.fromTk("xterm").?);
     try t.expectEqual(Cursor.pointer, Cursor.fromTk("hand2").?);
     try t.expect(Cursor.fromTk("gumby") == null);
+    try t.expectEqual(Cursor.none, Cursor.fromTk("none").?);
+    try t.expectEqual(Cursor.none, Cursor.fromCss("none"));
+}
+
+test "cursor: the cursor none of the window reaches the backend (ztk#2259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -cursor none
+        \\label .l -text hello
+        \\pack .l
+        \\update
+    );
+    try t.expectEqual(Cursor.none, (try over(&h, ".l")).?);
 }
 
 test "cursor: the shape follows the widget under the pointer" {

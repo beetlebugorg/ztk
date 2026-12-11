@@ -109,6 +109,8 @@ pub const names = [_][]const []const u8{
     &.{ "ns-resize", "sb_v_double_arrow", "size_ver" },
     &.{ "nwse-resize", "size_fdiag", "bd_double_arrow" },
     &.{ "nesw-resize", "size_bdiag", "fd_double_arrow" },
+    // `none`: the X backend shows the arrow.
+    &.{ "default", "left_ptr" },
 };
 
 /// Reads a whole file, or gives null. The caller frees the bytes.

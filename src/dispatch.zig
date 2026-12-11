@@ -397,6 +397,10 @@ fn syncCursor(app: *App, root: *Widget) void {
     else if (d.grab orelse d.hover) |w| (if (w.alive()) cursorOf(w) else .default) else .default;
     const win = app.winOf(root) orelse return;
     if (d.cursor) |c| if (c == shape and d.cursor_win == @as(*const anyopaque, win)) return;
+    // A backend that draws the pointer in the scene (`--direct`) draws it
+    // or hides it at the next frame: the window paints again.
+    if ((shape == .none) != (d.cursor != null and d.cursor.? == .none))
+        root.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     d.cursor = shape;
     d.cursor_win = win;
     app.platform.setCursor(win, shape);
