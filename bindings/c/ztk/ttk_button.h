@@ -20,6 +20,8 @@ typedef struct {
     ztk_callback command;
     void *command_data;
     const char *default_;
+    bool set_justify;
+    int justify;
     const char *takefocus;
     const char *text;
     ztk_var textvariable;
@@ -41,6 +43,7 @@ int ztk_ttk_button_create(ztk_ui *ui, ztk_widget parent, const ztk_ttk_button_op
  * flag set_NAME, a callback that is not NULL, a variable that is not 0. */
 int ztk_ttk_button_set(ztk_ui *ui, ztk_widget w, const ztk_ttk_button_options *opts);
 int ztk_ttk_button_get_default(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_ttk_button_get_justify(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_ttk_button_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_ttk_button_get_text(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_ttk_button_get_underline(ztk_ui *ui, ztk_widget w, int64_t *out);

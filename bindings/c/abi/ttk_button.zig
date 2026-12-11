@@ -25,6 +25,8 @@ pub const ztk_ttk_button_options = extern struct {
     command: Ui.Callback = null,
     command_data: ?*anyopaque = null,
     default_: ?[*:0]const u8 = null,
+    set_justify: bool = false,
+    justify: c_int = 0,
     takefocus: ?[*:0]const u8 = null,
     text: ?[*:0]const u8 = null,
     textvariable: u64 = 0,
@@ -53,6 +55,12 @@ fn ttk_button_pairs(ui: *Ui, o: *const ztk_ttk_button_options, h: u64, buf: []Va
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-default" };
         buf[n + 1] = .{ .str = std.mem.span(o.default_.?) };
+        n += 2;
+    }
+    if (o.set_justify) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-justify" };
+        buf[n + 1] = .{ .str = try tag(F(ttk_button_api, "justify"), o.justify) };
         n += 2;
     }
     if (o.takefocus != null) {
@@ -154,6 +162,12 @@ export fn ztk_ttk_button_get_default(ui: *Ui, w: u64, out: *[*]const u8, out_len
     const r = ui.cget(w, "-default") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_ttk_button_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
+    const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_button_api, "justify"), r) orelse return ui.fail(error.Refused));
     return 0;
 }
 

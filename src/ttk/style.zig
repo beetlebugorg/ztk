@@ -854,6 +854,30 @@ pub fn styleKnown(app: *App, st: []const u8, tk_class: []const u8) bool {
     return std.mem.eql(u8, last, tk_class);
 }
 
+/// `ttk::style theme styles ?THEME?` (Tk 9.1): the styles that a theme
+/// or its parents set or lay out, once each, in the order found.
+fn themeStyles(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
+    const d = data(app);
+    if (argv.len > 4) return it.wrongArgs("ttk::style theme styles ?theme?");
+    const a = it.alloc();
+    const start: usize = if (argv.len == 4) blk: {
+        const name = try it.str(argv[3]);
+        break :blk d.find(name) orelse return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
+    } else d.current;
+    var seen: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var t: ?usize = start;
+    while (t) |i| : (t = d.themes.items[i].parent) {
+        const th = &d.themes.items[i];
+        for (th.conf.items) |s| try seen.put(a, s.style, {});
+        for (th.map.items) |s| try seen.put(a, s.style, {});
+        for (th.layouts.items) |l| try seen.put(a, l.style, {});
+        for (layouts) |l| if (std.mem.eql(u8, l[0], th.name)) try seen.put(a, l[1], {});
+    }
+    const out = try a.alloc(Value, seen.count());
+    for (seen.keys(), out) |k, *v| v.* = .{ .str = k };
+    return ztcl.value.newList(a, out);
+}
+
 /// Selects a theme by name for `theme use` and `ztk::style theme`.
 pub fn useTheme(app: *App, name: []const u8) !bool {
     const d = data(app);
@@ -867,8 +891,15 @@ pub fn useTheme(app: *App, name: []const u8) !bool {
 fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(app);
     if (argv.len < 3) return it.wrongArgs("ttk::style theme option ?arg ...?");
-    const subs = [_][]const u8{ "create", "names", "settings", "use" };
-    switch (try pick(it, try it.str(argv[2]), &subs, "bad command")) {
+    const subs86 = [_][]const u8{ "create", "names", "settings", "use" };
+    const subs9 = [_][]const u8{ "create", "names", "settings", "styles", "use" };
+    const subs: []const []const u8 = if (it.tcl9()) &subs9 else &subs86;
+    const chosen = subs[try pick(it, try it.str(argv[2]), subs, "bad command")];
+    if (std.mem.eql(u8, chosen, "styles")) return try themeStyles(app, it, argv);
+    const index: usize = for (subs86, 0..) |x, i| {
+        if (std.mem.eql(u8, x, chosen)) break i;
+    } else unreachable;
+    switch (index) {
         0 => {
             if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ttk::style theme create name ?-option value ...?");
             const name = try it.str(argv[3]);
@@ -880,7 +911,7 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 const o = try it.str(argv[k]);
                 if (std.mem.eql(u8, o, "-parent")) {
                     const pn = try it.str(argv[k + 1]);
-                    parent = d.find(pn) orelse return it.fail("theme \"{s}\" doesn't exist", .{pn});
+                    parent = d.find(pn) orelse return it.fail("theme \"{s}\" {s}", .{ pn, options.notExist(it) });
                 } else if (std.mem.eql(u8, o, "-settings")) {
                     script = argv[k + 1];
                 } else return it.fail("bad option \"{s}\": must be -parent or -settings", .{o});
@@ -901,14 +932,14 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         2 => {
             if (argv.len != 5) return it.wrongArgs("ttk::style theme settings theme script");
             const name = try it.str(argv[3]);
-            const i = d.find(name) orelse return it.fail("theme \"{s}\" doesn't exist", .{name});
+            const i = d.find(name) orelse return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
             return settings(app, it, i, argv[4]);
         },
         3 => {
             if (argv.len > 4) return it.wrongArgs("ttk::style theme use ?theme?");
             if (argv.len == 3) return str(it, d.themes.items[d.current].name);
             const name = try it.str(argv[3]);
-            if (!try useTheme(app, name)) return it.fail("theme \"{s}\" doesn't exist", .{name});
+            if (!try useTheme(app, name)) return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
             return Value.empty;
         },
         else => unreachable,
