@@ -540,6 +540,7 @@ test {
         _ = @import("draw/sweep.zig");
         _ = @import("draw/snap.zig");
         _ = @import("draw/smartguide.zig");
+        _ = @import("canvas/rulers.zig");
         _ = @import("draw/draw.zig");
         _ = @import("render/meshgpu.zig");
         _ = @import("canvas/paints.zig");

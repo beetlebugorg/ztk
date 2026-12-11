@@ -431,6 +431,10 @@ pub const Data = struct {
     reuse_id: ?u32 = null,
     /// The tools of an editor (`ztk::canvas`, editor.zig), or null.
     editor: ?*@import("editor.zig").Editor = null,
+    /// The rulers (`rulers.zig`) and the drag with snap (`dragsnap.zig`)
+    /// of `ztk::canvas`, or null.
+    rulers: ?*@import("rulers.zig").Rulers = null,
+    dragger: ?*@import("dragsnap.zig").Dragger = null,
     /// True while the editor changes its own items (handles, marquee):
     /// the history and the record of changes do not see them.
     quiet: bool = false,
@@ -553,6 +557,8 @@ pub fn deinit(w: *Widget) void {
     d.changes.deinit(gpa);
     d.history.deinit(gpa);
     if (d.editor) |e| e.destroy(gpa);
+    if (d.rulers) |r| gpa.destroy(r);
+    if (d.dragger) |g| g.destroy(gpa);
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     d.retained.loose.deinit(gpa);

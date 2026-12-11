@@ -155,6 +155,21 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
     }
 }
 
+/// The union of the boxes of the shapes of the items that match `v`, as
+/// the snap sees its targets: with no width of an outline. Null with no
+/// item. A moving box of `-box` from it snaps edge to edge.
+pub fn shapeBox(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!?[4]f64 {
+    const a = it.alloc();
+    var out: ?[4]f64 = null;
+    for (try search.matching(w, it, v)) |item| {
+        if (item.deleted) continue;
+        const sh = (shapeOf(w, a, item) catch return error.OutOfMemory) orelse continue;
+        const b = sh.box orelse continue;
+        out = if (out) |o| .{ @min(o[0], b[0]), @min(o[1], b[1]), @max(o[2], b[2]), @max(o[3], b[3]) } else b;
+    }
+    return out;
+}
+
 fn overlaps(b: [4]i32, area: [4]f64) bool {
     return !(@as(f64, @floatFromInt(b[2])) < area[0] - 1 or @as(f64, @floatFromInt(b[0])) > area[2] + 1 or @as(f64, @floatFromInt(b[3])) < area[1] - 1 or @as(f64, @floatFromInt(b[1])) > area[3] + 1);
 }
