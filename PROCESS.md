@@ -55,7 +55,7 @@ The model has two aims: `main` stays correct, and the work goes in at a steady p
 3. The coordinator merges them on `main` in one test tree and runs the gate of the repository on that tree.
 4. If the gate fails, the coordinator finds the PR that causes the failure, removes it from the tree, and tells its worker.
 5. The coordinator checks that the head of each PR did not move during the test.
-6. The coordinator rebases each PR on `main`, writes the test result in a comment, and merges by rebase.
+6. The coordinator merges each PR with `tclsh tools/merge.tcl N`: it rebases the PR on `main`, runs the checks, writes the result in a comment, and merges by rebase.
 7. The workers continue to push during steps 2 to 6. A PR that arrives during a test goes into the next tree.
 
 One test tree for several PRs is the key step. The gate runs one time for the set, and it also tests the PRs together.

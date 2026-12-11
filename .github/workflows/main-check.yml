@@ -1,0 +1,73 @@
+name: Main check
+
+# The check of main after each merge: one build, and the fast checks of
+# the repo, the reference, and the page of the program. It is the minimal
+# CI of a push to main: one build and the docs check. The full set of
+# ci.yml runs each hour. When a check fails, the job names the PR of the
+# commit and comments on it. `tclsh tools/merge.tcl N` runs these checks
+# and more before each merge, so a failure here is a merge outside that
+# path, or two merges that pass alone and break together.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  ZIG_VERSION: "0.17.0"
+
+# Each push is checked: a newer push does not cancel an older run, so
+# each failure names its own PR.
+concurrency:
+  group: main-check-${{ github.sha }}
+
+jobs:
+  check:
+    name: Build and docs check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-zig
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Install tclsh and glslc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tcl glslc > /dev/null
+      - name: Build
+        run: |
+          ulimit -v 12000000
+          zig build install
+      - name: Check the checks
+        id: checks
+        run: |
+          set +e
+          fails=""
+          step() { name=$1; shift; echo "::group::$name"; "$@"; rc=$?; echo "::endgroup::"; [ $rc -eq 0 ] || fails="$fails $name"; }
+          z=zig-out/bin/ztk
+          step repo tclsh tools/check-repo.tcl
+          step cli-doc sh -c "sh tools/cli-doc.sh $z | diff - docs/cli.md"
+          step refcheck sh tools/ref-check.sh
+          step commands $z --headless --allow file,channels,exec tools/check-commands.tcl $z
+          step api-parity $z --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check
+          echo "fails=$fails" >> "$GITHUB_OUTPUT"
+          [ -z "$fails" ]
+      - name: Comment on the PR of the commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILS: ${{ steps.checks.outputs.fails }}
+        run: |
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          pr=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].number' 2>/dev/null)
+          what=${FAILS:-the build}
+          echo "main breaks at ${{ github.sha }}:$what (PR ${pr:-none})"
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" -R "${{ github.repository }}" --body "Main check fails after this merge, at ${{ github.sha }}: $what. Fix it on main at once with a new PR and \`tclsh tools/merge.tcl N\`. Log: $url"
+          fi

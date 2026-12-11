@@ -42,6 +42,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tclsh tools/oracle.tcl tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
+| `tclsh tools/merge.tcl N [-dry] [-tksuite] [-wrap CMD]` | The only merge path. Rebases PR N on origin/main in a temp worktree, runs the build, the unit tests, `check-repo`, and the checks of the areas of the changed files, pushes the branch with a lease, merges by rebase, and posts the checks with their times on the PR. A lock lets one merge run at a time on a machine. `-why FILE` gives the areas and the checks of a file. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/file-dialog.sh [ztk]` | Runs the file dialog that ztk draws headless in a temp folder: the order and the sort of the list, the hidden files, the completion of a name, the keys, the path bar, the names for a screen reader, and the answers of open, save, folder, and `-multiple`. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
@@ -189,4 +190,4 @@ Work:
 - Do not push, add a remote, or make a tag, unless the user asks.
 - Merge by rebase only. Keep merge commits out of PR branches.
 - Write the changelog entry of a PR as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
-- Each agent merges its own PR with `gh pr merge N --rebase` when its local tests pass. CI does not run on a PR or a push. The release agent starts a full run of main each hour. It fixes a small failure, and writes a ticket for each other failure. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
+- Each agent merges its own PR only with `tclsh tools/merge.tcl N`. It rebases the PR on main, runs the checks of the areas of the PR, and merges by rebase when they pass (the top of `tools/merge.tcl` has the steps and the areas). Do not run `gh pr merge`. CI does not run on a PR or a push. The release agent starts a full run of main each hour. It fixes a small failure, and writes a ticket for each other failure. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
