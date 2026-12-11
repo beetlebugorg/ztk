@@ -5,13 +5,14 @@ Gives the path of the widget that a WebAssembly app named with its `id` option.
 ## Synopsis
 
 ```tcl
-ztk::wasm::widget ID
+ztk::wasm::widget ?-in FRAME? ID
 ```
 
 ## Arguments
 
 | Name | Type | Default | Description |
 |---|---|---|---|
+| `-in FRAME` | path | `.` | The frame of the app, from `ztk::wasm::run -in FRAME`. |
 | `ID` | text | | The name that the app gave the widget with `set-id`. |
 
 The command exists after the first call of [`ztk::wasm::run`](run.md).
@@ -25,6 +26,7 @@ The path of the widget, such as `.w2`.
 | Error | When |
 |---|---|
 | `key "ID" not known in dictionary` | The app gave no widget that name. |
+| `no WebAssembly app in "FRAME"` | No app of `ztk::wasm::run -in` is in the frame. |
 | `invalid command name "ztk::wasm::widget"` | No call of `ztk::wasm::run` came first. |
 
 ## Platforms

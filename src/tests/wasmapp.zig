@@ -18,7 +18,7 @@ test "wasm app: the hello module makes its widgets and answers a click" {
     const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
-    try t.expectEqualStrings("wrong # args: should be \"ztk::wasm::run file\"", try h.evalError("ztk::wasm::run"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::wasm::run ?-in frame? ?-compute units? file\"", try h.evalError("ztk::wasm::run"));
     _ = try h.eval("ztk::wasm::run tests/wasm/hello.wasm; update");
     // The module made a label, an entry, and a button, with the names of set-id.
     try t.expectEqualStrings("Label Entry Button", try h.eval("list [winfo class [ztk::wasm::widget msg]] [winfo class [ztk::wasm::widget name]] [winfo class [ztk::wasm::widget greet]]"));
@@ -29,6 +29,36 @@ test "wasm app: the hello module makes its widgets and answers a click" {
     _ = try h.eval("[ztk::wasm::widget name] insert end Tk; [ztk::wasm::widget greet] invoke; update");
     try t.expectEqualStrings("Hello, Tk, from Go!", try h.eval("[ztk::wasm::widget msg] cget -text"));
     try t.expectEqualStrings("", h.err.items);
+}
+
+test "wasm app: two apps in one window, each in its frame (ztk#759)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ztcl = @import("ztcl");
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setRoot(&h.it, ".");
+    _ = try h.eval("frame .a; frame .b; pack .a .b; ztk::wasm::run -in .a tests/wasm/hello.wasm; ztk::wasm::run -in .b -compute 100000000 tests/wasm/hello.wasm; update");
+    // Each app has its widgets in its frame, with its own handles and names.
+    try t.expectEqualStrings(".a.w2 .b.w2", try h.eval("list [ztk::wasm::widget -in .a msg] [ztk::wasm::widget -in .b msg]"));
+    try t.expectEqualStrings("Hello from Go", try h.eval("wm title ."));
+    // A click in one app changes only its own label.
+    _ = try h.eval("[ztk::wasm::widget -in .a name] insert end A; [ztk::wasm::widget -in .b name] insert end B; [ztk::wasm::widget -in .b greet] invoke; update");
+    try t.expectEqualStrings("Type a name.|Hello, B, from Go!", try h.eval("return [[ztk::wasm::widget -in .a msg] cget -text]|[[ztk::wasm::widget -in .b msg] cget -text]"));
+    _ = try h.eval("[ztk::wasm::widget -in .a greet] invoke; update");
+    try t.expectEqualStrings("Hello, A, from Go!|Hello, B, from Go!", try h.eval("return [[ztk::wasm::widget -in .a msg] cget -text]|[[ztk::wasm::widget -in .b msg] cget -text]"));
+    // The errors of the options and of a frame.
+    try t.expectEqualStrings("\".a\" has a WebAssembly app", try h.evalError("ztk::wasm::run -in .a tests/wasm/hello.wasm"));
+    try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::wasm::run -in .nope tests/wasm/hello.wasm"));
+    try t.expectEqualStrings("no WebAssembly app in \".nope\"", try h.evalError("ztk::wasm::widget -in .nope msg"));
+    try t.expectEqualStrings("bad option \"-x\": must be -in or -compute", try h.evalError("ztk::wasm::run -x 1 tests/wasm/hello.wasm"));
+    try t.expectEqualStrings("expected a positive count of compute units but got \"0\"", try h.evalError("ztk::wasm::run -in .b -compute 0 tests/wasm/hello.wasm"));
+    // A frame that goes away frees its path for a new app.
+    _ = try h.eval("destroy .b; update; frame .b; pack .b; ztk::wasm::run -in .b tests/wasm/hello.wasm; update");
+    try t.expectEqualStrings("Type a name.", try h.eval("[ztk::wasm::widget -in .b msg] cget -text"));
+    // The first app of the window stays the app of `.`.
+    _ = try h.eval("frame .c; pack .c; ztk::wasm::run tests/wasm/hello.wasm; update");
+    try t.expectEqualStrings("Label", try h.eval("winfo class [ztk::wasm::widget msg]"));
 }
 
 test "wasm app: a module of a URL runs with no capability and without the host commands" {

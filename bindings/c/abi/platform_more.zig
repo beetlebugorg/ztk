@@ -65,6 +65,25 @@ pub fn share_sheetPairs(ui: *Ui, o: *const ztk_share_sheet_options, ws: *Words) 
     if (o.parent != 0) try ws.pair("-parent", try path(ui, o.parent));
 }
 
+pub const ztk_wasm_run_options = extern struct {
+    in: ?[*:0]const u8 = null,
+    set_compute: bool = false,
+    compute: i64 = 0,
+};
+
+pub fn wasm_runPairs(ui: *Ui, o: *const ztk_wasm_run_options, ws: *Words) ztk.abi.Error!void {
+    if (o.in) |s| try ws.pair("-in", try words.own(ui, s));
+    if (o.set_compute) try ws.pair("-compute", .{ .int = o.compute });
+}
+
+pub const ztk_wasm_id_options = extern struct {
+    in: ?[*:0]const u8 = null,
+};
+
+pub fn wasm_idPairs(ui: *Ui, o: *const ztk_wasm_id_options, ws: *Words) ztk.abi.Error!void {
+    if (o.in) |s| try ws.pair("-in", try words.own(ui, s));
+}
+
 pub const ztk_file_assoc_options = extern struct {
     name: ?[*:0]const u8 = null,
     args: ?[*:0]const u8 = null,
@@ -201,15 +220,16 @@ fn wasm_itemRun(ui: *Ui, canvas: u64, id: [*:0]const u8) ztk.abi.Error![]const u
     return ui.runText(out.items());
 }
 
-export fn ztk_wasm_run(ui: *Ui, file: [*:0]const u8) c_int {
-    wasm_runRun(ui, file) catch |e| return ui.fail(e);
+export fn ztk_wasm_run(ui: *Ui, file: [*:0]const u8, o: *const ztk_wasm_run_options) c_int {
+    wasm_runRun(ui, file, o) catch |e| return ui.fail(e);
     return 0;
 }
 
-fn wasm_runRun(ui: *Ui, file: [*:0]const u8) ztk.abi.Error!void {
+fn wasm_runRun(ui: *Ui, file: [*:0]const u8, o: *const ztk_wasm_run_options) ztk.abi.Error!void {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::wasm::run" });
     try out.add(try words.own(ui, file));
+    try wasm_runPairs(ui, o, &out);
     try ui.run(out.items());
 }
 
@@ -227,17 +247,18 @@ fn wasm_viewRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error![]const u8 {
     return ui.runText(out.items());
 }
 
-export fn ztk_wasm_widget(ui: *Ui, id: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
-    const r = wasm_widgetRun(ui, id) catch |e| return ui.fail(e);
+export fn ztk_wasm_widget(ui: *Ui, id: [*:0]const u8, o: *const ztk_wasm_id_options, out: *[*]const u8, out_len: *usize) c_int {
+    const r = wasm_widgetRun(ui, id, o) catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
     return 0;
 }
 
-fn wasm_widgetRun(ui: *Ui, id: [*:0]const u8) ztk.abi.Error![]const u8 {
+fn wasm_widgetRun(ui: *Ui, id: [*:0]const u8, o: *const ztk_wasm_id_options) ztk.abi.Error![]const u8 {
     var out: Words = .{};
     try out.add(.{ .str = "ztk::wasm::widget" });
     try out.add(try words.own(ui, id));
+    try wasm_idPairs(ui, o, &out);
     return ui.runText(out.items());
 }
 

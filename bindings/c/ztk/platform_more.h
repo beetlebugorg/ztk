@@ -46,6 +46,19 @@ typedef struct {
     ztk_widget parent;
 } ztk_share_sheet_options;
 
+/* A wasm app and where it runs (`ztk::wasm::run`): the frame of its root
+ * (`.` by default) and the compute limit of each call of the module. */
+typedef struct {
+    const char *in;
+    bool set_compute;
+    int64_t compute;
+} ztk_wasm_run_options;
+
+/* An id of a wasm app and the frame of the app (`ztk::wasm::widget -in`). */
+typedef struct {
+    const char *in;
+} ztk_wasm_id_options;
+
 /* A file extension and its program entry. */
 typedef struct {
     const char *name;
@@ -87,13 +100,13 @@ int ztk_drop_target_unregister(ztk_ui *ui, ztk_widget w);
 int ztk_wasm_item(ztk_ui *ui, ztk_widget canvas, const char *id, const char **out, size_t *out_len);
 
 /* Runs a wasm app from a file (ztk::wasm::run). */
-int ztk_wasm_run(ztk_ui *ui, const char *file);
+int ztk_wasm_run(ztk_ui *ui, const char *file, const ztk_wasm_run_options *opts);
 
 /* The view of the wasm app with the id (ztk::wasm::view). */
 int ztk_wasm_view(ztk_ui *ui, const char *id, const char **out, size_t *out_len);
 
 /* The widget of the wasm app with the id (ztk::wasm::widget). */
-int ztk_wasm_widget(ztk_ui *ui, const char *id, const char **out, size_t *out_len);
+int ztk_wasm_widget(ztk_ui *ui, const char *id, const ztk_wasm_id_options *opts, const char **out, size_t *out_len);
 
 /* Sets the backdrop of the window, such as mica or acrylic
  * (ztk::win::backdrop). */

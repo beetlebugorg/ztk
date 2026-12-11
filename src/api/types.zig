@@ -315,6 +315,11 @@ pub const Amount = struct { amount: f64 };
 pub const Css = struct { css: []const u8 };
 /// A file of the folder of the main script, for `ztk::style load`.
 pub const FileArg = struct { file: []const u8 };
+/// A wasm app and where it runs (`ztk::wasm::run`): the frame of its root
+/// (`.` by default) and the compute limit of each call of the module.
+pub const WasmRun = struct { file: []const u8, in: ?[]const u8 = null, compute: ?i64 = null };
+/// An id of a wasm app and the frame of the app (`ztk::wasm::widget -in`).
+pub const WasmId = struct { id: []const u8, in: ?[]const u8 = null };
 /// A name of a setting, such as a theme, a scheme, or a style class.
 pub const Name = struct { name: []const u8 };
 /// An option of a style of ttk and its value, such as "TButton",

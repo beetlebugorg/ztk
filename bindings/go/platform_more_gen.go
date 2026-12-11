@@ -12,7 +12,7 @@ package ztk
 #include "ztkgo.h"
 static ztk_go_str ztk_go_wasm_item(ztk_ui *ui, ztk_widget canvas, const char *id) { ztk_go_str r; r.rc = ztk_wasm_item(ui, canvas, id, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_wasm_view(ztk_ui *ui, const char *id) { ztk_go_str r; r.rc = ztk_wasm_view(ui, id, &r.p, &r.n); return r; }
-static ztk_go_str ztk_go_wasm_widget(ztk_ui *ui, const char *id) { ztk_go_str r; r.rc = ztk_wasm_widget(ui, id, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_wasm_widget(ztk_ui *ui, const char *id, const ztk_wasm_id_options *opts) { ztk_go_str r; r.rc = ztk_wasm_widget(ui, id, opts, &r.p, &r.n); return r; }
 */
 import "C"
 
@@ -113,6 +113,42 @@ func (o ShareSheet) c(u *App) (*C.ztk_share_sheet_options, error) {
 			return c, err
 		}
 		c.parent = h
+	}
+	return c, nil
+}
+
+// A wasm app and where it runs (`ztk::wasm::run`): the frame of its root
+// (`.` by default) and the compute limit of each call of the module.
+// A nil field keeps its value.
+type WasmRun struct {
+	In      *string
+	Compute *int
+}
+
+func (o WasmRun) c(u *App) (*C.ztk_wasm_run_options, error) {
+	c := (*C.ztk_wasm_run_options)(u.sc.alloc(C.sizeof_ztk_wasm_run_options))
+	ps := &u.sc
+	if o.In != nil {
+		c.in = ps.str(*o.In)
+	}
+	if o.Compute != nil {
+		c.set_compute = true
+		c.compute = C.int64_t(*o.Compute)
+	}
+	return c, nil
+}
+
+// An id of a wasm app and the frame of the app (`ztk::wasm::widget -in`).
+// A nil field keeps its value.
+type WasmId struct {
+	In *string
+}
+
+func (o WasmId) c(u *App) (*C.ztk_wasm_id_options, error) {
+	c := (*C.ztk_wasm_id_options)(u.sc.alloc(C.sizeof_ztk_wasm_id_options))
+	ps := &u.sc
+	if o.In != nil {
+		c.in = ps.str(*o.In)
 	}
 	return c, nil
 }
@@ -304,15 +340,19 @@ func (u *App) WasmItem(canvas Widget, id string) (string, error) {
 }
 
 // WasmRun runs a wasm app from a file (ztk::wasm::run).
-func (u *App) WasmRun(file string) error {
+func (u *App) WasmRun(file string, o WasmRun) error {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	fileC := u.sc.str(file)
-	if u.bat != nil {
-		return u.queue(op_wasm_run, uint64(uintptr(unsafe.Pointer(fileC))))
+	c, err := o.c(u)
+	if err != nil {
+		return err
 	}
-	err = u.check(C.ztk_wasm_run(u.abi(), fileC))
+	if u.bat != nil {
+		return u.queue(op_wasm_run, uint64(uintptr(unsafe.Pointer(fileC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	err = u.check(C.ztk_wasm_run(u.abi(), fileC, c))
 	return err
 }
 
@@ -333,15 +373,19 @@ func (u *App) WasmView(id string) (string, error) {
 }
 
 // WasmWidget the widget of the wasm app with the id (ztk::wasm::widget).
-func (u *App) WasmWidget(id string) (string, error) {
+func (u *App) WasmWidget(id string, o WasmId) (string, error) {
 	var err error
 	m := u.sc.mark()
 	defer u.sc.pop(m)
 	idC := u.sc.str(id)
-	if u.prep != nil {
-		return "", u.queueResult(op_wasm_widget_result, 2, uint64(uintptr(unsafe.Pointer(idC))))
+	c, err := o.c(u)
+	if err != nil {
+		return "", err
 	}
-	r := C.ztk_go_wasm_widget(u.abi(), idC)
+	if u.prep != nil {
+		return "", u.queueResult(op_wasm_widget_result, 2, uint64(uintptr(unsafe.Pointer(idC))), uint64(uintptr(unsafe.Pointer(c))))
+	}
+	r := C.ztk_go_wasm_widget(u.abi(), idC, c)
 	if err = u.check(r.rc); err != nil {
 		return "", err
 	}

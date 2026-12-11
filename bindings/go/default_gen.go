@@ -1307,9 +1307,9 @@ func WasmItem(canvas Widget, id string) (string, error) {
 	return Default().WasmItem(canvas, id)
 }
 
-// WasmRun runs a wasm app from a file (ztk::wasm::run).
-func WasmRun(file string) error {
-	return Default().WasmRun(file)
+// NewWasmRun runs a wasm app from a file (ztk::wasm::run).
+func NewWasmRun(file string, o WasmRun) error {
+	return Default().WasmRun(file, o)
 }
 
 // WasmView the view of the wasm app with the id (ztk::wasm::view).
@@ -1318,8 +1318,8 @@ func WasmView(id string) (string, error) {
 }
 
 // WasmWidget the widget of the wasm app with the id (ztk::wasm::widget).
-func WasmWidget(id string) (string, error) {
-	return Default().WasmWidget(id)
+func WasmWidget(id string, o WasmId) (string, error) {
+	return Default().WasmWidget(id, o)
 }
 
 // WinFileassocAdd makes the app open the files of an extension (ztk::win::fileassoc add).

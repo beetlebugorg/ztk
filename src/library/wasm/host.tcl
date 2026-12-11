@@ -33,6 +33,9 @@ namespace eval ztk::wasm {
     variable ids {}        ;# the name of set-id -> the path of the widget
     variable item_ids      ;# (path of the canvas, name of item-set-id) -> the item
     array set item_ids {}
+    variable compute ""    ;# the compute limit of each call of the module, or none
+    variable frames {}     ;# the frame of each app of `run -in` -> its namespace
+    variable instances 0   ;# the count of the apps of `run -in`
 }
 
 # The text of len bytes at ptr.
@@ -111,8 +114,10 @@ proc ztk::wasm::fail {name msg} {
 # After the module returns, the events of the queue run.
 proc ztk::wasm::Call {name args} {
     variable inst; variable depth; variable queue
+    variable compute
     incr depth
-    set code [catch {ztcl::wasm call $inst $name {*}$args} r opts]
+    set limit [expr {$compute eq "" ? {} : [list -limit $compute --]}]
+    set code [catch {ztcl::wasm call $inst $name {*}$limit {*}$args} r opts]
     incr depth -1
     if {$code} { puts stderr "$name: $r" }
     while {$depth == 0 && [llength $queue]} {
@@ -181,16 +186,76 @@ proc ztk::wasm::command {cb args} {
 }
 
 # The path of the widget with a name of set-id, for a script that
-# drives the app.
-proc ztk::wasm::widget {id} {
+# drives the app. `-in FRAME` names the app of `run -in FRAME`.
+proc ztk::wasm::widget {args} {
     variable ids
-    return [dict get $ids $id]
+    lassign [In $args] frame args
+    if {$frame ne ""} { return [[App $frame]::widget {*}$args] }
+    if {[llength $args] != 1} {
+        return -code error -errorcode {TCL WRONGARGS} {wrong # args: should be "ztk::wasm::widget ?-in frame? id"}
+    }
+    return [dict get $ids [lindex $args 0]]
 }
 
 # The item with a name of item-set-id, on the canvas with a name of set-id.
-proc ztk::wasm::item {canvas id} {
+proc ztk::wasm::item {args} {
     variable item_ids
+    lassign [In $args] frame args
+    if {$frame ne ""} { return [[App $frame]::item {*}$args] }
+    if {[llength $args] != 2} {
+        return -code error -errorcode {TCL WRONGARGS} {wrong # args: should be "ztk::wasm::item ?-in frame? canvas id"}
+    }
+    lassign $args canvas id
     return $item_ids([widget $canvas],$id)
+}
+
+# ---- Several apps in one window (ztk#759) ----
+#
+# `ztk::wasm::run -in FRAME FILE` runs an app with the frame as its root.
+# src/wasmapp.zig loads the host scripts again with the namespace
+# ztk::wasm::iN in place of ztk::wasm, so each app has its own instance,
+# memory, handles, events, and variables.
+
+# The frame of `-in FRAME` at the start or at the end of the words, and
+# the other words.
+proc ztk::wasm::In {words} {
+    if {[lindex $words 0] eq "-in" && [llength $words] >= 2} { return [list [lindex $words 1] [lrange $words 2 end]] }
+    if {[lindex $words end-1] eq "-in"} { return [list [lindex $words end] [lrange $words 0 end-2]] }
+    return [list "" $words]
+}
+
+# The namespace of the app of a frame. The frame "." is the first app.
+proc ztk::wasm::App {frame} {
+    variable frames
+    if {$frame eq "."} { return ::ztk::wasm }
+    if {![dict exists $frames $frame]} { return -code error "no WebAssembly app in \"$frame\"" }
+    return ::[dict get $frames $frame]
+}
+
+# Checks the frame of `run -in` and gives the number of the new app.
+proc ztk::wasm::Claim {frame} {
+    variable frames; variable instances
+    if {![::winfo exists $frame]} { return -code error "bad window path name \"$frame\"" }
+    if {[dict exists $frames $frame]} { return -code error "\"$frame\" has a WebAssembly app" }
+    return [incr instances]
+}
+
+# Gives the app of namespace ns the frame as its root.
+proc ztk::wasm::Add {frame ns} {
+    variable frames
+    set ::${ns}::tk::path(1) $frame
+    dict set frames $frame $ns
+    # The frame goes away with its app: a new app can use the path again.
+    ::bind $frame <Destroy> [list ztk::wasm::Drop $frame %W]
+}
+
+proc ztk::wasm::Drop {frame w} {
+    variable frames
+    if {$w ne $frame || ![dict exists $frames $frame]} return
+    set ns [dict get $frames $frame]
+    dict unset frames $frame
+    foreach {t id} [array get ::${ns}::tk::timers] { ::after cancel $id }
+    after idle [list namespace delete ::$ns]
 }
 
 proc ztk::wasm::start {file} {
