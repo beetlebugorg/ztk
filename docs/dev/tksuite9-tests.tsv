@@ -3345,7 +3345,7 @@ grid.test	pass	grid-21.7
 grid.test	pass	grid-22.1	
 grid.test	pass	grid-22.2	
 grid.test	pass	grid-22.3	
-grid.test	fail	grid-22.3.1	code 0/0,2: -in {¨ } -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
+grid.test	fail	grid-22.3.1	code 0/0,2: -in à -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
 grid.test	pass	grid-22.4	
 grid.test	pass	grid-22.5	
 grid.test	pass	grid-23	
@@ -10448,7 +10448,7 @@ ttk/treetags.test	pass	treetags-1.7
 ttk/treetags.test	pass	treetags-1.8	
 ttk/treetags.test	pass	treetags-1.9	
 ttk/treetags.test	pass	treetags-1.10	
-ttk/treetags.test	fail	treetags-1.11	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: tag1 tag2 tag3
+ttk/treetags.test	pass	treetags-1.11	
 ttk/treetags.test	pass	treetags-1.end	
 ttk/treetags.test	pass	treetags-2.0	
 ttk/treetags.test	pass	treetags-2.1	
@@ -10456,16 +10456,16 @@ ttk/treetags.test	pass	treetags-2.2
 ttk/treetags.test	pass	treetags-2.3	
 ttk/treetags.test	pass	treetags-3.0	
 ttk/treetags.test	pass	treetags-3.1	
-ttk/treetags.test	fail	treetags-3.2	code 0/0,2: -text {} -image {} -anchor {} -background red -foreground blue -font {} | want: -image {} -imageanchor {} -background red -stripedbackground {} -foreground blue -font {} -padding {}
-ttk/treetags.test	fail	treetags-4.1	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell add tagName cells"
-ttk/treetags.test	fail	treetags-4.2	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell remove tagName ?cells?"
-ttk/treetags.test	fail	treetags-4.3	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell has tagName ?cell?"
-ttk/treetags.test	fail	treetags-4.3.1	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 1 0 0 {item1 B} 0
-ttk/treetags.test	fail	treetags-4.4	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: {item1 A} {item1 C}
-ttk/treetags.test	fail	treetags-4.5	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: {item1 A} {item1 B}
-ttk/treetags.test	fail	treetags-4.6	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: {item1 C}
-ttk/treetags.test	fail	treetags-4.7	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treetags.test	fail	treetags-4.8	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
+ttk/treetags.test	pass	treetags-3.2	
+ttk/treetags.test	pass	treetags-4.1	
+ttk/treetags.test	pass	treetags-4.2	
+ttk/treetags.test	pass	treetags-4.3	
+ttk/treetags.test	pass	treetags-4.3.1	
+ttk/treetags.test	pass	treetags-4.4	
+ttk/treetags.test	pass	treetags-4.5	
+ttk/treetags.test	pass	treetags-4.6	
+ttk/treetags.test	pass	treetags-4.7	
+ttk/treetags.test	pass	treetags-4.8	
 ttk/treetags.test	pass	treetags-3.3	
 ttk/treetags.test	pass	treetags-3.4	
 ttk/treetags.test	pass	treetags-end	
@@ -10527,7 +10527,7 @@ ttk/treeview.test	pass	Configure-3.33
 ttk/treeview.test	pass	Configure-3.34	
 ttk/treeview.test	pass	Configure-3.35	
 ttk/treeview.test	pass	Configure-3.36	
-ttk/treeview.test	fail	Configure-3.37	code 1/0,2: Layout CheckTreeview not found | want: CheckTreeview
+ttk/treeview.test	pass	Configure-3.37	
 ttk/treeview.test	pass	Configure-3.38	
 ttk/treeview.test	pass	Configure-3.39	
 ttk/treeview.test	pass	Configure-3.40	
@@ -10552,10 +10552,10 @@ ttk/treeview.test	pass	State-4.7
 ttk/treeview.test	pass	State-4.8	
 ttk/treeview.test	pass	State-4.9	
 ttk/treeview.test	pass	Style-5.1	
-ttk/treeview.test	fail	Style-5.2	code 1/1: wrong # args: should be ".tv style" | want: wrong # args: should be ".tv style "
+ttk/treeview.test	pass	Style-5.2	
 ttk/treeview.test	pass	Style-5.3	
 ttk/treeview.test	pass	Style-5.4	
-ttk/treeview.test	fail	Style-5.5	code 1/0,2: Layout CheckTreeview not found | want: CheckTreeview
+ttk/treeview.test	pass	Style-5.5	
 ttk/treeview.test	pass	Style-5.6	
 ttk/treeview.test	pass	Style-5.7	
 ttk/treeview.test	pass	Style-5.8	
@@ -10571,15 +10571,15 @@ ttk/treeview.test	pass	Focus_Ring-6.6
 ttk/treeview.test	fail	Focus_Ring-6.7	code 0/0,2: 0 | want: 1
 ttk/treeview.test	pass	Focus_Ring-6.8	
 ttk/treeview.test	pass	Heading_Height-7.1	
-ttk/treeview.test	fail	Heading_Height-7.2	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	Heading_Height-7.3	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	Heading_Height-7.4	code 0/0,2: 0 | want: 1
+ttk/treeview.test	pass	Heading_Height-7.2	
+ttk/treeview.test	pass	Heading_Height-7.3	
+ttk/treeview.test	pass	Heading_Height-7.4	
 ttk/treeview.test	pass	Heading_Height-7.5	
-ttk/treeview.test	fail	Heading_Height-7.6	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	Heading_Height-7.7	code 0/0,2: 0 | want: 1
+ttk/treeview.test	pass	Heading_Height-7.6	
+ttk/treeview.test	pass	Heading_Height-7.7	
 ttk/treeview.test	fail	Heading_Height-7.8	code 0/0,2: 1 | want: 0
 ttk/treeview.test	pass	Heading_Height-7.9	
-ttk/treeview.test	fail	Heading_Height-7.10	code 0/0,2: 0 | want: 1
+ttk/treeview.test	pass	Heading_Height-7.10	
 ttk/treeview.test	pass	Heading_Height-7.11	
 ttk/treeview.test	pass	Heading_Height-7.12	
 ttk/treeview.test	pass	Heading_Height-7.13	
@@ -10587,16 +10587,16 @@ ttk/treeview.test	pass	Row-8.1
 ttk/treeview.test	pass	Row-8.2	
 ttk/treeview.test	pass	Row-8.3	
 ttk/treeview.test	pass	Row-8.4	
-ttk/treeview.test	fail	Row-8.5	code 0/0,2: 1 | want: 0
+ttk/treeview.test	pass	Row-8.5	
 ttk/treeview.test	pass	Row-8.6	
 ttk/treeview.test	pass	Row-8.7	
 ttk/treeview.test	pass	Row-8.8	
 ttk/treeview.test	pass	Row-8.9	
-ttk/treeview.test	fail	Row-8.10	code 0/0,2: 1 | want: 0
+ttk/treeview.test	pass	Row-8.10	
 ttk/treeview.test	pass	Row-8.11	
 ttk/treeview.test	pass	Row-8.12	
-ttk/treeview.test	fail	Row-8.13	code 0/0,2: 1 | want: 0
-ttk/treeview.test	fail	Row-8.14	code 0/0,2: 1 | want: 0
+ttk/treeview.test	pass	Row-8.13	
+ttk/treeview.test	pass	Row-8.14	
 ttk/treeview.test	pass	Row-8.15	
 ttk/treeview.test	pass	Xview-9.1	
 ttk/treeview.test	pass	Xview-9.2	
@@ -10643,16 +10643,16 @@ ttk/treeview.test	pass	Column-11.8
 ttk/treeview.test	pass	Column-11.9	
 ttk/treeview.test	pass	Column-11.10	
 ttk/treeview.test	pass	Column-11.11	
-ttk/treeview.test	fail	Column-11.12	code 0/0,2: 0 | want: -50
-ttk/treeview.test	fail	Column-11.13	code 1/0,2: unknown option "-separator" | want: 0
-ttk/treeview.test	fail	Column-11.14	code 1/0,2: unknown option "-separator" | want: 1
-ttk/treeview.test	fail	Column-11.15	code 1/1: unknown option "-separator" | want: expected boolean value but got "bogus"
+ttk/treeview.test	pass	Column-11.12	
+ttk/treeview.test	pass	Column-11.13	
+ttk/treeview.test	pass	Column-11.14	
+ttk/treeview.test	pass	Column-11.15	
 ttk/treeview.test	pass	Column-11.16	
 ttk/treeview.test	pass	Column-11.17	
 ttk/treeview.test	pass	Column-11.18	
 ttk/treeview.test	fail	Column-11.19	code 0/0,2: 196 | want: 200
 ttk/treeview.test	pass	Column-11.20	
-ttk/treeview.test	fail	Column-11.21	code 0/0,2: 0 | want: -50
+ttk/treeview.test	pass	Column-11.21	
 ttk/treeview.test	pass	Column-11.22	
 ttk/treeview.test	pass	Column_Ids-12.1	
 ttk/treeview.test	pass	Column_Ids-12.2	
@@ -10675,11 +10675,11 @@ ttk/treeview.test	pass	Heading-13.7
 ttk/treeview.test	pass	Heading-13.8	
 ttk/treeview.test	pass	Heading-13.9	
 ttk/treeview.test	pass	Heading-13.10	
-ttk/treeview.test	fail	Heading-13.11	code 1/0,2: image "::tk::icons::question" doesn't exist | want: ::tk::icons::question
-ttk/treeview.test	fail	Heading-13.12	code 1/0,2: image "bogus" doesn't exist | want: 
+ttk/treeview.test	pass	Heading-13.11	
+ttk/treeview.test	pass	Heading-13.12	
 ttk/treeview.test	pass	Heading-13.13	
 ttk/treeview.test	pass	Heading-13.14	
-ttk/treeview.test	fail	Heading-13.15	code 0/1:  | want: Invalid state name bogus
+ttk/treeview.test	pass	Heading-13.15	
 ttk/treeview.test	pass	Heading-13.16	
 ttk/treeview.test	pass	Heading-13.17	
 ttk/treeview.test	fail	Heading-13.18	code 1/0,2: invalid command name "tcl::unsupported::representation" | want: *refcount of 3,*
@@ -11008,7 +11008,7 @@ ttk/treeview.test	pass	Insert-33.16
 ttk/treeview.test	pass	Insert-33.17	
 ttk/treeview.test	pass	Insert-33.18	
 ttk/treeview.test	pass	Insert-33.19	
-ttk/treeview.test	fail	Insert-33.20	cleanup: Item new not found
+ttk/treeview.test	pass	Insert-33.20	
 ttk/treeview.test	pass	Insert-33.21	
 ttk/treeview.test	pass	Insert-33.22	
 ttk/treeview.test	pass	Insert-33.23	
@@ -11044,7 +11044,7 @@ ttk/treeview.test	pass	Item-34.14
 ttk/treeview.test	pass	Item-34.15	
 ttk/treeview.test	pass	Item-34.16	
 ttk/treeview.test	pass	Item-34.17	
-ttk/treeview.test	fail	Item-34.18	code 1/0,2: image "::tk::icons::error" does not exist | want: ::tk::icons::error
+ttk/treeview.test	pass	Item-34.18	
 ttk/treeview.test	pass	Item-34.19	
 ttk/treeview.test	pass	Item-34.20	
 ttk/treeview.test	pass	Item-34.21	
@@ -11308,8 +11308,8 @@ ttk/treeview.test	pass	See-46.1
 ttk/treeview.test	pass	See-46.2	
 ttk/treeview.test	pass	See-46.3	
 ttk/treeview.test	pass	See-46.4	
-ttk/treeview.test	fail	See-46.5	code 1/1: wrong # args: should be ".tv see item" | want: Invalid column index "bogus"
-ttk/treeview.test	fail	See-46.6	code 1/1: wrong # args: should be ".tv see item" | want: Column #4 out of range
+ttk/treeview.test	pass	See-46.5	
+ttk/treeview.test	pass	See-46.6	
 ttk/treeview.test	pass	See-46.7	
 ttk/treeview.test	pass	See-46.8	
 ttk/treeview.test	pass	See-46.9	
@@ -11322,24 +11322,24 @@ ttk/treeview.test	pass	See-46.15
 ttk/treeview.test	fail	See-46.16	code 0/0,2: -1 | want: 0
 ttk/treeview.test	fail	See-46.17	code 0/0,2: 0 | want: -1
 ttk/treeview.test	pass	See-46.18	
-ttk/treeview.test	fail	See-46.19	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.20	code 1/0,2: wrong # args: should be ".tv see item" | want: 1
-ttk/treeview.test	fail	See-46.21	code 1/0,2: wrong # args: should be ".tv see item" | want: 1
-ttk/treeview.test	fail	See-46.22	code 1/0,2: wrong # args: should be ".tv see item" | want: 1
-ttk/treeview.test	fail	See-46.23	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.24	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.25	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.26	code 1/0,2: wrong # args: should be ".tv see item" | want: 0
-ttk/treeview.test	fail	See-46.27	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.28	code 1/0,2: wrong # args: should be ".tv see item" | want: 1
-ttk/treeview.test	fail	See-46.29	code 1/0,2: wrong # args: should be ".tv see item" | want: 1
-ttk/treeview.test	fail	See-46.30	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.31	code 1/0,2: wrong # args: should be ".tv see item" | want: -1
-ttk/treeview.test	fail	See-46.32	code 1/0,2: wrong # args: should be ".tv see item" | want: 0
+ttk/treeview.test	fail	See-46.19	code 0/0,2: 0 | want: -1
+ttk/treeview.test	fail	See-46.20	code 0/0,2: 0 | want: 1
+ttk/treeview.test	fail	See-46.21	code 0/0,2: 0 | want: 1
+ttk/treeview.test	fail	See-46.22	code 0/0,2: 0 | want: 1
+ttk/treeview.test	fail	See-46.23	code 0/0,2: 0 | want: -1
+ttk/treeview.test	fail	See-46.24	code 0/0,2: 0 | want: -1
+ttk/treeview.test	fail	See-46.25	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.26	
+ttk/treeview.test	fail	See-46.27	code 0/0,2: 0 | want: -1
+ttk/treeview.test	fail	See-46.28	code 0/0,2: 0 | want: 1
+ttk/treeview.test	fail	See-46.29	code 0/0,2: 0 | want: 1
+ttk/treeview.test	fail	See-46.30	code 0/0,2: 0 | want: -1
+ttk/treeview.test	fail	See-46.31	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.32	
 ttk/treeview.test	pass	See-46.33	
 ttk/treeview.test	pass	See-46.34	
 ttk/treeview.test	pass	See-46.35	
-ttk/treeview.test	fail	See-46.36	code 1/0,2: wrong # args: should be ".tv see item" | want: 0
+ttk/treeview.test	pass	See-46.36	
 ttk/treeview.test	pass	See-46.37	
 ttk/treeview.test	pass	See-46.38	
 ttk/treeview.test	pass	See-46.39	
@@ -11349,48 +11349,48 @@ ttk/treeview.test	pass	See-46.42
 ttk/treeview.test	pass	See-46.43	
 ttk/treeview.test	pass	See-46.44	
 ttk/treeview.test	pass	Button_Events-47.1	
-ttk/treeview.test	fail	Button_Events-47.2	code 1/0,2: wrong # args: should be ".tv see item" | want: 0 1
-ttk/treeview.test	fail	Button_Events-47.3	code 1/0,2: wrong # args: should be ".tv see item" | want: 1 0
-ttk/treeview.test	fail	Button_Events-47.4	code 1/0,2: wrong # args: should be ".tv see item" | want: 0 0
-ttk/treeview.test	fail	Button_Events-47.5	code 1/0,2: wrong # args: should be ".tv see item" | want: 0 0
-ttk/treeview.test	fail	Button_Events-47.6	code 1/0,2: wrong # args: should be ".tv see item" | want: 0 0
+ttk/treeview.test	pass	Button_Events-47.2	
+ttk/treeview.test	pass	Button_Events-47.3	
+ttk/treeview.test	pass	Button_Events-47.4	
+ttk/treeview.test	fail	Button_Events-47.5	code 0/0,2: 1 1 | want: 0 0
+ttk/treeview.test	fail	Button_Events-47.6	code 0/0,2: 1 1 | want: 0 0
 ttk/treeview.test	pass	Button_Events-47.7	
 ttk/treeview.test	pass	Item_Events-48.1	
-ttk/treeview.test	fail	Item_Events-48.2	code 1/0,2: wrong # args: should be ".tv see item" | want: {} pink
-ttk/treeview.test	fail	Item_Events-48.3	code 1/0,2: wrong # args: should be ".tv see item" | want: blue blue
+ttk/treeview.test	pass	Item_Events-48.2	
+ttk/treeview.test	pass	Item_Events-48.3	
 ttk/treeview.test	pass	Item_Events-48.4	
 ttk/treeview.test	pass	Item_Events-48.5	
-ttk/treeview.test	fail	Item_Events-48.6	code 0/0,2: teal | want: maroon
+ttk/treeview.test	pass	Item_Events-48.6	
 ttk/treeview.test	pass	Item_Events-48.7	
 ttk/treeview.test	pass	Item_Events-48.8	
 ttk/treeview.test	pass	Item_Events-48.9	
 ttk/treeview.test	pass	Item_Events-48.10	
-ttk/treeview.test	fail	Item_Events-48.11	code 0/0,2: red | want: cyan
-ttk/treeview.test	fail	Item_Events-48.12	code 0/0,2: silver | want: navy
+ttk/treeview.test	pass	Item_Events-48.11	
+ttk/treeview.test	pass	Item_Events-48.12	
 ttk/treeview.test	pass	Item_Events-48.13	
 ttk/treeview.test	pass	Item_Events-48.14	
-ttk/treeview.test	fail	Item_Events-48.15	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Item_Events-48.16	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Item_Events-48.17	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Item_Events-48.18	setup: wrong # args: should be ".tv see item"
+ttk/treeview.test	pass	Item_Events-48.15	
+ttk/treeview.test	pass	Item_Events-48.16	
+ttk/treeview.test	pass	Item_Events-48.17	
+ttk/treeview.test	pass	Item_Events-48.18	
 ttk/treeview.test	pass	Item_Events-48.19	
 ttk/treeview.test	pass	Cell_Events-49.1	
-ttk/treeview.test	fail	Cell_Events-49.2	code 1/0,2: wrong # args: should be ".tv see item" | want: {} {maroon Hex}
-ttk/treeview.test	fail	Cell_Events-49.3	code 1/0,2: wrong # args: should be ".tv see item" | want: {blue Hex} {{blue Hex}}
-ttk/treeview.test	fail	Cell_Events-49.4	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.5	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.6	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.7	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.8	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.9	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.10	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.11	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.12	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.13	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.14	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.15	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.16	setup: wrong # args: should be ".tv see item"
-ttk/treeview.test	fail	Cell_Events-49.17	setup: wrong # args: should be ".tv see item"
+ttk/treeview.test	pass	Cell_Events-49.2	
+ttk/treeview.test	pass	Cell_Events-49.3	
+ttk/treeview.test	pass	Cell_Events-49.4	
+ttk/treeview.test	pass	Cell_Events-49.5	
+ttk/treeview.test	pass	Cell_Events-49.6	
+ttk/treeview.test	pass	Cell_Events-49.7	
+ttk/treeview.test	pass	Cell_Events-49.8	
+ttk/treeview.test	pass	Cell_Events-49.9	
+ttk/treeview.test	pass	Cell_Events-49.10	
+ttk/treeview.test	pass	Cell_Events-49.11	
+ttk/treeview.test	pass	Cell_Events-49.12	
+ttk/treeview.test	pass	Cell_Events-49.13	
+ttk/treeview.test	pass	Cell_Events-49.14	
+ttk/treeview.test	pass	Cell_Events-49.15	
+ttk/treeview.test	pass	Cell_Events-49.16	
+ttk/treeview.test	pass	Cell_Events-49.17	
 ttk/treeview.test	pass	Cell_Events-49.18	
 ttk/treeview.test	pass	Selection-50.1	
 ttk/treeview.test	pass	Selection-50.2	
@@ -11836,17 +11836,17 @@ ttk/treeview.test	pass	Sort-76.46
 ttk/treeview.test	pass	Sort-76.47	
 ttk/treeview.test	pass	Sort-76.48	
 ttk/treeview.test	pass	Tag-77.1	
-ttk/treeview.test	fail	Tag-77.2	code 1/1: wrong # args: should be ".tv tag command ?arg arg...?" | want: wrong # args: should be ".tv tag option ?arg ...?"
-ttk/treeview.test	fail	Tag-77.3	code 1/1: bad command "": must be add, bind, configure, has, names, or remove | want: ambiguous command "": must be add, bind, cell, configure, delete, has, names, or remove
+ttk/treeview.test	pass	Tag-77.2	
+ttk/treeview.test	pass	Tag-77.3	
 ttk/treeview.test	pass	Tag-77.4	
 ttk/treeview.test	pass	Tag_Add-78.1	
 ttk/treeview.test	pass	Tag_Add-78.2	
 ttk/treeview.test	pass	Tag_Add-78.3	
-ttk/treeview.test	fail	Tag_Add-78.4	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Add-78.5	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Add-78.6	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Add-78.7	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Add-78.8	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Add-78.4	
+ttk/treeview.test	pass	Tag_Add-78.5	
+ttk/treeview.test	pass	Tag_Add-78.6	
+ttk/treeview.test	pass	Tag_Add-78.7	
+ttk/treeview.test	pass	Tag_Add-78.8	
 ttk/treeview.test	pass	Tag_Add-78.9	
 ttk/treeview.test	pass	Tag_Add-78.10	
 ttk/treeview.test	pass	Tag_Add-78.11	
@@ -11856,64 +11856,64 @@ ttk/treeview.test	pass	Tag_Bind-79.3
 ttk/treeview.test	pass	Tag_Bind-79.4	
 ttk/treeview.test	pass	Tag_Bind-79.5	
 ttk/treeview.test	pass	Tag_Bind-79.6	
-ttk/treeview.test	fail	Tag_Bind-79.7	code 1/1: unsupported event <Configure> only key, button, motion, and virtual events supported | want: unsupported event <Configure> only key, button, motion, enter, leave, and virtual events supported
+ttk/treeview.test	pass	Tag_Bind-79.7	
 ttk/treeview.test	pass	Tag_Bind-79.8	
 ttk/treeview.test	pass	Tag_Bind-79.9	
 ttk/treeview.test	pass	Tag_Bind-79.10	
-ttk/treeview.test	fail	Tag_Bind-79.11	code 1/0,2: wrong # args: should be ".tv see item" | want: button
+ttk/treeview.test	pass	Tag_Bind-79.11	
 ttk/treeview.test	pass	Tag_Bind-79.12	
-ttk/treeview.test	fail	Tag_Bind-79.13	code 1/0,2: unsupported event <Enter> only key, button, motion, and virtual events supported | want: enter
-ttk/treeview.test	fail	Tag_Bind-79.14	code 1/0,2: unsupported event <Leave> only key, button, motion, and virtual events supported | want: leave
-ttk/treeview.test	fail	Tag_Bind-79.15	code 1/0,2: unsupported event <Enter> only key, button, motion, and virtual events supported | want: red Decimal
-ttk/treeview.test	fail	Tag_Bind-79.16	code 1/0,2: unsupported event <Leave> only key, button, motion, and virtual events supported | want: red Decimal
-ttk/treeview.test	fail	Tag_Bind-79.17	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: 
+ttk/treeview.test	pass	Tag_Bind-79.13	
+ttk/treeview.test	pass	Tag_Bind-79.14	
+ttk/treeview.test	fail	Tag_Bind-79.15	code 0/0,2: red Float | want: red Decimal
+ttk/treeview.test	fail	Tag_Bind-79.16	code 0/0,2: red Float | want: red Decimal
+ttk/treeview.test	pass	Tag_Bind-79.17	
 ttk/treeview.test	pass	Tag_Bind-79.18	
-ttk/treeview.test	fail	Tag_Bind-79.19	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Bind-79.20	code 1/0,2: can't read "::tagtest": no such variable | want: t1
-ttk/treeview.test	fail	Tag_Bind-79.21	code 0/0,2:  | want: t2
-ttk/treeview.test	fail	Tag_Bind-79.22	code 0/0,2:  | want: t1 t2
+ttk/treeview.test	pass	Tag_Bind-79.19	
+ttk/treeview.test	pass	Tag_Bind-79.20	
+ttk/treeview.test	pass	Tag_Bind-79.21	
+ttk/treeview.test	pass	Tag_Bind-79.22	
 ttk/treeview.test	pass	Tag_Bind-79.23	
 ttk/treeview.test	pass	Tag_Cell_Add-80.1	
-ttk/treeview.test	fail	Tag_Cell_Add-80.2	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell add tagName cells"
-ttk/treeview.test	fail	Tag_Cell_Add-80.3	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell add tagName cells"
-ttk/treeview.test	fail	Tag_Cell_Add-80.4	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Cell_Add-80.5	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Add-80.6	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Add-80.7	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Add-80.8	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Add-80.9	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Cell_Add-80.2	
+ttk/treeview.test	pass	Tag_Cell_Add-80.3	
+ttk/treeview.test	pass	Tag_Cell_Add-80.4	
+ttk/treeview.test	pass	Tag_Cell_Add-80.5	
+ttk/treeview.test	pass	Tag_Cell_Add-80.6	
+ttk/treeview.test	pass	Tag_Cell_Add-80.7	
+ttk/treeview.test	pass	Tag_Cell_Add-80.8	
+ttk/treeview.test	pass	Tag_Cell_Add-80.9	
 ttk/treeview.test	pass	Tag_Cell_Add-80.10	
 ttk/treeview.test	pass	Tag_Cell_Bind-81.1	
-ttk/treeview.test	fail	Tag_Cell_Bind-81.2	setup: bad command "cell": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Cell_Bind-81.2	
 ttk/treeview.test	pass	Tag_Cell_Bind-81.3	
 ttk/treeview.test	pass	Tag_Cell_Has-82.1	
-ttk/treeview.test	fail	Tag_Cell_Has-82.2	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell has tagName ?cell?"
-ttk/treeview.test	fail	Tag_Cell_Has-82.3	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell has tagName ?cell?"
-ttk/treeview.test	fail	Tag_Cell_Has-82.4	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Cell_Has-82.5	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.6	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.7	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.8	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.9	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.10	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Has-82.11	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Cell_Has-82.2	
+ttk/treeview.test	pass	Tag_Cell_Has-82.3	
+ttk/treeview.test	pass	Tag_Cell_Has-82.4	
+ttk/treeview.test	pass	Tag_Cell_Has-82.5	
+ttk/treeview.test	pass	Tag_Cell_Has-82.6	
+ttk/treeview.test	pass	Tag_Cell_Has-82.7	
+ttk/treeview.test	pass	Tag_Cell_Has-82.8	
+ttk/treeview.test	pass	Tag_Cell_Has-82.9	
+ttk/treeview.test	pass	Tag_Cell_Has-82.10	
+ttk/treeview.test	pass	Tag_Cell_Has-82.11	
 ttk/treeview.test	pass	Tag_Cell_Has-82.12	
 ttk/treeview.test	pass	Tag_Cell_Remove-83.1	
-ttk/treeview.test	fail	Tag_Cell_Remove-83.2	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell remove tagName ?cells?"
-ttk/treeview.test	fail	Tag_Cell_Remove-83.3	code 1/1: bad command "cell": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag cell remove tagName ?cells?"
-ttk/treeview.test	fail	Tag_Cell_Remove-83.4	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Cell_Remove-83.5	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Remove-83.6	code 1/0,2: bad command "cell": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Cell_Remove-83.7	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Remove-83.8	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Remove-83.9	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Remove-83.10	setup: bad command "cell": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Cell_Remove-83.11	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Cell_Remove-83.2	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.3	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.4	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.5	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.6	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.7	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.8	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.9	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.10	
+ttk/treeview.test	pass	Tag_Cell_Remove-83.11	
 ttk/treeview.test	pass	Tag_Cell_Remove-83.12	
 ttk/treeview.test	pass	Tag_Config-84.1	
-ttk/treeview.test	fail	Tag_Config-84.2	code 1/1: wrong # args: should be ".tv tag configure tagName ?-option ?value??..." | want: wrong # args: should be ".tv tag configure tagName ?-option? ?value? ?-option value ...?"
+ttk/treeview.test	pass	Tag_Config-84.2	
 ttk/treeview.test	pass	Tag_Config-84.3	
-ttk/treeview.test	fail	Tag_Config-84.4	code 0/0,2: -text {} -image {} -anchor {} -background {} -foreground {} -font {} | want: -image {} -imageanchor {} -background {} -stripedbackground {} -foreground {} -font {} -padding {}
+ttk/treeview.test	pass	Tag_Config-84.4	
 ttk/treeview.test	pass	Tag_Config-84.5	
 ttk/treeview.test	pass	Tag_Config-84.6	
 ttk/treeview.test	pass	Tag_Config-84.7	
@@ -11923,58 +11923,58 @@ ttk/treeview.test	pass	Tag_Config-84.10
 ttk/treeview.test	pass	Tag_Config-84.11	
 ttk/treeview.test	pass	Tag_Config-84.12	
 ttk/treeview.test	pass	Tag_Config-84.13	
-ttk/treeview.test	fail	Tag_Config-84.14	code 1/0,2: unknown option "-imageanchor" | want: 
-ttk/treeview.test	fail	Tag_Config-84.15	code 1/0,2: unknown option "-imageanchor" | want: w
-ttk/treeview.test	fail	Tag_Config-84.16	code 1/0,2: unknown option "-padding" | want: 
-ttk/treeview.test	fail	Tag_Config-84.17	code 1/0,2: unknown option "-padding" | want: 5
-ttk/treeview.test	fail	Tag_Config-84.18	code 1/0,2: unknown option "-padding" | want: 2 4 6 8
-ttk/treeview.test	fail	Tag_Config-84.19	code 1/0,2: unknown option "-stripedbackground" | want: 
-ttk/treeview.test	fail	Tag_Config-84.20	code 1/0,2: unknown option "-stripedbackground" | want: blue
+ttk/treeview.test	pass	Tag_Config-84.14	
+ttk/treeview.test	pass	Tag_Config-84.15	
+ttk/treeview.test	pass	Tag_Config-84.16	
+ttk/treeview.test	pass	Tag_Config-84.17	
+ttk/treeview.test	pass	Tag_Config-84.18	
+ttk/treeview.test	pass	Tag_Config-84.19	
+ttk/treeview.test	pass	Tag_Config-84.20	
 ttk/treeview.test	pass	Tag_Config-84.21	
 ttk/treeview.test	pass	Tag_Delete-85.1	
-ttk/treeview.test	fail	Tag_Delete-85.2	code 1/1: bad command "delete": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag delete tagName"
-ttk/treeview.test	fail	Tag_Delete-85.3	code 1/1: bad command "delete": must be add, bind, configure, has, names, or remove | want: wrong # args: should be ".tv tag delete tagName"
-ttk/treeview.test	fail	Tag_Delete-85.4	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Delete-85.5	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Delete-85.6	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: 
-ttk/treeview.test	fail	Tag_Delete-85.7	code 1/0,2: bad command "delete": must be add, bind, configure, has, names, or remove | want: 
+ttk/treeview.test	pass	Tag_Delete-85.2	
+ttk/treeview.test	pass	Tag_Delete-85.3	
+ttk/treeview.test	pass	Tag_Delete-85.4	
+ttk/treeview.test	pass	Tag_Delete-85.5	
+ttk/treeview.test	pass	Tag_Delete-85.6	
+ttk/treeview.test	pass	Tag_Delete-85.7	
 ttk/treeview.test	pass	Tag_Delete-85.8	
 ttk/treeview.test	pass	Tag_Has-86.1	
 ttk/treeview.test	pass	Tag_Has-86.2	
 ttk/treeview.test	pass	Tag_Has-86.3	
 ttk/treeview.test	pass	Tag_Has-86.4	
 ttk/treeview.test	pass	Tag_Has-86.5	
-ttk/treeview.test	fail	Tag_Has-86.6	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.7	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.8	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.9	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.10	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.11	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Has-86.12	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Has-86.6	
+ttk/treeview.test	pass	Tag_Has-86.7	
+ttk/treeview.test	pass	Tag_Has-86.8	
+ttk/treeview.test	pass	Tag_Has-86.9	
+ttk/treeview.test	pass	Tag_Has-86.10	
+ttk/treeview.test	pass	Tag_Has-86.11	
+ttk/treeview.test	pass	Tag_Has-86.12	
 ttk/treeview.test	pass	Tag_Has-86.13	
 ttk/treeview.test	pass	Tag_Names-87.1	
 ttk/treeview.test	pass	Tag_Names-87.2	
 ttk/treeview.test	pass	Tag_Names-87.3	
 ttk/treeview.test	pass	Tag_Names-87.4	
-ttk/treeview.test	fail	Tag_Names-87.5	setup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Names-87.5	
 ttk/treeview.test	pass	Tag_Names-87.6	
 ttk/treeview.test	pass	Tag_Remove-88.1	
 ttk/treeview.test	pass	Tag_Remove-88.2	
 ttk/treeview.test	pass	Tag_Remove-88.3	
 ttk/treeview.test	skip	Tag_Remove-88.4	creates_tag
-ttk/treeview.test	fail	Tag_Remove-88.5	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Remove-88.6	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Remove-88.7	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Remove-88.8	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Remove-88.9	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
-ttk/treeview.test	fail	Tag_Remove-88.10	cleanup: bad command "delete": must be add, bind, configure, has, names, or remove
+ttk/treeview.test	pass	Tag_Remove-88.5	
+ttk/treeview.test	pass	Tag_Remove-88.6	
+ttk/treeview.test	pass	Tag_Remove-88.7	
+ttk/treeview.test	pass	Tag_Remove-88.8	
+ttk/treeview.test	pass	Tag_Remove-88.9	
+ttk/treeview.test	pass	Tag_Remove-88.10	
 ttk/treeview.test	pass	Tag_Remove-88.11	
 ttk/treeview.test	pass	Identify-89.1	
 ttk/treeview.test	pass	Identify-89.2	
 ttk/treeview.test	pass	Identify-89.3	
-ttk/treeview.test	fail	Identify-89.4	code 1/1: bad command "bogus": must be region, item, column, row, or element | want: bad command "bogus": must be region, item, column, row, element, or cell
-ttk/treeview.test	fail	Identify-89.5	code 1/1: bad screen distance "bogus" | want: expected screen distance but got "bogus"
-ttk/treeview.test	fail	Identify-89.6	code 1/1: bad screen distance "bogus" | want: expected screen distance but got "bogus"
+ttk/treeview.test	pass	Identify-89.4	
+ttk/treeview.test	pass	Identify-89.5	
+ttk/treeview.test	pass	Identify-89.6	
 ttk/treeview.test	pass	Identify-89.7	
 ttk/treeview.test	pass	Identify-89.8	
 ttk/treeview.test	pass	Identify-89.9	
@@ -11986,15 +11986,15 @@ ttk/treeview.test	pass	Identify-89.14
 ttk/treeview.test	pass	Identify-89.15	
 ttk/treeview.test	pass	Identify-89.16	
 ttk/treeview.test	pass	Identify-89.17	
-ttk/treeview.test	fail	Identify-89.18	code 0/0,2:  | want: magenta
-ttk/treeview.test	fail	Identify-89.19	code 0/0,2:  | want: #0
-ttk/treeview.test	fail	Identify-89.20	code 0/0,2: {} Hex Decimal Float | want: {#0} Hex Decimal Float
-ttk/treeview.test	fail	Identify-89.21	code 0/0,2: {} Hex Decimal Float | want: {#0} Hex Decimal Float
+ttk/treeview.test	pass	Identify-89.18	
+ttk/treeview.test	pass	Identify-89.19	
+ttk/treeview.test	pass	Identify-89.20	
+ttk/treeview.test	pass	Identify-89.21	
 ttk/treeview.test	pass	Identify-89.22	
-ttk/treeview.test	fail	Identify-89.23	code 1/0,2: bad command "cell": must be region, item, column, row, or element | want: 
-ttk/treeview.test	fail	Identify-89.24	code 1/0,2: bad command "cell": must be region, item, column, row, or element | want: {red #0} {pink #1} {maroon #2} {darkred #3}
-ttk/treeview.test	fail	Identify-89.25	code 1/0,2: bad command "cell": must be region, item, column, row, or element | want: {red #0} {pink #1} {maroon #2} {darkred #3}
-ttk/treeview.test	fail	Identify-89.26	code 1/0,2: bad command "cell": must be region, item, column, row, or element | want: 
+ttk/treeview.test	pass	Identify-89.23	
+ttk/treeview.test	pass	Identify-89.24	
+ttk/treeview.test	pass	Identify-89.25	
+ttk/treeview.test	pass	Identify-89.26	
 ttk/treeview.test	pass	Identify-89.27	
 ttk/treeview.test	fail	Identify-89.28	code 0/0,2: text text text text | want: padding padding padding padding
 ttk/treeview.test	fail	Identify-89.29	code 0/0,2: text text text text | want: padding padding padding padding
@@ -12004,10 +12004,10 @@ ttk/treeview.test	fail	Identify-89.32	code 0/0,2: Treeitem.indicator Treeitem.in
 ttk/treeview.test	pass	Identify-89.33	
 ttk/treeview.test	pass	Identify-89.34	
 ttk/treeview.test	pass	Identify-89.35	
-ttk/treeview.test	fail	Identify-89.36	code 0/0,2: {} Float Decimal Hex | want: {#0} Float Decimal Hex
-ttk/treeview.test	fail	Identify-89.37	code 0/0,2: {} Float Decimal Hex | want: {#0} Float Decimal Hex
-ttk/treeview.test	fail	Identify-89.38	code 0/0,2: {} Hex Decimal Float | want: {#0} Hex Decimal Float
-ttk/treeview.test	fail	Identify-89.39	code 1/0,2: bad command "cell": must be region, item, column, row, or element | want: {red #0} {pink #1} {maroon #2} {darkred #3}
+ttk/treeview.test	pass	Identify-89.36	
+ttk/treeview.test	pass	Identify-89.37	
+ttk/treeview.test	pass	Identify-89.38	
+ttk/treeview.test	pass	Identify-89.39	
 ttk/treeview.test	pass	Identify-89.40	
 ttk/treeview.test	pass	Identify-89.41	
 ttk/treeview.test	pass	Identify-89.42	
@@ -12022,18 +12022,18 @@ ttk/ttk.test	pass	ttk-6.9
 ttk/ttk.test	pass	ttk-construction-failure-1	
 ttk/ttk.test	pass	ttk-construction-failure-2	
 ttk/ttk.test	pass	ttk-selfdestruct-ok-1	
-ttk/ttk.test	fail	ttk-1.1	code 1/0,2: unknown option "-justify" | want: 
-ttk/ttk.test	fail	ttk-1.2	code 1/0,2: invalid command name ".t" | want: 
-ttk/ttk.test	fail	ttk-1.3	code 1/1: invalid command name ".t" | want: Layout nosuchstyle not found
-ttk/ttk.test	fail	ttk-1.4	code 1/0,2: invalid command name ".t" | want: 
-ttk/ttk.test	fail	ttk-2.0	code 1/0,2: invalid command name ".t" | want: 1 0 0 0 0 0
-ttk/ttk.test	fail	ttk-2.1	code 1/0,2: invalid command name ".t" | want: !active
-ttk/ttk.test	fail	ttk-2.2	code 1/0,2: invalid command name ".t" | want: 0 0 1 0 1 0
-ttk/ttk.test	fail	ttk-2.3	code 1/0,2: invalid command name ".t" | want: active !disabled
-ttk/ttk.test	fail	ttk-2.4	code 1/0,2: invalid command name ".t" | want: 0 1 0 0 0 1
-ttk/ttk.test	fail	ttk-2.5	code 1/0,2: invalid command name ".t" | want: disabled
-ttk/ttk.test	fail	ttk-2.6	code 1/0,2: invalid command name ".t" | want: 0
-ttk/ttk.test	fail	ttk-2.7	code 1/0,2: invalid command name ".t" | want: 1
+ttk/ttk.test	pass	ttk-1.1	
+ttk/ttk.test	pass	ttk-1.2	
+ttk/ttk.test	pass	ttk-1.3	
+ttk/ttk.test	pass	ttk-1.4	
+ttk/ttk.test	pass	ttk-2.0	
+ttk/ttk.test	pass	ttk-2.1	
+ttk/ttk.test	pass	ttk-2.2	
+ttk/ttk.test	pass	ttk-2.3	
+ttk/ttk.test	pass	ttk-2.4	
+ttk/ttk.test	pass	ttk-2.5	
+ttk/ttk.test	pass	ttk-2.6	
+ttk/ttk.test	pass	ttk-2.7	
 ttk/ttk.test	pass	ttk-2.8	
 ttk/ttk.test	pass	ttk-2.9	
 ttk/ttk.test	pass	ttk-coreoptions-button	
@@ -12076,8 +12076,8 @@ ttk/ttk.test	pass	ttk-9.5
 ttk/ttk.test	pass	ttk-9.6	
 ttk/ttk.test	pass	ttk-9.7	
 ttk/ttk.test	pass	ttk-9.8	
-ttk/ttk.test	fail	ttk-9.9	code 0/0,2: left | want: 
-ttk/ttk.test	fail	ttk-9.10	code 0/0,2: w | want: 
+ttk/ttk.test	pass	ttk-9.9	
+ttk/ttk.test	pass	ttk-9.10	
 ttk/ttk.test	pass	ttk-10.1	
 ttk/ttk.test	pass	ttk-10.2	
 ttk/ttk.test	pass	ttk-10.3	
@@ -12109,8 +12109,8 @@ ttk/ttk.test	pass	ttk-ensemble-2
 ttk/ttk.test	pass	ttk-ensemble-3	
 ttk/ttk.test	pass	ttk-ensemble-4	
 ttk/ttk.test	pass	ttk-ensemble-5	
-ttk/ttk.test	fail	ttk-16.1	code 1/1: bad command "styles": must be create, names, settings, or use | want: theme "noSuchTheme" does not exist
-ttk/ttk.test	fail	ttk-16.2	code 1/0,2: bad command "styles": must be create, names, settings, or use | want: 1
+ttk/ttk.test	pass	ttk-16.1	
+ttk/ttk.test	pass	ttk-16.2	
 ttk/ttk.test	fail	ttk::label-1.1	code 1/0,2: unknown option "-textangle" | want: 10.5
 ttk/ttk.test	fail	ttk::label-1.2	cleanup: can't unset "w": no such variable
 ttk/ttk.test	fail	ttk::label-1.3	code 1/0,2: unknown option "-textangle" | want: 1

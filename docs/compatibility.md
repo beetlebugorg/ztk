@@ -1,13 +1,13 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `e0f1b12f`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `e8ed3013`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,002 pass (93.6 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,174 pass (95.2 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
 | Tk 8.6.16 | 10,222 | 8,973 | 8,961 | 99.9 % |
-| Tk 9.1.0 | 12,159 | 10,683 | 10,002 | 93.6 % |
+| Tk 9.1.0 | 12,159 | 10,683 | 10,174 | 95.2 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -176,22 +176,22 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `e0f1b12f`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,002 pass (93.6 %) and 681 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `e8ed3013`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,174 pass (95.2 %) and 509 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
 | Tests that apply | 10,683 | 87.9 % |
-| Pass | 10,002 | 82.3 % |
-| Open | 681 | 5.6 % |
+| Pass | 10,174 | 83.7 % |
+| Open | 509 | 4.2 % |
 | Do not apply | 1,476 | 12.1 % |
 
 | Result | Tests |
 |---|--:|
-| Pass | 10,002 |
-| Bug | 413 |
-| Missing feature | 79 |
-| Message differs | 189 |
+| Pass | 10,174 |
+| Bug | 276 |
+| Missing feature | 69 |
+| Message differs | 164 |
 | Tk internals | 637 |
 | Other platform | 559 |
 | Exact fonts | 129 |
@@ -210,14 +210,11 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `imgSVGnano.test` | 26 | 15 | 4 | 0 | 7 | 57.7 % |
 | `fontchooser.test` | 19 | 12 | 7 | 0 | 0 | 63.2 % |
 | `imgPNG.test` | 11 | 7 | 4 | 0 | 0 | 63.6 % |
-| `ttk/treetags.test` | 32 | 21 | 8 | 0 | 3 | 65.6 % |
 | `ttk/scrollbar.test` | 9 | 6 | 3 | 0 | 0 | 66.7 % |
 | `busy.test` | 54 | 37 | 8 | 3 | 6 | 68.5 % |
 | `place.test` | 54 | 41 | 1 | 0 | 12 | 75.9 % |
-| `ttk/ttk.test` | 110 | 84 | 14 | 8 | 4 | 76.4 % |
 | `ttk/progressbar.test` | 20 | 16 | 1 | 3 | 0 | 80.0 % |
 | `ttk/image.test` | 5 | 4 | 0 | 0 | 1 | 80.0 % |
-| `ttk/treeview.test` | 1,541 | 1,339 | 173 | 9 | 20 | 86.9 % |
 | `canvMoveto.test` | 8 | 7 | 0 | 0 | 1 | 87.5 % |
 | `cluster.test` | 73 | 64 | 0 | 9 | 0 | 87.7 % |
 | `ttk/combobox.test` | 17 | 15 | 0 | 0 | 2 | 88.2 % |
@@ -225,6 +222,7 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `frame.test` | 186 | 168 | 5 | 8 | 5 | 90.3 % |
 | `ttk/labelframe.test` | 21 | 19 | 0 | 0 | 2 | 90.5 % |
 | `grid.test` | 202 | 183 | 5 | 0 | 14 | 90.6 % |
+| `ttk/ttk.test` | 110 | 100 | 1 | 7 | 2 | 90.9 % |
 | `canvImg.test` | 11 | 10 | 0 | 0 | 1 | 90.9 % |
 | `menuDraw.test` | 60 | 55 | 3 | 0 | 2 | 91.7 % |
 | `textImage.test` | 25 | 23 | 2 | 0 | 0 | 92.0 % |
@@ -242,6 +240,7 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `bind.test` | 550 | 525 | 25 | 0 | 0 | 95.5 % |
 | `menubut.test` | 90 | 86 | 4 | 0 | 0 | 95.6 % |
 | `spinbox.test` | 293 | 282 | 9 | 0 | 2 | 96.2 % |
+| `ttk/treeview.test` | 1,541 | 1,484 | 57 | 0 | 0 | 96.3 % |
 | `ttk/spinbox.test` | 28 | 27 | 1 | 0 | 0 | 96.4 % |
 | `button.test` | 400 | 386 | 4 | 7 | 3 | 96.5 % |
 | `canvText.test` | 88 | 85 | 1 | 0 | 2 | 96.6 % |
