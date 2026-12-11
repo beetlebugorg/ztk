@@ -1,0 +1,1 @@
+- **Fixed:** `load {} Tk` works again in a ztk run with the capability `package`, such as the runs of the Tk suite. The `load` of ztk takes the place of the `load` of ztcl that has no loader of C packages, and passes each other load to it.

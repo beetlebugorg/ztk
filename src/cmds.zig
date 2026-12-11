@@ -77,8 +77,10 @@ pub fn register(app: *App) !void {
     try @import("spell.zig").register(it);
     try @import("debug.zig").register(it);
     try it.register("interp", cmdInterp);
-    // `load {} Tk`, where the build of ztcl has no `load` of its own.
-    if (it.commands.get("load") == null) try it.register("load", @import("tkload.zig").cmdLoad);
+    // `load {} Tk`. It takes the place of the `load` of ztcl with no
+    // loader of C packages (the capability package), and passes the
+    // other loads to it. The loader of C packages (cext) stays.
+    if (@import("tkload.zig").replaces(it)) try it.register("load", @import("tkload.zig").cmdLoad);
     try it.register("::ztk::priv::safeload", @import("tkload.zig").cmdSafeLoad);
     try it.register("destroy", cmdDestroy);
     try it.register("exit", cmdExit);
